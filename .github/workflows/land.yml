@@ -1,0 +1,51 @@
+name: land
+
+# A publication from the private repository lands here. It arrives as a pull request from a publish/ branch whose
+# one commit is already the merge, made on top of main in the one identity. When the checks pass on it and the
+# owner approves this job's deployment to public-main, main moves to that commit: nothing is squashed or rebased,
+# and no commit is made here. The release workflow then tags that commit and publishes what these checks built.
+on:
+  workflow_run:
+    workflows: [checks]
+    types: [completed]
+
+# The job moves main: it may write the repository's contents, and runs only once the owner approves public-main.
+permissions:
+  contents: write
+
+concurrency:
+  group: land
+  cancel-in-progress: false
+
+jobs:
+  land:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'publish/')
+    runs-on: ubuntu-latest
+    environment: public-main
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          # A token of the environment's own when it has one; the repository's token otherwise.
+          token: ${{ secrets.PUBLISH_TOKEN || github.token }}
+      - name: Move main to the approved publication
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          IDENTITY: ${{ vars.PUBLISH_IDENTITY }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main "$BRANCH"
+          main=$(git rev-parse origin/main)
+          [ "$(git rev-parse "$HEAD_SHA^1")" = "$main" ] || { echo "main moved after this publication was built; a newer one replaces it"; exit 1; }
+          [ "$(git rev-parse "origin/$BRANCH")" = "$HEAD_SHA" ] || { echo "$BRANCH moved after its checks ran"; exit 1; }
+          [ -n "$IDENTITY" ] && [ "$(git log -1 --format='%an <%ae>|%cn <%ce>' "$HEAD_SHA")" = "$IDENTITY|$IDENTITY" ] ||
+            { echo "the publication is not in the one identity"; exit 1; }
+          git push origin "$HEAD_SHA:refs/heads/main"
+          git push origin --delete "$BRANCH"
+          echo "main is now $HEAD_SHA"
