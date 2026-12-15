@@ -1,0 +1,120 @@
+name: release
+
+# A landing is a release. When the land workflow has moved main, this tags that commit and publishes the archives
+# and the website its pull request's checks built and tested: the same commit is not built or checked again.
+# Started by hand, it finishes a release that stopped part-way; what is already published is left as it is.
+on:
+  workflow_run:
+    workflows: [land]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      commit: ${{ steps.checks.outputs.commit }}
+      run: ${{ steps.checks.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Find the checks that passed on this commit
+        id: checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse HEAD)
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$commit&event=pull_request&status=success&per_page=100" \
+            --jq "[.workflow_runs[] | select(.head_repository.full_name == \"$GITHUB_REPOSITORY\" and (.head_branch | startswith(\"publish/\")))] | first | .id // empty")
+          [ -n "$run" ] || { echo "no publication's checks passed on $commit: nothing is released"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.checks.outputs.run }}
+          pattern: sdk-*
+          merge-multiple: true
+          path: release
+      - name: Publish the checked source and native archives
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 tools/release.py check
+          python3 tools/release.py increased
+          version=$(python3 tools/release.py version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          commit=$(git rev-parse HEAD)
+          release="Argand-v$version"
+          module="bindings/go/v$version"
+          files=(release/argand-sdk-"$version"-*.tar.gz)
+          test "${#files[@]}" -eq 6
+          python3 tools/check_archive_source.py "$commit" "${files[@]}"
+          git archive --format=tar.gz --prefix="argand-sdk-$version/" -o "release/argand-sdk-$version-source.tar.gz" HEAD
+          # The SHA-256 of every file of it, which ./build-argand-now compares a source with.
+          mkdir "$RUNNER_TEMP/source"
+          tar -xzf "release/argand-sdk-$version-source.tar.gz" -C "$RUNNER_TEMP/source"
+          (cd "$RUNNER_TEMP/source/argand-sdk-$version" && find . ! -type d -printf '%P\0' | LC_ALL=C sort -z | xargs -0 sha256sum --) > release/argand-source.sha256
+          (cd release && sha256sum -- *.tar.gz argand-source.sha256 > SHA256SUMS)
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for tag in "$release" "$module"; do
+            if git show-ref --verify --quiet "refs/tags/$tag"; then
+              test "$(git rev-parse "$tag^{commit}")" = "$commit"
+            else
+              git tag -a "$tag" -m "Argand $version"
+            fi
+          done
+          git push --atomic origin "refs/tags/$release" "refs/tags/$module"
+          if ! gh release view "$release" >/dev/null 2>&1; then
+            gh release create "$release" --draft --verify-tag --title "Argand $version" --generate-notes
+          fi
+          if [[ "$(gh release view "$release" --json isDraft --jq .isDraft)" == true ]]; then
+            gh release upload "$release" release/*.tar.gz release/argand-source.sha256 release/SHA256SUMS --clobber
+            gh release edit "$release" --draft=false
+          fi
+
+  # The website of the release just published: the site the checks built and tested from the same commit, as a new
+  # commit on the gh-pages branch that GitHub Pages serves.
+  site:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.publish.outputs.run }}
+          name: site
+          path: site
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: pages
+      - name: Publish the site to GitHub Pages
+        env:
+          VERSION: ${{ needs.publish.outputs.version }}
+          COMMIT: ${{ needs.publish.outputs.commit }}
+        run: |
+          set -euo pipefail
+          test -f site/index.html && test -f site/.nojekyll
+          git -C pages rm -rq --ignore-unmatch .
+          cp -a site/. pages/
+          git -C pages add -A
+          if git -C pages diff --cached --quiet; then echo "the site is unchanged"; exit 0; fi
+          git -C pages -c user.name='Damien Heiser' -c user.email='dc@arf.io' commit -q -m "Argand site for $VERSION" -m "Built and tested by the checks of $COMMIT."
+          git -C pages push origin HEAD:gh-pages

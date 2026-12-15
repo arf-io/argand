@@ -1,0 +1,416 @@
+name: checks
+
+# A commit is checked once, by its pull request. Main moves only to a commit whose pull request passed (land.yml),
+# and the release publishes what that run built (release.yml), so a push to main starts nothing here.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # A publication's one commit is already the merge on top of main, so it is checked as itself and its archives
+  # name the commit that is released. Any other pull request is checked as merged with main.
+  COMMIT: ${{ startsWith(github.head_ref, 'publish/') && github.event.pull_request.head.sha || github.sha }}
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+      - name: Build the SDK
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build -j 4
+      - name: Test the SDK
+        run: ctest --test-dir build -j 4 --output-on-failure --no-tests=error --output-junit "$RUNNER_TEMP/sdk.xml"
+      - name: Library code uses the bundled math
+        run: |
+          python3 tools/use_bundled_math.py --check
+          python3 tools/name.py --check
+          python3 tools/glyphs/geometry.py --check
+          python3 tools/shipped_palettes.py --check
+      - name: Build the applications
+        run: |
+          cmake --install build --prefix "$PWD/install"
+          cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build build-apps -j 4
+      - name: Test the applications
+        run: ctest --test-dir build-apps -j 2 --output-on-failure --no-tests=error --output-junit "$RUNNER_TEMP/apps.xml"
+      # A test skipped because a tool is missing proves nothing. The Studio's export tests for
+      # languages whose toolchain this runner may lack are the only skips allowed.
+      # The Studio's export tests for Go, Rust, Python and TypeScript need those toolchains and
+      # run in the bindings job, which allows no skip. Here they may skip. Everything else must
+      # run and pass, and the web host's tests and the kit's server test must exist.
+      - name: No test skipped, failed or missing
+        run: |
+          allow=
+          for name in studio_python_runtime studio_export_rust studio_export_go studio_export_python studio_export_typescript \
+                      studio_single_rust studio_single_go studio_single_python studio_single_typescript \
+                      page_program_rust page_program_go page_program_python page_program_typescript; do
+            allow="$allow --allow $name"
+          done
+          python3 tools/check_junit.py $allow --require studio_export_c \
+            --require web_host_unit --require web_host_wire --require web_host_page --require kit_serve \
+            "$RUNNER_TEMP/sdk.xml" "$RUNNER_TEMP/apps.xml"
+      - name: The widget documents render what the widget sheet draws
+        run: |
+          cmake -S examples/scene-json -B build-scene -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build build-scene -j 4 --target scene_json
+          cmake -S examples/widget-sheet -B build-widgets -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build build-widgets -j 4
+          SCENE_JSON="$PWD/build-scene/scene_json" WIDGET_SHEET="$PWD/build-widgets/widget_sheet" \
+            ARGAND_DOCUMENTS_OUT="$RUNNER_TEMP/documents" python3 tools/scenes/check_documents.py --widgets-only
+      - name: The catalog vocabulary
+        run: |
+          cmake -S catalog -B build-catalog -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build build-catalog -j 4
+          ctest --test-dir build-catalog --output-on-failure --no-tests=error
+
+  tools:
+    name: checking tools, link options and the committed bundle
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: The repository's own checking tools
+        run: |
+          python3 tools/test_check_commits.py
+          python3 tools/test_check_junit.py
+          python3 tools/test_check_link_options.py
+      - name: A sanitized SDK publishes the options its bindings repeat
+        run: |
+          CC=gcc CXX=g++ cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DARGAND_SANITIZE=ON -DBUILD_TESTING=OFF -DARGAND_BUILD_EXAMPLES=OFF
+          cmake --build build-asan -j 4
+          cmake --install build-asan --prefix "$PWD/install-asan"
+          # The Python build script it reads imports cffi: use an environment that has it.
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install 'cffi>=1.17'
+          "$RUNNER_TEMP/venv/bin/python" tools/check_link_options.py "$PWD/install-asan"
+      - name: Install the WASI build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake
+          curl --fail --show-error --silent --location --retry 6 --retry-all-errors --retry-delay 5 https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz -o "$RUNNER_TEMP/zig.tar.xz"
+          echo "02aa270f183da276e5b5920b1dac44a63f1a49e55050ebde3aecc9eb82f93239  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/zig-x86_64-linux-0.15.2" >> "$GITHUB_PATH"
+      - name: Build the complete site
+        run: node site/build.mjs
+      - name: The page flattens translucent colors as the presenter does
+        run: |
+          cmake -S . -B build-flatten-sdk -DCMAKE_TOOLCHAIN_FILE="$PWD/tools/wasi/toolchain.cmake" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DARGAND_BUILD_EXAMPLES=OFF -DCMAKE_C_FLAGS=
+          cmake --build build-flatten-sdk -j 4
+          cmake --install build-flatten-sdk --prefix "$PWD/install-flatten"
+          cmake -S apps -B build-flatten -DCMAKE_TOOLCHAIN_FILE="$PWD/tools/wasi/toolchain.cmake" -DCMAKE_PREFIX_PATH="$PWD/install-flatten" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-flatten -j 4 --target ak_flatten_test
+          node apps/kit/test/flatten_web.mjs build-flatten/ak_flatten_test.wasm
+      - name: Test the site
+        run: node --test site/test/*.test.mjs
+      - name: Keep the site, for the release to publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist-site
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: The committed TypeScript bundle is what the sources build
+        run: |
+          cd bindings/typescript
+          npm ci
+          ARGAND_SDK_PREFIX="$PWD/../../build-gallery/install-wasi" ARGAND_WASI_TOOLCHAIN="$PWD/../../tools/wasi/toolchain.cmake" npm run build
+          if [ -n "$(git status --porcelain -- dist)" ]; then
+            git status --short -- dist
+            echo "bindings/typescript/dist differs from a rebuild: commit the rebuilt files" >&2
+            exit 1
+          fi
+          npm test
+
+  bindings:
+    name: Python, Rust and Go bindings
+    runs-on: ubuntu-24.04
+    env:
+      CARGO_BUILD_JOBS: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: bindings/go/go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install binding toolchains
+        run: |
+          sudo apt-get update
+          # The repository needs Go 1.23, Rust 1.82 and Node 22.18 or later, and network
+          # access (cargo fetches the crates, npm the packages). The toolchains in use are shown.
+          sudo apt-get install -y --no-install-recommends cmake gcc g++ libclang-dev python3-venv python3-dev libffi-dev
+          # A graphics processor drawn by the processor, for the scenes that draw with one.
+          sudo apt-get install -y --no-install-recommends libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri
+          rustc --version
+          go version
+          node --version
+      - name: Build the native SDK for the bindings
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=OFF -DARGAND_BUILD_EXAMPLES=OFF
+          cmake --build build -j 4
+          cmake --install build --prefix "$PWD/install"
+          # The app kit, which Rust's feature "kit" links.
+          cmake -S apps/kit -B build-kit -DCMAKE_BUILD_TYPE=Debug -DAK_GUI=OFF -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build build-kit -j 4
+          cmake --install build-kit --prefix "$PWD/install"
+      - name: Test the installed Python package
+        run: |
+          export ARGAND_SDK_PREFIX="$PWD/install" ARGAND_PYTHON_COMPONENTS=posix_host,gpu,graph,spatial,simulation
+          python3 -m venv "$RUNNER_TEMP/venv"
+          . "$RUNNER_TEMP/venv/bin/activate"
+          python -m pip install ./bindings/python
+          python -m unittest discover -s bindings/python/tests
+      - name: Test Rust with all features
+        run: ARGAND_SDK_PREFIX="$PWD/install" cargo test --manifest-path bindings/rust/Cargo.toml --locked --all-features
+      - name: Test Go with all POSIX components
+        working-directory: bindings/go
+        run: |
+          go run ./cmd/argand-config -prefix "$PWD/../../install" -components posix_host,gpu,graph,spatial,simulation > "$RUNNER_TEMP/go-env"
+          . "$RUNNER_TEMP/go-env"
+          go test -count=1 -tags "$ARGAND_GO_TAGS" ./...
+      - name: Run Studio's language export tests with the installed bindings
+        run: |
+          cmake -S apps -B build-apps -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake --build build-apps -j 4 --target argand-studio --target argand-play
+          export ARGAND_STUDIO_TEST_PYTHON="$RUNNER_TEMP/venv/bin/python"
+          ctest --test-dir build-apps --output-on-failure --no-tests=error \
+            -R '^(studio_python_runtime|(studio_export|studio_single|page_program)_(c|rust|go|python|typescript))$' \
+            --output-junit "$RUNNER_TEMP/studio-exports.xml"
+          # No skip is allowed here: a program that did not run proves nothing about its binding.
+          require=--require=studio_python_runtime
+          for form in studio_export studio_single page_program; do
+            for language in c rust go python typescript; do
+              require="$require --require=${form}_${language}"
+            done
+          done
+          python3 tools/check_junit.py $require "$RUNNER_TEMP/studio-exports.xml"
+      - name: Build the SDK with the sanitizers (gcc)
+        run: |
+          CC=gcc CXX=g++ cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DARGAND_SANITIZE=ON -DBUILD_TESTING=OFF -DARGAND_BUILD_EXAMPLES=OFF
+          cmake --build build-asan -j 4
+          cmake --install build-asan --prefix "$PWD/install-asan"
+          cmake -S apps/kit -B build-kit-asan -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DAK_GUI=OFF -DCMAKE_PREFIX_PATH="$PWD/install-asan"
+          cmake --build build-kit-asan -j 4
+          cmake --install build-kit-asan --prefix "$PWD/install-asan"
+          # The Python build script it reads imports cffi: use the environment the package was installed into.
+          "$RUNNER_TEMP/venv/bin/python" tools/check_link_options.py "$PWD/install-asan"
+      - name: Test Rust, Go and Python against the sanitized SDK
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          # Links the Rust tests against the instrumented archives and runs them.
+          python3 tools/check_sanitized_rust.py "$PWD/install-asan" "$PWD/target-asan"
+          (cd bindings/go &&
+            go run ./cmd/argand-config -prefix "$PWD/../../install-asan" -components posix_host,gpu,graph,spatial,simulation > "$RUNNER_TEMP/go-asan-env" &&
+            . "$RUNNER_TEMP/go-asan-env" &&
+            go test -count=1 -tags "$ARGAND_GO_TAGS" ./...)
+          # The binding's extension is instrumented and the interpreter is not, so the
+          # interpreter loads the sanitizer runtime first.
+          export ARGAND_SDK_PREFIX="$PWD/install-asan" ARGAND_PYTHON_COMPONENTS=posix_host,gpu,graph,spatial,simulation
+          python3 -m venv "$RUNNER_TEMP/venv-asan"
+          "$RUNNER_TEMP/venv-asan/bin/python" -m pip install ./bindings/python
+          LD_PRELOAD=$(gcc -print-file-name=libasan.so) "$RUNNER_TEMP/venv-asan/bin/python" -m unittest discover -s bindings/python/tests
+      - name: Run Studio's language export tests against the sanitized SDK
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          # The Studio and the programs it exports are built against the instrumented SDK. The
+          # Python program runs under the interpreter of the sanitized environment, with the
+          # runtime loaded first. The TypeScript export runs the committed wasm bundle, which
+          # the sanitizers do not reach: it is required here only so that no export is missing.
+          CC=gcc CXX=g++ cmake -S apps -B build-apps-asan -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$PWD/install-asan"
+          cmake --build build-apps-asan -j 4 --target argand-studio
+          printf '#!/bin/sh\nLD_PRELOAD=%s exec %s "$@"\n' "$(gcc -print-file-name=libasan.so)" "$RUNNER_TEMP/venv-asan/bin/python" > "$RUNNER_TEMP/python-asan"
+          chmod 755 "$RUNNER_TEMP/python-asan"
+          export ARGAND_STUDIO_TEST_PYTHON="$RUNNER_TEMP/python-asan"
+          ctest --test-dir build-apps-asan --output-on-failure --no-tests=error \
+            -R '^studio_(python_runtime|(export|single)_(c|rust|go|python|typescript))$' \
+            --output-junit "$RUNNER_TEMP/studio-exports-asan.xml"
+          # No skip is allowed: a program that did not run sanitized proves nothing about it.
+          require=--require=studio_python_runtime
+          for form in export single; do
+            for language in c rust go python typescript; do
+              require="$require --require=studio_${form}_${language}"
+            done
+          done
+          python3 tools/check_junit.py $require "$RUNNER_TEMP/studio-exports-asan.xml"
+
+  gtk-speed:
+    name: GTK host speed (optimised)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+      - name: Install GTK 4 and a private X server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev xvfb libx11-6 libxtst6
+          # OpenGL ES drawn by the processor, for the test of shaders and models on a graphics processor.
+          sudo apt-get install -y --no-install-recommends libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri
+      # The other jobs configure Debug, where the speed group only reports its figures. This one is optimised and
+      # unsanitized, and the group fails when its build is not: the 33 ms assertion bounds the host's own
+      # paint-plus-present processor time per painted frame (see the comment in tests/consumer/gtk_host.py).
+      - name: Build optimised and run the speed group with its budget live
+        env:
+          ARGAND_GTK_REQUIRE_OPTIMIZED: "1"
+        run: |
+          cmake -S . -B build-speed -DCMAKE_BUILD_TYPE=Release -DARGAND_SANITIZE=OFF -DARGAND_BUILD_GTK_HOST=ON
+          cmake --build build-speed -j 4 --target argand_gtk_host_probe
+          ctest --test-dir build-speed --output-on-failure --no-tests=error -R '^gtk_host_speed$' --output-junit "$RUNNER_TEMP/speed.xml"
+          python3 - "$RUNNER_TEMP/speed.xml" <<'PYTHON'
+          import sys
+          import xml.etree.ElementTree as ET
+          cases = [case for case in ET.parse(sys.argv[1]).findall(".//testcase") if case.get("name") == "gtk_host_speed"]
+          if len(cases) != 1 or cases[0].get("status") != "run" or any(cases[0].find(tag) is not None for tag in ("failure", "error", "skipped")):
+              sys.exit("gtk_host_speed did not pass")
+          print("gtk_host_speed ran and passed")
+          PYTHON
+
+  version:
+    name: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+      - name: Every place that holds the version agrees
+        run: python3 tools/release.py check
+      # What reaches main is a release: its version is above the last one.
+      - name: The version is above the newest release
+        if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
+        run: python3 tools/release.py increased
+
+  coverage:
+    name: coverage of changed sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+      - name: Install clang and the LLVM tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm
+          # The GTK host is measured by its own tests, which need GTK 4, a private X server and the X libraries.
+          sudo apt-get install -y --no-install-recommends pkg-config libgtk-4-dev xvfb libx11-6 libxtst6
+          # OpenGL ES drawn by the processor, for the test of shaders and models on a graphics processor.
+          sudo apt-get install -y --no-install-recommends libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri
+      - name: Every changed file under src/ is covered by at least 70%
+        if: github.event_name == 'pull_request'
+        run: python3 tools/coverage.py --since "origin/${{ github.base_ref }}" --min 70
+      - name: The library as a whole is covered by at least 70%
+        if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'publish/')
+        run: python3 tools/coverage.py --min 70
+
+  windows-coverage:
+    name: Windows console coverage
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+      - name: Measure the native Windows console adapter
+        shell: pwsh
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          & "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+          $env:PATH = "$env:ProgramFiles\LLVM\bin;$env:PATH"
+          $options = @('--windows-host', '--min', '70', '--files', 'src/windows_host.c')
+          if ($env:BASE_REF) { $options += @('--since', "origin/$env:BASE_REF") }
+          python tools/coverage.py @options
+
+  archives:
+    name: SDK archive (${{ matrix.os }}, ${{ matrix.profile }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+        profile: [complete, minimal]
+    env:
+      PROFILE: ${{ matrix.profile }}
+      PYTHONUTF8: '1'
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test the Windows checkout with MSVC
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          options=()
+          if [[ "$PROFILE" == minimal ]]; then
+            for component in GRAPH SPATIAL SIMULATION WINDOWS_HOST; do
+              options+=("-DARGAND_BUILD_${component}=OFF")
+            done
+          fi
+          cmake -S . -B build-msvc -A x64 "${options[@]}"
+          cmake --build build-msvc --config Release
+          ctest --test-dir build-msvc -C Release --no-tests=error --output-on-failure
+      - name: Build a native archive and test its relocated consumers
+        shell: bash
+        run: |
+          python tools/package_release.py --profile "$PROFILE" --output-directory release
+          archives=(release/*.tar.gz)
+          test "${#archives[@]}" -eq 1
+          python tools/check_archive_source.py "$(git rev-parse HEAD)" "${archives[@]}"
+          name=$(basename "${archives[0]}" .tar.gz)
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            [[ "$name" == *-windows-x86_64-msvc-"$PROFILE" ]]
+          fi
+          tar -xzf "${archives[0]}"
+          mv "$name" "relocated SDK"
+          prefix=$(python -c "from pathlib import Path; print(Path('relocated SDK').resolve().as_posix())")
+          cmake -S "relocated SDK/share/argand/tests/consumer" -B consumer -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$prefix"
+          cmake --build consumer --config Release
+          ctest --test-dir consumer -C Release --output-on-failure
+          if [[ "$RUNNER_OS" == Windows && "$PROFILE" == complete ]]; then
+            cmake -S "$prefix/share/argand/tests/consumer/windows_attached_console" -B attached-console \
+              "-DCMAKE_PREFIX_PATH=$prefix" "-DARGAND_EXPECTED_SOURCE_COMMIT=$(git rev-parse HEAD)"
+            cmake --build attached-console --config Release
+            ctest --test-dir attached-console -C Release --no-tests=error --output-on-failure
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-${{ matrix.os }}-${{ matrix.profile }}
+          path: release/*.tar.gz
+          if-no-files-found: error
