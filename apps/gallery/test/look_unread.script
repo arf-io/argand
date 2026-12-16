@@ -1,0 +1,12 @@
+# exhibit signal
+# size 72x22
+# A file that cannot be read is not written over, and the sheet says so.
+wait 1500
+key f4
+wait 600
+dump look-unread-0.cells
+key down
+wait 300
+key enter
+wait 900
+dump look-unread-1.cells

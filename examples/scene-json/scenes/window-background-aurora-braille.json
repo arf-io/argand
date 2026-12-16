@@ -1,0 +1,18 @@
+{
+ "size": [
+  100,
+  40
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "shade",
+   "id": "background",
+   "background": "aurora",
+   "repaintUs": 33000,
+   "backgroundOptions": {
+    "sampling": "braille"
+   }
+  }
+ ]
+}

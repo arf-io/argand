@@ -1,0 +1,527 @@
+{
+  "schema": "argand.project.v1",
+  "name": "Tidal Console",
+  "seed": 913,
+  "width": 120,
+  "height": 40,
+  "background": 725532,
+  "timeUs": 900000,
+  "timeline": [
+    {
+      "timeUs": 0,
+      "command": {
+        "op": "edge",
+        "from": 10,
+        "to": 11,
+        "kind": "reference"
+      }
+    },
+    {
+      "timeUs": 1600000,
+      "command": {
+        "op": "widget",
+        "id": 6,
+        "data": [
+          0.13,
+          0.29,
+          0.61,
+          0.87,
+          0.75,
+          0.53,
+          0.35,
+          0.18,
+          0.12
+        ],
+        "replay": true
+      }
+    }
+  ],
+  "final": [],
+  "commands": [
+    {
+      "op": "environment",
+      "presentation": "canvas",
+      "style": "solid",
+      "stars": 0,
+      "background": 725532,
+      "sampling": "braille"
+    },
+    {
+      "op": "scene-art",
+      "scene": "tidal-glass",
+      "width": 120,
+      "height": 40,
+      "timeMs": null,
+      "controls": {
+        "cameraX": -68,
+        "cameraY": 48,
+        "cameraZ": -96,
+        "yaw": 35,
+        "pitch": -22,
+        "roll": 0,
+        "fov": 62,
+        "projection": 1,
+        "span": 220,
+        "flow": 1,
+        "travel": 0,
+        "seed": 913,
+        "redshift": 0.8,
+        "discTilt": 12,
+        "detail": 1,
+        "waterAlpha": 0.94,
+        "background": 725532,
+        "sampling": 1
+      },
+      "detail": {
+        "waveHeight": 1.3984375,
+        "wavelength": 34,
+        "windAngle": 22,
+        "crossSwell": 0.48,
+        "choppiness": 0.43,
+        "foam": 0.62,
+        "waveSpeed": 1,
+        "joinRiver": 1
+      }
+    },
+    {
+      "op": "camera",
+      "profile": "original",
+      "navigation": "orbit",
+      "target": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "layout",
+      "dimensions": 2,
+      "mode": "layered"
+    },
+    {
+      "op": "camera",
+      "profile": "original",
+      "position": [
+        0,
+        34,
+        120
+      ],
+      "yaw": 0,
+      "pitch": -16,
+      "roll": 0,
+      "orthographic": true,
+      "span": 150
+    }
+  ],
+  "resources": {},
+  "prompt": {
+    "active": true,
+    "mode": "grow",
+    "minRows": 2,
+    "maxRows": 3,
+    "border": "rounded",
+    "padding": 1,
+    "alpha": 0.92,
+    "text": "Describe the next survey…",
+    "appearance": {
+      "cursor": {
+        "shape": "bar",
+        "color": "#86d5c0",
+        "blinkMs": 700,
+        "duty": 0.65
+      },
+      "weather": {
+        "style": "rain",
+        "intensity": 0.8,
+        "lifeMs": 1400,
+        "speed": 14,
+        "paste": "burst"
+      }
+    }
+  },
+  "elements": [
+    {
+      "id": 1,
+      "kind": "box",
+      "name": "Panel",
+      "geometry": {
+        "x": 2,
+        "y": 1,
+        "width": 116,
+        "height": 4
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "rounded",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270,
+        "opacity": 0.92,
+        "border": "rounded"
+      }
+    },
+    {
+      "id": 2,
+      "kind": "text",
+      "name": "TIDAL CONSOLE",
+      "geometry": {
+        "x": 5,
+        "y": 2,
+        "width": 46,
+        "height": 1
+      },
+      "props": {
+        "text": "TIDAL CONSOLE",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 3,
+      "kind": "text",
+      "name": "SURVEY 913  /  OPEN WATER",
+      "geometry": {
+        "x": 79,
+        "y": 2,
+        "width": 35,
+        "height": 1
+      },
+      "props": {
+        "text": "SURVEY 913  /  OPEN WATER",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 4,
+      "kind": "box",
+      "name": "Panel",
+      "geometry": {
+        "x": 3,
+        "y": 7,
+        "width": 40,
+        "height": 21
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "rounded",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270,
+        "opacity": 0.92,
+        "border": "rounded"
+      }
+    },
+    {
+      "id": 5,
+      "kind": "text",
+      "name": "SWELL ENERGY",
+      "geometry": {
+        "x": 6,
+        "y": 8,
+        "width": 34,
+        "height": 1
+      },
+      "props": {
+        "text": "SWELL ENERGY",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 6,
+      "kind": "line",
+      "name": "Wave spectrum",
+      "geometry": {
+        "x": 6,
+        "y": 11,
+        "width": 34,
+        "height": 10
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true,
+        "data": [
+          0.1,
+          0.22,
+          0.48,
+          0.78,
+          0.92,
+          0.69,
+          0.41,
+          0.27,
+          0.15
+        ],
+        "sampling": "braille",
+        "revealMs": 1800
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 7,
+      "kind": "text",
+      "name": "WIND 22°   FOAM 62%",
+      "geometry": {
+        "x": 6,
+        "y": 24,
+        "width": 34,
+        "height": 1
+      },
+      "props": {
+        "text": "WIND 22°   FOAM 62%",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 15183219,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 10,
+      "kind": "graph-node",
+      "name": "Buoy A",
+      "geometry": {
+        "x": 66,
+        "y": 7,
+        "width": 20,
+        "height": 4
+      },
+      "props": {
+        "label": "BUOY A",
+        "detail": "",
+        "pinned": true,
+        "showDetail": false,
+        "showKind": false,
+        "showStatus": false,
+        "showSha": false,
+        "color": 8836544,
+        "padding": 1
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {}
+    },
+    {
+      "id": 11,
+      "kind": "graph-node",
+      "name": "Buoy B",
+      "geometry": {
+        "x": 97,
+        "y": 12,
+        "width": 20,
+        "height": 4
+      },
+      "props": {
+        "label": "BUOY B",
+        "detail": "",
+        "pinned": true,
+        "showDetail": false,
+        "showKind": false,
+        "showStatus": false,
+        "showSha": false,
+        "color": 15183219,
+        "padding": 1
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {}
+    },
+    {
+      "id": 12,
+      "kind": "window",
+      "name": "Survey log",
+      "geometry": {
+        "x": 69,
+        "y": 22,
+        "width": 42,
+        "height": 8
+      },
+      "props": {
+        "title": "SURVEY LOG",
+        "text": "A  North buoy online\nB  East buoy online\n\nCurrent: cross swell\nSampling: continuous",
+        "alpha": 0.88,
+        "durationMs": 0,
+        "effect": "window-transition/glass-dissolve",
+        "yaw": -8,
+        "padding": 1
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {}
+    },
+    {
+      "id": 13,
+      "kind": "indicator",
+      "name": "Sampling pulse",
+      "geometry": {
+        "x": 6,
+        "y": 31,
+        "width": 2,
+        "height": 1
+      },
+      "props": {
+        "sequence": "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏",
+        "stepMs": 90,
+        "material": 1
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544
+      }
+    },
+    {
+      "id": 14,
+      "kind": "text",
+      "name": "SAMPLING THE SURFACE",
+      "geometry": {
+        "x": 10,
+        "y": 31,
+        "width": 40,
+        "height": 1
+      },
+      "props": {
+        "text": "SAMPLING THE SURFACE",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 20,
+      "kind": "button",
+      "name": "Winter swell",
+      "geometry": {
+        "x": 82,
+        "y": 31,
+        "width": 30,
+        "height": 3
+      },
+      "props": {
+        "text": "WINTER SWELL",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": [
+          {
+            "op": "widget",
+            "id": 20,
+            "active": true,
+            "text": "SWELL ACTIVE"
+          },
+          {
+            "op": "scene-art",
+            "detail": {
+              "waveHeight": 3.1,
+              "wavelength": 19,
+              "windAngle": 42,
+              "crossSwell": 0.82,
+              "choppiness": 0.8,
+              "foam": 0.9,
+              "waveSpeed": 1.25
+            }
+          },
+          {
+            "op": "draft",
+            "text": "Winter swell survey.",
+            "emitWeather": true
+          }
+        ]
+      },
+      "appearance": {
+        "foreground": 15183219,
+        "background": 1055270,
+        "border": "rounded"
+      }
+    }
+  ]
+}

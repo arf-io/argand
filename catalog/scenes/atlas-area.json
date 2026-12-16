@@ -1,0 +1,102 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "environment",
+   "style": "wave",
+   "stars": 60
+  },
+  {
+   "op": "area",
+   "id": 2,
+   "x": 8,
+   "y": 5,
+   "width": 100,
+   "height": 8,
+   "padding": 1,
+   "border": "rounded",
+   "alpha": 0.5,
+   "speedX": 10,
+   "speedY": 1
+  },
+  {
+   "op": "status",
+   "id": 2,
+   "area": 2,
+   "text": "STATUS AREA",
+   "durationMs": 30000,
+   "mode": "horizontal"
+  },
+  {
+   "op": "area",
+   "id": 3,
+   "parent": 2,
+   "x": 3,
+   "y": 3,
+   "width": 90,
+   "height": 3,
+   "border": "double",
+   "alpha": 0.25,
+   "speedX": 7,
+   "material": 3
+  },
+  {
+   "op": "status",
+   "id": 3,
+   "area": 3,
+   "text": "A nested message drifts independently inside its parent clipping region",
+   "durationMs": 30000,
+   "mode": "horizontal-fade"
+  },
+  {
+   "op": "area",
+   "id": 4,
+   "x": 20,
+   "y": 18,
+   "width": 77,
+   "height": 6,
+   "border": "rounded",
+   "alpha": 0.72,
+   "fadeMs": 800
+  },
+  {
+   "op": "status",
+   "id": 4,
+   "area": 4,
+   "text": "TOAST / Waiting for native contract qualification.\n",
+   "durationMs": 12000,
+   "mode": "fade"
+  },
+  {
+   "op": "indicator",
+   "id": 2,
+   "x": 10,
+   "y": 27,
+   "sequence": "\u25d0\u25d3\u25d1\u25d2",
+   "stepMs": 150
+  },
+  {
+   "op": "indicator",
+   "id": 3,
+   "x": 15,
+   "y": 27,
+   "sequence": "\u2801\u2802\u2804\u2840\u2880\u2820\u2810\u2808",
+   "stepMs": 90
+  },
+  {
+   "op": "pause",
+   "paused": false
+  }
+ ]
+}

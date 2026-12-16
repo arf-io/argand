@@ -1,0 +1,24 @@
+# camera_sky poses script: rig-remap. The language is described in ../poses.c.
+camera 0.0 10.0 40.0 0.0 -14.0 0.0
+rig orbit
+axis 0 look-z 0 1.5
+axis 1 pan-y 1 0.25
+axis 2 orbit-z 0 2.0
+time 100000
+input 10.0 0.0 0.0
+print
+time 200000
+input 0.0 6.0 0.0
+print
+time 300000
+input -25.0 -3.0 0.0
+print
+time 400000
+input 0.0 0.0 4.0
+print
+time 500000
+input 40.0 12.0 9.0
+print
+time 600000
+input -7.0 -7.0 -7.0
+print

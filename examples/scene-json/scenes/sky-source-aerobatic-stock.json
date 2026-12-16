@@ -1,0 +1,89 @@
+{
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1000000,
+ "steps": [
+  {
+   "op": "backdrop",
+   "id": "sky",
+   "layers": [
+    {
+     "kind": "field",
+     "field": {
+      "sky": "solid"
+     }
+    },
+    {
+     "kind": "stars",
+     "stars": {
+      "sky": "source"
+     }
+    }
+   ],
+   "view": {
+    "background": "#111018",
+    "camera": {
+     "flight": {
+      "kind": "steps",
+      "repeat": true,
+      "origin": {
+       "position": [
+        0,
+        0,
+        0
+       ],
+       "yaw": 0,
+       "pitch": 0,
+       "roll": 0
+      },
+      "steps": [
+       {
+        "kind": "turn",
+        "durationUs": 8000000,
+        "speed": 10,
+        "degrees": 120,
+        "pitch": 20,
+        "roll": 720,
+        "bank": 30,
+        "coordinated": true
+       },
+       {
+        "kind": "roll",
+        "durationUs": 4000000,
+        "speed": 12,
+        "degrees": 360,
+        "yaw": -30
+       },
+       {
+        "kind": "cruise",
+        "durationUs": 6000000,
+        "speed": 10,
+        "pitch": 360
+       },
+       {
+        "kind": "dive",
+        "durationUs": 6000000,
+        "speed": 10,
+        "degrees": 20,
+        "yaw": 47,
+        "bank": 30,
+        "coordinated": true
+       }
+      ]
+     },
+     "exposureUs": 100000
+    },
+    "fovDegrees": 70,
+    "nearDepth": 0.1,
+    "farDepth": 1000
+   },
+   "clock": {
+    "expression": {
+     "time": "us"
+    }
+   }
+  }
+ ]
+}

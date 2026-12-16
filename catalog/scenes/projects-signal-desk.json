@@ -1,0 +1,533 @@
+{
+ "vocabulary": "catalog",
+ "seed": 417,
+ "size": [
+  120,
+  40
+ ],
+ "timeUs": 1850000,
+ "steps": [
+  {
+   "op": "reset",
+   "seed": 417
+  },
+  {
+   "op": "resize",
+   "width": 120,
+   "height": 40
+  },
+  {
+   "op": "environment",
+   "style": "solid",
+   "background": 725532,
+   "stars": 0
+  },
+  {
+   "op": "floor",
+   "enabled": false,
+   "visible": false
+  },
+  {
+   "op": "camera",
+   "profile": "default",
+   "position": [
+    0,
+    0,
+    120
+   ],
+   "yaw": 0,
+   "pitch": 0,
+   "roll": 0,
+   "orthographic": true,
+   "span": 120
+  },
+  {
+   "op": "material",
+   "id": 1,
+   "space": "rgb",
+   "channels": {
+    "r": 0.8745098039215686,
+    "g": 0.8470588235294118,
+    "b": 0.788235294117647
+   }
+  },
+  {
+   "op": "material",
+   "id": 2,
+   "space": "rgb",
+   "channels": {
+    "r": 0.0784313725490196,
+    "g": 0.11372549019607843,
+    "b": 0.15294117647058825
+   }
+  },
+  {
+   "op": "environment",
+   "presentation": "canvas",
+   "style": "solid",
+   "stars": 0,
+   "background": 725532,
+   "sampling": "braille"
+  },
+  {
+   "op": "scene-art",
+   "scene": "pearl-cascade",
+   "width": 120,
+   "height": 40,
+   "timeMs": null,
+   "controls": {
+    "cameraX": -68,
+    "cameraY": 58,
+    "cameraZ": -96,
+    "yaw": 35,
+    "pitch": -22,
+    "roll": 0,
+    "fov": 62,
+    "projection": 1,
+    "span": 170,
+    "flow": 1,
+    "travel": 0,
+    "seed": 417,
+    "redshift": 0.8,
+    "discTilt": 12,
+    "detail": 1,
+    "waterAlpha": 0.94,
+    "background": 725532,
+    "sampling": 1
+   },
+   "detail": {
+    "waveHeight": 1.3984375,
+    "wavelength": 34,
+    "windAngle": 22,
+    "crossSwell": 0.48,
+    "choppiness": 0.43,
+    "foam": 0.62,
+    "waveSpeed": 1,
+    "joinRiver": 1
+   }
+  },
+  {
+   "op": "camera",
+   "profile": "original",
+   "navigation": "orbit",
+   "target": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "op": "prompt",
+   "active": true,
+   "mode": "grow",
+   "minRows": 2,
+   "maxRows": 3,
+   "border": "rounded",
+   "padding": 1,
+   "alpha": 0.92
+  },
+  {
+   "op": "draft",
+   "text": "Send a message to the relay\u2026",
+   "emitWeather": false
+  },
+  {
+   "op": "prompt-appearance",
+   "cursor": {
+    "shape": "bar",
+    "color": "#86d5c0",
+    "blinkMs": 700,
+    "duty": 0.65
+   },
+   "weather": {
+    "style": "ripples",
+    "intensity": 0.8,
+    "lifeMs": 1400,
+    "speed": 14,
+    "paste": "burst"
+   }
+  },
+  {
+   "op": "material",
+   "id": 15,
+   "space": "rgb",
+   "channels": {
+    "r": 0.6039215686274509,
+    "g": 0.6627450980392157,
+    "b": 0.7098039215686275
+   }
+  },
+  {
+   "op": "material",
+   "id": 14,
+   "space": "rgb",
+   "channels": {
+    "r": 0.06274509803921569,
+    "g": 0.10196078431372549,
+    "b": 0.14901960784313725
+   }
+  },
+  {
+   "op": "widget",
+   "id": 1,
+   "kind": "box",
+   "x": 2,
+   "y": 1,
+   "width": 116,
+   "height": 4,
+   "text": "",
+   "padding": 0,
+   "border": "rounded",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 0.92,
+   "enabled": true
+  },
+  {
+   "op": "material",
+   "id": 13,
+   "space": "rgb",
+   "channels": {
+    "r": 0.5254901960784314,
+    "g": 0.8352941176470589,
+    "b": 0.7529411764705882
+   }
+  },
+  {
+   "op": "widget",
+   "id": 2,
+   "kind": "text",
+   "x": 5,
+   "y": 2,
+   "width": 42,
+   "height": 1,
+   "text": "SIGNAL DESK",
+   "padding": 0,
+   "border": "none",
+   "material": 13,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 3,
+   "kind": "text",
+   "x": 82,
+   "y": 2,
+   "width": 32,
+   "height": 1,
+   "text": "NORTH RELAY  /  07:42",
+   "padding": 0,
+   "border": "none",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 4,
+   "kind": "box",
+   "x": 3,
+   "y": 6,
+   "width": 64,
+   "height": 25,
+   "text": "",
+   "padding": 0,
+   "border": "rounded",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 0.92,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 5,
+   "kind": "text",
+   "x": 6,
+   "y": 7,
+   "width": 58,
+   "height": 1,
+   "text": "RECEIVED SIGNAL",
+   "padding": 0,
+   "border": "none",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 11,
+   "kind": "line",
+   "x": 6,
+   "y": 9,
+   "width": 58,
+   "height": 12,
+   "text": "",
+   "padding": 0,
+   "border": "none",
+   "material": 13,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true,
+   "data": [
+    0.12,
+    0.24,
+    0.18,
+    0.46,
+    0.37,
+    0.7,
+    0.58,
+    0.83,
+    0.72,
+    0.94,
+    0.65,
+    0.8
+   ],
+   "sampling": "braille",
+   "revealMs": 1300
+  },
+  {
+   "op": "material",
+   "id": 12,
+   "space": "rgb",
+   "channels": {
+    "r": 0.9058823529411765,
+    "g": 0.6784313725490196,
+    "b": 0.45098039215686275
+   }
+  },
+  {
+   "op": "widget",
+   "id": 12,
+   "kind": "bars",
+   "x": 6,
+   "y": 23,
+   "width": 58,
+   "height": 6,
+   "text": "",
+   "padding": 0,
+   "border": "none",
+   "material": 12,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true,
+   "data": [
+    0.3,
+    0.65,
+    0.88,
+    0.52,
+    0.71,
+    0.92,
+    0.43,
+    0.68
+   ],
+   "sampling": "braille",
+   "revealMs": 900
+  },
+  {
+   "op": "widget",
+   "id": 6,
+   "kind": "box",
+   "x": 77,
+   "y": 6,
+   "width": 38,
+   "height": 23,
+   "text": "",
+   "padding": 0,
+   "border": "rounded",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 0.92,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 7,
+   "kind": "text",
+   "x": 81,
+   "y": 7,
+   "width": 30,
+   "height": 1,
+   "text": "LINK QUALITY",
+   "padding": 0,
+   "border": "none",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 13,
+   "kind": "donut",
+   "x": 81,
+   "y": 9,
+   "width": 30,
+   "height": 11,
+   "text": "",
+   "padding": 0,
+   "border": "none",
+   "material": 13,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true,
+   "data": [
+    61,
+    24,
+    15
+   ],
+   "sampling": "braille",
+   "revealMs": 1500,
+   "cellAspect": 2,
+   "innerRadius": 0.63
+  },
+  {
+   "op": "material",
+   "id": 11,
+   "space": "rgb",
+   "channels": {
+    "r": 0.8941176470588236,
+    "g": 0.8745098039215686,
+    "b": 0.8117647058823529
+   }
+  },
+  {
+   "op": "widget",
+   "id": 14,
+   "kind": "digits",
+   "x": 87,
+   "y": 20,
+   "width": 18,
+   "height": 4,
+   "text": "",
+   "padding": 0,
+   "border": "none",
+   "material": 11,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true,
+   "value": 87,
+   "min": 0,
+   "max": 100
+  },
+  {
+   "op": "widget",
+   "id": 18,
+   "kind": "text",
+   "x": 80,
+   "y": 26,
+   "width": 33,
+   "height": 1,
+   "text": "RECEIVING / CHANNEL 04",
+   "padding": 0,
+   "border": "none",
+   "material": 13,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "source-stage-component",
+   "id": 16,
+   "kind": "rule",
+   "x": 6,
+   "y": 32,
+   "width": 55,
+   "height": 1,
+   "text": "",
+   "fg": 8836544,
+   "bg": 725532,
+   "fgOpacity": 1000,
+   "bgOpacity": 0,
+   "style": 8,
+   "colorAnimation": 1,
+   "hueBase": 150,
+   "hueSpeed": 24
+  },
+  {
+   "op": "widget",
+   "id": 20,
+   "kind": "button",
+   "x": 83,
+   "y": 31,
+   "width": 28,
+   "height": 3,
+   "text": "ACKNOWLEDGE",
+   "padding": 0,
+   "border": "rounded",
+   "material": 12,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "time",
+   "timeUs": 650000
+  },
+  {
+   "advance": 1400000
+  },
+  {
+   "op": "widget",
+   "id": 11,
+   "data": [
+    0.3,
+    0.35,
+    0.52,
+    0.4,
+    0.68,
+    0.55,
+    0.83,
+    0.74,
+    0.91,
+    0.78,
+    0.63,
+    0.88
+   ],
+   "replay": true
+  },
+  {
+   "advance": 2500000
+  },
+  {
+   "op": "widget",
+   "id": 12,
+   "data": [
+    0.44,
+    0.72,
+    0.92,
+    0.58,
+    0.81,
+    0.75,
+    0.56,
+    0.83
+   ],
+   "replay": true
+  },
+  {
+   "advance": 3200000
+  },
+  {
+   "op": "widget",
+   "id": 11,
+   "data": [
+    0.22,
+    0.41,
+    0.38,
+    0.65,
+    0.54,
+    0.84,
+    0.7,
+    0.92,
+    0.66,
+    0.81,
+    0.74,
+    0.96
+   ],
+   "replay": true
+  }
+ ]
+}

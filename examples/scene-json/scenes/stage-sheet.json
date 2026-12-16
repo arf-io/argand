@@ -1,0 +1,409 @@
+{
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#101319"
+  },
+  {
+   "op": "box",
+   "id": "stage",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 80,
+     "max": 80,
+     "bounded": true
+    },
+    "rows": {
+     "min": 24,
+     "max": 24,
+     "bounded": true
+    }
+   },
+   "parent": "screen"
+  },
+  {
+   "op": "box",
+   "id": "n0-at",
+   "parent": "stage",
+   "kind": "stack",
+   "padding": {
+    "left": 4,
+    "top": 2
+   },
+   "item": {
+    "columns": {
+     "min": 40,
+     "max": 40,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "op": "panel",
+   "id": "n0-slot",
+   "parent": "n0-at",
+   "paintHook": {
+    "callback": "stage-blend",
+    "params": {
+     "node": "kind=text x=4 y=2 width=40 height=1 colorAnimation=1 texthex=417267616e642073746167652074657874",
+     "role": "fill",
+     "dx": 0,
+     "dy": 0
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "n0-body",
+   "parent": "n0-slot",
+   "kind": "stack",
+   "item": {
+    "columns": {
+     "min": 40,
+     "max": 40,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "n0-text-at",
+   "parent": "n0-body",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0
+   },
+   "item": {
+    "columns": {
+     "min": 40,
+     "max": 40,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "op": "label",
+   "id": "n0-text",
+   "parent": "n0-text-at",
+   "text": "Argand stage text",
+   "width": {
+    "ambiguous": 1,
+    "emoji": 1
+   },
+   "wrap": "cluster",
+   "direction": "ltr",
+   "tabStop": 4,
+   "foreground": "#e2d9c9",
+   "paintHook": {
+    "callback": "stage-ink",
+    "params": {
+     "node": "kind=text x=4 y=2 width=40 height=1 colorAnimation=1 texthex=417267616e642073746167652074657874",
+     "role": "text",
+     "dx": 0,
+     "dy": 0
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "n1-at",
+   "parent": "stage",
+   "kind": "stack",
+   "padding": {
+    "left": 2,
+    "top": 5
+   },
+   "item": {
+    "columns": {
+     "min": 36,
+     "max": 36,
+     "bounded": true
+    },
+    "rows": {
+     "min": 5,
+     "max": 5,
+     "bounded": true
+    }
+   },
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "op": "panel",
+   "id": "n1-slot",
+   "parent": "n1-at",
+   "paintHook": {
+    "callback": "stage-blend",
+    "params": {
+     "node": "kind=box x=2 y=5 width=36 height=5 style=1 hueSpeed=40 texthex=537461676520626f78",
+     "role": "fill",
+     "dx": 0,
+     "dy": 0
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "n1-body",
+   "parent": "n1-slot",
+   "kind": "stack",
+   "item": {
+    "columns": {
+     "min": 36,
+     "max": 36,
+     "bounded": true
+    },
+    "rows": {
+     "min": 5,
+     "max": 5,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "n1-frame-at",
+   "parent": "n1-body",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0
+   },
+   "item": {
+    "columns": {
+     "min": 36,
+     "max": 36,
+     "bounded": true
+    },
+    "rows": {
+     "min": 5,
+     "max": 5,
+     "bounded": true
+    }
+   },
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "op": "panel",
+   "id": "n1-frame",
+   "parent": "n1-frame-at",
+   "framed": true,
+   "border": {
+    "foreground": "#e2d9c9"
+   },
+   "glyphs": {
+    "style": "square"
+   },
+   "paintHook": {
+    "callback": "stage-ink",
+    "params": {
+     "node": "kind=box x=2 y=5 width=36 height=5 style=1 hueSpeed=40 texthex=537461676520626f78",
+     "role": "border",
+     "dx": 0,
+     "dy": 0
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "n1-text-at",
+   "parent": "n1-body",
+   "kind": "stack",
+   "padding": {
+    "left": 2,
+    "top": 0
+   },
+   "item": {
+    "columns": {
+     "min": 34,
+     "max": 34,
+     "bounded": true
+    },
+    "rows": {
+     "min": 5,
+     "max": 5,
+     "bounded": true
+    }
+   },
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "op": "label",
+   "id": "n1-text",
+   "parent": "n1-text-at",
+   "text": "Stage box",
+   "width": {
+    "ambiguous": 1,
+    "emoji": 1
+   },
+   "wrap": "cluster",
+   "direction": "ltr",
+   "tabStop": 4,
+   "foreground": "#e2d9c9",
+   "paintHook": {
+    "callback": "stage-ink",
+    "params": {
+     "node": "kind=box x=2 y=5 width=36 height=5 style=1 hueSpeed=40 texthex=537461676520626f78",
+     "role": "text",
+     "dx": 2,
+     "dy": 0
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "n2-at",
+   "parent": "stage",
+   "kind": "stack",
+   "padding": {
+    "left": 2,
+    "top": 12
+   },
+   "item": {
+    "columns": {
+     "min": 50,
+     "max": 50,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "op": "panel",
+   "id": "n2-slot",
+   "parent": "n2-at",
+   "paintHook": {
+    "callback": "stage-blend",
+    "params": {
+     "node": "kind=rule x=2 y=12 width=50 height=1 style=3 colorAnimation=1",
+     "role": "fill",
+     "dx": 0,
+     "dy": 0
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "n2-body",
+   "parent": "n2-slot",
+   "kind": "stack",
+   "item": {
+    "columns": {
+     "min": 50,
+     "max": 50,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "n2-rule-at",
+   "parent": "n2-body",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0
+   },
+   "item": {
+    "columns": {
+     "min": 50,
+     "max": 50,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "offset": [
+    0,
+    0
+   ]
+  },
+  {
+   "op": "rule",
+   "id": "n2-rule",
+   "parent": "n2-rule-at",
+   "foreground": "#e2d9c9",
+   "pattern": {
+    "glyphs": [
+     "·",
+     "⋅",
+     "∙",
+     "·"
+    ],
+    "stepUs": 150000,
+    "backward": true
+   },
+   "paintHook": {
+    "callback": "stage-ink",
+    "params": {
+     "node": "kind=rule x=2 y=12 width=50 height=1 style=3 colorAnimation=1",
+     "role": "rule",
+     "dx": 0,
+     "dy": 0,
+     "vertical": false
+    }
+   }
+  }
+ ]
+}

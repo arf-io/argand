@@ -1,0 +1,19 @@
+# camera_sky poses script: flight-banked. The language is described in ../poses.c.
+camera 0.0 0.0 0.0 -18.0 8.0 12.0
+steps constant
+step turn 18000.0 9.0 -90.0 32.0 1
+fly
+time 0
+print
+time 1200000
+print
+time 4500000
+print
+time 9000000
+print
+time 13500000
+print
+time 18000000
+print
+time 25000000
+print

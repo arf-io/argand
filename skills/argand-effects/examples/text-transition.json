@@ -1,0 +1,17 @@
+{"size": [80, 24], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#0c0d16"},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column",
+  "padding": {"left": 4, "top": 2, "right": 4, "bottom": 2}, "gap": 1,
+  "item": {"growColumns": true, "rows": {"min": 1, "max": 1, "bounded": true}}},
+ {"op": "label", "id": "head", "parent": "page", "text": "RELEASE PIPELINE", "foreground": "#6d6f98"},
+ {"op": "text-effect", "id": "status", "parent": "page", "text": "DEPLOY 2030.11 COMPLETE",
+  "foreground": "#eeedf8", "transition": "departure-board",
+  "transitionOptions": {"seed": 7, "durationUs": 700000, "staggerUs": 30000,
+                        "alphabet": " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789."},
+  "startUs": 0, "doneUs": 2500000, "frameUs": 33000},
+ {"op": "text-effect", "id": "detail", "parent": "page", "text": "41 services rolled, 0 failed",
+  "foreground": "#b7b8d2", "transition": "cipher-resolve",
+  "transitionOptions": {"seed": 3, "alphabet": "·:░▒", "scrambleHz": 30},
+  "startUs": 1200000, "doneUs": 3500000, "frameUs": 33000},
+ {"op": "label", "id": "foot", "parent": "page", "text": "next window 04:00 UTC", "foreground": "#6d6f98"}
+]}

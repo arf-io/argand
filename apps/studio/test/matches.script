@@ -1,0 +1,96 @@
+# size 120x36
+# A colour written #rrggbb has its alpha on the desk too, under it and with a
+# track. In the picker stand the colours that go with it: a press takes one, and
+# the others stay, so the next press tries another. The arrows and space do the
+# same; undo takes them back one by one. The text colour is one that can be read
+# on it. At 80x24 and at 60x20 all of it is whole. A grey has no hue to turn. The
+# story's colours keep the alpha that was set. A letter on a colour row is the
+# key it is elsewhere: o opens all options.
+wait 300
+key /
+text Label
+key enter
+wait 400
+click-on @to=14 foreground
+click-on @to=14 foreground
+wait 200
+text #3366cc
+key enter
+wait 300
+# The track is under the alpha, which is under the colour: the desk is moved to show it.
+wheel 20 20 4
+wait 200
+dump matches-desk.cells
+click-on @to=16 @dx=20 @dy=1 alpha
+wait 300
+dump matches-desk-alpha.cells
+key o
+wait 300
+dump matches-options.cells
+key escape
+wait 300
+click-on @to=14 foreground
+click-on @to=14 foreground
+wait 200
+key enter
+wait 300
+dump matches-open.cells
+size 80 24
+wait 300
+dump matches-80x24.cells
+size 60 20
+wait 300
+dump matches-60x20.cells
+key c
+wait 300
+dump matches-cmyk-60x20.cells
+size 80 24
+wait 300
+dump matches-cmyk-80x24.cells
+key o
+wait 200
+size 200 56
+wait 300
+dump matches-200x56.cells
+size 120 36
+wait 300
+click-on @dx=2 @dy=1 complement
+wait 200
+dump matches-complement.cells
+click-on @dx=1 @dy=1 triad
+wait 200
+dump matches-triad.cells
+click-on @dx=1 @dy=1 lighter
+wait 200
+key right
+key space
+wait 200
+dump matches-darker.cells
+click-on @dx=1 @dy=1 text on it
+wait 200
+dump matches-text.cells
+key z ctrl
+key z ctrl
+key z ctrl
+key z ctrl
+wait 200
+dump matches-undone.cells
+key s
+wait 200
+click-on accent a
+wait 200
+dump matches-story.cells
+key enter
+wait 300
+text #808080
+key enter
+wait 200
+key enter
+wait 300
+dump matches-grey.cells
+key enter
+wait 200
+key s ctrl
+wait 400
+key enter
+wait 400

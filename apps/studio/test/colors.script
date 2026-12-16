@@ -1,0 +1,135 @@
+# size 120x36
+# The colour picker, on a label's foreground: the story's #rrggbb opens in
+# OKLCH. A press in the field, then on the hue's track, puts the colour
+# outside sRGB, which is said; N takes the nearest a screen shows. The alpha
+# track halves it. A drag over the field is one undo step. Then each of the
+# other spaces in turn keeps the look; a typed channel, a typed #rrggbb, and
+# Enter keeps it. Opened again, Escape puts back what it was. A colour
+# written in HSL opens in HSL, with O for OKLCH. The story's colours are
+# behind their own tab. The screen's background stays #rrggbb.
+wait 300
+key /
+text Label
+key enter
+wait 400
+click-on @to=14 foreground
+wait 200
+key enter
+wait 300
+dump colors-open.cells
+size 80 24
+wait 200
+dump colors-80x24.cells
+size 200 56
+wait 200
+dump colors-200x56.cells
+size 120 36
+wait 200
+click-on @dx=14 @dy=-9 chroma across
+wait 200
+dump colors-field.cells
+click-on @from=37 @dx=16 @dy=1 hue
+wait 200
+dump colors-outside.cells
+key n
+wait 200
+dump colors-nearest.cells
+click-on @from=37 @dx=16 @dy=1 alpha
+wait 200
+dump colors-alpha.cells
+drag-on @dx=10 @dy=-6 @by=-6,-5 chroma across
+wait 200
+dump colors-dragged.cells
+key z ctrl
+wait 200
+dump colors-undone.cells
+key l
+wait 200
+dump colors-oklab.cells
+key r
+wait 200
+dump colors-srgb.cells
+key i
+wait 200
+dump colors-linear.cells
+key h
+wait 200
+dump colors-hsl.cells
+key v
+wait 200
+dump colors-hsv.cells
+key c
+wait 200
+dump colors-cmyk.cells
+key o
+wait 200
+dump colors-oklch.cells
+# From the field: the next part is the lightness.
+key tab
+text 0.75
+key enter
+wait 200
+dump colors-typed.cells
+text #ff8800
+key enter
+wait 200
+dump colors-hex.cells
+key enter
+wait 300
+dump colors-kept.cells
+key enter
+wait 300
+key tab
+key right
+key right shift
+wait 200
+dump colors-stepped.cells
+key escape
+wait 300
+dump colors-back.cells
+# A colour written in HSL, and one key to OKLCH.
+text #hsl 200 0.5 0.6
+key enter
+wait 300
+key enter
+wait 300
+dump colors-own.cells
+key o
+wait 200
+dump colors-own-oklch.cells
+key enter
+wait 300
+# The story's colours: the last tab; the arrows, then space takes one.
+key enter
+wait 300
+key s
+wait 200
+key right
+key down
+key space
+wait 200
+dump colors-story.cells
+key enter
+wait 300
+key escape
+key escape
+click-on DETAILS
+wait 300
+click-on @to=14 background
+wait 200
+key enter
+wait 300
+text #102030
+key enter
+wait 200
+key l
+wait 200
+dump colors-background.cells
+key enter
+wait 300
+key s ctrl
+wait 300
+key enter
+wait 400
+key escape
+wait 200

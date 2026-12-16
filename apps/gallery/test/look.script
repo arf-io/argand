@@ -1,0 +1,39 @@
+# exhibit signal
+# size 120x36
+# F4 opens the sheet over the room: colours with the arrows and by a letter,
+# another way to draw on the left, and Escape puts both back. Then a colour
+# of one's own: Tab to the sixteen, Home for the ground, Enter for the colour
+# picker, # and six digits. Enter keeps it, and F4 closes the sheet with it.
+wait 1800
+dump look-0.cells
+key f4
+wait 700
+dump look-1.cells
+text t
+wait 500
+key left
+key down
+key down
+key down
+key down
+wait 700
+dump look-2.cells
+key escape
+wait 900
+dump look-3.cells
+key f4
+wait 500
+key tab
+key home
+key enter
+wait 500
+dump look-4.cells
+text #203040
+key enter
+wait 500
+key enter
+wait 700
+dump look-5.cells
+key f4
+wait 900
+dump look-6.cells

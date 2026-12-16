@@ -1,0 +1,16 @@
+{"size": [80, 24], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#101319"},
+ {"op": "box", "id": "layers", "parent": "screen", "kind": "stack",
+  "item": {"growColumns": true, "growRows": true}},
+ {"op": "shade", "id": "field", "parent": "layers", "hitTestable": false, "repaintUs": 33000,
+  "background": "aurora",
+  "backgroundOptions": {"sampling": "braille", "starDensity": 0.02,
+    "palette": {"colors": ["#647795", "#af88bb", "#69a9a5", "#b89477", "#7f73ad"],
+                "background": "#101319", "ink": "#dfd8cc"}}},
+ {"op": "box", "id": "centre", "parent": "layers", "kind": "column",
+  "horizontal": "center", "vertical": "center",
+  "items": [{"columns": {"min": 24, "max": 30, "bounded": true}, "rows": {"min": 3, "max": 3, "bounded": true}}]},
+ {"op": "shade", "id": "pane", "parent": "centre", "hitTestable": false,
+  "glass": {"color": "#191a2a", "alpha": 0.85, "lines": ["", "Backups complete", "next run 02:00"],
+            "ink": ["#eeedf8", "#eeedf8", "#9a9cc4"], "indent": 2}}
+]}

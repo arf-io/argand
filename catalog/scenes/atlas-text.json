@@ -1,0 +1,53 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "environment",
+   "style": "plasma",
+   "stars": 160
+  },
+  {
+   "op": "text",
+   "id": 1,
+   "text": "THE WORLD IS YOUR BURRITO",
+   "effect": "text/prism-weave",
+   "x": 12,
+   "y": 10,
+   "width": 90,
+   "durationMs": 2200,
+   "staggerMs": 28,
+   "jitterMs": 300,
+   "scatter": 13,
+   "distance": 12
+  },
+  {
+   "op": "text",
+   "id": 2,
+   "text": "Native geometry. Shared contracts. No hidden runtime",
+   "effect": "text/comet-stitch",
+   "x": 12,
+   "y": 16,
+   "width": 94,
+   "durationMs": 1700,
+   "staggerMs": 15,
+   "scatter": 9,
+   "distance": 6,
+   "material": 3
+  },
+  {
+   "op": "pause",
+   "paused": false
+  }
+ ]
+}

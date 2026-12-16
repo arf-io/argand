@@ -1,0 +1,28 @@
+# size 170x50
+# A background goes beneath what is already on the screen, whichever shelf it
+# comes from: it is made to have pieces in front of it, and never covers them.
+# A second background goes in front of the first, beneath the rest. What is no
+# background goes on top, as ever.
+wait 300
+key /
+text Panel
+key enter
+wait 300
+key /
+text Plasma stage
+key enter
+wait 300
+dump ground-first.cells
+key /
+text Aurora field
+key enter
+wait 300
+dump ground-second.cells
+key /
+text Digits
+key enter
+wait 300
+key s ctrl
+wait 300
+key enter
+wait 400

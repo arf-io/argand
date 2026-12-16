@@ -1,0 +1,29 @@
+# size 120x36
+# The line at the bottom says what can be done next with what is selected or
+# being done.
+wait 300
+dump steps-none.cells
+key /
+wait 200
+dump steps-find.cells
+text Label
+key enter
+wait 7000
+dump steps-piece.cells
+key enter
+wait 200
+dump steps-number.cells
+text 5
+wait 200
+dump steps-typing.cells
+key escape
+click-on @to=40 @top=8 foreground
+wait 200
+dump steps-colour.cells
+key escape
+key escape
+wait 200
+dump steps-left.cells
+key c
+wait 800
+dump steps-code.cells

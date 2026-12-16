@@ -1,0 +1,21 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "draft",
+   "text": "A marquee prompt holds its caret on the last column while the text scrolls past it",
+   "caret": 79
+  }
+ ]
+}

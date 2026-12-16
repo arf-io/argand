@@ -1,0 +1,167 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "environment",
+   "style": "plasma",
+   "stars": 90
+  },
+  {
+   "op": "material",
+   "id": 2,
+   "channels": {
+    "l": 0.82,
+    "c": 0.065,
+    "h": 180
+   }
+  },
+  {
+   "op": "material",
+   "id": 3,
+   "channels": {
+    "l": 0.8,
+    "c": 0.09,
+    "h": 325
+   }
+  },
+  {
+   "op": "text",
+   "id": 1,
+   "text": "NOTIFICATIONS / every action leaves a intention",
+   "effect": "text/instant-ink",
+   "x": 5,
+   "y": 3,
+   "width": 146,
+   "material": 2
+  },
+  {
+   "op": "area",
+   "id": 2,
+   "x": 7,
+   "y": 7,
+   "width": 103,
+   "height": 10,
+   "padding": 1,
+   "border": "rounded",
+   "alpha": 0.58,
+   "layout": "queue",
+   "material": 2
+  },
+  {
+   "op": "status",
+   "id": 40,
+   "area": 2,
+   "text": "The latest build is ready for inspection.\nThis important record stays available until explicitly acknowledged",
+   "mode": "pop",
+   "durationMs": 0,
+   "important": true,
+   "priority": 80,
+   "actions": [
+    {
+     "id": 1,
+     "label": "Inspect evidence",
+     "event": "/build/inspect",
+     "value": 40
+    },
+    {
+     "id": 2,
+     "label": "Keep reading",
+     "event": "/build/defer",
+     "value": 40
+    }
+   ]
+  },
+  {
+   "op": "area",
+   "id": 3,
+   "x": 13,
+   "y": 19,
+   "width": 123,
+   "height": 7,
+   "padding": 1,
+   "border": "double",
+   "alpha": 0.37,
+   "layout": "queue",
+   "material": 3,
+   "gapMs": 700
+  },
+  {
+   "op": "status",
+   "id": 50,
+   "area": 3,
+   "text": "Telemetry: identical updates share this record; repetitions are counted",
+   "mode": "horizontal-fade",
+   "durationMs": 14000,
+   "key": "agent-health",
+   "coalesce": "count"
+  },
+  {
+   "op": "status",
+   "area": 3,
+   "text": "Telemetry: identical updates share this record; repetitions are counted",
+   "mode": "horizontal-fade",
+   "durationMs": 14000,
+   "key": "agent-health",
+   "coalesce": "count"
+  },
+  {
+   "op": "status",
+   "area": 3,
+   "text": "Telemetry: identical updates share this record; repetitions are counted",
+   "mode": "horizontal-fade",
+   "durationMs": 14000,
+   "key": "agent-health",
+   "coalesce": "count"
+  },
+  {
+   "op": "status",
+   "id": 51,
+   "area": 3,
+   "text": "This message derives its dwell from its complete length",
+   "mode": "fade",
+   "dwellPerCharacterMs": 90,
+   "minDurationMs": 2000,
+   "maxDurationMs": 10000
+  },
+  {
+   "op": "indicator",
+   "id": 10,
+   "x": 8,
+   "y": 29,
+   "sequence": "\u25d0\u25d3\u25d1\u25d2",
+   "stepMs": 160,
+   "material": 2
+  },
+  {
+   "op": "text",
+   "id": 2,
+   "text": "Click an action above; inspect its event below the canvas",
+   "effect": "text/instant-ink",
+   "x": 12,
+   "y": 29,
+   "width": 132
+  },
+  {
+   "op": "status",
+   "id": 99,
+   "text": "Action buttons queue intentions only. Neither a shell nor a provider is invoked",
+   "mode": "horizontal",
+   "durationMs": 0
+  },
+  {
+   "op": "pause",
+   "paused": false
+  }
+ ]
+}

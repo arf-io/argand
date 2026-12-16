@@ -1,0 +1,47 @@
+# size 120x36
+# Copying, sending back, bringing forward, moving, sizing and removing each say
+# what they did, or why nothing happened, in place of the words before them.
+# A handle is taken from the cell beside it too.
+wait 300
+key /
+text Label
+key enter
+wait 300
+key ]
+wait 100
+dump say-only.cells
+key d ctrl
+wait 100
+dump say-copy.cells
+key [
+wait 100
+dump say-back.cells
+key [
+wait 100
+dump say-last.cells
+key ]
+wait 100
+dump say-front.cells
+key right
+wait 100
+dump say-nudge.cells
+key down shift
+wait 100
+dump say-size.cells
+key up shift
+key up shift
+wait 100
+dump say-least.cells
+drag-on @by=6,2 @from=50 A quiet line
+wait 100
+dump say-drag.cells
+wait 600
+drag-on @by=4,1 @dx=18 @dy=3 @from=50 label2
+wait 100
+dump say-handle.cells
+key delete
+wait 100
+dump say-gone.cells
+key z ctrl
+wait 100
+dump say-undone.cells

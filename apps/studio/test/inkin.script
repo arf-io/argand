@@ -1,0 +1,10 @@
+# size 200x60
+# args --sample playing
+# The track title changes at 6 s (a cycle feed with restart): just after,
+# it is mid-entrance, and a moment later it reads the next track.
+wait 5900
+dump inkin-a.cells
+wait 150
+dump inkin-b.cells
+wait 1400
+dump inkin-d.cells

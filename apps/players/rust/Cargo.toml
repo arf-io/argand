@@ -1,0 +1,18 @@
+[package]
+name = "argand-play-rust"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "Apache-2.0"
+description = "Plays a screen from the Argand Gallery"
+publish = false
+
+[[bin]]
+name = "argand-play-rust"
+path = "src/main.rs"
+
+[dependencies]
+argand = { version = "2", path = "../../../bindings/rust", features = ["graph", "spatial", "simulation", "posix-host"] }
+
+[profile.release]
+debug = false

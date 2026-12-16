@@ -1,0 +1,14 @@
+# size 80x24
+# args layers.argand.json
+# In the lowest window the pieces are in view under the details too, and the
+# sheet shows every one of them, scrolled.
+wait 500
+key n
+wait 300
+dump low-details.cells
+key l
+wait 300
+dump low-sheet.cells
+key end
+wait 300
+dump low-end.cells

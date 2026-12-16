@@ -1,0 +1,6420 @@
+{
+ "format": "argand.components.v1",
+ "version": "1.0.0",
+ "title": "Components",
+ "description": "Every shelf starter and every pack entry, arranged as components, each once, with the looks of each. Whole screens and the sections of the exhibit packs are listed under screens.",
+ "components": [
+  {
+   "name": "Label",
+   "group": "Text",
+   "what": "One line of text.",
+   "words": [
+    "text",
+    "line",
+    "caption",
+    "label"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [
+      "plain",
+      "text"
+     ],
+     "from": {
+      "starter": "Label"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Departures date line",
+     "words": [
+      "departures",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-departures",
+      "entry": "piece-date-line"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Oblique knob values",
+     "words": [
+      "oblique",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-oblique",
+      "entry": "piece-knob-values"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Oblique readout",
+     "words": [
+      "oblique",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-oblique",
+      "entry": "piece-readout"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orrery source line",
+     "words": [
+      "orrery",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-orrery",
+      "entry": "piece-source-line"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orrery readout names",
+     "words": [
+      "orrery",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-orrery",
+      "entry": "piece-readout-names"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orrery readout values",
+     "words": [
+      "orrery",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-orrery",
+      "entry": "piece-readout-values"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Prompt code line",
+     "words": [
+      "prompts",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-prompts",
+      "entry": "piece-code-line"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Prompt record",
+     "words": [
+      "prompts",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-prompts",
+      "entry": "piece-record"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Prompt count",
+     "words": [
+      "prompts",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-prompts",
+      "entry": "piece-count"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio artist",
+     "words": [
+      "radio",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-artist"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio times",
+     "words": [
+      "radio",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-times"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Signal state",
+     "words": [
+      "signal",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-signal",
+      "entry": "piece-state"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Starwrite counts",
+     "words": [
+      "starwrite",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-starwrite",
+      "entry": "piece-counts"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Writing word count",
+     "words": [
+      "writing",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-writing",
+      "entry": "piece-word-count"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Title",
+   "group": "Text",
+   "what": "A heading: larger or brighter than the text under it.",
+   "words": [
+    "title",
+    "heading",
+    "header"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [
+      "heading"
+     ],
+     "from": {
+      "starter": "Title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Departures flip title",
+     "words": [
+      "departures",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-departures",
+      "entry": "piece-flip-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Oblique title",
+     "words": [
+      "oblique",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-oblique",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orrery title",
+     "words": [
+      "orrery",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-orrery",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Palettes title",
+     "words": [
+      "palettes",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-palettes",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Palettes sample title",
+     "words": [
+      "palettes",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-palettes",
+      "entry": "piece-sample-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Prompts title",
+     "words": [
+      "prompts",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-prompts",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Prompt look name",
+     "words": [
+      "prompts",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-prompts",
+      "entry": "piece-look-name"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio title",
+     "words": [
+      "radio",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Palette ramps title",
+     "words": [
+      "ramps",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-ramps",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Logbook title",
+     "words": [
+      "logbook",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-logbook",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Signal title",
+     "words": [
+      "signal",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-signal",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Starwrite title",
+     "words": [
+      "starwrite",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-starwrite",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tidewatch title",
+     "words": [
+      "tidewatch",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-tidewatch",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Writing title",
+     "words": [
+      "writing",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-writing",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Paragraph",
+   "group": "Text",
+   "what": "Text that wraps to a width.",
+   "words": [
+    "paragraph",
+    "body",
+    "wrap",
+    "text",
+    "reader"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Paragraph"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Reader",
+     "words": [
+      "document",
+      "scroll",
+      "read"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Notes",
+     "words": [
+      "editor",
+      "write",
+      "notes"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "notes"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Prompt look line",
+     "words": [
+      "prompts",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-prompts",
+      "entry": "piece-look-line"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Starwrite invitation",
+     "words": [
+      "starwrite",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-starwrite",
+      "entry": "piece-invitation"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Writing reader text",
+     "words": [
+      "writing",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-writing",
+      "entry": "piece-reader-text"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Text reveal",
+   "group": "Text",
+   "what": "Text that arrives: letters appear, dissolve, scramble or fall into place.",
+   "words": [
+    "reveal",
+    "transition",
+    "entrance",
+    "effect",
+    "text",
+    "arrive",
+    "animation"
+   ],
+   "looks": [
+    {
+     "name": "Ink in",
+     "words": [
+      "ink",
+      "entrance",
+      "letters"
+     ],
+     "from": {
+      "starter": "Ink-in text"
+     },
+     "same": [
+      {
+       "pack": "writing",
+       "entry": "ink-in-title"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Glyph rain",
+     "words": [
+      "rain",
+      "falling",
+      "scatter",
+      "wind"
+     ],
+     "from": {
+      "starter": "Glyph rain"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Station board",
+     "words": [
+      "flipboard",
+      "departures"
+     ],
+     "from": {
+      "starter": "Station board"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Comet stitch",
+     "words": [
+      "comet",
+      "trail"
+     ],
+     "from": {
+      "starter": "Comet stitch"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "As a paragraph",
+       "from": {
+        "pack": "writing",
+        "entry": "reader-comet-stitch"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Prism weave",
+     "words": [
+      "prism",
+      "light",
+      "hue"
+     ],
+     "from": {
+      "starter": "Prism weave"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "As a paragraph",
+       "from": {
+        "pack": "writing",
+        "entry": "reader-prism-weave"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Cipher resolve",
+     "words": [
+      "cipher",
+      "scramble",
+      "decode"
+     ],
+     "from": {
+      "starter": "Cipher resolve"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Iris type",
+     "words": [
+      "iris",
+      "opening"
+     ],
+     "from": {
+      "starter": "Iris"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "As a paragraph",
+       "from": {
+        "pack": "writing",
+        "entry": "reader-iris-type"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Ink dissolve",
+     "words": [
+      "reveal",
+      "paragraph",
+      "ink",
+      "dissolve"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-ink-dissolve"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Velvet dissolve",
+     "words": [
+      "reveal",
+      "paragraph",
+      "velvet",
+      "dissolve"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-velvet-dissolve"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Rising ink",
+     "words": [
+      "reveal",
+      "paragraph",
+      "rising",
+      "ink"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-rising-ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Ink tide",
+     "words": [
+      "reveal",
+      "paragraph",
+      "ink",
+      "tide"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-ink-tide"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Curtain type",
+     "words": [
+      "reveal",
+      "paragraph",
+      "curtain",
+      "type"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-curtain-type"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Satellite type",
+     "words": [
+      "reveal",
+      "paragraph",
+      "satellite",
+      "type"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-satellite-type"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Constellation type",
+     "words": [
+      "reveal",
+      "paragraph",
+      "constellation",
+      "type"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-constellation-type"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Weft",
+     "words": [
+      "reveal",
+      "paragraph",
+      "weft"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-weft-left"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Elastic type",
+     "words": [
+      "reveal",
+      "paragraph",
+      "elastic",
+      "type"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-elastic-type"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Keystep",
+     "words": [
+      "reveal",
+      "paragraph",
+      "keystep"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-keystep"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orbital type",
+     "words": [
+      "reveal",
+      "paragraph",
+      "orbital",
+      "type"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "reader-orbital-type"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Slide in",
+     "words": [
+      "slide",
+      "arrive",
+      "left"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "slide-in"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Drop in",
+     "words": [
+      "drop",
+      "bounce",
+      "fall"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "drop-in"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Staggered lines",
+     "words": [
+      "stagger",
+      "arrive",
+      "one",
+      "after",
+      "another"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "staggered-lines"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Type weights",
+     "words": [
+      "weights",
+      "light",
+      "bold"
+     ],
+     "from": {
+      "pack": "exhibit-palettes",
+      "entry": "piece-type-weights"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Coloured text",
+   "group": "Text",
+   "what": "Text whose colour comes from a material: a hue that cycles, a pattern field or a palette.",
+   "words": [
+    "colour",
+    "color",
+    "ink",
+    "material",
+    "text",
+    "gradient",
+    "hue",
+    "rainbow"
+   ],
+   "looks": [
+    {
+     "name": "OKLCH hue",
+     "words": [
+      "hue",
+      "cycle",
+      "rainbow",
+      "even",
+      "brightness"
+     ],
+     "from": {
+      "starter": "OKLCH hue ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "OKLab swing",
+     "words": [
+      "hue",
+      "swing",
+      "back",
+      "and",
+      "forth"
+     ],
+     "from": {
+      "starter": "OKLab swing ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "HSL hue",
+     "words": [
+      "hue",
+      "cycle",
+      "rainbow"
+     ],
+     "from": {
+      "starter": "HSL hue ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "HSV hue, backward",
+     "words": [
+      "hue",
+      "cycle",
+      "rainbow",
+      "reverse"
+     ],
+     "from": {
+      "starter": "HSV backward hue ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "RGB bounce",
+     "words": [
+      "two",
+      "colours",
+      "bounce",
+      "back"
+     ],
+     "from": {
+      "starter": "RGB bounce ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Linear light",
+     "words": [
+      "two",
+      "colours",
+      "mix",
+      "light"
+     ],
+     "from": {
+      "starter": "Linear-light ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "CMYK magenta",
+     "words": [
+      "print",
+      "ink",
+      "magenta"
+     ],
+     "from": {
+      "starter": "CMYK magenta ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Breathing violet",
+     "words": [
+      "breathe",
+      "pulse",
+      "violet"
+     ],
+     "from": {
+      "starter": "Breathing violet ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Indexed neon",
+     "words": [
+      "indexed",
+      "neon",
+      "palette"
+     ],
+     "from": {
+      "starter": "Indexed neon ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Gradient loop",
+     "words": [
+      "gradient",
+      "loop"
+     ],
+     "from": {
+      "starter": "Gradient loop ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Random hue",
+     "words": [
+      "random",
+      "noise",
+      "hue"
+     ],
+     "from": {
+      "starter": "Random hue ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Random hue, drifting",
+     "words": [
+      "random",
+      "noise",
+      "hue",
+      "slow"
+     ],
+     "from": {
+      "starter": "Drifting random ink"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Spectrum",
+     "words": [
+      "spectrum",
+      "one",
+      "hue",
+      "each",
+      "character"
+     ],
+     "from": {
+      "starter": "Spectrum text"
+     },
+     "same": [
+      {
+       "pack": "writing",
+       "entry": "spectrum-title"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Solid field",
+     "words": [
+      "pattern",
+      "field",
+      "solid",
+      "text"
+     ],
+     "from": {
+      "starter": "Solid pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Linear field",
+     "words": [
+      "pattern",
+      "field",
+      "linear",
+      "text"
+     ],
+     "from": {
+      "starter": "Linear pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Diagonal field",
+     "words": [
+      "pattern",
+      "field",
+      "diagonal",
+      "text"
+     ],
+     "from": {
+      "starter": "Diagonal pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Wave field",
+     "words": [
+      "pattern",
+      "field",
+      "wave",
+      "text"
+     ],
+     "from": {
+      "starter": "Wave pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Turning field",
+     "words": [
+      "pattern",
+      "field",
+      "turning",
+      "text"
+     ],
+     "from": {
+      "starter": "Turning pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Plasma field",
+     "words": [
+      "pattern",
+      "field",
+      "plasma",
+      "text"
+     ],
+     "from": {
+      "starter": "Plasma pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Ring field",
+     "words": [
+      "pattern",
+      "field",
+      "ring",
+      "text"
+     ],
+     "from": {
+      "starter": "Ring pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Moire field",
+     "words": [
+      "pattern",
+      "field",
+      "moire",
+      "text"
+     ],
+     "from": {
+      "starter": "Moire pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Aurora field",
+     "words": [
+      "pattern",
+      "field",
+      "aurora",
+      "text"
+     ],
+     "from": {
+      "starter": "Aurora pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Interference field",
+     "words": [
+      "pattern",
+      "field",
+      "interference",
+      "text"
+     ],
+     "from": {
+      "starter": "Interference pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Chevron field",
+     "words": [
+      "pattern",
+      "field",
+      "chevron",
+      "text"
+     ],
+     "from": {
+      "starter": "Chevron pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Diamond field",
+     "words": [
+      "pattern",
+      "field",
+      "diamond",
+      "text"
+     ],
+     "from": {
+      "starter": "Diamond pattern field"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Stage text, HSV",
+     "words": [
+      "stage",
+      "hsv"
+     ],
+     "from": {
+      "starter": "HSV stage text"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Stage text, OKLCH",
+     "words": [
+      "stage",
+      "oklch"
+     ],
+     "from": {
+      "starter": "OKLCH stage text"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Stage text, palette",
+     "words": [
+      "stage",
+      "palette"
+     ],
+     "from": {
+      "starter": "Palette stage text"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Digits",
+   "group": "Numbers",
+   "what": "A large number made of segments, braille or blocks.",
+   "words": [
+    "digits",
+    "number",
+    "clock",
+    "counter",
+    "segment"
+   ],
+   "looks": [
+    {
+     "name": "Segments",
+     "words": [
+      "segment",
+      "display"
+     ],
+     "from": {
+      "starter": "Digits"
+     },
+     "same": [
+      {
+       "pack": "exhibit-palettes",
+       "entry": "piece-sample-digits"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Hue segments",
+     "words": [
+      "hue",
+      "colour"
+     ],
+     "from": {
+      "starter": "Segment hue digits"
+     },
+     "same": [
+      {
+       "pack": "operations",
+       "entry": "hue-counter"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Counter",
+     "words": [
+      "count",
+      "up"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "counter"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Count up",
+     "words": [
+      "count",
+      "eased",
+      "once"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "count-up"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Uptime",
+     "words": [
+      "seconds",
+      "clock"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "uptime"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Stage digits",
+     "words": [
+      "stage"
+     ],
+     "from": {
+      "starter": "Stage digits"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Block meter",
+     "words": [
+      "percent",
+      "blocks"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "block-meter"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Departures clock digit",
+     "words": [
+      "departures",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-departures",
+      "entry": "piece-clock-digit"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio clock",
+     "words": [
+      "radio",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-clock"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Signal latency",
+     "words": [
+      "signal",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-signal",
+      "entry": "piece-latency-digits"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tidewatch CPU number",
+     "words": [
+      "tidewatch",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-tidewatch",
+      "entry": "piece-cpu-number"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Metric tile",
+   "group": "Numbers",
+   "what": "A framed tile: a caption, a number and a gauge under it.",
+   "words": [
+    "metric",
+    "tile",
+    "kpi",
+    "card",
+    "number",
+    "gauge"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "pack": "operations",
+      "entry": "metric-tile"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Service board",
+     "words": [
+      "services",
+      "states",
+      "good",
+      "warn",
+      "bad"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "service-board"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Line chart",
+   "group": "Charts",
+   "what": "A line over time.",
+   "words": [
+    "line",
+    "chart",
+    "plot",
+    "graph",
+    "series",
+    "sparkline"
+   ],
+   "looks": [
+    {
+     "name": "Line",
+     "words": [],
+     "from": {
+      "starter": "Line chart"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Sparkline",
+     "words": [
+      "braille",
+      "small"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "sparkline"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Signal throughput",
+     "words": [
+      "signal",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-signal",
+      "entry": "piece-throughput-plot"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tidewatch CPU chart",
+     "words": [
+      "tidewatch",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-tidewatch",
+      "entry": "piece-cpu-chart"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tidewatch receive row",
+     "words": [
+      "tidewatch",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-tidewatch",
+      "entry": "piece-receive-row"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tidewatch send row",
+     "words": [
+      "tidewatch",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-tidewatch",
+      "entry": "piece-send-row"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tidewatch memory area",
+     "words": [
+      "tidewatch",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-tidewatch",
+      "entry": "piece-memory-area"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Bar chart",
+   "group": "Charts",
+   "what": "Bars side by side.",
+   "words": [
+    "bars",
+    "chart",
+    "equalizer",
+    "columns",
+    "histogram"
+   ],
+   "looks": [
+    {
+     "name": "Bars",
+     "words": [],
+     "from": {
+      "starter": "Bars"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Equalizer",
+     "words": [
+      "upright",
+      "moving"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "equalizer"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Live bars",
+     "words": [
+      "wave",
+      "accents"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "live-bars"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Rising bars",
+     "words": [
+      "brighten",
+      "rise"
+     ],
+     "from": {
+      "starter": "Brightening bars"
+     },
+     "same": [
+      {
+       "pack": "operations",
+       "entry": "rising-bars"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Palettes sample bars",
+     "words": [
+      "palettes",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-palettes",
+      "entry": "piece-sample-bars"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio spectrum",
+     "words": [
+      "radio",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-spectrum"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Palette lightness",
+     "words": [
+      "ramps",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-ramps",
+      "entry": "piece-lightness-chart"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Logbook lines over time",
+     "words": [
+      "logbook",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-logbook",
+      "entry": "piece-lines-chart"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Signal channels",
+     "words": [
+      "signal",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-signal",
+      "entry": "piece-channel-bars"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tidewatch core bars",
+     "words": [
+      "tidewatch",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-tidewatch",
+      "entry": "piece-core-bars"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tidewatch load columns",
+     "words": [
+      "tidewatch",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-tidewatch",
+      "entry": "piece-load-columns"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Donut chart",
+   "group": "Charts",
+   "what": "Shares of a whole as a ring.",
+   "words": [
+    "donut",
+    "ring",
+    "share",
+    "chart"
+   ],
+   "looks": [
+    {
+     "name": "Donut",
+     "words": [],
+     "from": {
+      "starter": "Donut"
+     },
+     "same": [
+      {
+       "pack": "operations",
+       "entry": "share-donut"
+      }
+     ],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Pie chart",
+   "group": "Charts",
+   "what": "Shares of a whole as a pie.",
+   "words": [
+    "pie",
+    "share",
+    "chart"
+   ],
+   "looks": [
+    {
+     "name": "Pie",
+     "words": [],
+     "from": {
+      "pack": "operations",
+      "entry": "share-pie"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Scatter plot",
+   "group": "Charts",
+   "what": "Points placed by two values.",
+   "words": [
+    "scatter",
+    "points",
+    "plot",
+    "dots"
+   ],
+   "looks": [
+    {
+     "name": "Scatter",
+     "words": [],
+     "from": {
+      "starter": "Scatter"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "Drifting",
+       "from": {
+        "pack": "operations",
+        "entry": "scatter"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Graph",
+   "group": "Charts",
+   "what": "Nodes and edges, laid out.",
+   "words": [
+    "graph",
+    "nodes",
+    "edges",
+    "network"
+   ],
+   "looks": [
+    {
+     "name": "Graph",
+     "words": [],
+     "from": {
+      "starter": "Graph"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Progress bar",
+   "group": "Controls",
+   "what": "A bar filled to a value.",
+   "words": [
+    "progress",
+    "bar",
+    "gauge",
+    "meter",
+    "fill",
+    "level"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Progress"
+     },
+     "same": [
+      {
+       "pack": "exhibit-palettes",
+       "entry": "piece-sample-bar"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Smooth gauge",
+     "words": [
+      "gauge",
+      "bar",
+      "smooth"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "gauge-eighths-right"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Braille gauge",
+     "words": [
+      "gauge",
+      "bar",
+      "braille"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "gauge-braille-right"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Shaded gauge",
+     "words": [
+      "gauge",
+      "bar",
+      "shaded"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "gauge-shade"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Squares gauge",
+     "words": [
+      "gauge",
+      "bar",
+      "squares"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "gauge-squares"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Line gauge",
+     "words": [
+      "gauge",
+      "bar",
+      "line"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "gauge-line"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Solid gauge",
+     "words": [
+      "gauge",
+      "bar",
+      "solid"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "gauge-solid"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Pulse fill",
+     "words": [
+      "pulse",
+      "plate"
+     ],
+     "from": {
+      "starter": "Pulse fill"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Oblique knob bars",
+     "words": [
+      "oblique",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-oblique",
+      "entry": "piece-knob-bars"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Oblique knob bar",
+     "words": [
+      "oblique",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-oblique",
+      "entry": "piece-knob-bar"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio position",
+     "words": [
+      "radio",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-position-bar"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio volume",
+     "words": [
+      "radio",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-volume"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Signal capacity",
+     "words": [
+      "signal",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-signal",
+      "entry": "piece-capacity-bar"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tidewatch memory bar",
+     "words": [
+      "tidewatch",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-tidewatch",
+      "entry": "piece-memory-bar"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tidewatch disk bar",
+     "words": [
+      "tidewatch",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-tidewatch",
+      "entry": "piece-disk-bar"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Moving bar",
+   "group": "Controls",
+   "what": "A bar that moves by itself, each with a feel of its own: a bounce, a step, a slow start.",
+   "words": [
+    "easing",
+    "ease",
+    "curve",
+    "motion",
+    "move",
+    "bar",
+    "feel"
+   ],
+   "looks": [
+    {
+     "name": "Even",
+     "words": [
+      "easing",
+      "linear"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-linear"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Slow start",
+     "words": [
+      "easing",
+      "ease",
+      "in"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-ease-in"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Slow end",
+     "words": [
+      "easing",
+      "ease",
+      "out"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-ease-out"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Slow start and end",
+     "words": [
+      "easing",
+      "ease",
+      "in",
+      "out"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-ease-in-out"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Smooth",
+     "words": [
+      "easing",
+      "smooth"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-smooth"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Smoother",
+     "words": [
+      "easing",
+      "smoother"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-smoother"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Sine",
+     "words": [
+      "easing",
+      "sine"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-sine"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Jump at the start",
+     "words": [
+      "easing",
+      "step",
+      "start"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-step-start"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Jump at the end",
+     "words": [
+      "easing",
+      "step",
+      "end"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-step-end"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Cubic",
+     "words": [
+      "easing",
+      "cubic",
+      "in",
+      "out"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-cubic-in-out"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Bounce",
+     "words": [
+      "easing",
+      "bounce",
+      "out"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-bounce-out"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Breathing",
+     "words": [
+      "breathe",
+      "sine"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "breathing-bar"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Ping-pong",
+     "words": [
+      "back",
+      "and",
+      "forth"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ping-pong"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Button",
+   "group": "Controls",
+   "what": "A pressable label.",
+   "words": [
+    "button",
+    "press",
+    "action"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Button"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Arm",
+     "words": [
+      "arm",
+      "state"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "arm-button"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Launch sequence",
+     "words": [
+      "launch",
+      "counter"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "launch-sequence"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Search",
+     "words": [
+      "search",
+      "focus"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "search-box"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Notify",
+     "words": [
+      "notification"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "notify-button"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Reveal details",
+     "words": [
+      "more",
+      "less",
+      "details"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "reveal-details"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Transport",
+     "words": [
+      "start",
+      "pause",
+      "stop"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "transport"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio transport button",
+     "words": [
+      "radio",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-button"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Writing set button",
+     "words": [
+      "writing",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-writing",
+      "entry": "piece-set-button"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Checkbox",
+   "group": "Controls",
+   "what": "A checkable label.",
+   "words": [
+    "checkbox",
+    "check",
+    "toggle"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Checkbox"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "With a meter",
+     "words": [
+      "meter"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "checkbox-meter"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Settings list",
+     "words": [
+      "switch",
+      "dots"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "settings-list"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Choice",
+   "group": "Controls",
+   "what": "A list, radio group or select to choose from.",
+   "words": [
+    "choice",
+    "list",
+    "radio",
+    "select",
+    "menu",
+    "tabs",
+    "item"
+   ],
+   "looks": [
+    {
+     "name": "List",
+     "words": [],
+     "from": {
+      "starter": "Choice list"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "With a readout",
+       "from": {
+        "pack": "interaction",
+        "entry": "list-readout"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Radio group",
+     "words": [],
+     "from": {
+      "starter": "Radio group"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "With a readout",
+       "from": {
+        "pack": "interaction",
+        "entry": "radio-readout"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Select",
+     "words": [],
+     "from": {
+      "starter": "Select"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "With a readout",
+       "from": {
+        "pack": "interaction",
+        "entry": "select-readout"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Item",
+     "words": [
+      "selectable",
+      "label"
+     ],
+     "from": {
+      "starter": "Item"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Item menu",
+     "words": [
+      "menu"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "item-menu"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Tabs",
+     "words": [
+      "pages"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "tabs"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Oblique knob list",
+     "words": [
+      "oblique",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-oblique",
+      "entry": "piece-knob-list"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Palette list",
+     "words": [
+      "palettes",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-palettes",
+      "entry": "piece-palette-list"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Prompt look list",
+     "words": [
+      "prompts",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-prompts",
+      "entry": "piece-materials-list"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio track list",
+     "words": [
+      "radio",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-track-list"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Logbook levels",
+     "words": [
+      "logbook",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-logbook",
+      "entry": "piece-level-list"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Colour picker",
+   "group": "Controls",
+   "what": "A colour to choose: typed, dragged, or taken from a palette or from what goes with another.",
+   "words": [
+    "colour",
+    "color",
+    "picker",
+    "chooser",
+    "oklch",
+    "rgb",
+    "hsl",
+    "palette"
+   ],
+   "looks": [
+    {
+     "name": "Sheet",
+     "words": [
+      "whole"
+     ],
+     "from": {
+      "starter": "Colour picker"
+     },
+     "same": [
+      {
+       "pack": "color-picker",
+       "entry": "sheet"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Wheel",
+     "words": [
+      "round",
+      "hue"
+     ],
+     "from": {
+      "pack": "color-picker",
+      "entry": "wheel"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Column",
+     "words": [
+      "side"
+     ],
+     "from": {
+      "pack": "color-picker",
+      "entry": "column"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Strip",
+     "words": [
+      "rows",
+      "small"
+     ],
+     "from": {
+      "starter": "Colour strip"
+     },
+     "same": [
+      {
+       "pack": "color-picker",
+       "entry": "strip"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Web colours",
+     "words": [
+      "rgb",
+      "hex",
+      "css"
+     ],
+     "from": {
+      "pack": "color-picker",
+      "entry": "web-colours"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Field and tracks",
+     "words": [
+      "pieces"
+     ],
+     "from": {
+      "pack": "color-picker",
+      "entry": "field-and-tracks"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Wheel and tracks",
+     "words": [
+      "pieces"
+     ],
+     "from": {
+      "pack": "color-picker",
+      "entry": "wheel-and-tracks"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Palettes",
+     "words": [
+      "chooser",
+      "recolour"
+     ],
+     "from": {
+      "pack": "color-picker",
+      "entry": "palette-chooser"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Colour story",
+     "words": [
+      "ground",
+      "ink",
+      "accent"
+     ],
+     "from": {
+      "pack": "color-picker",
+      "entry": "colour-story"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Swatch",
+     "words": [
+      "button",
+      "opens",
+      "dialog"
+     ],
+     "from": {
+      "pack": "color-picker",
+      "entry": "swatch-with-picker"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Colour field",
+   "group": "Controls",
+   "what": "Two channels of a colour over a field.",
+   "words": [
+    "colour",
+    "color",
+    "field",
+    "saturation"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Colour field"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Colour wheel",
+   "group": "Controls",
+   "what": "Hue round a wheel, and chroma to its edge.",
+   "words": [
+    "colour",
+    "color",
+    "wheel",
+    "hue"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Colour wheel"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Colour track",
+   "group": "Controls",
+   "what": "One channel of a colour.",
+   "words": [
+    "colour",
+    "color",
+    "track",
+    "slider",
+    "channel"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Colour track"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Swatches",
+   "group": "Controls",
+   "what": "The colours of a palette, to take one.",
+   "words": [
+    "colour",
+    "color",
+    "swatch",
+    "palette"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Swatches"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Spinner",
+   "group": "Controls",
+   "what": "Shows that something is going on.",
+   "words": [
+    "spinner",
+    "wait",
+    "busy",
+    "working"
+   ],
+   "looks": [
+    {
+     "name": "Spinner",
+     "words": [],
+     "from": {
+      "starter": "Spinner"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Working",
+     "words": [
+      "waiting",
+      "for"
+     ],
+     "from": {
+      "pack": "operations",
+      "entry": "working"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Caret",
+   "group": "Controls",
+   "what": "A blinking caret cell.",
+   "words": [
+    "caret",
+    "cursor",
+    "blink"
+   ],
+   "looks": [
+    {
+     "name": "Blinking",
+     "words": [],
+     "from": {
+      "starter": "Caret"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Pulsing",
+     "words": [
+      "pulse"
+     ],
+     "from": {
+      "starter": "Pulsing caret"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Editor",
+   "group": "Controls",
+   "what": "An editable text document.",
+   "words": [
+    "editor",
+    "text",
+    "input",
+    "write"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Editor"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Scrollbar",
+   "group": "Controls",
+   "what": "A scroll position indicator.",
+   "words": [
+    "scrollbar",
+    "scroll"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Scrollbar"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Scroll view",
+   "group": "Controls",
+   "what": "A clipped view that scrolls.",
+   "words": [
+    "scroll",
+    "view",
+    "viewport",
+    "clip"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Scroll view"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Prompt",
+   "group": "Writing",
+   "what": "A line you type into, over a look: a material and sometimes stars.",
+   "words": [
+    "prompt",
+    "input",
+    "write",
+    "look",
+    "material",
+    "chat",
+    "command"
+   ],
+   "looks": [
+    {
+     "name": "Black creme",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "black",
+      "creme"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-black-creme"
+     },
+     "same": [
+      {
+       "starter": "Black creme prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Lavender hush",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "lavender",
+      "hush"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-lavender-hush"
+     },
+     "same": [
+      {
+       "starter": "Lavender hush prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Sage embers",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "sage",
+      "embers"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-sage-embers"
+     },
+     "same": [
+      {
+       "starter": "Sage embers prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Liquid linen",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "liquid",
+      "linen"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-liquid-linen"
+     },
+     "same": [
+      {
+       "starter": "Liquid linen prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Diagonal silk",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "diagonal",
+      "silk"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-diagonal-silk"
+     },
+     "same": [
+      {
+       "starter": "Diagonal silk prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Tidepool",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "tidepool"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-tidepool"
+     },
+     "same": [
+      {
+       "starter": "Tidepool prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Iris",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "iris"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-iris"
+     },
+     "same": [
+      {
+       "starter": "Iris prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Dusk plasma",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "dusk",
+      "plasma"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-dusk-plasma"
+     },
+     "same": [
+      {
+       "starter": "Dusk plasma prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Nebula",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "nebula"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-nebula"
+     },
+     "same": [
+      {
+       "starter": "Nebula prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Chromatic type",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "chromatic",
+      "type"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-chromatic-type"
+     },
+     "same": [
+      {
+       "starter": "Chromatic type prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Quiet machinery",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "quiet",
+      "machinery"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-quiet-machinery"
+     },
+     "same": [
+      {
+       "starter": "Quiet machinery prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Small pocket",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "small",
+      "pocket"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-small-pocket"
+     },
+     "same": [
+      {
+       "starter": "Small pocket prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Pearl signal",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "pearl",
+      "signal"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-pearl-signal"
+     },
+     "same": [
+      {
+       "starter": "Pearl signal prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Split light",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "split",
+      "light"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-split-light"
+     },
+     "same": [
+      {
+       "starter": "Split light prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Braille field",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "braille",
+      "field"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-braille-field"
+     },
+     "same": [
+      {
+       "starter": "Braille field prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Plasma 360",
+     "words": [
+      "prompt",
+      "look",
+      "material",
+      "plasma",
+      "360"
+     ],
+     "from": {
+      "pack": "writing",
+      "entry": "prompt-plasma-360"
+     },
+     "same": [
+      {
+       "starter": "Plasma 360 prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Command",
+     "words": [
+      "command"
+     ],
+     "from": {
+      "starter": "Prompt"
+     },
+     "same": [
+      {
+       "pack": "writing",
+       "entry": "command-prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Starlit",
+     "words": [
+      "stars"
+     ],
+     "from": {
+      "starter": "Starlit prompt"
+     },
+     "same": [
+      {
+       "pack": "writing",
+       "entry": "starlit-prompt"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Typing sparks",
+     "words": [
+      "sparks",
+      "keystroke"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "typing-sparks"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Prompt stage",
+     "words": [
+      "prompts",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-prompts",
+      "entry": "piece-prompt"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Starwrite writing prompt",
+     "words": [
+      "starwrite",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-starwrite",
+      "entry": "piece-writing-prompt"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Writing draft prompt",
+     "words": [
+      "writing",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-writing",
+      "entry": "piece-draft-prompt"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Panel",
+   "group": "Layout",
+   "what": "A fill, optionally framed and titled, around content.",
+   "words": [
+    "panel",
+    "plate",
+    "card",
+    "frame"
+   ],
+   "looks": [
+    {
+     "name": "Panel",
+     "words": [],
+     "from": {
+      "starter": "Panel"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Plate",
+     "words": [],
+     "from": {
+      "starter": "Plate"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Screened plate",
+     "words": [
+      "screen",
+      "blend"
+     ],
+     "from": {
+      "starter": "Screened plate"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "With a caption",
+       "from": {
+        "pack": "windows",
+        "entry": "screened-plate"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Signal panel frame",
+     "words": [
+      "signal",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-signal",
+      "entry": "piece-panel-frame"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Rule",
+   "group": "Layout",
+   "what": "A line of glyphs.",
+   "words": [
+    "rule",
+    "line",
+    "divider"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Rule"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Travelling",
+     "words": [
+      "marquee",
+      "travelling"
+     ],
+     "from": {
+      "starter": "Travelling rule"
+     },
+     "same": [
+      {
+       "pack": "motion",
+       "entry": "marquee-rule"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Hue",
+     "words": [
+      "hue",
+      "colour"
+     ],
+     "from": {
+      "starter": "Hue rule"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "Divider",
+       "from": {
+        "pack": "operations",
+        "entry": "hue-divider"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Departures travelling rule",
+     "words": [
+      "departures",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-departures",
+      "entry": "piece-travelling-rule"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orrery scale rule",
+     "words": [
+      "orrery",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-orrery",
+      "entry": "piece-scale-rule"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio wire",
+     "words": [
+      "radio",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-wire"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Row",
+   "group": "Layout",
+   "what": "A row, column or stack that lays children out.",
+   "words": [
+    "row",
+    "column",
+    "stack",
+    "layout",
+    "box"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Row"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Cell art",
+   "group": "Layout",
+   "what": "Cells drawn as art.",
+   "words": [
+    "art",
+    "cells",
+    "ansi"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Cell art"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Departures board",
+   "group": "Layout",
+   "what": "Rows of a departures board that flip in.",
+   "words": [
+    "departures",
+    "board",
+    "flip",
+    "rows"
+   ],
+   "looks": [
+    {
+     "name": "Row",
+     "words": [
+      "departures",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-departures",
+      "entry": "piece-board-row"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Cell",
+     "words": [
+      "departures",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-departures",
+      "entry": "piece-board-cell"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Window",
+   "group": "Windows",
+   "what": "A window and its controls.",
+   "words": [
+    "window",
+    "workspace",
+    "titlebar",
+    "dock"
+   ],
+   "looks": [
+    {
+     "name": "Workspace",
+     "words": [],
+     "from": {
+      "starter": "Workspace"
+     },
+     "same": [
+      {
+       "pack": "windows",
+       "entry": "workspace"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Titled window",
+     "words": [],
+     "from": {
+      "pack": "windows",
+      "entry": "titled-window"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Window controls",
+     "words": [],
+     "from": {
+      "starter": "Window controls"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Sky window",
+     "words": [
+      "sky",
+      "glass",
+      "haze"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "sky-window"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Window opening",
+   "group": "Windows",
+   "what": "How a window arrives.",
+   "words": [
+    "window",
+    "opening",
+    "transition",
+    "arrive",
+    "genie",
+    "portal"
+   ],
+   "looks": [
+    {
+     "name": "Genie",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "genie"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-lamp-genie"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "Small window",
+       "from": {
+        "starter": "Genie window"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Portal",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "portal"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-portal-fold"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "Small window",
+       "from": {
+        "starter": "Portal window"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Venetian",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "venetian"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-venetian"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "Small window",
+       "from": {
+        "starter": "Venetian window"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Petal",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "petal"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-petal-bloom"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "Small window",
+       "from": {
+        "starter": "Petal window"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Scatter",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "scatter"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-fragment-scatter"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "Small window",
+       "from": {
+        "starter": "Scatter window"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Origami",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "origami"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-origami"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Vortex fold",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "vortex",
+      "fold"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-vortex-fold"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Iris",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "iris"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-circular-iris"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Shard",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "shard"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-shard-burst"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Ribbon",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "ribbon"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-ribbon-unfurl"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Concertina",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "concertina"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-concertina"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Gravity well",
+     "words": [
+      "window",
+      "opening",
+      "arrive",
+      "transition",
+      "gravity",
+      "well"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "window-gravity-well"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Notification",
+   "group": "Messages",
+   "what": "A card with a title, a message and actions.",
+   "words": [
+    "notification",
+    "card",
+    "toast",
+    "message"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Notification"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Notice card",
+     "words": [],
+     "from": {
+      "pack": "operations",
+      "entry": "notice-card"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Status line",
+   "group": "Messages",
+   "what": "Messages posted with their own motion and lifetime.",
+   "words": [
+    "status",
+    "line",
+    "message",
+    "queue"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Status line"
+     },
+     "same": [
+      {
+       "pack": "operations",
+       "entry": "status-line"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Queue",
+     "words": [],
+     "from": {
+      "pack": "operations",
+      "entry": "status-queue"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Departures announcement",
+     "words": [
+      "departures",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-departures",
+      "entry": "piece-announcement"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Palettes status line",
+     "words": [
+      "palettes",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-palettes",
+      "entry": "piece-status-line"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Alert",
+   "group": "Messages",
+   "what": "A status message that arrives with a text effect.",
+   "words": [
+    "alert",
+    "message",
+    "ticker",
+    "board"
+   ],
+   "looks": [
+    {
+     "name": "Board",
+     "words": [],
+     "from": {
+      "pack": "operations",
+      "entry": "alert-departure-board"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Cipher",
+     "words": [],
+     "from": {
+      "pack": "operations",
+      "entry": "alert-cipher-resolve"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Static",
+     "words": [],
+     "from": {
+      "pack": "operations",
+      "entry": "alert-static-resolve"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Station",
+     "words": [],
+     "from": {
+      "pack": "operations",
+      "entry": "alert-station-board"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Ticker",
+     "words": [],
+     "from": {
+      "pack": "operations",
+      "entry": "alert-ticker-type"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Modal",
+   "group": "Messages",
+   "what": "A layer over the content holding a card.",
+   "words": [
+    "modal",
+    "dialog",
+    "confirm",
+    "layer"
+   ],
+   "looks": [
+    {
+     "name": "Card",
+     "words": [],
+     "from": {
+      "starter": "Modal"
+     },
+     "same": [
+      {
+       "pack": "windows",
+       "entry": "modal-card"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Confirm dialog",
+     "words": [
+      "confirm",
+      "cancel",
+      "delete"
+     ],
+     "from": {
+      "pack": "interaction",
+      "entry": "confirm-dialog"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Background",
+   "group": "Backgrounds",
+   "what": "Something that fills a window, or the whole screen behind everything: the stock window backgrounds, stage backgrounds and sky fields.",
+   "words": [
+    "background",
+    "backdrop",
+    "field",
+    "pattern",
+    "behind",
+    "fill",
+    "wallpaper",
+    "stage",
+    "sky",
+    "window"
+   ],
+   "looks": [
+    {
+     "name": "Aurora window",
+     "words": [
+      "background",
+      "window",
+      "aurora"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-aurora"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": [
+      {
+       "name": "Bare, without the frame",
+       "from": {
+        "starter": "Aurora field"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plasma window",
+     "words": [
+      "background",
+      "window",
+      "plasma"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-plasma"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": [
+      {
+       "name": "Bare, without the frame",
+       "from": {
+        "starter": "Plasma field"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Tunnel window",
+     "words": [
+      "background",
+      "window",
+      "tunnel"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-tunnel"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": [
+      {
+       "name": "Bare, without the frame",
+       "from": {
+        "starter": "Tunnel field"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Moire window",
+     "words": [
+      "background",
+      "window",
+      "moire"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-moire"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": [
+      {
+       "name": "Bare, without the frame",
+       "from": {
+        "starter": "Moire field"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Caustics window",
+     "words": [
+      "background",
+      "window",
+      "caustics"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-caustics"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Vortex window",
+     "words": [
+      "background",
+      "window",
+      "vortex"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-vortex"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Contours window",
+     "words": [
+      "background",
+      "window",
+      "contours"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-contours"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Woven window",
+     "words": [
+      "background",
+      "window",
+      "woven"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-woven"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Wave window",
+     "words": [
+      "background",
+      "window",
+      "wave"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-wave"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Diamond window",
+     "words": [
+      "background",
+      "window",
+      "diamond"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-diamond"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Linear window",
+     "words": [
+      "background",
+      "window",
+      "linear"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-linear"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Double axis window",
+     "words": [
+      "background",
+      "window",
+      "double",
+      "axis"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-double-axis"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Bilinear window",
+     "words": [
+      "background",
+      "window",
+      "bilinear"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-bilinear"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Checker window",
+     "words": [
+      "background",
+      "window",
+      "checker"
+     ],
+     "from": {
+      "pack": "windows",
+      "entry": "background-checker"
+     },
+     "fills": "one window",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Warp window",
+     "words": [
+      "background",
+      "warp",
+      "stars"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "warp"
+     },
+     "fills": "the whole screen",
+     "same": [
+      {
+       "starter": "Warp flight"
+      }
+     ],
+     "settings": [
+      {
+       "name": "Observatory",
+       "from": {
+        "starter": "Observatory warp"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Aurora stage",
+     "words": [
+      "background",
+      "stage",
+      "aurora"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-aurora"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": [
+      {
+       "name": "Braille dots",
+       "from": {
+        "starter": "Aurora stage in braille"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Ring stage",
+     "words": [
+      "background",
+      "stage",
+      "ring"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-concentric"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": [
+      {
+       "name": "Rippling from two impulses",
+       "from": {
+        "starter": "Rippled stage"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Chevron stage",
+     "words": [
+      "background",
+      "stage",
+      "chevron"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-chevrons"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": [
+      {
+       "name": "Whole cells, dense stars",
+       "from": {
+        "starter": "Chevron stage"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Interference stage",
+     "words": [
+      "background",
+      "stage",
+      "interference"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-interference"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Moire stage",
+     "words": [
+      "background",
+      "stage",
+      "moire"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-moire"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Diamond stage",
+     "words": [
+      "background",
+      "stage",
+      "diamond"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-diamond"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": [
+      {
+       "name": "Novas in side-by-side halves",
+       "from": {
+        "starter": "Nova lattice"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Plasma stage",
+     "words": [
+      "background",
+      "stage",
+      "plasma"
+     ],
+     "from": {
+      "starter": "Plasma stage"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Solid stage",
+     "words": [
+      "background",
+      "stage",
+      "solid"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-solid"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Linear stage",
+     "words": [
+      "background",
+      "stage",
+      "linear"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-linear"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Diagonal stage",
+     "words": [
+      "background",
+      "stage",
+      "diagonal"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-diagonal"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Wave stage",
+     "words": [
+      "background",
+      "stage",
+      "wave"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-wave"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Turning stage",
+     "words": [
+      "background",
+      "stage",
+      "turning"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "stage-rotating-linear"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Solid sky",
+     "words": [
+      "background",
+      "sky",
+      "field",
+      "solid"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "sky-solid"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Linear sky",
+     "words": [
+      "background",
+      "sky",
+      "field",
+      "linear"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "sky-linear"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Plasma sky",
+     "words": [
+      "background",
+      "sky",
+      "field",
+      "plasma"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "sky-plasma"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": [
+      {
+       "name": "Field alone",
+       "from": {
+        "starter": "Plasma sky"
+       }
+      },
+      {
+       "name": "As in The writing",
+       "from": {
+        "pack": "exhibit-writing",
+        "entry": "piece-plasma-backdrop"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Wave sky",
+     "words": [
+      "background",
+      "sky",
+      "field",
+      "wave"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "sky-wave"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Caustic sky",
+     "words": [
+      "background",
+      "sky",
+      "field",
+      "caustic"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "sky-caustic"
+     },
+     "fills": "the whole screen",
+     "same": [],
+     "settings": [
+      {
+       "name": "Field alone",
+       "from": {
+        "starter": "Caustic sky"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Contours sky",
+     "words": [
+      "background",
+      "sky",
+      "field",
+      "contours"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "sky-contours"
+     },
+     "fills": "the whole screen",
+     "same": [
+      {
+       "starter": "Study stars"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Haze sky",
+     "words": [
+      "background",
+      "sky",
+      "field",
+      "haze"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "sky-haze"
+     },
+     "fills": "the whole screen",
+     "same": [
+      {
+       "starter": "Haze sky"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Palette field",
+     "words": [
+      "ramps",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-ramps",
+      "entry": "piece-palette-field"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Stars",
+   "group": "Sky",
+   "what": "Twinkling stars under a camera that flies.",
+   "words": [
+    "stars",
+    "starfield",
+    "sky",
+    "night"
+   ],
+   "looks": [
+    {
+     "name": "Starfield",
+     "words": [],
+     "from": {
+      "starter": "Starfield"
+     },
+     "same": [
+      {
+       "pack": "sky",
+       "entry": "cruise-stars"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Night sky",
+     "words": [],
+     "from": {
+      "starter": "Night sky"
+     },
+     "same": [
+      {
+       "pack": "sky",
+       "entry": "night-sky"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Study stars",
+     "words": [],
+     "from": {
+      "pack": "sky",
+      "entry": "study-stars"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Source stars",
+     "words": [],
+     "from": {
+      "starter": "Source stars"
+     },
+     "same": [
+      {
+       "pack": "sky",
+       "entry": "source-stars"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Oblique sky",
+     "words": [],
+     "from": {
+      "pack": "exhibit-oblique",
+      "entry": "piece-sky-backdrop"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orrery stars",
+     "words": [],
+     "from": {
+      "pack": "exhibit-orrery",
+      "entry": "piece-star-backdrop"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Starwrite sky",
+     "words": [],
+     "from": {
+      "pack": "exhibit-starwrite",
+      "entry": "piece-sky-backdrop"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Radio room",
+     "words": [],
+     "from": {
+      "pack": "exhibit-radio",
+      "entry": "piece-room-backdrop"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Weather",
+   "group": "Sky",
+   "what": "A weather or a firework on a layer view.",
+   "words": [
+    "weather",
+    "fireworks",
+    "rain",
+    "snow"
+   ],
+   "looks": [
+    {
+     "name": "Chrysanthemum",
+     "words": [
+      "weather",
+      "particles",
+      "chrysanthemum"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-chrysanthemum"
+     },
+     "same": [
+      {
+       "starter": "Chrysanthemum"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Pearl bloom",
+     "words": [
+      "weather",
+      "particles",
+      "pearl",
+      "bloom"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-pearl-bloom"
+     },
+     "same": [
+      {
+       "starter": "Pearl bloom"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Starburst",
+     "words": [
+      "weather",
+      "particles",
+      "starburst"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-starburst"
+     },
+     "same": [
+      {
+       "starter": "Starburst"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Livewire",
+     "words": [
+      "weather",
+      "particles",
+      "livewire"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-livewire"
+     },
+     "same": [
+      {
+       "starter": "Livewire"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Snow globe",
+     "words": [
+      "weather",
+      "particles",
+      "snow",
+      "globe"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-snowglobe"
+     },
+     "same": [
+      {
+       "starter": "Snow globe"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Fractured sun",
+     "words": [
+      "weather",
+      "particles",
+      "fractured",
+      "sun"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-fractured-sun"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Hearth spray",
+     "words": [
+      "weather",
+      "particles",
+      "hearth",
+      "spray"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-hearth-spray"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Corona flare",
+     "words": [
+      "weather",
+      "particles",
+      "corona",
+      "flare"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-corona-flare"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Autumn drift",
+     "words": [
+      "weather",
+      "particles",
+      "autumn",
+      "drift"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-autumn-drift"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Silver squall",
+     "words": [
+      "weather",
+      "particles",
+      "silver",
+      "squall"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-silver-squall"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Copper cinders",
+     "words": [
+      "weather",
+      "particles",
+      "copper",
+      "cinders"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-copper-cinders"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Wire rain",
+     "words": [
+      "weather",
+      "particles",
+      "wire",
+      "rain"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-wire-rain"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Pearl flurry",
+     "words": [
+      "weather",
+      "particles",
+      "pearl",
+      "flurry"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-pearl-flurry"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Branchlight",
+     "words": [
+      "weather",
+      "particles",
+      "branchlight"
+     ],
+     "from": {
+      "pack": "sky",
+      "entry": "weather-branchlight"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Surface",
+   "group": "Sky",
+   "what": "A surface field that ripples without end.",
+   "words": [
+    "surface",
+    "field",
+    "water",
+    "ripple",
+    "tide"
+   ],
+   "looks": [
+    {
+     "name": "Silk tide",
+     "words": [],
+     "from": {
+      "pack": "sky",
+      "entry": "surface-silk-tide"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Satin rings",
+     "words": [],
+     "from": {
+      "pack": "sky",
+      "entry": "surface-satin-rings"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Opal fronts",
+     "words": [],
+     "from": {
+      "pack": "sky",
+      "entry": "surface-opal-fronts"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Interference tide",
+     "words": [],
+     "from": {
+      "pack": "sky",
+      "entry": "surface-interference-tide"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "Band",
+       "from": {
+        "starter": "Tide band"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Layer field",
+     "words": [],
+     "from": {
+      "starter": "Layer field"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Particles",
+   "group": "Sky",
+   "what": "Sparks and drifting specks.",
+   "words": [
+    "particles",
+    "embers",
+    "sparks",
+    "drift"
+   ],
+   "looks": [
+    {
+     "name": "Embers",
+     "words": [],
+     "from": {
+      "starter": "Embers"
+     },
+     "same": [
+      {
+       "pack": "sky",
+       "entry": "embers"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Drift",
+     "words": [],
+     "from": {
+      "starter": "Drift"
+     },
+     "same": [
+      {
+       "pack": "sky",
+       "entry": "drift"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Starwrite embers",
+     "words": [],
+     "from": {
+      "pack": "exhibit-starwrite",
+      "entry": "piece-embers"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Starwrite ember",
+     "words": [],
+     "from": {
+      "pack": "exhibit-starwrite",
+      "entry": "piece-ember"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Haze",
+   "group": "Sky",
+   "what": "A slow field of colour behind everything.",
+   "words": [
+    "haze",
+    "aurora",
+    "ground",
+    "slow",
+    "colour"
+   ],
+   "looks": [
+    {
+     "name": "Haze plate",
+     "words": [],
+     "from": {
+      "starter": "Haze"
+     },
+     "same": [
+      {
+       "pack": "sky",
+       "entry": "haze-plate"
+      }
+     ],
+     "settings": [
+      {
+       "name": "Aurora ground",
+       "from": {
+        "pack": "exhibit-signal",
+        "entry": "piece-aurora-ground"
+       }
+      },
+      {
+       "name": "Haze ground",
+       "from": {
+        "pack": "exhibit-tidewatch",
+        "entry": "piece-haze-ground"
+       }
+      },
+      {
+       "name": "Pearl haze",
+       "from": {
+        "pack": "exhibit-departures",
+        "entry": "piece-pearl-haze"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Model",
+   "group": "Space",
+   "what": "A three-dimensional model turning in view.",
+   "words": [
+    "model",
+    "mesh",
+    "3d"
+   ],
+   "looks": [
+    {
+     "name": "Model",
+     "words": [],
+     "from": {
+      "starter": "Model"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Turning knot",
+     "words": [],
+     "from": {
+      "pack": "exhibit-orrery",
+      "entry": "piece-turning-model"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Graph in space",
+   "group": "Space",
+   "what": "A graph laid out and drawn in space.",
+   "words": [
+    "graph",
+    "space",
+    "3d",
+    "nodes"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Graph in space"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Hung panel",
+   "group": "Space",
+   "what": "A panel hung in space.",
+   "words": [
+    "panel",
+    "space",
+    "3d",
+    "hung"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Hung panel"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Water",
+   "group": "Space",
+   "what": "A surface simulation: a sheet of water down a slope.",
+   "words": [
+    "water",
+    "simulation"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Water"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Drawn content",
+   "group": "Space",
+   "what": "Content drawn by your own code.",
+   "words": [
+    "content",
+    "custom",
+    "draw"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Drawn content"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Camera flight",
+   "group": "Camera",
+   "what": "A camera that flies by itself over a sky, a layer view or a model.",
+   "words": [
+    "camera",
+    "flight",
+    "fly",
+    "orbit",
+    "dolly",
+    "crane",
+    "pan",
+    "cruise"
+   ],
+   "looks": [
+    {
+     "name": "Cruise",
+     "words": [
+      "camera",
+      "flight",
+      "cruise"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "flight-cruise"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Banked turn",
+     "words": [
+      "camera",
+      "flight",
+      "banked",
+      "turn"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "flight-banked-turn"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orbit",
+     "words": [
+      "camera",
+      "flight",
+      "orbit"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "flight-orbit"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Climb and dive",
+     "words": [
+      "camera",
+      "flight",
+      "climb",
+      "and",
+      "dive"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "flight-climb-dive"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Fly-by",
+     "words": [
+      "camera",
+      "flight",
+      "fly-by"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "flight-fly-by"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Slow pan",
+     "words": [
+      "camera",
+      "flight",
+      "slow",
+      "pan"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "flight-slow-pan"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Roam",
+     "words": [
+      "camera",
+      "flight",
+      "roam"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "flight-roam"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Push in",
+     "words": [
+      "camera",
+      "flight",
+      "push",
+      "in"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "push-in"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Pull out",
+     "words": [
+      "camera",
+      "flight",
+      "pull",
+      "out"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "pull-out"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Crane up",
+     "words": [
+      "camera",
+      "flight",
+      "crane",
+      "up"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "crane-up"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Dolly sideways",
+     "words": [
+      "camera",
+      "flight",
+      "dolly",
+      "sideways"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "dolly-sideways"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orbit, level",
+     "words": [
+      "camera",
+      "flight",
+      "orbit,",
+      "level"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "orbit-level"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orbit, high",
+     "words": [
+      "camera",
+      "flight",
+      "orbit,",
+      "high"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "orbit-high"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Orbit, low",
+     "words": [
+      "camera",
+      "flight",
+      "orbit,",
+      "low"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "orbit-low"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Spiral in",
+     "words": [
+      "camera",
+      "flight",
+      "spiral",
+      "in"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "spiral-in"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Spiral out",
+     "words": [
+      "camera",
+      "flight",
+      "spiral",
+      "out"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "spiral-out"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Figure of eight",
+     "words": [
+      "camera",
+      "flight",
+      "figure",
+      "of",
+      "eight"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "figure-eight"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Slalom",
+     "words": [
+      "camera",
+      "flight",
+      "slalom"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "slalom"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Barrel roll",
+     "words": [
+      "camera",
+      "flight",
+      "barrel",
+      "roll"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "barrel-roll"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Dive and recover",
+     "words": [
+      "camera",
+      "flight",
+      "dive",
+      "and",
+      "recover"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "dive-recover"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Whip pan",
+     "words": [
+      "camera",
+      "flight",
+      "whip",
+      "pan"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "whip-pan"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Reveal from behind",
+     "words": [
+      "camera",
+      "flight",
+      "reveal",
+      "from",
+      "behind"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "reveal-behind"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Slow drift",
+     "words": [
+      "camera",
+      "flight",
+      "slow",
+      "drift"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "slow-drift"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Handheld sway",
+     "words": [
+      "camera",
+      "flight",
+      "handheld",
+      "sway"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "handheld-sway"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Square circuit",
+     "words": [
+      "camera",
+      "flight",
+      "square",
+      "circuit"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "square-circuit"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Landing approach",
+     "words": [
+      "camera",
+      "flight",
+      "landing",
+      "approach"
+     ],
+     "from": {
+      "pack": "flights",
+      "entry": "landing-approach"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Glass",
+   "group": "Effects",
+   "what": "A pane, frame, caption or shade mixed over what lies beneath it.",
+   "words": [
+    "glass",
+    "translucent",
+    "frost",
+    "blur",
+    "shade",
+    "pane",
+    "frame"
+   ],
+   "looks": [
+    {
+     "name": "Caption",
+     "words": [
+      "caption",
+      "text"
+     ],
+     "from": {
+      "starter": "Glass text"
+     },
+     "same": [
+      {
+       "pack": "writing",
+       "entry": "glass-caption"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Frame",
+     "words": [],
+     "from": {
+      "starter": "Glass frame"
+     },
+     "same": [
+      {
+       "pack": "windows",
+       "entry": "glass-frame"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Pane",
+     "words": [],
+     "from": {
+      "starter": "Glass pane"
+     },
+     "same": [
+      {
+       "pack": "windows",
+       "entry": "glass-pane"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Shade",
+     "words": [
+      "dim",
+      "region"
+     ],
+     "from": {
+      "starter": "Shade"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Colour reduction",
+   "group": "Effects",
+   "what": "Every colour on screen reduced to a small set.",
+   "words": [
+    "colour",
+    "color",
+    "reduction",
+    "vga",
+    "16",
+    "256",
+    "green"
+   ],
+   "looks": [
+    {
+     "name": "16 colours",
+     "words": [],
+     "from": {
+      "starter": "16-colour reduction"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "256 colours",
+     "words": [],
+     "from": {
+      "starter": "256-colour reduction"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Four greens",
+     "words": [],
+     "from": {
+      "starter": "Four-green reduction"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "pack": "exhibit-departures",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "departures"
+  },
+  {
+   "pack": "exhibit-departures",
+   "entry": "section-clock-and-title",
+   "kind": "section",
+   "exhibit": "departures"
+  },
+  {
+   "pack": "exhibit-departures",
+   "entry": "section-clock",
+   "kind": "section",
+   "exhibit": "departures"
+  },
+  {
+   "pack": "exhibit-departures",
+   "entry": "section-captions",
+   "kind": "section",
+   "exhibit": "departures"
+  },
+  {
+   "pack": "exhibit-departures",
+   "entry": "section-board",
+   "kind": "section",
+   "exhibit": "departures"
+  },
+  {
+   "pack": "exhibit-departures",
+   "entry": "section-board-header",
+   "kind": "section",
+   "exhibit": "departures"
+  },
+  {
+   "pack": "exhibit-departures",
+   "entry": "section-board-rows",
+   "kind": "section",
+   "exhibit": "departures"
+  },
+  {
+   "pack": "exhibit-departures",
+   "entry": "section-footer",
+   "kind": "section",
+   "exhibit": "departures"
+  },
+  {
+   "pack": "exhibit-logbook",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "logbook"
+  },
+  {
+   "pack": "exhibit-logbook",
+   "entry": "section-header",
+   "kind": "section",
+   "exhibit": "logbook"
+  },
+  {
+   "pack": "exhibit-logbook",
+   "entry": "section-time-panel",
+   "kind": "section",
+   "exhibit": "logbook"
+  },
+  {
+   "pack": "exhibit-logbook",
+   "entry": "section-levels-panel",
+   "kind": "section",
+   "exhibit": "logbook"
+  },
+  {
+   "pack": "exhibit-logbook",
+   "entry": "section-repeats-panel",
+   "kind": "section",
+   "exhibit": "logbook"
+  },
+  {
+   "pack": "exhibit-logbook",
+   "entry": "section-lines-panel",
+   "kind": "section",
+   "exhibit": "logbook"
+  },
+  {
+   "pack": "exhibit-logbook",
+   "entry": "section-footer",
+   "kind": "section",
+   "exhibit": "logbook"
+  },
+  {
+   "pack": "exhibit-oblique",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "oblique"
+  },
+  {
+   "pack": "exhibit-oblique",
+   "entry": "section-header",
+   "kind": "section",
+   "exhibit": "oblique"
+  },
+  {
+   "pack": "exhibit-oblique",
+   "entry": "section-control-panel",
+   "kind": "section",
+   "exhibit": "oblique"
+  },
+  {
+   "pack": "exhibit-oblique",
+   "entry": "section-knob-rows",
+   "kind": "section",
+   "exhibit": "oblique"
+  },
+  {
+   "pack": "exhibit-orrery",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "orrery"
+  },
+  {
+   "pack": "exhibit-orrery",
+   "entry": "section-title-block",
+   "kind": "section",
+   "exhibit": "orrery"
+  },
+  {
+   "pack": "exhibit-orrery",
+   "entry": "section-readout",
+   "kind": "section",
+   "exhibit": "orrery"
+  },
+  {
+   "pack": "exhibit-palettes",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "palettes"
+  },
+  {
+   "pack": "exhibit-palettes",
+   "entry": "section-header",
+   "kind": "section",
+   "exhibit": "palettes"
+  },
+  {
+   "pack": "exhibit-palettes",
+   "entry": "section-palette-list",
+   "kind": "section",
+   "exhibit": "palettes"
+  },
+  {
+   "pack": "exhibit-palettes",
+   "entry": "section-role-list",
+   "kind": "section",
+   "exhibit": "palettes"
+  },
+  {
+   "pack": "exhibit-palettes",
+   "entry": "section-sample-screen",
+   "kind": "section",
+   "exhibit": "palettes"
+  },
+  {
+   "pack": "exhibit-palettes",
+   "entry": "section-every-palette",
+   "kind": "section",
+   "exhibit": "palettes"
+  },
+  {
+   "pack": "exhibit-palettes",
+   "entry": "section-sample-numbers",
+   "kind": "section",
+   "exhibit": "palettes"
+  },
+  {
+   "pack": "exhibit-prompts",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "prompts"
+  },
+  {
+   "pack": "exhibit-prompts",
+   "entry": "section-header",
+   "kind": "section",
+   "exhibit": "prompts"
+  },
+  {
+   "pack": "exhibit-prompts",
+   "entry": "section-materials-panel",
+   "kind": "section",
+   "exhibit": "prompts"
+  },
+  {
+   "pack": "exhibit-prompts",
+   "entry": "section-record-card",
+   "kind": "section",
+   "exhibit": "prompts"
+  },
+  {
+   "pack": "exhibit-prompts",
+   "entry": "section-prompt-stage",
+   "kind": "section",
+   "exhibit": "prompts"
+  },
+  {
+   "pack": "exhibit-radio",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "radio"
+  },
+  {
+   "pack": "exhibit-radio",
+   "entry": "section-header",
+   "kind": "section",
+   "exhibit": "radio"
+  },
+  {
+   "pack": "exhibit-radio",
+   "entry": "section-deck",
+   "kind": "section",
+   "exhibit": "radio"
+  },
+  {
+   "pack": "exhibit-radio",
+   "entry": "section-position",
+   "kind": "section",
+   "exhibit": "radio"
+  },
+  {
+   "pack": "exhibit-radio",
+   "entry": "section-transport",
+   "kind": "section",
+   "exhibit": "radio"
+  },
+  {
+   "pack": "exhibit-radio",
+   "entry": "section-track-list",
+   "kind": "section",
+   "exhibit": "radio"
+  },
+  {
+   "pack": "exhibit-ramps",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "ramps"
+  },
+  {
+   "pack": "exhibit-ramps",
+   "entry": "section-header",
+   "kind": "section",
+   "exhibit": "ramps"
+  },
+  {
+   "pack": "exhibit-ramps",
+   "entry": "section-palette-list",
+   "kind": "section",
+   "exhibit": "ramps"
+  },
+  {
+   "pack": "exhibit-ramps",
+   "entry": "section-palette-detail",
+   "kind": "section",
+   "exhibit": "ramps"
+  },
+  {
+   "pack": "exhibit-ramps",
+   "entry": "section-every-palette",
+   "kind": "section",
+   "exhibit": "ramps"
+  },
+  {
+   "pack": "exhibit-signal",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "signal"
+  },
+  {
+   "pack": "exhibit-signal",
+   "entry": "section-header",
+   "kind": "section",
+   "exhibit": "signal"
+  },
+  {
+   "pack": "exhibit-signal",
+   "entry": "section-throughput-panel",
+   "kind": "section",
+   "exhibit": "signal"
+  },
+  {
+   "pack": "exhibit-signal",
+   "entry": "section-readouts",
+   "kind": "section",
+   "exhibit": "signal"
+  },
+  {
+   "pack": "exhibit-signal",
+   "entry": "section-latency-panel",
+   "kind": "section",
+   "exhibit": "signal"
+  },
+  {
+   "pack": "exhibit-signal",
+   "entry": "section-channels-panel",
+   "kind": "section",
+   "exhibit": "signal"
+  },
+  {
+   "pack": "exhibit-signal",
+   "entry": "section-footer",
+   "kind": "section",
+   "exhibit": "signal"
+  },
+  {
+   "pack": "exhibit-starwrite",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "starwrite"
+  },
+  {
+   "pack": "exhibit-starwrite",
+   "entry": "section-header",
+   "kind": "section",
+   "exhibit": "starwrite"
+  },
+  {
+   "pack": "exhibit-starwrite",
+   "entry": "section-sheet",
+   "kind": "section",
+   "exhibit": "starwrite"
+  },
+  {
+   "pack": "exhibit-starwrite",
+   "entry": "section-footer",
+   "kind": "section",
+   "exhibit": "starwrite"
+  },
+  {
+   "pack": "exhibit-tidewatch",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "tidewatch"
+  },
+  {
+   "pack": "exhibit-tidewatch",
+   "entry": "section-header",
+   "kind": "section",
+   "exhibit": "tidewatch"
+  },
+  {
+   "pack": "exhibit-tidewatch",
+   "entry": "section-cpu-panel",
+   "kind": "section",
+   "exhibit": "tidewatch"
+  },
+  {
+   "pack": "exhibit-tidewatch",
+   "entry": "section-network-panel",
+   "kind": "section",
+   "exhibit": "tidewatch"
+  },
+  {
+   "pack": "exhibit-tidewatch",
+   "entry": "section-memory-panel",
+   "kind": "section",
+   "exhibit": "tidewatch"
+  },
+  {
+   "pack": "exhibit-tidewatch",
+   "entry": "section-load-panel",
+   "kind": "section",
+   "exhibit": "tidewatch"
+  },
+  {
+   "pack": "exhibit-tidewatch",
+   "entry": "section-disk-panel",
+   "kind": "section",
+   "exhibit": "tidewatch"
+  },
+  {
+   "pack": "exhibit-tidewatch",
+   "entry": "section-cpu-readout",
+   "kind": "section",
+   "exhibit": "tidewatch"
+  },
+  {
+   "pack": "exhibit-writing",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "writing"
+  },
+  {
+   "pack": "exhibit-writing",
+   "entry": "section-header",
+   "kind": "section",
+   "exhibit": "writing"
+  },
+  {
+   "pack": "exhibit-writing",
+   "entry": "section-draft-panel",
+   "kind": "section",
+   "exhibit": "writing"
+  },
+  {
+   "pack": "exhibit-writing",
+   "entry": "section-reader-panel",
+   "kind": "section",
+   "exhibit": "writing"
+  },
+  {
+   "pack": "exhibit-writing",
+   "entry": "section-buttons",
+   "kind": "section",
+   "exhibit": "writing"
+  }
+ ]
+}

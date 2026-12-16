@@ -1,0 +1,38 @@
+# size 170x50
+# args layers.argand.json
+# From the keys alone: N selects the next piece down the list and B the one
+# above, from the last to the first again; Enter goes into its details; there
+# Alt with the arrows goes to the same row of the next piece; Escape comes
+# back out, and lets go of the selection only then.
+wait 500
+key n
+wait 200
+dump step-first.cells
+key n
+key n
+key b
+wait 200
+dump step-second.cells
+key b
+key b
+wait 200
+dump step-around.cells
+key enter
+wait 200
+dump step-details.cells
+key down
+key down alt
+key down alt
+wait 200
+key right
+key right
+wait 300
+dump step-row.cells
+key escape
+wait 200
+dump step-out.cells
+key escape
+wait 200
+dump step-none.cells
+key s ctrl
+wait 400

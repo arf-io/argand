@@ -1,0 +1,38 @@
+# size 120x66
+# args named_numbers.argand.json
+# The numbers of a shader by name, on one row of the desk: shown as they are
+# typed, taken with Enter, and refused where a name has no number, comes twice
+# or is none. Escape leaves the row with what it had.
+wait 500
+key n
+wait 600
+click-on @to=40 @top=36 shader
+wait 400
+dump named_numbers-open.cells
+click-on @to=40 @top=30 values
+wait 300
+key enter
+wait 200
+text level .75, steps 3, tint 1 0 .5
+key enter
+wait 300
+dump named_numbers-typed.cells
+key enter
+wait 200
+text level high
+key enter
+wait 200
+dump named_numbers-wordy.cells
+text level 1, level 2
+key enter
+wait 200
+dump named_numbers-twice.cells
+text 1 2
+key enter
+wait 200
+dump named_numbers-empty-name.cells
+key escape
+wait 300
+dump named_numbers-kept.cells
+key s ctrl
+wait 800

@@ -1,0 +1,20 @@
+# size 120x36
+# A colour picker nobody moves draws the same cells: it is open for four
+# seconds while the stage behind it plays. A step of the chroma changes it.
+wait 300
+key /
+text Label
+key enter
+wait 400
+click-on @to=14 foreground
+wait 200
+key enter
+wait 1000
+dump colors-first.cells
+wait 3000
+dump colors-later.cells
+key right
+wait 1000
+dump colors-moved.cells
+key escape
+wait 300
