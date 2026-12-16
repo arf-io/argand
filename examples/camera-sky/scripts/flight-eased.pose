@@ -1,0 +1,24 @@
+# camera_sky poses script: flight-eased. The language is described in ../poses.c.
+camera 0.0 10.0 46.0 -24.0 4.0 0.0
+steps eased
+step cruise 7000.0 12.0 0.0 0.0 1
+step turn 14000.0 12.0 90.0 26.0 1
+step climb 12000.0 8.0 25.0 0.0 1
+step turn 15000.0 10.0 -110.0 0.0 0
+fly
+time 0
+print
+time 1200000
+print
+time 7000000
+print
+time 14000000
+print
+time 21000000
+print
+time 33000000
+print
+time 48000000
+print
+time 60000000
+print

@@ -1,0 +1,140 @@
+# size 120x36
+# Work that is not saved is asked about before it is put away. Once a person
+# has changed a screen, opening a sample, importing a program, opening or
+# restoring a library screen and leaving the Studio each ask first: save and
+# go on, go on without saving, or stay. A click beside the question and
+# Ctrl+Q are not answers; a click on an answer is one. Saving a screen that has
+# no file yet asks its name first. A path dropped on the
+# desk, Ctrl+Q from the sheet of all options and sharing another library
+# screen ask as well. Nothing is asked when nothing was changed: a sample over
+# a screen just saved, or over a program just imported, opens at once.
+wait 300
+key /
+text Label
+key enter
+wait 300
+key escape
+key escape
+key s ctrl
+wait 400
+key tab
+key left
+key enter
+wait 300
+key o ctrl
+wait 300
+key enter
+wait 400
+dump unsaved-clean.cells
+key /
+text Label
+key enter
+wait 300
+key escape
+key escape
+dump unsaved-edited.cells
+key o ctrl
+wait 300
+key down
+key enter
+wait 400
+dump unsaved-asked.cells
+click 1 1
+wait 200
+key q ctrl
+wait 200
+dump unsaved-still.cells
+key escape
+wait 300
+dump unsaved-list.cells
+key escape
+wait 300
+dump unsaved-stayed.cells
+paste hello.py
+wait 400
+dump unsaved-drop-asked.cells
+key escape
+wait 300
+dump unsaved-drop-stayed.cells
+key i
+wait 300
+text hello.py
+key enter
+wait 400
+dump unsaved-import-asked.cells
+click-on go on without saving
+wait 500
+dump unsaved-imported.cells
+key escape
+wait 300
+key o ctrl
+wait 300
+key enter
+wait 400
+dump unsaved-after-import.cells
+key /
+text Button
+key enter
+wait 300
+key o
+wait 300
+key q ctrl
+wait 300
+dump unsaved-options-asked.cells
+key escape
+wait 300
+dump unsaved-options-stayed.cells
+key escape
+wait 200
+key escape
+key escape
+key l ctrl
+wait 400
+key enter
+wait 400
+dump unsaved-library-asked.cells
+key s
+wait 300
+dump unsaved-library-named.cells
+key enter
+wait 800
+dump unsaved-library-saved.cells
+key /
+text Button
+key enter
+wait 300
+key escape
+key escape
+key l ctrl
+wait 400
+key s
+wait 400
+dump unsaved-share-asked.cells
+key escape
+wait 300
+key tab
+wait 200
+key enter
+wait 400
+dump unsaved-restore-asked.cells
+key down
+key enter
+wait 600
+dump unsaved-restored.cells
+key /
+text Button
+key enter
+wait 300
+key escape
+key escape
+key q ctrl
+wait 300
+dump unsaved-quit-asked.cells
+key escape
+wait 300
+dump unsaved-quit-stayed.cells
+key q ctrl
+wait 300
+key s
+wait 800
+dump unsaved-after-quit.cells

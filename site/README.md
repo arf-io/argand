@@ -1,0 +1,124 @@
+# The Argand site
+
+The project's web pages, built into `dist-site/` as static files.
+
+```sh
+node site/build.mjs                     # everything
+python3 -m http.server -d dist-site     # then open http://localhost:8000/
+```
+
+The first run needs [zig](https://ziglang.org) for the WebAssembly builds
+(`tools/wasi/toolchain.cmake`), CMake and Node 22 or newer. Later runs can
+name only the steps that changed: `sdk`, `apps`, `catalogue`, `pages`.
+
+## What is on it
+
+| Address | What it is | Where it comes from |
+|---|---|---|
+| `/` | The front: one program from the top of the page to the bottom, which goes from scene to scene as the page is scrolled, with the Gallery's exhibits running in it | `apps/front` and `apps/players/c` as WebAssembly, `site/pages.mjs` |
+| `/gallery/` | The Gallery, in the whole window | `apps/gallery` as WebAssembly |
+| `/studio/` | The Studio, in the whole window | `apps/studio` as WebAssembly |
+| `/docs/components/`, `/docs/bar-chart/`, … | Every component, running, with its looks, its settings and its code in six forms | `packs/`, the Studio's starters and the SDK's own vocabulary, through `site/components.mjs` |
+| `/docs/…` | The documentation | the repository's Markdown, listed in `DOCS` in `site/pages.mjs` |
+| `/catalogue/`, `/workshop/` | Every catalogue entry live; the scene composer | `tools/gallery/build.mjs pages` |
+
+Nothing on the site is a recording of the SDK. The front, the Gallery and the Studio are the C programs under
+`apps/`, compiled for wasm32-wasi with `apps/kit/ak_web.c` as their run
+loop, and `site/src/js/host.mjs` is the page's half: a small WASI host, the
+frame loop, and the browser's input turned into SDK events. A program that
+writes a file (the Studio saving or exporting) hands the page a download.
+
+The Studio keeps its library in the browser's IndexedDB. On `/studio/`, a
+Wavefront OBJ file chosen with "open a file" or dropped on the stage is
+written into the program's files as `/models/<name>` and its path pasted
+into the Studio, as a terminal pastes the path of a dragged file; the file
+is kept in IndexedDB and handed to the Studio again after a reload. Nothing
+is sent anywhere with it.
+
+TheDraw fonts of the [tdfiglet](https://github.com/arf-io/tdfiglet)
+collection are not part of the site. When a visitor picks one in the Studio
+(for example `fonts/fraktur.tdf`), the page fetches that one file from
+GitHub's raw file host and keeps it in IndexedDB beside the library. For
+that, and only that, the Studio page's Content-Security-Policy is
+`connect-src 'self' https://raw.githubusercontent.com`: no other host can be
+reached, and every other page keeps `connect-src 'self'`. `node site/test/studio-files.mjs dist-site` serves the built site itself,
+with a local stand-in for the raw file host, and checks the export, the model
+harness, the reload, the font fetch and the policy.
+
+## The top of the front page
+
+The front is a terminal program, and the page shows its cells and nothing else: the sky, the word and the text are
+characters with two colours each, as they are in a terminal. The exhibits are terminals of their own. The front keeps a
+place for each and says where those places are (`apps/kit/ak.h`, `ak_app_screens`): the ground they come out of, whether
+the one in the middle is being played, and for each its slot, its name, its place in whole cells and how far it has come
+in. The page runs `argand-play ID` at that place, in a thread of its own, with cells of its own size.
+
+Shaders and models are drawn by the browser's graphics processor and become cells as well. A scene asks its painter for
+a picture of four by eight points a cell (`ArgandShaderPainter` in `argand/shader.h`; on a page that is
+`gallery/web/painter.mjs`, in a window or a terminal `src/gpu_gl.c`), and the SDK chooses the character that is nearest to
+those points: blocks, sextants, wedges, octants, braille, corner triangles. Where there is no graphics processor, or only
+one that is drawn by the processor, the SDK draws a model itself, with the same result to within a few points.
+
+Nothing is sent or drawn that has not changed. `aw_changed` says which cells of a frame differ from the frame before, and
+only those go to the graphics card. The page draws each grid with one call (`src/js/layers.mjs`).
+
+One exhibit runs at a time: the one in the middle. One at the side runs until it has drawn itself, for three seconds of
+its own clock, and again while it moves to the middle or away. An exhibit is started with `AK_PACE=display` in its
+environment, and takes a step for every picture the display shows; `ak_app_step` is how it asks. Time comes from the
+page's clock in every program, so a slow machine shows fewer pictures of the same motion.
+
+A press on the exhibit in the middle, or Enter, plays it where it hangs: the pointer, the keys and the wheel are its own
+until Escape or a press beside it. The link under it opens it in the Gallery.
+
+Where the browser has no WebGL2 each exhibit lies over the front on a canvas of its own, with the same cells. Adding
+`?renderer=2d` to the address shows that. Where it has no module workers the exhibits run in the page. Without scripts the
+hero is text.
+
+## Parts
+
+- `build.mjs`: the build. `pages.mjs`: what each page says and the shell
+  they share. `markdown.mjs`: the Markdown renderer for the documentation
+  (no packages). `src/js/highlight.mjs`: colour for code.
+- `src/js/front.mjs`: the top of the front page. `src/js/layers.mjs`: its
+  canvas, drawn with WebGL2. `src/js/player.mjs`: an exhibit in a thread of
+  its own.
+- `src/js/host.mjs`: one application on one canvas. `src/js/files.mjs`: the
+  files it reads and writes, and the ones the browser keeps. `src/js/site.mjs`:
+  starts the stages as they near the viewport, the code tabs, the Studio's
+  demonstration. `src/site.css`: the colours are the app kit's Velvet
+  Circuitry story.
+- `components.mjs`: every component with its looks, each a whole small screen,
+  made by the SDK (`argand-play --expand`) from `packs/` and the Studio's
+  starters. `src/js/program.mjs`: a screen as a JSON document and as a program
+  in C, Rust, Go, Python and TypeScript. `src/js/live.mjs`: starts the pictures
+  of the documentation as they come near the window.
+- A line `<!-- live: look bar-chart/equalizer -->` alone in a Markdown file puts
+  that look there, running. Several with commas between them stand side by side.
+  `scene PATH` plays a document of the repository, `play signal` a screen of the
+  Gallery, `gallery` and `studio` those programs.
+- `programs.mjs`: writes the pages' programs as files. The applications' tests
+  `page_program_*` build and run some in each language and compare their cells
+  with the page's. `test/component-pages.mjs`: plays every look of a built site.
+- `test/markdown.test.mjs`: `node --test site/test/*.test.mjs`.
+  `test/shots.mjs`: screenshots of every page in headless Chrome, and a
+  failure if a page logs an error.
+- `test/front-program.mjs`: the programs of the front page with no browser: what
+  changes, what they draw it with, and what it costs. `test/front-page.mjs`:
+  the top of the front page as a visitor uses it. `test/painter.mjs`: the
+  graphics processor behind shaders and models. `test/hero.mjs`: what the top
+  of the front page costs to open and to draw, and pictures of it at eleven
+  sizes.
+
+## Addresses that change with the content
+
+The build asks for each program (`wasm/*.wasm`), each script and the
+stylesheet by a hash of its content (`?v=…`), so a browser that kept an
+earlier build fetches the new one and never runs one build's script
+against another build's program. The pages themselves keep their
+addresses.
+
+## Publishing
+
+`dist-site/` uses only relative addresses, so it can be served from any
+path. For GitHub Pages, publish its contents as the `gh-pages` branch (it
+carries a `.nojekyll`), and set Pages to serve that branch.

@@ -1,0 +1,19 @@
+{"size": [64, 10], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#0c0d16", "padding": {"left": 3, "top": 1, "right": 3, "bottom": 1}},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "row", "gap": 6,
+  "items": [{"growColumns": true}, {"growColumns": true}]},
+ {"op": "box", "id": "left", "parent": "page", "kind": "column", "gap": 1,
+  "items": [{"growColumns": true}, {"growColumns": true}, {"growColumns": true}]},
+ {"op": "box", "id": "right", "parent": "page", "kind": "column", "gap": 1,
+  "items": [{"growColumns": true}, {"growColumns": true}, {"growColumns": true}]},
+ {"op": "place", "pack": "readouts", "component": "labelled-level", "id": "cpu", "parent": "left",
+  "palette": "tidal", "params": {"label": "CPU", "value": 62}},
+ {"op": "place", "pack": "readouts", "component": "alarm-switch", "id": "arm", "parent": "left", "palette": "tidal"},
+ {"op": "place", "pack": "readouts", "component": "labelled-level", "id": "disk", "parent": "right",
+  "palette": "ember", "params": {"label": "DISK", "value": 87}},
+ {"op": "place", "pack": "readouts", "component": "alarm-switch", "id": "arm2", "parent": "right", "palette": "ember",
+  "params": {"label": "Arm disk alarm"}},
+ {"op": "focus", "id": "arm2-box"},
+ {"render": true},
+ {"op": "key", "key": "enter"}
+]}

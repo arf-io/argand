@@ -1,0 +1,25 @@
+# camera_sky poses script: flight-eased-orbits. The language is described in ../poses.c.
+camera 0.0 10.0 46.0 -24.0 4.0 0.0
+steps eased
+step orbit 8000.0 0.0 180.0 15.0 1 0.0 0.0 0.0 20.0 10.0
+step escape 6000.0 0.0 0.0 -10.0 1 0.0 0.0 0.0 25.0 -5.0
+step falling 6000.0 0.0 -90.0 0.0 1 3.0 0.0 3.0 30.0 0.0
+fly
+time 0
+print
+time 1200000
+print
+time 4000000
+print
+time 8000000
+print
+time 11000000
+print
+time 14000000
+print
+time 17000000
+print
+time 20000000
+print
+time 26000000
+print

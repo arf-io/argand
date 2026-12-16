@@ -1,0 +1,410 @@
+/* The stage: the project compiled to a live scene. */
+#include "studio.h"
+
+#include <argand/scene_graph.h>
+#include <argand/scene_simulation.h>
+#include <argand/scene_spatial.h>
+
+#include <argand/scene_feed.h>
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+static bool pinned_clock;
+
+void stage_pin_clock(bool pinned) { pinned_clock = pinned; }
+
+/* The playhead in microseconds, rounded: frame times given in whole microseconds come back exact. */
+static ArgandTimeUs playhead_us(const Studio *studio) { return (ArgandTimeUs)(studio->playhead * 1e6 + 0.5); }
+
+void studio_status(Studio *studio, bool bad, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    vsnprintf(studio->status, sizeof studio->status, format, args);
+    va_end(args);
+    studio->status_bad = bad;
+    studio->status_at = studio->now;
+}
+
+/* A scene with everything registered, and, for a Gallery screen, its feed's formulas (feed: where its feed goes, or NULL to close it). */
+ArgandScene *stage_scene(const Project *project, ExampleFeed **feed)
+{
+    ArgandScene *scene = NULL;
+    if (feed) *feed = NULL;
+    if (argand_scene_create(NULL, NULL, &scene) != ARGAND_RESULT_OK) return NULL;
+    argand_scene_register_stock(scene);
+    argand_scene_register_graph(scene);
+    argand_scene_register_spatial(scene);
+    argand_scene_register_simulation(scene);
+    (void)argand_scene_set_shader_painter(scene, ak_app_painter());
+    if (project && project->feed[0]) {
+        ExampleFeed *opened = example_feed_open(project->feed, scene, project->columns, project->rows);
+        if (feed) *feed = opened;
+        else example_feed_close(opened);
+    }
+    return scene;
+}
+
+/* A number for a text: the same for the same text. */
+static uint64_t number_for(const char *text)
+{
+    uint64_t n = 14695981039346656037u;
+    for (; *text; ++text) n = (n ^ (unsigned char)*text) * 1099511628211u;
+    return n;
+}
+
+/* The longest id of a piece or a part that text starts with: an id may hold a dot, as the path after it does. */
+static size_t id_at_start(const Project *project, const char *text)
+{
+    size_t longest = 0;
+    for (int i = 0; i < project->count; ++i)
+        for (int k = -1; k < project->pieces[i].part_count; ++k) {
+            char id[64];
+            if (k < 0) snprintf(id, sizeof id, "%s", project->pieces[i].id);
+            else command_op_id(project->pieces[i].parts[k], NULL, 0, id, sizeof id);
+            const size_t n = strlen(id);
+            if (n > longest && !strncmp(text, id, n) && strchr(".:[", text[n])) longest = n;
+        }
+    return longest ? longest : strcspn(text, ".:[");
+}
+
+/* One refusal of the scene in a person's words: "trigger 2.commands[0].foreground: Invalid color" is "set foreground of
+ * words, as a rule of paint says: Invalid color." */
+static void refusal_words(const Project *project, const char *error, int length, char *out, size_t capacity)
+{
+    char text[400], words[300] = "";
+    snprintf(text, sizeof text, "%.*s", length, error);
+    char *at = text;
+    int number = 0, used = 0;
+    if (sscanf(at, "schedule %d%n", &number, &used) == 1 && used) {
+        snprintf(words, sizeof words, "make timed change %d", number);
+        at += used;
+        if (!strncmp(at, ": element ", 10)) at += 2;
+    } else if (sscanf(at, "trigger %d%n", &number, &used) == 1 && used) {
+        if (!project_rule_words(project, number, words, sizeof words)) snprintf(words, sizeof words, "follow rule %d", number);
+        at += used;
+    }
+    if (!strncmp(at, "element ", 8)) {
+        const size_t id = id_at_start(project, at + 8);
+        const char *path = at + 8 + id;
+        const int field = *path == '.' ? (int)strcspn(path + 1, ":") : 0;
+        snprintf(words, sizeof words, "change %.*s%s%.*s", field, path + 1, field ? " of " : "", (int)id, at + 8);
+        at += 8 + id;
+    }
+    const char *why = strstr(at, ": ");
+    why = why ? why + 2 : at;
+    snprintf(out, capacity, "%s%s%s%s", words[0] ? words : "go on", *why ? ": " : "", why, *why && why[strlen(why) - 1] == '.' ? "" : ".");
+}
+
+void stage_tell(Studio *studio, const char *error, double from, double to, bool stopped)
+{
+    char said[sizeof studio->status] = "";
+    size_t used = 0;
+    /* Several are told one after the other. */
+    for (const char *one = error; one && used < sizeof said - 1;) {
+        const char *next = strstr(one, "; schedule ");
+        char words[480];
+        refusal_words(&studio->project, one, next ? (int)(next - one) : (int)strlen(one), words, sizeof words);
+        const int n = snprintf(said + used, sizeof said - used, "%s%s", used ? " It could not " : "", words);
+        used += n > 0 ? (size_t)n : 0;
+        one = next ? next + 2 : NULL;
+    }
+    /* A long step, as when the time is moved by hand, says only by when. */
+    const bool by = to - from > 0.25;
+    studio_status(studio, true, "%s %.1f s the screen could not %.480s%s", by ? "By" : "At", by || !stopped ? to : from, said, stopped && !by ? " The time stopped there." : "");
+}
+
+/* What the scene dropped and went on without: each told once, until the design changes. The timeline going round builds
+ * the scene again, and the same come again at every turn, together where a frame was long. */
+static void tell_dropped(Studio *studio, const char *error, double from)
+{
+    char fresh[sizeof studio->dropped] = "";
+    for (const char *one = error[0] ? error : NULL; one;) {
+        const char *next = strstr(one, "; schedule ");
+        char line[sizeof studio->dropped + 2];
+        snprintf(line, sizeof line, "\n%.*s\n", next ? (int)(next - one) : (int)strlen(one), one);
+        if (!strstr(studio->dropped_told, line)) {
+            const size_t told = strlen(studio->dropped_told), more = strlen(line), used = strlen(fresh);
+            if (told + more < sizeof studio->dropped_told) memcpy(studio->dropped_told + told, line, more + 1);
+            snprintf(fresh + used, sizeof fresh - used, "%s%.*s", used ? "; " : "", (int)more - 2, line + 1);
+        }
+        one = next ? next + 2 : NULL;
+    }
+    if (fresh[0]) stage_tell(studio, fresh, from, studio->playhead, false);
+}
+
+/* Build the scene from nothing. On failure the previous scene stays on the stage. */
+void stage_rebuild(Studio *studio)
+{
+    studio->rebuild = false;
+    ExampleFeed *feed = NULL;
+    ArgandScene *scene = stage_scene(&studio->project, &feed);
+    char *steps = project_steps(&studio->project);
+    bool ok = scene && steps && argand_scene_command(scene, (ArgandByteView){steps, strlen(steps)}) == ARGAND_RESULT_OK;
+    if (!ok) snprintf(studio->scene_error, sizeof studio->scene_error, "%s", scene ? argand_scene_error(scene) : "no scene");
+    const uint64_t design = steps ? number_for(steps) : 0;
+    free(steps);
+    char dropped[sizeof studio->dropped] = "";
+    if (ok) {
+        const ArgandTimeUs at = playhead_us(studio);
+        ok = argand_scene_advance(scene, at, ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) == ARGAND_RESULT_OK;
+        if (!ok) snprintf(studio->scene_error, sizeof studio->scene_error, "%s", argand_scene_error(scene));
+        else snprintf(dropped, sizeof dropped, "%s", argand_scene_error(scene));
+    }
+    if (ok) {
+        /* A screen the scene takes but cannot draw is refused too: the stage would only go blank. */
+        const ArgandFrame *frame;
+        const ArgandResult drawn = ak_scene_render(scene, (ArgandCellSize){(uint32_t)studio->project.columns, (uint32_t)studio->project.rows}, &frame);
+        ok = drawn == ARGAND_RESULT_OK;
+        if (!ok) snprintf(studio->scene_error, sizeof studio->scene_error, "the scene takes it but cannot draw it (result %d)", (int)drawn);
+    }
+    if (!ok) {
+        example_feed_close(feed);
+        if (scene) argand_scene_destroy(scene);
+        return;
+    }
+    example_feed_close(studio->example);
+    studio->example = feed;
+    if (studio->scene) argand_scene_destroy(studio->scene);
+    studio->scene = scene;
+    if (design != studio->scene_design) studio->dropped_told[0] = 0;
+    studio->scene_design = design;
+    studio->scene_stuck = false;
+    memcpy(studio->dropped, dropped, sizeof dropped);
+    /* The live data starts over with the scene. */
+    argand_scene_feeds_destroy(studio->feeds);
+    studio->feeds = NULL;
+    char *feeds = project_feeds(&studio->project);
+    /* The clock shows the time of day, or in a headless run midnight, 1 January 1970, plus the scene's time. */
+    ArgandSceneFeedOptions clock = {0};
+    if (!pinned_clock) {
+        const time_t wall = time(NULL);
+        struct tm utc;
+        if (gmtime_r(&wall, &utc)) {
+            utc.tm_isdst = -1;
+            clock.utc_offset_seconds = (int32_t)difftime(wall, mktime(&utc));
+        }
+        clock.wall_seconds = (int64_t)wall - (int64_t)studio->playhead;
+    }
+    const bool read = !feeds || argand_scene_feeds_create(NULL, (ArgandByteView){feeds, strlen(feeds)}, &clock, &studio->feeds) == ARGAND_RESULT_OK;
+    free(feeds);
+    studio->feeds_failed = !read;
+    if (!read) studio_status(studio, true, "the live data is not valid: every entry needs op, id, field and a known source");
+    studio->frame = NULL;
+    studio->scene_seconds = studio->playhead;
+    studio->scene_error[0] = 0;
+}
+
+bool stage_accepts(const Project *project, double seconds, char *why, size_t capacity)
+{
+    ArgandScene *scene = stage_scene(project, NULL);
+    char *steps = project_steps(project);
+    bool ok = scene && steps && argand_scene_command(scene, (ArgandByteView){steps, strlen(steps)}) == ARGAND_RESULT_OK;
+    ok = ok && argand_scene_advance(scene, (ArgandTimeUs)(seconds * 1e6), ARGAND_MOTION_FULL) == ARGAND_RESULT_OK;
+    const ArgandFrame *frame;
+    ArgandResult drawn = ARGAND_RESULT_OK;
+    if (ok) ok = (drawn = ak_scene_render(scene, (ArgandCellSize){(uint32_t)project->columns, (uint32_t)project->rows}, &frame)) == ARGAND_RESULT_OK;
+    if (!ok && why) {
+        if (drawn != ARGAND_RESULT_OK) snprintf(why, capacity, "the scene takes it but cannot draw it (result %d)", (int)drawn);
+        else snprintf(why, capacity, "%s", scene ? argand_scene_error(scene) : "no scene");
+    }
+    free(steps);
+    if (scene) argand_scene_destroy(scene);
+    return ok;
+}
+
+bool stage_command(Studio *studio, const char *json)
+{
+    if (!studio->scene) return false;
+    if (argand_scene_command(studio->scene, (ArgandByteView){json, strlen(json)}) == ARGAND_RESULT_OK) return true;
+    snprintf(studio->scene_error, sizeof studio->scene_error, "%s", argand_scene_error(studio->scene));
+    return false;
+}
+
+void edit_record(Studio *studio)
+{
+    if (studio->holding) studio->held = true;
+    else history_push(&studio->history, &studio->project);
+    studio->unsaved = studio->edited = true;
+    studio->code_stale = true;
+}
+
+void edits_hold(Studio *studio)
+{
+    edits_release(studio);
+    studio->holding = true;
+}
+
+void edits_release(Studio *studio)
+{
+    studio->holding = false;
+    if (studio->held) history_push(&studio->history, &studio->project);
+    studio->held = false;
+}
+
+char *edits_mark(const Studio *studio)
+{
+    const History *history = &studio->history;
+    return history->at > 0 ? sj_dup(history->states[history->at - 1]) : NULL;
+}
+
+bool edits_at(const Studio *studio, const char *mark)
+{
+    const History *history = &studio->history;
+    return !mark || history->at < 1 || !strcmp(history->states[history->at - 1], mark);
+}
+
+void edits_back(Studio *studio, const char *mark)
+{
+    edits_release(studio);
+    if (edits_at(studio, mark)) return;
+    History *history = &studio->history;
+    int at = history->at - 1;
+    while (at > 0 && strcmp(history->states[at - 1], mark)) --at;
+    char error[64];
+    /* More edits than are kept: the mark itself still has it, as an edit of its own. */
+    if (!at) { if (project_load(&studio->project, mark, error, sizeof error)) { studio->rebuild = true; edit_record(studio); } return; }
+    history->at = at + 1;
+    studio_undo(studio, false);
+}
+
+void scene_words(const char *error, const char *what, char *out, size_t capacity)
+{
+    /* Where it was: "$[3].foreground: " is the third command's foreground. The number is the Studio's own business. */
+    char where[96] = "";
+    const char *says = error;
+    if (error[0] == '$') {
+        const char *end = strstr(error, ": ");
+        if (end) {
+            const char *from = error + 1;
+            if (*from == '[') from = strchr(from, ']') ? strchr(from, ']') + 1 : from;
+            if (*from == '.') ++from;
+            snprintf(where, sizeof where, "%.*s", (int)(end > from ? end - from : 0), from);
+            says = end + 2;
+        }
+    }
+    static const char *const words[][2] = {
+        {"Invalid color", "that colour cannot be shown: a channel is past its range, or its gamut is reject and the screen does not have it"},
+        {"Invalid expression", "it does not take that movement"},
+        {"Invalid glyph", "it takes one character that fills one cell"},
+        {"Invalid string", "it does not take that text"},
+        {"Required field missing", "it needs a value"},
+        {"Number out of range", "that number is past what it takes"},
+        {"Number required", "it takes a number"},
+        {"Integer required", "it takes a whole number"},
+        {"String length out of range", "that text is too short or too long for it"},
+        {"String required", "it takes text"},
+        {"Object required", "it has parts of its own: set those"},
+        {"Member count out of range", "it holds fewer, or more, entries than that"},
+        {"Unknown field", "this kind of piece does not have it"},
+        {"Unknown choice", "that is not one of its choices"},
+        {"Unknown resource", "it names something the screen does not have"},
+        {"Unknown resource: create dependencies before consumers", "it names something the screen does not have"},
+        {"Resource of another kind", "what it names is of another kind"},
+        {"Resource capacity reached", "the screen holds no more resources"},
+        {"Resources depend on it: remove them first", "another resource uses it: change that one first"},
+        {"Elements use it: remove consumers before resources", "a piece uses it: change that piece first"},
+        {"Element arguments too large", "it is too much for one piece"},
+        {"Element rejected its options", "it does not go with the other options of the piece"},
+        {"Operation failed", "it does not go with the other options of the piece"},
+        {"Bound value rejected", "it does not take that value"},
+        {"Mesh rejected", "a face names a corner that is not there: change or remove that face first"},
+        {"Cell art rejected", "the drawing could not be read"},
+    };
+    const char *plain = NULL;
+    for (size_t i = 0; i < sizeof words / sizeof words[0] && !plain; ++i) if (!strcmp(says, words[i][0])) plain = words[i][1];
+    /* The place is said when it is not the thing that was being changed. */
+    const size_t room = strlen(what), length = strlen(where);
+    const bool same = !length || (length >= room && !strcmp(where + length - room, what));
+    char first[4] = "";
+    if (!plain) {
+        /* A sentence of the scene's own goes on after the colon. */
+        plain = says;
+        if (says[0] >= 'A' && says[0] <= 'Z' && says[1] >= 'a' && says[1] <= 'z') { first[0] = (char)(says[0] | 0x20); ++plain; }
+    }
+    snprintf(out, capacity, "%s%s%s%s", same ? "" : where, same ? "" : ": ", first, plain);
+}
+
+bool stage_try(Studio *studio, void (*apply)(Studio *studio, void *context), void *context, const char *what)
+{
+    Project before = {0};
+    project_copy(&before, &studio->project);
+    apply(studio, context);
+    stage_rebuild(studio);
+    if (studio->scene_error[0]) {
+        char words[sizeof studio->scene_error + 120];
+        scene_words(studio->scene_error, what, words, sizeof words);
+        studio_status(studio, true, "%s: %s. Nothing was changed.", what, words);
+        project_clear(&studio->project);
+        studio->project = before;
+        studio->scene_error[0] = 0;
+        stage_rebuild(studio);
+        return false;
+    }
+    project_clear(&before);
+    timeline_settle(studio);
+    edit_record(studio);
+    return true;
+}
+
+void stage_update(Studio *studio, ArgandTimeUs now)
+{
+    if (studio->playing) {
+        const double loop = studio->project.seconds > 0.25 ? studio->project.seconds : 0.25;
+        double at = studio->play_from + (double)(now - studio->play_from_wall) / 1e6;
+        if (at >= loop) {
+            /* Around again: the scene's clock only runs forward, so it starts over. */
+            at -= loop * (double)(long)(at / loop);
+            studio->play_from = at;
+            studio->play_from_wall = now;
+            studio->rebuild = true;
+        }
+        studio->playhead = at;
+    }
+    if (studio->playhead + 1e-9 < studio->scene_seconds) studio->rebuild = true;
+    if (studio->rebuild || !studio->scene) stage_rebuild(studio);
+    if (!studio->scene) return;
+    if (studio->example) {
+        example_feed_run(studio->example, playhead_us(studio));
+        if (example_feed_error(studio->example)[0] && !studio->feeds_failed) {
+            studio->feeds_failed = true;
+            studio_status(studio, true, "the screen's feed was refused: %s", example_feed_error(studio->example));
+        }
+    }
+    if (studio->feeds && argand_scene_feeds_run(studio->feeds, studio->scene, playhead_us(studio)) != ARGAND_RESULT_OK && !studio->feeds_failed) {
+        studio->feeds_failed = true;
+        studio_status(studio, true, "live data was refused: %s", argand_scene_feeds_error(studio->feeds));
+    }
+    const double from = studio->scene_seconds;
+    /* A moment it could not go to, with the time set there by hand, is not tried again at every frame. */
+    if (studio->scene_stuck && !studio->playing && studio->playhead == studio->stuck_at) {
+        /* the scene stands at the last moment it could reach */
+    } else if (argand_scene_advance(studio->scene, playhead_us(studio), ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) == ARGAND_RESULT_OK) {
+        studio->scene_seconds = studio->playhead;
+        studio->scene_stuck = false;
+        tell_dropped(studio, studio->dropped, 0.0);
+        studio->dropped[0] = 0;
+        tell_dropped(studio, argand_scene_error(studio->scene), from);
+    } else {
+        /* The scene stands where it last could. A timeline that was playing stands there with it, and the scene is built
+         * again without what was about to happen; one set by hand stays where it was put, for the design to be mended
+         * there. A design the scene refused has an older scene on the stage, and the line at the bottom says that. */
+        const bool stopped = studio->playing, again = studio->scene_stuck;
+        const double tried = studio->playhead;
+        studio->scene_seconds = (double)argand_scene_time(studio->scene) / 1e6;
+        if (!studio->scene_error[0]) stage_tell(studio, argand_scene_error(studio->scene), studio->scene_seconds, tried, stopped);
+        if (stopped) {
+            studio->playing = false;
+            studio->playhead = studio->scene_seconds;
+            studio->rebuild = !again && !studio->scene_error[0];
+        }
+        studio->stuck_at = studio->playhead;
+        studio->scene_stuck = true;
+    }
+    const ArgandCellSize size = {(uint32_t)studio->project.columns, (uint32_t)studio->project.rows};
+    if (ak_scene_render(studio->scene, size, &studio->frame) != ARGAND_RESULT_OK) studio->frame = NULL;
+}

@@ -1,0 +1,155 @@
+{
+ "schema": "argand.project.v2",
+ "name": "States",
+ "viewport": {
+  "columns": 60,
+  "rows": 20
+ },
+ "background": "#0c0d16",
+ "timeUs": 0,
+ "seed": 1,
+ "story": 0,
+ "seconds": 10.0,
+ "secondsChosen": true,
+ "commands": [
+  {
+   "op": "paint",
+   "id": "ink",
+   "kind": "solid",
+   "solid": {
+    "space": "srgb",
+    "channels": [
+     0.6,
+     0.75,
+     0.95,
+     1
+    ]
+   }
+  },
+  {
+   "op": "material",
+   "id": "tint",
+   "ink": "ink"
+  }
+ ],
+ "timeline": [],
+ "elements": [
+  {
+   "id": "plain",
+   "op": "label",
+   "name": "plain",
+   "x": 4,
+   "y": 2,
+   "width": 20,
+   "height": 1,
+   "fields": {
+    "text": "A plain line",
+    "material": "tint",
+    "foreground": "#c3c8d2"
+   },
+   "activation": []
+  },
+  {
+   "id": "sliding",
+   "op": "label",
+   "name": "sliding",
+   "x": 4,
+   "y": 5,
+   "width": 20,
+   "height": 1,
+   "fields": {
+    "text": "A sliding line",
+    "foreground": "#c3c8d2"
+   },
+   "activation": [],
+   "motion": {
+    "x": {
+     "track": {
+      "keys": [
+       {
+        "atUs": 0,
+        "value": 4,
+        "easing": "smooth"
+       },
+       {
+        "atUs": 6000000,
+        "value": 30
+       }
+      ]
+     }
+    }
+   }
+  },
+  {
+   "id": "card",
+   "op": "panel",
+   "name": "card",
+   "x": 30,
+   "y": 8,
+   "width": 24,
+   "height": 8,
+   "fields": {
+    "material": "card-mat"
+   },
+   "activation": [],
+   "parts": [
+    {
+     "op": "paint",
+     "id": "card-paint",
+     "kind": "palette",
+     "field": {
+      "pattern": "aurora",
+      "scaleX": 90,
+      "scaleY": 30,
+      "rotation": "swing",
+      "rotationPeriodUs": 30000000,
+      "swingDegrees": 20
+     },
+     "palette": {
+      "colors": [
+       "#061118",
+       "#0a1921",
+       "#0f232e",
+       "#061118"
+      ],
+      "address": "reflect"
+     }
+    },
+    {
+     "op": "material",
+     "id": "card-mat",
+     "fill": "card-paint",
+     "repaintUs": 100000
+    }
+   ]
+  },
+  {
+   "id": "field",
+   "op": "editor",
+   "name": "field",
+   "x": 4,
+   "y": 12,
+   "width": 20,
+   "height": 1,
+   "fields": {
+    "text": "A field",
+    "lines": "single-line",
+    "style": {
+     "normal": {
+      "foreground": "#c3c8d2",
+      "background": "#1b1e24"
+     },
+     "focused": {
+      "foreground": "#0d0e11",
+      "background": "#bfd8d2"
+     },
+     "engaged": {
+      "foreground": "#0d0e11",
+      "background": "#d7b9c9"
+     }
+    }
+   },
+   "activation": []
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+# exhibit starwrite
+# size 120x36
+# Starwrite's page has editing modes, so it types from the key itself: the hall
+# must not hand it the key's text as well.
+wait 500
+text zq jx wvk
+wait 400
+dump typed_once.cells

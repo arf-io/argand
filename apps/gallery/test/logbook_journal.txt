@@ -1,0 +1,3 @@
+# The script of the second run of logbook_open: the system's journal, given by name.
+wait 2500
+dump journal.cells

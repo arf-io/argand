@@ -1,0 +1,4825 @@
+{
+ "format": "argand-gallery-catalogue",
+ "version": 1,
+ "families": [
+  "Widgets",
+  "Text",
+  "Prompt",
+  "Assets",
+  "Spatial",
+  "Graph",
+  "Stage",
+  "Window",
+  "Camera",
+  "Weather",
+  "Simulation",
+  "Screens",
+  "Effects",
+  "Projects"
+ ],
+ "entries": [
+  {
+   "id": "widget-text-default",
+   "title": "Text",
+   "family": "Widgets",
+   "description": "A label on a translucent fill.",
+   "document": "examples/scene-json/widgets/text-default.json",
+   "tags": [
+    "widget",
+    "text",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-text-active",
+   "title": "Text, active",
+   "family": "Widgets",
+   "description": "A label on a translucent fill. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/text-active.json",
+   "tags": [
+    "widget",
+    "text",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-box-default",
+   "title": "Box",
+   "family": "Widgets",
+   "description": "A box with a border, some padding and a fill.",
+   "document": "examples/scene-json/widgets/box-default.json",
+   "tags": [
+    "widget",
+    "box",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-box-active",
+   "title": "Box, active",
+   "family": "Widgets",
+   "description": "A box with a border, some padding and a fill. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/box-active.json",
+   "tags": [
+    "widget",
+    "box",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-rule-default",
+   "title": "Rule",
+   "family": "Widgets",
+   "description": "A horizontal rule with a hue that travels along it.",
+   "document": "examples/scene-json/widgets/rule-default.json",
+   "tags": [
+    "widget",
+    "rule",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-rule-active",
+   "title": "Rule, active",
+   "family": "Widgets",
+   "description": "A horizontal rule with a hue that travels along it. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/rule-active.json",
+   "tags": [
+    "widget",
+    "rule",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-button-default",
+   "title": "Button",
+   "family": "Widgets",
+   "description": "A pressable label with normal, focused and engaged styles.",
+   "document": "examples/scene-json/widgets/button-default.json",
+   "tags": [
+    "widget",
+    "button",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-button-active",
+   "title": "Button, active",
+   "family": "Widgets",
+   "description": "A pressable label with normal, focused and engaged styles. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/button-active.json",
+   "tags": [
+    "widget",
+    "button",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-item-default",
+   "title": "Item",
+   "family": "Widgets",
+   "description": "A selectable list item with its marks.",
+   "document": "examples/scene-json/widgets/item-default.json",
+   "tags": [
+    "widget",
+    "item",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-item-active",
+   "title": "Item, active",
+   "family": "Widgets",
+   "description": "A selectable list item with its marks. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/item-active.json",
+   "tags": [
+    "widget",
+    "item",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-cursor-default",
+   "title": "Cursor",
+   "family": "Widgets",
+   "description": "A pulsing caret cell.",
+   "document": "examples/scene-json/widgets/cursor-default.json",
+   "tags": [
+    "widget",
+    "cursor",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-cursor-active",
+   "title": "Cursor, active",
+   "family": "Widgets",
+   "description": "A pulsing caret cell. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/cursor-active.json",
+   "tags": [
+    "widget",
+    "cursor",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-progress-default",
+   "title": "Progress",
+   "family": "Widgets",
+   "description": "A progress bar that follows a value.",
+   "document": "examples/scene-json/widgets/progress-default.json",
+   "tags": [
+    "widget",
+    "progress",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-progress-active",
+   "title": "Progress, active",
+   "family": "Widgets",
+   "description": "A progress bar that follows a value. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/progress-active.json",
+   "tags": [
+    "widget",
+    "progress",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-bars-default",
+   "title": "Bars",
+   "family": "Widgets",
+   "description": "A bar chart.",
+   "document": "examples/scene-json/widgets/bars-default.json",
+   "tags": [
+    "widget",
+    "bars",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-bars-active",
+   "title": "Bars, active",
+   "family": "Widgets",
+   "description": "A bar chart. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/bars-active.json",
+   "tags": [
+    "widget",
+    "bars",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-pie-default",
+   "title": "Pie",
+   "family": "Widgets",
+   "description": "A pie chart with a colour for each slice.",
+   "document": "examples/scene-json/widgets/pie-default.json",
+   "tags": [
+    "widget",
+    "pie",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-pie-active",
+   "title": "Pie, active",
+   "family": "Widgets",
+   "description": "A pie chart with a colour for each slice. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/pie-active.json",
+   "tags": [
+    "widget",
+    "pie",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-donut-default",
+   "title": "Donut",
+   "family": "Widgets",
+   "description": "A donut chart.",
+   "document": "examples/scene-json/widgets/donut-default.json",
+   "tags": [
+    "widget",
+    "donut",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-donut-active",
+   "title": "Donut, active",
+   "family": "Widgets",
+   "description": "A donut chart. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/donut-active.json",
+   "tags": [
+    "widget",
+    "donut",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-scatter-default",
+   "title": "Scatter",
+   "family": "Widgets",
+   "description": "A scatter plot in braille dots.",
+   "document": "examples/scene-json/widgets/scatter-default.json",
+   "tags": [
+    "widget",
+    "scatter",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-scatter-active",
+   "title": "Scatter, active",
+   "family": "Widgets",
+   "description": "A scatter plot in braille dots. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/scatter-active.json",
+   "tags": [
+    "widget",
+    "scatter",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-line-default",
+   "title": "Line",
+   "family": "Widgets",
+   "description": "A line chart in braille dots.",
+   "document": "examples/scene-json/widgets/line-default.json",
+   "tags": [
+    "widget",
+    "line",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-line-active",
+   "title": "Line, active",
+   "family": "Widgets",
+   "description": "A line chart in braille dots. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/line-active.json",
+   "tags": [
+    "widget",
+    "line",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-digits-default",
+   "title": "Digits",
+   "family": "Widgets",
+   "description": "Seven-segment digits, each segment in a hue of its own.",
+   "document": "examples/scene-json/widgets/digits-default.json",
+   "tags": [
+    "widget",
+    "digits",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-digits-active",
+   "title": "Digits, active",
+   "family": "Widgets",
+   "description": "Seven-segment digits, each segment in a hue of its own. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/digits-active.json",
+   "tags": [
+    "widget",
+    "digits",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-edge-default",
+   "title": "Edge",
+   "family": "Widgets",
+   "description": "A line that joins two points.",
+   "document": "examples/scene-json/widgets/edge-default.json",
+   "tags": [
+    "widget",
+    "edge",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-edge-active",
+   "title": "Edge, active",
+   "family": "Widgets",
+   "description": "A line that joins two points. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/edge-active.json",
+   "tags": [
+    "widget",
+    "edge",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-checkbox-default",
+   "title": "Checkbox",
+   "family": "Widgets",
+   "description": "A checkbox with its on and off marks.",
+   "document": "examples/scene-json/widgets/checkbox-default.json",
+   "tags": [
+    "widget",
+    "checkbox",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-checkbox-active",
+   "title": "Checkbox, active",
+   "family": "Widgets",
+   "description": "A checkbox with its on and off marks. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/checkbox-active.json",
+   "tags": [
+    "widget",
+    "checkbox",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-radio-default",
+   "title": "Radio",
+   "family": "Widgets",
+   "description": "A radio choice with its marks.",
+   "document": "examples/scene-json/widgets/radio-default.json",
+   "tags": [
+    "widget",
+    "radio",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-radio-active",
+   "title": "Radio, active",
+   "family": "Widgets",
+   "description": "A radio choice with its marks. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/radio-active.json",
+   "tags": [
+    "widget",
+    "radio",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-select-default",
+   "title": "Select",
+   "family": "Widgets",
+   "description": "A choice control showing the selected option.",
+   "document": "examples/scene-json/widgets/select-default.json",
+   "tags": [
+    "widget",
+    "select",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-select-active",
+   "title": "Select, active",
+   "family": "Widgets",
+   "description": "A choice control showing the selected option. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/select-active.json",
+   "tags": [
+    "widget",
+    "select",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "widget-scrollbar-default",
+   "title": "Scrollbar",
+   "family": "Widgets",
+   "description": "A vertical scrollbar with thumb and track glyphs.",
+   "document": "examples/scene-json/widgets/scrollbar-default.json",
+   "tags": [
+    "widget",
+    "scrollbar",
+    "default"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "widget-scrollbar-active",
+   "title": "Scrollbar, active",
+   "family": "Widgets",
+   "description": "A vertical scrollbar with thumb and track glyphs. In use: its values change in one step.",
+   "document": "examples/scene-json/widgets/scrollbar-active.json",
+   "tags": [
+    "widget",
+    "scrollbar",
+    "active"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3000000,
+    "defaultUs": 650000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     650,
+     1650
+    ]
+   }
+  },
+  {
+   "id": "scene-text-glyph-rain",
+   "title": "Text transition: glyph rain",
+   "family": "Text",
+   "description": "Letters fall into place, scattered and swaying in the wind.",
+   "document": "examples/scene-json/scenes/text-glyph-rain.json",
+   "tags": [
+    "scene",
+    "text"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2100000,
+    "defaultUs": 600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     600,
+     1100
+    ]
+   }
+  },
+  {
+   "id": "scene-model-view-knot",
+   "title": "Model view: torus knot",
+   "family": "Spatial",
+   "description": "A knot from an OBJ file with a colour at each vertex, lit and turning, drawn in braille dots.",
+   "document": "examples/scene-json/scenes/model-view-knot.json",
+   "tags": [
+    "scene",
+    "spatial"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2800000,
+    "defaultUs": 900000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     900,
+     1800
+    ]
+   }
+  },
+  {
+   "id": "scene-prompt-typing",
+   "title": "Prompt being typed into",
+   "family": "Prompt",
+   "description": "Text going into a prompt: some of it typed, some of it pasted.",
+   "document": "examples/scene-json/scenes/prompt-typing.json",
+   "tags": [
+    "scene",
+    "prompt"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2500000,
+    "defaultUs": 1500000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "lead",
+    "samplesMs": [
+     300,
+     900,
+     1500
+    ]
+   }
+  },
+  {
+   "id": "scene-status-modes",
+   "title": "Status areas",
+   "family": "Prompt",
+   "description": "Seven status areas side by side, one for each way a message can come and go.",
+   "document": "examples/scene-json/scenes/status-modes.json",
+   "tags": [
+    "scene",
+    "prompt"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2500000,
+    "defaultUs": 1500000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "lead",
+    "samplesMs": [
+     300,
+     900,
+     1500
+    ]
+   }
+  },
+  {
+   "id": "scene-tdf-text",
+   "title": "TheDraw lettering",
+   "family": "Assets",
+   "description": "The word ARGAND in a TheDraw font.",
+   "document": "examples/scene-json/scenes/tdf-text.json",
+   "tags": [
+    "scene",
+    "assets"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2000000,
+    "defaultUs": 0,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     500,
+     1000
+    ]
+   }
+  },
+  {
+   "id": "scene-material-label",
+   "title": "Material on a label",
+   "family": "Assets",
+   "description": "A label whose colour goes round the hue wheel as time passes.",
+   "document": "examples/scene-json/scenes/material-label.json",
+   "tags": [
+    "scene",
+    "assets"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3050000,
+    "defaultUs": 1250000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     350,
+     1250,
+     2050
+    ]
+   }
+  },
+  {
+   "id": "scene-graph-3d",
+   "title": "3D graph",
+   "family": "Graph",
+   "description": "A graph laid out in depth, with a card for each node.",
+   "document": "examples/scene-json/scenes/graph-3d.json",
+   "tags": [
+    "scene",
+    "graph"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2200000,
+    "defaultUs": 1200000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     400,
+     1200
+    ]
+   }
+  },
+  {
+   "id": "scene-graph-3d-source",
+   "title": "3D graph, source layout",
+   "family": "Graph",
+   "description": "The same graph placed by the other layout it comes with, called source.",
+   "document": "examples/scene-json/scenes/graph-3d-source.json",
+   "tags": [
+    "scene",
+    "graph"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2200000,
+    "defaultUs": 1200000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     400,
+     1200
+    ]
+   }
+  },
+  {
+   "id": "scene-stage-sheet",
+   "title": "Stage sheet",
+   "family": "Stage",
+   "description": "A line of text, a box and a rule from the stage-sheet example.",
+   "document": "examples/scene-json/scenes/stage-sheet.json",
+   "tags": [
+    "scene",
+    "stage"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2500000,
+    "defaultUs": 1200000,
+    "loop": true
+   },
+   "check": {
+    "runner": "core",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     700,
+     1500
+    ]
+   }
+  },
+  {
+   "id": "scene-window-lamp-genie",
+   "title": "Window transition with glass",
+   "family": "Window",
+   "description": "A window that pours out of a point below it, and a small pane of glass in the corner.",
+   "document": "examples/scene-json/scenes/window-lamp-genie.json",
+   "tags": [
+    "scene",
+    "window"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1900000,
+    "defaultUs": 500000,
+    "loop": true
+   },
+   "check": {
+    "runner": "window",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     250,
+     500,
+     900
+    ]
+   }
+  },
+  {
+   "id": "scene-sky-stars",
+   "title": "Backdrop with stars",
+   "family": "Camera",
+   "description": "A field of stars, from the camera-sky example.",
+   "document": "examples/scene-json/scenes/sky-stars.json",
+   "tags": [
+    "scene",
+    "camera"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3500000,
+    "defaultUs": 1000000,
+    "loop": true
+   },
+   "check": {
+    "runner": "sky",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     1000,
+     2500
+    ]
+   }
+  },
+  {
+   "id": "scene-sky-flight",
+   "title": "Camera flight",
+   "family": "Camera",
+   "description": "A banked flight through the stars.",
+   "document": "examples/scene-json/scenes/sky-flight.json",
+   "tags": [
+    "scene",
+    "camera"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 13000000,
+    "defaultUs": 6000000,
+    "loop": true
+   },
+   "check": {
+    "runner": "sky",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     2000,
+     6000,
+     12000
+    ]
+   }
+  },
+  {
+   "id": "scene-weather-rain-threads",
+   "title": "Rain threads in a scene",
+   "family": "Weather",
+   "description": "Threads of rain in one hue, fading with the event.",
+   "document": "examples/scene-json/scenes/weather-rain-threads.json",
+   "tags": [
+    "scene",
+    "weather"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3400000,
+    "defaultUs": 1200000,
+    "loop": true
+   },
+   "check": {
+    "runner": "weather",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     600,
+     1200,
+     2400
+    ]
+   }
+  },
+  {
+   "id": "scene-weather-snowglobe",
+   "title": "Snow globe in a scene",
+   "family": "Weather",
+   "description": "Simulated snow fluttering down and settling on the floor, merging into drifts.",
+   "document": "examples/scene-json/scenes/weather-snowglobe.json",
+   "tags": [
+    "scene",
+    "weather"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3400000,
+    "defaultUs": 1200000,
+    "loop": true
+   },
+   "check": {
+    "runner": "weather",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     600,
+     1200,
+     2400
+    ]
+   }
+  },
+  {
+   "id": "scene-surface-field-silk-tide",
+   "title": "Silk tide in a scene",
+   "family": "Weather",
+   "description": "A train of soft ripples in a five-stop silk palette.",
+   "document": "examples/scene-json/scenes/surface-field-silk-tide.json",
+   "tags": [
+    "scene",
+    "weather"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 3400000,
+    "defaultUs": 1200000,
+    "loop": true
+   },
+   "check": {
+    "runner": "weather",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     600,
+     1200,
+     2400
+    ]
+   }
+  },
+  {
+   "id": "scene-surface-float",
+   "title": "Float simulation",
+   "family": "Simulation",
+   "description": "Balls floating on moving water in the rain.",
+   "document": "examples/scene-json/scenes/surface-float.json",
+   "tags": [
+    "scene",
+    "simulation"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 4000000,
+    "defaultUs": 1500000,
+    "loop": true
+   },
+   "check": {
+    "runner": "float",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     500,
+     1500,
+     3000
+    ]
+   }
+  },
+  {
+   "id": "scene-surface-surface",
+   "title": "Surface simulation",
+   "family": "Simulation",
+   "description": "Rain and leaves landing on two surfaces, with a status line.",
+   "document": "examples/scene-json/scenes/surface-surface.json",
+   "tags": [
+    "scene",
+    "simulation"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 4000000,
+    "defaultUs": 1500000,
+    "loop": true
+   },
+   "check": {
+    "runner": "float",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     500,
+     1500,
+     3000
+    ]
+   }
+  },
+  {
+   "id": "scene-surface-flow",
+   "title": "Flow simulation",
+   "family": "Simulation",
+   "description": "Spray from a stream that collects in a cell and evaporates.",
+   "document": "examples/scene-json/scenes/surface-flow.json",
+   "tags": [
+    "scene",
+    "simulation"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 4000000,
+    "defaultUs": 1500000,
+    "loop": true
+   },
+   "check": {
+    "runner": "float",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     500,
+     1500,
+     3000
+    ]
+   }
+  },
+  {
+   "id": "scene-surface-waterfall",
+   "title": "Waterfall simulation",
+   "family": "Simulation",
+   "description": "Water falling into a pool.",
+   "document": "examples/scene-json/scenes/surface-waterfall.json",
+   "tags": [
+    "scene",
+    "simulation"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 4000000,
+    "defaultUs": 1500000,
+    "loop": true
+   },
+   "check": {
+    "runner": "float",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     500,
+     1500,
+     3000
+    ]
+   }
+  },
+  {
+   "id": "scene-surface-channel",
+   "title": "Channel simulation",
+   "family": "Simulation",
+   "description": "Water running through a bent channel, with a prompt over it.",
+   "document": "examples/scene-json/scenes/surface-channel.json",
+   "tags": [
+    "scene",
+    "simulation"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 4000000,
+    "defaultUs": 1500000,
+    "loop": true
+   },
+   "check": {
+    "runner": "float",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     500,
+     1500,
+     3000
+    ]
+   }
+  },
+  {
+   "id": "scene-surface-thickness",
+   "title": "Thickness simulation",
+   "family": "Simulation",
+   "description": "A ribbon of water whose depth follows how much flows.",
+   "document": "examples/scene-json/scenes/surface-thickness.json",
+   "tags": [
+    "scene",
+    "simulation"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 4000000,
+    "defaultUs": 1500000,
+    "loop": true
+   },
+   "check": {
+    "runner": "float",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     500,
+     1500,
+     3000
+    ]
+   }
+  },
+  {
+   "id": "scene-surface-foam",
+   "title": "Foam simulation",
+   "family": "Simulation",
+   "description": "Foam made by waves and carried off by a current.",
+   "document": "examples/scene-json/scenes/surface-foam.json",
+   "tags": [
+    "scene",
+    "simulation"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 4000000,
+    "defaultUs": 1500000,
+    "loop": true
+   },
+   "check": {
+    "runner": "float",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     500,
+     1500,
+     3000
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-area",
+   "title": "Status area",
+   "family": "Screens",
+   "description": "A box for status messages, a message that fades in below it, and a half-moon that turns while you wait.",
+   "document": "catalog/scenes/atlas-area.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-background",
+   "title": "Prompt over a moving background",
+   "family": "Screens",
+   "description": "A line typed into a prompt, over drifting colours and two rings.",
+   "document": "catalog/scenes/atlas-background.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-camera",
+   "title": "Flying camera",
+   "family": "Screens",
+   "description": "A flight through the stars, with a status line below.",
+   "document": "catalog/scenes/atlas-camera.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-cell-art",
+   "title": "Cell art",
+   "family": "Screens",
+   "description": "Eight coloured cells, four across and two down.",
+   "document": "catalog/scenes/atlas-cell-art.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-copper-causeway",
+   "title": "Copper Causeway",
+   "family": "Screens",
+   "description": "The commands for a landscape called Copper Causeway. The catalogue cannot draw it yet, so the screen is empty. The scenic-art example draws it.",
+   "document": "catalog/scenes/atlas-copper-causeway.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-electrical",
+   "title": "Electrical arcs",
+   "family": "Screens",
+   "description": "The commands for an arc of electricity. The catalogue refuses them as they are written, so you see only stars and a prompt. The weather-catalog example draws five arcs.",
+   "document": "catalog/scenes/atlas-electrical.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-emitter",
+   "title": "Autumn drift",
+   "family": "Screens",
+   "description": "A floor of lines under drifting colours. Leaves should fall on it, and the catalogue does not draw them yet.",
+   "document": "catalog/scenes/atlas-emitter.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-field",
+   "title": "Fields under a prompt",
+   "family": "Screens",
+   "description": "Two rings made of dots, over drifting colours, behind a prompt.",
+   "document": "catalog/scenes/atlas-field.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-flight",
+   "title": "Banked turn",
+   "family": "Screens",
+   "description": "The camera banks through a turn among the stars.",
+   "document": "catalog/scenes/atlas-flight.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-float",
+   "title": "Float",
+   "family": "Screens",
+   "description": "Three balls floating on waves, with foam round them. A card should travel past, and the catalogue does not draw it yet.",
+   "document": "catalog/scenes/atlas-float.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-floor",
+   "title": "Leaf shapes",
+   "family": "Screens",
+   "description": "The names of three leaf shapes over a floor of lines. The catalogue does not draw the leaves yet.",
+   "document": "catalog/scenes/atlas-floor.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-flow",
+   "title": "Waterfall",
+   "family": "Screens",
+   "description": "The commands for water running down in two stages. The catalogue does not draw the water yet: you see stars and a prompt.",
+   "document": "catalog/scenes/atlas-flow.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-graph",
+   "title": "Graph of cards",
+   "family": "Screens",
+   "description": "The commands for a graph of cards. The catalogue cannot draw it yet, so you see stars, a prompt and a status line. The graph-3d example draws it.",
+   "document": "catalog/scenes/atlas-graph.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-indicator",
+   "title": "Waiting marks",
+   "family": "Screens",
+   "description": "A half-moon and a small dot that turn while something is going on, below a status area.",
+   "document": "catalog/scenes/atlas-indicator.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-material",
+   "title": "One donut, three ways",
+   "family": "Screens",
+   "description": "A donut in whole cells, half blocks and braille dots, with a progress bar and a line below.",
+   "document": "catalog/scenes/atlas-material.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-modal",
+   "title": "Modal window",
+   "family": "Screens",
+   "description": "The commands for a window that lies over the rest. The catalogue cannot draw it yet, so the screen is empty. The window-catalog example draws one.",
+   "document": "catalog/scenes/atlas-modal.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-model",
+   "title": "3D model",
+   "family": "Screens",
+   "description": "The commands for a 3D model. The catalogue cannot draw it yet, so the screen is empty. The model-view example draws one.",
+   "document": "catalog/scenes/atlas-model.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-path",
+   "title": "Along a path",
+   "family": "Screens",
+   "description": "The same water as Float. A card should travel along a path over it, and the catalogue does not draw it yet.",
+   "document": "catalog/scenes/atlas-path.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-pearl-cascade",
+   "title": "Pearl Cascade",
+   "family": "Screens",
+   "description": "The commands for a landscape called Pearl Cascade. The catalogue cannot draw it yet, so the screen is empty. The scenic-art example draws it.",
+   "document": "catalog/scenes/atlas-pearl-cascade.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-prompt",
+   "title": "Long line in a prompt",
+   "family": "Screens",
+   "description": "A long line in a prompt, over a glow that changes colour.",
+   "document": "catalog/scenes/atlas-prompt.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-reader",
+   "title": "Reader",
+   "family": "Screens",
+   "description": "A status message that asks you to press F6. The catalogue does not draw the reader that F6 should open yet.",
+   "document": "catalog/scenes/atlas-reader.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-silt",
+   "title": "Silt",
+   "family": "Screens",
+   "description": "The commands for a landscape called Silt. The catalogue cannot draw it yet, so the screen is empty. The scenic-art example draws it.",
+   "document": "catalog/scenes/atlas-silt.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-stage",
+   "title": "Stage",
+   "family": "Screens",
+   "description": "The commands for many small parts on one screen. The catalogue cannot draw them yet, so the screen is empty. The stage-sheet example draws them.",
+   "document": "catalog/scenes/atlas-stage.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-status",
+   "title": "Notifications",
+   "family": "Screens",
+   "description": "Two notifications, one with two buttons in it, over drifting colours.",
+   "document": "catalog/scenes/atlas-status.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-surface",
+   "title": "Surface",
+   "family": "Screens",
+   "description": "Rain and leaves landing on two surfaces. The one on the right is invisible: you see it by what lands on it.",
+   "document": "catalog/scenes/atlas-surface.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-text",
+   "title": "Two lines arriving",
+   "family": "Screens",
+   "description": "Two lines of text whose letters are flying to their places.",
+   "document": "catalog/scenes/atlas-text.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-tidal-glass",
+   "title": "Tidal Glass",
+   "family": "Screens",
+   "description": "The commands for a landscape called Tidal Glass. The catalogue cannot draw it yet, so the screen is empty. The scenic-art example draws it.",
+   "document": "catalog/scenes/atlas-tidal-glass.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-bars",
+   "title": "Bars, in use",
+   "family": "Screens",
+   "description": "A bar chart. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-bars.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-box",
+   "title": "Box, in use",
+   "family": "Screens",
+   "description": "A box with a border, some padding and a fill. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-box.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-button",
+   "title": "Button, in use",
+   "family": "Screens",
+   "description": "A pressable label with normal, focused and engaged styles. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-button.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-checkbox",
+   "title": "Checkbox, in use",
+   "family": "Screens",
+   "description": "A checkbox with its on and off marks. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-checkbox.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-cursor",
+   "title": "Cursor, in use",
+   "family": "Screens",
+   "description": "A pulsing caret cell. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-cursor.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-digits",
+   "title": "Digits, in use",
+   "family": "Screens",
+   "description": "Seven-segment digits, each segment in a hue of its own. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-digits.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-donut",
+   "title": "Donut, in use",
+   "family": "Screens",
+   "description": "A donut chart. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-donut.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-edge",
+   "title": "Edge, in use",
+   "family": "Screens",
+   "description": "A line that joins two points. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-edge.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-item",
+   "title": "Item, in use",
+   "family": "Screens",
+   "description": "A selectable list item with its marks. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-item.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-line",
+   "title": "Line, in use",
+   "family": "Screens",
+   "description": "A line chart in braille dots. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-line.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-pie",
+   "title": "Pie, in use",
+   "family": "Screens",
+   "description": "A pie chart with a colour for each slice. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-pie.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-progress",
+   "title": "Progress, in use",
+   "family": "Screens",
+   "description": "A progress bar that follows a value. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-progress.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-radio",
+   "title": "Radio, in use",
+   "family": "Screens",
+   "description": "A radio choice with its marks. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-radio.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-rule",
+   "title": "Rule, in use",
+   "family": "Screens",
+   "description": "A horizontal rule with a hue that travels along it. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-rule.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-scatter",
+   "title": "Scatter, in use",
+   "family": "Screens",
+   "description": "A scatter plot in braille dots. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-scatter.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-scrollbar",
+   "title": "Scrollbar, in use",
+   "family": "Screens",
+   "description": "A vertical scrollbar with thumb and track glyphs. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-scrollbar.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-select",
+   "title": "Select, in use",
+   "family": "Screens",
+   "description": "A choice control showing the selected option. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-select.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-widget-text",
+   "title": "Text, in use",
+   "family": "Screens",
+   "description": "A label on a translucent fill. Shown as it looks in use.",
+   "document": "catalog/scenes/atlas-widget-text.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 650000,
+    "loop": false
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     0,
+     650
+    ]
+   }
+  },
+  {
+   "id": "catalog-atlas-window",
+   "title": "Three windows",
+   "family": "Screens",
+   "description": "Three windows at three depths in front of drifting colours, each turned a little.",
+   "document": "catalog/scenes/atlas-window.json",
+   "tags": [
+    "catalog",
+    "atlas"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1200000,
+    "defaultUs": 1200000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-effects-surface-field-interference-tide",
+   "title": "Surface: interference tide",
+   "family": "Effects",
+   "description": "A linear band expanding with a seeded spray of sparks.",
+   "document": "catalog/scenes/effects-surface-field-interference-tide.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "SurfaceField"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-surface-field-opal-fronts",
+   "title": "Surface: opal fronts",
+   "family": "Effects",
+   "description": "A ring of dots expanding from the centre.",
+   "document": "catalog/scenes/effects-surface-field-opal-fronts.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "SurfaceField"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-surface-field-satin-rings",
+   "title": "Surface: satin rings",
+   "family": "Effects",
+   "description": "One soft Gaussian ring expanding and fading.",
+   "document": "catalog/scenes/effects-surface-field-satin-rings.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "SurfaceField"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-surface-field-silk-tide",
+   "title": "Surface: silk tide",
+   "family": "Effects",
+   "description": "A train of soft ripples in a five-stop silk palette.",
+   "document": "catalog/scenes/effects-surface-field-silk-tide.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "SurfaceField"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-text-ash-type",
+   "title": "Text: ash type",
+   "family": "Effects",
+   "description": "Glyphs drift, crumble into ash and fade.",
+   "document": "catalog/scenes/effects-text-ash-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-cipher-resolve",
+   "title": "Text: cipher resolve",
+   "family": "Effects",
+   "description": "Each glyph scrambles through the alphabet, then resolves.",
+   "document": "catalog/scenes/effects-text-cipher-resolve.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-comet-stitch",
+   "title": "Text: comet stitch",
+   "family": "Effects",
+   "description": "Glyphs arc in from the left like comets, trailing echoes and hue.",
+   "document": "catalog/scenes/effects-text-comet-stitch.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-constellation-type",
+   "title": "Text: constellation type",
+   "family": "Effects",
+   "description": "Glyphs spiral in from seeded orbits while their hue settles.",
+   "document": "catalog/scenes/effects-text-constellation-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-curtain-type",
+   "title": "Text: curtain type",
+   "family": "Effects",
+   "description": "The two halves of the run slide in from both edges like a curtain.",
+   "document": "catalog/scenes/effects-text-curtain-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-departure-board",
+   "title": "Text: departure board",
+   "family": "Effects",
+   "description": "A split-flap board: each glyph steps through the alphabet and lands on its letter.",
+   "document": "catalog/scenes/effects-text-departure-board.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-direct-ink",
+   "title": "Text: direct ink",
+   "family": "Effects",
+   "description": "The whole text at once, settled, with no motion.",
+   "document": "catalog/scenes/effects-text-direct-ink.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-elastic-type",
+   "title": "Text: elastic type",
+   "family": "Effects",
+   "description": "Glyphs rise into place and wobble on an elastic overshoot.",
+   "document": "catalog/scenes/effects-text-elastic-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-falling-ink",
+   "title": "Text: falling ink",
+   "family": "Effects",
+   "description": "Glyphs descend into place from above.",
+   "document": "catalog/scenes/effects-text-falling-ink.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-folded-type",
+   "title": "Text: folded type",
+   "family": "Effects",
+   "description": "Alternate glyphs unfold from opposite sides and drop into place.",
+   "document": "catalog/scenes/effects-text-folded-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-glyph-fall",
+   "title": "Text: glyph fall",
+   "family": "Effects",
+   "description": "Glyphs drop under gravity with a drift of wind.",
+   "document": "catalog/scenes/effects-text-glyph-fall.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-glyph-rain",
+   "title": "Text: glyph rain",
+   "family": "Effects",
+   "description": "Glyphs fall into place from above with a seeded scatter and a sway of wind.",
+   "document": "catalog/scenes/effects-text-glyph-rain.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-gravity-loom",
+   "title": "Text: gravity loom",
+   "family": "Effects",
+   "description": "Glyphs weave sideways as they rise into place.",
+   "document": "catalog/scenes/effects-text-gravity-loom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-ink-dissolve",
+   "title": "Text: ink dissolve",
+   "family": "Effects",
+   "description": "Each glyph fades in on its own seeded schedule.",
+   "document": "catalog/scenes/effects-text-ink-dissolve.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-ink-tide",
+   "title": "Text: ink tide",
+   "family": "Effects",
+   "description": "A wave carries the glyphs in on the wind.",
+   "document": "catalog/scenes/effects-text-ink-tide.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-instant-ink",
+   "title": "Text: instant ink",
+   "family": "Effects",
+   "description": "The whole text at once, settled, with no motion.",
+   "document": "catalog/scenes/effects-text-instant-ink.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-iris-type",
+   "title": "Text: iris type",
+   "family": "Effects",
+   "description": "The text opens out from the middle of the run like an iris.",
+   "document": "catalog/scenes/effects-text-iris-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-keystep",
+   "title": "Text: keystep",
+   "family": "Effects",
+   "description": "Glyphs strike on one at a time in typing order.",
+   "document": "catalog/scenes/effects-text-keystep.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-orbital-type",
+   "title": "Text: orbital type",
+   "family": "Effects",
+   "description": "Glyphs circle into place on a shared orbit.",
+   "document": "catalog/scenes/effects-text-orbital-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-prism-stitch",
+   "title": "Text: prism stitch",
+   "family": "Effects",
+   "description": "Alternate glyphs stitch in from opposite sides while their hue swings.",
+   "document": "catalog/scenes/effects-text-prism-stitch.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-prism-weave",
+   "title": "Text: prism weave",
+   "family": "Effects",
+   "description": "Glyphs weave in three phases above and below, with a spread of hue.",
+   "document": "catalog/scenes/effects-text-prism-weave.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-ribbon-left",
+   "title": "Text: ribbon left",
+   "family": "Effects",
+   "description": "Glyphs strike on one at a time, left to right.",
+   "document": "catalog/scenes/effects-text-ribbon-left.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-ribbon-right",
+   "title": "Text: ribbon right",
+   "family": "Effects",
+   "description": "Glyphs strike on one at a time, right to left.",
+   "document": "catalog/scenes/effects-text-ribbon-right.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-rising-ink",
+   "title": "Text: rising ink",
+   "family": "Effects",
+   "description": "Glyphs rise into place from below.",
+   "document": "catalog/scenes/effects-text-rising-ink.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-satellite-type",
+   "title": "Text: satellite type",
+   "family": "Effects",
+   "description": "Glyphs settle out of seeded orbits around their cells.",
+   "document": "catalog/scenes/effects-text-satellite-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-scanline-type",
+   "title": "Text: scanline type",
+   "family": "Effects",
+   "description": "A rule crosses each cell before its glyph appears, jittering sideways.",
+   "document": "catalog/scenes/effects-text-scanline-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-skyfall-type",
+   "title": "Text: skyfall type",
+   "family": "Effects",
+   "description": "Glyphs fall in from above in sequence, with scatter, wind and echoes.",
+   "document": "catalog/scenes/effects-text-skyfall-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-star-map-type",
+   "title": "Text: star map type",
+   "family": "Effects",
+   "description": "Glyphs gather from a seeded ring around the middle of the run.",
+   "document": "catalog/scenes/effects-text-star-map-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-static-resolve",
+   "title": "Text: static resolve",
+   "family": "Effects",
+   "description": "Glyphs flicker as static through the alphabet, then resolve in sequence.",
+   "document": "catalog/scenes/effects-text-static-resolve.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-station-board",
+   "title": "Text: station board",
+   "family": "Effects",
+   "description": "Each glyph flips through the alphabet like a split-flap board until it reaches its letter.",
+   "document": "catalog/scenes/effects-text-station-board.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-ticker-type",
+   "title": "Text: ticker type",
+   "family": "Effects",
+   "description": "The text slides in from the right like a ticker.",
+   "document": "catalog/scenes/effects-text-ticker-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-travelling-line",
+   "title": "Text: travelling line",
+   "family": "Effects",
+   "description": "Glyphs slide in from the right across the width of the run.",
+   "document": "catalog/scenes/effects-text-travelling-line.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-velvet-dissolve",
+   "title": "Text: velvet dissolve",
+   "family": "Effects",
+   "description": "A smooth fade, glyph after glyph.",
+   "document": "catalog/scenes/effects-text-velvet-dissolve.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-weft-left",
+   "title": "Text: weft left",
+   "family": "Effects",
+   "description": "Glyphs slide in from the left as they fade in.",
+   "document": "catalog/scenes/effects-text-weft-left.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-weft-right",
+   "title": "Text: weft right",
+   "family": "Effects",
+   "description": "Glyphs slide in from the right as they fade in, the last one first.",
+   "document": "catalog/scenes/effects-text-weft-right.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-text-zipper-type",
+   "title": "Text: zipper type",
+   "family": "Effects",
+   "description": "Alternate glyphs close in from above and below like a zipper.",
+   "document": "catalog/scenes/effects-text-zipper-type.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "TextTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-weather-autumn-drift",
+   "title": "Weather: autumn drift",
+   "family": "Effects",
+   "description": "Leaves falling and turning, drawn as outline, midrib and veins.",
+   "document": "catalog/scenes/effects-weather-autumn-drift.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-branchlight",
+   "title": "Weather: branchlight",
+   "family": "Effects",
+   "description": "Branching sparks crackling out from a point under a fading core.",
+   "document": "catalog/scenes/effects-weather-branchlight.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-chrysanthemum",
+   "title": "Weather: chrysanthemum",
+   "family": "Effects",
+   "description": "A shell bursting into trailing stars around a core flash.",
+   "document": "catalog/scenes/effects-weather-chrysanthemum.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-copper-cinders",
+   "title": "Weather: copper cinders",
+   "family": "Effects",
+   "description": "Copper cinders rising and falling on turbulence, glinting.",
+   "document": "catalog/scenes/effects-weather-copper-cinders.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-corona-flare",
+   "title": "Weather: corona flare",
+   "family": "Effects",
+   "description": "A soft ring expanding from a bright core.",
+   "document": "catalog/scenes/effects-weather-corona-flare.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-crystalline-drift",
+   "title": "Weather: crystalline drift",
+   "family": "Effects",
+   "description": "Crystals drifting down on a slow sway.",
+   "document": "catalog/scenes/effects-weather-crystalline-drift.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-ejecta-shell",
+   "title": "Weather: ejecta shell",
+   "family": "Effects",
+   "description": "A shell of ejecta expanding and clumping as its hue sweeps.",
+   "document": "catalog/scenes/effects-weather-ejecta-shell.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-forked-voltage",
+   "title": "Weather: forked voltage",
+   "family": "Effects",
+   "description": "Branches of voltage forking out in space and flickering.",
+   "document": "catalog/scenes/effects-weather-forked-voltage.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-fractured-sun",
+   "title": "Weather: fractured sun",
+   "family": "Effects",
+   "description": "A nova: fragments flung out on trails, a ring of rays and a glowing core.",
+   "document": "catalog/scenes/effects-weather-fractured-sun.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-hearth-spray",
+   "title": "Weather: hearth spray",
+   "family": "Effects",
+   "description": "Embers thrown up from a hearth, drifting on the wind and burning out on short trails.",
+   "document": "catalog/scenes/effects-weather-hearth-spray.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-lantern-motes",
+   "title": "Weather: lantern motes",
+   "family": "Effects",
+   "description": "Motes rising and spreading like lantern light.",
+   "document": "catalog/scenes/effects-weather-lantern-motes.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-leaf-ribbon",
+   "title": "Weather: leaf ribbon",
+   "family": "Effects",
+   "description": "Ribbons of leaf glyphs rising and turning.",
+   "document": "catalog/scenes/effects-weather-leaf-ribbon.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-livewire",
+   "title": "Weather: livewire",
+   "family": "Effects",
+   "description": "Jagged arcs forking out from a glowing point, flashing as they fade.",
+   "document": "catalog/scenes/effects-weather-livewire.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-pearl-bloom",
+   "title": "Weather: pearl bloom",
+   "family": "Effects",
+   "description": "Rings of pearl colour rippling out around a core glyph that swells and fades.",
+   "document": "catalog/scenes/effects-weather-pearl-bloom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-pearl-flurry",
+   "title": "Weather: pearl flurry",
+   "family": "Effects",
+   "description": "Pearls of snow flurrying down and swaying.",
+   "document": "catalog/scenes/effects-weather-pearl-flurry.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-pinfire",
+   "title": "Weather: pinfire",
+   "family": "Effects",
+   "description": "Pins of fire thrown outward and falling.",
+   "document": "catalog/scenes/effects-weather-pinfire.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-pressure-shell",
+   "title": "Weather: pressure shell",
+   "family": "Effects",
+   "description": "Ripple rings spreading over a plane through the emitter.",
+   "document": "catalog/scenes/effects-weather-pressure-shell.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-rain-threads",
+   "title": "Weather: rain threads",
+   "family": "Effects",
+   "description": "Threads of rain in one hue, fading with the event.",
+   "document": "catalog/scenes/effects-weather-rain-threads.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-silver-squall",
+   "title": "Weather: silver squall",
+   "family": "Effects",
+   "description": "Simulated rain gusting down; drops splash into spreading rings on the floor.",
+   "document": "catalog/scenes/effects-weather-silver-squall.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-slantfall",
+   "title": "Weather: slantfall",
+   "family": "Effects",
+   "description": "Rain slanting down in hairlines.",
+   "document": "catalog/scenes/effects-weather-slantfall.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-snow-dust",
+   "title": "Weather: snow dust",
+   "family": "Effects",
+   "description": "Dust-fine snow drifting down.",
+   "document": "catalog/scenes/effects-weather-snow-dust.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-snowfall-volume",
+   "title": "Weather: snowfall volume",
+   "family": "Effects",
+   "description": "A volume of snow falling and swaying.",
+   "document": "catalog/scenes/effects-weather-snowfall-volume.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-snowglobe",
+   "title": "Weather: snowglobe",
+   "family": "Effects",
+   "description": "Simulated snow fluttering down and settling on the floor, merging into drifts.",
+   "document": "catalog/scenes/effects-weather-snowglobe.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-solar-cinders",
+   "title": "Weather: solar cinders",
+   "family": "Effects",
+   "description": "Cinders rising in a swirling column in solar hues.",
+   "document": "catalog/scenes/effects-weather-solar-cinders.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-starburst",
+   "title": "Weather: starburst",
+   "family": "Effects",
+   "description": "Stars flung out in three dimensions, arcing under gravity on trails.",
+   "document": "catalog/scenes/effects-weather-starburst.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-storm-volume",
+   "title": "Weather: storm volume",
+   "family": "Effects",
+   "description": "A volume of storm rain falling past the camera.",
+   "document": "catalog/scenes/effects-weather-storm-volume.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-thermal-cinders",
+   "title": "Weather: thermal cinders",
+   "family": "Effects",
+   "description": "Cinders rising on a thermal, arcing over and burning out; a few reach the ground.",
+   "document": "catalog/scenes/effects-weather-thermal-cinders.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-weather-wire-rain",
+   "title": "Weather: wire rain",
+   "family": "Effects",
+   "description": "Rain falling in straight wires.",
+   "document": "catalog/scenes/effects-weather-wire-rain.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "ParticleEmitter"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   },
+   "check": {
+    "runner": "catalog",
+    "dumpStyle": "raw",
+    "samplesMs": [
+     300,
+     900,
+     1600,
+     2600
+    ]
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-accordion-fold",
+   "title": "Window: accordion fold",
+   "family": "Effects",
+   "description": "The window unfolds across like an accordion, rippling as it opens.",
+   "document": "catalog/scenes/effects-window-transition-accordion-fold.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-center-aperture",
+   "title": "Window: center aperture",
+   "family": "Effects",
+   "description": "The window opens out from its centre.",
+   "document": "catalog/scenes/effects-window-transition-center-aperture.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-center-bloom",
+   "title": "Window: center bloom",
+   "family": "Effects",
+   "description": "The window blooms out from its centre.",
+   "document": "catalog/scenes/effects-window-transition-center-bloom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-circle-bloom",
+   "title": "Window: circle bloom",
+   "family": "Effects",
+   "description": "A circle opens from the middle of the window and uncovers it.",
+   "document": "catalog/scenes/effects-window-transition-circle-bloom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-circular-iris",
+   "title": "Window: circular iris",
+   "family": "Effects",
+   "description": "A circle opens from the middle of the window and uncovers it.",
+   "document": "catalog/scenes/effects-window-transition-circular-iris.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-concertina",
+   "title": "Window: concertina",
+   "family": "Effects",
+   "description": "The window unfolds in depth like a concertina.",
+   "document": "catalog/scenes/effects-window-transition-concertina.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-elastic-pop",
+   "title": "Window: elastic pop",
+   "family": "Effects",
+   "description": "The window scales up from its centre with an elastic overshoot.",
+   "document": "catalog/scenes/effects-window-transition-elastic-pop.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-fragment-scatter",
+   "title": "Window: fragment scatter",
+   "family": "Effects",
+   "description": "The window gathers its blocks out of a seeded scatter.",
+   "document": "catalog/scenes/effects-window-transition-fragment-scatter.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-glass-dissolve",
+   "title": "Window: glass dissolve",
+   "family": "Effects",
+   "description": "The window fades in place.",
+   "document": "catalog/scenes/effects-window-transition-glass-dissolve.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-gravity-well",
+   "title": "Window: gravity well",
+   "family": "Effects",
+   "description": "The window spirals out of a gravity well through half a turn.",
+   "document": "catalog/scenes/effects-window-transition-gravity-well.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-lamp-genie",
+   "title": "Window: lamp genie",
+   "family": "Effects",
+   "description": "The window pours out of a point below it, bending like smoke from a lamp.",
+   "document": "catalog/scenes/effects-window-transition-lamp-genie.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-northeast-aperture",
+   "title": "Window: northeast aperture",
+   "family": "Effects",
+   "description": "The window opens out from its top-right corner.",
+   "document": "catalog/scenes/effects-window-transition-northeast-aperture.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-northeast-bloom",
+   "title": "Window: northeast bloom",
+   "family": "Effects",
+   "description": "The window blooms out from its top-right corner.",
+   "document": "catalog/scenes/effects-window-transition-northeast-bloom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-northwest-aperture",
+   "title": "Window: northwest aperture",
+   "family": "Effects",
+   "description": "The window opens out from its top-left corner.",
+   "document": "catalog/scenes/effects-window-transition-northwest-aperture.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-northwest-bloom",
+   "title": "Window: northwest bloom",
+   "family": "Effects",
+   "description": "The window blooms out from its top-left corner.",
+   "document": "catalog/scenes/effects-window-transition-northwest-bloom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-orbital-bloom",
+   "title": "Window: orbital bloom",
+   "family": "Effects",
+   "description": "The window swings down into place on a half-turn orbit.",
+   "document": "catalog/scenes/effects-window-transition-orbital-bloom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-origami",
+   "title": "Window: origami",
+   "family": "Effects",
+   "description": "The window unfolds from a crease down its middle like paper.",
+   "document": "catalog/scenes/effects-window-transition-origami.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-petal-bloom",
+   "title": "Window: petal bloom",
+   "family": "Effects",
+   "description": "The window opens through a six-petal outline.",
+   "document": "catalog/scenes/effects-window-transition-petal-bloom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-pocket-bottom",
+   "title": "Window: pocket bottom",
+   "family": "Effects",
+   "description": "The window slides up from the bottom, clipped to its frame.",
+   "document": "catalog/scenes/effects-window-transition-pocket-bottom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-pocket-left",
+   "title": "Window: pocket left",
+   "family": "Effects",
+   "description": "The window slides in from the left, clipped to its frame.",
+   "document": "catalog/scenes/effects-window-transition-pocket-left.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-pocket-right",
+   "title": "Window: pocket right",
+   "family": "Effects",
+   "description": "The window slides in from the right, clipped to its frame.",
+   "document": "catalog/scenes/effects-window-transition-pocket-right.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-pocket-top",
+   "title": "Window: pocket top",
+   "family": "Effects",
+   "description": "The window slides down from the top, clipped to its frame.",
+   "document": "catalog/scenes/effects-window-transition-pocket-top.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-portal-fold",
+   "title": "Window: portal fold",
+   "family": "Effects",
+   "description": "The window spins in through a full turn out of the distance.",
+   "document": "catalog/scenes/effects-window-transition-portal-fold.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-rail-bottom",
+   "title": "Window: rail bottom",
+   "family": "Effects",
+   "description": "The window grows up from its bottom edge.",
+   "document": "catalog/scenes/effects-window-transition-rail-bottom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-rail-left",
+   "title": "Window: rail left",
+   "family": "Effects",
+   "description": "The window grows across from its left edge.",
+   "document": "catalog/scenes/effects-window-transition-rail-left.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-rail-right",
+   "title": "Window: rail right",
+   "family": "Effects",
+   "description": "The window grows across from its right edge.",
+   "document": "catalog/scenes/effects-window-transition-rail-right.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-rail-top",
+   "title": "Window: rail top",
+   "family": "Effects",
+   "description": "The window grows down from its top edge.",
+   "document": "catalog/scenes/effects-window-transition-rail-top.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-reel-down",
+   "title": "Window: reel down",
+   "family": "Effects",
+   "description": "The window reels up from its bottom edge.",
+   "document": "catalog/scenes/effects-window-transition-reel-down.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-reel-up",
+   "title": "Window: reel up",
+   "family": "Effects",
+   "description": "The window reels down from its top edge.",
+   "document": "catalog/scenes/effects-window-transition-reel-up.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-ribbon-genie",
+   "title": "Window: ribbon genie",
+   "family": "Effects",
+   "description": "The window pours up from its bottom edge, narrow at the top, with a sideways bend.",
+   "document": "catalog/scenes/effects-window-transition-ribbon-genie.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-ribbon-unfurl",
+   "title": "Window: ribbon unfurl",
+   "family": "Effects",
+   "description": "The window unfurls across with a twisting ribbon.",
+   "document": "catalog/scenes/effects-window-transition-ribbon-unfurl.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-ribbon-unspool",
+   "title": "Window: ribbon unspool",
+   "family": "Effects",
+   "description": "The window unspools from the top row by row with a ripple.",
+   "document": "catalog/scenes/effects-window-transition-ribbon-unspool.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-scroll-down",
+   "title": "Window: scroll down",
+   "family": "Effects",
+   "description": "The window unrolls upward from its bottom edge, rippling in depth.",
+   "document": "catalog/scenes/effects-window-transition-scroll-down.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-scroll-up",
+   "title": "Window: scroll up",
+   "family": "Effects",
+   "description": "The window unrolls downward from its top edge, rippling in depth.",
+   "document": "catalog/scenes/effects-window-transition-scroll-up.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-shard-burst",
+   "title": "Window: shard burst",
+   "family": "Effects",
+   "description": "Shards fly together into a window, out of a burst in depth.",
+   "document": "catalog/scenes/effects-window-transition-shard-burst.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-silk-dissolve",
+   "title": "Window: silk dissolve",
+   "family": "Effects",
+   "description": "The window fades in place.",
+   "document": "catalog/scenes/effects-window-transition-silk-dissolve.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-southeast-aperture",
+   "title": "Window: southeast aperture",
+   "family": "Effects",
+   "description": "The window opens out from its bottom-right corner.",
+   "document": "catalog/scenes/effects-window-transition-southeast-aperture.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-southeast-bloom",
+   "title": "Window: southeast bloom",
+   "family": "Effects",
+   "description": "The window blooms out from its bottom-right corner.",
+   "document": "catalog/scenes/effects-window-transition-southeast-bloom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-southwest-aperture",
+   "title": "Window: southwest aperture",
+   "family": "Effects",
+   "description": "The window opens out from its bottom-left corner.",
+   "document": "catalog/scenes/effects-window-transition-southwest-aperture.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-southwest-bloom",
+   "title": "Window: southwest bloom",
+   "family": "Effects",
+   "description": "The window blooms out from its bottom-left corner.",
+   "document": "catalog/scenes/effects-window-transition-southwest-bloom.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-spring-pop",
+   "title": "Window: spring pop",
+   "family": "Effects",
+   "description": "The window springs up from its bottom edge with an overshoot.",
+   "document": "catalog/scenes/effects-window-transition-spring-pop.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-venetian",
+   "title": "Window: venetian",
+   "family": "Effects",
+   "description": "The window's slats turn open like a venetian blind.",
+   "document": "catalog/scenes/effects-window-transition-venetian.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-effects-window-transition-vortex-fold",
+   "title": "Window: vortex fold",
+   "family": "Effects",
+   "description": "The window spirals in out of a vortex through one and a half turns.",
+   "document": "catalog/scenes/effects-window-transition-vortex-fold.json",
+   "tags": [
+    "catalog",
+    "effects",
+    "WindowTransition"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2600000,
+    "defaultUs": 2600000,
+    "loop": true
+   }
+  },
+  {
+   "id": "catalog-projects-flight-deck",
+   "title": "Flight Deck",
+   "family": "Projects",
+   "description": "Stars and a prompt from a project called Flight Deck. The catalogue does not draw its landscape and instruments yet.",
+   "document": "catalog/scenes/projects-flight-deck.json",
+   "tags": [
+    "catalog",
+    "projects"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2000000,
+    "defaultUs": 2000000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-projects-signal-desk",
+   "title": "Signal Desk",
+   "family": "Projects",
+   "description": "A prompt from a project called Signal Desk. The catalogue does not draw its landscape and readings yet.",
+   "document": "catalog/scenes/projects-signal-desk.json",
+   "tags": [
+    "catalog",
+    "projects"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 1850000,
+    "defaultUs": 1850000,
+    "loop": false
+   }
+  },
+  {
+   "id": "catalog-projects-tidal-console",
+   "title": "Tidal Console",
+   "family": "Projects",
+   "description": "A prompt from a project called Tidal Console. The catalogue does not draw its landscape, graph and readings yet.",
+   "document": "catalog/scenes/projects-tidal-console.json",
+   "tags": [
+    "catalog",
+    "projects"
+   ],
+   "timeline": {
+    "startUs": 0,
+    "endUs": 2100000,
+    "defaultUs": 2100000,
+    "loop": false
+   }
+  }
+ ]
+}

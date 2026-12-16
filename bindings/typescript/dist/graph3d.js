@@ -1,0 +1,74 @@
+import { mathPointer } from "./math.js";
+import { pointerSlot, setNativeField } from "./native.js";
+import { field, readVector, writeVector } from "./spatial.js";
+function choice(names, value, failure) {
+    if (value === undefined)
+        return 0;
+    const index = names.indexOf(value);
+    if (index < 0)
+        throw failure(1);
+    return index;
+}
+export function spatialGraphs(raw, failure) {
+    return Object.freeze({
+        layoutGraph3D(nodes, edges, options = {}) {
+            if (!raw.signature("argand_graph_spatial_layout"))
+                throw failure(7);
+            return raw.withArena(arena => {
+                const nodeType = "ArgandGraphSpatialNode", edgeType = "ArgandGraphSpatialEdge";
+                const nodeSize = arena.api.size(nodeType), edgeSize = arena.api.size(edgeType);
+                const nodeBase = nodes.length ? arena.allocate(nodeSize * nodes.length) : 0;
+                nodes.forEach((node, index) => {
+                    const at = nodeBase + index * nodeSize;
+                    setNativeField(arena, at, nodeType, "id", node.id);
+                    setNativeField(arena, at, nodeType, "pinned", node.pinned ? 1 : 0);
+                    if (node.position)
+                        writeVector(arena, field(arena, at, nodeType, "position"), node.position);
+                    arena.setFloat64(field(arena, at, nodeType, "width"), node.width ?? 0);
+                    arena.setFloat64(field(arena, at, nodeType, "height"), node.height ?? 0);
+                });
+                const edgeBase = edges.length ? arena.allocate(edgeSize * edges.length) : 0;
+                edges.forEach((edge, index) => {
+                    const at = edgeBase + index * edgeSize;
+                    setNativeField(arena, at, edgeType, "source", edge.source);
+                    setNativeField(arena, at, edgeType, "target", edge.target);
+                    arena.setFloat64(field(arena, at, edgeType, "weight"), edge.weight ?? 0);
+                });
+                const dataType = "ArgandGraphSpatialData", data = arena.value(dataType);
+                setNativeField(arena, data, dataType, "nodes", nodeBase);
+                setNativeField(arena, data, dataType, "node_count", nodes.length);
+                setNativeField(arena, data, dataType, "edges", edgeBase);
+                setNativeField(arena, data, dataType, "edge_count", edges.length);
+                const type = "ArgandGraphSpatialLayoutOptions", settings = arena.value(type);
+                setNativeField(arena, settings, type, "kind", choice(["packed", "grid"], options.kind, failure));
+                setNativeField(arena, settings, type, "mode", choice(["layered", "force", "radial"], options.mode, failure));
+                setNativeField(arena, settings, type, "axis", choice(["down", "across"], options.axis, failure));
+                setNativeField(arena, settings, type, "flat", options.flat ? 1 : 0);
+                if (options.seed !== undefined) {
+                    setNativeField(arena, field(arena, settings, type, "packed"), "ArgandGraphSpatialPacked", "seed", options.seed);
+                    setNativeField(arena, field(arena, settings, type, "grid"), "ArgandGraphSpatialGrid", "seed", options.seed);
+                }
+                if (options.math) {
+                    const math = arena.pointer(mathPointer(arena, options.math, failure));
+                    arena.write(field(arena, settings, type, "math"), arena.read(math, arena.api.size("ArgandMath")));
+                }
+                const placementType = "ArgandGraphSpatialPlacement", placementSize = arena.api.size(placementType);
+                const out = nodes.length ? arena.allocate(placementSize * nodes.length) : 0;
+                const summaryType = "ArgandGraphSpatialSummary", summary = arena.value(summaryType);
+                arena.result("argand_graph_spatial_layout", pointerSlot(arena, 0), pointerSlot(arena, data), pointerSlot(arena, settings), pointerSlot(arena, out), pointerSlot(arena, summary));
+                const count = (at, kind, name) => Number(arena.unsigned(field(arena, at, kind, name), 4));
+                return {
+                    placements: nodes.map((_, index) => {
+                        const at = out + index * placementSize;
+                        return { id: arena.unsigned(field(arena, at, placementType, "id"), 8),
+                            position: readVector(arena, field(arena, at, placementType, "position")),
+                            rank: count(at, placementType, "rank"), component: count(at, placementType, "component"),
+                            group: count(at, placementType, "group") };
+                    }),
+                    ranks: count(summary, summaryType, "ranks"), components: count(summary, summaryType, "components"),
+                    groups: count(summary, summaryType, "groups"), cycleNodes: count(summary, summaryType, "cycle_nodes"),
+                };
+            });
+        },
+    });
+}

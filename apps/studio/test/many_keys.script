@@ -1,0 +1,35 @@
+# size 170x50
+# args many.argand.json
+# A number takes as many keys as the timeline says it does. The screen has a
+# label whose x has 60 keys, half a second apart from 1 s: two more are taken,
+# the next is refused in plain words and changes nothing, and a key that is
+# there is still changed.
+wait 500
+key ,
+key home
+wait 200
+click-on @from=45 Wanderer
+wait 300
+click-on @to=4 @dx=22 x
+wait 200
+dump keys-60.cells
+key k
+wait 300
+dump keys-61.cells
+key .
+key .
+key k
+wait 300
+dump keys-62.cells
+key .
+key .
+key k
+wait 300
+dump keys-63.cells
+key ,
+key ,
+text 7
+key enter
+wait 300
+key s ctrl
+wait 400

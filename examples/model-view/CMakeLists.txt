@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.20)
+project(ArgandModelView LANGUAGES C)
+
+find_package(Argand REQUIRED)
+add_executable(model_view main.c)
+target_link_libraries(model_view PRIVATE Argand::spatial)
+if(UNIX)
+    target_compile_definitions(model_view PRIVATE _POSIX_C_SOURCE=200809L)
+endif()
+set_target_properties(model_view PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(model_view PRIVATE -Wall -Wextra -Wpedantic)
+endif()

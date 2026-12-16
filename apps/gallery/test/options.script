@@ -1,0 +1,15 @@
+# exhibit signal
+# hall
+# A release with nothing held, a press on top of a press, and both buttons at once.
+wait 300
+up 38 8
+down 30 10
+down 31 11
+click 32 12
+up 33 12
+down 30 10
+click 34 12 right
+drag 20 10 40 12 200
+up 33 12
+wait 100
+dump after.cells

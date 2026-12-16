@@ -1,0 +1,601 @@
+{
+  "schema": "argand.project.v1",
+  "name": "Signal Desk",
+  "seed": 417,
+  "width": 120,
+  "height": 40,
+  "background": 725532,
+  "timeUs": 650000,
+  "timeline": [
+    {
+      "timeUs": 1400000,
+      "command": {
+        "op": "widget",
+        "id": 11,
+        "data": [
+          0.3,
+          0.35,
+          0.52,
+          0.4,
+          0.68,
+          0.55,
+          0.83,
+          0.74,
+          0.91,
+          0.78,
+          0.63,
+          0.88
+        ],
+        "replay": true
+      }
+    },
+    {
+      "timeUs": 2500000,
+      "command": {
+        "op": "widget",
+        "id": 12,
+        "data": [
+          0.44,
+          0.72,
+          0.92,
+          0.58,
+          0.81,
+          0.75,
+          0.56,
+          0.83
+        ],
+        "replay": true
+      }
+    },
+    {
+      "timeUs": 3200000,
+      "command": {
+        "op": "widget",
+        "id": 11,
+        "data": [
+          0.22,
+          0.41,
+          0.38,
+          0.65,
+          0.54,
+          0.84,
+          0.7,
+          0.92,
+          0.66,
+          0.81,
+          0.74,
+          0.96
+        ],
+        "replay": true
+      }
+    }
+  ],
+  "final": [],
+  "commands": [
+    {
+      "op": "environment",
+      "presentation": "canvas",
+      "style": "solid",
+      "stars": 0,
+      "background": 725532,
+      "sampling": "braille"
+    },
+    {
+      "op": "scene-art",
+      "scene": "pearl-cascade",
+      "width": 120,
+      "height": 40,
+      "timeMs": null,
+      "controls": {
+        "cameraX": -68,
+        "cameraY": 58,
+        "cameraZ": -96,
+        "yaw": 35,
+        "pitch": -22,
+        "roll": 0,
+        "fov": 62,
+        "projection": 1,
+        "span": 170,
+        "flow": 1,
+        "travel": 0,
+        "seed": 417,
+        "redshift": 0.8,
+        "discTilt": 12,
+        "detail": 1,
+        "waterAlpha": 0.94,
+        "background": 725532,
+        "sampling": 1
+      },
+      "detail": {
+        "waveHeight": 1.3984375,
+        "wavelength": 34,
+        "windAngle": 22,
+        "crossSwell": 0.48,
+        "choppiness": 0.43,
+        "foam": 0.62,
+        "waveSpeed": 1,
+        "joinRiver": 1
+      }
+    },
+    {
+      "op": "camera",
+      "profile": "original",
+      "navigation": "orbit",
+      "target": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "resources": {},
+  "prompt": {
+    "active": true,
+    "mode": "grow",
+    "minRows": 2,
+    "maxRows": 3,
+    "border": "rounded",
+    "padding": 1,
+    "alpha": 0.92,
+    "text": "Send a message to the relay…",
+    "appearance": {
+      "cursor": {
+        "shape": "bar",
+        "color": "#86d5c0",
+        "blinkMs": 700,
+        "duty": 0.65
+      },
+      "weather": {
+        "style": "ripples",
+        "intensity": 0.8,
+        "lifeMs": 1400,
+        "speed": 14,
+        "paste": "burst"
+      }
+    }
+  },
+  "elements": [
+    {
+      "id": 1,
+      "kind": "box",
+      "name": "Panel",
+      "geometry": {
+        "x": 2,
+        "y": 1,
+        "width": 116,
+        "height": 4
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "rounded",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270,
+        "opacity": 0.92,
+        "border": "rounded"
+      }
+    },
+    {
+      "id": 2,
+      "kind": "text",
+      "name": "SIGNAL DESK",
+      "geometry": {
+        "x": 5,
+        "y": 2,
+        "width": 42,
+        "height": 1
+      },
+      "props": {
+        "text": "SIGNAL DESK",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 3,
+      "kind": "text",
+      "name": "NORTH RELAY  /  07:42",
+      "geometry": {
+        "x": 82,
+        "y": 2,
+        "width": 32,
+        "height": 1
+      },
+      "props": {
+        "text": "NORTH RELAY  /  07:42",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 4,
+      "kind": "box",
+      "name": "Panel",
+      "geometry": {
+        "x": 3,
+        "y": 6,
+        "width": 64,
+        "height": 25
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "rounded",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270,
+        "opacity": 0.92,
+        "border": "rounded"
+      }
+    },
+    {
+      "id": 5,
+      "kind": "text",
+      "name": "RECEIVED SIGNAL",
+      "geometry": {
+        "x": 6,
+        "y": 7,
+        "width": 58,
+        "height": 1
+      },
+      "props": {
+        "text": "RECEIVED SIGNAL",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 11,
+      "kind": "line",
+      "name": "Signal history",
+      "geometry": {
+        "x": 6,
+        "y": 9,
+        "width": 58,
+        "height": 12
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true,
+        "data": [
+          0.12,
+          0.24,
+          0.18,
+          0.46,
+          0.37,
+          0.7,
+          0.58,
+          0.83,
+          0.72,
+          0.94,
+          0.65,
+          0.8
+        ],
+        "sampling": "braille",
+        "revealMs": 1300
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 12,
+      "kind": "bars",
+      "name": "Channel levels",
+      "geometry": {
+        "x": 6,
+        "y": 23,
+        "width": 58,
+        "height": 6
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true,
+        "data": [
+          0.3,
+          0.65,
+          0.88,
+          0.52,
+          0.71,
+          0.92,
+          0.43,
+          0.68
+        ],
+        "sampling": "braille",
+        "revealMs": 900
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 15183219,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 6,
+      "kind": "box",
+      "name": "Panel",
+      "geometry": {
+        "x": 77,
+        "y": 6,
+        "width": 38,
+        "height": 23
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "rounded",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270,
+        "opacity": 0.92,
+        "border": "rounded"
+      }
+    },
+    {
+      "id": 7,
+      "kind": "text",
+      "name": "LINK QUALITY",
+      "geometry": {
+        "x": 81,
+        "y": 7,
+        "width": 30,
+        "height": 1
+      },
+      "props": {
+        "text": "LINK QUALITY",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 13,
+      "kind": "donut",
+      "name": "Link distribution",
+      "geometry": {
+        "x": 81,
+        "y": 9,
+        "width": 30,
+        "height": 11
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true,
+        "data": [
+          61,
+          24,
+          15
+        ],
+        "sampling": "braille",
+        "revealMs": 1500,
+        "cellAspect": 2,
+        "innerRadius": 0.63
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 14,
+      "kind": "digits",
+      "name": "Link score",
+      "geometry": {
+        "x": 87,
+        "y": 20,
+        "width": 18,
+        "height": 4
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true,
+        "value": 87,
+        "min": 0,
+        "max": 100
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 14999503,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 18,
+      "kind": "text",
+      "name": "RECEIVING / CHANNEL 04",
+      "geometry": {
+        "x": 80,
+        "y": 26,
+        "width": 33,
+        "height": 1
+      },
+      "props": {
+        "text": "RECEIVING / CHANNEL 04",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 16,
+      "kind": "stage-component",
+      "name": "Reception",
+      "geometry": {
+        "x": 6,
+        "y": 32,
+        "width": 55,
+        "height": 1
+      },
+      "props": {
+        "text": "",
+        "stageKind": "rule",
+        "fg": 8836544,
+        "bg": 725532,
+        "fgOpacity": 1000,
+        "bgOpacity": 0,
+        "style": 8,
+        "colorAnimation": 1,
+        "hueBase": 150,
+        "hueSpeed": 24
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {}
+    },
+    {
+      "id": 20,
+      "kind": "button",
+      "name": "Acknowledge",
+      "geometry": {
+        "x": 83,
+        "y": 31,
+        "width": 28,
+        "height": 3
+      },
+      "props": {
+        "text": "ACKNOWLEDGE",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": [
+          {
+            "op": "widget",
+            "id": 20,
+            "active": true,
+            "text": "ACKNOWLEDGED"
+          },
+          {
+            "op": "widget",
+            "id": 18,
+            "text": "RELAY ACKNOWLEDGED"
+          },
+          {
+            "op": "draft",
+            "text": "Acknowledged. Standing by.",
+            "emitWeather": true
+          }
+        ]
+      },
+      "appearance": {
+        "foreground": 15183219,
+        "background": 1055270,
+        "border": "rounded"
+      }
+    }
+  ]
+}

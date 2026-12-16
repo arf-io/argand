@@ -1,0 +1,110 @@
+{
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 0,
+ "steps": [
+  {
+   "op": "define",
+   "path": "/fill",
+   "value": "#11171e"
+  },
+  {
+   "op": "define",
+   "path": "/active",
+   "value": false
+  },
+  {
+   "op": "define",
+   "path": "/value",
+   "value": 0.35
+  },
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#101319"
+  },
+  {
+   "op": "box",
+   "id": "place",
+   "parent": "screen",
+   "kind": "stack",
+   "padding": {
+    "left": 8,
+    "top": 5
+   },
+   "item": {
+    "columns": {
+     "min": 60,
+     "max": 60,
+     "bounded": true
+    },
+    "rows": {
+     "min": 3,
+     "max": 3,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "panel",
+   "id": "slot",
+   "parent": "place",
+   "fill": {
+    "expression": {
+     "path": "/fill"
+    }
+   }
+  },
+  {
+   "op": "choice",
+   "id": "widget",
+   "parent": "slot",
+   "kind": "select",
+   "entries": [
+    {
+     "label": {
+      "expression": {
+       "if": {
+        "condition": {
+         "path": "/active"
+        },
+        "then": "Select active",
+        "else": "Select"
+       }
+      }
+     }
+    }
+   ],
+   "selected": 0,
+   "style": {
+    "normal": {
+     "foreground": "#71c2bc",
+     "background": {
+      "expression": {
+       "path": "/fill"
+      }
+     }
+    },
+    "focused": {
+     "foreground": "#71c2bc",
+     "background": {
+      "expression": {
+       "path": "/fill"
+      }
+     }
+    },
+    "engaged": {
+     "foreground": "#71c2bc",
+     "background": {
+      "expression": {
+       "path": "/fill"
+      }
+     }
+    },
+    "marks": {}
+   }
+  }
+ ]
+}

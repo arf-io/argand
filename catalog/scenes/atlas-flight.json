@@ -1,0 +1,67 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "camera",
+   "profile": "original",
+   "navigation": "fly",
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "yaw": -18,
+   "pitch": 8,
+   "roll": 12,
+   "fov": 70,
+   "near": 0.1,
+   "far": 1000
+  },
+  {
+   "op": "environment",
+   "starProfile": "source",
+   "worldSeed": 2030,
+   "skyDensity": 9,
+   "skyRadius": 280,
+   "skyExposure": 6500,
+   "trailMs": 100,
+   "textLightness": 0.83,
+   "textChroma": 0.1
+  },
+  {
+   "op": "flight",
+   "profile": "original",
+   "steps": [
+    {
+     "kind": "turn",
+     "durationMs": 18000,
+     "yaw": -90,
+     "speed": 9,
+     "coordinated": true,
+     "bank": 32
+    }
+   ]
+  },
+  {
+   "op": "status",
+   "text": "OBLIQUE FLIGHT / BANKED TURN | flight remains active while looking or panning. Brake is explicit",
+   "durationMs": 0,
+   "mode": "horizontal"
+  },
+  {
+   "op": "pause",
+   "paused": false
+  }
+ ]
+}

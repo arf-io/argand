@@ -1,0 +1,16 @@
+# size 80x24
+# args a-screen-whose-file-has-a-name-much-longer-than-the-lowest-window-is-wide-from-side-to-side.argand.json
+# Words longer than the window is wide take as many rows as they need.
+wait 300
+key s ctrl
+wait 300
+dump long-saved.cells
+key n
+wait 200
+key enter
+wait 200
+key w
+wait 200
+dump long-wave.cells
+wait 8000
+dump long-steps.cells

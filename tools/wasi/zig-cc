@@ -1,0 +1,3 @@
+#!/bin/sh
+# C compiler driver for a wasm32-wasi build of Argand, using zig's bundled clang and wasi-libc.
+exec zig cc --target=wasm32-wasi "$@"

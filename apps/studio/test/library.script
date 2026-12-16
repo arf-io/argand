@@ -1,0 +1,42 @@
+# size 170x50
+# Three saves into the library (a Git repository the Studio creates), the
+# first from the Save sheet with yes to the Gallery, then the first version restored from the
+# history, and a share prepared.
+wait 200
+key /
+text Label
+key enter
+key s ctrl
+wait 200
+dump library-question.cells
+key tab
+key right
+key enter
+wait 200
+key /
+text Progress
+key enter
+key s ctrl
+wait 200
+key /
+text Button
+key enter
+key s ctrl
+wait 200
+key l ctrl
+wait 300
+key tab
+key down
+key down
+key down
+wait 200
+dump library-history.cells
+key enter
+wait 300
+key l ctrl
+wait 300
+key s
+wait 300
+dump library-shared.cells
+key escape
+wait 200

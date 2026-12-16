@@ -1,0 +1,560 @@
+{
+  "schema": "argand.project.v1",
+  "name": "Flight Deck",
+  "seed": 281,
+  "width": 120,
+  "height": 40,
+  "background": 725532,
+  "timeUs": 800000,
+  "timeline": [
+    {
+      "timeUs": 1800000,
+      "command": {
+        "op": "widget",
+        "id": 9,
+        "value": 42
+      }
+    },
+    {
+      "timeUs": 4000000,
+      "command": {
+        "op": "widget",
+        "id": 9,
+        "value": 66
+      }
+    },
+    {
+      "timeUs": 8000000,
+      "command": {
+        "op": "widget",
+        "id": 6,
+        "text": "HEADING / BANK LEFT"
+      }
+    }
+  ],
+  "final": [],
+  "commands": [
+    {
+      "op": "environment",
+      "presentation": "canvas",
+      "style": "solid",
+      "stars": 0,
+      "background": 725532,
+      "sampling": "braille"
+    },
+    {
+      "op": "scene-art",
+      "scene": "copper-causeway",
+      "width": 120,
+      "height": 40,
+      "timeMs": null,
+      "controls": {
+        "cameraX": -68,
+        "cameraY": 48,
+        "cameraZ": -96,
+        "yaw": 35,
+        "pitch": -22,
+        "roll": 0,
+        "fov": 62,
+        "projection": 1,
+        "span": 220,
+        "flow": 1,
+        "travel": 0,
+        "seed": 281,
+        "redshift": 0.8,
+        "discTilt": 12,
+        "detail": 1,
+        "waterAlpha": 0.94,
+        "background": 725532,
+        "sampling": 1
+      },
+      "detail": {
+        "waveHeight": 1.3984375,
+        "wavelength": 34,
+        "windAngle": 22,
+        "crossSwell": 0.48,
+        "choppiness": 0.43,
+        "foam": 0.62,
+        "waveSpeed": 1,
+        "joinRiver": 1
+      }
+    },
+    {
+      "op": "camera",
+      "profile": "original",
+      "navigation": "orbit",
+      "target": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "op": "camera",
+      "profile": "original",
+      "position": [
+        0,
+        18,
+        98
+      ],
+      "yaw": 0,
+      "pitch": -7,
+      "roll": 0,
+      "orthographic": false,
+      "fov": 65,
+      "near": 0.1,
+      "far": 20000,
+      "navigation": "fly"
+    },
+    {
+      "op": "environment",
+      "starProfile": "source",
+      "worldSeed": 281,
+      "skyDensity": 12,
+      "skyRadius": 280,
+      "skyExposure": 9000,
+      "trailMs": 180,
+      "textLightness": 0.83,
+      "textChroma": 0.1
+    },
+    {
+      "op": "flight",
+      "profile": "original",
+      "steps": [
+        {
+          "kind": "cruise",
+          "durationMs": 8000,
+          "speed": 8
+        },
+        {
+          "kind": "turn",
+          "durationMs": 8000,
+          "speed": 8,
+          "yaw": -28,
+          "bank": 18
+        },
+        {
+          "kind": "climb",
+          "durationMs": 6000,
+          "speed": 6,
+          "pitch": 12
+        },
+        {
+          "kind": "cruise",
+          "durationMs": 10000,
+          "speed": 6
+        }
+      ]
+    },
+    {
+      "op": "camera-controls",
+      "rig": "spacecraft",
+      "mode": "fly",
+      "inputTarget": "head"
+    }
+  ],
+  "resources": {},
+  "prompt": {
+    "active": true,
+    "mode": "grow",
+    "minRows": 2,
+    "maxRows": 3,
+    "border": "rounded",
+    "padding": 1,
+    "alpha": 0.92,
+    "text": "Course correction…",
+    "appearance": {
+      "cursor": {
+        "shape": "bar",
+        "color": "#86d5c0",
+        "blinkMs": 700,
+        "duty": 0.65
+      },
+      "weather": {
+        "style": "sparks",
+        "intensity": 1,
+        "lifeMs": 1500,
+        "speed": 16,
+        "paste": "each"
+      }
+    }
+  },
+  "elements": [
+    {
+      "id": 1,
+      "kind": "box",
+      "name": "Panel",
+      "geometry": {
+        "x": 2,
+        "y": 1,
+        "width": 116,
+        "height": 4
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "rounded",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270,
+        "opacity": 0.92,
+        "border": "rounded"
+      }
+    },
+    {
+      "id": 2,
+      "kind": "text",
+      "name": "FLIGHT DECK",
+      "geometry": {
+        "x": 5,
+        "y": 2,
+        "width": 46,
+        "height": 1
+      },
+      "props": {
+        "text": "FLIGHT DECK",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 3,
+      "kind": "text",
+      "name": "COPPER APPROACH  /  01",
+      "geometry": {
+        "x": 81,
+        "y": 2,
+        "width": 32,
+        "height": 1
+      },
+      "props": {
+        "text": "COPPER APPROACH  /  01",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 4,
+      "kind": "box",
+      "name": "Panel",
+      "geometry": {
+        "x": 3,
+        "y": 7,
+        "width": 37,
+        "height": 19
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "rounded",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270,
+        "opacity": 0.92,
+        "border": "rounded"
+      }
+    },
+    {
+      "id": 5,
+      "kind": "text",
+      "name": "NAVIGATION",
+      "geometry": {
+        "x": 6,
+        "y": 8,
+        "width": 30,
+        "height": 1
+      },
+      "props": {
+        "text": "NAVIGATION",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 6,
+      "kind": "text",
+      "name": "HEADING / AUTOMATIC",
+      "geometry": {
+        "x": 6,
+        "y": 11,
+        "width": 30,
+        "height": 1
+      },
+      "props": {
+        "text": "HEADING / AUTOMATIC",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 7,
+      "kind": "digits",
+      "name": "Cruise speed",
+      "geometry": {
+        "x": 7,
+        "y": 14,
+        "width": 26,
+        "height": 5
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true,
+        "value": 8,
+        "min": 0,
+        "max": 100
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 14999503,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 8,
+      "kind": "text",
+      "name": "WORLD UNITS / SECOND",
+      "geometry": {
+        "x": 6,
+        "y": 20,
+        "width": 30,
+        "height": 1
+      },
+      "props": {
+        "text": "WORLD UNITS / SECOND",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 10135989,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 9,
+      "kind": "progress",
+      "name": "Flight progress",
+      "geometry": {
+        "x": 6,
+        "y": 23,
+        "width": 30,
+        "height": 1
+      },
+      "props": {
+        "text": "",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true,
+        "value": 24,
+        "min": 0,
+        "max": 100
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 15183219,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 10,
+      "kind": "window",
+      "name": "Flight plan",
+      "geometry": {
+        "x": 72,
+        "y": 7,
+        "width": 42,
+        "height": 18
+      },
+      "props": {
+        "title": "ROUTE / COPPER",
+        "text": "01  CRUISE\n02  BANK LEFT\n03  CLIMB\n04  HOLD HEADING\n\nSECTOR 281\nDrag to look around.",
+        "alpha": 0.9,
+        "durationMs": 700,
+        "effect": "window-transition/glass-dissolve",
+        "yaw": -6,
+        "padding": 1
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544
+      }
+    },
+    {
+      "id": 11,
+      "kind": "indicator",
+      "name": "Navigation pulse",
+      "geometry": {
+        "x": 6,
+        "y": 27,
+        "width": 2,
+        "height": 1
+      },
+      "props": {
+        "sequence": "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏",
+        "stepMs": 110,
+        "material": 1
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544
+      }
+    },
+    {
+      "id": 12,
+      "kind": "text",
+      "name": "FLIGHT PLAN ACTIVE",
+      "geometry": {
+        "x": 10,
+        "y": 27,
+        "width": 30,
+        "height": 1
+      },
+      "props": {
+        "text": "FLIGHT PLAN ACTIVE",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": []
+      },
+      "appearance": {
+        "foreground": 8836544,
+        "background": 1055270
+      }
+    },
+    {
+      "id": 20,
+      "kind": "button",
+      "name": "Take control",
+      "geometry": {
+        "x": 6,
+        "y": 30,
+        "width": 30,
+        "height": 3
+      },
+      "props": {
+        "text": "TAKE CONTROL",
+        "padding": 0,
+        "border": "none",
+        "material": 1,
+        "backgroundMaterial": 2,
+        "alpha": 1,
+        "enabled": true
+      },
+      "events": {
+        "activate": [
+          {
+            "op": "brake"
+          },
+          {
+            "op": "widget",
+            "id": 20,
+            "active": true,
+            "text": "MANUAL CONTROL"
+          },
+          {
+            "op": "widget",
+            "id": 6,
+            "text": "HEADING / MANUAL"
+          },
+          {
+            "op": "draft",
+            "text": "Manual control engaged.",
+            "emitWeather": true
+          }
+        ]
+      },
+      "appearance": {
+        "foreground": 15183219,
+        "background": 1055270,
+        "border": "rounded"
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+# exhibit prompts
+# size 120x36
+# The prompt materials: type, change the material with page down, choose
+# one in the list with the pointer and with the keys, return to the prompt
+# with tab, and keep typing long past the event queue's size.
+wait 3000
+dump prompts-0.cells
+text hello argand
+wait 300
+dump prompts-1.cells
+key pagedown
+wait 1500
+dump prompts-2.cells
+click 10 12
+wait 1500
+dump prompts-3.cells
+key down
+wait 1500
+dump prompts-4.cells
+key pagedown
+key pagedown
+key pagedown
+key pagedown
+key tab
+text !
+wait 1500
+dump prompts-5.cells
+text  and the stars kept time and the stars kept time and the stars kept time and the stars kept time and the stars kept time and the stars kept time and the stars kept time and the stars kept time and the stars kept time and the stars kept time and the stars kept time and the stars kept time tail end of a long line.
+wait 500
+dump prompts-6.cells

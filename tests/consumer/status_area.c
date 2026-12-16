@@ -1,0 +1,191 @@
+#include <argand/notification.h>
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(condition) do { if (!(condition)) { \
+    fprintf(stderr,"status_area consumer line %d: %s\n",__LINE__,#condition); \
+    exit(EXIT_FAILURE); \
+} } while (0)
+#define TEXT(s) ((ArgandByteView){(s),sizeof(s)-1})
+
+static const ArgandMountOptions display = {.enabled=true,.focusable=false,.hit_testable=false};
+static const ArgandMountOptions interactive = {.enabled=true,.focusable=true,.hit_testable=true};
+static const ArgandRgba ground = {17,16,24,255}, ink = {113,194,188,255};
+
+typedef struct Fixture { ArgandTree *tree; ArgandNodeId area; ArgandTimeUs now; } Fixture;
+
+static void publish(Fixture *f)
+{
+    CHECK(argand_tree_tick(f->tree,f->now,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(f->tree,(ArgandCellSize){40,12}) == ARGAND_RESULT_OK);
+}
+
+/* An area of 30 x 5 at (2, 3). */
+static Fixture fixture(const ArgandStatusAreaOptions *options)
+{
+    Fixture f = {0};
+    ArgandNodeId root, slot;
+    const ArgandPanelOptions screen = {.fill = ground};
+    CHECK(argand_tree_create(NULL,&f.tree) == ARGAND_RESULT_OK);
+    CHECK(argand_panel_mount(f.tree,(ArgandNodeId){0},display,&screen,&root) == ARGAND_RESULT_OK);
+    const ArgandBoxLayout place = {.kind=ARGAND_BOX_LAYOUT_STACK,.padding={.left=2,.top=3,.right=0,.bottom=0},.gap=0,.horizontal=ARGAND_BOX_START,.vertical=ARGAND_BOX_START,
+                                   .fallback={.columns={.min=30,.max=30,.bounded=true},.rows={.min=5,.max=5,.bounded=true},.grow_columns=false,.grow_rows=false},.items=NULL,.item_count=0};
+    CHECK(argand_box_layout_mount(f.tree,root,display,&place,&slot) == ARGAND_RESULT_OK);
+    CHECK(argand_status_area_mount(f.tree,slot,interactive,options,&f.area) == ARGAND_RESULT_OK);
+    publish(&f);
+    return f;
+}
+
+static ArgandCellView cell(const Fixture *f, int32_t x, int32_t y)
+{
+    ArgandCellView view;
+    CHECK(argand_frame_cell(argand_tree_frame(f->tree),(ArgandCellPoint){x,y},&view) == ARGAND_RESULT_OK);
+    return view;
+}
+
+static bool glyph_is(ArgandCellView v, const char *s) { return v.glyph.count == strlen(s) && !memcmp(v.glyph.data,s,v.glyph.count); }
+static uint8_t mix(uint8_t a, uint8_t b, double t) { return (uint8_t)floor(a + (b - a) * t + .5); }
+
+static ArgandStatusMessage text(const char *s, ArgandStatusMode mode, ArgandTimeUs duration)
+{
+    return (ArgandStatusMessage){.text = {s,strlen(s)}, .mode = mode, .duration_us = duration};
+}
+
+static ArgandStatusRecord record(const Fixture *f, uint64_t id)
+{
+    ArgandStatusRecord r;
+    CHECK(argand_status_record(f->tree,f->area,id,&r) == ARGAND_RESULT_OK);
+    return r;
+}
+
+/* A queue shows one message at a time, highest priority first among the
+ * ready ones, waits the gap after each, and starts dwell when shown. */
+static void queue(void)
+{
+    ArgandStatusAreaOptions o = {.layout = ARGAND_STATUS_QUEUE, .gap_us = 300000, .text = {.color=ink,.alpha=1}};
+    Fixture f = fixture(&o);
+    uint64_t a, b, c;
+    CHECK(argand_status_post(f.tree,f.area,&(ArgandStatusMessage){.text = TEXT("a"), .duration_us = 400000},&a) == ARGAND_RESULT_OK);
+    CHECK(argand_status_post(f.tree,f.area,&(ArgandStatusMessage){.text = TEXT("b"), .duration_us = 100000},&b) == ARGAND_RESULT_OK);
+    CHECK(argand_status_post(f.tree,f.area,&(ArgandStatusMessage){.text = TEXT("c"), .priority = 9, .dwell_per_cluster_us = 10,
+                                                                  .min_duration_us = 200000, .max_duration_us = 900000},&c) == ARGAND_RESULT_OK);
+    CHECK(record(&f,a).state == ARGAND_STATUS_SHOWN && record(&f,c).duration_us == 200000);
+    f.now = 750000;
+    publish(&f);
+    CHECK(record(&f,a).state == ARGAND_STATUS_EXPIRED);
+    CHECK(record(&f,c).state == ARGAND_STATUS_SHOWN && record(&f,c).shown_at == 700000);
+    CHECK(record(&f,b).state == ARGAND_STATUS_QUEUED);
+    CHECK(glyph_is(cell(&f,2,3),"c"));
+    /* Count coalescing keeps one record. */
+    ArgandStatusMessage repeat = text("again",ARGAND_STATUS_STATIC,0);
+    repeat.key = TEXT("k");
+    repeat.coalesce = ARGAND_STATUS_COALESCE_COUNT;
+    uint64_t r1, r2;
+    CHECK(argand_status_post(f.tree,f.area,&repeat,&r1) == ARGAND_RESULT_OK);
+    CHECK(argand_status_post(f.tree,f.area,&repeat,&r2) == ARGAND_RESULT_OK);
+    CHECK(r1 == r2 && record(&f,r1).occurrences == 2);
+    /* An unacknowledged important message cannot be replaced. */
+    ArgandStatusMessage important = text("keep",ARGAND_STATUS_STATIC,0);
+    important.id = 77;
+    important.important = true;
+    CHECK(argand_status_post(f.tree,f.area,&important,NULL) == ARGAND_RESULT_OK);
+    CHECK(argand_status_post(f.tree,f.area,&important,NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_status_acknowledge(f.tree,f.area,77) == ARGAND_RESULT_OK);
+    CHECK(argand_status_post(f.tree,f.area,&important,NULL) == ARGAND_RESULT_OK);
+    argand_tree_destroy(f.tree);
+}
+
+/* Mixed fill and frame; a marquee scrolls by speed; a fade eases in. */
+static void motion(void)
+{
+    ArgandStatusAreaOptions o = {.fill = {.color={18,32,40,255},.alpha=.5}, .framed = true, .border = argand_border_glyphs(ARGAND_BORDER_DOUBLE),
+                                 .border_ink = {.color=ink,.alpha=.7}, .speed_x = 10, .fade_us = 400000, .text = {.color=ink,.alpha=1}};
+    Fixture f = fixture(&o);
+    const char *wide = "0123456789abcdefghijklmnopqrstuvwxyz";
+    CHECK(argand_status_post(f.tree,f.area,&(ArgandStatusMessage){.text = {wide,strlen(wide)}, .mode = ARGAND_STATUS_HORIZONTAL},
+                             NULL) == ARGAND_RESULT_OK);
+    CHECK(argand_status_post(f.tree,f.area,&(ArgandStatusMessage){.text = TEXT("fade"), .mode = ARGAND_STATUS_FADE},NULL) == ARGAND_RESULT_OK);
+    publish(&f);
+    CHECK(cell(&f,3,6).glyph.count == 0);  /* The fade starts transparent. */
+    f.now = 500000;
+    publish(&f);
+    /* Frame at (2,3), text inside it at (3,4). 0.5 s at 10 cells per
+     * second scrolls five clusters. */
+    CHECK(glyph_is(cell(&f,2,3),"\xe2\x95\x94"));
+    const ArgandRgba bg = {mix(17,18,.5),mix(16,32,.5),mix(24,40,.5),255};
+    const ArgandCellView frame = cell(&f,2,3);
+    CHECK(frame.style.background.red == bg.red && frame.style.background.green == bg.green);
+    CHECK(frame.style.foreground.red == mix(bg.red,ink.red,.7));
+    CHECK(glyph_is(cell(&f,3,4),"5"));
+    /* The marquee still counts its wrapped rows (36 clusters in 28 columns). */
+    const ArgandCellView faded = cell(&f,3,6);
+    CHECK(glyph_is(faded,"f") && faded.style.foreground.red == ink.red);
+    argand_tree_destroy(f.tree);
+}
+
+static void actions(void)
+{
+    ArgandStatusAreaOptions o = {.text = {.color=ink,.alpha=1}, .action = {.fill={.color={39,67,61,255},.alpha=.78},.border={.color=ink,.alpha=.9},.label={.color=ink,.alpha=1}},
+                                 .action_used = {.fill={.color={23,38,43,255},.alpha=.78},.border={.color=ink,.alpha=.4},.label={.color=ink,.alpha=.45}},
+                                 .action_border = argand_border_glyphs(ARGAND_BORDER_ROUNDED)};
+    Fixture f = fixture(&o);
+    static const ArgandStatusAction buttons[] = {{.id=4,.label={"Go",2},.value=2.5,.dismiss=false},{.id=5,.label={"Stop",4},.value=-1,.dismiss=true}};
+    ArgandStatusMessage m = text("Pick one",ARGAND_STATUS_POP,0);
+    m.actions = buttons;
+    m.action_count = 2;
+    uint64_t id;
+    CHECK(argand_status_post(f.tree,f.area,&m,&id) == ARGAND_RESULT_OK);
+    publish(&f);
+    /* Text on row 3, buttons below: "Go" is 6 x 3 at (2, 4), "Stop" 8 x 3 at (9, 4). */
+    CHECK(glyph_is(cell(&f,2,4),"\xe2\x95\xad") && glyph_is(cell(&f,3,5),"G") && glyph_is(cell(&f,10,5),"S"));
+    const ArgandEvent down = {.kind = ARGAND_EVENT_POINTER_DOWN, .data.pointer = {.id = 1, .position = {3,5},
+                              .button = ARGAND_BUTTON_PRIMARY, .pressed = ARGAND_BUTTON_PRIMARY, .has_position = true}};
+    ArgandDispatchResult out;
+    CHECK(argand_tree_dispatch(f.tree,&down,(ArgandByteView){0},NULL,&out) == ARGAND_RESULT_OK && out.consumed);
+    ArgandEventIntentView intent;
+    ArgandStatusEvent event;
+    CHECK(argand_tree_peek_event_intent(f.tree,&intent) && argand_status_event_decode(intent,&event) == ARGAND_RESULT_OK);
+    CHECK(event.message == id && event.action == 4 && event.value == 2.5);
+    argand_tree_pop_intent(f.tree);
+    publish(&f);
+    CHECK(cell(&f,3,5).style.foreground.red == mix(cell(&f,3,5).style.background.red,ink.red,.45));
+    argand_tree_destroy(f.tree);
+}
+
+/* A wait sequence longer than a glyph pattern, mixed over the cell. */
+static void wait_sequence(void)
+{
+    ArgandTree *tree;
+    ArgandNodeId root, node;
+    const ArgandPanelOptions screen = {.fill = ground};
+    CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
+    CHECK(argand_panel_mount(tree,(ArgandNodeId){0},display,&screen,&root) == ARGAND_RESULT_OK);
+    char frames[] = "0123456789ABCDEF";
+    const ArgandWaitOptions o = {.phase_us = 70000, .sequence = {frames,16}, .ink = ink, .ink_alpha = .5};
+    CHECK(argand_wait_mount(tree,root,display,o,&node) == ARGAND_RESULT_OK);
+    frames[0] = 'X';                    /* The sequence is copied. */
+    CHECK(argand_tree_tick(tree,70000 * 13 + 1,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){1,1}) == ARGAND_RESULT_OK);
+    ArgandCellView v;
+    CHECK(argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){0,0},&v) == ARGAND_RESULT_OK);
+    CHECK(glyph_is(v,"D") && v.style.foreground.green == mix(16,ink.green,.5));
+    CHECK(argand_tree_tick(tree,70000 * 16,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){1,1}) == ARGAND_RESULT_OK);
+    CHECK(argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){0,0},&v) == ARGAND_RESULT_OK && glyph_is(v,"0"));
+    const ArgandWaitOptions wide = {.sequence = TEXT("a\xe7\x95\x8c")};
+    CHECK(argand_wait_set(tree,node,wide) == ARGAND_RESULT_INVALID_ARGUMENT);
+    argand_tree_destroy(tree);
+}
+
+int main(void)
+{
+    queue();
+    motion();
+    actions();
+    wait_sequence();
+    puts("status_area consumer: ok");
+    return 0;
+}

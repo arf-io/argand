@@ -1,0 +1,25 @@
+# size 200x110
+# args arrive.argand.json
+# The restart of live data in the form: false, true or change. Opened with
+# true, it is set to change from the list, stepped to false and back, and saved.
+wait 300
+click-on @from=60 minute
+wait 300
+click-on @to=30 feeds
+wait 300
+click-on @from=24 @to=40 clock
+wait 300
+dump restart-0.cells
+click-on @to=20 restart
+wait 300
+text change
+key enter
+wait 300
+dump restart-1.cells
+key right
+wait 300
+dump restart-2.cells
+key left
+wait 300
+key s ctrl
+wait 500

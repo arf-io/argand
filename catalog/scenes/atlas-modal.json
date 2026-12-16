@@ -1,0 +1,215 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  100,
+  40
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 100,
+   "height": 40
+  },
+  {
+   "op": "resize",
+   "width": 100,
+   "height": 40
+  },
+  {
+   "op": "environment",
+   "presentation": "canvas",
+   "stars": 0,
+   "background": 2179941
+  },
+  {
+   "op": "floor",
+   "enabled": false,
+   "visible": false
+  },
+  {
+   "op": "prompt",
+   "active": false
+  },
+  {
+   "op": "source-modal",
+   "action": "push",
+   "entry": {
+    "id": "modal-11",
+    "kind": "center",
+    "title": "INTERFACE / CENTER",
+    "body": "Every action also has a visible control. Escape dismisses one layer.",
+    "atMs": 0,
+    "dismissible": true
+   },
+   "context": "specimen",
+   "workspace": "windows"
+  },
+  {
+   "op": "source-stage-component",
+   "id": 60000,
+   "legacyFlags": 49999,
+   "kind": "box",
+   "x": 12,
+   "y": 6,
+   "width": 76,
+   "height": 28,
+   "fg": 10276095,
+   "bg": 1054497,
+   "bgOpacity": 900,
+   "fgOpacity": 1000,
+   "text": " INTERFACE / CENTER ",
+   "style": 0
+  },
+  {
+   "op": "source-stage-component",
+   "id": 60001,
+   "legacyFlags": 0,
+   "kind": "text",
+   "x": 15,
+   "y": 9,
+   "width": 70,
+   "height": 4,
+   "text": "Every action also has a visible control. Escape dismisses one layer.",
+   "fg": 14670028,
+   "fgOpacity": 1000
+  },
+  {
+   "op": "source-stage-component",
+   "id": 60002,
+   "legacyFlags": 47999,
+   "kind": "item",
+   "x": 14,
+   "y": 32,
+   "width": 72,
+   "height": 1,
+   "text": "\u00d7 Close / Escape",
+   "fg": 7855562,
+   "bg": 2242629,
+   "bgOpacity": 900,
+   "fgOpacity": 1000,
+   "state": 2
+  },
+  {
+   "op": "source-modal",
+   "action": "associate",
+   "componentIds": [
+    60000,
+    60001,
+    60002
+   ],
+   "boxId": 60000
+  },
+  {
+   "op": "pause",
+   "paused": false
+  },
+  {
+   "advance": 140000
+  },
+  {
+   "op": "batch",
+   "commands": [
+    {
+     "op": "source-stage-component",
+     "id": 60000,
+     "legacyFlags": 49999,
+     "kind": "box",
+     "x": 12,
+     "y": 6,
+     "width": 76,
+     "height": 28,
+     "fg": 10276095,
+     "bg": 1054497,
+     "bgOpacity": 900,
+     "fgOpacity": 1000,
+     "text": " INTERFACE / CENTER ",
+     "style": 0
+    },
+    {
+     "op": "source-stage-component",
+     "id": 60001,
+     "legacyFlags": 0,
+     "kind": "text",
+     "x": 15,
+     "y": 9,
+     "width": 70,
+     "height": 4,
+     "text": "Every action also has a visible control. Escape dismisses one layer.",
+     "fg": 14670028,
+     "fgOpacity": 1000
+    },
+    {
+     "op": "source-stage-component",
+     "id": 60002,
+     "legacyFlags": 47999,
+     "kind": "item",
+     "x": 14,
+     "y": 32,
+     "width": 72,
+     "height": 1,
+     "text": "\u00d7 Close / Escape",
+     "fg": 7855562,
+     "bg": 2242629,
+     "bgOpacity": 900,
+     "fgOpacity": 1000,
+     "state": 2
+    }
+   ]
+  },
+  {
+   "advance": 400000
+  },
+  {
+   "op": "batch",
+   "commands": [
+    {
+     "op": "source-stage-component",
+     "id": 60000,
+     "legacyFlags": 49999,
+     "kind": "box",
+     "x": 12,
+     "y": 6,
+     "width": 76,
+     "height": 28,
+     "fg": 10276095,
+     "bg": 1054497,
+     "bgOpacity": 900,
+     "fgOpacity": 1000,
+     "text": " INTERFACE / CENTER ",
+     "style": 0
+    },
+    {
+     "op": "source-stage-component",
+     "id": 60001,
+     "legacyFlags": 0,
+     "kind": "text",
+     "x": 15,
+     "y": 9,
+     "width": 70,
+     "height": 4,
+     "text": "Every action also has a visible control. Escape dismisses one layer.",
+     "fg": 14670028,
+     "fgOpacity": 1000
+    },
+    {
+     "op": "source-stage-component",
+     "id": 60002,
+     "legacyFlags": 47999,
+     "kind": "item",
+     "x": 14,
+     "y": 32,
+     "width": 72,
+     "height": 1,
+     "text": "\u00d7 Close / Escape",
+     "fg": 7855562,
+     "bg": 2242629,
+     "bgOpacity": 900,
+     "fgOpacity": 1000,
+     "state": 2
+    }
+   ]
+  }
+ ]
+}

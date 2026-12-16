@@ -1,0 +1,35 @@
+{
+ "schema": "argand.project.v2",
+ "name": "Launch console",
+ "viewport": {"columns": 72, "rows": 22},
+ "background": "#0b1016",
+ "timeUs": 400000,
+ "seed": 2030,
+ "commands": [
+  {"op": "define", "path": "/level", "value": 35},
+  {"op": "define", "path": "/armed", "value": false}
+ ],
+ "elements": [
+  {"id": "frame", "op": "panel", "name": "Frame", "x": 1, "y": 0, "width": 70, "height": 22,
+   "fields": {"fill": "#101722", "framed": true, "border": {"foreground": "#2e3b57"}}, "activation": []},
+  {"id": "title", "op": "label", "name": "Title", "x": 4, "y": 2, "width": 40, "height": 1,
+   "fields": {"text": "LAUNCH CONSOLE", "foreground": "#c6f7dc", "background": "#101722"}, "activation": []},
+  {"id": "launch", "op": "button", "name": "Launch", "x": 4, "y": 5, "width": 18, "height": 1,
+   "fields": {"label": "Launch"}, "activation": [{"op": "set", "path": "/armed", "value": true}]},
+  {"id": "telemetry", "op": "checkbox", "name": "Telemetry", "x": 4, "y": 7, "width": 22, "height": 1,
+   "fields": {"label": "Telemetry", "checked": {"expression": {"path": "/armed"}}}, "activation": []},
+  {"id": "fuel", "op": "progress", "name": "Fuel", "x": 4, "y": 10, "width": 30, "height": 1,
+   "fields": {"value": {"expression": {"path": "/level"}}, "maximum": 100}, "activation": []},
+  {"id": "rule", "op": "rule", "name": "Rule", "x": 4, "y": 12, "width": 64, "height": 1,
+   "fields": {"foreground": "#2e3b57"}, "activation": []},
+  {"id": "chart", "op": "plot", "name": "Chart", "x": 38, "y": 4, "width": 30, "height": 7,
+   "fields": {"kind": "bars", "sampling": "braille", "foreground": "#71c2bc", "background": "#101722",
+              "domain": {"x": {"min": 0, "max": 1}, "y": {"min": 0, "max": 1}},
+              "data": [{"x": 0.1, "y": 0.3}, {"x": 0.3, "y": 0.8}, {"x": 0.5, "y": 0.55}, {"x": 0.7, "y": 0.95}, {"x": 0.9, "y": 0.4}]},
+   "activation": []}
+ ],
+ "timeline": [
+  {"timeUs": 300000, "command": {"op": "set", "path": "/level", "value": 80}},
+  {"timeUs": 600000, "command": {"op": "set", "path": "/armed", "value": true}}
+ ]
+}

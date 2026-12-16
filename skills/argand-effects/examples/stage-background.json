@@ -1,0 +1,18 @@
+{"size": [80, 24], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#100c16"},
+ {"op": "box", "id": "layers", "parent": "screen", "kind": "stack",
+  "item": {"growColumns": true, "growRows": true}},
+ {"op": "backdrop", "id": "stage", "parent": "layers", "hitTestable": false, "frameUs": 33000,
+  "stage": "concentric",
+  "stageOptions": {"pattern": {"palette": ["#8f6fc2", "#d07fa8", "#f0a98a", "#6fa3c9"],
+                               "base": "#100c16", "brightness": 260},
+                   "rippleOpacity": 700, "rippleRings": 3,
+                   "impulses": [{"x": 20, "y": 8, "atMs": 400, "strength": 1000, "kind": "ripple", "id": 1},
+                                {"x": 60, "y": 15, "atMs": 1600, "strength": 800, "kind": "ripple", "id": 2}]},
+  "view": {"background": "#100c16"}},
+ {"op": "box", "id": "page", "parent": "layers", "kind": "column",
+  "padding": {"left": 4, "top": 2, "right": 4, "bottom": 2}, "gap": 1,
+  "item": {"growColumns": true, "rows": {"min": 1, "max": 1, "bounded": true}}},
+ {"op": "label", "id": "title", "parent": "page", "text": "DUSK STAGE", "foreground": "#f0e9f7"},
+ {"op": "label", "id": "line", "parent": "page", "text": "two impulses, at 0.4 s and 1.6 s", "foreground": "#b9a4e8"}
+]}

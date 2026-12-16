@@ -1,0 +1,226 @@
+{
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 1500000,
+ "steps": [
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#111018"
+  },
+  {
+   "op": "box",
+   "id": "layers",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 80,
+     "max": 80,
+     "bounded": true
+    },
+    "rows": {
+     "min": 24,
+     "max": 24,
+     "bounded": true
+    }
+   },
+   "parent": "screen"
+  },
+  {
+   "op": "box",
+   "id": "prompt-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 2
+   },
+   "item": {
+    "columns": {
+     "min": 80,
+     "max": 80,
+     "bounded": true
+    },
+    "rows": {
+     "min": 0,
+     "max": 0,
+     "bounded": false
+    }
+   },
+   "parent": "layers",
+   "vertical": "end"
+  },
+  {
+   "op": "prompt",
+   "id": "prompt",
+   "parent": "prompt-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "flow": "marquee",
+   "insets": {
+    "left": 2,
+    "top": 0,
+    "right": 1,
+    "bottom": 0
+   },
+   "fill": {
+    "color": "#0b121b",
+    "alpha": 0.22
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "textInk": {
+    "color": "#e4dacc",
+    "alpha": 1
+   },
+   "selection": {
+    "color": "#43637f",
+    "alpha": 0.8
+   },
+   "caret": {
+    "shape": "tint",
+    "color": "#aaa0a2",
+    "style": "prompt-breathe"
+   },
+   "minRows": 1,
+   "maxRows": 8,
+   "labels": [
+    {
+     "text": ">",
+     "anchor": "top-left",
+     "offset": {
+      "x": 0,
+      "y": 0
+     },
+     "maxColumns": 1,
+     "ink": {
+      "color": "#bbd7c5",
+      "alpha": 1
+     },
+     "above": true,
+     "source": "text"
+    }
+   ],
+   "repaintUs": 20000,
+   "effects": {
+    "enabled": true,
+    "paste": "each",
+    "intensity": 0.6
+   }
+  },
+  {
+   "op": "focus",
+   "id": "prompt"
+  },
+  {
+   "op": "box",
+   "id": "header",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 80,
+     "max": 80,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "box",
+   "id": "header-inner",
+   "kind": "stack",
+   "padding": {
+    "left": 1,
+    "top": 0,
+    "right": 1,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 0,
+     "max": 78,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    },
+    "growColumns": true
+   },
+   "parent": "header",
+   "paintHook": "prompt-header-fill"
+  },
+  {
+   "op": "label",
+   "id": "header-label",
+   "parent": "header-inner",
+   "text": "ARGAND | F1 Help | F6 Reader",
+   "foreground": "#bcc3bb",
+   "tabStop": 4
+  },
+  {
+   "advance": 0
+  },
+  {
+   "text": "N"
+  },
+  {
+   "advance": 80000
+  },
+  {
+   "text": "o"
+  },
+  {
+   "advance": 160000
+  },
+  {
+   "text": "c"
+  },
+  {
+   "advance": 240000
+  },
+  {
+   "text": "t"
+  },
+  {
+   "advance": 400000
+  },
+  {
+   "paste": "urne weather"
+  },
+  {
+   "advance": 700000
+  },
+  {
+   "text": "!"
+  },
+  {
+   "advance": 900000
+  },
+  {
+   "paste": " again"
+  }
+ ]
+}

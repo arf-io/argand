@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<title>{{title}}</title>
+<style>{{style}}</style>
+</head>
+<body>
+<div id="app"><p class="loading" role="status">Loading the Argand SDK (WebAssembly)…</p></div>
+<noscript><p class="fatal">This page runs the Argand SDK as WebAssembly and needs JavaScript.</p></noscript>
+<script id="argand-data" type="application/json">{{data}}</script>
+<script type="module">{{script}}</script>
+</body>
+</html>

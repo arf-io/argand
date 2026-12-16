@@ -1,0 +1,538 @@
+0.00 0 >
+0.36 0 -- Configuring done (0.3s)
+0.41 0 -- Generating done (0.1s)
+0.41 0 -- Build files have been written to: build
+0.41 0 <
+0.46 1 >
+0.66 1 [ 62%] Built target argand
+0.72 1 [ 62%] Generating the web host page
+0.72 1 [ 62%] Building C object CMakeFiles/argand_motion.dir/examples/motion.c.o
+0.72 1 [ 63%] Building C object CMakeFiles/argand_gpu.dir/src/gpu_gl.c.o
+0.77 1 [ 64%] Building C object CMakeFiles/argand_gtk_host.dir/src/gtk_host_paint.c.o
+0.77 1 [ 64%] Building C object CMakeFiles/argand_graph.dir/src/graph_layout.c.o
+0.77 1 [ 64%] Building C object CMakeFiles/argand_gtk_host.dir/src/gtk_host.c.o
+0.77 1 [ 65%] Building C object CMakeFiles/argand_disk.dir/examples/disk.c.o
+0.77 1 [ 66%] Building C object CMakeFiles/argand_graph.dir/src/graph_view.c.o
+0.77 1 [ 67%] Building C object CMakeFiles/argand_spatial.dir/src/spatial.c.o
+0.77 1 [ 67%] Built target argand_posix_host
+0.77 1 [ 67%] Building C object CMakeFiles/argand_graph.dir/src/scene_graph.c.o
+0.82 1 [ 67%] Linking C static library libargand_gpu.a
+0.82 1 [ 67%] Linking C executable argand_disk
+0.87 1 [ 67%] Building C object CMakeFiles/argand_web_host.dir/src/web_host.c.o
+0.87 1 [ 68%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_path.c.o
+0.87 1 [ 68%] Linking C executable argand_motion
+0.98 1 [ 69%] Linking C static library libargand_graph.a
+0.98 1 [ 72%] Built target build-argand-now
+0.98 1 [ 72%] Built target argand_gpu
+0.98 1 [ 72%] Built target argand_disk
+1.03 1 [ 73%] Building C object CMakeFiles/argand_web_host.dir/src/web_host_platform.c.o
+1.03 1 [ 74%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_exact.c.o
+1.03 1 [ 74%] Building C object CMakeFiles/argand_web_host.dir/web_host_page.c.o
+1.03 1 [ 74%] Built target argand_motion
+1.03 1 [ 74%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_projection.c.o
+1.03 1 [ 75%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_clip.c.o
+1.08 1 [ 75%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_pick.c.o
+1.13 1 [ 76%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_mesh.c.o
+1.13 1 [ 76%] Built target argand_graph
+1.13 1 [ 76%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_obj.c.o
+1.13 1 [ 77%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_polygon.c.o
+1.18 1 [ 77%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_raster.c.o
+1.24 1 [ 77%] Building C object CMakeFiles/argand_spatial.dir/src/model_view.c.o
+1.24 1 [ 78%] Building C object CMakeFiles/argand_spatial.dir/src/model_shapes.c.o
+1.24 1 [ 78%] Building C object CMakeFiles/argand_spatial.dir/src/model_painter.c.o
+1.29 1 [ 79%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_surface_pose.c.o
+1.39 1 [ 79%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_contact.c.o
+1.39 1 [ 80%] Building C object CMakeFiles/argand_spatial.dir/src/camera_flight.c.o
+1.39 1 [ 80%] Building C object CMakeFiles/argand_spatial.dir/src/camera_rig.c.o
+1.44 1 [ 80%] Building C object CMakeFiles/argand_spatial.dir/src/backdrop.c.o
+1.44 1 [ 81%] Building C object CMakeFiles/argand_spatial.dir/src/backdrop_view.c.o
+1.50 1 [ 81%] Building C object CMakeFiles/argand_spatial.dir/src/layer_raster.c.o
+1.55 1 [ 82%] Building C object CMakeFiles/argand_spatial.dir/src/spatial_ribbon.c.o
+1.60 1 [ 82%] Building C object CMakeFiles/argand_spatial.dir/src/window_background_warp.c.o
+1.60 1 [ 83%] Building C object CMakeFiles/argand_spatial.dir/src/weather.c.o
+1.65 1 [ 84%] Building C object CMakeFiles/argand_spatial.dir/src/weather_kinetic.c.o
+1.65 1 [ 84%] Linking C static library libargand_web_host.a
+1.65 1 [ 84%] Building C object CMakeFiles/argand_spatial.dir/src/weather_atelier.c.o
+1.70 1 [ 85%] Building C object CMakeFiles/argand_spatial.dir/src/weather_observatory.c.o
+1.70 1 [ 85%] Building C object CMakeFiles/argand_spatial.dir/src/weather_studio.c.o
+1.70 1 [ 85%] Built target argand_web_host
+1.76 1 [ 86%] Building C object CMakeFiles/argand_spatial.dir/src/weather_world.c.o
+1.76 1 [ 87%] Building C object CMakeFiles/argand_spatial.dir/src/weather_thermal.c.o
+1.76 1 [ 87%] Building C object CMakeFiles/argand_spatial.dir/src/weather_volume.c.o
+1.76 1 [ 87%] Building C object CMakeFiles/argand_spatial.dir/src/weather_field.c.o
+1.81 1 [ 88%] Building C object CMakeFiles/argand_spatial.dir/src/weather_arc.c.o
+1.81 1 [ 88%] Building C object CMakeFiles/argand_spatial.dir/src/sky.c.o
+1.81 1 [ 88%] Building C object CMakeFiles/argand_spatial.dir/src/stage_background.c.o
+1.86 1 [ 89%] Building C object CMakeFiles/argand_spatial.dir/src/graph_spatial_layout.c.o
+1.86 1 [ 89%] Building C object CMakeFiles/argand_spatial.dir/src/graph_spatial_view.c.o
+1.86 1 [ 89%] Linking C static library libargand_gtk_host.a
+1.91 1 [ 89%] Building C object CMakeFiles/argand_spatial.dir/src/scene_spatial.c.o
+1.91 1 [ 90%] Building C object CMakeFiles/argand_spatial.dir/src/layer_view.c.o
+1.96 1 [ 90%] Built target argand_gtk_host
+2.27 1 [ 91%] Linking C static library libargand_spatial.a
+2.37 1 [ 91%] Built target argand_spatial
+2.42 1 [ 91%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_contact.c.o
+2.42 1 [ 91%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_hull.c.o
+2.42 1 [ 92%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_wave.c.o
+2.42 1 [ 92%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_spray.c.o
+2.42 1 [ 93%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_response.c.o
+2.42 1 [ 93%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_transport.c.o
+2.42 1 [ 94%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_flow.c.o
+2.42 1 [ 94%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_coupling.c.o
+2.42 1 [ 94%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_hull_measure.c.o
+2.42 1 [ 95%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_immersion.c.o
+2.52 1 [ 96%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_body.c.o
+2.52 1 [ 96%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_wide.c.o
+2.52 1 [ 96%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_surface.c.o
+2.52 1 [ 97%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_view.c.o
+2.57 1 [ 97%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_view_draw.c.o
+2.57 1 [ 98%] Building C object CMakeFiles/argand_simulation.dir/src/simulation_view_capture.c.o
+2.57 1 [ 98%] Building C object CMakeFiles/argand_simulation.dir/src/scene_simulation.c.o
+3.13 1 [100%] Linking C static library libargand_simulation.a
+3.24 1 [100%] Built target argand_simulation
+3.24 1 <
+3.29 2 >
+3.34 2 -- Install configuration: "Release"
+3.34 2 -- Installing: install/lib/libargand_gpu.a
+3.34 2 -- Installing: install/include/argand/gpu.h
+3.34 2 -- Installing: install/lib/libargand_posix_host.a
+3.34 2 -- Installing: install/include/argand/posix_host.h
+3.34 2 -- Installing: install/lib/libargand_web_host.a
+3.39 2 -- Installing: install/include/argand/web_host.h
+3.39 2 -- Installing: install/lib/libargand_gtk_host.a
+3.39 2 -- Installing: install/include/argand/gtk_host.h
+3.39 2 -- Installing: install/lib/libargand_graph.a
+3.39 2 -- Installing: install/include/argand/graph.h
+3.39 2 -- Installing: install/include/argand/scene_graph.h
+3.39 2 -- Installing: install/lib/libargand_spatial.a
+3.44 2 -- Installing: install/include/argand/spatial.h
+3.44 2 -- Installing: install/include/argand/spatial_mesh.h
+3.44 2 -- Installing: install/include/argand/spatial_surface.h
+3.44 2 -- Installing: install/include/argand/model_view.h
+3.44 2 -- Installing: install/include/argand/camera_rig.h
+3.44 2 -- Installing: install/include/argand/backdrop.h
+3.44 2 -- Installing: install/include/argand/layer_raster.h
+3.44 2 -- Installing: install/include/argand/spatial_ribbon.h
+3.44 2 -- Installing: install/include/argand/graph_spatial.h
+3.44 2 -- Installing: install/include/argand/layer_view.h
+3.44 2 -- Installing: install/include/argand/scene_spatial.h
+3.44 2 -- Installing: install/include/argand/window_background_warp.h
+3.44 2 -- Installing: install/include/argand/weather.h
+3.44 2 -- Installing: install/include/argand/sky.h
+3.44 2 -- Installing: install/include/argand/stage_background.h
+3.44 2 -- Installing: install/lib/libargand_simulation.a
+3.44 2 -- Installing: install/include/argand/simulation.h
+3.44 2 -- Installing: install/include/argand/simulation_view.h
+3.44 2 -- Installing: install/include/argand/scene_simulation.h
+3.44 2 -- Installing: install/share/licenses/argand/fdlibm-NOTICE.txt
+3.44 2 -- Installing: install/lib/libargand.a
+3.49 2 -- Up-to-date: install/include
+3.49 2 -- Up-to-date: install/include/argand
+3.49 2 -- Installing: install/include/argand/editor.h
+3.49 2 -- Installing: install/include/argand/blend.h
+3.49 2 -- Installing: install/include/argand/window_transition.h
+3.49 2 -- Installing: install/include/argand/content.h
+3.49 2 -- Installing: install/include/argand/scene_feed.h
+3.49 2 -- Installing: install/include/argand/text_analysis.h
+3.49 2 -- Installing: install/include/argand/cell_layer.h
+3.49 2 -- Installing: install/include/argand/animation.h
+3.49 2 -- Installing: install/include/argand/input.h
+3.49 2 -- Installing: install/include/argand/particle_effect.h
+3.49 2 -- Installing: install/include/argand/controls.h
+3.49 2 -- Installing: install/include/argand/paint_sample.h
+3.49 2 -- Installing: install/include/argand/notification.h
+3.49 2 -- Installing: install/include/argand/plot.h
+3.49 2 -- Installing: install/include/argand/shader.h
+3.49 2 -- Installing: install/include/argand/pattern_material.h
+3.49 2 -- Installing: install/include/argand/mix.h
+3.49 2 -- Installing: install/include/argand/text.h
+3.49 2 -- Installing: install/include/argand/style.h
+3.49 2 -- Installing: install/include/argand/surface.h
+3.49 2 -- Installing: install/include/argand/numeric.h
+3.49 2 -- Installing: install/include/argand/event.h
+3.49 2 -- Installing: install/include/argand/text_layout.h
+3.49 2 -- Installing: install/include/argand/viewport.h
+3.49 2 -- Installing: install/include/argand/stage_look.h
+3.49 2 -- Installing: install/include/argand/panel_mesh.h
+3.49 2 -- Installing: install/include/argand/field.h
+3.49 2 -- Installing: install/include/argand/outline_font.h
+3.49 2 -- Installing: install/include/argand/frame.h
+3.49 2 -- Installing: install/include/argand/paint_view.h
+3.49 2 -- Installing: install/include/argand/cell_fit.h
+3.49 2 -- Installing: install/include/argand/material.h
+3.49 2 -- Installing: install/include/argand/color_reduction.h
+3.49 2 -- Installing: install/include/argand/window.h
+3.49 2 -- Installing: install/include/argand/color.h
+3.49 2 -- Installing: install/include/argand/widgets.h
+3.49 2 -- Installing: install/include/argand/paint_mix.h
+3.49 2 -- Installing: install/include/argand/window_background.h
+3.49 2 -- Installing: install/include/argand/text_transition.h
+3.49 2 -- Installing: install/include/argand/panel_transform.h
+3.49 2 -- Installing: install/include/argand/text_effect.h
+3.49 2 -- Installing: install/include/argand/motion.h
+3.49 2 -- Installing: install/include/argand/page_palette.h
+3.49 2 -- Installing: install/include/argand/deposit.h
+3.49 2 -- Installing: install/include/argand/palette.h
+3.49 2 -- Installing: install/include/argand/layout.h
+3.49 2 -- Installing: install/include/argand/window_chrome.h
+3.49 2 -- Installing: install/include/argand/expression.h
+3.49 2 -- Installing: install/include/argand/widget_look.h
+3.49 2 -- Installing: install/include/argand/cell_art.h
+3.49 2 -- Installing: install/include/argand/json.h
+3.49 2 -- Installing: install/include/argand/skin.h
+3.49 2 -- Installing: install/include/argand/modal.h
+3.49 2 -- Installing: install/include/argand/particle.h
+3.49 2 -- Installing: install/include/argand/twinkle.h
+3.49 2 -- Installing: install/include/argand/present.h
+3.49 2 -- Installing: install/include/argand/color_picker.h
+3.49 2 -- Installing: install/include/argand/schedule.h
+3.49 2 -- Installing: install/include/argand/component.h
+3.49 2 -- Installing: install/include/argand/modal_edit.h
+3.49 2 -- Installing: install/include/argand/text_paint.h
+3.49 2 -- Installing: install/include/argand/abi.h
+3.49 2 -- Installing: install/include/argand/property.h
+3.49 2 -- Installing: install/include/argand/tdf.h
+3.49 2 -- Installing: install/include/argand/color_map.h
+3.49 2 -- Installing: install/include/argand/canvas.h
+3.49 2 -- Installing: install/include/argand/binding.h
+3.49 2 -- Installing: install/include/argand/state.h
+3.49 2 -- Installing: install/include/argand/timeline.h
+3.49 2 -- Installing: install/include/argand/paint.h
+3.49 2 -- Installing: install/include/argand/prompt.h
+3.49 2 -- Installing: install/include/argand/prompt_material.h
+3.49 2 -- Installing: install/include/argand/event_rules.h
+3.49 2 -- Installing: install/include/argand/shade.h
+3.49 2 -- Installing: install/include/argand/base.h
+3.49 2 -- Installing: install/include/argand/scene.h
+3.49 2 -- Installing: install/lib/cmake/Argand/ArgandTargets.cmake
+3.49 2 -- Installing: install/lib/cmake/Argand/ArgandTargets-release.cmake
+3.49 2 -- Installing: install/lib/cmake/Argand/ArgandConfig.cmake
+3.49 2 -- Installing: install/lib/cmake/Argand/ArgandConfigVersion.cmake
+3.49 2 -- Installing: install/share/licenses/argand/LICENSE
+3.49 2 -- Installing: install/share/licenses/argand/NOTICE
+3.49 2 -- Installing: install/share/argand/packs
+3.49 2 -- Installing: install/share/argand/packs/color_picker.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_palettes.json
+3.49 2 -- Installing: install/share/argand/packs/motion.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_tidewatch.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_ramps.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_radio.json
+3.49 2 -- Installing: install/share/argand/packs/interaction.json
+3.49 2 -- Installing: install/share/argand/packs/flights.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_orrery.json
+3.49 2 -- Installing: install/share/argand/packs/windows.json
+3.49 2 -- Installing: install/share/argand/packs/writing.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_logbook.json
+3.49 2 -- Installing: install/share/argand/packs/components.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_signal.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_departures.json
+3.49 2 -- Installing: install/share/argand/packs/sky.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_starwrite.json
+3.49 2 -- Installing: install/share/argand/packs/operations.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_oblique.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_prompts.json
+3.49 2 -- Installing: install/share/argand/packs/exhibit_writing.json
+3.49 2 -- Installing: install/share/argand/palettes
+3.49 2 -- Installing: install/share/argand/palettes/argand.json
+3.49 2 -- Installing: install/share/argand/skills
+3.49 2 -- Installing: install/share/argand/skills/argand-components
+3.49 2 -- Installing: install/share/argand/skills/argand-components/references
+3.49 2 -- Installing: install/share/argand/skills/argand-components/references/finding-and-using.md
+3.49 2 -- Installing: install/share/argand/skills/argand-components/references/giving-it-back.md
+3.49 2 -- Installing: install/share/argand/skills/argand-components/references/ideas.md
+3.49 2 -- Installing: install/share/argand/skills/argand-components/references/packs.md
+3.49 2 -- Installing: install/share/argand/skills/argand-components/references/properties-and-state.md
+3.49 2 -- Installing: install/share/argand/skills/argand-components/references/scene-vocabulary.md
+3.49 2 -- Installing: install/share/argand/skills/argand-components/references/drawing.md
+3.49 2 -- Installing: install/share/argand/skills/argand-components/references/protocol.md
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/pack
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/pack/readouts-placed.check
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/pack/readouts-placed.json
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/pack/readouts.pack.json
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/README.md
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/level
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/level/level.c
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/level/CMakeLists.txt
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/level/level-scene.check
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/level/scene.c
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/level/level.h
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/level/level-scene.json
+3.49 2 -- Installing: install/share/argand/skills/argand-components/examples/level/demo.c
+3.49 2 -- Installing: install/share/argand/skills/argand-components/SKILL.md
+3.49 2 -- Installing: install/share/argand/skills/argand
+3.49 2 -- Installing: install/share/argand/skills/argand/references
+3.49 2 -- Installing: install/share/argand/skills/argand/references/looking.md
+3.49 2 -- Installing: install/share/argand/skills/argand/references/setup.md
+3.49 2 -- Installing: install/share/argand/skills/argand/references/mental-model.md
+3.49 2 -- Installing: install/share/argand/skills/argand/examples
+3.49 2 -- Installing: install/share/argand/skills/argand/examples/quiet.json
+3.49 2 -- Installing: install/share/argand/skills/argand/scripts
+3.49 2 -- Installing: install/share/argand/skills/argand/scripts/look.py
+3.49 2 -- Installing: install/share/argand/skills/argand/SKILL.md
+3.49 2 -- Installing: install/share/argand/skills/install.sh
+3.49 2 -- Installing: install/share/argand/skills/README.md
+3.49 2 -- Installing: install/share/argand/skills/argand-screens
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/references
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/references/ideas.md
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/references/motion.md
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/references/colour.md
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/references/data.md
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/references/interaction.md
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/references/layout.md
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/examples
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/examples/press-a-button.json
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/examples/land-a-card.json
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/examples/area-chart.json
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/examples/links.json
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/examples/README.md
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/examples/table-rows.json
+3.49 2 -- Installing: install/share/argand/skills/argand-screens/SKILL.md
+3.49 2 -- Installing: install/share/argand/skills/argand-contributing
+3.49 2 -- Installing: install/share/argand/skills/argand-contributing/references
+3.49 2 -- Installing: install/share/argand/skills/argand-contributing/references/tests.md
+3.49 2 -- Installing: install/share/argand/skills/argand-contributing/references/pull-request.md
+3.49 2 -- Installing: install/share/argand/skills/argand-contributing/references/checks.md
+3.49 2 -- Installing: install/share/argand/skills/argand-contributing/SKILL.md
+3.49 2 -- Installing: install/share/argand/skills/argand-live-data
+3.49 2 -- Installing: install/share/argand/skills/argand-live-data/references
+3.49 2 -- Installing: install/share/argand/skills/argand-live-data/references/testing.md
+3.49 2 -- Installing: install/share/argand/skills/argand-live-data/references/history-and-replay.md
+3.49 2 -- Installing: install/share/argand/skills/argand-live-data/references/values-and-rules.md
+3.49 2 -- Installing: install/share/argand/skills/argand-live-data/references/feeds.md
+3.49 2 -- Installing: install/share/argand/skills/argand-live-data/examples
+3.49 2 -- Installing: install/share/argand/skills/argand-live-data/examples/README.md
+3.49 2 -- Installing: install/share/argand/skills/argand-live-data/examples/threshold.json
+3.49 2 -- Installing: install/share/argand/skills/argand-live-data/SKILL.md
+3.49 2 -- Installing: install/share/argand/skills/argand-effects
+3.49 2 -- Installing: install/share/argand/skills/argand-effects/references
+3.49 2 -- Installing: install/share/argand/skills/argand-effects/references/ideas.md
+3.49 2 -- Installing: install/share/argand/skills/argand-effects/references/prototype-in-an-app.md
+3.49 2 -- Installing: install/share/argand/skills/argand-effects/references/choosing-and-combining.md
+3.49 2 -- Installing: install/share/argand/skills/argand-effects/references/giving-back.md
+3.49 2 -- Installing: install/share/argand/skills/argand-effects/references/writing-one.md
+3.49 2 -- Installing: install/share/argand/skills/argand-effects/references/families.md
+3.49 2 -- Installing: install/share/argand/skills/argand-effects/references/anatomy.md
+3.49 2 -- Installing: install/share/argand/skills/argand-effects/examples
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/stage-background.json
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/window-background.json
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/colour-reduction.json
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/weather-bound.json
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/README.md
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/widget-looks.json
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/prompt-look.json
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/text-transition.json
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/material-plot.json
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/sky-flight.json
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/examples/window-transition.json
+3.54 2 -- Installing: install/share/argand/skills/argand-effects/SKILL.md
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/references
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/references/bindings.md
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/references/fallbacks.md
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/references/host-contract.md
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/references/terminal.md
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/references/window.md
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/references/headless.md
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/references/web.md
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples/drawing-card.json
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples/screen.json
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples/terminal-host
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples/terminal-host/screen.json
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples/terminal-host/CMakeLists.txt
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples/terminal-host/host.c
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples/README.md
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples/draw-cells
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples/draw-cells/CMakeLists.txt
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/examples/draw-cells/draw_cells.c
+3.54 2 -- Installing: install/share/argand/skills/argand-hosts/SKILL.md
+3.54 2 -- Installing: install/share/licenses/argand/Unicode-License.txt
+3.54 2 <
+3.59 3 >
+3.80 3 -- The C compiler identification is AppleClang 21.0.0.21000503
+3.80 3 -- Detecting C compiler ABI info
+4.00 3 -- Detecting C compiler ABI info - done
+4.00 3 -- Check for working C compiler: /usr/bin/cc - skipped
+4.00 3 -- Detecting C compile features
+4.00 3 -- Detecting C compile features - done
+4.10 3 -- Argand kit window harness (AK_GUI=AUTO): ON
+4.15 3 -- Looking for argand_posix_host_tune
+4.31 3 -- Looking for argand_posix_host_tune - found
+4.56 3 -- Found Python3: /usr/bin/python3.15 (found version "3.15.3") found components: Interpreter
+4.56 3 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+4.77 3 -- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+4.77 3 -- Found Threads: TRUE
+5.79 3 -- Configuring done (2.1s)
+5.89 3 -- Generating done (0.1s)
+5.89 3 -- Build files have been written to: build-apps
+5.89 3 <
+5.94 4 >
+6.04 4 [  1%] Building C object kit/CMakeFiles/argand_kit.dir/ak_color.c.o
+6.04 4 [  2%] Building C object kit/CMakeFiles/argand_kit.dir/ak_sky.c.o
+6.04 4 [  3%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_shell.c.o
+6.04 4 [  4%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_files.c.o
+6.04 4 [  4%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_app.c.o
+6.04 4 [  4%] Building C object kit/CMakeFiles/argand_kit.dir/ak_ink.c.o
+6.09 4 [  5%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_color.c.o
+6.09 4 [  6%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_ink.c.o
+6.09 4 [  7%] Building C object kit/CMakeFiles/argand_kit.dir/ak_shell.c.o
+6.09 4 [  7%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_sky.c.o
+6.20 4 [  8%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_run.c.o
+6.20 4 [  8%] Building C object kit/CMakeFiles/argand_kit.dir/ak_files.c.o
+6.20 4 [  9%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_pace.c.o
+6.25 4 [ 10%] Building C object kit/CMakeFiles/argand_kit.dir/ak_app.c.o
+6.25 4 [ 10%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_glib.c.o
+6.25 4 [ 12%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_gtk.c.o
+6.25 4 [ 12%] Building C object kit/CMakeFiles/argand_kit.dir/ak_pace.c.o
+6.25 4 [ 12%] Building C object kit/CMakeFiles/argand_kit.dir/ak_run.c.o
+6.30 4 [ 13%] Building C object kit/CMakeFiles/argand_kit.dir/ak_glib.c.o
+6.30 4 [ 14%] Building C object kit/CMakeFiles/argand_kit.dir/ak_gtk.c.o
+6.71 4 [ 15%] Linking C static library libargand_kit_test.a
+6.76 4 [ 15%] Linking C static library libargand_kit.a
+6.81 4 [ 15%] Built target argand_kit_test
+6.86 4 [ 16%] Building C object CMakeFiles/ak_serve_test.dir/kit/test/serve_app.c.o
+6.86 4 [ 16%] Built target argand_kit
+6.91 4 [ 17%] Linking C executable ak_serve_test
+6.91 4 [ 17%] Building C object CMakeFiles/ak_colors_test.dir/kit/test/colors.c.o
+6.91 4 [ 18%] Building C object CMakeFiles/ak_flatten_test.dir/kit/test/flatten_app.c.o
+6.91 4 [ 19%] Building C object gallery/CMakeFiles/argand_exhibits.dir/looks.c.o
+6.91 4 [ 20%] Building C object CMakeFiles/ak_pace_test.dir/kit/test/pace.c.o
+6.91 4 [ 21%] Building C object gallery/CMakeFiles/argand_exhibits.dir/exhibit.c.o
+6.91 4 [ 22%] Building C object CMakeFiles/ak_files_test.dir/kit/test/files.c.o
+6.91 4 [ 22%] Building C object CMakeFiles/ak-probe.dir/kit/test/ak_probe.c.o
+6.97 4 [ 22%] Building C object CMakeFiles/ak_whole_test.dir/kit/test/whole_app.c.o
+6.97 4 [ 22%] Building C object CMakeFiles/ak_kept_test.dir/kit/test/kept.c.o
+7.02 4 [ 23%] Linking C executable ak_flatten_test
+7.07 4 [ 24%] Linking C executable ak_whole_test
+7.07 4 [ 24%] Linking C executable ak_files_test
+7.07 4 [ 24%] Built target ak_serve_test
+7.07 4 [ 25%] Linking C executable ak_kept_test
+7.07 4 [ 26%] Linking C executable ak_colors_test
+7.07 4 [ 26%] Building C object gallery/CMakeFiles/argand_exhibits.dir/look_sheet.c.o
+7.12 4 [ 26%] Linking C executable ak_pace_test
+7.17 4 [ 27%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_signal.c.o
+7.22 4 [ 27%] Built target ak_colors_test
+7.22 4 [ 27%] Built target ak_kept_test
+7.22 4 [ 27%] Built target ak_whole_test
+7.22 4 [ 27%] Built target ak_files_test
+7.22 4 [ 27%] Built target ak_flatten_test
+7.22 4 [ 28%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/signal/feed.c.o
+7.22 4 [ 28%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_signal_c.c.o
+7.22 4 [ 29%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_signal_rs.c.o
+7.22 4 [ 30%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_signal_go.c.o
+7.22 4 [ 30%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_signal_py.c.o
+7.22 4 [ 31%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_signal_ts.c.o
+7.22 4 [ 32%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_orrery.c.o
+7.22 4 [ 33%] Linking C executable ak-probe
+7.27 4 [ 33%] Built target ak_pace_test
+7.27 4 [ 33%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/orrery/feed.c.o
+7.27 4 [ 34%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_orrery_c.c.o
+7.32 4 [ 35%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_departures.c.o
+7.32 4 [ 35%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/departures/feed.c.o
+7.32 4 [ 36%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_starwrite.c.o
+7.32 4 [ 37%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_departures_c.c.o
+7.32 4 [ 37%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/starwrite/feed.c.o
+7.32 4 [ 38%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_starwrite_c.c.o
+7.38 4 [ 38%] Built target ak-probe
+7.38 4 [ 39%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_prompts.c.o
+7.43 4 [ 39%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/prompts/feed.c.o
+7.43 4 [ 40%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_prompts_c.c.o
+7.43 4 [ 40%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/oblique/feed.c.o
+7.43 4 [ 41%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_oblique.c.o
+7.43 4 [ 42%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_oblique_c.c.o
+7.48 4 [ 43%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_palettes.c.o
+7.48 4 [ 43%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/palettes/feed.c.o
+7.48 4 [ 44%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_palettes_c.c.o
+7.53 4 [ 45%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_ramps.c.o
+7.53 4 [ 45%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/ramps/feed.c.o
+7.53 4 [ 46%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_ramps_c.c.o
+7.53 4 [ 47%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_radio.c.o
+7.58 4 [ 47%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/radio/feed.c.o
+7.58 4 [ 48%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_radio_c.c.o
+7.58 4 [ 49%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_writing.c.o
+7.58 4 [ 50%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_writing_c.c.o
+7.58 4 [ 50%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/writing/feed.c.o
+7.63 4 [ 51%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_tidewatch.c.o
+7.63 4 [ 51%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/tidewatch/feed.c.o
+7.63 4 [ 52%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_tidewatch_c.c.o
+7.69 4 [ 53%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_logbook.c.o
+7.69 4 [ 54%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/logbook/sources.c.o
+7.69 4 [ 54%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/logbook/feed.c.o
+7.74 4 [ 55%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_logbook_c.c.o
+7.74 4 [ 55%] Building C object gallery/CMakeFiles/argand_exhibits.dir/exhibit_list.c.o
+8.15 4 [ 56%] Linking C static library libargand_exhibits.a
+8.20 4 [ 56%] Built target argand_exhibits
+8.25 4 [ 57%] Building C object studio/CMakeFiles/argand-studio.dir/stage.c.o
+8.25 4 [ 57%] Building C object front/CMakeFiles/argand-front.dir/wall.c.o
+8.25 4 [ 57%] Building C object gallery/CMakeFiles/argand-play.dir/__/players/c/main.c.o
+8.25 4 [ 57%] Building C object gallery/CMakeFiles/argand-gallery.dir/hall.c.o
+8.25 4 [ 58%] Building C object studio/CMakeFiles/argand-studio.dir/main.c.o
+8.25 4 [ 60%] Building C object gallery/CMakeFiles/argand-gallery.dir/main.c.o
+8.25 4 [ 60%] Building C object front/CMakeFiles/argand-front.dir/main.c.o
+8.25 4 [ 61%] Building C object gallery/CMakeFiles/argand-gallery.dir/side.c.o
+8.25 4 [ 61%] Building C object studio/CMakeFiles/argand-studio.dir/studio.c.o
+8.25 4 [ 62%] Building C object studio/CMakeFiles/argand-studio.dir/form.c.o
+8.35 4 [ 62%] Building C object studio/CMakeFiles/argand-studio.dir/layers.c.o
+8.41 4 [ 63%] Building C object studio/CMakeFiles/argand-studio.dir/pieces.c.o
+8.46 4 [ 64%] Linking C executable argand-play
+8.46 4 [ 65%] Building C object studio/CMakeFiles/argand-studio.dir/library.c.o
+8.46 4 [ 66%] Linking C executable argand-gallery
+8.51 4 [ 66%] Building C object studio/CMakeFiles/argand-studio.dir/timeline.c.o
+8.51 4 [ 67%] Linking C executable argand-front
+8.67 4 [ 67%] Built target argand-play
+8.67 4 [ 68%] Building C object studio/CMakeFiles/argand-studio.dir/codegen.c.o
+8.72 4 [ 69%] Building C object studio/CMakeFiles/argand-studio.dir/project.c.o
+8.72 4 [ 69%] Built target argand-gallery
+8.72 4 [ 69%] Building C object studio/CMakeFiles/argand-studio.dir/vocab.c.o
+8.72 4 [ 69%] Built target argand-front
+8.77 4 [ 70%] Building C object studio/CMakeFiles/argand-studio.dir/sj.c.o
+8.77 4 [ 71%] Building C object studio/CMakeFiles/argand-studio.dir/resources.c.o
+8.77 4 [ 71%] Building C object studio/CMakeFiles/argand-studio.dir/colors.c.o
+8.93 4 [ 72%] Building C object studio/CMakeFiles/argand-studio.dir/relations.c.o
+8.98 4 [ 73%] Building C object studio/CMakeFiles/argand-studio.dir/packs.c.o
+9.03 4 [ 74%] Building C object studio/CMakeFiles/argand-studio.dir/examples.c.o
+9.03 4 [ 74%] Building C object studio/CMakeFiles/argand-studio.dir/board.c.o
+9.09 4 [ 75%] Building C object studio/CMakeFiles/argand-studio.dir/fonts.c.o
+9.09 4 [ 75%] Building C object studio/CMakeFiles/argand-studio.dir/import.c.o
+9.09 4 [ 76%] Building C object studio/CMakeFiles/argand-studio.dir/save.c.o
+9.14 4 [ 77%] Building C object studio/CMakeFiles/argand-studio.dir/escape.c.o
+9.14 4 [ 77%] Building C object studio/CMakeFiles/argand-studio.dir/slider.c.o
+9.24 4 [ 78%] Building C object studio/CMakeFiles/argand-studio.dir/typing.c.o
+9.24 4 [ 79%] Building C object studio/CMakeFiles/argand-studio.dir/words.c.o
+9.24 4 [ 79%] Building C object studio/CMakeFiles/argand-studio.dir/grids.c.o
+9.24 4 [ 80%] Building C object studio/CMakeFiles/argand-studio.dir/colorpicker.c.o
+9.29 4 [ 81%] Building C object studio/CMakeFiles/argand-studio.dir/submission.c.o
+9.29 4 [ 81%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_argand_app_h.c.o
+9.29 4 [ 82%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_argand_app_rs.c.o
+9.35 4 [ 83%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_argand_app_go.c.o
+9.40 4 [ 83%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_argand_app_py.c.o
+9.40 4 [ 84%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_argand_app_ts.c.o
+9.40 4 [ 84%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_tdfiglet_fonts.c.o
+9.40 4 [ 85%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_starters_json.c.o
+9.45 4 [ 86%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_samples_json.c.o
+9.45 4 [ 87%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_operations.c.o
+9.45 4 [ 87%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_writing.c.o
+9.45 4 [ 88%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_sky.c.o
+9.45 4 [ 89%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_windows.c.o
+9.50 4 [ 89%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_motion.c.o
+9.50 4 [ 90%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_interaction.c.o
+9.50 4 [ 91%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_color_picker.c.o
+9.50 4 [ 91%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_flights.c.o
+9.55 4 [ 92%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_departures.c.o
+9.55 4 [ 93%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_logbook.c.o
+9.55 4 [ 93%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_oblique.c.o
+9.55 4 [ 94%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_orrery.c.o
+9.55 4 [ 94%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_prompts.c.o
+9.55 4 [ 95%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_palettes.c.o
+9.60 4 [ 96%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_radio.c.o
+9.60 4 [ 96%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_ramps.c.o
+9.60 4 [ 97%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_signal.c.o
+9.65 4 [ 98%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_tidewatch.c.o
+9.65 4 [ 98%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_starwrite.c.o
+9.65 4 [ 99%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_writing.c.o
+9.65 4 [100%] Building C object studio/CMakeFiles/argand-studio.dir/embed/packs_list.c.o
+9.70 4 [100%] Linking C executable argand-studio
+9.76 4 ld: warning: ignoring duplicate libraries: '../kit/libargand_kit.a'
+9.81 4 [100%] Built target argand-studio
+9.86 4 <

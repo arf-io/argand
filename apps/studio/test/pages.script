@@ -1,0 +1,22 @@
+# size 200x60
+# args pages.argand.json
+# Three pages and a button for each, used in the Studio (Tab): a button shows
+# its page and hides the other two, of which one is hidden already.
+wait 300
+key tab
+wait 300
+dump pages-0.cells
+click-on @from=60 Two
+wait 300
+dump pages-1.cells
+click-on @from=60 Three
+wait 300
+dump pages-2.cells
+click-on @from=60 One
+wait 300
+click-on @from=60 mark one
+wait 300
+dump pages-3.cells
+click-on @from=60 One
+wait 300
+dump pages-4.cells
