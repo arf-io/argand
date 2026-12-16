@@ -1,0 +1,18 @@
+{"size": [80, 24], "steps": [
+ {"op": "material", "id": "tide", "stock": "pattern-wave", "repaintUs": 50000,
+  "stockOptions": {"palette": ["#3a7d9c", "#59b8b0", "#8fd6c2", "#59b8b0"], "base": "#061118",
+                   "periodMs": 6000, "wrap": "mirror", "smooth": true}},
+ {"op": "panel", "id": "screen", "fill": "#061118"},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column",
+  "padding": {"left": 4, "top": 1, "right": 4, "bottom": 1}, "gap": 1,
+  "items": [{"growColumns": true, "rows": {"min": 1, "max": 1, "bounded": true}},
+            {"growColumns": true, "growRows": true}]},
+ {"op": "label", "id": "head", "parent": "page", "text": "REQUESTS A MINUTE", "foreground": "#7c8f99"},
+ {"op": "plot", "id": "load", "parent": "page", "kind": "bars", "sampling": "braille",
+  "foreground": "#59b8b0", "material": "tide",
+  "domain": {"x": {"min": 0, "max": 1}, "y": {"min": 0, "max": 1}},
+  "sampleCenters": true, "barFill": 1, "barGap": 2, "barSnap": true,
+  "data": [{"x": 0, "y": 0.42}, {"x": 0.125, "y": 0.55}, {"x": 0.25, "y": 0.61},
+           {"x": 0.375, "y": 0.48}, {"x": 0.5, "y": 0.72}, {"x": 0.625, "y": 0.9},
+           {"x": 0.75, "y": 0.66}, {"x": 0.875, "y": 0.58}, {"x": 1, "y": 0.7}]}
+]}

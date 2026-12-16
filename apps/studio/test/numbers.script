@@ -1,0 +1,143 @@
+# size 120x70
+# Every number on the desk has a track. On a progress bar's width, 41 cells of
+# track over 1 to 96: a press on cell 10, a drag on to cell 30, undone and
+# redone in one step each, then the arrows (one, ten with Shift, one with Alt
+# because a width is whole), then a typed width. Then a number of every other
+# kind is slid: y typed with a sign, the screen's columns, a wave's phase, a
+# donut's hole, the numbers of a list, a colour's chroma and alpha, and the
+# count of live data. A colour's lightness is typed from its point.
+wait 300
+key /
+text Progress
+key enter
+wait 400
+size 80 24
+wait 200
+dump numbers-80x24.cells
+size 200 56
+wait 200
+dump numbers-200x56.cells
+size 120 36
+wait 200
+dump numbers-120x36.cells
+size 120 70
+wait 200
+click-on @to=12 @dx=10 @dy=1 width
+wait 200
+dump numbers-pressed.cells
+drag-on @to=12 @dx=10 @dy=1 @by=20,0 width
+wait 200
+dump numbers-dragged.cells
+key z ctrl
+wait 200
+dump numbers-undone.cells
+key y ctrl
+wait 200
+dump numbers-redone.cells
+key right
+key right shift
+key left alt
+wait 200
+dump numbers-stepped.cells
+text 40
+key enter
+wait 200
+dump numbers-typed.cells
+key up
+text +3
+key enter
+wait 200
+# A keyed number dragged while the timeline plays: the playhead stops, and the
+# drag sets one key there, not one for every place it passes.
+click-on @to=12 height
+key k
+wait 200
+key space
+wait 500
+drag-on @to=12 @dx=10 @dy=1 @by=10,0 height
+wait 200
+dump numbers-keyed.cells
+click-on @to=12 value
+key w
+wait 300
+drag-on @to=16 @dy=1 @by=19,0 phase
+wait 200
+click-on @to=16 period
+wait 500
+key enter
+text 2500 ms
+key enter
+wait 200
+dump numbers-seconds.cells
+key enter
+text 4
+key enter
+key right
+wait 200
+dump numbers-wave.cells
+key /
+text Donut
+key enter
+wait 400
+drag-on @to=16 @dy=1 @by=20,0 hole ratio
+wait 200
+key o
+wait 300
+key tab
+wait 300
+dump numbers-sheet.cells
+click-on center
+wait 200
+key +
+wait 300
+key down
+key right shift
+key right shift
+wait 200
+dump numbers-list.cells
+key escape
+wait 300
+key /
+text Label
+key enter
+wait 400
+click-on @to=14 foreground
+wait 200
+text #oklch 0.7 0.1 250
+key enter
+wait 300
+dump numbers-color.cells
+drag-on @to=16 @dy=1 @by=19,0 chroma
+wait 200
+key up
+text .6
+key enter
+wait 200
+click-on @to=16 @dx=19 @dy=1 alpha
+wait 200
+click-on @to=14 foreground
+wait 200
+click-on @to=12 feeds
+key +
+wait 300
+key down
+key enter
+wait 300
+dump numbers-feed.cells
+wheel 20 50 12
+wait 200
+drag-on @to=16 @dy=1 @by=44,0 count
+wait 200
+key escape
+key escape
+click-on DETAILS
+wait 300
+drag-on @to=12 @dx=20 @dy=1 @by=10,0 columns
+wait 200
+dump numbers-screen.cells
+key s ctrl
+wait 300
+key enter
+wait 400
+key escape
+wait 200

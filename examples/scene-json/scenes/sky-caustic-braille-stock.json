@@ -1,0 +1,40 @@
+{
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1000000,
+ "steps": [
+  {
+   "op": "backdrop",
+   "id": "sky",
+   "layers": [
+    {
+     "kind": "field",
+     "field": {
+      "sky": "caustic",
+      "skyOptions": {
+       "sampling": "braille"
+      }
+     }
+    }
+   ],
+   "view": {
+    "background": "#111018",
+    "camera": {
+     "pose": {
+      "position": [
+       0,
+       10,
+       48
+      ],
+      "pitch": -8
+     }
+    },
+    "fovDegrees": 65,
+    "nearDepth": 0.15,
+    "farDepth": 500
+   }
+  }
+ ]
+}

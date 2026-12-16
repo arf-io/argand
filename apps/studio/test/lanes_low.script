@@ -1,0 +1,14 @@
+# size 80x24
+# args lanes.argand.json
+# In the lowest window the timeline shows four rows of what moves, says how
+# many there are, and a click on that count, or the wheel, shows the rest.
+wait 500
+key n
+wait 300
+dump lanes-top.cells
+click-on 1-4 of 6
+wait 300
+dump lanes-rest.cells
+wheel 40 20 -9
+wait 300
+dump lanes-back.cells

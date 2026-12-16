@@ -1,0 +1,68 @@
+{
+ "size": [
+  96,
+  40
+ ],
+ "timeUs": 1600000,
+ "steps": [
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#111018"
+  },
+  {
+   "op": "box",
+   "id": "layers",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 96,
+     "max": 96,
+     "bounded": true
+    },
+    "rows": {
+     "min": 40,
+     "max": 40,
+     "bounded": true
+    }
+   },
+   "parent": "screen"
+  },
+  {
+   "op": "box",
+   "id": "look-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 96,
+     "max": 96,
+     "bounded": true
+    },
+    "rows": {
+     "min": 40,
+     "max": 40,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "prompt",
+   "id": "prompt",
+   "parent": "look-slot",
+   "look": "braille-field"
+  }
+ ]
+}

@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Argand</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+body { display: flex; align-items: center; justify-content: center; }
+canvas { display: block; image-rendering: pixelated; touch-action: none; }
+textarea { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; resize: none; }
+p { position: fixed; right: 8px; top: 8px; margin: 0; padding: 4px 10px; border-radius: 4px; font: 13px ui-monospace, Menlo, monospace;
+    background: rgba(20, 20, 24, 0.85); color: #ddd; max-width: 60ch; }
+p[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas aria-hidden="true"></canvas>
+<textarea aria-label="Keyboard and text input" autocomplete="off" autocapitalize="off" spellcheck="false" rows="1"></textarea>
+<p role="status" aria-live="polite">Connecting</p>
+<script>
+'use strict';
+(() => {
+/*@geometry@*/
+/*@glyphs@*/
+/*@canvas@*/
+// The browser side of Argand's web host. The page holds no secret of its
+// own: the address the application printed carries a single-use secret in
+// its fragment, which this page moves to sessionStorage and removes from
+// the address before connecting. Admission gives this tab its own session
+// (an S message): a token for reconnecting, which admits one connection at
+// a time, and a verifier the page checks on every later admission before
+// it sends any input.
+const PROTOCOL = 1, PASTE_LIMIT = 256 * 1024, MESSAGE_LIMIT = 1024 * 1024 - 64;
+const KEY = {ESCAPE: 0x110000, ENTER: 0x110001, TAB: 0x110002, BACKSPACE: 0x110003, INSERT: 0x110004, DELETE: 0x110005,
+             HOME: 0x110006, END: 0x110007, PAGE_UP: 0x110008, PAGE_DOWN: 0x110009, UP: 0x11000a, DOWN: 0x11000b,
+             LEFT: 0x11000c, RIGHT: 0x11000d, F1: 0x11000e};
+const NAMED = {Escape: KEY.ESCAPE, Enter: KEY.ENTER, Tab: KEY.TAB, Backspace: KEY.BACKSPACE, Insert: KEY.INSERT,
+               Delete: KEY.DELETE, Home: KEY.HOME, End: KEY.END, PageUp: KEY.PAGE_UP, PageDown: KEY.PAGE_DOWN,
+               ArrowUp: KEY.UP, ArrowDown: KEY.DOWN, ArrowLeft: KEY.LEFT, ArrowRight: KEY.RIGHT};
+for (let i = 1; i <= 12; i++) NAMED[`F${i}`] = KEY.F1 + i - 1;
+const BUTTONS = [1, 2, 4];
+const URL_KEY = 'argand.web.address', SESSION_KEY = 'argand.web.session';
+
+const canvas = document.querySelector('canvas'), input = document.querySelector('textarea');
+const chip = document.querySelector('p'), body = document.body;
+const cells = new CellCanvas(canvas, {cellWidth: 8});
+const decoder = new TextDecoder('utf-8'), encoder = new TextEncoder();
+const hexOf = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+const store = {
+    get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* storage off: this tab cannot reload */ } },
+    drop(k) { try { sessionStorage.removeItem(k); } catch { /* nothing kept */ } },
+};
+
+const stats = location.search === '?stats=1';
+// A new address is kept beside this tab's session, never in place of it:
+// the application may still honour the session, and the address may be
+// spent or made up.
+function takeAddress(hash) {
+    const fragment = /^#t=([0-9a-f]{32})$/.exec(hash);
+    if (!fragment) return false;
+    store.set(URL_KEY, fragment[1]);
+    return true;
+}
+takeAddress(location.hash);
+history.replaceState(null, '', '/');
+
+let ws = null, verified = false, sawSession = false, stopped = false, viewOnly = false, lead = false, attempts = 0;
+let gotHello = false, noHello = 0, retry = 0, viaAddress = false, openAccess = false;
+// Automatic retries present the session; they stop RETRY_LIMIT ms after the
+// first failure (a dropped tunnel's port could be taken by someone else).
+// A key, a click, the browser coming online or the tab showing retries again.
+const RETRY_LIMIT = 120000;
+let failingSince = 0;
+let columns = 0, rows = 0, grid = null, clusters = new Map(), wide = false, scheduled = false, matte = 0;
+let violations = 0, frames = 0, bytes = 0, draws = 0, drawMs = 0, lastCell = '';
+
+function status(text, keep = false) {
+    chip.textContent = text;
+    chip.hidden = !keep && text === '';
+    body.dataset.state = text || 'live';
+}
+document.addEventListener('securitypolicyviolation', () => {
+    violations++;
+    body.dataset.violations = String(violations);
+    status(`Blocked by the page policy (${violations})`, true);
+});
+body.dataset.violations = '0';
+
+function stop(text) {
+    stopped = true;
+    status(text, true);
+    if (ws) ws.close();
+}
+
+function session() {
+    try { return JSON.parse(store.get(SESSION_KEY) || 'null'); } catch { return null; }
+}
+
+// A stored address first (it is the newest thing the user gave this tab),
+// then the session. The session is never thrown away: only the
+// application can tell whether it still honours it.
+function connect() {
+    if (stopped || ws) return;     // one connection at a time, however connect is reached
+    clearTimeout(retry);
+    const known = session(), address = store.get(URL_KEY);
+    viaAddress = !!address;
+    const query = address ? `?t=${address}` : known ? `?s=${known.client}` : '';
+    status(attempts ? 'Reconnecting' : 'Connecting', true);
+    verified = sawSession = gotHello = false;
+    const socket = new WebSocket(`ws://${location.host}/ws${query}`);
+    ws = socket;
+    socket.binaryType = 'arraybuffer';
+    socket.onmessage = e => { if (e.data instanceof ArrayBuffer) receive(new Uint8Array(e.data)); };
+    socket.onclose = e => {
+        if (ws === socket) ws = null;
+        verified = false;
+        if (stopped) return;
+        if (e.code === 1001) { stop('The application has closed'); return; }
+        if (!gotHello) {
+            noHello++;
+            if (!failingSince) failingSince = performance.now();
+        }
+        if (noHello >= 3 && viaAddress) {
+            // Three tries with this address and no hello: spent, made up or
+            // from an application that has gone. Drop it; keep the session.
+            // With a session to fall back on, drop the address. Without one, keep it:
+            // it may be unspent and the way to the application down.
+            if (session()) { store.drop(URL_KEY); noHello = attempts = 0; }
+        } else if (!known && !address && !openAccess && attempts >= 2) {
+            stop('Open the address the application printed');
+            return;
+        }
+        const unreachable = noHello >= 3;
+        const delay = Math.min(8000, 500 * 2 ** Math.min(attempts, 4));
+        attempts++;
+        status(!unreachable ? 'Disconnected; reconnecting'
+               : store.get(URL_KEY) ? 'This address did not work: it was used, it expired, or the application cannot be reached. Press a key to retry'
+               : 'Cannot reach the application; press a key to retry', true);
+        if (failingSince && performance.now() - failingSince >= RETRY_LIMIT) return;   // until the user acts
+        retry = setTimeout(connect, delay);
+    };
+}
+
+// Retry at once when the user acts or the browser says the way back may be open.
+function retryNow() {
+    if (stopped || ws) return;
+    attempts = 0;
+    failingSince = 0;
+    connect();
+}
+addEventListener('keydown', retryNow, true);
+addEventListener('pointerdown', retryNow, true);
+addEventListener('online', retryNow);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) retryNow(); });
+
+// A new address typed or pasted into this tab changes only the fragment,
+// so the page is not loaded again: start over with it here.
+addEventListener('hashchange', () => {
+    if (!takeAddress(location.hash)) return;
+    history.replaceState(null, '', '/');
+    clearTimeout(retry);
+    const old = ws;
+    ws = null;
+    if (old) { old.onclose = null; old.close(); }
+    stopped = verified = false;
+    attempts = noHello = failingSince = 0;
+    connect();
+});
+
+const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+function receive(b) {
+    bytes += b.length;
+    if (b[0] === 0x53) admitted(b);
+    else if (b[0] === 0x48) hello(b);
+    else if (b[0] === 0x46 && verified) frame(b);
+}
+
+// This connection's session: 'S', version, token (16 bytes), verifier (16 bytes).
+function admitted(b) {
+    if (b[1] !== PROTOCOL || b.length < 34) { stop(`This page speaks protocol ${PROTOCOL}; the application speaks ${b[1]}`); return; }
+    const client = hexOf(b.subarray(2, 18)), verifier = hexOf(b.subarray(18, 34)), known = session();
+    // Through a session, the application must prove it is the one that gave it.
+    // Through an address, it may be a new run of the application: its session replaces the old.
+    if (!viaAddress && known && known.verifier !== verifier) { stop('A different application answered at this address'); return; }
+    store.set(SESSION_KEY, JSON.stringify({client, verifier}));
+    store.drop(URL_KEY);
+    sawSession = true;
+}
+
+function hello(b) {
+    if (b[1] !== PROTOCOL) { stop(`This page speaks protocol ${PROTOCOL}; the application speaks ${b[1]}`); return; }
+    const c = u16(b, 2), r = u16(b, 4), flags = b[9], o = 10;
+    // A tab with a session sends nothing until the application has proved it knows the verifier.
+    if (session() && !sawSession) { stop('A different application answered at this address'); return; }
+    if (!sawSession) openAccess = true;     // no session was given: an application with open access
+    const titleLength = u16(b, o);
+    document.title = decoder.decode(b.subarray(o + 2, o + 2 + titleLength)) || 'Argand';
+    matte = b[6] << 16 | b[7] << 8 | b[8];
+    document.documentElement.style.background = body.style.background = `#${matte.toString(16).padStart(6, '0')}`;
+    viewOnly = !!(flags & 2);
+    lead = !!(flags & 1);
+    columns = c; rows = r;
+    grid = new Uint32Array(c * r * 4);
+    for (let i = 0; i < c * r; i++) { grid[i * 4] = 32; grid[i * 4 + 2] = matte; grid[i * 4 + 3] = 1 << 8; }
+    clusters = new Map();
+    cells.previous = null;
+    verified = gotHello = true;
+    noHello = failingSince = 0;
+    attempts = 0;
+    status(viewOnly ? 'View only' : '');
+    layout();
+    if (lead) sendViewport();
+}
+
+function frame(b) {
+    frames++;
+    let o = 8;
+    const runs = u16(b, 6);
+    for (let run = 0; run < runs; run++) {
+        let x = u16(b, o);
+        const y = u16(b, o + 2), count = u16(b, o + 4);
+        o += 6;
+        for (let k = 0; k < count && x < columns && y < rows; k++) {
+            const length = b[o++];
+            const text = length ? decoder.decode(b.subarray(o, o + length)) : '';
+            o += length;
+            const span = b[o++] || 1;
+            const fg = b[o] << 16 | b[o + 1] << 8 | b[o + 2], bg = b[o + 3] << 16 | b[o + 4] << 8 | b[o + 5];
+            o += 6;
+            const i = y * columns + x, cp = text ? text.codePointAt(0) : 32;
+            const several = text.length > (cp > 0xffff ? 2 : 1);
+            grid[i * 4] = cp; grid[i * 4 + 1] = fg; grid[i * 4 + 2] = bg;
+            grid[i * 4 + 3] = (text ? 1 : 0) | (several ? 4 : 0) | (span << 8);
+            if (several) clusters.set(i, text); else clusters.delete(i);
+            if (span === 2 && x + 1 < columns) {
+                const j = i + 1;
+                grid[j * 4] = 32; grid[j * 4 + 1] = fg; grid[j * 4 + 2] = bg; grid[j * 4 + 3] = 2 | (1 << 8);
+                clusters.delete(j);
+                wide = true;
+            }
+            x += span;
+        }
+    }
+    schedule();
+}
+
+function schedule() {
+    if (scheduled || document.hidden) return;
+    scheduled = true;
+    requestAnimationFrame(draw);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { cells.previous = null; schedule(); } });
+
+function draw() {
+    scheduled = false;
+    if (!grid) return;
+    const start = performance.now();
+    // CellCanvas keeps the array it drew, so each draw gets a new one. Its
+    // changed-cell path clips a cell to one column, so a frame that touched
+    // a wide glyph is drawn whole.
+    if (wide) cells.previous = null;
+    wide = false;
+    cells.draw({columns, rows, cells: grid.slice(), clusters: new Map(clusters)});
+    drawMs += performance.now() - start;
+    draws++;
+    if (!body.dataset.ready) body.dataset.ready = '1';
+}
+
+function layout() {
+    if (!columns || !rows) return;
+    const dpr = window.devicePixelRatio || 1;
+    let width = Math.min(innerWidth / columns, innerHeight / (2 * rows));
+    width = Math.max(1 / dpr, Math.floor(width * dpr) / dpr);
+    cells.setCellWidth(width);
+    schedule();
+}
+
+function sendViewport() {
+    send({type: 'resize', columns: Math.max(1, Math.floor(innerWidth / 8)), rows: Math.max(1, Math.floor(innerHeight / 16))});
+}
+
+let resizeTimer = 0;
+addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { layout(); if (lead) sendViewport(); }, 100);
+});
+
+function send(message) {
+    if (!ws || ws.readyState !== 1 || !verified) return false;
+    if (viewOnly && message.type !== 'resize') return false;
+    ws.send(JSON.stringify(message));
+    return true;
+}
+
+const modifiers = e => (e.shiftKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.ctrlKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+
+input.addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229 || e.metaKey) return;
+    const named = NAMED[e.key];
+    const state = e.repeat ? 1 : 0;
+    if (named !== undefined) {
+        e.preventDefault();
+        send({type: 'key', key: named, mods: modifiers(e), state});
+        return;
+    }
+    const scalars = [...e.key];
+    if (scalars.length !== 1) return;
+    if (e.ctrlKey && !e.altKey && 'vcx'.includes(e.key.toLowerCase())) return;
+    e.preventDefault();
+    send({type: 'key', key: scalars[0].codePointAt(0), mods: modifiers(e), state});
+});
+let composing = false;
+input.addEventListener('compositionstart', () => { composing = true; });
+input.addEventListener('compositionend', e => {
+    composing = false;
+    if (e.data) send({type: 'text', text: e.data.toWellFormed()});
+    input.value = '';
+});
+input.addEventListener('input', e => {
+    if (composing || e.isComposing) return;
+    const text = input.value;
+    input.value = '';
+    if (text && e.inputType !== 'insertFromPaste') send({type: 'text', text: text.toWellFormed()});
+});
+
+// Cut text to at most limit bytes of UTF-8, at a code point boundary.
+function cut(text, limit) {
+    let used = 0, end = 0;
+    for (const scalar of text) {
+        const size = encoder.encode(scalar).length;
+        if (used + size > limit) break;
+        used += size;
+        end += scalar.length;
+    }
+    return text.slice(0, end);
+}
+input.addEventListener('paste', e => {
+    e.preventDefault();
+    const whole = (e.clipboardData?.getData('text/plain') ?? '').toWellFormed();
+    if (!whole) return;
+    let text = cut(whole, PASTE_LIMIT);
+    while (text && encoder.encode(JSON.stringify({type: 'paste', text})).length > MESSAGE_LIMIT)
+        text = cut(text, Math.floor(encoder.encode(text).length * 0.9));
+    if (send({type: 'paste', text}) && text.length < whole.length)
+        status(`Paste cut to ${Math.round(encoder.encode(text).length / 1024)} KiB`, true);
+});
+
+let captured = null;
+const at = e => cells.cellAt(e.clientX, e.clientY);
+canvas.addEventListener('pointerdown', e => {
+    input.focus({preventScroll: true});
+    e.preventDefault();
+    captured = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    const p = at(e);
+    send({type: 'down', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e)});
+});
+canvas.addEventListener('pointermove', e => {
+    if (!document.hasFocus()) return;
+    const p = at(e);
+    if (!p.inside && captured !== e.pointerId) return;
+    const key = `${p.x},${p.y}`;
+    if (key === lastCell) return;
+    lastCell = key;
+    send({type: 'move', x: p.x, y: p.y, mods: modifiers(e)});
+});
+canvas.addEventListener('pointerup', e => {
+    if (captured !== e.pointerId) return;
+    captured = null;
+    const p = at(e);
+    send({type: 'up', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e)});
+});
+// A pointer the browser takes away is cancelled on the host as a blur is.
+const lost = e => { if (captured === e.pointerId) { captured = null; send({type: 'focus', gained: false}); } };
+canvas.addEventListener('pointercancel', lost);
+canvas.addEventListener('lostpointercapture', lost);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+const wheel = {x: 0, y: 0};
+canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const lines = e.deltaMode === 1 ? 1 : e.deltaMode === 2 ? 20 : 1 / 40;
+    wheel.x += e.deltaX * lines; wheel.y += e.deltaY * lines;
+    const dx = Math.max(-1024, Math.min(1024, Math.trunc(wheel.x))), dy = Math.max(-1024, Math.min(1024, Math.trunc(wheel.y)));
+    if (!dx && !dy) return;
+    wheel.x -= dx; wheel.y -= dy;
+    const p = at(e);
+    send({type: 'wheel', x: p.x, y: p.y, dx, dy, mods: modifiers(e)});
+}, {passive: false});
+addEventListener('blur', () => send({type: 'focus', gained: false}));
+addEventListener('focus', () => send({type: 'focus', gained: true}));
+addEventListener('pointerdown', () => input.focus({preventScroll: true}));
+
+if (stats) setInterval(() => {
+    console.log(`ntstats ${JSON.stringify({frames, bytes, draws, drawMs: draws ? +(drawMs / draws).toFixed(2) : 0})}`);
+    frames = bytes = draws = drawMs = 0;
+}, 2000);
+
+input.focus({preventScroll: true});
+connect();
+})();
+</script>
+</body>
+</html>

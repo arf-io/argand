@@ -1,0 +1,24 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  100,
+  40
+ ],
+ "timeUs": 2600000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 100,
+   "height": 40
+  },
+  {
+   "op": "field",
+   "effect": "surface-field/interference-tide",
+   "x": 50,
+   "y": 20,
+   "optics": "source",
+   "paint": "source"
+  }
+ ]
+}

@@ -1,0 +1,3340 @@
+[
+ {
+  "schema": "argand.project.v2",
+  "name": "Operations",
+  "viewport": {
+   "columns": 100,
+   "rows": 30
+  },
+  "background": "#061118",
+  "timeUs": 0,
+  "seed": 2030,
+  "story": 1,
+  "seconds": 60.0,
+  "secondsChosen": false,
+  "note": "An operations dashboard. Every number moves: open a piece and look at LIVE DATA. The gauges are walks, the big number is a walk, the latency line is a series, the region bars are bars and the request table is a log. Press Tab (using) to drive it: arrows move through the table, Enter presses Pause, Space checks Alerts; their WHEN USED rules write the status line.",
+  "commands": [],
+  "elements": [
+   {
+    "id": "haze",
+    "op": "panel",
+    "name": "haze",
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 30,
+    "fields": {
+     "material": "haze-mat"
+    },
+    "activation": [],
+    "parts": [
+     {
+      "op": "paint",
+      "id": "haze-paint",
+      "kind": "palette",
+      "field": {
+       "pattern": "aurora",
+       "scaleX": 90,
+       "scaleY": 30,
+       "rotation": "swing",
+       "rotationPeriodUs": 30000000,
+       "swingDegrees": 20
+      },
+      "palette": {
+       "colors": [
+        "#061118",
+        "#0a1921",
+        "#0f232e",
+        "#061118"
+       ],
+       "address": "reflect"
+      }
+     },
+     {
+      "op": "material",
+      "id": "haze-mat",
+      "fill": "haze-paint",
+      "repaintUs": 100000
+     }
+    ]
+   },
+   {
+    "id": "title",
+    "op": "text-effect",
+    "name": "title",
+    "x": 3,
+    "y": 1,
+    "width": 30,
+    "height": 1,
+    "fields": {
+     "text": "O P E R A T I O N S",
+     "foreground": "#e6f6f5",
+     "frameUs": 16000,
+     "transition": "station-board",
+     "transitionOptions": {
+      "jitterUs": 90000
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "clock",
+    "op": "label",
+    "name": "clock",
+    "x": 78,
+    "y": 1,
+    "width": 19,
+    "height": 1,
+    "fields": {
+     "text": "--:--:--",
+     "foreground": "#a7cbd2",
+     "align": "end"
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "text",
+       "source": "clock",
+       "format": "%a %H:%M:%S",
+       "intervalUs": 1000000
+      }
+     ]
+    }
+   },
+   {
+    "id": "rule1",
+    "op": "rule",
+    "name": "rule1",
+    "x": 3,
+    "y": 2,
+    "width": 94,
+    "height": 1,
+    "fields": {
+     "foreground": "#1b3845",
+     "pattern": {
+      "glyphs": [
+       "─",
+       "─",
+       "─",
+       "━",
+       "─",
+       "─",
+       "·",
+       "─"
+      ],
+      "stepUs": 110000
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "cpu-label",
+    "op": "label",
+    "name": "cpu-label",
+    "x": 3,
+    "y": 4,
+    "width": 5,
+    "height": 1,
+    "fields": {
+     "text": "CPU",
+     "foreground": "#5a8491"
+    },
+    "activation": []
+   },
+   {
+    "id": "cpu",
+    "op": "progress",
+    "name": "cpu",
+    "x": 9,
+    "y": 4,
+    "width": 30,
+    "height": 1,
+    "fields": {
+     "value": 50,
+     "maximum": 100,
+     "filled": {
+      "foreground": "#8fd6c2",
+      "background": "#0f232e"
+     },
+     "remaining": {
+      "foreground": "#1b3845",
+      "background": "#0f232e"
+     },
+     "ramp": {
+      "kind": "eighths-right"
+     }
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "value",
+       "source": "walk",
+       "min": 12,
+       "max": 94,
+       "step": 7,
+       "intervalUs": 350000,
+       "round": true,
+       "seed": 3
+      }
+     ]
+    }
+   },
+   {
+    "id": "mem-label",
+    "op": "label",
+    "name": "mem-label",
+    "x": 3,
+    "y": 5,
+    "width": 5,
+    "height": 1,
+    "fields": {
+     "text": "MEM",
+     "foreground": "#5a8491"
+    },
+    "activation": []
+   },
+   {
+    "id": "mem",
+    "op": "progress",
+    "name": "mem",
+    "x": 9,
+    "y": 5,
+    "width": 30,
+    "height": 1,
+    "fields": {
+     "value": 50,
+     "maximum": 100,
+     "filled": {
+      "foreground": "#59b8b0",
+      "background": "#0f232e"
+     },
+     "remaining": {
+      "foreground": "#1b3845",
+      "background": "#0f232e"
+     },
+     "ramp": {
+      "kind": "eighths-right"
+     }
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "value",
+       "source": "walk",
+       "min": 40,
+       "max": 88,
+       "step": 7,
+       "intervalUs": 440000,
+       "round": true,
+       "seed": 4
+      }
+     ]
+    }
+   },
+   {
+    "id": "net-label",
+    "op": "label",
+    "name": "net-label",
+    "x": 3,
+    "y": 6,
+    "width": 5,
+    "height": 1,
+    "fields": {
+     "text": "NET",
+     "foreground": "#5a8491"
+    },
+    "activation": []
+   },
+   {
+    "id": "net",
+    "op": "progress",
+    "name": "net",
+    "x": 9,
+    "y": 6,
+    "width": 30,
+    "height": 1,
+    "fields": {
+     "value": 50,
+     "maximum": 100,
+     "filled": {
+      "foreground": "#d9c08a",
+      "background": "#0f232e"
+     },
+     "remaining": {
+      "foreground": "#1b3845",
+      "background": "#0f232e"
+     },
+     "ramp": {
+      "kind": "eighths-right"
+     }
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "value",
+       "source": "walk",
+       "min": 5,
+       "max": 70,
+       "step": 7,
+       "intervalUs": 530000,
+       "round": true,
+       "seed": 5
+      }
+     ]
+    }
+   },
+   {
+    "id": "rps",
+    "op": "digits",
+    "name": "rps",
+    "x": 42,
+    "y": 3,
+    "width": 34,
+    "height": 5,
+    "fields": {
+     "value": 640,
+     "face": "segments",
+     "sampling": "braille",
+     "stroke": 1,
+     "foreground": "#8fd6c2"
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "value",
+       "source": "walk",
+       "min": 320,
+       "max": 960,
+       "step": 60,
+       "intervalUs": 600000,
+       "round": true,
+       "seed": 11
+      }
+     ]
+    }
+   },
+   {
+    "id": "rps-label",
+    "op": "label",
+    "name": "rps-label",
+    "x": 77,
+    "y": 6,
+    "width": 14,
+    "height": 1,
+    "fields": {
+     "text": "requests / s",
+     "foreground": "#5a8491"
+    },
+    "activation": []
+   },
+   {
+    "id": "busy",
+    "op": "wait",
+    "name": "busy",
+    "x": 88,
+    "y": 4,
+    "width": 2,
+    "height": 1,
+    "fields": {
+     "foreground": "#8fd6c2"
+    },
+    "activation": []
+   },
+   {
+    "id": "live",
+    "op": "label",
+    "name": "live",
+    "x": 91,
+    "y": 4,
+    "width": 7,
+    "height": 1,
+    "fields": {
+     "text": "live",
+     "foreground": "#8fd6c2"
+    },
+    "activation": []
+   },
+   {
+    "id": "panel1",
+    "op": "panel",
+    "name": "panel1",
+    "x": 2,
+    "y": 9,
+    "width": 48,
+    "height": 12,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#1b3845"
+     },
+     "fill": "#0a1921",
+     "title": {
+      "text": " LATENCY  ms ",
+      "style": {
+       "foreground": "#5a8491"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "latency",
+    "op": "plot",
+    "name": "latency",
+    "x": 4,
+    "y": 10,
+    "width": 44,
+    "height": 10,
+    "fields": {
+     "kind": "line",
+     "sampling": "braille",
+     "foreground": "#8fd6c2",
+     "autoX": true,
+     "autoY": true,
+     "data": [
+      {
+       "x": 0,
+       "y": 40
+      },
+      {
+       "x": 1,
+       "y": 40
+      },
+      {
+       "x": 2,
+       "y": 40
+      },
+      {
+       "x": 3,
+       "y": 40
+      }
+     ]
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "data",
+       "source": "series",
+       "min": 18,
+       "max": 90,
+       "step": 9,
+       "count": 40,
+       "intervalUs": 300000,
+       "seed": 5
+      }
+     ]
+    }
+   },
+   {
+    "id": "panel2",
+    "op": "panel",
+    "name": "panel2",
+    "x": 51,
+    "y": 9,
+    "width": 47,
+    "height": 12,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#1b3845"
+     },
+     "fill": "#0a1921",
+     "title": {
+      "text": " REGIONS ",
+      "style": {
+       "foreground": "#5a8491"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "regions",
+    "op": "plot",
+    "name": "regions",
+    "x": 53,
+    "y": 10,
+    "width": 43,
+    "height": 10,
+    "fields": {
+     "kind": "bars",
+     "sampling": "half-block",
+     "foreground": "#d9c08a",
+     "autoY": true,
+     "barGap": 1,
+     "sampleColors": true,
+     "data": [
+      {
+       "y": 5
+      },
+      {
+       "y": 5
+      },
+      {
+       "y": 5
+      },
+      {
+       "y": 5
+      },
+      {
+       "y": 5
+      },
+      {
+       "y": 5
+      }
+     ]
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "data",
+       "source": "bars",
+       "min": 2,
+       "max": 10,
+       "step": 1.5,
+       "count": 6,
+       "intervalUs": 700000,
+       "colors": [
+        "#3a7d9c",
+        "#59b8b0",
+        "#8fd6c2",
+        "#d9c08a",
+        "#4d6fa3",
+        "#7fd1a6"
+       ],
+       "seed": 8
+      }
+     ]
+    }
+   },
+   {
+    "id": "panel3",
+    "op": "panel",
+    "name": "panel3",
+    "x": 2,
+    "y": 21,
+    "width": 62,
+    "height": 8,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#1b3845"
+     },
+     "fill": "#0a1921",
+     "title": {
+      "text": " REQUESTS ",
+      "style": {
+       "foreground": "#5a8491"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "requests",
+    "op": "choice",
+    "name": "requests",
+    "x": 4,
+    "y": 22,
+    "width": 58,
+    "height": 6,
+    "fields": {
+     "kind": "list",
+     "entries": [
+      {
+       "label": "waiting for traffic"
+      }
+     ],
+     "selected": 0,
+     "style": {
+      "normal": {
+       "foreground": "#a7cbd2",
+       "background": "#0f232e"
+      },
+      "focused": {
+       "foreground": "#061118",
+       "background": "#8fd6c2"
+      },
+      "engaged": {
+       "foreground": "#061118",
+       "background": "#59b8b0"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "entries",
+       "source": "log",
+       "min": 3,
+       "max": 480,
+       "count": 6,
+       "intervalUs": 800000,
+       "seed": 21,
+       "lines": [
+        "GET  /api/orders/#        200   # ms",
+        "POST /api/cart            201   # ms",
+        "GET  /api/stock/#         200   # ms",
+        "GET  /static/app.js       304   # ms",
+        "PUT  /api/profile/#       204   # ms",
+        "GET  /api/search?q=#      200   # ms"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "pause",
+    "op": "button",
+    "name": "pause",
+    "x": 67,
+    "y": 22,
+    "width": 14,
+    "height": 1,
+    "fields": {
+     "label": "Pause",
+     "style": {
+      "normal": {
+       "foreground": "#a7cbd2",
+       "background": "#0f232e"
+      },
+      "focused": {
+       "foreground": "#061118",
+       "background": "#8fd6c2"
+      },
+      "engaged": {
+       "foreground": "#061118",
+       "background": "#59b8b0"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "status",
+       "field": "text",
+       "value": "Paused: the feeds keep running in the export."
+      }
+     ]
+    }
+   },
+   {
+    "id": "alerts",
+    "op": "checkbox",
+    "name": "alerts",
+    "x": 83,
+    "y": 22,
+    "width": 14,
+    "height": 1,
+    "fields": {
+     "label": "Alerts",
+     "checked": true,
+     "style": {
+      "normal": {
+       "foreground": "#a7cbd2",
+       "background": "#0f232e"
+      },
+      "focused": {
+       "foreground": "#061118",
+       "background": "#8fd6c2"
+      },
+      "engaged": {
+       "foreground": "#061118",
+       "background": "#59b8b0"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "checkbox-changed",
+       "do": "set",
+       "target": "status",
+       "field": "text",
+       "value": "Alerts switched."
+      }
+     ]
+    }
+   },
+   {
+    "id": "status",
+    "op": "label",
+    "name": "status",
+    "x": 67,
+    "y": 24,
+    "width": 31,
+    "height": 1,
+    "fields": {
+     "text": "All systems normal.",
+     "foreground": "#7fd1a6"
+    },
+    "activation": []
+   },
+   {
+    "id": "notices",
+    "op": "status-area",
+    "name": "notices",
+    "x": 67,
+    "y": 26,
+    "width": 31,
+    "height": 1,
+    "fields": {
+     "layout": "ordered",
+     "fadeUs": 600000,
+     "text": {
+      "color": "#a7cbd2",
+      "alpha": 1
+     },
+     "hideEmpty": false,
+     "messages": []
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "messages",
+       "source": "messages",
+       "min": 2,
+       "max": 48,
+       "intervalUs": 3000000,
+       "seed": 4,
+       "lines": [
+        "deploy # finished",
+        "cache warmed in # ms",
+        "node-# joined the pool",
+        "backup # verified"
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "timeline": [],
+  "sample": "operations"
+ },
+ {
+  "schema": "argand.project.v2",
+  "name": "Sign up",
+  "viewport": {
+   "columns": 100,
+   "rows": 30
+  },
+  "background": "#0d0e11",
+  "timeUs": 0,
+  "seed": 2030,
+  "story": 3,
+  "seconds": 60.0,
+  "secondsChosen": false,
+  "note": "A form with validation, a confirmation and notifications. Send stays disabled until the terms are accepted: its enabled option, and the hint under it, follow the checkbox (LIVE DATA, source follow). Send shows the confirmation (a hidden part of the dialog, see WHEN USED); OK there hides it and shows a notification. The line at the bottom is a messages feed.",
+  "commands": [],
+  "elements": [
+   {
+    "id": "sky",
+    "op": "backdrop",
+    "name": "sky",
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 30,
+    "fields": {
+     "layers": [
+      {
+       "kind": "field",
+       "field": {
+        "sky": "haze",
+        "skyOptions": {
+         "background": "#0d0e11",
+         "hazeDepth": 0.7,
+         "hazeTurnSeconds": 60
+        }
+       }
+      },
+      {
+       "kind": "stars",
+       "stars": {
+        "sky": "source"
+       }
+      }
+     ],
+     "view": {
+      "background": "#0d0e11",
+      "camera": {
+       "flight": {
+        "kind": "steps",
+        "origin": {
+         "position": [
+          0,
+          0,
+          0
+         ],
+         "yaw": 20,
+         "pitch": -6,
+         "roll": -8
+        },
+        "lookPitchMin": -90,
+        "lookPitchMax": 90,
+        "steps": [
+         {
+          "kind": "turn",
+          "durationUs": 24000000,
+          "speed": 7,
+          "degrees": 60,
+          "bank": 18,
+          "coordinated": true
+         }
+        ]
+       },
+       "exposureUs": 100000
+      },
+      "fovDegrees": 70,
+      "nearDepth": 0.1,
+      "farDepth": 1000
+     },
+     "frameUs": 33000
+    },
+    "activation": []
+   },
+   {
+    "id": "panel1",
+    "op": "panel",
+    "name": "panel1",
+    "x": 3,
+    "y": 2,
+    "width": 52,
+    "height": 25,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#2f333b"
+     },
+     "fill": "#131519d8",
+     "title": {
+      "text": " NEW ACCOUNT ",
+      "style": {
+       "foreground": "#7b8290"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "heading",
+    "op": "text-effect",
+    "name": "heading",
+    "x": 6,
+    "y": 4,
+    "width": 40,
+    "height": 1,
+    "fields": {
+     "text": "Create your account",
+     "foreground": "#f4f5f8",
+     "frameUs": 16000,
+     "transition": "prism-weave",
+     "transitionOptions": {
+      "distance": 3,
+      "scatter": 3,
+      "hueSpread": 140
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "name-label",
+    "op": "label",
+    "name": "name-label",
+    "x": 6,
+    "y": 6,
+    "width": 20,
+    "height": 1,
+    "fields": {
+     "text": "Name",
+     "foreground": "#7b8290"
+    },
+    "activation": []
+   },
+   {
+    "id": "name",
+    "op": "editor",
+    "name": "name",
+    "x": 6,
+    "y": 7,
+    "width": 46,
+    "height": 1,
+    "fields": {
+     "text": "Your name",
+     "lines": "single-line",
+     "style": {
+      "normal": {
+       "foreground": "#c3c8d2",
+       "background": "#1b1e24"
+      },
+      "focused": {
+       "foreground": "#0d0e11",
+       "background": "#bfd8d2"
+      },
+      "engaged": {
+       "foreground": "#0d0e11",
+       "background": "#d7b9c9"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "email-label",
+    "op": "label",
+    "name": "email-label",
+    "x": 6,
+    "y": 9,
+    "width": 20,
+    "height": 1,
+    "fields": {
+     "text": "Email",
+     "foreground": "#7b8290"
+    },
+    "activation": []
+   },
+   {
+    "id": "email",
+    "op": "editor",
+    "name": "email",
+    "x": 6,
+    "y": 10,
+    "width": 46,
+    "height": 1,
+    "fields": {
+     "text": "you@example.org",
+     "lines": "single-line",
+     "style": {
+      "normal": {
+       "foreground": "#c3c8d2",
+       "background": "#1b1e24"
+      },
+      "focused": {
+       "foreground": "#0d0e11",
+       "background": "#bfd8d2"
+      },
+      "engaged": {
+       "foreground": "#0d0e11",
+       "background": "#d7b9c9"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "plan-label",
+    "op": "label",
+    "name": "plan-label",
+    "x": 6,
+    "y": 12,
+    "width": 20,
+    "height": 1,
+    "fields": {
+     "text": "Plan",
+     "foreground": "#7b8290"
+    },
+    "activation": []
+   },
+   {
+    "id": "plan",
+    "op": "choice",
+    "name": "plan",
+    "x": 6,
+    "y": 13,
+    "width": 24,
+    "height": 3,
+    "fields": {
+     "kind": "radio",
+     "entries": [
+      {
+       "label": "Hobby"
+      },
+      {
+       "label": "Team"
+      },
+      {
+       "label": "Studio"
+      }
+     ],
+     "selected": 1,
+     "style": {
+      "normal": {
+       "foreground": "#c3c8d2",
+       "background": "#1b1e24"
+      },
+      "focused": {
+       "foreground": "#0d0e11",
+       "background": "#bfd8d2"
+      },
+      "engaged": {
+       "foreground": "#0d0e11",
+       "background": "#d7b9c9"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "terms",
+    "op": "checkbox",
+    "name": "terms",
+    "x": 6,
+    "y": 17,
+    "width": 30,
+    "height": 1,
+    "fields": {
+     "label": "I accept the terms",
+     "checked": false,
+     "style": {
+      "normal": {
+       "foreground": "#c3c8d2",
+       "background": "#1b1e24"
+      },
+      "focused": {
+       "foreground": "#0d0e11",
+       "background": "#bfd8d2"
+      },
+      "engaged": {
+       "foreground": "#0d0e11",
+       "background": "#d7b9c9"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "hint",
+    "op": "label",
+    "name": "hint",
+    "x": 6,
+    "y": 19,
+    "width": 46,
+    "height": 1,
+    "fields": {
+     "text": "Accept the terms to send.",
+     "foreground": "#7b8290"
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "text",
+       "source": "follow",
+       "from": "terms",
+       "lines": [
+        "Accept the terms to send.",
+        "Ready to send."
+       ],
+       "intervalUs": 100000
+      }
+     ]
+    }
+   },
+   {
+    "id": "send",
+    "op": "button",
+    "name": "send",
+    "x": 6,
+    "y": 21,
+    "width": 12,
+    "height": 1,
+    "fields": {
+     "label": "Send",
+     "style": {
+      "normal": {
+       "foreground": "#c3c8d2",
+       "background": "#1b1e24"
+      },
+      "focused": {
+       "foreground": "#0d0e11",
+       "background": "#bfd8d2"
+      },
+      "engaged": {
+       "foreground": "#0d0e11",
+       "background": "#d7b9c9"
+      }
+     },
+     "enabled": false
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "enabled",
+       "source": "follow",
+       "from": "terms",
+       "lines": [
+        "false",
+        "true"
+       ],
+       "intervalUs": 100000
+      }
+     ],
+     "rules": [
+      {
+       "when": "activated",
+       "do": "show",
+       "target": "dialog-layer"
+      }
+     ]
+    }
+   },
+   {
+    "id": "clear",
+    "op": "button",
+    "name": "clear",
+    "x": 20,
+    "y": 21,
+    "width": 12,
+    "height": 1,
+    "fields": {
+     "label": "Clear",
+     "style": {
+      "normal": {
+       "foreground": "#c3c8d2",
+       "background": "#1b1e24"
+      },
+      "focused": {
+       "foreground": "#0d0e11",
+       "background": "#bfd8d2"
+      },
+      "engaged": {
+       "foreground": "#0d0e11",
+       "background": "#d7b9c9"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "name",
+       "field": "text",
+       "value": ""
+      },
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "email",
+       "field": "text",
+       "value": ""
+      }
+     ]
+    }
+   },
+   {
+    "id": "keys",
+    "op": "label",
+    "name": "keys",
+    "x": 6,
+    "y": 23,
+    "width": 46,
+    "height": 1,
+    "fields": {
+     "text": "Tab moves between fields; Space checks; Enter presses.",
+     "foreground": "#464b56"
+    },
+    "activation": []
+   },
+   {
+    "id": "dialog",
+    "op": "modal-stack",
+    "name": "dialog",
+    "x": 58,
+    "y": 6,
+    "width": 38,
+    "height": 11,
+    "fields": {
+     "settle": true
+    },
+    "activation": [],
+    "parts": [
+     {
+      "op": "modal-layer",
+      "id": "dialog-layer",
+      "parent": "dialog",
+      "bounds": {
+       "x": 0,
+       "y": 0,
+       "columns": 38,
+       "rows": 11
+      },
+      "dismissible": true
+     },
+     {
+      "op": "panel",
+      "id": "dialog-card",
+      "parent": "dialog-layer",
+      "framed": true,
+      "glyphs": {
+       "style": "rounded"
+      },
+      "border": {
+       "foreground": "#bfd8d2"
+      },
+      "fill": "#1b1e24",
+      "padding": {
+       "left": 2,
+       "top": 1,
+       "right": 2,
+       "bottom": 1
+      },
+      "title": {
+       "text": " CONFIRM ",
+       "style": {
+        "foreground": "#f4f5f8"
+       }
+      }
+     },
+     {
+      "op": "box",
+      "id": "dialog-body",
+      "parent": "dialog-card",
+      "kind": "column",
+      "gap": 1,
+      "item": {
+       "growColumns": true
+      }
+     },
+     {
+      "op": "label",
+      "id": "dialog-text",
+      "parent": "dialog-body",
+      "text": "Create the account now?",
+      "wrap": "word",
+      "foreground": "#c3c8d2"
+     },
+     {
+      "op": "box",
+      "id": "dialog-buttons",
+      "parent": "dialog-body",
+      "kind": "row",
+      "gap": 2
+     },
+     {
+      "op": "button",
+      "id": "dialog-ok",
+      "parent": "dialog-buttons",
+      "label": " OK ",
+      "style": {
+       "normal": {
+        "foreground": "#c3c8d2",
+        "background": "#1b1e24"
+       },
+       "focused": {
+        "foreground": "#0d0e11",
+        "background": "#bfd8d2"
+       },
+       "engaged": {
+        "foreground": "#0d0e11",
+        "background": "#d7b9c9"
+       }
+      }
+     },
+     {
+      "op": "button",
+      "id": "dialog-back",
+      "parent": "dialog-buttons",
+      "label": " Back ",
+      "style": {
+       "normal": {
+        "foreground": "#c3c8d2",
+        "background": "#1b1e24"
+       },
+       "focused": {
+        "foreground": "#0d0e11",
+        "background": "#bfd8d2"
+       },
+       "engaged": {
+        "foreground": "#0d0e11",
+        "background": "#d7b9c9"
+       }
+      }
+     },
+     {
+      "op": "notification",
+      "id": "dialog-sent",
+      "parent": "dialog",
+      "notification": 1,
+      "title": "Sent",
+      "message": "A confirmation is on its way to your inbox.",
+      "dismissLabel": "OK",
+      "dismissible": true
+     }
+    ],
+    "data": {
+     "hidden": [
+      "dialog-layer",
+      "dialog-sent"
+     ],
+     "rules": [
+      {
+       "when": "activated",
+       "source": "dialog-ok",
+       "do": "hide",
+       "target": "dialog-layer"
+      },
+      {
+       "when": "activated",
+       "source": "dialog-ok",
+       "do": "show",
+       "target": "dialog-sent"
+      },
+      {
+       "when": "activated",
+       "source": "dialog-back",
+       "do": "hide",
+       "target": "dialog-layer"
+      }
+     ]
+    }
+   },
+   {
+    "id": "notices",
+    "op": "status-area",
+    "name": "notices",
+    "x": 3,
+    "y": 28,
+    "width": 94,
+    "height": 1,
+    "fields": {
+     "layout": "ordered",
+     "fadeUs": 600000,
+     "text": {
+      "color": "#7b8290",
+      "alpha": 1
+     },
+     "hideEmpty": false,
+     "messages": []
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "messages",
+       "source": "messages",
+       "min": 2,
+       "max": 59,
+       "intervalUs": 4000000,
+       "lines": [
+        "Draft saved # s ago",
+        "Your details stay on this machine",
+        "# people signed up today"
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "timeline": [],
+  "sample": "form"
+ },
+ {
+  "schema": "argand.project.v2",
+  "name": "Logs",
+  "viewport": {
+   "columns": 100,
+   "rows": 30
+  },
+  "background": "#110c0a",
+  "timeUs": 0,
+  "seed": 2030,
+  "story": 2,
+  "seconds": 60.0,
+  "secondsChosen": false,
+  "note": "A log and file browser. Up and down move through the files; the detail pane follows the selection (a follow feed on the detail label). Type in the filter prompt and the tail shows only the lines holding that text (a log feed whose from is the prompt). Enter in the prompt moves focus to the tail (a rule). Tab moves between panes.",
+  "commands": [],
+  "elements": [
+   {
+    "id": "sky",
+    "op": "backdrop",
+    "name": "sky",
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 30,
+    "fields": {
+     "layers": [
+      {
+       "kind": "field",
+       "field": {
+        "sky": "plasma",
+        "skyOptions": {
+         "background": "#110c0a"
+        }
+       }
+      }
+     ],
+     "view": {
+      "background": "#110c0a",
+      "camera": {
+       "pose": {
+        "position": [
+         0,
+         10,
+         48
+        ],
+        "pitch": -8
+       }
+      },
+      "fovDegrees": 65,
+      "nearDepth": 0.15,
+      "farDepth": 500
+     },
+     "frameUs": 33000
+    },
+    "activation": []
+   },
+   {
+    "id": "title",
+    "op": "text-effect",
+    "name": "title",
+    "x": 3,
+    "y": 1,
+    "width": 20,
+    "height": 1,
+    "fields": {
+     "text": "L O G S",
+     "foreground": "#f7ece2",
+     "transition": "station-board",
+     "frameUs": 16000
+    },
+    "activation": []
+   },
+   {
+    "id": "busy",
+    "op": "wait",
+    "name": "busy",
+    "x": 95,
+    "y": 1,
+    "width": 2,
+    "height": 1,
+    "fields": {
+     "foreground": "#e7c88f"
+    },
+    "activation": []
+   },
+   {
+    "id": "panel1",
+    "op": "panel",
+    "name": "panel1",
+    "x": 2,
+    "y": 3,
+    "width": 28,
+    "height": 24,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#3a2a21"
+     },
+     "fill": "#19120fd8",
+     "title": {
+      "text": " FILES ",
+      "style": {
+       "foreground": "#92725b"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "files",
+    "op": "choice",
+    "name": "files",
+    "x": 4,
+    "y": 4,
+    "width": 24,
+    "height": 22,
+    "fields": {
+     "kind": "list",
+     "entries": [
+      {
+       "label": "access.log"
+      },
+      {
+       "label": "error.log"
+      },
+      {
+       "label": "deploy.log"
+      },
+      {
+       "label": "cron.log"
+      },
+      {
+       "label": "auth.log"
+      },
+      {
+       "label": "mail.log"
+      },
+      {
+       "label": "queue.log"
+      },
+      {
+       "label": "billing.log"
+      }
+     ],
+     "selected": 0,
+     "style": {
+      "normal": {
+       "foreground": "#d6baa4",
+       "background": "#231914"
+      },
+      "focused": {
+       "foreground": "#110c0a",
+       "background": "#e7c88f"
+      },
+      "engaged": {
+       "foreground": "#110c0a",
+       "background": "#d99a5b"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "panel2",
+    "op": "panel",
+    "name": "panel2",
+    "x": 31,
+    "y": 3,
+    "width": 67,
+    "height": 6,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#3a2a21"
+     },
+     "fill": "#19120fd8",
+     "title": {
+      "text": " DETAIL ",
+      "style": {
+       "foreground": "#92725b"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "detail",
+    "op": "label",
+    "name": "detail",
+    "x": 33,
+    "y": 4,
+    "width": 63,
+    "height": 4,
+    "fields": {
+     "text": "access.log · 2.4 MB · every request the edge served, rotated nightly",
+     "foreground": "#d6baa4",
+     "wrap": "word"
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "text",
+       "source": "follow",
+       "from": "files",
+       "lines": [
+        "access.log · 2.4 MB · every request the edge served, rotated nightly",
+        "error.log · 180 KB · stack traces and upstream timeouts, kept 30 days",
+        "deploy.log · 64 KB · who shipped what and when, one line per step",
+        "cron.log · 12 KB · scheduled jobs: backups, reports, cleanup",
+        "auth.log · 410 KB · sign-ins, renewals and refusals",
+        "mail.log · 95 KB · outgoing mail and its bounces",
+        "queue.log · 1.1 MB · jobs taken, retried and finished",
+        "billing.log · 33 KB · invoices and payment callbacks"
+       ],
+       "intervalUs": 120000
+      }
+     ]
+    }
+   },
+   {
+    "id": "filter",
+    "op": "prompt",
+    "name": "filter",
+    "x": 31,
+    "y": 10,
+    "width": 67,
+    "height": 3,
+    "fields": {
+     "text": "",
+     "lines": "single-line",
+     "prefix": "filter ❯ ",
+     "framed": true,
+     "border": {
+      "style": "rounded"
+     },
+     "borderInk": {
+      "color": "#3a2a21",
+      "alpha": 1
+     },
+     "prefixInk": {
+      "color": "#e7c88f",
+      "alpha": 1
+     },
+     "textInk": {
+      "color": "#f7ece2",
+      "alpha": 1
+     },
+     "submitOnEnter": true,
+     "focusable": true
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "editor-submitted",
+       "do": "focus",
+       "target": "tail"
+      }
+     ]
+    }
+   },
+   {
+    "id": "panel3",
+    "op": "panel",
+    "name": "panel3",
+    "x": 31,
+    "y": 13,
+    "width": 67,
+    "height": 14,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#3a2a21"
+     },
+     "fill": "#19120fd8",
+     "title": {
+      "text": " TAIL ",
+      "style": {
+       "foreground": "#92725b"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "tail",
+    "op": "choice",
+    "name": "tail",
+    "x": 33,
+    "y": 14,
+    "width": 63,
+    "height": 12,
+    "fields": {
+     "kind": "list",
+     "entries": [
+      {
+       "label": "waiting for lines"
+      }
+     ],
+     "selected": 0,
+     "style": {
+      "normal": {
+       "foreground": "#d6baa4",
+       "background": "#231914"
+      },
+      "focused": {
+       "foreground": "#110c0a",
+       "background": "#e7c88f"
+      },
+      "engaged": {
+       "foreground": "#110c0a",
+       "background": "#d99a5b"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "entries",
+       "source": "log",
+       "min": 1,
+       "max": 999,
+       "count": 12,
+       "intervalUs": 500000,
+       "seed": 31,
+       "from": "filter",
+       "lines": [
+        "GET /api/orders/# 200 # ms",
+        "POST /api/cart 201 # ms",
+        "GET /static/app.js 304 # ms",
+        "WARN slow query on orders: # ms",
+        "ERROR upstream timeout after # ms",
+        "auth: session # renewed",
+        "cron: backup # finished",
+        "queue: job # retried"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "keys",
+    "op": "label",
+    "name": "keys",
+    "x": 3,
+    "y": 28,
+    "width": 95,
+    "height": 1,
+    "fields": {
+     "text": "up/down move · tab next pane · type in the filter to narrow the tail · enter there jumps to the tail",
+     "foreground": "#574132"
+    },
+    "activation": []
+   }
+  ],
+  "timeline": [],
+  "sample": "logs"
+ },
+ {
+  "schema": "argand.project.v2",
+  "name": "Now playing",
+  "viewport": {
+   "columns": 100,
+   "rows": 30
+  },
+  "background": "#0c0d16",
+  "timeUs": 0,
+  "seed": 2030,
+  "story": 0,
+  "seconds": 12.0,
+  "secondsChosen": true,
+  "note": "A now-playing screen built on text effects and keyed motion. The track and artist ink in each time they change (cycle feeds); the time and the bar are counters; the spectrum is a bars feed. The marquee is keyed: its x has keys at 0 s and 12 s (select it and look at the timeline). The glass title breathes on a wave. Buttons write the status through their rules.",
+  "commands": [],
+  "elements": [
+   {
+    "id": "night",
+    "op": "backdrop",
+    "name": "night",
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 30,
+    "fields": {
+     "layers": [
+      {
+       "kind": "field",
+       "field": {
+        "sky": "solid",
+        "skyOptions": {
+         "background": "#0c0d16"
+        }
+       }
+      },
+      {
+       "kind": "stars",
+       "stars": {
+        "sky": "source"
+       }
+      }
+     ],
+     "view": {
+      "background": "#0c0d16",
+      "camera": {
+       "flight": {
+        "kind": "steps",
+        "origin": {
+         "position": [
+          0,
+          0,
+          0
+         ],
+         "yaw": -18,
+         "pitch": 8,
+         "roll": 12
+        },
+        "lookPitchMin": -90,
+        "lookPitchMax": 90,
+        "steps": [
+         {
+          "kind": "turn",
+          "durationUs": 18000000,
+          "speed": 9,
+          "degrees": -90,
+          "bank": 32,
+          "coordinated": true
+         }
+        ]
+       },
+       "exposureUs": 100000
+      },
+      "fovDegrees": 70,
+      "nearDepth": 0.1,
+      "farDepth": 1000
+     },
+     "frameUs": 33000
+    },
+    "activation": []
+   },
+   {
+    "id": "heading",
+    "op": "mix-text",
+    "name": "heading",
+    "x": 3,
+    "y": 2,
+    "width": 30,
+    "height": 1,
+    "fields": {
+     "text": "N O W   P L A Y I N G",
+     "ink": {
+      "color": "#eeedf8",
+      "alpha": {
+       "expression": {
+        "wave": {
+         "shape": "sine",
+         "periodUs": 4000000,
+         "min": 0.45,
+         "max": 1
+        }
+       }
+      }
+     },
+     "scrim": {
+      "color": "#69a9a5",
+      "alpha": 0.12
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "track",
+    "op": "text-effect",
+    "name": "track",
+    "x": 3,
+    "y": 5,
+    "width": 60,
+    "height": 1,
+    "fields": {
+     "text": "Velvet Circuitry",
+     "foreground": "#eeedf8",
+     "effect": {
+      "durationUs": 420000,
+      "schedule": {
+       "staggerUs": 30000
+      },
+      "visibility": "reveal",
+      "opacityEasing": "ease-out",
+      "glyphs": {
+       "kind": "scramble",
+       "alphabet": [
+        "a",
+        "e",
+        "n",
+        "r",
+        "s",
+        "t",
+        "·",
+        ":"
+       ],
+       "intervalUs": 40000
+      }
+     },
+     "frameUs": 16000
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "text",
+       "source": "cycle",
+       "lines": [
+        "Velvet Circuitry",
+        "Lantern Protocol",
+        "Slow Orbit",
+        "Night Shift Signal"
+       ],
+       "intervalUs": 6000000,
+       "restart": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "artist",
+    "op": "text-effect",
+    "name": "artist",
+    "x": 3,
+    "y": 7,
+    "width": 60,
+    "height": 1,
+    "fields": {
+     "text": "the Quiet Hours",
+     "foreground": "#6d6f90",
+     "effect": {
+      "durationUs": 420000,
+      "schedule": {
+       "staggerUs": 30000
+      },
+      "visibility": "reveal",
+      "opacityEasing": "ease-out",
+      "glyphs": {
+       "kind": "scramble",
+       "alphabet": [
+        "a",
+        "e",
+        "n",
+        "r",
+        "s",
+        "t",
+        "·",
+        ":"
+       ],
+       "intervalUs": 40000
+      }
+     },
+     "frameUs": 16000
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "text",
+       "source": "cycle",
+       "lines": [
+        "the Quiet Hours",
+        "Harbour Lights",
+        "Low Tide Choir",
+        "Northern Relay"
+       ],
+       "intervalUs": 6000000,
+       "restart": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "elapsed",
+    "op": "digits",
+    "name": "elapsed",
+    "x": 3,
+    "y": 10,
+    "width": 30,
+    "height": 5,
+    "fields": {
+     "value": 0,
+     "face": "segments",
+     "sampling": "braille",
+     "stroke": 1,
+     "foreground": "#af88bb"
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "value",
+       "source": "counter",
+       "min": 0,
+       "max": 359,
+       "step": 1,
+       "intervalUs": 1000000
+      }
+     ]
+    }
+   },
+   {
+    "id": "elapsed-label",
+    "op": "label",
+    "name": "elapsed-label",
+    "x": 35,
+    "y": 13,
+    "width": 20,
+    "height": 1,
+    "fields": {
+     "text": "seconds in",
+     "foreground": "#3c3e5a"
+    },
+    "activation": []
+   },
+   {
+    "id": "position",
+    "op": "progress",
+    "name": "position",
+    "x": 3,
+    "y": 16,
+    "width": 60,
+    "height": 1,
+    "fields": {
+     "value": 50,
+     "maximum": 100,
+     "filled": {
+      "foreground": "#69a9a5",
+      "background": "#191a2a"
+     },
+     "remaining": {
+      "foreground": "#2a2b42",
+      "background": "#191a2a"
+     },
+     "ramp": {
+      "kind": "eighths-right"
+     }
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "value",
+       "source": "counter",
+       "min": 0,
+       "max": 100,
+       "step": 1,
+       "intervalUs": 60000
+      }
+     ]
+    }
+   },
+   {
+    "id": "panel1",
+    "op": "panel",
+    "name": "panel1",
+    "x": 66,
+    "y": 4,
+    "width": 31,
+    "height": 13,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#2a2b42"
+     },
+     "fill": "#11121d",
+     "title": {
+      "text": " SPECTRUM ",
+      "style": {
+       "foreground": "#6d6f90"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "spectrum",
+    "op": "plot",
+    "name": "spectrum",
+    "x": 68,
+    "y": 5,
+    "width": 27,
+    "height": 11,
+    "fields": {
+     "kind": "bars",
+     "sampling": "half-block",
+     "foreground": "#69a9a5",
+     "autoY": true,
+     "barGap": 1,
+     "sampleColors": true,
+     "data": [
+      {
+       "y": 3
+      },
+      {
+       "y": 3
+      },
+      {
+       "y": 3
+      },
+      {
+       "y": 3
+      },
+      {
+       "y": 3
+      },
+      {
+       "y": 3
+      },
+      {
+       "y": 3
+      },
+      {
+       "y": 3
+      },
+      {
+       "y": 3
+      },
+      {
+       "y": 3
+      }
+     ]
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "data",
+       "source": "bars",
+       "min": 1,
+       "max": 10,
+       "step": 3,
+       "count": 10,
+       "intervalUs": 120000,
+       "colors": [
+        "#647795",
+        "#7f73ad",
+        "#af88bb",
+        "#69a9a5"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "rule1",
+    "op": "rule",
+    "name": "rule1",
+    "x": 3,
+    "y": 18,
+    "width": 94,
+    "height": 1,
+    "fields": {
+     "foreground": "#7f73ad",
+     "pattern": {
+      "glyphs": [
+       "─",
+       "─",
+       "─",
+       "━",
+       "─",
+       "─",
+       "·",
+       "─"
+      ],
+      "stepUs": 110000
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "marquee",
+    "op": "label",
+    "name": "marquee",
+    "x": 3,
+    "y": 20,
+    "width": 34,
+    "height": 1,
+    "fields": {
+     "text": "· live from the night shift ·",
+     "foreground": "#b89477"
+    },
+    "activation": [],
+    "motion": {
+     "x": {
+      "track": {
+       "keys": [
+        {
+         "atUs": 0,
+         "value": 3,
+         "easing": "smooth"
+        },
+        {
+         "atUs": 12000000,
+         "value": 63
+        }
+       ]
+      }
+     }
+    }
+   },
+   {
+    "id": "prev",
+    "op": "button",
+    "name": "prev",
+    "x": 3,
+    "y": 23,
+    "width": 12,
+    "height": 1,
+    "fields": {
+     "label": "⏮ prev",
+     "style": {
+      "normal": {
+       "foreground": "#b7b8d2",
+       "background": "#191a2a"
+      },
+      "focused": {
+       "foreground": "#0c0d16",
+       "background": "#69a9a5"
+      },
+      "engaged": {
+       "foreground": "#0c0d16",
+       "background": "#af88bb"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "status",
+       "field": "text",
+       "value": "Back to the start of the track."
+      }
+     ]
+    }
+   },
+   {
+    "id": "pause",
+    "op": "button",
+    "name": "pause",
+    "x": 17,
+    "y": 23,
+    "width": 12,
+    "height": 1,
+    "fields": {
+     "label": "⏯ pause",
+     "style": {
+      "normal": {
+       "foreground": "#b7b8d2",
+       "background": "#191a2a"
+      },
+      "focused": {
+       "foreground": "#0c0d16",
+       "background": "#69a9a5"
+      },
+      "engaged": {
+       "foreground": "#0c0d16",
+       "background": "#af88bb"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "status",
+       "field": "text",
+       "value": "Paused."
+      }
+     ]
+    }
+   },
+   {
+    "id": "next",
+    "op": "button",
+    "name": "next",
+    "x": 31,
+    "y": 23,
+    "width": 12,
+    "height": 1,
+    "fields": {
+     "label": "⏭ next",
+     "style": {
+      "normal": {
+       "foreground": "#b7b8d2",
+       "background": "#191a2a"
+      },
+      "focused": {
+       "foreground": "#0c0d16",
+       "background": "#69a9a5"
+      },
+      "engaged": {
+       "foreground": "#0c0d16",
+       "background": "#af88bb"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "status",
+       "field": "text",
+       "value": "Skipping ahead."
+      }
+     ]
+    }
+   },
+   {
+    "id": "status",
+    "op": "label",
+    "name": "status",
+    "x": 46,
+    "y": 23,
+    "width": 40,
+    "height": 1,
+    "fields": {
+     "text": "Playing.",
+     "foreground": "#b7b8d2"
+    },
+    "activation": []
+   },
+   {
+    "id": "busy",
+    "op": "wait",
+    "name": "busy",
+    "x": 44,
+    "y": 23,
+    "width": 2,
+    "height": 1,
+    "fields": {
+     "foreground": "#69a9a5"
+    },
+    "activation": []
+   }
+  ],
+  "timeline": [],
+  "sample": "playing"
+ },
+ {
+  "schema": "argand.project.v2",
+  "name": "Model viewer",
+  "viewport": {
+   "columns": 100,
+   "rows": 30
+  },
+  "background": "#061118",
+  "timeUs": 0,
+  "seed": 2030,
+  "story": 1,
+  "seconds": 60.0,
+  "secondsChosen": false,
+  "note": "A model viewer under a camera rig. The stars behind are a backdrop whose camera is an orbit rig: its body circles on two waves a quarter turn apart. The torus turns with time; its elevation is a walk feed and its distance a wave. The buttons set how it is drawn (WHEN USED); the turn counter is a counter feed.",
+  "commands": [],
+  "elements": [
+   {
+    "id": "sky",
+    "op": "backdrop",
+    "name": "sky",
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 30,
+    "fields": {
+     "layers": [
+      {
+       "kind": "field",
+       "field": {
+        "sky": "haze",
+        "skyOptions": {
+         "background": "#061118",
+         "hazeDepth": 0.7,
+         "hazeTurnSeconds": 60
+        }
+       }
+      },
+      {
+       "kind": "stars",
+       "stars": {
+        "sky": "source"
+       }
+      }
+     ],
+     "view": {
+      "background": "#061118",
+      "camera": {
+       "flight": {
+        "kind": "steps",
+        "origin": {
+         "position": [
+          0,
+          0,
+          0
+         ],
+         "yaw": 20,
+         "pitch": -6,
+         "roll": -8
+        },
+        "lookPitchMin": -90,
+        "lookPitchMax": 90,
+        "steps": [
+         {
+          "kind": "turn",
+          "durationUs": 24000000,
+          "speed": 7,
+          "degrees": 60,
+          "bank": 18,
+          "coordinated": true
+         }
+        ]
+       },
+       "exposureUs": 100000
+      },
+      "fovDegrees": 70,
+      "nearDepth": 0.1,
+      "farDepth": 1000
+     },
+     "frameUs": 33000
+    },
+    "activation": []
+   },
+   {
+    "id": "model",
+    "op": "model-view",
+    "name": "model",
+    "x": 2,
+    "y": 2,
+    "width": 62,
+    "height": 26,
+    "fields": {
+     "mesh": "model-mesh",
+     "turnPerSecond": 0.5,
+     "elevation": 0.35,
+     "distance": {
+      "expression": {
+       "wave": {
+        "shape": "sine",
+        "periodUs": 10000000,
+        "min": 4.2,
+        "max": 5.6
+       }
+      }
+     },
+     "draw": "faces-and-wire",
+     "tint": "#8fd6c2",
+     "wire": "#e6f6f5",
+     "sample": {
+      "mode": "braille"
+     },
+     "light": {
+      "direction": [
+       0.4,
+       0.8,
+       0.5
+      ],
+      "ambient": 0.3
+     },
+     "frameUs": 33000,
+     "clock": {
+      "expression": {
+       "time": "s"
+      }
+     }
+    },
+    "activation": [],
+    "parts": [
+     {
+      "op": "mesh",
+      "id": "model-mesh",
+      "obj": "v 1.380 0.000 0.000\nv 1.291 0.244 0.000\nv 1.066 0.374 0.000\nv 0.810 0.329 0.000\nv 0.643 0.130 0.000\nv 0.643 -0.130 0.000\nv 0.810 -0.329 0.000\nv 1.066 -0.374 0.000\nv 1.291 -0.244 0.000\nv 1.297 0.000 0.472\nv 1.213 0.244 0.442\nv 1.002 0.374 0.365\nv 0.761 0.329 0.277\nv 0.604 0.130 0.220\nv 0.604 -0.130 0.220\nv 0.761 -0.329 0.277\nv 1.002 -0.374 0.365\nv 1.213 -0.244 0.442\nv 1.057 0.000 0.887\nv 0.989 0.244 0.830\nv 0.817 0.374 0.685\nv 0.620 0.329 0.521\nv 0.493 0.130 0.413\nv 0.493 -0.130 0.413\nv 0.620 -0.329 0.521\nv 0.817 -0.374 0.685\nv 0.989 -0.244 0.830\nv 0.690 0.000 1.195\nv 0.646 0.244 1.118\nv 0.533 0.374 0.923\nv 0.405 0.329 0.701\nv 0.321 0.130 0.557\nv 0.321 -0.130 0.557\nv 0.405 -0.329 0.701\nv 0.533 -0.374 0.923\nv 0.646 -0.244 1.118\nv 0.240 0.000 1.359\nv 0.224 0.244 1.271\nv 0.185 0.374 1.050\nv 0.141 0.329 0.798\nv 0.112 0.130 0.633\nv 0.112 -0.130 0.633\nv 0.141 -0.329 0.798\nv 0.185 -0.374 1.050\nv 0.224 -0.244 1.271\nv -0.240 0.000 1.359\nv -0.224 0.244 1.271\nv -0.185 0.374 1.050\nv -0.141 0.329 0.798\nv -0.112 0.130 0.633\nv -0.112 -0.130 0.633\nv -0.141 -0.329 0.798\nv -0.185 -0.374 1.050\nv -0.224 -0.244 1.271\nv -0.690 0.000 1.195\nv -0.646 0.244 1.118\nv -0.533 0.374 0.923\nv -0.405 0.329 0.701\nv -0.321 0.130 0.557\nv -0.321 -0.130 0.557\nv -0.405 -0.329 0.701\nv -0.533 -0.374 0.923\nv -0.646 -0.244 1.118\nv -1.057 0.000 0.887\nv -0.989 0.244 0.830\nv -0.817 0.374 0.685\nv -0.620 0.329 0.521\nv -0.493 0.130 0.413\nv -0.493 -0.130 0.413\nv -0.620 -0.329 0.521\nv -0.817 -0.374 0.685\nv -0.989 -0.244 0.830\nv -1.297 0.000 0.472\nv -1.213 0.244 0.442\nv -1.002 0.374 0.365\nv -0.761 0.329 0.277\nv -0.604 0.130 0.220\nv -0.604 -0.130 0.220\nv -0.761 -0.329 0.277\nv -1.002 -0.374 0.365\nv -1.213 -0.244 0.442\nv -1.380 0.000 0.000\nv -1.291 0.244 0.000\nv -1.066 0.374 0.000\nv -0.810 0.329 0.000\nv -0.643 0.130 0.000\nv -0.643 -0.130 0.000\nv -0.810 -0.329 0.000\nv -1.066 -0.374 0.000\nv -1.291 -0.244 0.000\nv -1.297 0.000 -0.472\nv -1.213 0.244 -0.442\nv -1.002 0.374 -0.365\nv -0.761 0.329 -0.277\nv -0.604 0.130 -0.220\nv -0.604 -0.130 -0.220\nv -0.761 -0.329 -0.277\nv -1.002 -0.374 -0.365\nv -1.213 -0.244 -0.442\nv -1.057 0.000 -0.887\nv -0.989 0.244 -0.830\nv -0.817 0.374 -0.685\nv -0.620 0.329 -0.521\nv -0.493 0.130 -0.413\nv -0.493 -0.130 -0.413\nv -0.620 -0.329 -0.521\nv -0.817 -0.374 -0.685\nv -0.989 -0.244 -0.830\nv -0.690 0.000 -1.195\nv -0.646 0.244 -1.118\nv -0.533 0.374 -0.923\nv -0.405 0.329 -0.701\nv -0.321 0.130 -0.557\nv -0.321 -0.130 -0.557\nv -0.405 -0.329 -0.701\nv -0.533 -0.374 -0.923\nv -0.646 -0.244 -1.118\nv -0.240 0.000 -1.359\nv -0.224 0.244 -1.271\nv -0.185 0.374 -1.050\nv -0.141 0.329 -0.798\nv -0.112 0.130 -0.633\nv -0.112 -0.130 -0.633\nv -0.141 -0.329 -0.798\nv -0.185 -0.374 -1.050\nv -0.224 -0.244 -1.271\nv 0.240 0.000 -1.359\nv 0.224 0.244 -1.271\nv 0.185 0.374 -1.050\nv 0.141 0.329 -0.798\nv 0.112 0.130 -0.633\nv 0.112 -0.130 -0.633\nv 0.141 -0.329 -0.798\nv 0.185 -0.374 -1.050\nv 0.224 -0.244 -1.271\nv 0.690 0.000 -1.195\nv 0.646 0.244 -1.118\nv 0.533 0.374 -0.923\nv 0.405 0.329 -0.701\nv 0.321 0.130 -0.557\nv 0.321 -0.130 -0.557\nv 0.405 -0.329 -0.701\nv 0.533 -0.374 -0.923\nv 0.646 -0.244 -1.118\nv 1.057 0.000 -0.887\nv 0.989 0.244 -0.830\nv 0.817 0.374 -0.685\nv 0.620 0.329 -0.521\nv 0.493 0.130 -0.413\nv 0.493 -0.130 -0.413\nv 0.620 -0.329 -0.521\nv 0.817 -0.374 -0.685\nv 0.989 -0.244 -0.830\nv 1.297 0.000 -0.472\nv 1.213 0.244 -0.442\nv 1.002 0.374 -0.365\nv 0.761 0.329 -0.277\nv 0.604 0.130 -0.220\nv 0.604 -0.130 -0.220\nv 0.761 -0.329 -0.277\nv 1.002 -0.374 -0.365\nv 1.213 -0.244 -0.442\nf 1 10 11\nf 1 11 2\nf 2 11 12\nf 2 12 3\nf 3 12 13\nf 3 13 4\nf 4 13 14\nf 4 14 5\nf 5 14 15\nf 5 15 6\nf 6 15 16\nf 6 16 7\nf 7 16 17\nf 7 17 8\nf 8 17 18\nf 8 18 9\nf 9 18 10\nf 9 10 1\nf 10 19 20\nf 10 20 11\nf 11 20 21\nf 11 21 12\nf 12 21 22\nf 12 22 13\nf 13 22 23\nf 13 23 14\nf 14 23 24\nf 14 24 15\nf 15 24 25\nf 15 25 16\nf 16 25 26\nf 16 26 17\nf 17 26 27\nf 17 27 18\nf 18 27 19\nf 18 19 10\nf 19 28 29\nf 19 29 20\nf 20 29 30\nf 20 30 21\nf 21 30 31\nf 21 31 22\nf 22 31 32\nf 22 32 23\nf 23 32 33\nf 23 33 24\nf 24 33 34\nf 24 34 25\nf 25 34 35\nf 25 35 26\nf 26 35 36\nf 26 36 27\nf 27 36 28\nf 27 28 19\nf 28 37 38\nf 28 38 29\nf 29 38 39\nf 29 39 30\nf 30 39 40\nf 30 40 31\nf 31 40 41\nf 31 41 32\nf 32 41 42\nf 32 42 33\nf 33 42 43\nf 33 43 34\nf 34 43 44\nf 34 44 35\nf 35 44 45\nf 35 45 36\nf 36 45 37\nf 36 37 28\nf 37 46 47\nf 37 47 38\nf 38 47 48\nf 38 48 39\nf 39 48 49\nf 39 49 40\nf 40 49 50\nf 40 50 41\nf 41 50 51\nf 41 51 42\nf 42 51 52\nf 42 52 43\nf 43 52 53\nf 43 53 44\nf 44 53 54\nf 44 54 45\nf 45 54 46\nf 45 46 37\nf 46 55 56\nf 46 56 47\nf 47 56 57\nf 47 57 48\nf 48 57 58\nf 48 58 49\nf 49 58 59\nf 49 59 50\nf 50 59 60\nf 50 60 51\nf 51 60 61\nf 51 61 52\nf 52 61 62\nf 52 62 53\nf 53 62 63\nf 53 63 54\nf 54 63 55\nf 54 55 46\nf 55 64 65\nf 55 65 56\nf 56 65 66\nf 56 66 57\nf 57 66 67\nf 57 67 58\nf 58 67 68\nf 58 68 59\nf 59 68 69\nf 59 69 60\nf 60 69 70\nf 60 70 61\nf 61 70 71\nf 61 71 62\nf 62 71 72\nf 62 72 63\nf 63 72 64\nf 63 64 55\nf 64 73 74\nf 64 74 65\nf 65 74 75\nf 65 75 66\nf 66 75 76\nf 66 76 67\nf 67 76 77\nf 67 77 68\nf 68 77 78\nf 68 78 69\nf 69 78 79\nf 69 79 70\nf 70 79 80\nf 70 80 71\nf 71 80 81\nf 71 81 72\nf 72 81 73\nf 72 73 64\nf 73 82 83\nf 73 83 74\nf 74 83 84\nf 74 84 75\nf 75 84 85\nf 75 85 76\nf 76 85 86\nf 76 86 77\nf 77 86 87\nf 77 87 78\nf 78 87 88\nf 78 88 79\nf 79 88 89\nf 79 89 80\nf 80 89 90\nf 80 90 81\nf 81 90 82\nf 81 82 73\nf 82 91 92\nf 82 92 83\nf 83 92 93\nf 83 93 84\nf 84 93 94\nf 84 94 85\nf 85 94 95\nf 85 95 86\nf 86 95 96\nf 86 96 87\nf 87 96 97\nf 87 97 88\nf 88 97 98\nf 88 98 89\nf 89 98 99\nf 89 99 90\nf 90 99 91\nf 90 91 82\nf 91 100 101\nf 91 101 92\nf 92 101 102\nf 92 102 93\nf 93 102 103\nf 93 103 94\nf 94 103 104\nf 94 104 95\nf 95 104 105\nf 95 105 96\nf 96 105 106\nf 96 106 97\nf 97 106 107\nf 97 107 98\nf 98 107 108\nf 98 108 99\nf 99 108 100\nf 99 100 91\nf 100 109 110\nf 100 110 101\nf 101 110 111\nf 101 111 102\nf 102 111 112\nf 102 112 103\nf 103 112 113\nf 103 113 104\nf 104 113 114\nf 104 114 105\nf 105 114 115\nf 105 115 106\nf 106 115 116\nf 106 116 107\nf 107 116 117\nf 107 117 108\nf 108 117 109\nf 108 109 100\nf 109 118 119\nf 109 119 110\nf 110 119 120\nf 110 120 111\nf 111 120 121\nf 111 121 112\nf 112 121 122\nf 112 122 113\nf 113 122 123\nf 113 123 114\nf 114 123 124\nf 114 124 115\nf 115 124 125\nf 115 125 116\nf 116 125 126\nf 116 126 117\nf 117 126 118\nf 117 118 109\nf 118 127 128\nf 118 128 119\nf 119 128 129\nf 119 129 120\nf 120 129 130\nf 120 130 121\nf 121 130 131\nf 121 131 122\nf 122 131 132\nf 122 132 123\nf 123 132 133\nf 123 133 124\nf 124 133 134\nf 124 134 125\nf 125 134 135\nf 125 135 126\nf 126 135 127\nf 126 127 118\nf 127 136 137\nf 127 137 128\nf 128 137 138\nf 128 138 129\nf 129 138 139\nf 129 139 130\nf 130 139 140\nf 130 140 131\nf 131 140 141\nf 131 141 132\nf 132 141 142\nf 132 142 133\nf 133 142 143\nf 133 143 134\nf 134 143 144\nf 134 144 135\nf 135 144 136\nf 135 136 127\nf 136 145 146\nf 136 146 137\nf 137 146 147\nf 137 147 138\nf 138 147 148\nf 138 148 139\nf 139 148 149\nf 139 149 140\nf 140 149 150\nf 140 150 141\nf 141 150 151\nf 141 151 142\nf 142 151 152\nf 142 152 143\nf 143 152 153\nf 143 153 144\nf 144 153 145\nf 144 145 136\nf 145 154 155\nf 145 155 146\nf 146 155 156\nf 146 156 147\nf 147 156 157\nf 147 157 148\nf 148 157 158\nf 148 158 149\nf 149 158 159\nf 149 159 150\nf 150 159 160\nf 150 160 151\nf 151 160 161\nf 151 161 152\nf 152 161 162\nf 152 162 153\nf 153 162 154\nf 153 154 145\nf 154 1 2\nf 154 2 155\nf 155 2 3\nf 155 3 156\nf 156 3 4\nf 156 4 157\nf 157 4 5\nf 157 5 158\nf 158 5 6\nf 158 6 159\nf 159 6 7\nf 159 7 160\nf 160 7 8\nf 160 8 161\nf 161 8 9\nf 161 9 162\nf 162 9 1\nf 162 1 154\n"
+     }
+    ],
+    "data": {
+     "feeds": [
+      {
+       "field": "elevation",
+       "source": "walk",
+       "min": 0.2,
+       "max": 0.75,
+       "step": 0.04,
+       "intervalUs": 200000,
+       "seed": 9
+      }
+     ]
+    }
+   },
+   {
+    "id": "panel1",
+    "op": "panel",
+    "name": "panel1",
+    "x": 66,
+    "y": 2,
+    "width": 32,
+    "height": 26,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#1b3845"
+     },
+     "fill": "#0a1921",
+     "title": {
+      "text": " MESH ",
+      "style": {
+       "foreground": "#5a8491"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "mesh-name",
+    "op": "text-effect",
+    "name": "mesh-name",
+    "x": 68,
+    "y": 4,
+    "width": 28,
+    "height": 1,
+    "fields": {
+     "text": "Torus",
+     "foreground": "#e6f6f5",
+     "frameUs": 16000,
+     "transition": "cipher-resolve"
+    },
+    "activation": []
+   },
+   {
+    "id": "mesh-size",
+    "op": "label",
+    "name": "mesh-size",
+    "x": 68,
+    "y": 6,
+    "width": 28,
+    "height": 1,
+    "fields": {
+     "text": "162 vertices · 324 faces",
+     "foreground": "#a7cbd2"
+    },
+    "activation": []
+   },
+   {
+    "id": "turns-label",
+    "op": "label",
+    "name": "turns-label",
+    "x": 68,
+    "y": 8,
+    "width": 28,
+    "height": 1,
+    "fields": {
+     "text": "turns",
+     "foreground": "#5a8491"
+    },
+    "activation": []
+   },
+   {
+    "id": "turns",
+    "op": "digits",
+    "name": "turns",
+    "x": 68,
+    "y": 9,
+    "width": 20,
+    "height": 5,
+    "fields": {
+     "value": 0,
+     "face": "segments",
+     "sampling": "braille",
+     "stroke": 1,
+     "foreground": "#59b8b0"
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "value",
+       "source": "counter",
+       "min": 0,
+       "max": 999,
+       "step": 1,
+       "intervalUs": 12566000
+      }
+     ]
+    }
+   },
+   {
+    "id": "draw-label",
+    "op": "label",
+    "name": "draw-label",
+    "x": 68,
+    "y": 15,
+    "width": 28,
+    "height": 1,
+    "fields": {
+     "text": "draw",
+     "foreground": "#5a8491"
+    },
+    "activation": []
+   },
+   {
+    "id": "draw-faces",
+    "op": "button",
+    "name": "draw-faces",
+    "x": 68,
+    "y": 16,
+    "width": 12,
+    "height": 1,
+    "fields": {
+     "label": "Faces",
+     "style": {
+      "normal": {
+       "foreground": "#a7cbd2",
+       "background": "#0f232e"
+      },
+      "focused": {
+       "foreground": "#061118",
+       "background": "#8fd6c2"
+      },
+      "engaged": {
+       "foreground": "#061118",
+       "background": "#59b8b0"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "model",
+       "field": "draw",
+       "value": "faces"
+      },
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "draw-label",
+       "field": "text",
+       "value": "draw: faces"
+      }
+     ]
+    }
+   },
+   {
+    "id": "draw-wire",
+    "op": "button",
+    "name": "draw-wire",
+    "x": 82,
+    "y": 16,
+    "width": 12,
+    "height": 1,
+    "fields": {
+     "label": "Wire",
+     "style": {
+      "normal": {
+       "foreground": "#a7cbd2",
+       "background": "#0f232e"
+      },
+      "focused": {
+       "foreground": "#061118",
+       "background": "#8fd6c2"
+      },
+      "engaged": {
+       "foreground": "#061118",
+       "background": "#59b8b0"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "model",
+       "field": "draw",
+       "value": "wire"
+      },
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "draw-label",
+       "field": "text",
+       "value": "draw: wire"
+      }
+     ]
+    }
+   },
+   {
+    "id": "draw-faces-and-wire",
+    "op": "button",
+    "name": "draw-faces-and-wire",
+    "x": 68,
+    "y": 18,
+    "width": 12,
+    "height": 1,
+    "fields": {
+     "label": "Both",
+     "style": {
+      "normal": {
+       "foreground": "#a7cbd2",
+       "background": "#0f232e"
+      },
+      "focused": {
+       "foreground": "#061118",
+       "background": "#8fd6c2"
+      },
+      "engaged": {
+       "foreground": "#061118",
+       "background": "#59b8b0"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "model",
+       "field": "draw",
+       "value": "faces-and-wire"
+      },
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "draw-label",
+       "field": "text",
+       "value": "draw: both"
+      }
+     ]
+    }
+   },
+   {
+    "id": "draw-points",
+    "op": "button",
+    "name": "draw-points",
+    "x": 82,
+    "y": 18,
+    "width": 12,
+    "height": 1,
+    "fields": {
+     "label": "Points",
+     "style": {
+      "normal": {
+       "foreground": "#a7cbd2",
+       "background": "#0f232e"
+      },
+      "focused": {
+       "foreground": "#061118",
+       "background": "#8fd6c2"
+      },
+      "engaged": {
+       "foreground": "#061118",
+       "background": "#59b8b0"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "model",
+       "field": "draw",
+       "value": "points"
+      },
+      {
+       "when": "activated",
+       "do": "set",
+       "target": "draw-label",
+       "field": "text",
+       "value": "draw: points"
+      }
+     ]
+    }
+   },
+   {
+    "id": "keys",
+    "op": "label",
+    "name": "keys",
+    "x": 68,
+    "y": 21,
+    "width": 28,
+    "height": 2,
+    "fields": {
+     "text": "Tab to a button, Enter to press it.",
+     "foreground": "#2d505e",
+     "wrap": "word"
+    },
+    "activation": []
+   }
+  ],
+  "timeline": [],
+  "sample": "viewer"
+ },
+ {
+  "schema": "argand.project.v2",
+  "name": "Agent console",
+  "viewport": {
+   "columns": 100,
+   "rows": 30
+  },
+  "background": "#0d0e11",
+  "timeUs": 0,
+  "seed": 2030,
+  "story": 3,
+  "seconds": 60.0,
+  "secondsChosen": false,
+  "note": "An agent console: the conversation, a prompt, a status line and an activity timeline. The activity list is a log feed, the status cycles through what the agent is doing, the timeline is a bars feed, the context gauge is a walk and the tool calls arrive as messages. Type in the prompt and press Enter: its rule answers in the status line.",
+  "commands": [],
+  "elements": [
+   {
+    "id": "sky",
+    "op": "backdrop",
+    "name": "sky",
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 30,
+    "fields": {
+     "layers": [
+      {
+       "kind": "field",
+       "field": {
+        "sky": "contours",
+        "skyOptions": {
+         "background": "#0d0e11"
+        }
+       }
+      },
+      {
+       "kind": "stars",
+       "stars": {
+        "sky": "source"
+       }
+      }
+     ],
+     "view": {
+      "background": "#0d0e11",
+      "camera": {
+       "flight": {
+        "kind": "steps",
+        "origin": {
+         "position": [
+          0,
+          0,
+          0
+         ],
+         "yaw": 20,
+         "pitch": -6,
+         "roll": -8
+        },
+        "lookPitchMin": -90,
+        "lookPitchMax": 90,
+        "steps": [
+         {
+          "kind": "turn",
+          "durationUs": 24000000,
+          "speed": 7,
+          "degrees": 60,
+          "bank": 18,
+          "coordinated": true
+         }
+        ]
+       },
+       "exposureUs": 100000
+      },
+      "fovDegrees": 70,
+      "nearDepth": 0.1,
+      "farDepth": 1000
+     },
+     "frameUs": 33000
+    },
+    "activation": []
+   },
+   {
+    "id": "title",
+    "op": "text-effect",
+    "name": "title",
+    "x": 3,
+    "y": 1,
+    "width": 20,
+    "height": 1,
+    "fields": {
+     "text": "A G E N T",
+     "foreground": "#f4f5f8",
+     "transition": "glyph-rain",
+     "frameUs": 16000
+    },
+    "activation": []
+   },
+   {
+    "id": "busy",
+    "op": "wait",
+    "name": "busy",
+    "x": 25,
+    "y": 1,
+    "width": 2,
+    "height": 1,
+    "fields": {
+     "foreground": "#bfd8d2"
+    },
+    "activation": []
+   },
+   {
+    "id": "doing",
+    "op": "label",
+    "name": "doing",
+    "x": 28,
+    "y": 1,
+    "width": 36,
+    "height": 1,
+    "fields": {
+     "text": "reading files",
+     "foreground": "#c3c8d2"
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "text",
+       "source": "cycle",
+       "lines": [
+        "reading files",
+        "planning the change",
+        "editing src/scene.c",
+        "running the tests",
+        "waiting for you"
+       ],
+       "intervalUs": 2500000
+      }
+     ]
+    }
+   },
+   {
+    "id": "panel1",
+    "op": "panel",
+    "name": "panel1",
+    "x": 2,
+    "y": 3,
+    "width": 62,
+    "height": 11,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#2f333b"
+     },
+     "fill": "#131519d8",
+     "title": {
+      "text": " CONVERSATION ",
+      "style": {
+       "foreground": "#7b8290"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "conversation",
+    "op": "label",
+    "name": "conversation",
+    "x": 4,
+    "y": 4,
+    "width": 58,
+    "height": 8,
+    "fields": {
+     "text": "you    Make the dashboard update every second and keep the latency line.\n\nagent  I will set the feed interval to 1 s on the gauges, leave the series at 300 ms, and export the program to check it builds.",
+     "foreground": "#c3c8d2",
+     "wrap": "word"
+    },
+    "activation": []
+   },
+   {
+    "id": "panel2",
+    "op": "panel",
+    "name": "panel2",
+    "x": 2,
+    "y": 14,
+    "width": 62,
+    "height": 11,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#2f333b"
+     },
+     "fill": "#131519d8",
+     "title": {
+      "text": " ACTIVITY ",
+      "style": {
+       "foreground": "#7b8290"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "activity",
+    "op": "choice",
+    "name": "activity",
+    "x": 4,
+    "y": 15,
+    "width": 58,
+    "height": 9,
+    "fields": {
+     "kind": "list",
+     "entries": [
+      {
+       "label": "starting"
+      }
+     ],
+     "selected": 0,
+     "style": {
+      "normal": {
+       "foreground": "#c3c8d2",
+       "background": "#1b1e24"
+      },
+      "focused": {
+       "foreground": "#0d0e11",
+       "background": "#bfd8d2"
+      },
+      "engaged": {
+       "foreground": "#0d0e11",
+       "background": "#d7b9c9"
+      }
+     }
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "entries",
+       "source": "log",
+       "min": 1,
+       "max": 480,
+       "count": 9,
+       "intervalUs": 1100000,
+       "seed": 41,
+       "lines": [
+        "read  apps/studio/form.c  (# lines)",
+        "edit  feed interval -> # ms",
+        "run   ctest: # passed",
+        "grep  \"feeds\" in # files",
+        "think # ms",
+        "write export/c/main.c (# lines)"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "ask",
+    "op": "prompt",
+    "name": "ask",
+    "x": 2,
+    "y": 25,
+    "width": 62,
+    "height": 3,
+    "fields": {
+     "text": "",
+     "lines": "single-line",
+     "prefix": "› ",
+     "framed": true,
+     "border": {
+      "style": "rounded"
+     },
+     "borderInk": {
+      "color": "#2f333b",
+      "alpha": 1
+     },
+     "prefixInk": {
+      "color": "#bfd8d2",
+      "alpha": 1
+     },
+     "textInk": {
+      "color": "#f4f5f8",
+      "alpha": 1
+     },
+     "submitOnEnter": true,
+     "focusable": true
+    },
+    "activation": [],
+    "data": {
+     "rules": [
+      {
+       "when": "editor-submitted",
+       "do": "set",
+       "target": "reply",
+       "field": "text",
+       "value": "Sent. The agent will answer when it finishes this step."
+      }
+     ]
+    }
+   },
+   {
+    "id": "reply",
+    "op": "label",
+    "name": "reply",
+    "x": 3,
+    "y": 28,
+    "width": 61,
+    "height": 1,
+    "fields": {
+     "text": "Type a request and press Enter.",
+     "foreground": "#7b8290"
+    },
+    "activation": []
+   },
+   {
+    "id": "panel3",
+    "op": "panel",
+    "name": "panel3",
+    "x": 66,
+    "y": 3,
+    "width": 32,
+    "height": 9,
+    "fields": {
+     "framed": true,
+     "glyphs": {
+      "style": "rounded"
+     },
+     "border": {
+      "foreground": "#2f333b"
+     },
+     "fill": "#131519d8",
+     "title": {
+      "text": " TIMELINE ",
+      "style": {
+       "foreground": "#7b8290"
+      }
+     }
+    },
+    "activation": []
+   },
+   {
+    "id": "timeline",
+    "op": "plot",
+    "name": "timeline",
+    "x": 68,
+    "y": 4,
+    "width": 28,
+    "height": 7,
+    "fields": {
+     "kind": "bars",
+     "sampling": "half-block",
+     "foreground": "#9aa7c7",
+     "autoY": true,
+     "barGap": 0,
+     "sampleColors": true,
+     "data": [
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      },
+      {
+       "y": 2
+      }
+     ]
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "data",
+       "source": "bars",
+       "min": 1,
+       "max": 12,
+       "step": 4,
+       "count": 14,
+       "intervalUs": 600000,
+       "colors": [
+        "#9aa7c7",
+        "#bfd8d2",
+        "#a99fc9"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "context-label",
+    "op": "label",
+    "name": "context-label",
+    "x": 68,
+    "y": 13,
+    "width": 28,
+    "height": 1,
+    "fields": {
+     "text": "context",
+     "foreground": "#7b8290"
+    },
+    "activation": []
+   },
+   {
+    "id": "context",
+    "op": "progress",
+    "name": "context",
+    "x": 68,
+    "y": 14,
+    "width": 28,
+    "height": 1,
+    "fields": {
+     "value": 50,
+     "maximum": 100,
+     "filled": {
+      "foreground": "#bfd8d2",
+      "background": "#1b1e24"
+     },
+     "remaining": {
+      "foreground": "#2f333b",
+      "background": "#1b1e24"
+     },
+     "ramp": {
+      "kind": "eighths-right"
+     }
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "value",
+       "source": "walk",
+       "min": 20,
+       "max": 90,
+       "step": 3,
+       "intervalUs": 900000,
+       "round": true
+      }
+     ]
+    }
+   },
+   {
+    "id": "tokens-label",
+    "op": "label",
+    "name": "tokens-label",
+    "x": 68,
+    "y": 16,
+    "width": 28,
+    "height": 1,
+    "fields": {
+     "text": "tokens",
+     "foreground": "#7b8290"
+    },
+    "activation": []
+   },
+   {
+    "id": "tokens",
+    "op": "digits",
+    "name": "tokens",
+    "x": 68,
+    "y": 17,
+    "width": 28,
+    "height": 5,
+    "fields": {
+     "value": 0,
+     "face": "segments",
+     "sampling": "braille",
+     "stroke": 1,
+     "foreground": "#d7b9c9"
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "value",
+       "source": "counter",
+       "min": 0,
+       "max": 99999,
+       "step": 37,
+       "intervalUs": 200000
+      }
+     ]
+    }
+   },
+   {
+    "id": "tools",
+    "op": "status-area",
+    "name": "tools",
+    "x": 66,
+    "y": 23,
+    "width": 32,
+    "height": 1,
+    "fields": {
+     "layout": "ordered",
+     "fadeUs": 500000,
+     "text": {
+      "color": "#c3c8d2",
+      "alpha": 1
+     },
+     "hideEmpty": false,
+     "messages": []
+    },
+    "activation": [],
+    "data": {
+     "feeds": [
+      {
+       "field": "messages",
+       "source": "messages",
+       "min": 1,
+       "max": 99,
+       "intervalUs": 2000000,
+       "lines": [
+        "tool: read_file #",
+        "tool: run_tests (#)",
+        "tool: search # hits",
+        "tool: edit #"
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "timeline": [],
+  "sample": "agent"
+ }
+]

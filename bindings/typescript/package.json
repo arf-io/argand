@@ -1,0 +1,27 @@
+{
+  "name": "@arf-io/argand",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Make terminal programs in TypeScript with Argand: charts, editors, 3D models and animation, drawn in text cells, with the library as WebAssembly",
+  "license": "Apache-2.0 AND Unicode-3.0",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./webgl": {
+      "types": "./dist/webgl.d.ts",
+      "import": "./dist/webgl.js"
+    },
+    "./argand.wasm": "./dist/argand.wasm"
+  },
+  "files": ["dist", "examples", "NOTICE"],
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "prepack": "node tools/prepack.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

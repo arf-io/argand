@@ -1,0 +1,51 @@
+{
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 1300000,
+ "steps": [
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#101319"
+  },
+  {
+   "op": "box",
+   "id": "stage",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 80,
+     "max": 80,
+     "bounded": true
+    },
+    "rows": {
+     "min": 24,
+     "max": 24,
+     "bounded": true
+    }
+   },
+   "parent": "screen"
+  },
+  {
+   "op": "backdrop",
+   "id": "background",
+   "parent": "stage",
+   "stage": "aurora",
+   "view": {
+    "background": "#101319"
+   },
+   "frameUs": 1000,
+   "stageOptions": {
+    "grid": "braille"
+   }
+  }
+ ]
+}

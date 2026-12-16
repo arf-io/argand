@@ -1,2 +1,523 @@
-# argand
-Argand: a C library for terminal, window and web user interfaces, with bindings for Go, Rust, Python and TypeScript.
+# Argand
+
+Argand is a C library for making terminal programs. It gives you buttons,
+lists, an editor, charts, graphs, 3D models and skies of moving stars, and
+you put them together in rows, columns, stacks and windows. It also does the
+work underneath: it lays out text (emoji, double-width and right-to-left
+text too), moves things, mixes colours and sends a terminal only what
+changed. The same program can run in a terminal, in a
+window and in a browser.
+
+Version 0.1.0 uses native ABI 3, and there are bindings for Go, Rust,
+TypeScript and Python.
+
+[Try it in your browser](https://argand.dev/) · [Quickstart](docs/QUICKSTART.md) · [Install and compatibility](docs/COMPATIBILITY.md) · [Language bindings](docs/BINDINGS.md)
+
+## See it running
+
+**[argand.dev](https://argand.dev/)** runs the SDK in
+your browser: the same C programs you build here, compiled to WebAssembly.
+[Every component](https://argand.dev/docs/components/) has a page
+there where it runs, with its looks, its settings and the code that draws it in
+JSON, C, Rust, Go, Python and TypeScript.
+
+The [Gallery](https://argand.dev/gallery/) is a hall of running
+screens to walk through ([apps/gallery](apps/gallery)).
+
+<!-- live: gallery -->
+
+Each screen, an exhibit, is a JSON document and the code that gives it its data
+([apps/exhibits](apps/exhibits/README.md)). In the hall, the digits 1 to 9
+redraw all of them in one of the SDK's page palettes, and 0 gives each its own
+colours again. Signal Desk's data comes from C, Rust, Go, Python or TypeScript;
+[apps/players](apps/players) plays it from the first four, and the frames they
+write are the same byte for byte. The other exhibits play in the C player. Six
+of them:
+
+| Exhibit | What it is |
+|---|---|
+| Prompt Materials | Sixteen looks for a prompt. Choose one and type in it; the settings behind it and the scene command that asks for it are beside it. |
+| Oblique Sky | Stars streaming at a slant over a coloured haze. Nine settings change it while it runs: heading, slant, speed, streak, density, twinkle, haze depth, hue turn and camera roam. |
+| Page Palettes | One small screen in nine sets of colours, and what each colour is for. |
+| Night Radio | Eight tunes a small sequencer writes as it plays. You see the notes; there is no sound. Each tune has a background and a way for its title to arrive. |
+| Writing Room | Write a draft, then set it in type. The text arrives by one of ten transitions. |
+| Tidewatch | This machine's processors, memory, load, network and disk, read twice a second. The arrow keys and the wheel go back through past readings. A web page cannot read your machine, so there the readings are made up, and it says so. |
+
+The [Studio](https://argand.dev/studio/) is for making a screen by
+hand ([apps/studio](apps/studio)).
+
+<!-- live: studio -->
+
+You place parts, set their values, move them on a timeline, and export the
+screen with a program that plays it in C, Rust, Go, Python or TypeScript. It
+also opens a program in any of those languages that sends scene commands, by
+reading it, not running it: `argand-studio --import FILE`
+([Importing a program](docs/SCENE.md#importing-a-program)).
+
+[site/](site/README.md) builds the web pages.
+
+In a terminal the programs are `argand-gallery`, `argand-studio` and
+`argand-front`:
+
+```sh
+./build-argand-now                                # builds the SDK and all three
+./build-apps/gallery/argand-gallery
+./build-apps/gallery/argand-gallery --gui         # in a window, with GTK 4
+./build-apps/gallery/argand-gallery --tui --gui   # in both at once
+```
+
+## Examples to run
+
+The [Catalogue and Workshop](gallery/README.md) are two web pages, one HTML
+file each, with the SDK inside them as WebAssembly. The Catalogue plays
+every component and effect with its settings beside it. In the Workshop you
+put them together and export a program.
+`node tools/gallery/build.mjs` writes both pages to `dist/`.
+
+### You decide how it looks
+
+A component has no look of its own. Glyphs, palettes, colour formulas and
+presets are values you pass in, as options, skins, paint hooks and
+callbacks. These examples each build a whole look that way, using only the
+public API.
+
+<!-- live: look model/turning-knot, look background/palette-field, look weather/starburst, look window-opening/portal -->
+
+| Example | What it draws |
+|---|---|
+| [widget-sheet](examples/widget-sheet/README.md) | 19 kinds of widget, each dressed by its options and a paint hook |
+| [mixed-materials](examples/mixed-materials/README.md) | A 160 × 52 screen of donuts in three samplings, a progress bar, a braille line and text over a wave background |
+| [stage-sheet](examples/stage-sheet/README.md) | 14 stage node kinds, status areas, the SDK's stage backgrounds and 16- or 256-colour reductions |
+| [scenic-art](examples/scenic-art/README.md) | Five landscapes from world-space art, drawn into the depth canvas or the SDK's own 3D raster |
+| [model-view](examples/model-view/README.md) | Any OBJ model, as faces, lines, both or points |
+| [text-transitions](examples/text-transitions/main.c) | The SDK's 36 stock text transitions, every parameter on the command line |
+| [window-catalog](examples/window-catalog/main.c) | The SDK's 43 stock window transitions in three scenes, its 15 window backgrounds, title-bar chrome and a modal layer |
+| [weather-catalog](examples/weather-catalog/main.c) | The SDK's 28 stock weathers, 4 surface fields and electrical arcs |
+| [camera-sky](examples/camera-sky/README.md) | Camera rigs, flight plans, and skies composed from the SDK's 7 sky fields, 2 starfields and 15 window backgrounds |
+| [prompt-catalog](examples/prompt-catalog/main.c) | Prompt presentations, caret styles, typing effects, status areas, vim-style editing and the SDK's 16 stock prompt materials |
+| [surface-flow-float](examples/surface-flow-float/README.md) | Waves, flowing water, foam, deposits and things that float |
+| [graph-3d](examples/graph-3d/README.md) | A work graph laid out and drawn in 3D with cards, an inspector and stars |
+| [asset-lab](examples/asset-lab/main.c) | TheDraw and TrueType lettering, cell art, palettes and the SDK's 24 stock materials |
+| [scene-json](examples/scene-json/main.c) | 22 of the example screens and 38 widget states as JSON documents |
+
+One setting chooses what a picture is drawn with: whole cells, half blocks,
+sextants, braille and more. Open this one's page and change it:
+
+<!-- live: look donut-chart -->
+
+Where to set it:
+
+- [`<argand/skin.h>`](include/argand/skin.h) holds the glyphs a
+  component draws with: bar ramps, rule patterns, border sets, cursor and
+  scrollbar glyphs, and the marks beside buttons, items and choices.
+- `argand_tree_set_paint_hook` changes, adds to or replaces what any part paints,
+  yours or ours: every glyph and every fill, including the text of labels,
+  buttons and editors.
+- `argand_tree_set_post_process` rewrites the finished frame.
+- `argand_cell_sample_with` and [`<argand/mix.h>`](include/argand/mix.h)
+  choose how subcell colours are averaged and mixed.
+- [`<argand/scene.h>`](docs/SCENE.md) builds and changes all of it from
+  JSON commands, with values, expressions, triggers and schedules.
+
+The [reference by area](docs/areas/README.md) has a page for each part of the
+library, with its headers, options, example and tests.
+
+The [scene-gallery example](examples/scene-gallery/README.md) runs Flight
+Deck, Tidal Console, Signal Desk and an agent workspace with streamed text
+and file diffs.
+
+## Build it
+
+You need a C99 compiler, CMake 3.20 or newer, and make or Ninja. The library
+itself needs only the C and math libraries.
+
+```sh
+./build-argand-now
+```
+
+It first says which of those tools it found. For one that is missing it names
+the download, its size and its SHA-256, and asks. The file comes from the
+tool's own makers, is checked before it is unpacked, and stays in
+`build/tools`. The list is
+[tools/build-argand-now/needs.txt](tools/build-argand-now/needs.txt).
+
+Then it compares this source with the latest release on GitHub, by the
+SHA-256 of every file. If they differ it says so, and can show you the files
+and their lines, side by side or one above the other. `./build-argand-now
+--diff` does only that, and `--no-check` leaves it out. The check finds a
+source that was changed or damaged on its way to you. It cannot protect you
+from a copy whose `build-argand-now` was changed too.
+
+This sets up, builds and installs the SDK, builds the Gallery and the Studio
+with it, and shows all of that on a screen drawn with the SDK it is building.
+Run it again after a change: it does only what is left. `--test` builds and
+runs the tests too, `--plain` writes lines, and `--help` lists the rest. The
+screen is a small program to read: [tools/build-argand-now](tools/build-argand-now).
+
+To build the library by itself:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build
+ctest --test-dir build --output-on-failure
+./build/argand_disk
+```
+
+The last line runs [examples/disk.c](examples/disk.c), which tells you how
+full the disk is:
+
+```text
+disk  █████▋                                        14.6 of 16.8 GB left
+```
+
+This is all of it. The screen is four commands in JSON: a row, and in it a
+label, a bar that takes the room that is left, and another label.
+
+```c
+/* How full is the disk? Prints one line and leaves: argand_disk [DIRECTORY] */
+#define _XOPEN_SOURCE 700
+#include <argand/abi.h>
+#include <argand/present.h>
+#include <argand/scene.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/statvfs.h>
+
+static ArgandResult print(void *file, ArgandByteView text)
+{
+    return fwrite(text.data, 1, text.count, file) == text.count ? ARGAND_RESULT_OK : ARGAND_RESULT_TRANSPORT_FAILED;
+}
+
+int main(int count, char **words)
+{
+    struct statvfs disk;
+    if (statvfs(count > 1 ? words[1] : ".", &disk)) { perror("argand_disk"); return 1; }
+    if (!disk.f_blocks) { fputs("argand_disk: that is not on a disk\n", stderr); return 1; }
+    const double size = (double)disk.f_blocks * (double)disk.f_frsize, left = (double)disk.f_bavail * (double)disk.f_frsize;
+
+    /* The screen: a bar that takes the room the two labels leave. */
+    char screen[640];
+    snprintf(screen, sizeof screen,
+        "[{\"op\": \"box\", \"id\": \"line\", \"kind\": \"row\", \"gap\": 2, \"items\": [{}, {\"growColumns\": true}, {}]},"
+        " {\"op\": \"label\", \"id\": \"name\", \"parent\": \"line\", \"text\": \"disk\", \"foreground\": \"#ffffff\"},"
+        " {\"op\": \"progress\", \"id\": \"bar\", \"parent\": \"line\", \"value\": %.0f, \"maximum\": 1000,"
+        "  \"ramp\": {\"kind\": \"eighths-right\"}, \"filled\": {\"foreground\": \"#ffffff\"}},"
+        " {\"op\": \"label\", \"id\": \"left\", \"parent\": \"line\", \"foreground\": \"#ffffff\","
+        "  \"text\": \"%.1f of %.1f GB left\"}]",
+        1000.0 * (1.0 - left / size), left / 1e9, size / 1e9);
+
+    ArgandScene *scene = NULL;
+    const ArgandFrame *frame;
+    ArgandAnsiPresenter out = {.capabilities = {.utf8 = true, .width = {ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}},
+                               .matte = {0, 0, 0, 255}, .write = print, .write_context = stdout};
+    ArgandResult result = argand_scene_create(NULL, NULL, &scene);
+    if (result == ARGAND_RESULT_OK) result = argand_scene_register_stock(scene);
+    if (result == ARGAND_RESULT_OK) result = argand_scene_command(scene, (ArgandByteView){screen, strlen(screen)});
+    if (result == ARGAND_RESULT_OK) result = argand_scene_render(scene, (ArgandCellSize){72, 1}, &frame);
+    if (result == ARGAND_RESULT_OK) result = argand_ansi_present(&out, frame, 0);
+    if (result != ARGAND_RESULT_OK) fprintf(stderr, "argand_disk: %s\n", argand_result_name((int32_t)result));
+    argand_scene_destroy(scene);
+    return result != ARGAND_RESULT_OK;
+}
+```
+
+`./build/argand_motion --animate` shows movement: two labels on paths of
+their own and a progress bar, for six seconds. Ctrl+C stops it and puts your
+terminal back. With a number of milliseconds instead, it prints the one
+picture for that moment.
+
+## What is in it
+
+Each entry names the header to include, then its contract, which says
+exactly how it behaves, and a program in this repository that uses it.
+
+### Time and movement
+
+- `<argand/animation.h>` and `<argand/motion.h>`: tweens, keyframes,
+  springs and paths. You pass in the time and choose what to move. A spring
+  can be given a new goal half way and keeps its position and speed, or it
+  can settle at once. With reduced motion it goes straight to its goal.
+  [Springs](docs/CONTRACTS.md#springs-and-retargeting) ·
+  [Example](tests/consumer/spring.c)
+- `<argand/timeline.h>`: several tracks one after the other or side by
+  side, sampled at any moment, with pauses, skips, limits on speed, stepped
+  clocks, and random tracks and delays that come out the same every time.
+  [Timelines](docs/CONTRACTS.md#timelines-and-track-modifiers) ·
+  [Example](tests/consumer/timeline.c)
+
+### Text
+
+- `<argand/text_layout.h>`: measures and wraps text without a screen, and
+  tells you where each character ends up and which bytes it came from. It
+  knows double-width characters, tabs and right-to-left text. For cells you
+  write yourself, there is `<argand/frame.h>`.
+  [Layout and caret](docs/CONTRACTS.md#terminal-text-layout-and-caret-mapping)
+- `<argand/text.h>`: checks UTF-8 and steps through it one visible
+  character at a time, so that an emoji made of several code points, or a
+  letter with its accent, stays in one piece.
+- `<argand/text_effect.h>` and `<argand/text_transition.h>`: text that
+  arrives, moves, changes and leaves, letter by letter, with 36 transitions
+  to choose from by name.
+  [Animated text](docs/CONTRACTS.md#animated-text-effects) ·
+  [Recipes](docs/TEXT-RECIPES.md)
+- `<argand/editor.h>`: the text behind an editor: selection, moving by
+  character, replacing, undo, history, key maps and registers that
+  editors can share. Typing and pasting work without any key map.
+  [Editor](docs/CONTRACTS.md#editor-buffer-and-grapheme-selection) ·
+  [Undo and history](docs/CONTRACTS.md#editor-undo-and-submitted-history) ·
+  [Key maps and registers](docs/CONTRACTS.md#opt-in-editor-key-maps-and-registers) ·
+  [Example](tests/consumer/editor.c)
+- `<argand/tdf.h>` and `<argand/outline_font.h>`: big lettering, from
+  TheDraw `.tdf` fonts (colour, block and outline) and from TrueType and CFF
+  fonts. [Assets](docs/areas/assets.md)
+
+TheDraw fonts are read by the layout
+[tdfiglet](https://github.com/arf-io/tdfiglet) documents in its
+`docs/TDF-CLASSIC.md`. tdfiglet is by the author of this SDK, and prints
+text in these fonts from the command line; `-L` lists the fonts in a file.
+Its repository has 1198 font files with 3711 fonts in them, in
+[`fonts/`](https://github.com/arf-io/tdfiglet/tree/master/fonts) and
+[`unused-fonts/`](https://github.com/arf-io/tdfiglet/tree/master/unused-fonts),
+and `argand_tdf_decode` reads them all.
+
+### Parts for a screen
+
+- `<argand/widgets.h>` and `<argand/controls.h>`: labels, panels, rules,
+  buttons, items, choices and indicators. What somebody does with them
+  comes back to you as typed changes, read with `argand_control_event_decode`.
+  An editor can sit in a panel as an input field, or be read-only as a page
+  to scroll. [Controls](docs/CONTRACTS.md#basic-controls-and-typed-intents) ·
+  [Example](tests/consumer/controls.c)
+- `<argand/layout.h>` and `<argand/viewport.h>`: rows, columns, stacks,
+  and views that scroll. [Example](tests/consumer/composition.c)
+- `<argand/plot.h>`: bars, pies, donuts, scatter plots, lines, separate
+  edges and large digits.
+  [Plots](docs/CONTRACTS.md#plot-and-numeric-components) ·
+  [Example](tests/consumer/plot.c)
+- `<argand/graph.h>`, in `Argand::graph`: your nodes and edges laid out
+  in layers, in rings or by force. Nodes can be pinned and selected.
+  [Graphs](docs/CONTRACTS.md#graph-layout-and-mounted-graph-view) ·
+  [Example](tests/consumer/graph_workflow.c)
+- `<argand/window.h>`: windows that float, dock and move, holding
+  components or content of your own. `<argand/window_transition.h>` has 43
+  ways for one to open and close, and `<argand/window_background.h>` has 15
+  moving backgrounds, a palette and glass.
+  [Windows](docs/CONTRACTS.md#window-workspace-and-panel-content-providers)
+- `<argand/notification.h>`: messages that go away by themselves, and
+  status cards that stay.
+  [Notifications](docs/CONTRACTS.md#notifications-and-persistent-status-cards)
+- `<argand/prompt_material.h>`: 16 looks for a prompt by name, from a line
+  under twinkling stars to a playground of menu, bars and a moving graph.
+  Each can be any size, with its own cursor, around a line you can type in.
+  [Prompt materials](docs/CONTRACTS.md#stock-prompt-materials-and-the-prompt-surface) ·
+  [Example](tests/consumer/prompt_look.c)
+
+### Drawing and colour
+
+- `<argand/text_paint.h>`, `<argand/content.h>` and
+  `<argand/present.h>`: draw styled text on a clipped surface, bring your
+  own cells and pictures, and send a frame to a terminal or a file.
+- `<argand/panel_transform.h>`: move, scale and turn a drawn panel, through
+  clips and moving masks.
+  [Panels](docs/CONTRACTS.md#panel-projection-and-transitions) ·
+  [Recipes](docs/PANEL-RECIPES.md)
+- `<argand/pattern_material.h>`: 24 materials by name for any part of a
+  screen: colours that move in OKLCH, OKLab, HSL, HSV, RGB or CMYK, and 12
+  patterns (plasma, aurora, moire, chevrons, rings and more), each with a
+  palette of its own.
+  [Materials](docs/CONTRACTS.md#stock-materials-and-the-pattern-material) ·
+  [Example](tests/consumer/pattern_material.c)
+- `<argand/widget_look.h>`: four looks for any widget: a hue that travels
+  along a rule, a hue for each segment of a digit, bars that brighten as they
+  grow, and a fill that breathes. Each can also be named in a scene.
+  [Widget looks](docs/CONTRACTS.md#widget-looks) ·
+  [Example](tests/consumer/widget_look.c)
+- `<argand/color_reduction.h>`: shows a screen as a terminal with 16 or 256
+  colours would, or in a palette of your own.
+  [Colour reductions](docs/CONTRACTS.md#colour-reductions) ·
+  [Example](tests/consumer/color_reduction.c)
+
+### Skies, weather and backgrounds
+
+Weather, skies and stage backgrounds are in `Argand::spatial`.
+
+- `<argand/particle.h>` and `<argand/particle_effect.h>`: particles with
+  trails, and ready bursts, nova, glitter, rain, snow, embers, leaves, sparks,
+  fireworks and branching lightning. The same seed and time give the same
+  picture. [Particles](docs/CONTRACTS.md#seeded-particle-emission-motion-and-trails) ·
+  [Effects](docs/CONTRACTS.md#visual-particle-recipes-and-branches) ·
+  [Example](tests/consumer/particles.c),
+  [another](tests/consumer/particle_effects.c)
+- `<argand/field.h>`: ripples and waves, as numbers to move things by or as
+  colour behind a screen.
+  [Fields](docs/CONTRACTS.md#optical-fields-ripple-trains-and-analytic-waves) ·
+  [Example](tests/consumer/fields.c)
+- `<argand/deposit.h>`: what falls can pile up in cells and be thrown up
+  again. The example is a survey screen with fields, particles, an editor, a
+  graph and a plot. [Deposits](docs/CONTRACTS.md#deposits-tiles-and-re-emission) ·
+  [Example](tests/consumer/visual_terminal.c)
+- `<argand/weather.h>`: 28 kinds of weather by name, from embers, sparks and
+  rain to snow that settles on a floor, with 4 moving surfaces and electrical
+  arcs. [Weather](docs/CONTRACTS.md#stock-weathers-surface-fields-and-electrical-arcs) ·
+  [Example](tests/consumer/weather.c)
+- `<argand/sky.h>`: 7 skies by name, from a flat background to plasma, light
+  through water, contours and haze, under twinkling stars or stars that streak
+  past a moving camera. [Skies](docs/CONTRACTS.md#stock-skies) ·
+  [Example](tests/consumer/sky.c)
+- `<argand/stage_background.h>`: 12 backgrounds by name, one for each kind
+  of pattern, with ripples, stars and novas, in half blocks, whole cells or
+  braille. [Stage backgrounds](docs/CONTRACTS.md#stage-backgrounds) ·
+  [Example](tests/consumer/stage_background.c)
+- `<argand/stage_look.h>`: the moving text colours that go with them, and
+  digits four cells by five.
+  [Stage inks](docs/CONTRACTS.md#stage-inks-and-the-stage-digit-face)
+
+### Keeping a screen up to date
+
+- `<argand/scene.h>`: a whole screen from JSON commands, as in the program
+  above. [Scenes](docs/SCENE.md)
+- `<argand/binding.h>`: ties the properties of a component to values and to
+  things worked out from them. Either every change is made or none is.
+  [Bindings to values](docs/CONTRACTS.md#typed-properties-and-explicit-bindings) ·
+  [Example](tests/consumer/binding.c)
+- `<argand/style.h>`: style sheets. Rules choose parts by state, role, what
+  they are inside, or the text in them.
+  [Style sheets](docs/CONTRACTS.md#stylesheets-states-and-text-regions) ·
+  [Example](tests/consumer/style.c)
+- `<argand/event_rules.h>`: says which events a component answers, when, and
+  what it tells your program.
+  [Event rules](docs/CONTRACTS.md#event-rules-and-typed-intents) ·
+  [Example](tests/consumer/event_rules.c)
+- `<argand/property.h>`, `<argand/schedule.h>` and `<argand/state.h>`:
+  set several properties at once, do it later, and save a screen's state and
+  bring it back.
+  [Scheduling](docs/CONTRACTS.md#scheduled-batches-and-scoped-subscriptions) ·
+  [Snapshots](docs/CONTRACTS.md#versioned-property-snapshots) ·
+  [Example](tests/consumer/state_update.c)
+
+## Use it in your own project
+
+```sh
+cmake --install build --prefix "$PWD/install"
+```
+
+In your project's `CMakeLists.txt`:
+
+```cmake
+find_package(Argand 0.1 CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE Argand::argand)
+```
+
+and configure it with `-DCMAKE_PREFIX_PATH=/absolute/path/to/install`. The
+installed package has the headers, a static library, its CMake files, and the
+licences of the SDK and of the Unicode data. It builds from this
+checkout alone.
+
+Two more parts are separate. For 3D (cameras, meshes, projection, picking, contact), ask for `spatial`:
+
+```cmake
+find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial)
+target_link_libraries(my_app PRIVATE Argand::spatial)
+```
+
+[Spatial contract](docs/CONTRACTS.md#spatial-transforms-paths-and-cameras)
+· [A mesh](tests/consumer/spatial_mesh.c)
+· [Movement and contact](tests/consumer/spatial_surface.c)
+· [Model Bench, in a terminal](examples/model-bench/README.md)
+
+For waves, flowing water, spray, foam and heat, include
+`<argand/simulation.h>`, ask for `simulation` and link
+`Argand::simulation`. It needs `spatial`.
+[Simulation contract](docs/CONTRACTS.md#water-waves-channel-flow-and-spray)
+· [Flow](tests/consumer/surface_flow.c)
+· [Transport](tests/consumer/surface_transport.c)
+
+To build the SDK without them, configure it with
+`-DARGAND_BUILD_SPATIAL=OFF` or `-DARGAND_BUILD_SIMULATION=OFF`.
+
+These check a build: that a fresh C and a fresh C++ project can use the
+installed package, that the movement example leaves a terminal as it found
+it, and (with tmux) that what reaches a real terminal is what was drawn.
+
+```sh
+python3 tools/check_install.py build
+python3 tools/check_terminal.py
+python3 tools/check_presentation.py build
+```
+
+And this runs the tests with the address and undefined-behaviour sanitizers:
+
+```sh
+cmake -S . -B build-sanitize -DARGAND_SANITIZE=ON
+cmake --build build-sanitize
+ctest --test-dir build-sanitize --output-on-failure
+```
+
+## Components of your own
+
+A component is a few callbacks: how big it wants to be, how to draw it, what
+to do with a key or a click, and when it next needs to change. The ones in
+the library are made the same way, with `<argand/component.h>`. Start with the
+[custom component tutorial](docs/CUSTOM-COMPONENT.md); the rules are in the
+[component contract](docs/CONTRACTS.md#component-tree-and-publication), and
+[an animated one](tests/consumer/component.c) is in the tests.
+
+## Where a program can run
+
+- **A terminal.** Link `Argand::posix_host` and include
+  `<argand/posix_host.h>`. Open the host with what the terminal can do and
+  the time, call `argand_posix_host_step` in your loop, and close it at the end.
+  It looks after keys, the mouse, resizing and drawing.
+  `argand_posix_terminal_probe` finds out what the terminal can do; when output
+  goes to a file instead, `ArgandAnsiPresenter` writes plain text.
+  [POSIX host contract](docs/CONTRACTS.md#posix-terminal-host) ·
+  [Example of both](tests/consumer/terminal_profile.c)
+- **The Windows console.** [Windows host](docs/WINDOWS-HOST.md)
+- **A browser.** Link `Argand::web_host` and include
+  `<argand/web_host.h>`. It listens on 127.0.0.1 only, prints nothing, and
+  lets in a browser that opens the address `argand_web_host_url` gives you. It can
+  be the only place the program shows, or a second one beside a terminal.
+  [Web host contract](docs/CONTRACTS.md#web-host) ·
+  [Web host page](docs/areas/web-host.md)
+- **A window.** Link `Argand::gtk_host`, which is built where GTK 4 is
+  found, and include `<argand/gtk_host.h>`. Call `argand_gtk_host_step` in your
+  loop. It can also sit beside a terminal or a browser.
+  [GTK host contract](docs/CONTRACTS.md#gtk-host) ·
+  [GTK host page](docs/areas/gtk-host.md)
+- **All of them from one program.** The app kit (`ArgandKit::kit`, built from
+  `apps/kit`) adds `--tui`, `--gui`, both at once, `--serve`, `--web-only` and
+  a headless mode to your program. It uses GTK itself, where `pkg-config`
+  finds it, and not `Argand::gtk_host`.
+  [Window harness page](docs/areas/window-harness.md)
+- **Somewhere else.** The tree and the frames do not know what shows them. If
+  your program already owns the terminal, or draws cells some other way, use
+  them with a host of your own.
+
+When you want to write a whole application, the
+[quickstart](docs/QUICKSTART.md) builds Field Log, which has an input line, a
+list, a progress bar, a page to scroll and a component of its own. The
+[control reference](docs/CONTROL-REFERENCE.md) has the keys.
+
+## Contributing
+
+People and agents are both welcome. A pull request needs tests that show the
+change works and that it refuses bad input, at least 70% line coverage of
+what changed, and checks that pass; [CONTRIBUTING.md](CONTRIBUTING.md) has
+the details. [LLMs.md](LLMs.md) is a guide for language
+models making screens, components and effects with the SDK.
+[AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md) and [GEMINI.md](GEMINI.md) are working instructions
+for agents in this repository. [skills/](skills/README.md) holds the same
+knowledge as agent skills, split by task and installed with the SDK. Report bugs at
+<https://github.com/arf-io/argand/issues>. The licence is
+[Apache License 2.0](LICENSE.md).
+
+## Documentation
+
+- [Installation and compatibility](docs/COMPATIBILITY.md)
+- [Component catalog](docs/COMPONENTS.md)
+- [JSON scene layer](docs/SCENE.md)
+- [Component packs](docs/PACKS.md)
+- [Reference by area](docs/areas/README.md)
+- [Public contracts](docs/CONTRACTS.md)
+- [Language bindings](docs/BINDINGS.md)
+- [Release builds and package contents](docs/RELEASES.md)

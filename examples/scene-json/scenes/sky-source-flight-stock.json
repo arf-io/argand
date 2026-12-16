@@ -1,0 +1,66 @@
+{
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1000000,
+ "steps": [
+  {
+   "op": "backdrop",
+   "id": "sky",
+   "layers": [
+    {
+     "kind": "field",
+     "field": {
+      "sky": "solid"
+     }
+    },
+    {
+     "kind": "stars",
+     "stars": {
+      "sky": "source"
+     }
+    }
+   ],
+   "view": {
+    "background": "#111018",
+    "camera": {
+     "flight": {
+      "kind": "steps",
+      "origin": {
+       "position": [
+        0,
+        0,
+        0
+       ],
+       "yaw": -18,
+       "pitch": 8,
+       "roll": 12
+      },
+      "lookPitchMin": -90,
+      "lookPitchMax": 90,
+      "steps": [
+       {
+        "kind": "turn",
+        "durationUs": 18000000,
+        "speed": 9,
+        "degrees": -90,
+        "bank": 32,
+        "coordinated": true
+       }
+      ]
+     },
+     "exposureUs": 100000
+    },
+    "fovDegrees": 70,
+    "nearDepth": 0.1,
+    "farDepth": 1000
+   },
+   "clock": {
+    "expression": {
+     "time": "us"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,54 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "environment",
+   "stars": 180,
+   "style": "plasma"
+  },
+  {
+   "op": "field",
+   "effect": "surface-field/silk-tide",
+   "x": 30,
+   "y": 18,
+   "lifeMs": 7000,
+   "strength": 0.68,
+   "width": 1.7,
+   "speed": 9
+  },
+  {
+   "op": "field",
+   "effect": "surface-field/opal-fronts",
+   "x": 92,
+   "y": 25,
+   "lifeMs": 8000,
+   "strength": 0.52,
+   "width": 1.2,
+   "speed": 7
+  },
+  {
+   "op": "prompt",
+   "alpha": 0.12
+  },
+  {
+   "op": "draft",
+   "text": "Every letter keeps the moving background. Type here; data is immediate.",
+   "emitWeather": false
+  },
+  {
+   "op": "pause",
+   "paused": false
+  }
+ ]
+}

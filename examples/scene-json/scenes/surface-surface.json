@@ -1,0 +1,956 @@
+{
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1500000,
+ "steps": [
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#11151f"
+  },
+  {
+   "op": "box",
+   "id": "layers",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 52,
+     "max": 52,
+     "bounded": true
+    }
+   },
+   "parent": "screen"
+  },
+  {
+   "op": "simulation-view",
+   "background": "#11151f",
+   "sampling": "half-block",
+   "meshSampling": "half-block",
+   "camera": {
+    "position": [
+     22,
+     18,
+     38
+    ],
+    "yaw": -28,
+    "pitch": -17,
+    "roll": 0,
+    "fov": 65,
+    "span": 65,
+    "orthographic": false,
+    "columns": 160,
+    "rows": 48
+   },
+   "floor": {
+    "enabled": true,
+    "visible": false,
+    "height": 0,
+    "restitution": 0.18,
+    "friction": 0.65,
+    "settleSpeed": 0.6,
+    "reentrainSpeed": 6,
+    "cellSize": 3,
+    "alpha": 0.15,
+    "evaporation": 0.04,
+    "wetnessGain": 0.03,
+    "deposits": {
+     "maxIndividual": 256,
+     "maxTiles": 128,
+     "overflow": "merge-to-tile",
+     "retentionUs": 0,
+     "fadeUs": 0
+    },
+    "sampling": "half-block",
+    "lineColor": "#547b77",
+    "matteColor": "#374238"
+   },
+   "triangles": [
+    {
+     "a": [
+      -14,
+      0,
+      -8
+     ],
+     "b": [
+      -2,
+      3,
+      -8
+     ],
+     "c": [
+      -2,
+      3,
+      8
+     ],
+     "color": "#526f78",
+     "alpha": 0.72,
+     "surface": 1
+    },
+    {
+     "a": [
+      -14,
+      0,
+      -8
+     ],
+     "b": [
+      -2,
+      3,
+      8
+     ],
+     "c": [
+      -14,
+      0,
+      8
+     ],
+     "color": "#526f78",
+     "alpha": 0.72,
+     "surface": 1
+    },
+    {
+     "a": [
+      2,
+      0,
+      -8
+     ],
+     "b": [
+      14,
+      3,
+      -8
+     ],
+     "c": [
+      14,
+      3,
+      8
+     ],
+     "color": "#526f78",
+     "alpha": 0.72,
+     "surface": 2
+    },
+    {
+     "a": [
+      2,
+      0,
+      -8
+     ],
+     "b": [
+      14,
+      3,
+      8
+     ],
+     "c": [
+      2,
+      0,
+      8
+     ],
+     "color": "#526f78",
+     "alpha": 0.72,
+     "surface": 2
+    }
+   ],
+   "surfaces": [
+    {
+     "id": 1,
+     "hidden": false,
+     "passive": false,
+     "response": {
+      "wetnessGain": 0.05,
+      "evaporation": 0.025,
+      "thermalEvaporation": 0.1,
+      "heatGain": 0.3,
+      "cooling": 0.06
+     },
+     "darkening": 0.55,
+     "heatStrength": 0.55,
+     "heatColor": "#ff8844",
+     "restitution": 0.25,
+     "friction": 0.4,
+     "settleSpeed": 0.6,
+     "reentrainSpeed": 6,
+     "deposits": {
+      "maxIndividual": 8,
+      "maxTiles": 8,
+      "overflow": "merge-to-tile",
+      "retentionUs": 0,
+      "fadeUs": 0
+     }
+    },
+    {
+     "id": 2,
+     "hidden": true,
+     "passive": false,
+     "response": {
+      "wetnessGain": 0.05,
+      "evaporation": 0.025,
+      "thermalEvaporation": 0.1,
+      "heatGain": 0.3,
+      "cooling": 0.06
+     },
+     "darkening": 0.55,
+     "heatStrength": 0.55,
+     "heatColor": "#ff8844",
+     "restitution": 0.25,
+     "friction": 0.4,
+     "settleSpeed": 0.6,
+     "reentrainSpeed": 6,
+     "deposits": {
+      "maxIndividual": 8,
+      "maxTiles": 8,
+      "overflow": "merge-to-tile",
+      "retentionUs": 0,
+      "fadeUs": 0
+     }
+    }
+   ],
+   "thickness": [],
+   "flows": [],
+   "sinks": [],
+   "bodies": [],
+   "emitters": [
+    {
+     "id": 1,
+     "seed": 4064474032,
+     "shape": "box",
+     "count": 40,
+     "cycles": 1,
+     "jitter": false,
+     "startUs": 0,
+     "runningUs": 6000000,
+     "gapUs": 0,
+     "lifeMinUs": 10000000,
+     "lifeMaxUs": 10000000,
+     "position": [
+      -8,
+      10,
+      0
+     ],
+     "extent": [
+      10,
+      0,
+      10
+     ],
+     "velocity": [
+      0,
+      -9,
+      0
+     ],
+     "spread": [
+      0,
+      0,
+      0
+     ],
+     "gravity": [
+      0,
+      -2,
+      0
+     ],
+     "wind": [
+      0,
+      0,
+      0
+     ],
+     "windVariation": [
+      0,
+      0,
+      0
+     ],
+     "shapeWeights": [
+      1,
+      0,
+      0
+     ],
+     "drag": 0,
+     "sizeMin": 0.65,
+     "sizeMax": 1.15,
+     "windScale": 12,
+     "windPeriod": 6,
+     "flutter": true,
+     "thermal": false,
+     "flutterHz": 1.4,
+     "flutterAmount": 0,
+     "lift": 0,
+     "heat": 12,
+     "radius": 6,
+     "collision": true,
+     "floor": false,
+     "wets": false,
+     "heats": false,
+     "deposit": true,
+     "colliders": [
+      1
+     ],
+     "contact": "rest",
+     "splashSteps": 0,
+     "ending": "drain",
+     "tailUs": 0,
+     "stopUs": 0,
+     "alpha": 0.95,
+     "birthFadeUs": 120000,
+     "deathFadeUs": 700000,
+     "trailUs": 120000,
+     "color": "#f8ae7b",
+     "sampling": "braille",
+     "painter": {
+      "callback": "float-weather",
+      "params": {
+       "algorithm": "leaf",
+       "tumble": [
+        17,
+        33,
+        24
+       ],
+       "surfaceAlpha": 0.12,
+       "vein": 0.85,
+       "curl": 0,
+       "backTint": 0.3,
+       "twoSided": true
+      }
+     }
+    },
+    {
+     "id": 3,
+     "seed": 4237071175,
+     "shape": "box",
+     "count": 180,
+     "cycles": 1,
+     "jitter": false,
+     "startUs": 0,
+     "runningUs": 6000000,
+     "gapUs": 0,
+     "lifeMinUs": 10000000,
+     "lifeMaxUs": 10000000,
+     "position": [
+      -8,
+      13,
+      0
+     ],
+     "extent": [
+      10,
+      0,
+      10
+     ],
+     "velocity": [
+      0,
+      -18,
+      0
+     ],
+     "spread": [
+      0,
+      0,
+      0
+     ],
+     "gravity": [
+      0,
+      -2,
+      0
+     ],
+     "wind": [
+      0,
+      0,
+      0
+     ],
+     "windVariation": [
+      0,
+      0,
+      0
+     ],
+     "shapeWeights": [
+      1,
+      0,
+      0
+     ],
+     "drag": 0,
+     "sizeMin": 0.06,
+     "sizeMax": 0.12,
+     "windScale": 12,
+     "windPeriod": 6,
+     "flutter": false,
+     "thermal": false,
+     "flutterHz": 1.4,
+     "flutterAmount": 0,
+     "lift": 0,
+     "heat": 12,
+     "radius": 6,
+     "collision": true,
+     "floor": false,
+     "wets": true,
+     "heats": false,
+     "deposit": false,
+     "colliders": [
+      1
+     ],
+     "contact": "splash",
+     "splashSteps": 0,
+     "ending": "drain",
+     "tailUs": 0,
+     "stopUs": 0,
+     "alpha": 0.95,
+     "birthFadeUs": 120000,
+     "deathFadeUs": 700000,
+     "trailUs": 45000,
+     "color": "#c0dde9",
+     "sampling": "half-block",
+     "painter": {
+      "callback": "float-weather",
+      "params": {
+       "algorithm": "rain",
+       "tumble": [
+        45,
+        65,
+        90
+       ],
+       "surfaceAlpha": 0.22,
+       "vein": 0.75,
+       "curl": 0,
+       "backTint": 0.3,
+       "twoSided": true
+      }
+     }
+    },
+    {
+     "id": 2,
+     "seed": 1806634133,
+     "shape": "box",
+     "count": 40,
+     "cycles": 1,
+     "jitter": false,
+     "startUs": 0,
+     "runningUs": 6000000,
+     "gapUs": 0,
+     "lifeMinUs": 10000000,
+     "lifeMaxUs": 10000000,
+     "position": [
+      8,
+      10,
+      0
+     ],
+     "extent": [
+      10,
+      0,
+      10
+     ],
+     "velocity": [
+      0,
+      -9,
+      0
+     ],
+     "spread": [
+      0,
+      0,
+      0
+     ],
+     "gravity": [
+      0,
+      -2,
+      0
+     ],
+     "wind": [
+      0,
+      0,
+      0
+     ],
+     "windVariation": [
+      0,
+      0,
+      0
+     ],
+     "shapeWeights": [
+      1,
+      0,
+      0
+     ],
+     "drag": 0,
+     "sizeMin": 0.65,
+     "sizeMax": 1.15,
+     "windScale": 12,
+     "windPeriod": 6,
+     "flutter": true,
+     "thermal": false,
+     "flutterHz": 1.4,
+     "flutterAmount": 0,
+     "lift": 0,
+     "heat": 12,
+     "radius": 6,
+     "collision": true,
+     "floor": false,
+     "wets": false,
+     "heats": false,
+     "deposit": true,
+     "colliders": [
+      2
+     ],
+     "contact": "rest",
+     "splashSteps": 0,
+     "ending": "drain",
+     "tailUs": 0,
+     "stopUs": 0,
+     "alpha": 0.95,
+     "birthFadeUs": 120000,
+     "deathFadeUs": 700000,
+     "trailUs": 120000,
+     "color": "#f8ae7b",
+     "sampling": "braille",
+     "painter": {
+      "callback": "float-weather",
+      "params": {
+       "algorithm": "leaf",
+       "tumble": [
+        17,
+        33,
+        24
+       ],
+       "surfaceAlpha": 0.12,
+       "vein": 0.85,
+       "curl": 0,
+       "backTint": 0.3,
+       "twoSided": true
+      }
+     }
+    },
+    {
+     "id": 4,
+     "seed": 1104140226,
+     "shape": "box",
+     "count": 180,
+     "cycles": 1,
+     "jitter": false,
+     "startUs": 0,
+     "runningUs": 6000000,
+     "gapUs": 0,
+     "lifeMinUs": 10000000,
+     "lifeMaxUs": 10000000,
+     "position": [
+      8,
+      13,
+      0
+     ],
+     "extent": [
+      10,
+      0,
+      10
+     ],
+     "velocity": [
+      0,
+      -18,
+      0
+     ],
+     "spread": [
+      0,
+      0,
+      0
+     ],
+     "gravity": [
+      0,
+      -2,
+      0
+     ],
+     "wind": [
+      0,
+      0,
+      0
+     ],
+     "windVariation": [
+      0,
+      0,
+      0
+     ],
+     "shapeWeights": [
+      1,
+      0,
+      0
+     ],
+     "drag": 0,
+     "sizeMin": 0.06,
+     "sizeMax": 0.12,
+     "windScale": 12,
+     "windPeriod": 6,
+     "flutter": false,
+     "thermal": false,
+     "flutterHz": 1.4,
+     "flutterAmount": 0,
+     "lift": 0,
+     "heat": 12,
+     "radius": 6,
+     "collision": true,
+     "floor": false,
+     "wets": true,
+     "heats": false,
+     "deposit": false,
+     "colliders": [
+      2
+     ],
+     "contact": "splash",
+     "splashSteps": 0,
+     "ending": "drain",
+     "tailUs": 0,
+     "stopUs": 0,
+     "alpha": 0.95,
+     "birthFadeUs": 120000,
+     "deathFadeUs": 700000,
+     "trailUs": 45000,
+     "color": "#c0dde9",
+     "sampling": "half-block",
+     "painter": {
+      "callback": "float-weather",
+      "params": {
+       "algorithm": "rain",
+       "tumble": [
+        45,
+        65,
+        90
+       ],
+       "surfaceAlpha": 0.22,
+       "vein": 0.75,
+       "curl": 0,
+       "backTint": 0.3,
+       "twoSided": true
+      }
+     }
+    },
+    {
+     "id": 5,
+     "seed": 2695566426,
+     "shape": "box",
+     "count": 30,
+     "cycles": 1,
+     "jitter": false,
+     "startUs": 0,
+     "runningUs": 6000000,
+     "gapUs": 0,
+     "lifeMinUs": 10000000,
+     "lifeMaxUs": 10000000,
+     "position": [
+      -8,
+      4,
+      0
+     ],
+     "extent": [
+      8,
+      0,
+      8
+     ],
+     "velocity": [
+      0,
+      -6,
+      0
+     ],
+     "spread": [
+      0,
+      0,
+      0
+     ],
+     "gravity": [
+      0,
+      0,
+      0
+     ],
+     "wind": [
+      0,
+      0,
+      0
+     ],
+     "windVariation": [
+      0,
+      0,
+      0
+     ],
+     "shapeWeights": [
+      1,
+      0,
+      0
+     ],
+     "drag": 0,
+     "sizeMin": 0.12,
+     "sizeMax": 0.24,
+     "windScale": 12,
+     "windPeriod": 6,
+     "flutter": false,
+     "thermal": true,
+     "flutterHz": 1.4,
+     "flutterAmount": 0.5,
+     "lift": 0.3,
+     "heat": 0,
+     "radius": 6,
+     "collision": true,
+     "floor": false,
+     "wets": false,
+     "heats": true,
+     "deposit": false,
+     "colliders": [
+      1
+     ],
+     "contact": "settle",
+     "splashSteps": 0,
+     "ending": "drain",
+     "tailUs": 0,
+     "stopUs": 0,
+     "alpha": 0.95,
+     "birthFadeUs": 120000,
+     "deathFadeUs": 700000,
+     "trailUs": 120000,
+     "color": "#f8ae7b",
+     "sampling": "half-block",
+     "painter": {
+      "callback": "float-weather",
+      "params": {
+       "algorithm": "cinder",
+       "tumble": [
+        45,
+        65,
+        90
+       ],
+       "surfaceAlpha": 0.22,
+       "vein": 0.75,
+       "curl": 0,
+       "backTint": 0.3,
+       "twoSided": true
+      }
+     }
+    }
+   ],
+   "math": "float-table-math",
+   "waveMath": "float-wave-math",
+   "random": "float-random",
+   "id": "simulation",
+   "parent": "layers"
+  },
+  {
+   "op": "box",
+   "id": "prompt-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 2
+   },
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 0,
+     "max": 0,
+     "bounded": false
+    }
+   },
+   "parent": "layers",
+   "vertical": "end"
+  },
+  {
+   "op": "prompt",
+   "id": "prompt",
+   "parent": "prompt-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "flow": "marquee",
+   "insets": {
+    "left": 2,
+    "top": 0,
+    "right": 1,
+    "bottom": 0
+   },
+   "fill": {
+    "color": "#0b121b",
+    "alpha": 0.22
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "textInk": {
+    "color": "#e4dacc",
+    "alpha": 1
+   },
+   "selection": {
+    "color": "#43637f",
+    "alpha": 0.8
+   },
+   "caret": {
+    "shape": "tint",
+    "color": "#aaa0a2",
+    "style": "float-breathe"
+   },
+   "minRows": 1,
+   "maxRows": 8,
+   "labels": [
+    {
+     "text": ">",
+     "anchor": "top-left",
+     "maxColumns": 1,
+     "ink": {
+      "color": "#bbd7c5",
+      "alpha": 1
+     },
+     "above": true
+    }
+   ],
+   "repaintUs": 20000
+  },
+  {
+   "op": "focus",
+   "id": "prompt"
+  },
+  {
+   "op": "box",
+   "id": "status-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 1,
+    "top": 51,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 158,
+     "max": 158,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "status-area",
+   "id": "status",
+   "parent": "status-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "fill": {
+    "color": "#122028",
+    "alpha": 0
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "framed": false,
+   "border": {
+    "style": "rounded"
+   },
+   "borderInk": {
+    "color": "#c0dde9",
+    "alpha": 0.7
+   },
+   "padding": 0,
+   "layout": "ordered",
+   "speedX": 8,
+   "speedY": 1,
+   "fadeUs": 500000,
+   "gapUs": 300000,
+   "text": {
+    "color": "#c0dde9",
+    "alpha": 1
+   },
+   "actionBorder": {
+    "style": "rounded"
+   },
+   "action": {
+    "fill": {
+     "color": "#27433d",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#c0dde9",
+     "alpha": 0.9
+    },
+    "label": {
+     "color": "#c0dde9",
+     "alpha": 1
+    }
+   },
+   "actionUsed": {
+    "fill": {
+     "color": "#17262b",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#c0dde9",
+     "alpha": 0.4
+    },
+    "label": {
+     "color": "#c0dde9",
+     "alpha": 0.45
+    }
+   },
+   "messages": [
+    {
+     "id": 1,
+     "text": "SURFACE LAB / Left collector visible; right collector invisible. Rain and leaves contact both",
+     "mode": "horizontal"
+    }
+   ]
+  },
+  {
+   "op": "box",
+   "id": "header",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "box",
+   "id": "header-bar",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "parent": "header",
+   "paintHook": {
+    "callback": "float-header",
+    "params": {
+     "columns": 160,
+     "rows": 52
+    }
+   }
+  }
+ ]
+}

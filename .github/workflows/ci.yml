@@ -30,6 +30,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.COMMIT }}
+      # The graphics processor's painter is tested on Mesa's software EGL on Linux, as in the other jobs.
+      - name: Install Mesa's EGL
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1 libgles2 libegl-mesa0 libgl1-mesa-dri
       - name: Build the SDK
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
@@ -62,6 +68,8 @@ jobs:
                       page_program_rust page_program_go page_program_python page_program_typescript; do
             allow="$allow --allow $name"
           done
+          # macOS has no EGL: the graphics processor's painter checks what it refuses and is skipped there.
+          if [ "$RUNNER_OS" = macOS ]; then allow="$allow --allow gpu_shader"; fi
           python3 tools/check_junit.py $allow --require studio_export_c \
             --require web_host_unit --require web_host_wire --require web_host_page --require kit_serve \
             "$RUNNER_TEMP/sdk.xml" "$RUNNER_TEMP/apps.xml"

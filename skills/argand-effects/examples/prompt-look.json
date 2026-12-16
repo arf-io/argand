@@ -1,0 +1,12 @@
+{"size": [80, 24], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#0d0e11"},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column",
+  "padding": {"left": 4, "top": 1, "right": 4, "bottom": 1}, "gap": 1,
+  "items": [{"growColumns": true, "rows": {"min": 1, "max": 1, "bounded": true}},
+            {"growColumns": true, "growRows": true}]},
+ {"op": "label", "id": "head", "parent": "page", "text": "ASK THE LOGS", "foreground": "#9aa7c7"},
+ {"op": "prompt", "id": "ask", "parent": "page", "look": "tidepool", "text": "errors since 03:00",
+  "lookOptions": {"periodMs": 12000, "starDensity": 20, "textScrim": 600,
+    "captions": {"title": "QUERY", "above": "", "below": "enter runs it, esc clears",
+                 "footer": "last 24 hours, all hosts"}}}
+]}

@@ -1,0 +1,97 @@
+{
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1000000,
+ "steps": [
+  {
+   "op": "backdrop",
+   "id": "sky",
+   "layers": [
+    {
+     "kind": "field",
+     "field": {
+      "formula": {
+       "callback": "camera-sky-field",
+       "params": {
+        "sky": "stars",
+        "style": "solid",
+        "background": 1118232,
+        "seed": 2030,
+        "stars": 150,
+        "starFar": 150,
+        "fov": 65,
+        "viewport": [
+         160,
+         48
+        ],
+        "layer": 0
+       }
+      },
+      "grid": "samples",
+      "sampling": "hybrid",
+      "average": "srgb"
+     }
+    },
+    {
+     "kind": "stars",
+     "stars": {
+      "formula": {
+       "callback": "camera-sky-stars",
+       "params": {
+        "sky": "stars",
+        "style": "solid",
+        "background": 1118232,
+        "seed": 2030,
+        "stars": 150,
+        "starFar": 150,
+        "fov": 65,
+        "viewport": [
+         160,
+         48
+        ],
+        "layer": 1
+       }
+      },
+      "source": "lattice",
+      "cellSize": 50,
+      "radius": 150,
+      "perCell": 2,
+      "maxExtent": 8,
+      "cull": "cube",
+      "output": "dots",
+      "tag": {
+       "owner": 268435456,
+       "role": "detail",
+       "priority": 2,
+       "sampling": "braille"
+      }
+     }
+    }
+   ],
+   "view": {
+    "background": "#111018",
+    "camera": {
+     "pose": {
+      "position": [
+       0,
+       10,
+       48
+      ],
+      "pitch": -8
+     }
+    },
+    "fovDegrees": 65,
+    "nearDepth": 0.15,
+    "farDepth": 500,
+    "raster": {
+     "layers": 6,
+     "keptLayers": 3,
+     "depthScale": 1024,
+     "mergeDepth": 2
+    }
+   }
+  }
+ ]
+}

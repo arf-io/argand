@@ -1,0 +1,77 @@
+# Plots
+
+The plot component draws bars, pies, donuts, scatter plots, lines and
+edges on a sample grid inside its viewport, and the digits component
+draws numbers in four faces. Both reveal over time, draw over the cells
+beneath them or over their own fill, and take their colours from data, a
+per-datum callback or a sampled paint.
+
+<!-- live: look donut-chart, look line-chart, look bar-chart/live-bars, look digits/count-up -->
+
+## Headers and functions
+
+| Header | What it gives you |
+|---|---|
+| [`<argand/plot.h>`](../../include/argand/plot.h) | `argand_plot_mount`, `argand_plot_set`, `argand_digits_mount`, `argand_digits_set`; `argand_plot_project` and `argand_plot_clip_segment` for the same geometry outside a tree |
+| [`<argand/canvas.h>`](../../include/argand/canvas.h) | Sampling modes, averaging rules (`ArgandSampleAverage`), cell rules (`ARGAND_CELL_RULE_MEAN`, `ARGAND_CELL_RULE_BLOCK`) and line rules (`ARGAND_LINE_ROUNDED`, `ARGAND_LINE_BRESENHAM`, `ARGAND_LINE_CUT_BRESENHAM`) |
+| [`<argand/mix.h>`](../../include/argand/mix.h) | `argand_rgba_mix` and `argand_glyph_flatten`: how ink is mixed over the colour a cell shows |
+| [`<argand/paint_mix.h>`](../../include/argand/paint_mix.h) | Mixed fills, mixed text runs (`argand_mix_text_mount`) and mixed frames (`argand_mix_frame_mount`) |
+| [`<argand/paint_sample.h>`](../../include/argand/paint_sample.h) | `ArgandPaint`: solid, gradient, channel-track and sampler paints that a plot can sample per dot |
+
+Contract: [plot and numeric components](../CONTRACTS.md#plot-and-numeric-components).
+
+## Options
+
+- **Kinds.** `ARGAND_PLOT_BARS`, `ARGAND_PLOT_PIE`, `ARGAND_PLOT_DONUT`,
+  `ARGAND_PLOT_SCATTER`, `ARGAND_PLOT_LINE`, `ARGAND_PLOT_EDGES`. Digits take
+  `ARGAND_DIGITS_SEGMENTS`, `ARGAND_DIGITS_STROKES`, `ARGAND_DIGITS_BLOCKS` or
+  `ARGAND_DIGITS_CELLS` (a face of any size given as data).
+- **Sampling.** Cell, half block, braille, hybrid, quadrant, sextant,
+  octant, wedge or finest (the closest character of several sets, by
+  [`<argand/cell_fit.h>`](../../include/argand/cell_fit.h)), with the averaging
+  rule and cell rule of `<argand/canvas.h>`.
+- **Reveal.** `ArgandPlotReveal` gives a start, a duration, an easing and a
+  style: a wipe from the leading edge or bars growing from the baseline.
+  Pies and donuts sweep.
+- **Ground.** `ARGAND_PLOT_GROUND_FILL` draws on the plot's own fill;
+  `ARGAND_PLOT_GROUND_BENEATH` mixes ink over whatever is already in each cell,
+  at `ink_alpha`.
+- **Colour.** Each datum has a colour; `ink` is a callback that sees the
+  point as drawn, the reveal progress and the clock; `sample_paint` takes
+  every lit sample's colour from an `ArgandPaint`.
+- **Geometry.** Bar fill, gap, snapping and horizontal bars; pie start
+  angle, visible sweep, rim inset, hole ratio, radius, centre and a `turn`
+  callback for the angle of each sample; sample-centre mapping and the line
+  rule for scatter, lines and edges.
+
+## The example
+
+[`examples/mixed-materials`](../../examples/mixed-materials/README.md)
+draws one 160 × 52 screen from stock components: a wave background with
+stars, four text widgets, three donuts in cell, half-block and braille
+sampling revealing over 1.6 s, a progress bar, a braille line, a prompt,
+a status line and a header.
+
+```sh
+cmake -S examples/mixed-materials -B build-mixed -DCMAKE_PREFIX_PATH="$PWD/install"
+cmake --build build-mixed
+./build-mixed/mixed_materials --time 1200
+./build-mixed/mixed_materials --time 400 --dump frame.tsv
+```
+
+The widget sheet exposes the chart options on its command line:
+
+```sh
+./build-widgets/widget_sheet donut default --sampling half --reveal 1600 --time 600
+./build-widgets/widget_sheet bars default --reveal 1600 --change 800 --replay --time 1200
+```
+
+## Tests
+
+| Test | What it checks |
+|---|---|
+| `plot` ([`tests/consumer/plot.c`](../../tests/consumer/plot.c)) | Geometry, markers, bars and reveal, sectors, clipping, digits, line ink, and measure, layout and paint under a parent |
+| `plot_ground` ([`tests/consumer/plot_ground.c`](../../tests/consumer/plot_ground.c)) | The block cell rule, glyph flattening, the beneath ground and ink alpha, per-datum ink, horizontal bars, sampled paint and the digits wipe |
+| `stage` ([`tests/consumer/stage.c`](../../tests/consumer/stage.c)) | Line rules, placed pies with a rim inset, block and cell digit faces |
+| `mix` ([`tests/consumer/mix.c`](../../tests/consumer/mix.c)) | Every mix and flatten rule of `<argand/mix.h>` against reference implementations kept in the test, over every channel pair at 40 coverages and over all braille and block glyphs |
+| `paint_mix` ([`tests/consumer/paint_mix.c`](../../tests/consumer/paint_mix.c)) | Mixed fills, text runs and frames, rounding, ink by index and layers |

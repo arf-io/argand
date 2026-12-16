@@ -1,0 +1,111 @@
+#ifndef ARGAND_WEB_HOST_H
+#define ARGAND_WEB_HOST_H
+
+#include <argand/component.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Serve a tree's frames to browsers on a loopback address over HTTP and
+ * WebSocket, and take keyboard, text, paste, pointer and wheel input back.
+ * Available from Argand::web_host on POSIX platforms. See
+ * docs/areas/web-host.md and the "Web host" section of docs/CONTRACTS.md. */
+
+typedef struct ArgandWebHost ArgandWebHost;
+
+/* DRIVE: the web host ticks and publishes the tree and sizes it from the
+ * first browser (or from options.size). MIRROR: another host (a POSIX
+ * terminal host) ticks and publishes; the web host only shows the frame
+ * and delivers input. Zero is DRIVE; a caller that also runs a terminal
+ * host must choose MIRROR. */
+typedef enum ArgandWebHostMode { ARGAND_WEB_HOST_DRIVE, ARGAND_WEB_HOST_MIRROR } ArgandWebHostMode;
+
+/* TOKEN (zero): a browser needs the address argand_web_host_url returns. OPEN:
+ * any local user or process on this machine can watch the screen and type
+ * into the application; do not use it on a multi-user machine. */
+typedef enum ArgandWebHostAccess { ARGAND_WEB_ACCESS_TOKEN, ARGAND_WEB_ACCESS_OPEN } ArgandWebHostAccess;
+
+typedef ArgandResult (*ArgandWebReservedKey)(void *context, const ArgandEvent *key, ArgandByteView key_text);
+typedef ArgandResult (*ArgandWebAfterInput)(void *context, const ArgandDispatchResult *dispatch);
+
+typedef struct ArgandWebHostOptions {
+    const char *bind_address;   /* NULL: "127.0.0.1"; an IPv4 127.0.0.0/8 or IPv6 "::1" literal */
+    uint16_t port;              /* 0: a free port; 80 is refused */
+    const char *title;          /* the page title; NULL: empty */
+    ArgandWebHostMode mode;
+    ArgandWebHostAccess access;
+    bool view_only;             /* discard every browser's input except the lead's resize */
+    /* DRIVE sizing. A zero size follows the first browser's window; zero
+     * min_size and max_size are 20x6 and 400x120. At most 1024x512, and a
+     * frame never exceeds 50,000 cells on the wire. */
+    ArgandCellSize size, min_size, max_size;
+    ArgandRgba matte;           /* RGB beneath transparent frame colours */
+    ArgandMotionPolicy motion;  /* DRIVE ticks with this policy */
+    uint32_t max_clients;       /* zero: 8; at most 16 browsers at once */
+    /* Optional, as the POSIX host's: called for a reserved chord, and after
+     * each delivered browser event. A failure drops that event only. */
+    ArgandWebReservedKey reserved_key;
+    void *reserved_context;
+    ArgandWebAfterInput after_input;
+    void *input_context;
+} ArgandWebHostOptions;
+
+typedef struct ArgandWebStep {
+    ArgandCellSize size;        /* the size browsers are shown */
+    size_t input_events;        /* browser events delivered to the tree */
+    size_t dropped_events;      /* browser events refused or failed */
+    size_t clients;             /* connected browsers after the step */
+    size_t dropped_clients;     /* browsers dropped for not reading or for queue limits */
+    size_t admissions;          /* browsers admitted with an address from argand_web_host_url */
+    bool resized, broadcast;
+    uint64_t bytes_sent;
+} ArgandWebStep;
+
+/* One listener plus all pending HTTP connections and connected browsers. */
+#define ARGAND_WEB_HOST_PENDING_LIMIT 64
+#define ARGAND_WEB_HOST_CLIENT_LIMIT 16
+#define ARGAND_WEB_HOST_MAX_POLL_FDS (1 + ARGAND_WEB_HOST_PENDING_LIMIT + ARGAND_WEB_HOST_CLIENT_LIMIT)
+
+typedef struct ArgandWebPollFd { int fd; bool want_read, want_write; } ArgandWebPollFd;
+
+/* Validate and copy the options, draw the key material and listen. The
+ * caller lends the tree until close and serializes every call on it. */
+ArgandResult argand_web_host_open(ArgandTree *tree, ArgandTimeUs now, const ArgandAllocator *allocator,
+                                  const ArgandWebHostOptions *options, ArgandWebHost **out);
+uint16_t argand_web_host_port(const ArgandWebHost *host);
+
+/* Under TOKEN, each call makes a new single-use address
+ * "http://127.0.0.1:PORT/#t=..." and returns it; the string is valid until
+ * the next call, close or destroy. The first browser that connects with it
+ * spends it; that browser's tab can reload and reconnect without it. Show
+ * it to the user on the terminal or inside the application, never in a log.
+ * At most four unspent addresses are kept; a fifth retires the oldest. An
+ * unspent address expires 10 minutes after it was made, by the times
+ * passed to step.
+ * Under OPEN the address has no secret. NULL on a closed host. */
+const char *argand_web_host_url(ArgandWebHost *host);
+
+/* Accept, read, deliver input and send frames using nondecreasing caller
+ * time. Never waits for a browser. DRIVE also ticks and publishes. A
+ * browser's misbehaviour drops that browser or that event; step fails
+ * only for the host's own failures (allocation while encoding, or a DRIVE
+ * tick or publish failure), and the host stays open. */
+ArgandResult argand_web_host_step(ArgandWebHost *host, ArgandTimeUs now, const ArgandDispatchPolicy *policy, ArgandWebStep *out);
+
+/* Descriptors to wait on: fills at most capacity records, returns the total. */
+size_t argand_web_host_poll_fds(const ArgandWebHost *host, ArgandWebPollFd *fds, size_t capacity);
+/* The time by which step should run next; false when nothing is due. */
+bool argand_web_host_deadline(const ArgandWebHost *host, ArgandTimeUs *out);
+
+/* Cancel each browser's held pointer, send each browser a 1001 close (not
+ * one that is mid-message or still waiting for its 101: those are simply
+ * disconnected), and stop listening. In DRIVE also dispatch a host cancel. Close
+ * is idempotent. Destroy also closes and releases storage. */
+ArgandResult argand_web_host_close(ArgandWebHost *host);
+void argand_web_host_destroy(ArgandWebHost *host);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

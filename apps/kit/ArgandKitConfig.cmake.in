@@ -1,0 +1,11 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+find_dependency(Argand 0.1 CONFIG COMPONENTS @AK_CONFIG_COMPONENTS@)
+# True when the kit was built with the window harness (--gui, ak_glib.h).
+set(ArgandKit_HAVE_GTK @AK_CONFIG_GTK@)
+if(ArgandKit_HAVE_GTK)
+    find_dependency(PkgConfig)
+    pkg_check_modules(AK_GTK4 REQUIRED IMPORTED_TARGET gtk4)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/ArgandKitTargets.cmake")
+check_required_components(ArgandKit)

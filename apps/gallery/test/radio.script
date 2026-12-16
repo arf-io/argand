@@ -1,0 +1,24 @@
+# exhibit radio
+# size 120x36
+# Night Radio: the right key moves to the next piece, space pauses, a click
+# in the list plays a piece, the wheel turns the volume down, and the next
+# button moves on.
+wait 3000
+dump radio-0.cells
+key right
+wait 3000
+dump radio-1.cells
+key space
+wait 500
+dump radio-2.cells
+click 100 8
+wait 3000
+dump radio-3.cells
+wheel 60 20 1
+wheel 60 20 1
+wheel 60 20 1
+wait 300
+dump radio-4.cells
+click 25 33
+wait 1500
+dump radio-5.cells

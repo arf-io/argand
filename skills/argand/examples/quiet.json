@@ -1,0 +1,14 @@
+{"size": [72, 14], "timeUs": 1500000, "steps": [
+ {"op": "panel", "id": "screen", "fill": "#061118"},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column", "padding": {"left": 3, "top": 1, "right": 3, "bottom": 1}, "gap": 1,
+  "items": [{"growColumns": true}, {"growColumns": true}, {"growColumns": true, "growRows": true}, {"growColumns": true}, {"growColumns": true}]},
+ {"op": "label", "id": "title", "parent": "page", "text": "N I G H T L Y   C O P Y", "foreground": "#e6f6f5"},
+ {"op": "rule", "id": "line", "parent": "page", "foreground": "#1b3845"},
+ {"op": "label", "id": "body", "parent": "page", "wrap": "word", "foreground": "#a7cbd2",
+  "text": "The photo library is being copied to the second disk. 41,208 of 66,000 files so far; nothing has failed."},
+ {"op": "progress", "id": "bar", "parent": "page", "maximum": 1000,
+  "value": {"expression": {"round": {"track": {"keys": [{"atUs": 0, "value": 0, "easing": "ease-out"}, {"atUs": 1200000, "value": 624}], "repeat": "once"}}}},
+  "filled": {"foreground": "#59b8b0", "background": "#0f232e"}, "remaining": {"foreground": "#1b3845", "background": "#0f232e"},
+  "ramp": {"kind": "eighths-right"}},
+ {"op": "label", "id": "foot", "parent": "page", "text": "62%  ·  about 14 minutes left", "foreground": "#5a8491"}
+]}

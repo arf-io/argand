@@ -1,0 +1,18 @@
+# size 200x60
+# args --sample form
+# The form sample, used in the Studio (Tab): checking the terms enables
+# Send and changes the hint (follow feeds); Send shows the confirmation (a
+# rule showing a hidden part); OK hides it and shows the notification.
+wait 300
+key tab
+wait 300
+dump interaction-0.cells
+click-on @from=60 I accept
+wait 400
+dump interaction-1.cells
+click-on @from=60 Send
+wait 500
+dump interaction-2.cells
+click-on @from=60 OK
+wait 500
+dump interaction-3.cells

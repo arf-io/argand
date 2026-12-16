@@ -1,0 +1,47 @@
+# size 120x36
+# Files and letters go where they were meant. The import sheet's path takes
+# a letter of any alphabet, and Backspace takes back a whole one; the packs'
+# filter takes an s. Keys pressed one by one, which mean something on the
+# desk (c the code, i the import, 1 a colour story), are letters there and
+# nothing else. The rest is in sessions of its own (check_dropped).
+wait 300
+dump dropped-before.cells
+key i
+wait 300
+text /tmp/café
+wait 100
+dump dropped-typed.cells
+key backspace
+wait 100
+dump dropped-back.cells
+text /one
+key 2
+key c
+key 1
+key i
+wait 100
+dump dropped-keys-import.cells
+key escape
+wait 200
+key p
+wait 300
+key c
+key 1
+key i
+text sky
+wait 200
+dump dropped-keys-packs.cells
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+key s
+key k
+key y
+wait 200
+dump dropped-packs.cells
+key escape
+wait 900
+dump dropped-after.cells

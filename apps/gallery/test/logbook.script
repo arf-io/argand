@@ -1,0 +1,26 @@
+# exhibit logbook
+# size 120x36
+# The console of a page (logbook.log, written by site/src/js/console.mjs):
+# right shows the errors alone, typing searches, delete shows everything
+# again, the wheel does not scroll what fits, a click on a line that
+# repeats shows it alone.
+wait 1500
+dump logbook-0.cells
+key right
+wait 400
+dump logbook-1.cells
+key delete
+text WASM
+wait 400
+dump logbook-2.cells
+key delete
+wait 400
+dump logbook-3.cells
+key up
+key up
+key up
+wait 400
+dump logbook-4.cells
+click 12 22
+wait 600
+dump logbook-5.cells

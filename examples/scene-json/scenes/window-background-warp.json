@@ -1,0 +1,30 @@
+{
+ "size": [
+  100,
+  40
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "backdrop",
+   "id": "sky",
+   "windowBackground": "warp",
+   "view": {
+    "background": 1053465,
+    "camera": {
+     "pose": {
+      "position": [
+       0,
+       10,
+       48
+      ],
+      "pitch": -8
+     }
+    },
+    "fovDegrees": 65,
+    "nearDepth": 0.15,
+    "farDepth": 500
+   }
+  }
+ ]
+}

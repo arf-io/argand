@@ -1,7 +1,7 @@
 name: release
 
 # A landing is a release. When the land workflow has moved main, this tags that commit and publishes the archives
-# and the website its pull request's checks built and tested: the same commit is not built or checked again.
+# its pull request's checks built and tested, the website among them: the same commit is not built or checked again.
 # Started by hand, it finishes a release that stopped part-way; what is already published is left as it is.
 on:
   workflow_run:
@@ -21,10 +21,6 @@ jobs:
   publish:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.release.outputs.version }}
-      commit: ${{ steps.checks.outputs.commit }}
-      run: ${{ steps.checks.outputs.run }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,6 +45,12 @@ jobs:
           pattern: sdk-*
           merge-multiple: true
           path: release
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.checks.outputs.run }}
+          name: site
+          path: ${{ runner.temp }}/site
       - name: Publish the checked source and native archives
         id: release
         env:
@@ -66,6 +68,9 @@ jobs:
           test "${#files[@]}" -eq 6
           python3 tools/check_archive_source.py "$commit" "${files[@]}"
           git archive --format=tar.gz --prefix="argand-sdk-$version/" -o "release/argand-sdk-$version-source.tar.gz" HEAD
+          # The website the checks built and tested, for argand.dev to serve as it is.
+          test -f "$RUNNER_TEMP/site/index.html"
+          tar -C "$RUNNER_TEMP/site" -czf "release/argand-site-$version.tar.gz" .
           # The SHA-256 of every file of it, which ./build-argand-now compares a source with.
           mkdir "$RUNNER_TEMP/source"
           tar -xzf "release/argand-sdk-$version-source.tar.gz" -C "$RUNNER_TEMP/source"
@@ -88,33 +93,3 @@ jobs:
             gh release upload "$release" release/*.tar.gz release/argand-source.sha256 release/SHA256SUMS --clobber
             gh release edit "$release" --draft=false
           fi
-
-  # The website of the release just published: the site the checks built and tested from the same commit, as a new
-  # commit on the gh-pages branch that GitHub Pages serves.
-  site:
-    needs: publish
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ needs.publish.outputs.run }}
-          name: site
-          path: site
-      - uses: actions/checkout@v4
-        with:
-          ref: gh-pages
-          path: pages
-      - name: Publish the site to GitHub Pages
-        env:
-          VERSION: ${{ needs.publish.outputs.version }}
-          COMMIT: ${{ needs.publish.outputs.commit }}
-        run: |
-          set -euo pipefail
-          test -f site/index.html && test -f site/.nojekyll
-          git -C pages rm -rq --ignore-unmatch .
-          cp -a site/. pages/
-          git -C pages add -A
-          if git -C pages diff --cached --quiet; then echo "the site is unchanged"; exit 0; fi
-          git -C pages -c user.name='Damien Heiser' -c user.email='dc@arf.io' commit -q -m "Argand site for $VERSION" -m "Built and tested by the checks of $COMMIT."
-          git -C pages push origin HEAD:gh-pages

@@ -1,0 +1,31 @@
+The files in this directory are adapted from fdlibm 5.3
+(https://www.netlib.org/fdlibm/). The adaptation renames the entry
+points, replaces pointer-aliasing access to the words of a double with
+memcpy, avoids left shifts of negative values, and gives pow the C99
+Annex F results for pow(+1, y) and pow(-1, +-inf). Each file keeps its
+original notice:
+
+ * ====================================================
+ * Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+ *
+ * Developed at SunSoft, a Sun Microsystems, Inc. business.
+ * Permission to use, copy, modify, and distribute this
+ * software is freely granted, provided that this notice
+ * is preserved.
+ * ====================================================
+
+ * ====================================================
+ * Copyright (C) 2004 by Sun Microsystems, Inc. All rights reserved.
+ *
+ * Permission to use, copy, modify, and distribute this
+ * software is freely granted, provided that this notice
+ * is preserved.
+ * ====================================================
+
+ * ====================================================
+ * Copyright 2004 Sun Microsystems, Inc.  All Rights Reserved.
+ *
+ * Permission to use, copy, modify, and distribute this
+ * software is freely granted, provided that this notice
+ * is preserved.
+ * ====================================================

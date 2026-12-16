@@ -1,0 +1,47 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "electrical-arc",
+   "id": 1,
+   "points": [
+    {
+     "position": [
+      -8,
+      6,
+      0
+     ],
+     "parent": 0
+    },
+    {
+     "position": [
+      0,
+      10,
+      0
+     ],
+     "parent": 0
+    },
+    {
+     "position": [
+      8,
+      6,
+      0
+     ],
+     "parent": 1
+    }
+   ],
+   "seed": 7
+  }
+ ]
+}

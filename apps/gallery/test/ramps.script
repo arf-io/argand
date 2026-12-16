@@ -1,0 +1,16 @@
+# exhibit ramps
+# size 120x36
+# The named palettes: the room moves on by itself until one is chosen; then
+# it stays. Down walks the list, a click picks from it.
+wait 2000
+dump ramps-0.cells
+wait 4000
+dump ramps-1.cells
+key down
+wait 400
+dump ramps-2.cells
+wait 9000
+dump ramps-3.cells
+click 8 14
+wait 400
+dump ramps-4.cells

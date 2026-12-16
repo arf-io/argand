@@ -1,0 +1,49 @@
+# size 170x50
+# args names.argand.json
+# A piece is named from its heading, from the list's sheet or with R. What
+# names it goes on naming it: another piece's rule, its own parts. Words that
+# only say the same stay as they are. A name that is taken, or reads as a part
+# of another piece, is refused and the piece keeps the one it had.
+wait 500
+click-on @from=64 Welcome
+wait 300
+click-on rename
+wait 200
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+text Big title
+wait 200
+dump name-typing.cells
+key enter
+wait 300
+dump name-named.cells
+key r
+wait 100
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+text go-up
+key enter
+wait 300
+dump name-part.cells
+key r
+wait 100
+text !
+key enter
+wait 300
+dump name-wrong.cells
+key d ctrl
+wait 300
+key s ctrl
+wait 400

@@ -1,0 +1,42 @@
+{
+ "size": [
+  120,
+  40
+ ],
+ "timeUs": 600000,
+ "steps": [
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#101319"
+  },
+  {
+   "op": "text-effect",
+   "id": "run",
+   "parent": "screen",
+   "text": "Argand Ink 2030",
+   "layout": {
+    "columns": {
+     "min": 0,
+     "max": 60,
+     "bounded": true
+    },
+    "rows": {
+     "min": 0,
+     "max": 4294967295
+    },
+    "wrap": "cluster",
+    "tabStop": 8
+   },
+   "position": {
+    "x": 30,
+    "y": 18
+   },
+   "foreground": "#71c2bc",
+   "transition": "comet-stitch",
+   "transitionOptions": {
+    "trailLength": 8
+   }
+  }
+ ]
+}

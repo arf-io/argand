@@ -1,0 +1,849 @@
+{
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 1500000,
+ "steps": [
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#111018"
+  },
+  {
+   "op": "box",
+   "id": "layers",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 80,
+     "max": 80,
+     "bounded": true
+    },
+    "rows": {
+     "min": 24,
+     "max": 24,
+     "bounded": true
+    }
+   },
+   "parent": "screen"
+  },
+  {
+   "op": "box",
+   "id": "prompt-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 2
+   },
+   "item": {
+    "columns": {
+     "min": 80,
+     "max": 80,
+     "bounded": true
+    },
+    "rows": {
+     "min": 0,
+     "max": 0,
+     "bounded": false
+    }
+   },
+   "parent": "layers",
+   "vertical": "end"
+  },
+  {
+   "op": "prompt",
+   "id": "prompt",
+   "parent": "prompt-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "flow": "marquee",
+   "insets": {
+    "left": 2,
+    "top": 0,
+    "right": 1,
+    "bottom": 0
+   },
+   "fill": {
+    "color": "#0b121b",
+    "alpha": 0.22
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "textInk": {
+    "color": "#e4dacc",
+    "alpha": 1
+   },
+   "selection": {
+    "color": "#43637f",
+    "alpha": 0.8
+   },
+   "caret": {
+    "shape": "tint",
+    "color": "#aaa0a2",
+    "style": "prompt-breathe"
+   },
+   "minRows": 1,
+   "maxRows": 8,
+   "labels": [
+    {
+     "text": ">",
+     "anchor": "top-left",
+     "offset": {
+      "x": 0,
+      "y": 0
+     },
+     "maxColumns": 1,
+     "ink": {
+      "color": "#bbd7c5",
+      "alpha": 1
+     },
+     "above": true,
+     "source": "text"
+    }
+   ],
+   "repaintUs": 20000,
+   "effects": {
+    "enabled": true,
+    "paste": "each",
+    "intensity": 0.65
+   }
+  },
+  {
+   "op": "focus",
+   "id": "prompt"
+  },
+  {
+   "op": "box",
+   "id": "area0-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 1,
+    "top": 2,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 38,
+     "max": 38,
+     "bounded": true
+    },
+    "rows": {
+     "min": 4,
+     "max": 4,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "status-area",
+   "id": "area0",
+   "parent": "area0-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "fill": {
+    "color": "#122028",
+    "alpha": 0.5
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "framed": true,
+   "border": {
+    "style": "rounded"
+   },
+   "borderInk": {
+    "color": "#71c2bc",
+    "alpha": 0.7
+   },
+   "padding": 0,
+   "layout": "ordered",
+   "speedX": 8,
+   "speedY": 1,
+   "fadeUs": 500000,
+   "gapUs": 300000,
+   "text": {
+    "color": "#71c2bc",
+    "alpha": 1
+   },
+   "actionBorder": {
+    "style": "rounded"
+   },
+   "action": {
+    "fill": {
+     "color": "#27433d",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.9
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 1
+    }
+   },
+   "actionUsed": {
+    "fill": {
+     "color": "#17262b",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.4
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 0.45
+    }
+   },
+   "messages": [
+    {
+     "id": 1,
+     "text": "Static message stays put",
+     "mode": "static",
+     "durationUs": 0
+    }
+   ]
+  },
+  {
+   "op": "box",
+   "id": "area1-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 41,
+    "top": 2,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 38,
+     "max": 38,
+     "bounded": true
+    },
+    "rows": {
+     "min": 4,
+     "max": 4,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "status-area",
+   "id": "area1",
+   "parent": "area1-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "fill": {
+    "color": "#122028",
+    "alpha": 0.4
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "framed": true,
+   "border": {
+    "style": "square"
+   },
+   "borderInk": {
+    "color": "#71c2bc",
+    "alpha": 0.7
+   },
+   "padding": 0,
+   "layout": "ordered",
+   "speedX": 8,
+   "speedY": 1,
+   "fadeUs": 500000,
+   "gapUs": 300000,
+   "text": {
+    "color": "#71c2bc",
+    "alpha": 1
+   },
+   "actionBorder": {
+    "style": "rounded"
+   },
+   "action": {
+    "fill": {
+     "color": "#27433d",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.9
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 1
+    }
+   },
+   "actionUsed": {
+    "fill": {
+     "color": "#17262b",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.4
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 0.45
+    }
+   },
+   "messages": [
+    {
+     "id": 1,
+     "text": "A horizontal marquee scrolls a message longer than its area",
+     "mode": "horizontal",
+     "durationUs": 0
+    }
+   ]
+  },
+  {
+   "op": "box",
+   "id": "area2-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 1,
+    "top": 7,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 38,
+     "max": 38,
+     "bounded": true
+    },
+    "rows": {
+     "min": 4,
+     "max": 4,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "status-area",
+   "id": "area2",
+   "parent": "area2-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "fill": {
+    "color": "#122028",
+    "alpha": 0.6
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "framed": true,
+   "border": {
+    "style": "double"
+   },
+   "borderInk": {
+    "color": "#71c2bc",
+    "alpha": 0.7
+   },
+   "padding": 0,
+   "layout": "ordered",
+   "speedX": 8,
+   "speedY": 2,
+   "fadeUs": 500000,
+   "gapUs": 300000,
+   "text": {
+    "color": "#71c2bc",
+    "alpha": 1
+   },
+   "actionBorder": {
+    "style": "rounded"
+   },
+   "action": {
+    "fill": {
+     "color": "#27433d",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.9
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 1
+    }
+   },
+   "actionUsed": {
+    "fill": {
+     "color": "#17262b",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.4
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 0.45
+    }
+   },
+   "messages": [
+    {
+     "id": 1,
+     "text": "Line one\nLine two\nLine three",
+     "mode": "vertical",
+     "durationUs": 0
+    }
+   ]
+  },
+  {
+   "op": "box",
+   "id": "area3-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 41,
+    "top": 7,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 38,
+     "max": 38,
+     "bounded": true
+    },
+    "rows": {
+     "min": 4,
+     "max": 4,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "status-area",
+   "id": "area3",
+   "parent": "area3-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "fill": {
+    "color": "#122028",
+    "alpha": 0.3
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "framed": true,
+   "border": {
+    "style": "heavy"
+   },
+   "borderInk": {
+    "color": "#71c2bc",
+    "alpha": 0.7
+   },
+   "padding": 0,
+   "layout": "ordered",
+   "speedX": 8,
+   "speedY": 1,
+   "fadeUs": 800000,
+   "gapUs": 300000,
+   "text": {
+    "color": "#71c2bc",
+    "alpha": 1
+   },
+   "actionBorder": {
+    "style": "rounded"
+   },
+   "action": {
+    "fill": {
+     "color": "#27433d",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.9
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 1
+    }
+   },
+   "actionUsed": {
+    "fill": {
+     "color": "#17262b",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.4
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 0.45
+    }
+   },
+   "messages": [
+    {
+     "id": 1,
+     "text": "Fading in and out",
+     "mode": "fade",
+     "durationUs": 2600000
+    }
+   ]
+  },
+  {
+   "op": "box",
+   "id": "area4-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 1,
+    "top": 12,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 38,
+     "max": 38,
+     "bounded": true
+    },
+    "rows": {
+     "min": 4,
+     "max": 4,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "status-area",
+   "id": "area4",
+   "parent": "area4-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "fill": {
+    "color": "#122028",
+    "alpha": 0.7
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "framed": false,
+   "border": {
+    "style": "rounded"
+   },
+   "borderInk": {
+    "color": "#71c2bc",
+    "alpha": 0.7
+   },
+   "padding": 0,
+   "layout": "ordered",
+   "speedX": 8,
+   "speedY": 1,
+   "fadeUs": 500000,
+   "gapUs": 300000,
+   "text": {
+    "color": "#71c2bc",
+    "alpha": 1
+   },
+   "actionBorder": {
+    "style": "rounded"
+   },
+   "action": {
+    "fill": {
+     "color": "#27433d",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.9
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 1
+    }
+   },
+   "actionUsed": {
+    "fill": {
+     "color": "#17262b",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.4
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 0.45
+    }
+   },
+   "messages": [
+    {
+     "id": 1,
+     "text": "Pop appears at once",
+     "mode": "pop",
+     "durationUs": 0
+    }
+   ]
+  },
+  {
+   "op": "box",
+   "id": "area5-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 41,
+    "top": 12,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 38,
+     "max": 38,
+     "bounded": true
+    },
+    "rows": {
+     "min": 4,
+     "max": 4,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "status-area",
+   "id": "area5",
+   "parent": "area5-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "fill": {
+    "color": "#122028",
+    "alpha": 0.45
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "framed": true,
+   "border": {
+    "style": "rounded"
+   },
+   "borderInk": {
+    "color": "#71c2bc",
+    "alpha": 0.7
+   },
+   "padding": 0,
+   "layout": "ordered",
+   "speedX": 10,
+   "speedY": 1,
+   "fadeUs": 500000,
+   "gapUs": 300000,
+   "text": {
+    "color": "#71c2bc",
+    "alpha": 1
+   },
+   "actionBorder": {
+    "style": "rounded"
+   },
+   "action": {
+    "fill": {
+     "color": "#27433d",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.9
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 1
+    }
+   },
+   "actionUsed": {
+    "fill": {
+     "color": "#17262b",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.4
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 0.45
+    }
+   },
+   "messages": [
+    {
+     "id": 1,
+     "text": "A horizontal marquee scrolls a message longer than its area",
+     "mode": "horizontal-fade",
+     "durationUs": 2600000
+    }
+   ]
+  },
+  {
+   "op": "box",
+   "id": "area6-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 1,
+    "top": 16,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 38,
+     "max": 38,
+     "bounded": true
+    },
+    "rows": {
+     "min": 4,
+     "max": 4,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "status-area",
+   "id": "area6",
+   "parent": "area6-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "fill": {
+    "color": "#122028",
+    "alpha": 0.5
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "framed": true,
+   "border": {
+    "style": "double"
+   },
+   "borderInk": {
+    "color": "#71c2bc",
+    "alpha": 0.7
+   },
+   "padding": 0,
+   "layout": "ordered",
+   "speedX": 8,
+   "speedY": 1.5,
+   "fadeUs": 300000,
+   "gapUs": 300000,
+   "text": {
+    "color": "#71c2bc",
+    "alpha": 1
+   },
+   "actionBorder": {
+    "style": "rounded"
+   },
+   "action": {
+    "fill": {
+     "color": "#27433d",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.9
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 1
+    }
+   },
+   "actionUsed": {
+    "fill": {
+     "color": "#17262b",
+     "alpha": 0.78
+    },
+    "border": {
+     "color": "#71c2bc",
+     "alpha": 0.4
+    },
+    "label": {
+     "color": "#71c2bc",
+     "alpha": 0.45
+    }
+   },
+   "messages": [
+    {
+     "id": 1,
+     "text": "Line one\nLine two\nLine three",
+     "mode": "vertical-fade",
+     "durationUs": 2600000
+    }
+   ]
+  },
+  {
+   "op": "box",
+   "id": "header",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 80,
+     "max": 80,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "box",
+   "id": "header-inner",
+   "kind": "stack",
+   "padding": {
+    "left": 1,
+    "top": 0,
+    "right": 1,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 0,
+     "max": 78,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    },
+    "growColumns": true
+   },
+   "parent": "header",
+   "paintHook": "prompt-header-fill"
+  },
+  {
+   "op": "label",
+   "id": "header-label",
+   "parent": "header-inner",
+   "text": "ARGAND | F1 Help | F6 Reader",
+   "foreground": "#bcc3bb",
+   "tabStop": 4
+  }
+ ]
+}

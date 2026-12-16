@@ -1,0 +1,14 @@
+# exhibit starwrite
+# size 120x36
+# Starwrite on the first day of a journal that does not exist yet: it says what it is, then a page is
+# pasted and the program ends at once, with no time for the save after the last key; the page must have been
+# kept by the room closing. A long line wraps between words.
+wait 3500
+dump first-0.cells
+paste First line, café.
+key enter
+paste Wednesday began with a long walk along the shore while the gulls argued over a heel of bread and I thought about how much of a day is only the walking and the weather and the small decisions nobody sees. By evening the wind had dropped and the whole harbour lay flat and silver under a sky that could not decide between rain and clearing, so I stayed out on the quay until the lamps came on one after another along the wall.
+wait 800
+dump first-1.cells
+key enter
+paste Second line.
