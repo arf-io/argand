@@ -1,0 +1,36 @@
+# size 170x50
+# args layers.argand.json
+# The pieces of the screen stay in view under the details of the one that is
+# selected; the wheel shows the rest of them. Their heading opens all of them
+# on a sheet: arrows choose, Enter goes into the details, Escape closes one
+# thing at a time and leaves the selection as it was.
+wait 500
+click-on @from=64 seven
+wait 300
+dump layers-details.cells
+wheel 20 46 40
+wait 300
+dump layers-end.cells
+click-on @to=56 @top=30 see all
+wait 400
+dump layers-sheet.cells
+key home
+key down
+wait 200
+key enter
+wait 300
+dump layers-enter.cells
+key escape
+key l
+wait 300
+key r
+key backspace
+text x
+wait 200
+dump layers-typing.cells
+key escape
+wait 300
+dump layers-typed.cells
+key escape
+wait 300
+dump layers-closed.cells

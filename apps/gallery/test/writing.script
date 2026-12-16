@@ -1,0 +1,22 @@
+# exhibit writing
+# size 120x36
+# The writing room: type into the draft, set it in type with F5, the next
+# transition with F6, ctrl+s, and the button with the pointer.
+wait 3000
+dump writing-0.cells
+text  The tide came in.
+wait 300
+dump writing-1.cells
+key f5
+wait 4000
+dump writing-2.cells
+key f6
+wait 4000
+dump writing-3.cells
+text  Then it went out.
+key s ctrl
+wait 4000
+dump writing-4.cells
+click 6 35
+wait 4000
+dump writing-5.cells

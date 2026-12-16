@@ -1,0 +1,19 @@
+{"size": [60, 9], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#061118"},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column", "padding": {"left": 2, "top": 1, "right": 2, "bottom": 1}, "gap": 1,
+  "items": [{"growColumns": true}, {"growColumns": true}, {"growColumns": true}]},
+ {"op": "label", "id": "state", "parent": "page", "text": "idle", "foreground": "#5a8491"},
+ {"op": "box", "id": "row", "parent": "page", "kind": "row", "gap": 2, "items": [{"columns": {"min": 12, "max": 12, "bounded": true}}, {"columns": {"min": 12, "max": 12, "bounded": true}}]},
+ {"op": "button", "id": "start", "parent": "row", "label": "Start", "focusable": true,
+  "style": {"normal": {"foreground": "#a7cbd2"}, "focused": {"foreground": "#e6f6f5", "background": "#0f232e"}, "engaged": {"foreground": "#061118", "background": "#59b8b0"}}},
+ {"op": "button", "id": "stop", "parent": "row", "label": "Stop", "focusable": true,
+  "style": {"normal": {"foreground": "#a7cbd2"}, "focused": {"foreground": "#e6f6f5", "background": "#0f232e"}, "engaged": {"foreground": "#061118", "background": "#59b8b0"}}},
+ {"op": "label", "id": "hint", "parent": "page", "text": "tab moves   enter presses", "foreground": "#2d505e"},
+ {"op": "define", "path": "/on", "value": 1},
+ {"op": "trigger", "id": 1, "source": "/on", "threshold": 0, "event": "/element/start/activated", "commands": [{"op": "label", "id": "state", "text": "running", "foreground": "#86d6ae"}]},
+ {"op": "trigger", "id": 2, "source": "/on", "threshold": 0, "event": "/element/stop/activated", "commands": [{"op": "label", "id": "state", "text": "stopped", "foreground": "#e58492"}]},
+ {"op": "focus", "id": "start"},
+ {"render": true},
+ {"op": "key", "key": "enter"},
+ {"op": "time", "us": 200000}
+]}

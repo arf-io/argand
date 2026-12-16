@@ -1,0 +1,22 @@
+# camera_sky poses script: rig-spacecraft. The language is described in ../poses.c.
+camera 0.0 0.0 0.0 45.0 0.0 0.0
+rig spacecraft
+head 1.0 2.0 3.0 0.0 10.0 0.0
+time 100000
+input -30.0 0.0 0.0
+print
+time 200000
+input 0.0 12.0 0.0
+print
+time 300000
+input 0.0 0.0 20.0
+print
+time 400000
+input 8.0 -4.0 2.0
+print
+time 500000
+input 3.0 3.0 3.0 pan
+print
+time 600000
+input -50.0 20.0 -10.0
+print

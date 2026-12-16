@@ -1,0 +1,15 @@
+# camera_sky poses script: flight-orbit-stable. The language is described in ../poses.c.
+camera 0.0 4.0 30.0 0.0 0.0 0.0
+orbit stable 0.0 0.0 0.0 24.0 1.2 18.0
+time 0
+print
+time 500000
+print
+time 1200000
+print
+time 6000000
+print
+time 12000000
+print
+time 30000000
+print

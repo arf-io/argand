@@ -1,0 +1,502 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "camera",
+   "position": [
+    22,
+    18,
+    38
+   ],
+   "yaw": -28,
+   "pitch": -17,
+   "fov": 65
+  },
+  {
+   "op": "environment",
+   "stars": 0,
+   "style": "solid",
+   "background": 1119519,
+   "sampling": "half"
+  },
+  {
+   "op": "floor",
+   "enabled": false,
+   "visible": false
+  },
+  {
+   "op": "material",
+   "id": 1,
+   "channels": {
+    "l": 0.81,
+    "c": 0.11,
+    "h": 55
+   }
+  },
+  {
+   "op": "material",
+   "id": 2,
+   "channels": {
+    "l": 0.88,
+    "c": 0.035,
+    "h": 225
+   }
+  },
+  {
+   "op": "surface",
+   "id": 1,
+   "renderVisible": true,
+   "restitution": 0.25,
+   "friction": 0.4,
+   "maxIndividual": 8,
+   "maxTiles": 8,
+   "overflow": "merge-to-field",
+   "reentrainWindSpeed": 0,
+   "wetnessGain": 0.05,
+   "evaporation": 0.025,
+   "heatGain": 0.3,
+   "cooling": 0.06,
+   "thermalEvaporation": 0.1,
+   "wetnessDarkening": 0.55,
+   "heatTintStrength": 0.55
+  },
+  {
+   "op": "surface",
+   "id": 2,
+   "renderVisible": false,
+   "restitution": 0.25,
+   "friction": 0.4,
+   "maxIndividual": 8,
+   "maxTiles": 8,
+   "overflow": "merge-to-field",
+   "reentrainWindSpeed": 0,
+   "wetnessGain": 0.05,
+   "evaporation": 0.025,
+   "heatGain": 0.3,
+   "cooling": 0.06,
+   "thermalEvaporation": 0.1,
+   "wetnessDarkening": 0.55,
+   "heatTintStrength": 0.55
+  },
+  {
+   "op": "mesh",
+   "sampling": "half",
+   "triangles": [
+    {
+     "a": [
+      -14,
+      0,
+      -8
+     ],
+     "b": [
+      -2,
+      3,
+      -8
+     ],
+     "c": [
+      -2,
+      3,
+      8
+     ],
+     "surfaceId": 1,
+     "color": 5402488,
+     "alpha": 0.72
+    },
+    {
+     "a": [
+      -14,
+      0,
+      -8
+     ],
+     "b": [
+      -2,
+      3,
+      8
+     ],
+     "c": [
+      -14,
+      0,
+      8
+     ],
+     "surfaceId": 1,
+     "color": 5402488,
+     "alpha": 0.72
+    },
+    {
+     "a": [
+      2,
+      0,
+      -8
+     ],
+     "b": [
+      14,
+      3,
+      -8
+     ],
+     "c": [
+      14,
+      3,
+      8
+     ],
+     "surfaceId": 2,
+     "color": 5402488,
+     "alpha": 0.72
+    },
+    {
+     "a": [
+      2,
+      0,
+      -8
+     ],
+     "b": [
+      14,
+      3,
+      8
+     ],
+     "c": [
+      2,
+      0,
+      8
+     ],
+     "surfaceId": 2,
+     "color": 5402488,
+     "alpha": 0.72
+    }
+   ]
+  },
+  {
+   "op": "emitter",
+   "id": 1,
+   "count": 40,
+   "runningTimeMs": 6000,
+   "position": [
+    -8,
+    10,
+    0
+   ],
+   "shape": "box",
+   "extent": [
+    10,
+    0,
+    10
+   ],
+   "velocity": [
+    0,
+    -9,
+    0
+   ],
+   "spread": [
+    0,
+    0,
+    0
+   ],
+   "gravity": [
+    0,
+    -2,
+    0
+   ],
+   "wind": [
+    0,
+    0,
+    0
+   ],
+   "windVariation": [
+    0,
+    0,
+    0
+   ],
+   "drag": 0,
+   "lift": 0,
+   "flutterAmount": 0,
+   "colliders": {
+    "floor": false,
+    "surfaces": [
+     1
+    ]
+   },
+   "lifetimeMinMs": 10000,
+   "lifetimeMaxMs": 10000,
+   "birthFadeMs": 120,
+   "effect": "weather/autumn-drift",
+   "deposit": true,
+   "material": 1,
+   "sizeMin": 0.65,
+   "sizeMax": 1.15,
+   "sampling": "braille",
+   "surfaceAlpha": 0.12,
+   "veinContrast": 0.85,
+   "tumble": [
+    17,
+    33,
+    24
+   ]
+  },
+  {
+   "op": "emitter",
+   "id": 3,
+   "count": 180,
+   "runningTimeMs": 6000,
+   "position": [
+    -8,
+    13,
+    0
+   ],
+   "shape": "box",
+   "extent": [
+    10,
+    0,
+    10
+   ],
+   "velocity": [
+    0,
+    -18,
+    0
+   ],
+   "spread": [
+    0,
+    0,
+    0
+   ],
+   "gravity": [
+    0,
+    -2,
+    0
+   ],
+   "wind": [
+    0,
+    0,
+    0
+   ],
+   "windVariation": [
+    0,
+    0,
+    0
+   ],
+   "drag": 0,
+   "lift": 0,
+   "flutterAmount": 0,
+   "colliders": {
+    "floor": false,
+    "surfaces": [
+     1
+    ]
+   },
+   "lifetimeMinMs": 10000,
+   "lifetimeMaxMs": 10000,
+   "birthFadeMs": 120,
+   "effect": "weather/silver-squall",
+   "deposit": false,
+   "material": 2,
+   "sizeMin": 0.06,
+   "sizeMax": 0.12,
+   "trailMs": 45,
+   "sampling": "half"
+  },
+  {
+   "op": "emitter",
+   "id": 2,
+   "count": 40,
+   "runningTimeMs": 6000,
+   "position": [
+    8,
+    10,
+    0
+   ],
+   "shape": "box",
+   "extent": [
+    10,
+    0,
+    10
+   ],
+   "velocity": [
+    0,
+    -9,
+    0
+   ],
+   "spread": [
+    0,
+    0,
+    0
+   ],
+   "gravity": [
+    0,
+    -2,
+    0
+   ],
+   "wind": [
+    0,
+    0,
+    0
+   ],
+   "windVariation": [
+    0,
+    0,
+    0
+   ],
+   "drag": 0,
+   "lift": 0,
+   "flutterAmount": 0,
+   "colliders": {
+    "floor": false,
+    "surfaces": [
+     2
+    ]
+   },
+   "lifetimeMinMs": 10000,
+   "lifetimeMaxMs": 10000,
+   "birthFadeMs": 120,
+   "effect": "weather/autumn-drift",
+   "deposit": true,
+   "material": 1,
+   "sizeMin": 0.65,
+   "sizeMax": 1.15,
+   "sampling": "braille",
+   "surfaceAlpha": 0.12,
+   "veinContrast": 0.85,
+   "tumble": [
+    17,
+    33,
+    24
+   ]
+  },
+  {
+   "op": "emitter",
+   "id": 4,
+   "count": 180,
+   "runningTimeMs": 6000,
+   "position": [
+    8,
+    13,
+    0
+   ],
+   "shape": "box",
+   "extent": [
+    10,
+    0,
+    10
+   ],
+   "velocity": [
+    0,
+    -18,
+    0
+   ],
+   "spread": [
+    0,
+    0,
+    0
+   ],
+   "gravity": [
+    0,
+    -2,
+    0
+   ],
+   "wind": [
+    0,
+    0,
+    0
+   ],
+   "windVariation": [
+    0,
+    0,
+    0
+   ],
+   "drag": 0,
+   "lift": 0,
+   "flutterAmount": 0,
+   "colliders": {
+    "floor": false,
+    "surfaces": [
+     2
+    ]
+   },
+   "lifetimeMinMs": 10000,
+   "lifetimeMaxMs": 10000,
+   "birthFadeMs": 120,
+   "effect": "weather/silver-squall",
+   "deposit": false,
+   "material": 2,
+   "sizeMin": 0.06,
+   "sizeMax": 0.12,
+   "trailMs": 45,
+   "sampling": "half"
+  },
+  {
+   "op": "emitter",
+   "id": 5,
+   "effect": "weather/thermal-cinders",
+   "count": 30,
+   "runningTimeMs": 6000,
+   "shape": "box",
+   "position": [
+    -8,
+    4,
+    0
+   ],
+   "extent": [
+    8,
+    0,
+    8
+   ],
+   "velocity": [
+    0,
+    -6,
+    0
+   ],
+   "spread": [
+    0,
+    0,
+    0
+   ],
+   "gravity": [
+    0,
+    0,
+    0
+   ],
+   "wind": [
+    0,
+    0,
+    0
+   ],
+   "windVariation": [
+    0,
+    0,
+    0
+   ],
+   "drag": 0,
+   "heat": 0,
+   "deposit": false,
+   "sizeMin": 0.12,
+   "sizeMax": 0.24,
+   "lifetimeMinMs": 10000,
+   "lifetimeMaxMs": 10000,
+   "colliders": {
+    "floor": false,
+    "surfaces": [
+     1
+    ]
+   },
+   "sampling": "half"
+  },
+  {
+   "op": "status",
+   "text": "SURFACE LAB / Left collector visible; right collector invisible. Rain and leaves contact both",
+   "durationMs": 0,
+   "mode": "horizontal"
+  },
+  {
+   "op": "pause",
+   "paused": false
+  }
+ ]
+}

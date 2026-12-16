@@ -1,0 +1,74 @@
+# size 120x36
+# Backspace and Delete on a row of the desk are the desk's keys. On a piece's
+# width or height, which have no default to go back to, they clear the value
+# to type another: Escape keeps the old one, Enter on nothing keeps it too,
+# and a number sets it. On no row of the desk do they remove the piece, which
+# is what Delete does when the stage has the focus. A width larger than the
+# largest screen is held at the largest screen's, and the status line says so.
+wait 300
+key /
+text Label
+key enter
+wait 400
+click-on @to=12 @dx=22 width
+wait 200
+dump desk-focused.cells
+key backspace
+wait 300
+dump desk-cleared.cells
+key escape
+wait 300
+dump desk-kept.cells
+click-on @to=12 @dx=22 width
+wait 200
+key backspace
+text 12
+key enter
+wait 300
+dump desk-set.cells
+click-on @to=12 @dx=22 height
+wait 200
+key delete
+wait 200
+key enter
+wait 300
+dump desk-empty.cells
+click-on @to=12 @dx=22 width
+wait 200
+text 10000000
+key enter
+wait 500
+dump desk-limited.cells
+click-on @to=12 @dx=22 height
+wait 200
+key down
+key delete
+key down
+key delete
+key down
+key delete
+key down
+key delete
+key down
+key delete
+key down
+key delete
+key down
+key delete
+key down
+key delete
+key down
+key delete
+key down
+key delete
+key down
+key delete
+key down
+key delete
+wait 300
+dump desk-walked.cells
+key s ctrl
+wait 200
+key enter
+wait 200
+wait 300

@@ -1,0 +1,51 @@
+# size 170x50
+# Where a piece takes a material, the list names every stock material. A
+# material made with "+ new resource" is the stock oklch-hue, so picking
+# oklch-hue from the list names that one and makes no second. Picking
+# pattern-plasma makes it, under its own name, and the list then says what
+# each of the screen's own materials is.
+wait 200
+click-on DETAILS
+wait 200
+click-on + new resource
+wait 300
+text material
+key enter
+wait 300
+key escape
+key escape
+key /
+text Label
+key enter
+wait 300
+key o
+wait 300
+key tab
+key tab
+wait 100
+click-on @from=12 @to=20 material
+wait 300
+dump materials-list.cells
+text oklch-hue
+wait 200
+key enter
+wait 300
+dump materials-reused.cells
+key enter
+wait 300
+text pattern-plasma
+wait 200
+dump materials-filter.cells
+key enter
+wait 300
+key enter
+wait 300
+dump materials-own.cells
+key escape
+wait 200
+key escape
+wait 200
+key s ctrl
+wait 200
+key enter
+wait 200

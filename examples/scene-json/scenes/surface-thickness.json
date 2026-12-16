@@ -1,0 +1,422 @@
+{
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1500000,
+ "steps": [
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#101820"
+  },
+  {
+   "op": "box",
+   "id": "layers",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 52,
+     "max": 52,
+     "bounded": true
+    }
+   },
+   "parent": "screen"
+  },
+  {
+   "op": "simulation-view",
+   "background": "#101820",
+   "sampling": "hybrid",
+   "meshSampling": "half-block",
+   "camera": {
+    "position": [
+     8,
+     9,
+     14
+    ],
+    "yaw": -25,
+    "pitch": -28,
+    "roll": 0,
+    "fov": 60,
+    "span": 0,
+    "orthographic": false,
+    "columns": 160,
+    "rows": 48
+   },
+   "floor": {
+    "enabled": true,
+    "visible": false,
+    "height": 0,
+    "restitution": 0.18,
+    "friction": 0.65,
+    "settleSpeed": 0.6,
+    "reentrainSpeed": 6,
+    "cellSize": 3,
+    "alpha": 0.15,
+    "evaporation": 0.04,
+    "wetnessGain": 0.03,
+    "deposits": {
+     "maxIndividual": 256,
+     "maxTiles": 128,
+     "overflow": "merge-to-tile",
+     "retentionUs": 0,
+     "fadeUs": 0
+    },
+    "sampling": "half-block",
+    "lineColor": "#547b77",
+    "matteColor": "#374238"
+   },
+   "triangles": [
+    {
+     "a": [
+      -10,
+      0,
+      -6
+     ],
+     "b": [
+      -10,
+      0,
+      6
+     ],
+     "c": [
+      10,
+      0,
+      -6
+     ],
+     "color": "#2a3430",
+     "alpha": 1
+    },
+    {
+     "a": [
+      10,
+      0,
+      -6
+     ],
+     "b": [
+      -10,
+      0,
+      6
+     ],
+     "c": [
+      10,
+      0,
+      6
+     ],
+     "color": "#2a3430",
+     "alpha": 1
+    },
+    {
+     "a": [
+      -7.5256583509747434,
+      2,
+      -4.4230249470757705
+     ],
+     "b": [
+      -8.474341649025257,
+      2,
+      -1.5769750529242295
+     ],
+     "c": [
+      -1.525658350974743,
+      1.5,
+      -2.423024947075771
+     ],
+     "color": "#5fb0cf",
+     "alpha": 0.8,
+     "surface": 1
+    },
+    {
+     "a": [
+      -8.474341649025257,
+      2,
+      -1.5769750529242295
+     ],
+     "b": [
+      -2.474341649025257,
+      1.5,
+      0.423024947075771
+     ],
+     "c": [
+      -1.525658350974743,
+      1.5,
+      -2.423024947075771
+     ],
+     "color": "#5fb0cf",
+     "alpha": 0.8,
+     "surface": 1
+    },
+    {
+     "a": [
+      -1.525658350974743,
+      1.5,
+      -2.423024947075771
+     ],
+     "b": [
+      -2.474341649025257,
+      1.5,
+      0.423024947075771
+     ],
+     "c": [
+      4.4743416490252566,
+      1,
+      -0.42302494707577054
+     ],
+     "color": "#5fb0cf",
+     "alpha": 0.8,
+     "surface": 1
+    },
+    {
+     "a": [
+      -2.474341649025257,
+      1.5,
+      0.423024947075771
+     ],
+     "b": [
+      3.525658350974743,
+      1,
+      2.4230249470757705
+     ],
+     "c": [
+      4.4743416490252566,
+      1,
+      -0.42302494707577054
+     ],
+     "color": "#5fb0cf",
+     "alpha": 0.8,
+     "surface": 1
+    }
+   ],
+   "surfaces": [
+    {
+     "id": 1,
+     "hidden": false,
+     "passive": false,
+     "response": {
+      "wetnessGain": 0.03,
+      "evaporation": 0.04,
+      "thermalEvaporation": 0.25,
+      "heatGain": 0.02,
+      "cooling": 0.1
+     },
+     "darkening": 0.25,
+     "heatStrength": 0.4,
+     "heatColor": "#ff8844",
+     "restitution": 0.18,
+     "friction": 0.65,
+     "settleSpeed": 0.6,
+     "reentrainSpeed": 6,
+     "deposits": {
+      "maxIndividual": 256,
+      "maxTiles": 128,
+      "overflow": "merge-to-tile",
+      "retentionUs": 0,
+      "fadeUs": 0
+     },
+     "flow": 1,
+     "flowStage": 0,
+     "referenceFlux": 2
+    }
+   ],
+   "thickness": [
+    {
+     "surface": 1,
+     "width": 3,
+     "speed": 1.5,
+     "maximumDepth": 1.2,
+     "arithmetic": "binary64",
+     "direction": [
+      0,
+      1,
+      0
+     ],
+     "changes": [
+      {
+       "atUs": 2000000,
+       "width": 2.4,
+       "speed": 0
+      },
+      {
+       "atUs": 3000000,
+       "width": 3,
+       "speed": 2.5
+      }
+     ]
+    }
+   ],
+   "flows": [
+    {
+     "id": 1,
+     "stages": [
+      {
+       "transitUs": 200000,
+       "residenceUs": 500000
+      }
+     ],
+     "rates": [
+      {
+       "atUs": 0,
+       "rate": 1
+      },
+      {
+       "atUs": 1200000,
+       "rate": 3
+      }
+     ],
+     "method": "step-exponential"
+    }
+   ],
+   "sinks": [],
+   "bodies": [],
+   "emitters": [],
+   "math": "float-table-math",
+   "waveMath": "float-wave-math",
+   "random": "float-random",
+   "id": "simulation",
+   "parent": "layers"
+  },
+  {
+   "op": "box",
+   "id": "prompt-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 2
+   },
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 0,
+     "max": 0,
+     "bounded": false
+    }
+   },
+   "parent": "layers",
+   "vertical": "end"
+  },
+  {
+   "op": "prompt",
+   "id": "prompt",
+   "parent": "prompt-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "flow": "marquee",
+   "insets": {
+    "left": 2,
+    "top": 0,
+    "right": 1,
+    "bottom": 0
+   },
+   "fill": {
+    "color": "#0b121b",
+    "alpha": 0.22
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "textInk": {
+    "color": "#e4dacc",
+    "alpha": 1
+   },
+   "selection": {
+    "color": "#43637f",
+    "alpha": 0.8
+   },
+   "caret": {
+    "shape": "tint",
+    "color": "#aaa0a2",
+    "style": "float-breathe"
+   },
+   "minRows": 1,
+   "maxRows": 8,
+   "labels": [
+    {
+     "text": ">",
+     "anchor": "top-left",
+     "maxColumns": 1,
+     "ink": {
+      "color": "#bbd7c5",
+      "alpha": 1
+     },
+     "above": true
+    }
+   ],
+   "repaintUs": 20000
+  },
+  {
+   "op": "focus",
+   "id": "prompt"
+  },
+  {
+   "op": "box",
+   "id": "header",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "box",
+   "id": "header-bar",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "parent": "header",
+   "paintHook": {
+    "callback": "float-header",
+    "params": {
+     "columns": 160,
+     "rows": 52
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+# exhibit prompts
+# hall
+# size 120x36
+# A palette chosen in the hall redraws every exhibit in it, keeping what
+# each holds: type into Prompt Materials, leave, choose ember (5), go back
+# in; then 0 gives each exhibit its own colours again.
+wait 1500
+key enter
+wait 1500
+text kept across palettes
+wait 300
+key escape
+wait 1200
+key 5
+wait 1500
+dump palette-hall-0.cells
+key enter
+wait 2500
+dump palette-hall-1.cells
+key escape
+wait 1200
+key 0
+wait 1500
+key enter
+wait 2500
+dump palette-hall-2.cells

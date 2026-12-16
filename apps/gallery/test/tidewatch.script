@@ -1,0 +1,36 @@
+# exhibit tidewatch
+# size 120x36
+# Tidewatch: the arrow keys and the wheel inspect past readings, right
+# past the newest returns to live, space holds the charts, r goes live.
+# Readings come twice a second of real time, and a headless run is faster.
+wait 1000
+sleep 550
+wait 100
+sleep 550
+wait 100
+sleep 550
+wait 1000
+dump tidewatch-0.cells
+key left
+key left
+key left
+wait 400
+dump tidewatch-1.cells
+wheel 60 10 -1
+wait 400
+dump tidewatch-2.cells
+key right
+key right
+key right
+key right
+key right
+wait 400
+dump tidewatch-3.cells
+key space
+wait 1200
+dump tidewatch-4.cells
+wait 1500
+dump tidewatch-5.cells
+key r
+wait 400
+dump tidewatch-6.cells

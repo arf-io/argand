@@ -1,0 +1,36 @@
+# size 120x36
+# args story.argand.json
+# 1 to 8 give the Studio and the pieces placed next other colours: it says so,
+# marks the screen as changed, and undo and redo take the colours along. The
+# story's colours in the colour picker say whose they are and what a click on
+# one is for, and the one that is kept is said.
+wait 500
+key n
+wait 1500
+dump story-before.cells
+key 2
+wait 1500
+dump story-two.cells
+key 2
+wait 200
+dump story-same.cells
+key z ctrl
+wait 1500
+dump story-undone.cells
+key y ctrl
+wait 1500
+dump story-redone.cells
+key s ctrl
+wait 400
+click-on @to=40 @top=8 foreground
+wait 400
+key enter
+wait 300
+key s
+wait 300
+dump story-strip.cells
+click-on accent a
+wait 200
+key enter
+wait 400
+dump story-picked.cells

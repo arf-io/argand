@@ -1,0 +1,66 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  100,
+  40
+ ],
+ "timeUs": 2600000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 100,
+   "height": 40
+  },
+  {
+   "op": "camera",
+   "position": [
+    24,
+    16,
+    36
+   ],
+   "yaw": -33,
+   "pitch": -12,
+   "fov": 67
+  },
+  {
+   "op": "emitter",
+   "id": 1,
+   "effect": "weather/fractured-sun",
+   "count": 40,
+   "runningTimeMs": 2000,
+   "position": [
+    -6,
+    17,
+    0
+   ],
+   "extent": [
+    26,
+    5,
+    23
+   ],
+   "wind": [
+    2.2,
+    0.1,
+    1.3
+   ],
+   "gravity": [
+    0,
+    -4,
+    0
+   ],
+   "sizeMin": 0.9,
+   "sizeMax": 2.1,
+   "lifetimeMinMs": 3000,
+   "lifetimeMaxMs": 4000,
+   "alpha": 1
+  },
+  {
+   "op": "atelier-style",
+   "id": 1,
+   "paint": "source",
+   "seed": 4711,
+   "eventId": 4711
+  }
+ ]
+}

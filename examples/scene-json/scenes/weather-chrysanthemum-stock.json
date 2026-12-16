@@ -1,0 +1,258 @@
+{
+ "size": [
+  100,
+  40
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#111018"
+  },
+  {
+   "op": "box",
+   "id": "layers",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 100,
+     "max": 100,
+     "bounded": true
+    },
+    "rows": {
+     "min": 40,
+     "max": 40,
+     "bounded": true
+    }
+   },
+   "parent": "screen"
+  },
+  {
+   "op": "layer-view",
+   "id": "weather",
+   "parent": "layers",
+   "raster": {
+    "sampling": "hybrid"
+   },
+   "background": "#111018",
+   "draws": [
+    {
+     "formula": {
+      "callback": "weather-environment",
+      "params": {
+       "identity": "weather/chrysanthemum",
+       "camera": {
+        "position": [
+         24,
+         16,
+         36
+        ],
+        "yaw": -33,
+        "pitch": -12,
+        "roll": 0,
+        "fov": 67,
+        "near": 0.15,
+        "far": 500
+       },
+       "emitter": [
+        -6,
+        17,
+        0
+       ],
+       "orientation": [
+        0,
+        0,
+        0
+       ],
+       "sceneSeed": 2030,
+       "background": 1118232,
+       "stars": 150
+      }
+     }
+    },
+    {
+     "weather": "chrysanthemum",
+     "weatherOptions": {
+      "camera": {
+       "position": [
+        24,
+        16,
+        36
+       ],
+       "yaw": -33,
+       "pitch": -12,
+       "roll": 0,
+       "fov": 67,
+       "near": 0.15,
+       "far": 500
+      }
+     }
+    }
+   ],
+   "paints": [
+    {
+     "weather": "chrysanthemum",
+     "weatherOptions": {
+      "camera": {
+       "position": [
+        24,
+        16,
+        36
+       ],
+       "yaw": -33,
+       "pitch": -12,
+       "roll": 0,
+       "fov": 67,
+       "near": 0.15,
+       "far": 500
+      }
+     }
+    }
+   ],
+   "skipSpaces": true
+  },
+  {
+   "op": "box",
+   "id": "prompt-slot",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 2
+   },
+   "item": {
+    "columns": {
+     "min": 100,
+     "max": 100,
+     "bounded": true
+    },
+    "rows": {
+     "min": 0,
+     "max": 0,
+     "bounded": false
+    }
+   },
+   "parent": "layers",
+   "vertical": "end"
+  },
+  {
+   "op": "prompt",
+   "id": "prompt",
+   "parent": "prompt-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "flow": "marquee",
+   "insets": {
+    "left": 2,
+    "right": 1
+   },
+   "fill": {
+    "color": "#0b121b",
+    "alpha": 0.22
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "textInk": {
+    "color": "#e4dacc",
+    "alpha": 1
+   },
+   "selection": {
+    "color": "#43637f",
+    "alpha": 0.8
+   },
+   "caret": {
+    "shape": "tint",
+    "color": "#aaa0a2",
+    "style": "weather-breathe"
+   },
+   "minRows": 1,
+   "maxRows": 8,
+   "labels": [
+    {
+     "text": ">",
+     "anchor": "top-left",
+     "maxColumns": 1,
+     "ink": {
+      "color": "#bbd7c5",
+      "alpha": 1
+     },
+     "above": true
+    }
+   ],
+   "repaintUs": 20000
+  },
+  {
+   "op": "focus",
+   "id": "prompt"
+  },
+  {
+   "advance": 0
+  },
+  {
+   "render": true
+  },
+  {
+   "op": "box",
+   "id": "header",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 100,
+     "max": 100,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "parent": "layers"
+  },
+  {
+   "op": "box",
+   "id": "header-bar",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0,
+    "right": 0,
+    "bottom": 0
+   },
+   "item": {
+    "columns": {
+     "min": 100,
+     "max": 100,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   },
+   "parent": "header",
+   "paintHook": {
+    "callback": "weather-header",
+    "params": {
+     "columns": 100
+    }
+   }
+  }
+ ]
+}

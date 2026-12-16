@@ -1,0 +1,810 @@
+/* From a project to programs: the same document, a runnable application in
+ * C, Rust, Go, Python and TypeScript, each on that language's binding. */
+#include "studio.h"
+
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+const char *const language_labels[LANG_COUNT] = {"C", "Rust", "Go", "Python", "TypeScript", "JSON"};
+
+extern const char embedded_argand_app_h[];
+extern const char embedded_argand_app_rs[];
+extern const char embedded_argand_app_go[];
+extern const char embedded_argand_app_py[];
+extern const char embedded_argand_app_ts[];
+
+/* Whether any piece, or any part of one, is one of these ops. */
+static bool uses(const Project *project, const char *const *ops)
+{
+    for (int i = 0; i < project->count; ++i) {
+        const Piece *piece = &project->pieces[i];
+        for (const char *const *op = ops; *op; ++op) {
+            if (!strcmp(piece->op, *op)) return true;
+            for (int k = 0; k < piece->part_count; ++k) {
+                char *name = sj_get(piece->parts[k], "op"), text[32] = "";
+                if (name) sj_string(name, text, sizeof text);
+                free(name);
+                if (!strcmp(text, *op)) return true;
+            }
+        }
+    }
+    return false;
+}
+
+static const char *const graph_ops[] = {"graph", NULL};
+static const char *const spatial_ops[] = {"model-view", "backdrop", "graph-scene", "layer-view", "mesh", "image", NULL};
+static const char *const simulation_ops[] = {"simulation-view", NULL};
+
+/* Whether one of the screen's own commands is of this op. */
+static bool commands_use(const Project *project, const char *op)
+{
+    for (int k = 0; k < project->command_count; ++k) {
+        char *name = sj_get(project->commands[k], "op"), text[32] = "";
+        if (name) sj_string(name, text, sizeof text);
+        free(name);
+        if (!strcmp(text, op)) return true;
+    }
+    return false;
+}
+
+static bool uses_spatial(const Project *project)
+{
+    return uses(project, spatial_ops) || commands_use(project, "mesh") || commands_use(project, "image");
+}
+
+/* A name safe to use as a file and target name. */
+void name_slug(const char *name, char *out, size_t capacity)
+{
+    size_t n = 0;
+    for (const char *p = name; *p && n + 1 < capacity; ++p) {
+        const char c = *p;
+        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out[n++] = c;
+        else if (c >= 'A' && c <= 'Z') out[n++] = (char)(c - 'A' + 'a');
+        else if (n && out[n - 1] != '-') out[n++] = '-';
+    }
+    while (n && out[n - 1] == '-') --n;
+    if (!n) { memcpy(out, "scene", 6); return; }
+    out[n] = 0;
+    /* A name a build tool refuses as a package or a target is given a prefix: one starting with a digit (Cargo), one of
+     * CMake's own targets, a keyword or built-in crate of Rust, a device name of Windows, or the binding the program
+     * depends on and its parts. */
+    static const char *const refused[] = {"all", "help", "clean", "install", "test", "package", "package-source", "edit-cache",
+                                          "rebuild-cache", "list-install-components", "depend", "preinstall", "all-build",
+                                          "zero-check", "run-tests", "self", "crate", "super", "std", "core", "alloc",
+                                          "proc-macro", "con", "prn", "aux", "nul", "argand", "argand-app", "main"};
+    bool prefix = out[0] >= '0' && out[0] <= '9';
+    for (size_t k = 0; !prefix && k < sizeof refused / sizeof refused[0]; ++k) prefix = !strcmp(out, refused[k]);
+    if (!prefix && (!strncmp(out, "com", 3) || !strncmp(out, "lpt", 3)) && out[3] >= '1' && out[3] <= '9' && !out[4]) prefix = true;
+    if (prefix && capacity > 9) {
+        /* Shortened first when the prefix would not fit, never left without it. */
+        if (n + 7 >= capacity) {
+            n = capacity - 8;
+            while (n && out[n - 1] == '-') --n;
+            out[n] = 0;
+        }
+        memmove(out + 7, out, n + 1);
+        memcpy(out, "screen-", 7);
+    }
+}
+
+/* JSON text as a C string literal, one command per source line where it can be. */
+static void c_literal(SjBuffer *out, const char *json)
+{
+    sj_puts(out, "    \"");
+    int depth = 0;
+    bool string = false, escaped = false;
+    for (const char *p = json; *p; ++p) {
+        const char c = *p;
+        /* Line breaks in JSON are only ever whitespace between values. */
+        if (c == '\n' || c == '\r') continue;
+        if (c == '"') sj_puts(out, "\\\"");
+        else if (c == '\\') sj_puts(out, "\\\\");
+        else if (c == '?') sj_puts(out, "\\?");    /* so ??/ is no trigraph where trigraphs are read (-std=c99) */
+        else if ((unsigned char)c >= 0x7f) sj_printf(out, "\\x%02x\"\"", (unsigned char)c);     /* DEL and beyond ASCII */
+        else sj_put(out, &c, 1);
+        if (string) {
+            if (escaped) escaped = false;
+            else if (c == '\\') escaped = true;
+            else if (c == '"') string = false;
+            continue;
+        }
+        if (c == '"') string = true;
+        if (c == '{' || c == '[') ++depth;
+        if (c == '}' || c == ']') --depth;
+        if (c == ',' && depth == 1) sj_puts(out, "\"\n    \"");
+    }
+    sj_puts(out, "\"");
+}
+
+/* ---- text from a file, written into a program ------------------------------ */
+
+/* The code point at p and its length; a byte that does not start UTF-8 is itself. */
+static uint32_t code_point(const unsigned char *p, int *length)
+{
+    const unsigned char c = p[0];
+    int n = c < 0x80 ? 1 : c >= 0xc2 && c <= 0xdf ? 2 : c >= 0xe0 && c <= 0xef ? 3 : c >= 0xf0 && c <= 0xf4 ? 4 : 1;
+    for (int k = 1; k < n; ++k) if ((p[k] & 0xc0) != 0x80) n = 1;
+    *length = n;
+    if (n == 1) return c;
+    uint32_t code = c & (0x7f >> n);
+    for (int k = 1; k < n; ++k) code = code << 6 | (p[k] & 0x3f);
+    return code;
+}
+
+/* Text for a comment of any of the five languages: printable ASCII without the characters that end or change a
+ * comment in one of them (* / ? \ " ` $). Anything else, a whole multi-byte character included, becomes _. */
+static void comment_text(const char *text, char *out, size_t capacity)
+{
+    size_t k = 0;
+    for (const unsigned char *p = (const unsigned char *)text; *p && k + 1 < capacity;) {
+        int n;
+        const uint32_t code = code_point(p, &n);
+        out[k++] = code >= 0x20 && code < 0x7f && !strchr("*/?\\\"`$", (int)code) ? (char)code : '_';
+        p += n;
+    }
+    out[k] = 0;
+}
+
+/* Text as a string literal of a language, whole: ASCII that means itself there stays, the rest is an escape that
+ * the language decodes to the same text (C: bytes as \x, with ? as \?; the others: code points). */
+static void text_literal(SjBuffer *out, const char *text, int language)
+{
+    sj_puts(out, "\"");
+    for (const unsigned char *p = (const unsigned char *)text; *p;) {
+        int n;
+        const uint32_t code = code_point(p, &n);
+        if (code == '"' || code == '\\') sj_printf(out, "\\%c", (int)code);
+        else if (code == '?' && language == LANG_C) sj_puts(out, "\\?");
+        else if (code >= 0x20 && code < 0x7f) sj_put(out, (const char *)p, 1);
+        else if (language == LANG_C) for (int k = 0; k < n; ++k) sj_printf(out, "\\x%02x\"\"", p[k]);
+        else if (language == LANG_RUST) sj_printf(out, "\\u{%x}", (unsigned)code);
+        else if (language == LANG_TYPESCRIPT && code >= 0x10000)
+            sj_printf(out, "\\u%04x\\u%04x", (unsigned)(0xd800 + ((code - 0x10000) >> 10)), (unsigned)(0xdc00 + ((code - 0x10000) & 0x3ff)));
+        else if (code >= 0x10000) sj_printf(out, "\\U%08x", (unsigned)code);
+        else sj_printf(out, "\\u%04x", (unsigned)code);
+        p += n;
+    }
+    sj_puts(out, "\"");
+}
+
+static char *generate_c(const Project *project)
+{
+    char *steps = project_steps(project);
+    if (!steps) return NULL;
+    SjBuffer out = {0};
+    /* A name read from a file must not end, or change, the comment it is written in. */
+    char heading[160];
+    comment_text(project->name, heading, sizeof heading);
+    sj_printf(&out, "/* %s\n * Made in Argand Studio. The scene is data: change it here, or reopen\n"
+                    " * project.json in the Studio. feed() is where live data comes in. */\n", heading);
+    if (uses(project, graph_ops)) sj_puts(&out, "#define ARGAND_APP_GRAPH\n");
+    if (uses_spatial(project)) sj_puts(&out, "#define ARGAND_APP_SPATIAL\n");
+    if (uses(project, simulation_ops)) sj_puts(&out, "#define ARGAND_APP_SIMULATION\n");
+    sj_puts(&out, "#define ARGAND_APP_IMPLEMENTATION\n#include \"argand_app.h\"\n\n");
+    sj_puts(&out, "/* Every piece is two commands: a slot that places it and the element itself. */\nstatic const char scene[] =\n");
+    c_literal(&out, steps);
+    sj_puts(&out, ";\n\n");
+    /* The live data: what each source writes, run by <argand/scene_feed.h>. */
+    char *feeds = project_feeds(project);
+    sj_puts(&out, "/* The live data the screen shows: each entry names the element and option it\n"
+                  " * writes and where the values come from (see <argand/scene_feed.h>). Remove\n"
+                  " * an entry and send your own data from feed() instead. */\nstatic const char live[] =\n");
+    c_literal(&out, feeds ? feeds : "[]");
+    free(feeds);
+    sj_puts(&out, ";\n\n");
+    sj_puts(&out, "/* Called before every frame, after the live data, with the scene's time in\n"
+                  " * microseconds. A command for an existing id merges into that element, so\n"
+                  " * send only what changed: argand_scene_command(stage, (ArgandByteView){json, strlen(json)}). */\n"
+                  "static void feed(ArgandScene *stage, ArgandTimeUs now, void *user)\n{\n    (void)stage; (void)now; (void)user;\n}\n");
+    sj_puts(&out, "\nint main(int argc, char **argv)\n{\n    return argand_app_main(argc, argv, ");
+    text_literal(&out, project->name, LANG_C);
+    sj_printf(&out, ", scene, live, %d, %d, feed, NULL);\n}\n", project->columns, project->rows);
+    free(steps);
+    return sj_take(&out);
+}
+
+static char *generate_cmake(const Project *project)
+{
+    char name[64];
+    name_slug(project->name, name, sizeof name);
+    const bool graph = uses(project, graph_ops), spatial = uses_spatial(project), simulation = uses(project, simulation_ops);
+    SjBuffer out = {0};
+    sj_printf(&out, "cmake_minimum_required(VERSION 3.20)\nproject(%s LANGUAGES C)\n\n", name);
+    sj_printf(&out, "# cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/argand-install && cmake --build build\n"
+                    "find_package(Argand 0.1 CONFIG REQUIRED%s%s%s%s)\n\n", graph || spatial || simulation ? " COMPONENTS" : "",
+              graph ? " graph" : "", spatial || simulation ? " spatial" : "", simulation ? " simulation" : "");
+    sj_printf(&out, "add_executable(%s main.c)\ntarget_link_libraries(%s PRIVATE Argand::posix_host%s%s%s)\n", name, name,
+              graph ? " Argand::graph" : "", spatial || simulation ? " Argand::spatial" : "", simulation ? " Argand::simulation" : "");
+    sj_printf(&out, "target_compile_definitions(%s PRIVATE _POSIX_C_SOURCE=200809L _DARWIN_C_SOURCE)\n"
+                    "set_target_properties(%s PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)\n", name, name);
+    return sj_take(&out);
+}
+
+/* ---- the other languages ------------------------------------------------ */
+
+/* Each program is the scene document and its live data as string constants,
+ * a feed() hook, and a main that hands both to the language's copy of the
+ * runtime (argand_app.rs, .go, .py, .ts: the twins of argand_app.h). */
+
+typedef enum Style { STYLE_RUST, STYLE_GO, STYLE_PYTHON, STYLE_TYPESCRIPT } Style;
+
+/* JSON text as a string literal of the language, one command per line where
+ * it can be: Rust concat!("..", ".."), Go and TypeScript ".." + "..", Python
+ * (".." ".."). Only the quote and the backslash need escaping; non-ASCII text
+ * stays UTF-8, which every one of these reads. */
+static void lang_literal(SjBuffer *out, const char *json, Style style, const char *indent)
+{
+    const char *joiner = style == STYLE_RUST ? "\",\n" : style == STYLE_PYTHON ? "\"\n" : "\" +\n";
+    /* Go and TypeScript start on the declaration's line, as gofmt wants. */
+    if (style == STYLE_RUST || style == STYLE_PYTHON) sj_printf(out, "%s\n%s", style == STYLE_RUST ? "concat!(" : "(", indent);
+    sj_puts(out, "\"");
+    int depth = 0;
+    bool string = false, escaped = false;
+    for (const char *p = json; *p; ++p) {
+        const char c = *p;
+        if (c == '\n' || c == '\r') continue;
+        if (c == '"') sj_puts(out, "\\\"");
+        else if (c == '\\') sj_puts(out, "\\\\");
+        else if (c == '\t') sj_puts(out, "\\t");
+        else if ((unsigned char)c >= 0x7f) {
+            /* DEL and beyond ASCII (only ever inside a JSON string): the language's escape for the code point, so no
+             * compiler, linter, editor or terminal reads it as a direction, a line break, a byte order mark or a rubout. */
+            int n;
+            const uint32_t code = code_point((const unsigned char *)p, &n);
+            if (style == STYLE_RUST) sj_printf(out, "\\u{%x}", (unsigned)code);
+            else if (style == STYLE_TYPESCRIPT && code >= 0x10000)
+                sj_printf(out, "\\u%04x\\u%04x", (unsigned)(0xd800 + ((code - 0x10000) >> 10)), (unsigned)(0xdc00 + ((code - 0x10000) & 0x3ff)));
+            else if (code >= 0x10000) sj_printf(out, "\\U%08x", (unsigned)code);
+            else sj_printf(out, "\\u%04x", (unsigned)code);
+            p += n - 1;
+            continue;
+        }
+        else sj_put(out, &c, 1);
+        if (string) {
+            if (escaped) escaped = false;
+            else if (c == '\\') escaped = true;
+            else if (c == '"') string = false;
+            continue;
+        }
+        if (c == '"') string = true;
+        if (c == '{' || c == '[') ++depth;
+        if (c == '}' || c == ']') --depth;
+        if (c == ',' && depth == 1) sj_printf(out, "%s%s\"", joiner, indent);
+    }
+    sj_puts(out, "\"");
+    if (style == STYLE_RUST) sj_puts(out, ",\n)");
+    else if (style == STYLE_PYTHON) sj_puts(out, "\n)");
+}
+
+static char *generate_rust(const Project *project)
+{
+    char *steps = project_steps(project), *feeds = project_feeds(project), title[160];
+    if (!steps) { free(feeds); return NULL; }
+    comment_text(project->name, title, sizeof title);   /* for the comment at the top; the literal below holds the name */
+    SjBuffer out = {0};
+    sj_printf(&out, "//! %s\n//!\n//! Made in Argand Studio. The scene is data: change it here, or reopen\n"
+                    "//! project.json in the Studio. feed() is where your own data comes in.\n"
+                    "mod argand_app;\n\nuse argand::{Scene, Size};\n\n", title);
+    sj_puts(&out, "/// Every piece is two commands: a slot that places it and the element itself.\nconst SCENE: &str = ");
+    lang_literal(&out, steps, STYLE_RUST, "    ");
+    sj_puts(&out, ";\n\n/// The live data the screen shows: each entry names the element and option it\n"
+                  "/// writes and where the values come from (see <argand/scene_feed.h>). Remove\n"
+                  "/// an entry and send your own data from feed() instead.\nconst LIVE: &str = ");
+    lang_literal(&out, feeds ? feeds : "[]", STYLE_RUST, "    ");
+    sj_puts(&out, ";\n\n/// Called before every frame, after the live data, with the scene's time in\n"
+                  "/// microseconds. A command for an existing id merges into that element, so\n"
+                  "/// send only what changed: `scene.command(json)`.\nfn feed(scene: &mut Scene, now: u64) {\n    let _ = (scene, now);\n}\n\n");
+    sj_printf(&out, "fn main() -> std::process::ExitCode {\n    let size = Size { columns: %d, rows: %d };\n    argand_app::App::new(",
+              project->columns, project->rows);
+    text_literal(&out, project->name, LANG_RUST);
+    sj_puts(&out, ", SCENE, LIVE, size).feed(feed).run()\n}\n");
+    free(steps); free(feeds);
+    return sj_take(&out);
+}
+
+static char *generate_go(const Project *project)
+{
+    char *steps = project_steps(project), *feeds = project_feeds(project), title[160];
+    if (!steps) { free(feeds); return NULL; }
+    comment_text(project->name, title, sizeof title);   /* for the comment at the top; the literal below holds the name */
+    SjBuffer out = {0};
+    sj_printf(&out, "// %s\n//\n// Made in Argand Studio. The scene is data: change it here, or reopen\n"
+                    "// project.json in the Studio. feed() is where your own data comes in.\n"
+                    "package main\n\nimport (\n\t\"os\"\n\n\targand \"github.com/arf-io/argand/bindings/go\"\n)\n\n", title);
+    sj_puts(&out, "// Every piece is two commands: a slot that places it and the element itself.\nconst scene = ");
+    lang_literal(&out, steps, STYLE_GO, "\t");
+    sj_puts(&out, "\n\n// The live data the screen shows: each entry names the element and option it\n"
+                  "// writes and where the values come from (see <argand/scene_feed.h>). Remove\n"
+                  "// an entry and send your own data from feed() instead.\nconst live = ");
+    lang_literal(&out, feeds ? feeds : "[]", STYLE_GO, "\t");
+    sj_puts(&out, "\n\n// feed is called before every frame, after the live data, with the scene's\n"
+                  "// time in microseconds. A command for an existing id merges into that\n"
+                  "// element, so send only what changed: stage.Command(json).\nfunc feed(stage *argand.Scene, now uint64) {}\n\n");
+    sj_puts(&out, "func main() {\n\tapp := &App{Title: ");
+    text_literal(&out, project->name, LANG_GO);
+    sj_printf(&out, ", Steps: scene, Live: live, Size: argand.Size{Columns: %d, Rows: %d}, Feed: feed}\n"
+                    "\tos.Exit(app.Main(os.Args[1:]))\n}\n", project->columns, project->rows);
+    free(steps); free(feeds);
+    return sj_take(&out);
+}
+
+static char *generate_python(const Project *project)
+{
+    char *steps = project_steps(project), *feeds = project_feeds(project), title[160];
+    if (!steps) { free(feeds); return NULL; }
+    comment_text(project->name, title, sizeof title);   /* for the comment at the top; the literal below holds the name */
+    SjBuffer out = {0};
+    sj_printf(&out, "#!/usr/bin/env python3\n\"\"\"%s\n\nMade in Argand Studio. The scene is data: change it here, or reopen\n"
+                    "project.json in the Studio. feed() is where your own data comes in.\"\"\"\n\n"
+                    "import sys\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parent))\n"
+                    "from argand_app import App  # noqa: E402\n\n", title);
+    sj_puts(&out, "# Every piece is two commands: a slot that places it and the element itself.\nSCENE = ");
+    lang_literal(&out, steps, STYLE_PYTHON, "    ");
+    sj_puts(&out, "\n\n# The live data the screen shows: each entry names the element and option it\n"
+                  "# writes and where the values come from (see <argand/scene_feed.h>). Remove\n"
+                  "# an entry and send your own data from feed() instead.\nLIVE = ");
+    lang_literal(&out, feeds ? feeds : "[]", STYLE_PYTHON, "    ");
+    sj_puts(&out, "\n\n\ndef feed(scene, now):\n    \"\"\"Called before every frame, after the live data, with the scene's time in\n"
+                  "    microseconds. A command for an existing id merges into that element, so\n"
+                  "    send only what changed: scene.command(json).\"\"\"\n\n\n");
+    sj_puts(&out, "if __name__ == \"__main__\":\n    sys.exit(App(");
+    text_literal(&out, project->name, LANG_PYTHON);
+    sj_printf(&out, ", SCENE, LIVE, %d, %d, feed).main(sys.argv[1:]))\n", project->columns, project->rows);
+    free(steps); free(feeds);
+    return sj_take(&out);
+}
+
+static char *generate_typescript(const Project *project)
+{
+    char *steps = project_steps(project), *feeds = project_feeds(project), title[160];
+    if (!steps) { free(feeds); return NULL; }
+    comment_text(project->name, title, sizeof title);   /* for the comment at the top; the literal below holds the name */
+    SjBuffer out = {0};
+    sj_printf(&out, "// %s\n//\n// Made in Argand Studio. The scene is data: change it here, or reopen\n"
+                    "// project.json in the Studio. feed() is where your own data comes in.\n"
+                    "import type { Scene } from \"@arf-io/argand\";\nimport { run } from \"./argand_app.ts\";\n\n", title);
+    sj_puts(&out, "// Every piece is two commands: a slot that places it and the element itself.\nconst scene = ");
+    lang_literal(&out, steps, STYLE_TYPESCRIPT, "  ");
+    sj_puts(&out, ";\n\n// The live data the screen shows: each entry names the element and option it\n"
+                  "// writes and where the values come from (see <argand/scene_feed.h>). Remove\n"
+                  "// an entry and send your own data from feed() instead.\nconst live = ");
+    lang_literal(&out, feeds ? feeds : "[]", STYLE_TYPESCRIPT, "  ");
+    sj_puts(&out, ";\n\n// Called before every frame, after the live data, with the scene's time in\n"
+                  "// microseconds. A command for an existing id merges into that element, so\n"
+                  "// send only what changed: stage.command(json).\nfunction feed(stage: Scene, now: bigint): void {\n  void stage;\n  void now;\n}\n\n");
+    sj_puts(&out, "process.exitCode = await run({ title: ");
+    text_literal(&out, project->name, LANG_TYPESCRIPT);
+    sj_printf(&out, ", steps: scene, live, columns: %d, rows: %d, feed });\n", project->columns, project->rows);
+    free(steps); free(feeds);
+    return sj_take(&out);
+}
+
+/* ---- the project, carried ------------------------------------------------- */
+
+/* The project file as base64 in line comments at the end of a program, so
+ * that argand-studio --import reads the program back to the same project.
+ * Base64 holds no character a comment of any of the five languages treats
+ * specially. Left out (and false) when the program would grow past what
+ * the import reads. */
+static bool carry(SjBuffer *out, const Project *project, int language)
+{
+    char *saved = project_save(project);
+    char *encoded = saved ? base64_of((const unsigned char *)saved, strlen(saved)) : NULL;
+    free(saved);
+    if (!encoded) return false;
+    const char *mark = language == LANG_PYTHON ? "#" : "//";
+    const size_t length = strlen(encoded);
+    const size_t lines = (length + 75) / 76;
+    if (out->count + length + lines * 4 + 600 > ARGAND_SCENE_IMPORT_BYTES) { free(encoded); return false; }
+    sj_printf(out, "\n%s The Studio project this program was made from, as base64, so that\n"
+                   "%s argand-studio --import opens the program as the project it was made\n"
+                   "%s from. The program does not read it. If the scene above is changed, the\n"
+                   "%s import reads the scene's commands instead.\n%s argand-project-base64 begin\n", mark, mark, mark, mark, mark);
+    for (size_t at = 0; at < length; at += 76) sj_printf(out, "%s %.*s\n", mark, (int)(length - at < 76 ? length - at : 76), encoded + at);
+    sj_printf(out, "%s argand-project-base64 end\n", mark);
+    free(encoded);
+    return true;
+}
+
+char *codegen_program(const Project *project, int language, bool carried, bool *carries)
+{
+    char *text = codegen(project, language);
+    if (carries) *carries = false;
+    if (!text || !carried || language == LANG_JSON) return text;
+    SjBuffer out = {0};
+    sj_puts(&out, text);
+    free(text);
+    const bool done = carry(&out, project, language);
+    if (carries) *carries = done;
+    return sj_take(&out);
+}
+
+/* ---- one file each ----------------------------------------------------- */
+
+/* The text of a between two markers (from the start of after, to the start of before, or the end). */
+static const char *find_after(const char *text, const char *mark) { const char *at = strstr(text, mark); return at ? at + strlen(mark) : NULL; }
+
+/* A line of a program: where it starts, the first one that is exactly line (which ends in a newline), or NULL. The
+ * heading comment holds the project's name, so a name such as "package main" is never taken for the line itself. */
+static const char *line_at(const char *text, const char *line)
+{
+    const size_t n = strlen(line);
+    for (const char *at = text; at; at = strchr(at, '\n'), at = at ? at + 1 : NULL)
+        if (!strncmp(at, line, n)) return at;
+    return NULL;
+}
+
+/* A program and its runtime in one file, carrying the project: one file to
+ * build beside the language's binding, and to import back. NULL when the
+ * program is not as the generators above write it. */
+char *codegen_single(const Project *project, int language, bool *carries)
+{
+    if (carries) *carries = false;
+    if (language < LANG_C || language > LANG_TYPESCRIPT) return NULL;
+    char *program = codegen(project, language);
+    if (!program) return NULL;
+    SjBuffer out = {0};
+    bool ok = true;
+    if (language == LANG_C) {
+        /* The header where it was included. */
+        const char *at = line_at(program, "#include \"argand_app.h\"\n");
+        ok = at != NULL;
+        if (ok) {
+            sj_put(&out, program, (size_t)(at - program));
+            sj_puts(&out, "/* ---- argand_app.h: the runtime, in this file ---- */\n");
+            sj_puts(&out, embedded_argand_app_h);
+            sj_puts(&out, "/* ---- the screen ---- */\n");
+            sj_puts(&out, at + strlen("#include \"argand_app.h\"\n"));
+        }
+    } else if (language == LANG_RUST) {
+        /* The module inline, where it was declared. */
+        const char *at = line_at(program, "mod argand_app;\n");
+        ok = at != NULL;
+        if (ok) {
+            sj_put(&out, program, (size_t)(at - program));
+            sj_puts(&out, "mod argand_app {\n");
+            sj_puts(&out, embedded_argand_app_rs);
+            sj_puts(&out, "}\n");
+            sj_puts(&out, at + strlen("mod argand_app;\n"));
+        }
+    } else if (language == LANG_GO) {
+        /* One package clause and the runtime's imports (which hold the program's), then the program, then the runtime. */
+        const char *package = line_at(program, "package main\n"), *body = package ? find_after(package, "\n)\n") : NULL;
+        const char *helper = line_at(embedded_argand_app_go, "package main\n");
+        const char *imports = helper ? strstr(helper, "\nimport (\n") : NULL;
+        const char *rest = imports ? find_after(imports, "\n)\n") : NULL;
+        ok = package && body && helper && imports && rest;
+        if (ok) {
+            sj_put(&out, program, (size_t)(package - program));
+            sj_put(&out, helper, (size_t)(rest - helper));
+            sj_puts(&out, body);
+            sj_puts(&out, "\n// ---- argand_app.go: the runtime, in this file ----\n\n");
+            sj_put(&out, embedded_argand_app_go, (size_t)(helper - embedded_argand_app_go));
+            sj_puts(&out, rest[0] == '\n' ? rest + 1 : rest);
+        }
+    } else if (language == LANG_PYTHON) {
+        /* The runtime after the program's first import, in place of the import of its file. */
+        static const char *const reach = "from pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parent))\n"
+                                         "from argand_app import App  # noqa: E402\n";
+        const char *at = strstr(program, reach);
+        ok = at != NULL;
+        if (ok) {
+            sj_put(&out, program, (size_t)(at - program));
+            sj_puts(&out, "\n# ---- argand_app.py: the runtime, in this file ----\n\n");
+            sj_puts(&out, embedded_argand_app_py);
+            sj_puts(&out, "\n\n# ---- the screen ----\n");
+            sj_puts(&out, at + strlen(reach));
+        }
+    } else {
+        /* The runtime's imports name Scene already. */
+        static const char *const reach = "import type { Scene } from \"@arf-io/argand\";\nimport { run } from \"./argand_app.ts\";\n";
+        const char *at = strstr(program, reach);
+        ok = at != NULL;
+        if (ok) {
+            sj_put(&out, program, (size_t)(at - program));
+            sj_puts(&out, "// ---- argand_app.ts: the runtime, in this file ----\n\n");
+            sj_puts(&out, embedded_argand_app_ts);
+            sj_puts(&out, "\n// ---- the screen ----\n");
+            sj_puts(&out, at + strlen(reach));
+        }
+    }
+    free(program);
+    if (!ok) { free(sj_take(&out)); return NULL; }
+    const bool done = carry(&out, project, language);
+    if (carries) *carries = done;
+    return sj_take(&out);
+}
+
+char *codegen(const Project *project, int language)
+{
+    switch (language) {
+    case LANG_C: return generate_c(project);
+    case LANG_RUST: return generate_rust(project);
+    case LANG_GO: return generate_go(project);
+    case LANG_PYTHON: return generate_python(project);
+    case LANG_TYPESCRIPT: return generate_typescript(project);
+    case LANG_JSON: {
+        char *document = project_document(project);
+        char *pretty = document ? sj_pretty(document, 2) : NULL;
+        free(document);
+        return pretty;
+    }
+    default: return NULL;
+    }
+}
+
+/* ---- the build files ------------------------------------------------------ */
+
+static char *cargo_toml(const char *name)
+{
+    SjBuffer out = {0};
+    sj_printf(&out, "[package]\nname = \"%s\"\nversion = \"0.1.0\"\nedition = \"2021\"\nrust-version = \"1.82\"\npublish = false\n\n"
+                    "[[bin]]\nname = \"%s\"\npath = \"src/main.rs\"\n\n"
+                    "[dependencies]\n# The Argand Rust binding: bindings/rust of the SDK, or an unpacked\n"
+                    "# argand-0.1.0.crate, at this path (see README.md).\n"
+                    "argand = { version = \"=0.1.0\", path = \"argand-0.1.0\", features = [\"graph\", \"spatial\", \"simulation\", \"posix-host\"] }\n",
+              name, name);
+    return sj_take(&out);
+}
+
+static char *go_mod(const char *name)
+{
+    SjBuffer out = {0};
+    sj_printf(&out, "module %s\n\ngo 1.23\n\nrequire github.com/arf-io/argand/bindings/go v0.1.0\n", name);
+    return sj_take(&out);
+}
+
+static char *pyproject(const char *name)
+{
+    SjBuffer out = {0};
+    sj_printf(&out, "[project]\nname = \"%s\"\nversion = \"0.1.0\"\nrequires-python = \">=3.10\"\n"
+                    "dependencies = [\"argand==0.1.0\"]\n\n[tool.setuptools]\npy-modules = [\"main\", \"argand_app\"]\n", name);
+    return sj_take(&out);
+}
+
+static char *package_json(const char *name)
+{
+    SjBuffer out = {0};
+    sj_printf(&out, "{\n  \"name\": \"%s\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"type\": \"module\",\n"
+                    "  \"engines\": { \"node\": \">=24\" },\n  \"scripts\": { \"start\": \"node main.ts\" },\n"
+                    "  \"dependencies\": { \"@arf-io/argand\": \"0.1.0\" }\n}\n", name);
+    return sj_take(&out);
+}
+
+static bool write_file(const char *directory, const char *name, const char *text)
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/%s", directory, name);
+    FILE *file = fopen(path, "w");
+    if (!file) return false;
+    const bool ok = fputs(text, file) >= 0;
+    return fclose(file) == 0 && ok;
+}
+
+static bool make_directory(const char *path)
+{
+    char partial[1024];
+    snprintf(partial, sizeof partial, "%s", path);
+    for (char *p = partial + 1; *p; ++p)
+        if (*p == '/') {
+            *p = 0;
+            if (mkdir(partial, 0777) && errno != EEXIST) return false;
+            *p = '/';
+        }
+    return !mkdir(partial, 0777) || errno == EEXIST;
+}
+
+/* ---- the README ------------------------------------------------------------ */
+
+void md_text(SjBuffer *out, const char *text)
+{
+    for (const unsigned char *p = (const unsigned char *)text; *p;) {
+        int n;
+        const uint32_t code = code_point(p, &n);
+        if (project_code_unsafe(code)) sj_puts(out, "?");
+        /* What opens Markdown or HTML inside a line; the text never starts a line, so list and heading marks stay. */
+        else if (code < 0x80 && strchr("\\`*_[]<>&|~", (int)code)) sj_printf(out, "\\%c", (int)code);
+        else sj_put(out, (const char *)p, (size_t)n);
+        p += n;
+    }
+}
+
+void md_code(SjBuffer *out, const char *text)
+{
+    /* A fence of one more backtick than the longest run inside, and a space inside it when the text starts or ends
+     * with a backtick or a space, as Markdown takes them. */
+    size_t longest = 0, run = 0;
+    for (const char *p = text; *p; ++p) {
+        run = *p == '`' ? run + 1 : 0;
+        if (run > longest) longest = run;
+    }
+    const size_t n = strlen(text);
+    const bool pad = n && (text[0] == '`' || text[n - 1] == '`' || text[0] == ' ' || text[n - 1] == ' ');
+    for (size_t k = 0; k <= longest; ++k) sj_puts(out, "`");
+    if (pad) sj_puts(out, " ");
+    for (const unsigned char *p = (const unsigned char *)text; *p;) {
+        int length;
+        const uint32_t code = code_point(p, &length);
+        if (project_code_unsafe(code)) sj_puts(out, "?");
+        else sj_put(out, (const char *)p, (size_t)length);
+        p += length;
+    }
+    if (pad) sj_puts(out, " ");
+    for (size_t k = 0; k <= longest; ++k) sj_puts(out, "`");
+}
+
+void md_safe(SjBuffer *out, const char *text)
+{
+    /* What GitHub's Markdown makes a link by itself: an address with a scheme, one starting www., an e-mail. */
+    bool link = strstr(text, "://") || strchr(text, '@');
+    for (const char *p = text; !link && *p; ++p)
+        link = (p == text || !((p[-1] >= 'a' && p[-1] <= 'z') || (p[-1] >= 'A' && p[-1] <= 'Z') || (p[-1] >= '0' && p[-1] <= '9'))) &&
+               (p[0] == 'w' || p[0] == 'W') && (p[1] == 'w' || p[1] == 'W') && (p[2] == 'w' || p[2] == 'W') && p[3] == '.';
+    if (link) md_code(out, text);
+    else md_text(out, text);
+}
+
+static char *readme_for(const Project *project, const char *name)
+{
+    SjBuffer out = {0};
+    sj_puts(&out, "# ");
+    md_safe(&out, project->name);
+    sj_printf(&out, "\n\nMade in Argand Studio. The same screen as a program in five languages: C, Rust,\n"
+                    "Go, Python and TypeScript, each the scene document and its live data on that\n"
+                    "language's Argand binding, with a terminal host. All five draw the same cells.\n\n"
+                    "| File | What |\n|---|---|\n"
+                    "| `project.json` | The Studio project: reopen it with `argand-studio project.json`. |\n"
+                    "| `scene.json` | The compiled scene document, for any Argand scene host. |\n"
+                    "| `c/` | `main.c`, the one-header runtime `argand_app.h` and a CMake file. |\n"
+                    "| `rust/` | `src/main.rs`, the runtime `src/argand_app.rs` and `Cargo.toml`. |\n"
+                    "| `go/` | `main.go`, the runtime `argand_app.go` and `go.mod`. |\n"
+                    "| `python/` | `main.py`, the runtime `argand_app.py` and `pyproject.toml`. |\n"
+                    "| `typescript/` | `main.ts`, the runtime `argand_app.ts` and `package.json`, for Node 24 or later. |\n"
+                    "| `single/` | Each program in one file with its runtime: `%s.c`, `.rs`, `.go`, `.py` and `.ts`. |\n\n",
+              name);
+    sj_printf(&out, "Every program draws the screen at %d x %d, centred in the terminal. Keys, text,\n"
+                    "paste, the pointer and the wheel reach the screen; Ctrl+Q leaves. `feed()` in each\n"
+                    "main file runs before every frame, after the live data: send scene commands from\n"
+                    "it to show your own data.\n\n", project->columns, project->rows);
+    sj_puts(&out, "Every program also runs without a terminal: `--seconds S [--fps N] [--dump PATH]`\n"
+                  "plays S seconds at N frames a second (30 by default) and writes the last frame,\n"
+                  "one line per cell (`x y scalar fg bg lead`). There the live data's clock shows\n"
+                  "midnight, 1 January 1970, plus the screen's time, so every language writes the\n"
+                  "same file, and `argand-studio project.json --scene-dump PATH --scene-seconds S`\n"
+                  "writes it too.\n\n");
+    /* Files the screen carries, and where they came from. */
+    bool heading = false;
+    for (int k = 0; k < project->command_count; ++k) {
+        char op[32], id[64], from[400];
+        command_op_id(project->commands[k], op, sizeof op, id, sizeof id);
+        if (!project_source_get(project, id, from, sizeof from)) continue;
+        if (!heading) sj_puts(&out, "## Files it carries\n\nThe screen holds these files in its scene document (as base64):\n\n");
+        heading = true;
+        /* The id and op are of their alphabets (project_load); where it came from is text from a file. */
+        sj_printf(&out, "- `%s` (%s): ", id, op);
+        md_code(&out, from);
+        sj_puts(&out, ".\n");
+    }
+    if (heading) sj_puts(&out, "\nThe fonts of the tdfiglet collection are not part of the Argand SDK, and the\n"
+                              "collection does not state their licence.\n\n");
+    sj_puts(&out, "Each needs the Argand C SDK installed (with the graph, spatial, simulation and\n"
+                  "POSIX host components); `/path/to/argand-install` below is where it is, and\n"
+                  "`/path/to/argand` the SDK's source tree, for the bindings.\n\n");
+    sj_printf(&out, "## C\n\n```sh\ncmake -S c -B c/build -DCMAKE_PREFIX_PATH=/path/to/argand-install\ncmake --build c/build\n./c/build/%s\n```\n\n", name);
+    sj_printf(&out, "## Rust\n\n`Cargo.toml` finds the binding at `rust/argand-0.1.0`: link or copy the SDK's\n"
+                    "`bindings/rust` there (or unpack `argand-0.1.0.crate`). It builds against the\n"
+                    "installed C SDK and needs libclang.\n\n```sh\nln -s /path/to/argand/bindings/rust rust/argand-0.1.0\n"
+                    "ARGAND_SDK_PREFIX=/path/to/argand-install cargo run --release --manifest-path rust/Cargo.toml\n```\n\n");
+    sj_printf(&out, "## Go\n\nThe binding uses cgo; `argand-config` prints the flags and build tags for the\ninstalled SDK.\n\n"
+                    "```sh\ncd go\ngo mod edit -replace=github.com/arf-io/argand/bindings/go=/path/to/argand/bindings/go\n"
+                    "go run github.com/arf-io/argand/bindings/go/cmd/argand-config -prefix /path/to/argand-install \\\n"
+                    "    -components posix_host,graph,spatial,simulation > cgo.env\n. ./cgo.env\n"
+                    "go build -tags \"$ARGAND_GO_TAGS\" -o %s .\n./%s\n```\n\n", name, name);
+    sj_puts(&out, "## Python\n\nBuild the binding's wheel against the installed SDK, then run the script.\n\n"
+                  "```sh\npython3 -m venv .venv\nARGAND_SDK_PREFIX=/path/to/argand-install ARGAND_PYTHON_COMPONENTS=posix_host,graph,spatial,simulation \\\n"
+                  "    .venv/bin/pip install /path/to/argand/bindings/python\n.venv/bin/python python/main.py\n```\n\n");
+    sj_puts(&out, "## TypeScript\n\nThe program runs under Node 24 or later on the WebAssembly binding\n"
+                  "(`@arf-io/argand`); build it as `bindings/typescript/README.md` says, then:\n\n"
+                  "```sh\ncd typescript\nnpm install /path/to/argand/bindings/typescript\nnode main.ts\n```\n");
+    return sj_take(&out);
+}
+
+bool codegen_export(const Project *project, const char *directory, char *message, size_t capacity)
+{
+    char name[64], path[1024];
+    name_slug(project->name, name, sizeof name);
+    static const char *const subdirectories[] = {"c", "rust/src", "go", "python", "typescript"};
+    for (size_t i = 0; i < sizeof subdirectories / sizeof subdirectories[0]; ++i) {
+        snprintf(path, sizeof path, "%s/%s", directory, subdirectories[i]);
+        if (!make_directory(path)) {
+            snprintf(message, capacity, "cannot create %s", path);
+            return false;
+        }
+    }
+    char *saved = project_save(project), *document = codegen(project, LANG_JSON), *readme = readme_for(project, name);
+    /* Each program carries the project, for --import. */
+    bool carried[5];
+    char *c = codegen_program(project, LANG_C, true, &carried[0]), *cmake = generate_cmake(project);
+    char *rust = codegen_program(project, LANG_RUST, true, &carried[1]), *cargo = cargo_toml(name);
+    char *go = codegen_program(project, LANG_GO, true, &carried[2]), *mod = go_mod(name);
+    char *python = codegen_program(project, LANG_PYTHON, true, &carried[3]), *project_toml = pyproject(name);
+    char *typescript = codegen_program(project, LANG_TYPESCRIPT, true, &carried[4]), *package = package_json(name);
+    /* And each as one file: the program with its runtime, carrying the project. */
+    static const char *const single_ext[5] = {"c", "rs", "go", "py", "ts"};
+    char *single[5];
+    bool single_carried[5];
+    for (int k = 0; k < 5; ++k) single[k] = codegen_single(project, LANG_C + k, &single_carried[k]);
+    const bool all_carry = carried[0] && carried[1] && carried[2] && carried[3] && carried[4] && single_carried[0] && single_carried[1] &&
+                           single_carried[2] && single_carried[3] && single_carried[4];
+    char rust_dir[1024], rust_src[1024], go_dir[1024], python_dir[1024], ts_dir[1024], c_dir[1024];
+    snprintf(c_dir, sizeof c_dir, "%s/c", directory);
+    snprintf(rust_dir, sizeof rust_dir, "%s/rust", directory);
+    snprintf(rust_src, sizeof rust_src, "%s/rust/src", directory);
+    snprintf(go_dir, sizeof go_dir, "%s/go", directory);
+    snprintf(python_dir, sizeof python_dir, "%s/python", directory);
+    snprintf(ts_dir, sizeof ts_dir, "%s/typescript", directory);
+    const bool made = saved && document && readme && c && cmake && rust && cargo && go && mod && python && project_toml && typescript &&
+                      package && single[0] && single[1] && single[2] && single[3] && single[4];
+    bool ok = made &&
+              write_file(directory, "project.json", saved) && write_file(directory, "scene.json", document) &&
+              write_file(directory, "README.md", readme) &&
+              write_file(c_dir, "main.c", c) && write_file(c_dir, "CMakeLists.txt", cmake) &&
+              write_file(c_dir, "argand_app.h", embedded_argand_app_h) &&
+              write_file(rust_src, "main.rs", rust) && write_file(rust_src, "argand_app.rs", embedded_argand_app_rs) &&
+              write_file(rust_dir, "Cargo.toml", cargo) &&
+              write_file(go_dir, "main.go", go) && write_file(go_dir, "argand_app.go", embedded_argand_app_go) &&
+              write_file(go_dir, "go.mod", mod) &&
+              write_file(python_dir, "main.py", python) && write_file(python_dir, "argand_app.py", embedded_argand_app_py) &&
+              write_file(python_dir, "pyproject.toml", project_toml) &&
+              write_file(ts_dir, "main.ts", typescript) && write_file(ts_dir, "argand_app.ts", embedded_argand_app_ts) &&
+              write_file(ts_dir, "package.json", package);
+    char single_dir[1024];
+    snprintf(single_dir, sizeof single_dir, "%s/single", directory);
+    ok = ok && make_directory(single_dir);
+    for (int k = 0; ok && k < 5; ++k) {
+        char file[96];
+        snprintf(file, sizeof file, "%s.%s", name, single_ext[k]);
+        ok = single[k] && write_file(single_dir, file, single[k]);
+    }
+    for (int k = 0; k < 5; ++k) free(single[k]);
+    free(saved); free(document); free(readme); free(c); free(cmake); free(rust); free(cargo);
+    free(go); free(mod); free(python); free(project_toml); free(typescript); free(package);
+    /* A Gallery screen: its feed comes with it, in every language it is written in. */
+    const char *feed_names[8], *feed_texts[8];
+    const int feeds = ok && project->feed[0] ? example_feed_sources(project->feed, feed_names, feed_texts, 8) : 0;
+    if (feeds) {
+        snprintf(path, sizeof path, "%s/feed", directory);
+        ok = make_directory(path);
+        for (int k = 0; ok && k < feeds; ++k) ok = write_file(path, feed_names[k], feed_texts[k]);
+        SjBuffer note = {0};
+        const bool needs = example_needs_feed(project->feed);
+        sj_printf(&note, "\n## The feed\n\nThis is the Gallery's `%s`. Its feed, the code that keeps it supplied with live data%s, is in `feed/` (",
+                  project->feed, needs ? " and registers formulas the document names" : "");
+        for (int k = 0; k < feeds; ++k) sj_printf(&note, "%s`%s`", k ? ", " : "", feed_names[k]);
+        sj_printf(&note, "), as it runs in the Gallery, on the Gallery's exhibit runtime. The programs above play the document without it: %s\n",
+                  needs ? "they cannot load it until the feed's formulas are registered, as the Gallery's player does." :
+                          "the screen draws and moves as the document says, and the live data arrives when the feed runs beside it.");
+        char *text = sj_take(&note);
+        snprintf(path, sizeof path, "%s/README.md", directory);
+        FILE *file = ok && text ? fopen(path, "a") : NULL;
+        ok = file && fputs(text, file) >= 0;
+        if (file && fclose(file)) ok = false;
+        free(text);
+    }
+    if (ok && !all_carry)
+        snprintf(message, capacity, "exported to %s; the programs are too large to carry the project, so --import reads their scene commands", directory);
+    else if (ok) snprintf(message, capacity, "exported to %s", directory);
+    else if (!made) {
+        /* Nothing could be written: say why, from what was not made. */
+        char *raw = project_document(project);
+        const bool valid = raw && sj_valid(raw);
+        free(raw);
+        snprintf(message, capacity, "could not export to %s: %s", directory,
+                 !valid ? "the scene document the project compiles to is not valid JSON" : "a program could not be made from it (out of memory)");
+    } else snprintf(message, capacity, "could not write to %s", directory);
+    return ok;
+}

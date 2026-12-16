@@ -1,0 +1,65 @@
+# exhibit starwrite
+# size 120x36
+# Starwrite as a journal, on a fixed day (AK_TODAY) over pages the test put in the journal beforehand: an
+# entry for the 13th, an invalid file on the 12th, a file over 1 MB on the 11th, a directory on the 9th,
+# entries for the 8th and the 1st. Write today's page, keep it, move between days and back, walk onto the
+# unreadable days and try to type there, search, click a day, and leave the program. Undo and redo work on a
+# page, and do not reach across days.
+wait 2500
+dump starwrite-0.cells
+paste The tide came in at six, and the harbour lights came on one by one.
+key enter
+text then it went out.
+paste EXTRA
+wait 300
+dump starwrite-u0.cells
+key z ctrl
+wait 300
+dump starwrite-u1.cells
+key y ctrl
+wait 300
+dump starwrite-u2.cells
+key z ctrl
+wait 2500
+dump starwrite-1.cells
+key pageup
+wait 800
+dump starwrite-2.cells
+key pagedown
+wait 800
+dump starwrite-3.cells
+key z ctrl
+wait 300
+dump starwrite-3b.cells
+key pagedown
+wait 400
+dump starwrite-4.cells
+key tab
+key left
+key left
+wait 3500
+dump starwrite-5.cells
+text zzz
+wait 500
+dump starwrite-6.cells
+key tab
+key left
+wait 3500
+dump starwrite-7.cells
+key left
+key left
+wait 3500
+dump starwrite-8.cells
+key home
+key f3
+text oranges
+wait 1500
+dump starwrite-9.cells
+key enter
+wait 1200
+dump starwrite-10.cells
+key f3
+wait 600
+click-on @from=80 @top=3 13
+wait 1200
+dump starwrite-11.cells

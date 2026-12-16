@@ -1,0 +1,34 @@
+{
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "backdrop",
+   "id": "sky",
+   "windowBackground": "warp",
+   "windowBackgroundOptions": {
+    "sampling": "cell",
+    "cellInk": "match",
+    "variant": "observatory"
+   },
+   "view": {
+    "background": "#101319",
+    "camera": {
+     "pose": {
+      "position": [
+       0,
+       0,
+       62
+      ]
+     }
+    },
+    "fovDegrees": 67,
+    "nearDepth": 0.1,
+    "farDepth": 100000
+   }
+  }
+ ]
+}

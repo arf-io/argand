@@ -1,0 +1,19 @@
+#console 18 44
+1	60	06:00:00	info	loaded	/js/site.mjs in 18 ms, 9.1 KB
+2	120	06:00:00	info	loaded	/js/host.mjs in 22 ms, 31.4 KB
+3	180	06:00:00	info	loaded	/js/console.mjs in 12 ms, 7.2 KB
+4	240	06:00:00	info	loaded	/site.css in 9 ms, 14.8 KB
+5	300	06:00:00	info	loaded	/wasm/gallery.wasm in 212 ms, 1904.2 KB
+6	4000	06:00:04	log	console	hello
+7	9000	06:00:09	log	console	the night is 13 hours long {"moon":"new"}
+8	13100	06:00:13	warn	console	retry 1 of 10 in 0 ms
+9	17200	06:00:17	warn	console	retry 2 of 10 in 250 ms
+10	21300	06:00:21	warn	console	retry 3 of 10 in 500 ms
+11	25400	06:00:25	warn	console	retry 4 of 10 in 750 ms
+12	29500	06:00:29	warn	console	retry 5 of 10 in 1000 ms
+13	33600	06:00:33	warn	console	retry 6 of 10 in 1250 ms
+14	37700	06:00:37	warn	console	retry 7 of 10 in 1500 ms
+15	39200	06:00:39	error	page	Uncaught ReferenceError: lantern is not defined
+16	39900	06:00:39	error	promise	Refused and not handled: TypeError: Failed to fetch     at file:///tmp/claude-501/s/159595614955/scratchpad/ramps/page-log.mjs:11:158
+17	40800	06:00:40	info	console	"quoted" and \ back, é and 日本
+18	43800	06:00:43	debug	console	tick

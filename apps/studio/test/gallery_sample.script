@@ -1,0 +1,22 @@
+# size 170x50
+# The samples sheet lists the Gallery's screens after the samples: open the
+# orrery (the eighth row), let its feed run, then use it: its keys reach it.
+wait 300
+key o ctrl
+wait 300
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+wait 300
+dump gallery-0.cells
+key enter
+wait 1500
+dump gallery-1.cells
+key s ctrl
+wait 200
+key enter
+wait 200

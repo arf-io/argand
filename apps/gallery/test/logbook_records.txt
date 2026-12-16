@@ -1,0 +1,9 @@
+{"SYSLOG_IDENTIFIER":"systemd","__MONOTONIC_TIMESTAMP":"8950000000","PRIORITY":"6","_COMM":"systemd","__REALTIME_TIMESTAMP":"1773468000000000","MESSAGE":"Started Session 4 of User someone."}
+{"PRIORITY":"3","__REALTIME_TIMESTAMP":"1773468010000000","SYSLOG_IDENTIFIER":"kernel","MESSAGE":"usb 1-2: device descriptor read/64, error -71","__MONOTONIC_TIMESTAMP":"8960000000"}
+{"__MONOTONIC_TIMESTAMP":"8970000000","_COMM":"some-daemon","MESSAGE":"A line\nand another \"quoted\"","__REALTIME_TIMESTAMP":"1773468020000000","PRIORITY":"4"}
+{"__MONOTONIC_TIMESTAMP":"8980000000","MESSAGE":[255,254,32,114,97,119,32,1,32,98,121,116,101,115],"PRIORITY":"7","SYSLOG_IDENTIFIER":"raw","__REALTIME_TIMESTAMP":"1773468030000000"}
+{"MESSAGE":null,"__REALTIME_TIMESTAMP":"1773468040000000","PRIORITY":"5","__MONOTONIC_TIMESTAMP":"8990000000","SYSLOG_IDENTIFIER":"long"}
+{"traceID":1,"eventMessage":"Wi-Fi link is up","eventType":"logEvent","formatString":"%s","subsystem":"com.apple.wifi","category":"link","processImagePath":"/usr/libexec/airportd","timestamp":"2026-03-14 06:01:00.123456-0000","messageType":"Default","processID":321}
+{"traceID":2,"eventMessage":"could not read the keychain","eventType":"logEvent","processImagePath":"/usr/sbin/securityd","timestamp":"2026-03-14 06:01:05.000001-0000","messageType":"Fault","processID":99}
+{"schema_version":1,"time":"2026-03-14T06:01:10.500000000Z","event_type":9,"process":{"executable":{"path":"/bin/zsh"},"audit_token":{"pid":700}},"event":{"exec":{"target":{"executable":{"path":"/usr/bin/true"}},"args":["true"]}}}
+{"nothing":"known"}

@@ -1,0 +1,14 @@
+{"size": [80, 24], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#0c0d16"},
+ {"op": "box", "id": "layers", "parent": "screen", "kind": "stack",
+  "item": {"growColumns": true, "growRows": true}},
+ {"op": "backdrop", "id": "field", "parent": "layers", "hitTestable": false, "frameUs": 33000,
+  "stage": "plasma", "view": {"background": "#0c0d16"}},
+ {"op": "box", "id": "page", "parent": "layers", "kind": "column",
+  "padding": {"left": 4, "top": 2, "right": 4, "bottom": 2}, "gap": 1,
+  "item": {"growColumns": true, "rows": {"min": 1, "max": 1, "bounded": true}}},
+ {"op": "label", "id": "title", "parent": "page", "text": "SIXTEEN COLOURS", "foreground": "#eeedf8"},
+ {"op": "label", "id": "line", "parent": "page", "text": "every colour on screen goes to the nearest VGA colour",
+  "foreground": "#b7b8d2"},
+ {"op": "color-reduction", "id": "vga", "parent": "layers", "reduction": "ansi16"}
+]}

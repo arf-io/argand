@@ -1,0 +1,502 @@
+{
+ "vocabulary": "catalog",
+ "seed": 281,
+ "size": [
+  120,
+  40
+ ],
+ "timeUs": 2000000,
+ "steps": [
+  {
+   "op": "reset",
+   "seed": 281
+  },
+  {
+   "op": "resize",
+   "width": 120,
+   "height": 40
+  },
+  {
+   "op": "environment",
+   "style": "solid",
+   "background": 725532,
+   "stars": 0
+  },
+  {
+   "op": "floor",
+   "enabled": false,
+   "visible": false
+  },
+  {
+   "op": "camera",
+   "profile": "default",
+   "position": [
+    0,
+    0,
+    120
+   ],
+   "yaw": 0,
+   "pitch": 0,
+   "roll": 0,
+   "orthographic": true,
+   "span": 120
+  },
+  {
+   "op": "material",
+   "id": 1,
+   "space": "rgb",
+   "channels": {
+    "r": 0.8745098039215686,
+    "g": 0.8470588235294118,
+    "b": 0.788235294117647
+   }
+  },
+  {
+   "op": "material",
+   "id": 2,
+   "space": "rgb",
+   "channels": {
+    "r": 0.0784313725490196,
+    "g": 0.11372549019607843,
+    "b": 0.15294117647058825
+   }
+  },
+  {
+   "op": "environment",
+   "presentation": "canvas",
+   "style": "solid",
+   "stars": 0,
+   "background": 725532,
+   "sampling": "braille"
+  },
+  {
+   "op": "scene-art",
+   "scene": "copper-causeway",
+   "width": 120,
+   "height": 40,
+   "timeMs": null,
+   "controls": {
+    "cameraX": -68,
+    "cameraY": 48,
+    "cameraZ": -96,
+    "yaw": 35,
+    "pitch": -22,
+    "roll": 0,
+    "fov": 62,
+    "projection": 1,
+    "span": 220,
+    "flow": 1,
+    "travel": 0,
+    "seed": 281,
+    "redshift": 0.8,
+    "discTilt": 12,
+    "detail": 1,
+    "waterAlpha": 0.94,
+    "background": 725532,
+    "sampling": 1
+   },
+   "detail": {
+    "waveHeight": 1.3984375,
+    "wavelength": 34,
+    "windAngle": 22,
+    "crossSwell": 0.48,
+    "choppiness": 0.43,
+    "foam": 0.62,
+    "waveSpeed": 1,
+    "joinRiver": 1
+   }
+  },
+  {
+   "op": "camera",
+   "profile": "original",
+   "navigation": "orbit",
+   "target": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "op": "camera",
+   "profile": "original",
+   "position": [
+    0,
+    18,
+    98
+   ],
+   "yaw": 0,
+   "pitch": -7,
+   "roll": 0,
+   "orthographic": false,
+   "fov": 65,
+   "near": 0.1,
+   "far": 20000,
+   "navigation": "fly"
+  },
+  {
+   "op": "environment",
+   "starProfile": "source",
+   "worldSeed": 281,
+   "skyDensity": 12,
+   "skyRadius": 280,
+   "skyExposure": 9000,
+   "trailMs": 180,
+   "textLightness": 0.83,
+   "textChroma": 0.1
+  },
+  {
+   "op": "flight",
+   "profile": "original",
+   "steps": [
+    {
+     "kind": "cruise",
+     "durationMs": 8000,
+     "speed": 8
+    },
+    {
+     "kind": "turn",
+     "durationMs": 8000,
+     "speed": 8,
+     "yaw": -28,
+     "bank": 18
+    },
+    {
+     "kind": "climb",
+     "durationMs": 6000,
+     "speed": 6,
+     "pitch": 12
+    },
+    {
+     "kind": "cruise",
+     "durationMs": 10000,
+     "speed": 6
+    }
+   ]
+  },
+  {
+   "op": "camera-controls",
+   "rig": "spacecraft",
+   "mode": "fly",
+   "inputTarget": "head"
+  },
+  {
+   "op": "prompt",
+   "active": true,
+   "mode": "grow",
+   "minRows": 2,
+   "maxRows": 3,
+   "border": "rounded",
+   "padding": 1,
+   "alpha": 0.92
+  },
+  {
+   "op": "draft",
+   "text": "Course correction\u2026",
+   "emitWeather": false
+  },
+  {
+   "op": "prompt-appearance",
+   "cursor": {
+    "shape": "bar",
+    "color": "#86d5c0",
+    "blinkMs": 700,
+    "duty": 0.65
+   },
+   "weather": {
+    "style": "sparks",
+    "intensity": 1,
+    "lifeMs": 1500,
+    "speed": 16,
+    "paste": "each"
+   }
+  },
+  {
+   "op": "material",
+   "id": 15,
+   "space": "rgb",
+   "channels": {
+    "r": 0.6039215686274509,
+    "g": 0.6627450980392157,
+    "b": 0.7098039215686275
+   }
+  },
+  {
+   "op": "material",
+   "id": 14,
+   "space": "rgb",
+   "channels": {
+    "r": 0.06274509803921569,
+    "g": 0.10196078431372549,
+    "b": 0.14901960784313725
+   }
+  },
+  {
+   "op": "widget",
+   "id": 1,
+   "kind": "box",
+   "x": 2,
+   "y": 1,
+   "width": 116,
+   "height": 4,
+   "text": "",
+   "padding": 0,
+   "border": "rounded",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 0.92,
+   "enabled": true
+  },
+  {
+   "op": "material",
+   "id": 13,
+   "space": "rgb",
+   "channels": {
+    "r": 0.5254901960784314,
+    "g": 0.8352941176470589,
+    "b": 0.7529411764705882
+   }
+  },
+  {
+   "op": "widget",
+   "id": 2,
+   "kind": "text",
+   "x": 5,
+   "y": 2,
+   "width": 46,
+   "height": 1,
+   "text": "FLIGHT DECK",
+   "padding": 0,
+   "border": "none",
+   "material": 13,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 3,
+   "kind": "text",
+   "x": 81,
+   "y": 2,
+   "width": 32,
+   "height": 1,
+   "text": "COPPER APPROACH  /  01",
+   "padding": 0,
+   "border": "none",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 4,
+   "kind": "box",
+   "x": 3,
+   "y": 7,
+   "width": 37,
+   "height": 19,
+   "text": "",
+   "padding": 0,
+   "border": "rounded",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 0.92,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 5,
+   "kind": "text",
+   "x": 6,
+   "y": 8,
+   "width": 30,
+   "height": 1,
+   "text": "NAVIGATION",
+   "padding": 0,
+   "border": "none",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 6,
+   "kind": "text",
+   "x": 6,
+   "y": 11,
+   "width": 30,
+   "height": 1,
+   "text": "HEADING / AUTOMATIC",
+   "padding": 0,
+   "border": "none",
+   "material": 13,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "material",
+   "id": 12,
+   "space": "rgb",
+   "channels": {
+    "r": 0.8941176470588236,
+    "g": 0.8745098039215686,
+    "b": 0.8117647058823529
+   }
+  },
+  {
+   "op": "widget",
+   "id": 7,
+   "kind": "digits",
+   "x": 7,
+   "y": 14,
+   "width": 26,
+   "height": 5,
+   "text": "",
+   "padding": 0,
+   "border": "none",
+   "material": 12,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true,
+   "value": 8,
+   "min": 0,
+   "max": 100
+  },
+  {
+   "op": "widget",
+   "id": 8,
+   "kind": "text",
+   "x": 6,
+   "y": 20,
+   "width": 30,
+   "height": 1,
+   "text": "WORLD UNITS / SECOND",
+   "padding": 0,
+   "border": "none",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "material",
+   "id": 11,
+   "space": "rgb",
+   "channels": {
+    "r": 0.9058823529411765,
+    "g": 0.6784313725490196,
+    "b": 0.45098039215686275
+   }
+  },
+  {
+   "op": "widget",
+   "id": 9,
+   "kind": "progress",
+   "x": 6,
+   "y": 23,
+   "width": 30,
+   "height": 1,
+   "text": "",
+   "padding": 0,
+   "border": "none",
+   "material": 11,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true,
+   "value": 24,
+   "min": 0,
+   "max": 100
+  },
+  {
+   "op": "window",
+   "id": 10,
+   "title": "ROUTE / COPPER",
+   "text": "01  CRUISE\n02  BANK LEFT\n03  CLIMB\n04  HOLD HEADING\n\nSECTOR 281\nDrag to look around.",
+   "alpha": 0.9,
+   "durationMs": 700,
+   "effect": "window-transition/glass-dissolve",
+   "yaw": -6,
+   "padding": 1,
+   "material": 13,
+   "position": [
+    33,
+    8,
+    0
+   ],
+   "width": 42,
+   "height": 36
+  },
+  {
+   "op": "indicator",
+   "id": 11,
+   "x": 6,
+   "y": 27,
+   "sequence": "\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f",
+   "stepMs": 110,
+   "material": 13
+  },
+  {
+   "op": "widget",
+   "id": 12,
+   "kind": "text",
+   "x": 10,
+   "y": 27,
+   "width": 30,
+   "height": 1,
+   "text": "FLIGHT PLAN ACTIVE",
+   "padding": 0,
+   "border": "none",
+   "material": 13,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 20,
+   "kind": "button",
+   "x": 6,
+   "y": 30,
+   "width": 30,
+   "height": 3,
+   "text": "TAKE CONTROL",
+   "padding": 0,
+   "border": "rounded",
+   "material": 11,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "time",
+   "timeUs": 800000
+  },
+  {
+   "advance": 1800000
+  },
+  {
+   "op": "widget",
+   "id": 9,
+   "value": 42
+  },
+  {
+   "advance": 4000000
+  },
+  {
+   "op": "widget",
+   "id": 9,
+   "value": 66
+  },
+  {
+   "advance": 8000000
+  },
+  {
+   "op": "widget",
+   "id": 6,
+   "text": "HEADING / BANK LEFT"
+  }
+ ]
+}

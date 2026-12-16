@@ -1,0 +1,21 @@
+{"size": [80, 24], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#0c0d16"},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column",
+  "padding": {"left": 4, "top": 1, "right": 4, "bottom": 1}, "gap": 1,
+  "items": [{"growColumns": true, "rows": {"min": 1, "max": 1, "bounded": true}},
+            {"growColumns": true, "rows": {"min": 1, "max": 1, "bounded": true}},
+            {"columns": {"min": 20, "max": 30, "bounded": true}, "rows": {"min": 5, "max": 5, "bounded": true}},
+            {"growColumns": true, "growRows": true}]},
+ {"op": "label", "id": "head", "parent": "page", "text": "CLUSTER", "foreground": "#6d6f98"},
+ {"op": "rule", "id": "line", "parent": "page", "foreground": "#69a9a5",
+  "paintHook": {"callback": "rule-hue", "params": {"lightness": 0.62, "chroma": 0.08, "columnStep": 4}}},
+ {"op": "digits", "id": "nodes", "parent": "page", "value": 128, "face": "segments",
+  "sampling": "braille", "stroke": 1, "foreground": "#af88bb", "ink": "segment-hue"},
+ {"op": "plot", "id": "use", "parent": "page", "kind": "bars", "sampling": "braille",
+  "foreground": "#71c2bc", "ink": {"callback": "bar-ink", "params": {"toward": "#e3e1cb", "share": 0.5}},
+  "domain": {"x": {"min": 0, "max": 1}, "y": {"min": 0, "max": 1}},
+  "sampleCenters": true, "barFill": 1, "barGap": 2, "barSnap": true, "sampleColors": true,
+  "data": [{"x": 0, "y": 0.3}, {"x": 0.25, "y": 0.55}, {"x": 0.5, "y": 0.95},
+           {"x": 0.75, "y": 0.4}, {"x": 1, "y": 0.7}],
+  "reveal": {"durationUs": 1200000, "style": "grow", "easing": "smooth"}}
+]}

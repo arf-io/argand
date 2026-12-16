@@ -1,0 +1,29 @@
+# size 170x50
+# A label, then a panel placed over it. The first click takes the panel,
+# the second the label beneath; dragging moves the label, Shift+arrows
+# resize it. Then the panel's corner handle is pulled out by 6 by 2.
+wait 200
+key /
+text Label
+key enter
+key /
+text Panel
+key enter
+key escape
+click 112 22
+click 112 22
+drag 112 22 105 18 300
+key right shift
+key right shift
+key right shift
+key down shift
+wait 100
+key escape
+click 125 24
+wait 1500
+drag 128 26 134 28 300
+key s ctrl
+wait 200
+key enter
+wait 200
+dump select_cover.cells

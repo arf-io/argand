@@ -1,0 +1,82 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "camera",
+   "position": [
+    0,
+    12,
+    48
+   ],
+   "yaw": 0,
+   "pitch": -9
+  },
+  {
+   "op": "environment",
+   "stars": 250,
+   "style": "plasma"
+  },
+  {
+   "op": "window",
+   "id": 1,
+   "title": "ATLAS / orchestration",
+   "text": "Requests keep their identity.\nProgress is authoritative.\nPerspective never shreds text",
+   "position": [
+    -17,
+    9,
+    0
+   ],
+   "width": 25,
+   "height": 20,
+   "material": 2,
+   "yaw": -15,
+   "effect": "window-transition/ribbon-genie"
+  },
+  {
+   "op": "window",
+   "id": 2,
+   "title": "IRIS / evidence",
+   "text": "Source: explicit record\nState: waiting for review\nHash: full value in metadata",
+   "position": [
+    13,
+    10,
+    -8
+   ],
+   "width": 26,
+   "height": 19,
+   "material": 3,
+   "yaw": 18,
+   "effect": "window-transition/orbital-bloom"
+  },
+  {
+   "op": "window",
+   "id": 3,
+   "title": "PEARL / signal",
+   "text": "Native status and geometry.\nAll channels share time.\n[foreground / background]",
+   "position": [
+    1,
+    -7,
+    5
+   ],
+   "width": 24,
+   "height": 18,
+   "material": 1,
+   "effect": "window-transition/petal-bloom"
+  },
+  {
+   "op": "pause",
+   "paused": false
+  }
+ ]
+}

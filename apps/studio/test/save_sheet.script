@@ -1,0 +1,77 @@
+# size 120x36
+# Saving a screen for the first time. The Save button opens a sheet with the
+# name selected, so typing replaces it; Escape saves nothing; a name of
+# nothing, of spaces, with a slash or too long is refused in the sheet with
+# the reason; Enter saves. After that Save writes at once and the words by
+# the name say so, the question about the Gallery is never asked by itself
+# again, and "save as" in the menu opens the sheet for a copy.
+wait 300
+dump save-new.cells
+key /
+text Label
+key enter
+wait 300
+key escape
+key escape
+click-on @from=60 save
+wait 300
+dump save-asked.cells
+text Never kept
+wait 100
+dump save-typed.cells
+key escape
+wait 300
+dump save-cancelled.cells
+key s ctrl
+wait 300
+key backspace
+key enter
+wait 200
+dump save-empty.cells
+key space
+key space
+key space
+key enter
+wait 200
+dump save-spaces.cells
+key backspace
+key backspace
+key backspace
+text a/b
+key enter
+wait 200
+dump save-slash.cells
+key a ctrl
+text The quick brown fox jumps over the lazy dog and then does it once more
+key enter
+wait 200
+dump save-long.cells
+key a ctrl
+text  Harbour lights 
+key enter
+wait 200
+dump save-kept.cells
+wait 2000
+dump save-later.cells
+key /
+text Button
+key enter
+wait 300
+key escape
+key escape
+dump save-changed.cells
+key s ctrl
+wait 200
+dump save-again.cells
+key m
+wait 300
+click-on save as
+wait 300
+dump save-copy.cells
+text Second harbour
+click-on @from=20 @top=20 Save
+wait 300
+dump save-copied.cells
+key s ctrl
+wait 300
+dump save-last.cells

@@ -1,0 +1,14 @@
+# exhibit signal
+# size 120x36
+# What was kept is there from the first picture. Delete takes a palette of
+# one's own away, and the room is in its own colours again.
+wait 1800
+dump look-kept-0.cells
+key f4
+wait 600
+dump look-kept-1.cells
+key delete
+wait 600
+key enter
+wait 900
+dump look-kept-2.cells

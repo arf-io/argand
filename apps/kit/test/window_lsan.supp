@@ -1,0 +1,23 @@
+# What the toolkit keeps for the life of the process the first time a window is shown or text is measured:
+# font and fontconfig caches, the GL probe, the first layout. These are the names the GTK host's tests give the
+# sanitizer (tests/consumer/gtk_host_lsan.supp), for the same reasons: each entry names the function that makes
+# the allocation, or a library that never calls back into the kit. A library that GTK calls into, or that calls
+# the kit's code, is not named, because a module name matches every frame in a stack and would also hide a leak
+# of the kit's own objects made under GTK's calls.
+#
+# Mesa's GL stack (libEGL and the driver behind it, libgallium) is built without frame pointers, so the
+# sanitizer's fast unwinder ends a stack at its first frame: the libraries are named as well as the GTK function
+# that asked for the display's GL.
+#
+# The kit's own code is not listed: a stack with a frame of it shows.
+leak:pango_layout_get_size
+leak:pango_layout_get_pixel_extents
+leak:pango_context_get_metrics
+leak:gtk_layout_manager_measure
+leak:gtk_widget_realize
+leak:gtk_widget_show
+leak:gdk_display_prepare_gl
+leak:libfontconfig.so
+leak:gdk_display_init_egl
+leak:libEGL
+leak:libgallium

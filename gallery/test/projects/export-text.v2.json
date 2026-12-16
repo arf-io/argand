@@ -1,0 +1,15 @@
+{
+ "schema": "argand.project.v2",
+ "name": "東京 \"Launch\" */\nΔ Signal",
+ "viewport": {"columns": 32, "rows": 5},
+ "background": "#111722",
+ "timeUs": 75000,
+ "commands": [],
+ "elements": [
+  {"id": "message", "op": "label", "name": "Message", "x": 1, "y": 1, "width": 30, "height": 3,
+   "fields": {"text": "café é 😀 \"quoted\" \\\nSecond line?", "foreground": "#d8f2e9"}, "activation": []}
+ ],
+ "timeline": [
+  {"timeUs": 150000, "command": {"op": "label", "id": "message", "text": "Updated Ω 😀", "foreground": "#d8f2e9"}}
+ ]
+}

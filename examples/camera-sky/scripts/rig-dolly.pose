@@ -1,0 +1,21 @@
+# camera_sky poses script: rig-dolly. The language is described in ../poses.c.
+camera 0.0 10.0 40.0 0.0 -14.0 0.0
+rig dolly
+time 100000
+input 10.0 0.0 0.0
+print
+time 200000
+input 0.0 6.0 0.0
+print
+time 300000
+input -25.0 -3.0 0.0
+print
+time 400000
+input 0.0 0.0 4.0
+print
+time 500000
+input 3.0 3.0 3.0 pan
+print
+time 600000
+input 40.0 12.0 9.0
+print

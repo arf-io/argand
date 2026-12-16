@@ -1,0 +1,96 @@
+# size 120x60
+# A picture's size and its pixels change together, in one step each way: wider
+# is filled, shorter is cut, "+ add" adds a row, and a pixel's x says what to do
+# instead. Escape goes back from a resource to the screen's page. A paint's own
+# colour is edited as a colour. Lettering with no font asks for the font, and
+# two presses of Escape leave that form. A choice the scene refuses is not offered, and that is said.
+wait 300
+click-on DETAILS
+wait 200
+click-on + new resource
+wait 300
+dump pictures-kinds.cells
+text picture
+key enter
+wait 400
+dump pictures-made.cells
+click-on @to=46 @top=9 size
+wait 200
+click-on @to=46 @top=10 columns
+text 3
+key enter
+wait 300
+dump pictures-wider.cells
+click-on @to=46 @top=10 rows
+text 1
+key enter
+wait 300
+dump pictures-shorter.cells
+key z ctrl
+wait 300
+dump pictures-undone.cells
+click-on @to=46 + add
+wait 300
+dump pictures-added.cells
+click-on @to=46 ×
+wait 300
+dump pictures-removing.cells
+key escape
+key escape
+wait 300
+dump pictures-back.cells
+click-on + new resource
+wait 300
+text paint
+key enter
+wait 400
+dump pictures-paint.cells
+click-on @n=2 @to=12 @top=10 @dx=20 solid
+wait 300
+text #ff8800
+key enter
+key enter
+wait 300
+dump pictures-solid.cells
+key escape
+key escape
+wait 200
+click-on + new resource
+wait 300
+text lettering
+key enter
+wait 300
+dump pictures-font.cells
+key escape
+key escape
+wait 300
+dump pictures-nofont.cells
+# A piece placed over the question is what the desk shows.
+click-on + new resource
+wait 300
+text lettering
+key enter
+wait 300
+key escape
+key /
+text Label
+key enter
+wait 400
+dump pictures-placed.cells
+click-on @to=14 foreground
+wait 200
+text #oklch 0.7 0.4 150
+key enter
+wait 300
+click-on @to=12 gamut
+wait 300
+text reject
+key enter
+wait 300
+dump pictures-refused.cells
+key escape
+key escape
+key s ctrl
+wait 400
+key enter
+wait 400

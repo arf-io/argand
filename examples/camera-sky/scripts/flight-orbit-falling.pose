@@ -1,0 +1,15 @@
+# camera_sky poses script: flight-orbit-falling. The language is described in ../poses.c.
+camera 0.0 4.0 30.0 0.0 0.0 0.0
+orbit falling 0.0 0.0 0.0 8.0 9.0 30.0
+time 0
+print
+time 500000
+print
+time 1200000
+print
+time 6000000
+print
+time 12000000
+print
+time 30000000
+print

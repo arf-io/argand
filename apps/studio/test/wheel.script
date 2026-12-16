@@ -1,0 +1,52 @@
+# size 120x36
+# The wheel moves the rows past the one in focus, on the desk and on the sheet of
+# all options, past a section that is open; it changes no number it passes over.
+# A key for the row in focus brings it back. Over a number being typed on, the
+# wheel steps it, and what was typed so far counts.
+wait 300
+key /
+text Progress
+key enter
+wait 400
+click 3 10
+wait 200
+dump wheel-focused.cells
+wheel 26 10 2
+wait 200
+dump wheel-past.cells
+wheel 26 12 60
+wait 200
+dump wheel-end.cells
+key right
+wait 200
+dump wheel-back.cells
+key enter
+text 20
+wheel 26 9 -3
+wait 200
+dump wheel-typed.cells
+key enter
+wait 200
+key o
+wait 300
+click-on Style
+wait 200
+click-on @from=4 filled
+wait 200
+click-on @from=4 filled
+wait 200
+dump wheel-section.cells
+wheel 40 12 4
+wait 200
+dump wheel-section-past.cells
+wheel 40 12 60
+wait 200
+dump wheel-section-end.cells
+wheel 40 12 -80
+wait 200
+dump wheel-section-top.cells
+key escape
+key s ctrl
+wait 400
+key enter
+wait 400

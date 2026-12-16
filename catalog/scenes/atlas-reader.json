@@ -1,0 +1,21 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "status",
+   "text": "A long message for the reader: press F6 to open it and read every line.",
+   "durationMs": 0
+  }
+ ]
+}

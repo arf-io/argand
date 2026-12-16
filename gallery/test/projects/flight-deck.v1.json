@@ -1,0 +1,22 @@
+{
+ "schema": "argand.project.v1",
+ "name": "Flight deck (flat v1 shape)",
+ "seed": 2030,
+ "viewport": {"width": 60, "height": 18},
+ "background": 1056806,
+ "timeUs": 900000,
+ "commands": [],
+ "elements": [
+  {"id": 1, "kind": "text", "name": "Heading", "x": 2, "y": 1, "width": 30, "height": 1,
+   "properties": {"text": "Flight deck"}, "activation": []},
+  {"id": 2, "kind": "progress", "name": "Throttle", "x": 2, "y": 4, "width": 24, "height": 3,
+   "properties": {"value": 40, "min": 0, "max": 80}, "activation": []},
+  {"id": 3, "kind": "line", "name": "Altitude", "x": 30, "y": 3, "width": 28, "height": 10,
+   "properties": {"data": [0.1, 0.4, 0.35, 0.7, 0.9], "sampling": "braille"}, "activation": []},
+  {"id": 4, "kind": "radio", "name": "Mode", "x": 2, "y": 9, "width": 20, "height": 3,
+   "properties": {"text": "Cruise"}, "activation": [{"op": "draft", "text": "cruise"}]},
+  {"id": 5, "kind": "select", "name": "Route", "x": 2, "y": 13, "width": 24, "height": 3,
+   "properties": {"text": "North arc"}, "activation": []}
+ ],
+ "timeline": []
+}
