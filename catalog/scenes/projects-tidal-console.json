@@ -1,0 +1,467 @@
+{
+ "vocabulary": "catalog",
+ "seed": 913,
+ "size": [
+  120,
+  40
+ ],
+ "timeUs": 2100000,
+ "steps": [
+  {
+   "op": "reset",
+   "seed": 913
+  },
+  {
+   "op": "resize",
+   "width": 120,
+   "height": 40
+  },
+  {
+   "op": "environment",
+   "style": "solid",
+   "background": 725532,
+   "stars": 0
+  },
+  {
+   "op": "floor",
+   "enabled": false,
+   "visible": false
+  },
+  {
+   "op": "camera",
+   "profile": "default",
+   "position": [
+    0,
+    0,
+    120
+   ],
+   "yaw": 0,
+   "pitch": 0,
+   "roll": 0,
+   "orthographic": true,
+   "span": 120
+  },
+  {
+   "op": "material",
+   "id": 1,
+   "space": "rgb",
+   "channels": {
+    "r": 0.8745098039215686,
+    "g": 0.8470588235294118,
+    "b": 0.788235294117647
+   }
+  },
+  {
+   "op": "material",
+   "id": 2,
+   "space": "rgb",
+   "channels": {
+    "r": 0.0784313725490196,
+    "g": 0.11372549019607843,
+    "b": 0.15294117647058825
+   }
+  },
+  {
+   "op": "environment",
+   "presentation": "canvas",
+   "style": "solid",
+   "stars": 0,
+   "background": 725532,
+   "sampling": "braille"
+  },
+  {
+   "op": "scene-art",
+   "scene": "tidal-glass",
+   "width": 120,
+   "height": 40,
+   "timeMs": null,
+   "controls": {
+    "cameraX": -68,
+    "cameraY": 48,
+    "cameraZ": -96,
+    "yaw": 35,
+    "pitch": -22,
+    "roll": 0,
+    "fov": 62,
+    "projection": 1,
+    "span": 220,
+    "flow": 1,
+    "travel": 0,
+    "seed": 913,
+    "redshift": 0.8,
+    "discTilt": 12,
+    "detail": 1,
+    "waterAlpha": 0.94,
+    "background": 725532,
+    "sampling": 1
+   },
+   "detail": {
+    "waveHeight": 1.3984375,
+    "wavelength": 34,
+    "windAngle": 22,
+    "crossSwell": 0.48,
+    "choppiness": 0.43,
+    "foam": 0.62,
+    "waveSpeed": 1,
+    "joinRiver": 1
+   }
+  },
+  {
+   "op": "camera",
+   "profile": "original",
+   "navigation": "orbit",
+   "target": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "op": "layout",
+   "dimensions": 2,
+   "mode": "layered"
+  },
+  {
+   "op": "camera",
+   "profile": "original",
+   "position": [
+    0,
+    34,
+    120
+   ],
+   "yaw": 0,
+   "pitch": -16,
+   "roll": 0,
+   "orthographic": true,
+   "span": 150
+  },
+  {
+   "op": "prompt",
+   "active": true,
+   "mode": "grow",
+   "minRows": 2,
+   "maxRows": 3,
+   "border": "rounded",
+   "padding": 1,
+   "alpha": 0.92
+  },
+  {
+   "op": "draft",
+   "text": "Describe the next survey\u2026",
+   "emitWeather": false
+  },
+  {
+   "op": "prompt-appearance",
+   "cursor": {
+    "shape": "bar",
+    "color": "#86d5c0",
+    "blinkMs": 700,
+    "duty": 0.65
+   },
+   "weather": {
+    "style": "rain",
+    "intensity": 0.8,
+    "lifeMs": 1400,
+    "speed": 14,
+    "paste": "burst"
+   }
+  },
+  {
+   "op": "material",
+   "id": 15,
+   "space": "rgb",
+   "channels": {
+    "r": 0.6039215686274509,
+    "g": 0.6627450980392157,
+    "b": 0.7098039215686275
+   }
+  },
+  {
+   "op": "material",
+   "id": 14,
+   "space": "rgb",
+   "channels": {
+    "r": 0.06274509803921569,
+    "g": 0.10196078431372549,
+    "b": 0.14901960784313725
+   }
+  },
+  {
+   "op": "widget",
+   "id": 1,
+   "kind": "box",
+   "x": 2,
+   "y": 1,
+   "width": 116,
+   "height": 4,
+   "text": "",
+   "padding": 0,
+   "border": "rounded",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 0.92,
+   "enabled": true
+  },
+  {
+   "op": "material",
+   "id": 13,
+   "space": "rgb",
+   "channels": {
+    "r": 0.5254901960784314,
+    "g": 0.8352941176470589,
+    "b": 0.7529411764705882
+   }
+  },
+  {
+   "op": "widget",
+   "id": 2,
+   "kind": "text",
+   "x": 5,
+   "y": 2,
+   "width": 46,
+   "height": 1,
+   "text": "TIDAL CONSOLE",
+   "padding": 0,
+   "border": "none",
+   "material": 13,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 3,
+   "kind": "text",
+   "x": 79,
+   "y": 2,
+   "width": 35,
+   "height": 1,
+   "text": "SURVEY 913  /  OPEN WATER",
+   "padding": 0,
+   "border": "none",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 4,
+   "kind": "box",
+   "x": 3,
+   "y": 7,
+   "width": 40,
+   "height": 21,
+   "text": "",
+   "padding": 0,
+   "border": "rounded",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 0.92,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 5,
+   "kind": "text",
+   "x": 6,
+   "y": 8,
+   "width": 34,
+   "height": 1,
+   "text": "SWELL ENERGY",
+   "padding": 0,
+   "border": "none",
+   "material": 15,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 6,
+   "kind": "line",
+   "x": 6,
+   "y": 11,
+   "width": 34,
+   "height": 10,
+   "text": "",
+   "padding": 0,
+   "border": "none",
+   "material": 13,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true,
+   "data": [
+    0.1,
+    0.22,
+    0.48,
+    0.78,
+    0.92,
+    0.69,
+    0.41,
+    0.27,
+    0.15
+   ],
+   "sampling": "braille",
+   "revealMs": 1800
+  },
+  {
+   "op": "material",
+   "id": 12,
+   "space": "rgb",
+   "channels": {
+    "r": 0.9058823529411765,
+    "g": 0.6784313725490196,
+    "b": 0.45098039215686275
+   }
+  },
+  {
+   "op": "widget",
+   "id": 7,
+   "kind": "text",
+   "x": 6,
+   "y": 24,
+   "width": 34,
+   "height": 1,
+   "text": "WIND 22\u00b0   FOAM 62%",
+   "padding": 0,
+   "border": "none",
+   "material": 12,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "node",
+   "id": 10,
+   "label": "BUOY A",
+   "detail": "",
+   "pinned": true,
+   "showDetail": false,
+   "showKind": false,
+   "showStatus": false,
+   "showSha": false,
+   "color": 8836544,
+   "padding": 1,
+   "position": [
+    16,
+    22,
+    0
+   ],
+   "minColumns": 20,
+   "maxColumns": 20
+  },
+  {
+   "op": "node",
+   "id": 11,
+   "label": "BUOY B",
+   "detail": "",
+   "pinned": true,
+   "showDetail": false,
+   "showKind": false,
+   "showStatus": false,
+   "showSha": false,
+   "color": 15183219,
+   "padding": 1,
+   "position": [
+    47,
+    12,
+    0
+   ],
+   "minColumns": 20,
+   "maxColumns": 20
+  },
+  {
+   "op": "window",
+   "id": 12,
+   "title": "SURVEY LOG",
+   "text": "A  North buoy online\nB  East buoy online\n\nCurrent: cross swell\nSampling: continuous",
+   "alpha": 0.88,
+   "durationMs": 0,
+   "effect": "window-transition/glass-dissolve",
+   "yaw": -8,
+   "padding": 1,
+   "position": [
+    30,
+    -12,
+    0
+   ],
+   "width": 42,
+   "height": 16
+  },
+  {
+   "op": "indicator",
+   "id": 13,
+   "x": 6,
+   "y": 31,
+   "sequence": "\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f",
+   "stepMs": 90,
+   "material": 13
+  },
+  {
+   "op": "widget",
+   "id": 14,
+   "kind": "text",
+   "x": 10,
+   "y": 31,
+   "width": 40,
+   "height": 1,
+   "text": "SAMPLING THE SURFACE",
+   "padding": 0,
+   "border": "none",
+   "material": 13,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "widget",
+   "id": 20,
+   "kind": "button",
+   "x": 82,
+   "y": 31,
+   "width": 30,
+   "height": 3,
+   "text": "WINTER SWELL",
+   "padding": 0,
+   "border": "rounded",
+   "material": 12,
+   "backgroundMaterial": 14,
+   "alpha": 1,
+   "enabled": true
+  },
+  {
+   "op": "time",
+   "timeUs": 0
+  },
+  {
+   "op": "edge",
+   "from": 10,
+   "to": 11,
+   "kind": "reference"
+  },
+  {
+   "op": "time",
+   "timeUs": 900000
+  },
+  {
+   "advance": 1600000
+  },
+  {
+   "op": "widget",
+   "id": 6,
+   "data": [
+    0.13,
+    0.29,
+    0.61,
+    0.87,
+    0.75,
+    0.53,
+    0.35,
+    0.18,
+    0.12
+   ],
+   "replay": true
+  }
+ ]
+}

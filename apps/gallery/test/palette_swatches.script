@@ -1,0 +1,14 @@
+# exhibit palettes
+# hall
+# size 120x36
+# Swatches keep their own colours when the hall redraws everything in one
+# palette: choose ember (5) in the hall, step into Page Palettes, choose
+# velvet (1) there, and the ink row must still read velvet's ink.
+wait 1500
+key 5
+wait 1500
+key enter
+wait 2500
+key 1
+wait 1200
+dump palette-swatches-0.cells

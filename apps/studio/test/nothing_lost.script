@@ -1,0 +1,19 @@
+# size 120x36
+# Exporting again asks before it writes where something is already: beside it
+# is the first answer, Escape writes nothing. The rest of this test is in
+# sessions of its own (check_nothing_lost).
+wait 300
+key e ctrl
+wait 300
+dump lost-first.cells
+key e ctrl
+wait 200
+dump lost-asked.cells
+key escape
+wait 200
+dump lost-stayed.cells
+key e ctrl
+wait 200
+key enter
+wait 300
+dump lost-beside.cells

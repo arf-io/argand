@@ -1,0 +1,53 @@
+{
+  "size": [40, 12],
+  "timeUs": 0,
+  "steps": [
+    {"op": "panel", "id": "__screen", "fill": "#101820"},
+    {
+      "op": "box",
+      "id": "__layers",
+      "parent": "__screen",
+      "kind": "stack",
+      "item": {
+        "columns": {"min": 40, "max": 40, "bounded": true},
+        "rows": {"min": 12, "max": 12, "bounded": true}
+      }
+    },
+    {
+      "op": "paint",
+      "id": "paint1",
+      "kind": "solid",
+      "solid": {"space":  "srgb",  "channels":  [0.5,  0.7,  0.9]}
+    },
+    {
+      "op": "box",
+      "id": "title__at",
+      "parent": "__layers",
+      "kind": "stack",
+      "padding": {"left": 2, "top": 1},
+      "item": {
+        "columns": {"min": 20, "max": 20, "bounded": true},
+        "rows": {"min": 1, "max": 1, "bounded": true}
+      }
+    },
+    {
+      "op": "label",
+      "id": "title",
+      "parent": "title__at",
+      "text": "Tide · \"12\" m",
+      "foreground": "#e8e0d0"
+    },
+    {
+      "op": "box",
+      "id": "clock__at",
+      "parent": "__layers",
+      "kind": "stack",
+      "padding": {"left": 2, "top": 3},
+      "item": {
+        "columns": {"min": 12, "max": 12, "bounded": true},
+        "rows": {"min": 1, "max": 1, "bounded": true}
+      }
+    },
+    {"op": "label", "id": "clock", "parent": "clock__at", "text": "--:--"}
+  ]
+}

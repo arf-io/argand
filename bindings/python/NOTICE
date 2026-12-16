@@ -1,0 +1,56 @@
+Argand SDK
+Copyright 2026 Damien Heiser, and Augment Research Foundry (arf.io), with contributions by D.L.V.
+
+This product is licensed under the Apache License, Version 2.0 (see
+LICENSE). It includes the third-party material below, which keeps its own
+terms.
+
+fdlibm (Freely Distributable LIBM)
+----------------------------------
+The files in src/fdlibm are adapted from fdlibm 5.3
+(https://www.netlib.org/fdlibm/). The adaptation renames the entry points,
+replaces pointer-aliasing access to the words of a double with memcpy,
+avoids left shifts of negative values, and gives pow the C99 Annex F
+results for pow(+1, y) and pow(-1, +-inf). Each file keeps its original
+notice, which is preserved in the source files and reproduced here. The
+same text is installed as share/licenses/argand/fdlibm-NOTICE.txt.
+
+Files e_atan2.c, e_hypot.c, e_log.c, e_rem_pio2.c, k_cos.c, k_rem_pio2.c,
+k_sin.c, s_atan.c, s_cbrt.c, s_cos.c, s_log1p.c, s_sin.c and s_tan.c:
+
+  ====================================================
+  Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+  Developed at SunSoft, a Sun Microsystems, Inc. business.
+  Permission to use, copy, modify, and distribute this
+  software is freely granted, provided that this notice
+  is preserved.
+  ====================================================
+
+Files e_exp.c, e_pow.c and s_expm1.c:
+
+  ====================================================
+  Copyright (C) 2004 by Sun Microsystems, Inc. All rights reserved.
+
+  Permission to use, copy, modify, and distribute this
+  software is freely granted, provided that this notice
+  is preserved.
+  ====================================================
+
+File k_tan.c:
+
+  ====================================================
+  Copyright 2004 Sun Microsystems, Inc.  All Rights Reserved.
+
+  Permission to use, copy, modify, and distribute this
+  software is freely granted, provided that this notice
+  is preserved.
+  ====================================================
+
+Unicode data
+------------
+The Unicode data files in unicode/17.0.0 and the tables generated from
+them (the src/unicode_*.inc files) are
+Copyright (c) 1991-2026 Unicode, Inc. and are used under the Unicode
+License v3. The full text is in unicode/17.0.0/LICENSE.txt in the source
+tree, and is installed and packaged as Unicode-License.txt.

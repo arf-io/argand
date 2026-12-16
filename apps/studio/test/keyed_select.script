@@ -1,0 +1,26 @@
+# size 170x50
+# Key a label's x: 39 at 0 s, 70 at 1 s. At 1 s it is drawn at 70, and a
+# click there selects it. Dragging it left by 10 keys x 60 at 1 s.
+wait 200
+key /
+text Label
+key enter
+key space
+key home
+click-on The column of the piece's left edge
+key k
+wait 100
+text ....................
+text 70
+key enter
+key escape
+key escape
+wait 100
+click 140 22
+wait 1500
+dump keyed.cells
+drag 140 22 130 22 300
+key s ctrl
+wait 200
+key enter
+wait 200

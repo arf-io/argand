@@ -1,0 +1,19 @@
+{
+ "size": [
+  40,
+  6
+ ],
+ "steps": [
+  {
+   "advance": 260000
+  },
+  {
+   "op": "set",
+   "path": "/level",
+   "value": 2
+  },
+  {
+   "advance": 400000
+  }
+ ]
+}

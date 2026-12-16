@@ -1,0 +1,81 @@
+# size 120x36
+# The menu: a window under 140 columns has no room for a button for each
+# function of the top bar, so the bar has a menu button there, and the menu
+# lists every function with what it does and its key. Import and packs are
+# reached through it at 120 columns, library and samples at 90, help at 80;
+# a click outside it and Escape close it without doing anything; a letter
+# typed into the shelf's filter is typed, it does not open the menu; and at
+# 140 columns the bar shows every button, has no menu button, and m still
+# opens the menu.
+wait 300
+dump menu-bar-120.cells
+click-on menu
+wait 300
+dump menu-open-120.cells
+click-on @top=3 @from=22 import
+wait 400
+dump menu-import.cells
+key escape
+wait 300
+key m
+wait 200
+key down
+key enter
+wait 500
+dump menu-packs.cells
+key escape
+wait 300
+size 90 30
+wait 400
+dump menu-bar-90.cells
+click-on menu
+wait 300
+dump menu-open-90.cells
+click-on @top=3 @from=8 library
+wait 400
+dump menu-library.cells
+key escape
+wait 300
+click-on menu
+wait 300
+click-on @top=3 @from=8 samples
+wait 400
+dump menu-samples.cells
+key escape
+wait 300
+click-on menu
+wait 200
+dump menu-again.cells
+click 1 1
+wait 300
+dump menu-outside.cells
+key m
+wait 200
+key escape
+wait 300
+dump menu-escaped.cells
+key /
+text mm
+wait 200
+dump menu-filter.cells
+key escape
+key escape
+wait 200
+size 140 40
+wait 400
+dump menu-bar-140.cells
+key m
+wait 300
+dump menu-open-140.cells
+key escape
+wait 300
+size 80 24
+wait 400
+dump menu-bar-80.cells
+key m
+wait 300
+dump menu-open-80.cells
+key up
+key enter
+wait 400
+dump menu-help.cells

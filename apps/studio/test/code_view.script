@@ -1,0 +1,40 @@
+# size 120x36
+# The code view has the keys while it is open: what it covers stays as it
+# is. Its long lines go on in the next row, and it stops at its end.
+wait 300
+key /
+text Label
+key enter
+wait 1500
+key c
+wait 900
+dump code-open.cells
+key delete
+key backspace
+key ]
+key space
+wait 200
+dump code-keys.cells
+key right
+key right
+key right
+key right
+key right
+wait 200
+dump code-json.cells
+key end
+wait 100
+dump code-end.cells
+key down
+key pagedown
+wait 100
+dump code-still.cells
+key home
+wait 100
+dump code-home.cells
+key escape
+wait 700
+dump code-closed.cells
+key delete
+wait 200
+dump code-deleted.cells

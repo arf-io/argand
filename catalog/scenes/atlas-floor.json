@@ -1,0 +1,283 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "environment",
+   "style": "plasma",
+   "stars": 0,
+   "sampling": "hybrid"
+  },
+  {
+   "op": "camera",
+   "position": [
+    0,
+    8,
+    40
+   ],
+   "pitch": -8,
+   "orthographic": true,
+   "span": 50
+  },
+  {
+   "op": "floor",
+   "visible": true,
+   "alpha": 0.14,
+   "sampling": "half"
+  },
+  {
+   "op": "emitter",
+   "id": 1,
+   "effect": "weather/autumn-drift",
+   "count": 1,
+   "runningTimeMs": 0,
+   "position": [
+    -14,
+    2,
+    0
+   ],
+   "extent": [
+    0,
+    0,
+    0
+   ],
+   "velocity": [
+    0,
+    0,
+    0
+   ],
+   "spread": [
+    0,
+    0,
+    0
+   ],
+   "gravity": [
+    0,
+    0,
+    0
+   ],
+   "wind": [
+    0,
+    0,
+    0
+   ],
+   "windVariation": [
+    0,
+    0,
+    0
+   ],
+   "drag": 0,
+   "lift": 0,
+   "tumble": [
+    0,
+    0,
+    0
+   ],
+   "flutterHz": 0,
+   "flutterAmount": 0,
+   "sizeMin": 4.8,
+   "sizeMax": 4.8,
+   "lifetimeMinMs": 120000,
+   "lifetimeMaxMs": 120000,
+   "birthFadeMs": 0,
+   "deposit": false,
+   "collision": false,
+   "surfaceAlpha": 0.12,
+   "veinContrast": 1,
+   "shapeWeights": [
+    1,
+    0,
+    0
+   ],
+   "sampling": "braille"
+  },
+  {
+   "op": "widget",
+   "id": 1,
+   "kind": "text",
+   "x": 8,
+   "y": 4,
+   "width": 45,
+   "height": 2,
+   "text": "OVATE / stem, midrib, veins",
+   "material": 1,
+   "alpha": 0
+  },
+  {
+   "op": "emitter",
+   "id": 2,
+   "effect": "weather/autumn-drift",
+   "count": 1,
+   "runningTimeMs": 0,
+   "position": [
+    0,
+    2,
+    0
+   ],
+   "extent": [
+    0,
+    0,
+    0
+   ],
+   "velocity": [
+    0,
+    0,
+    0
+   ],
+   "spread": [
+    0,
+    0,
+    0
+   ],
+   "gravity": [
+    0,
+    0,
+    0
+   ],
+   "wind": [
+    0,
+    0,
+    0
+   ],
+   "windVariation": [
+    0,
+    0,
+    0
+   ],
+   "drag": 0,
+   "lift": 0,
+   "tumble": [
+    0,
+    0,
+    0
+   ],
+   "flutterHz": 0,
+   "flutterAmount": 0,
+   "sizeMin": 4.8,
+   "sizeMax": 4.8,
+   "lifetimeMinMs": 120000,
+   "lifetimeMaxMs": 120000,
+   "birthFadeMs": 0,
+   "deposit": false,
+   "collision": false,
+   "surfaceAlpha": 0.12,
+   "veinContrast": 1,
+   "shapeWeights": [
+    0,
+    1,
+    0
+   ],
+   "sampling": "braille"
+  },
+  {
+   "op": "widget",
+   "id": 2,
+   "kind": "text",
+   "x": 57,
+   "y": 4,
+   "width": 45,
+   "height": 2,
+   "text": "MAPLE / stem, midrib, veins",
+   "material": 1,
+   "alpha": 0
+  },
+  {
+   "op": "emitter",
+   "id": 3,
+   "effect": "weather/autumn-drift",
+   "count": 1,
+   "runningTimeMs": 0,
+   "position": [
+    14,
+    2,
+    0
+   ],
+   "extent": [
+    0,
+    0,
+    0
+   ],
+   "velocity": [
+    0,
+    0,
+    0
+   ],
+   "spread": [
+    0,
+    0,
+    0
+   ],
+   "gravity": [
+    0,
+    0,
+    0
+   ],
+   "wind": [
+    0,
+    0,
+    0
+   ],
+   "windVariation": [
+    0,
+    0,
+    0
+   ],
+   "drag": 0,
+   "lift": 0,
+   "tumble": [
+    0,
+    0,
+    0
+   ],
+   "flutterHz": 0,
+   "flutterAmount": 0,
+   "sizeMin": 4.8,
+   "sizeMax": 4.8,
+   "lifetimeMinMs": 120000,
+   "lifetimeMaxMs": 120000,
+   "birthFadeMs": 0,
+   "deposit": false,
+   "collision": false,
+   "surfaceAlpha": 0.12,
+   "veinContrast": 1,
+   "shapeWeights": [
+    0,
+    0,
+    1
+   ],
+   "sampling": "braille"
+  },
+  {
+   "op": "widget",
+   "id": 3,
+   "kind": "text",
+   "x": 106,
+   "y": 4,
+   "width": 45,
+   "height": 2,
+   "text": "LANCEOLATE / stem, midrib, veins",
+   "material": 1,
+   "alpha": 0
+  },
+  {
+   "op": "status",
+   "text": "LEAF ANATOMY | Orbit the scene. Blade opacity and veins are separate from the half-block ground",
+   "durationMs": 0,
+   "mode": "horizontal"
+  },
+  {
+   "op": "pause",
+   "paused": false
+  }
+ ]
+}

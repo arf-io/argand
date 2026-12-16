@@ -1,0 +1,126 @@
+# size 120x70
+# Nothing typed on a row is lost. A press on the stage takes what was typed, as
+# Enter does. Opening a value chooses all of it: typing replaces it, an arrow or
+# a press puts the caret in it. A command while typing takes the value first; one
+# undo then takes back the typing alone. A number that is not taken as typed is
+# said, and what a row refuses stays in it. A paste goes into the filter, into
+# what is being typed and over the row in focus.
+wait 300
+key /
+paste Lab
+text el
+wait 200
+dump typing-filter.cells
+key enter
+wait 400
+# The label's x.
+click 26 10
+wait 200
+text 7
+wait 200
+dump typing-open.cells
+click 110 40
+wait 400
+dump typing-stage.cells
+click 62 32
+wait 400
+dump typing-again.cells
+# A press on the piece is on the piece: its x is chosen again, not opened.
+click 3 10
+wait 200
+paste 9
+key enter
+wait 200
+dump typing-over.cells
+# Its y, opened with Enter and all of it chosen: 5 replaces it. Then a 1 at the
+# end, and a 2 at the start.
+click 26 14
+key enter
+wait 200
+dump typing-chosen.cells
+text 5
+key enter
+wait 200
+key enter
+key end
+text 1
+key left
+key left
+text 2
+wait 200
+dump typing-caret.cells
+key enter
+wait 200
+dump typing-inserted.cells
+text 9
+key z ctrl
+wait 200
+dump typing-taken-back.cells
+text -5
+key enter
+wait 300
+dump typing-least.cells
+# Its width.
+click 26 18
+text 3.6
+key enter
+wait 300
+dump typing-whole.cells
+# Its text: replaced by a paste, then words before it, and Ctrl+S without Enter.
+click 26 25
+wait 200
+paste Pasted
+wait 200
+dump typing-pasted.cells
+key enter
+wait 200
+key enter
+key home
+paste One,
+key space
+key s ctrl
+wait 400
+key enter
+wait 400
+dump typing-saved.cells
+# A press in it puts the caret there: the X goes before its fifth character.
+click 26 25
+wait 200
+key right
+text !
+click 25 25
+text X
+wait 200
+dump typing-pressed.cells
+click 25 25
+key enter
+wait 200
+key s ctrl
+wait 400
+# The screen's own numbers and name.
+key escape
+key escape
+click-on DETAILS
+wait 300
+click-on @to=12 @dx=20 @top=8 columns
+text 5000
+key enter
+wait 400
+dump typing-most.cells
+click-on @to=12 @dx=20 @top=8 name
+text A name that is far longer than the sixty-three bytes a name of a screen may hold
+key enter
+wait 300
+dump typing-long.cells
+key u ctrl
+text Short
+key enter
+wait 300
+dump typing-short.cells
+click-on new resource
+wait 400
+text é
+key backspace
+text pal
+wait 300
+dump typing-picker.cells

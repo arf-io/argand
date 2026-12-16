@@ -1,0 +1,17 @@
+# size 120x36
+# Escape held down is one press: it closes the sheet of all options and leaves
+# the piece under it chosen. The rest of this test writes its own sessions:
+# see ESCAPES in run.py.
+wait 300
+key /
+text Label
+key enter
+wait 300
+key o
+wait 300
+key escape
+key escape held
+key escape held
+key escape held
+wait 300
+dump escape-held.cells

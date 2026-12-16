@@ -1,0 +1,49 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  100,
+  40
+ ],
+ "timeUs": 2600000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 100,
+   "height": 40
+  },
+  {
+   "op": "material",
+   "id": 15,
+   "space": "oklch",
+   "scope": "characters",
+   "channels": {
+    "l": 0.83,
+    "c": 0.1,
+    "h": {
+     "initial": 0,
+     "rate": 12,
+     "min": 0,
+     "max": 360,
+     "boundary": "loop"
+    }
+   },
+   "hueStep": 13,
+   "alpha": 1
+  },
+  {
+   "op": "text",
+   "id": 1,
+   "text": "Argand / source and motion",
+   "x": 8,
+   "y": 12,
+   "width": 80,
+   "effect": "text/elastic-type",
+   "durationMs": 1600,
+   "phaseModel": "source-paint",
+   "material": 15,
+   "seed": 2030,
+   "alphabet": " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-*/!?"
+  }
+ ]
+}

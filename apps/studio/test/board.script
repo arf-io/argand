@@ -1,0 +1,92 @@
+# size 170x50
+# The examples of what can be placed. Resting on a row of the shelf shows the
+# component running and the same in other looks; a press on one places what it
+# shows. The filter's rows are stepped through with the arrows. The tab PLACED
+# names every piece by what it says or what it was placed as, and turns to its
+# details at a second press. A Gallery screen opens in the look that was pressed.
+wait 300
+click-on BUILD
+wait 200
+move 12 8
+wait 100
+dump board-soon.cells
+wait 2400
+dump board-label.cells
+click-on @from=56 in red
+wait 500
+dump board-placed.cells
+key escape
+key /
+text snow globe
+key down
+wait 1500
+dump board-snow.cells
+key enter
+wait 500
+key escape
+key /
+text smooth gauge
+key down
+wait 1500
+key right
+key right
+wait 100
+dump board-tile.cells
+key enter
+wait 500
+key escape
+key /
+text hairline
+key enter
+wait 400
+click-on PLACED
+wait 300
+dump board-list.cells
+click-on @to=50 Snow globe
+wait 400
+dump board-chosen.cells
+click-on @to=50 Snow globe
+wait 400
+dump board-details.cells
+click-on BUILD
+wait 200
+move 12 8
+wait 600
+dump board-open.cells
+move 100 1
+wait 200
+dump board-left.cells
+key p
+wait 300
+text metric
+wait 2500
+dump board-pack.cells
+key escape
+wait 100
+key escape
+wait 100
+key s ctrl
+wait 300
+key enter
+wait 500
+key o ctrl
+wait 300
+key down
+key down
+key down
+key down
+key down
+key down
+key down
+wait 5000
+dump board-orrery.cells
+key right
+wait 200
+dump board-look.cells
+key enter
+wait 900
+dump board-opened.cells
+key s ctrl
+wait 300
+key enter
+wait 500

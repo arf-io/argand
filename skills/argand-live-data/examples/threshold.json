@@ -1,0 +1,16 @@
+{"size": [60, 9], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#061118"},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column", "padding": {"left": 2, "top": 1, "right": 2, "bottom": 1}, "gap": 1,
+  "items": [{"growColumns": true}, {"growColumns": true}, {"growColumns": true}]},
+ {"op": "label", "id": "name", "parent": "page", "text": "queue depth", "foreground": "#5a8491"},
+ {"op": "progress", "id": "bar", "parent": "page", "value": 0, "maximum": 100,
+  "filled": {"foreground": "#59b8b0", "background": "#0f232e"}, "remaining": {"foreground": "#1b3845", "background": "#0f232e"}, "ramp": {"kind": "eighths-right"}},
+ {"op": "label", "id": "state", "parent": "page", "text": "normal", "foreground": "#86d6ae"},
+ {"op": "define", "path": "/queue/depth", "type": "number", "value": 20, "binding": {"element": "bar", "field": "value"}},
+ {"op": "define", "path": "/queue/high", "type": "number", "value": 0},
+ {"op": "trigger", "id": 1, "source": "/queue/depth", "comparison": "above", "threshold": 80, "hysteresis": 5, "edge": "rising",
+  "target": "/queue/high", "value": 1,
+  "commands": [{"op": "label", "id": "state", "text": "over 80: draining", "foreground": "#e58492"}]},
+ {"op": "schedule", "id": 1, "atUs": 1000000, "command": {"op": "set", "path": "/queue/depth", "value": 55}},
+ {"op": "schedule", "id": 2, "atUs": 2000000, "command": {"op": "set", "path": "/queue/depth", "value": 91}}
+]}

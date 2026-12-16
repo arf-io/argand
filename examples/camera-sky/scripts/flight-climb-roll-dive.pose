@@ -1,0 +1,23 @@
+# camera_sky poses script: flight-climb-roll-dive. The language is described in ../poses.c.
+camera 0.0 0.0 0.0 -18.0 8.0 12.0
+steps constant
+step climb 9000.0 9.0 22.0 28.0 1
+step roll 6000.0 9.0 60.0 28.0 1
+step dive 12000.0 9.0 35.0 28.0 1
+fly
+time 0
+print
+time 1200000
+print
+time 9000000
+print
+time 12000000
+print
+time 15000000
+print
+time 21000000
+print
+time 27000000
+print
+time 40000000
+print

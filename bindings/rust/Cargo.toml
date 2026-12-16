@@ -1,0 +1,29 @@
+[package]
+name = "argand"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "Apache-2.0"
+description = "Make terminal programs in Rust with Argand: charts, editors, 3D models and animation, drawn in text cells"
+readme = "README.md"
+links = "argand"
+
+# A program says `use argand::...`: the names in code stay.
+[lib]
+name = "argand"
+
+[features]
+default = []
+gpu = []
+graph = []
+posix-host = []
+spatial = []
+simulation = ["spatial"]
+kit = ["posix-host", "spatial"]
+
+[build-dependencies]
+bindgen = { version = "0.73.2", default-features = false, features = ["runtime"] }
+
+[[example]]
+name = "widget_looks"
+required-features = ["spatial"]

@@ -1,0 +1,159 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "camera",
+   "position": [
+    0,
+    8,
+    162
+   ],
+   "yaw": 0,
+   "pitch": 0,
+   "fov": 64
+  },
+  {
+   "op": "environment",
+   "stars": 70
+  },
+  {
+   "op": "node",
+   "id": 1,
+   "kind": "Project",
+   "label": "Project / Human-centered operations",
+   "status": "ready",
+   "sha": "1b07bf8b234eeafd6ce21970a6d1d48570608f057d449cd553a53fc2180e65d0"
+  },
+  {
+   "op": "node",
+   "id": 2,
+   "kind": "Session",
+   "label": "Session: provenance reconciliation",
+   "status": "ready",
+   "sha": "eafa40ca91cbfb7fdcd2b5a6542a42b06175ec2556a51cd086af27595a3b49a2"
+  },
+  {
+   "op": "node",
+   "id": 3,
+   "kind": "Turn",
+   "label": "Turn: inspect the pending requests",
+   "status": "ready",
+   "sha": "63a73ec068795df217078f0d9a7c254e064b5ca9cc76c12af1289feb8bbf42d0"
+  },
+  {
+   "op": "node",
+   "id": 4,
+   "kind": "Request",
+   "label": "Request: validate the supplied source records",
+   "status": "waiting",
+   "sha": "daa4daf91882ef8a43fb9962f01d049b128a98708ff7bcf2a77c889be2c3861c"
+  },
+  {
+   "op": "node",
+   "id": 5,
+   "kind": "Request",
+   "label": "Request: reconcile conflicting evidence",
+   "status": "ready",
+   "sha": "d1c9888ca65ad656374141076394dec159df37a45c036b4761e29c7b72d27a0f"
+  },
+  {
+   "op": "node",
+   "id": 6,
+   "kind": "Action",
+   "label": "Action: read explicit evidence",
+   "status": "ready",
+   "sha": "dacd757bf3bc450f5881609c05b85f4c17aee255bd3d68f86d0095f5a4f29e50"
+  },
+  {
+   "op": "node",
+   "id": 7,
+   "kind": "Action",
+   "label": "Action: calculate manifest hashes",
+   "status": "ready",
+   "sha": "9bd50fa056ee28c0aa710dcdb8f07c260e096bd3b2b612a5d9f7e58a8b93f9a9"
+  },
+  {
+   "op": "node",
+   "id": 8,
+   "kind": "Action",
+   "label": "Action: report unverified claims",
+   "status": "ready",
+   "sha": "a1166ce615092faff73c491f38a1ebb0b26b551011efc85ad93fbe89122b7f96"
+  },
+  {
+   "op": "edge",
+   "from": 1,
+   "to": 2,
+   "kind": "contains"
+  },
+  {
+   "op": "edge",
+   "from": 2,
+   "to": 3,
+   "kind": "contains"
+  },
+  {
+   "op": "edge",
+   "from": 3,
+   "to": 4,
+   "kind": "contains"
+  },
+  {
+   "op": "edge",
+   "from": 3,
+   "to": 5,
+   "kind": "contains"
+  },
+  {
+   "op": "edge",
+   "from": 4,
+   "to": 6,
+   "kind": "contains"
+  },
+  {
+   "op": "edge",
+   "from": 4,
+   "to": 7,
+   "kind": "contains"
+  },
+  {
+   "op": "edge",
+   "from": 5,
+   "to": 7,
+   "kind": "contains"
+  },
+  {
+   "op": "edge",
+   "from": 5,
+   "to": 8,
+   "kind": "contains"
+  },
+  {
+   "op": "layout",
+   "dimensions": 3,
+   "mode": "layered",
+   "spacing": 30
+  },
+  {
+   "op": "status",
+   "text": "CONTEXT GRAPH / click any visible card while the inspector is open. Shared actions keep one identity",
+   "durationMs": 0,
+   "mode": "horizontal"
+  },
+  {
+   "op": "resize",
+   "width": 160,
+   "height": 52
+  },
+  {
+   "op": "pause",
+   "paused": false
+  }
+ ]
+}

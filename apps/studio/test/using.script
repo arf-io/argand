@@ -1,0 +1,36 @@
+# size 170x50
+# Trying the screen out: the line at the bottom says how to come back from the
+# first moment, whatever it was saying before; Ctrl+S saves; Escape comes back,
+# but first closes what the screen itself has open, if it has something open.
+wait 300
+key /
+text Select
+wait 200
+click-on @to=30 @top=6 Select
+wait 300
+key tab
+wait 200
+dump using-start.cells
+key s ctrl
+wait 300
+key enter
+wait 400
+dump using-saved.cells
+key escape
+wait 300
+dump using-left.cells
+key f2
+wait 200
+key tab
+wait 200
+key enter
+wait 300
+dump using-open.cells
+key escape
+wait 300
+dump using-closed.cells
+key escape
+wait 200
+key escape
+wait 300
+dump using-back.cells

@@ -1,0 +1,135 @@
+# Run the code
+
+Every [component](https://arf-io.github.io/argand/docs/components/) on this site has a page with the code that
+draws it. This page says how to run that code in your terminal. Each tab on a
+component's page is a whole program or a whole document: copy it as it stands.
+
+Build and install the SDK first, with its optional parts:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DARGAND_BUILD_GRAPH=ON -DARGAND_BUILD_SPATIAL=ON \
+  -DARGAND_BUILD_SIMULATION=ON -DARGAND_BUILD_POSIX_HOST=ON
+cmake --build build -j
+cmake --install build --prefix "$PWD/install"
+```
+
+In what follows, `/path/to/install` is that folder and `/path/to/argand` is
+the SDK's source.
+
+## JSON
+
+A screen is a document, and `argand-play` shows one. It is the program that
+runs the pictures on these pages. Build it with the SDK's applications:
+
+```sh
+cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH="$PWD/install"
+cmake --build build-apps --target argand-play
+```
+
+Save the JSON as `scene.json` and open it:
+
+```sh
+build-apps/gallery/argand-play scene.json
+```
+
+Ctrl+Q leaves. F4 opens a sheet where you change what the picture is drawn
+with and its colours. `--serve` shows the same screen in a browser, and
+`--size 80x24 --seconds 2 --dump out.cells` writes the cells after two seconds
+without a terminal.
+
+## C
+
+Put the code in `main.c`, beside
+[`argand_app.h`](../apps/players/c/argand_app.h). That header opens the
+terminal, reads keys and the pointer, and runs the document. Build both with
+this `CMakeLists.txt`:
+
+```cmake
+cmake_minimum_required(VERSION 3.20)
+project(screen LANGUAGES C)
+find_package(Argand 0.1 CONFIG REQUIRED)
+add_executable(screen main.c)
+target_link_libraries(screen PRIVATE Argand::posix_host Argand::graph Argand::spatial Argand::simulation)
+target_compile_definitions(screen PRIVATE _POSIX_C_SOURCE=200809L _DARWIN_C_SOURCE)
+```
+
+```sh
+cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/install
+cmake --build build
+./build/screen
+```
+
+## Rust
+
+Put the code in `src/main.rs`, with
+[`argand_app.rs`](../apps/studio/export/rust/argand_app.rs) beside it, and name
+the crate in `Cargo.toml`:
+
+```toml
+[package]
+name = "screen"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+argand = { path = "/path/to/argand/bindings/rust", features = ["graph", "spatial", "simulation", "posix-host"] }
+```
+
+```sh
+ARGAND_SDK_PREFIX=/path/to/install cargo run --release
+```
+
+## Go
+
+Put the code in `main.go`, with
+[`argand_app.go`](../apps/studio/export/go/argand_app.go) beside it:
+
+```sh
+go mod init screen
+go mod edit -require=github.com/arf-io/argand/bindings/go@v0.1.0 \
+  -replace=github.com/arf-io/argand/bindings/go=/path/to/argand/bindings/go
+go mod tidy
+go run github.com/arf-io/argand/bindings/go/cmd/argand-config -prefix /path/to/install \
+  -components graph,spatial,simulation,posix_host > go-env
+. ./go-env
+go run -tags "$ARGAND_GO_TAGS" .
+```
+
+## Python
+
+Put the code in `main.py`, with
+[`argand_app.py`](../apps/studio/export/python/argand_app.py) beside it:
+
+```sh
+python3 -m venv .venv
+ARGAND_SDK_PREFIX=/path/to/install \
+ARGAND_PYTHON_COMPONENTS=graph,spatial,simulation,posix_host \
+  .venv/bin/pip install /path/to/argand/bindings/python
+.venv/bin/python main.py
+```
+
+## TypeScript
+
+Put the code in `main.ts`, with
+[`argand_app.ts`](../apps/studio/export/typescript/argand_app.ts) beside it.
+Node 24 or later runs it as it is:
+
+```sh
+npm init -y && npm pkg set type=module
+npm install /path/to/argand/bindings/typescript
+node main.ts
+```
+
+## Change it while it runs
+
+The document is data, so a program changes the screen by sending more of it. A
+command for an id that is there changes only the settings it names:
+
+```json
+{"op": "progress", "id": "plain", "value": 80}
+```
+
+Each program above takes a function that is called before every picture, where
+you send such commands with your own numbers. [Scene documents](SCENE.md) has
+the rest.

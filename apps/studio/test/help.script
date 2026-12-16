@@ -1,0 +1,66 @@
+# size 80x24
+# The help says every key, whole, on a ground nothing shows through. In a
+# window too short for all of it the arrows, the page keys and End move
+# through it and its last row says how much is left; any other key closes
+# it. In a window tall enough it shows everything at once.
+wait 300
+click-on BUILD
+wait 200
+key /
+text Label
+key enter
+wait 300
+key escape
+key escape
+key ?
+wait 300
+dump help-top.cells
+key down
+wait 200
+dump help-down.cells
+key pagedown
+wait 200
+dump help-page.cells
+key end
+wait 200
+dump help-end.cells
+key home
+wait 200
+dump help-home.cells
+key x
+wait 300
+dump help-closed.cells
+size 200 76
+wait 300
+key ?
+wait 300
+dump help-whole.cells
+key down
+wait 300
+dump help-whole-closed.cells
+size 120 30
+wait 300
+key ?
+wait 300
+dump help-120.cells
+key escape
+wait 200
+size 60 24
+wait 300
+key ?
+wait 300
+dump help-narrow.cells
+key escape
+wait 200
+size 44 20
+wait 300
+key ?
+wait 300
+key down
+key down
+key down
+key down
+wait 200
+dump help-tight.cells
+key escape
+wait 200

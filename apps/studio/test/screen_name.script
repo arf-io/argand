@@ -1,0 +1,85 @@
+# size 120x36
+# The screen's name. The Studio opens on the screen's own tab, the name its
+# first row. A click on the name at the top edits it there, the old one
+# selected: Escape leaves it, an empty or a too long one is refused with the
+# reason, Enter keeps it, a click elsewhere keeps it too, and Ctrl+S keeps it
+# and saves. The row on the tab does the same. Renamed, a saved screen's file
+# moves with its history, and an earlier version is restored from under the
+# old name. A name that is taken never takes the other screen's file.
+wait 300
+dump name-opened.cells
+click-on @top=1 Untitled
+wait 200
+dump name-editing.cells
+text Never mind
+key escape
+wait 200
+dump name-left.cells
+click-on @top=1 Untitled
+wait 200
+key backspace
+key enter
+wait 200
+dump name-empty.cells
+text The quick brown fox jumps over the lazy dog and then does it once more
+key enter
+wait 200
+dump name-long.cells
+key a ctrl
+text Harbour lights
+key enter
+wait 200
+dump name-kept.cells
+key /
+text Label
+key enter
+wait 300
+key escape
+key s ctrl
+wait 300
+key enter
+wait 300
+key /
+text Button
+key enter
+wait 300
+key escape
+wait 200
+click-on @top=11 Harbour lights
+wait 200
+text Harbour master
+key enter
+wait 200
+dump name-row.cells
+key s ctrl
+wait 300
+dump name-moved.cells
+click-on @top=1 Harbour master
+wait 200
+text Quay
+click 70 20
+wait 200
+dump name-elsewhere.cells
+key z ctrl
+wait 200
+dump name-undone.cells
+key f2
+click-on @top=1 Harbour master
+wait 200
+text Pier
+key s ctrl
+wait 300
+dump name-using.cells
+key f2
+key l ctrl
+wait 400
+key tab
+key down
+key down
+key down
+key down
+wait 200
+dump name-history.cells
+key enter
+wait 500
+dump name-restored.cells

@@ -1,0 +1,125 @@
+{
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 0,
+ "steps": [
+  {
+   "op": "define",
+   "path": "/fill",
+   "value": "#11171e"
+  },
+  {
+   "op": "define",
+   "path": "/active",
+   "value": false
+  },
+  {
+   "op": "define",
+   "path": "/value",
+   "value": 0.35
+  },
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#101319"
+  },
+  {
+   "op": "box",
+   "id": "place",
+   "parent": "screen",
+   "kind": "stack",
+   "padding": {
+    "left": 8,
+    "top": 5
+   },
+   "item": {
+    "columns": {
+     "min": 2,
+     "max": 2,
+     "bounded": true
+    },
+    "rows": {
+     "min": 12,
+     "max": 12,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "panel",
+   "id": "slot",
+   "parent": "place",
+   "fill": {
+    "expression": {
+     "path": "/fill"
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "region",
+   "parent": "slot",
+   "kind": "stack",
+   "item": {
+    "columns": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    },
+    "rows": {
+     "min": 12,
+     "max": 12,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "scrollbar",
+   "id": "widget",
+   "parent": "region",
+   "content": 1200,
+   "viewport": 100,
+   "offset": {
+    "expression": {
+     "round": {
+      "multiply": [
+       {
+        "path": "/value"
+       },
+       1100
+      ]
+     }
+    }
+   },
+   "thumb": {
+    "foreground": "#71c2bc",
+    "background": {
+     "expression": {
+      "path": "/fill"
+     }
+    }
+   },
+   "track": {
+    "foreground": {
+     "expression": {
+      "if": {
+       "condition": {
+        "path": "/active"
+       },
+       "then": "#395b58",
+       "else": "#294246"
+      }
+     }
+    },
+    "background": {
+     "expression": {
+      "path": "/fill"
+     }
+    }
+   },
+   "vertical": true
+  }
+ ]
+}

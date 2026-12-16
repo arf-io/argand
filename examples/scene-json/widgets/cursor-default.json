@@ -1,0 +1,84 @@
+{
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 0,
+ "steps": [
+  {
+   "op": "define",
+   "path": "/fill",
+   "value": "#11171e"
+  },
+  {
+   "op": "define",
+   "path": "/active",
+   "value": false
+  },
+  {
+   "op": "define",
+   "path": "/value",
+   "value": 0.35
+  },
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#101319"
+  },
+  {
+   "op": "box",
+   "id": "place",
+   "parent": "screen",
+   "kind": "stack",
+   "padding": {
+    "left": 8,
+    "top": 5
+   },
+   "item": {
+    "columns": {
+     "min": 2,
+     "max": 2,
+     "bounded": true
+    },
+    "rows": {
+     "min": 2,
+     "max": 2,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "panel",
+   "id": "slot",
+   "parent": "place",
+   "fill": {
+    "expression": {
+     "path": "/fill"
+    }
+   }
+  },
+  {
+   "op": "cursor",
+   "id": "widget",
+   "parent": "slot",
+   "foreground": {
+    "expression": {
+     "path": "/fill"
+    }
+   },
+   "background": {
+    "expression": {
+     "if": {
+      "condition": {
+       "path": "/active"
+      },
+      "then": "#5c9c98",
+      "else": "#416d6d"
+     }
+    }
+   },
+   "visible": true,
+   "glyph": "▀"
+  }
+ ]
+}

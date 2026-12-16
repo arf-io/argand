@@ -1,0 +1,15 @@
+# exhibit palettes
+# size 120x36
+# The page palettes: a digit chooses one, the arrow keys walk the list,
+# a click picks one.
+wait 2500
+dump palettes-0.cells
+key 5
+wait 800
+dump palettes-1.cells
+key down
+wait 800
+dump palettes-2.cells
+click 10 10
+wait 800
+dump palettes-3.cells

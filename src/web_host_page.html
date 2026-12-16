@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Argand</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+body { display: flex; align-items: center; justify-content: center; }
+canvas { display: block; image-rendering: pixelated; touch-action: none; }
+textarea { position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; resize: none; }
+p { position: fixed; right: 8px; top: 8px; margin: 0; padding: 4px 10px; border-radius: 4px; font: 13px ui-monospace, Menlo, monospace;
+    background: rgba(20, 20, 24, 0.85); color: #ddd; max-width: 60ch; }
+p[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas aria-hidden="true"></canvas>
+<textarea aria-label="Keyboard and text input" autocomplete="off" autocapitalize="off" spellcheck="false" rows="1"></textarea>
+<p role="status" aria-live="polite">Connecting</p>
+<script>
+'use strict';
+(() => {
+// Written by tools/glyphs/geometry.py from the names in UnicodeData.txt.
+// The parts an octant fills, by scalar: bit k is part k + 1, two to a row from the upper left.
+const OCTANTS = new Map([
+    [0x1cd00, 4], [0x1cd01, 6], [0x1cd02, 7], [0x1cd03, 8], [0x1cd04, 9], [0x1cd05, 11], [0x1cd06, 12], [0x1cd07, 13], [0x1cd08, 14], [0x1cd09, 16],
+    [0x1cd0a, 17], [0x1cd0b, 18], [0x1cd0c, 19], [0x1cd0d, 21], [0x1cd0e, 22], [0x1cd0f, 23], [0x1cd10, 24], [0x1cd11, 25], [0x1cd12, 26], [0x1cd13, 27],
+    [0x1cd14, 28], [0x1cd15, 29], [0x1cd16, 30], [0x1cd17, 31], [0x1cd18, 32], [0x1cd19, 33], [0x1cd1a, 34], [0x1cd1b, 35], [0x1cd1c, 36], [0x1cd1d, 37],
+    [0x1cd1e, 38], [0x1cd1f, 39], [0x1cd20, 41], [0x1cd21, 42], [0x1cd22, 43], [0x1cd23, 44], [0x1cd24, 45], [0x1cd25, 46], [0x1cd26, 47], [0x1cd27, 48],
+    [0x1cd28, 49], [0x1cd29, 50], [0x1cd2a, 51], [0x1cd2b, 52], [0x1cd2c, 53], [0x1cd2d, 54], [0x1cd2e, 55], [0x1cd2f, 56], [0x1cd30, 57], [0x1cd31, 58],
+    [0x1cd32, 59], [0x1cd33, 60], [0x1cd34, 61], [0x1cd35, 62], [0x1cd36, 65], [0x1cd37, 66], [0x1cd38, 67], [0x1cd39, 68], [0x1cd3a, 69], [0x1cd3b, 70],
+    [0x1cd3c, 71], [0x1cd3d, 72], [0x1cd3e, 73], [0x1cd3f, 74], [0x1cd40, 75], [0x1cd41, 76], [0x1cd42, 77], [0x1cd43, 78], [0x1cd44, 79], [0x1cd45, 81],
+    [0x1cd46, 82], [0x1cd47, 83], [0x1cd48, 84], [0x1cd49, 86], [0x1cd4a, 87], [0x1cd4b, 88], [0x1cd4c, 89], [0x1cd4d, 91], [0x1cd4e, 92], [0x1cd4f, 93],
+    [0x1cd50, 94], [0x1cd51, 96], [0x1cd52, 97], [0x1cd53, 98], [0x1cd54, 99], [0x1cd55, 100], [0x1cd56, 101], [0x1cd57, 102], [0x1cd58, 103], [0x1cd59, 104],
+    [0x1cd5a, 105], [0x1cd5b, 106], [0x1cd5c, 107], [0x1cd5d, 108], [0x1cd5e, 109], [0x1cd5f, 110], [0x1cd60, 111], [0x1cd61, 112], [0x1cd62, 113], [0x1cd63, 114],
+    [0x1cd64, 115], [0x1cd65, 116], [0x1cd66, 117], [0x1cd67, 118], [0x1cd68, 119], [0x1cd69, 120], [0x1cd6a, 121], [0x1cd6b, 122], [0x1cd6c, 123], [0x1cd6d, 124],
+    [0x1cd6e, 125], [0x1cd6f, 126], [0x1cd70, 127], [0x1cd71, 129], [0x1cd72, 130], [0x1cd73, 131], [0x1cd74, 132], [0x1cd75, 133], [0x1cd76, 134], [0x1cd77, 135],
+    [0x1cd78, 136], [0x1cd79, 137], [0x1cd7a, 138], [0x1cd7b, 139], [0x1cd7c, 140], [0x1cd7d, 141], [0x1cd7e, 142], [0x1cd7f, 143], [0x1cd80, 144], [0x1cd81, 145],
+    [0x1cd82, 146], [0x1cd83, 147], [0x1cd84, 148], [0x1cd85, 149], [0x1cd86, 150], [0x1cd87, 151], [0x1cd88, 152], [0x1cd89, 153], [0x1cd8a, 154], [0x1cd8b, 155],
+    [0x1cd8c, 156], [0x1cd8d, 157], [0x1cd8e, 158], [0x1cd8f, 159], [0x1cd90, 161], [0x1cd91, 162], [0x1cd92, 163], [0x1cd93, 164], [0x1cd94, 166], [0x1cd95, 167],
+    [0x1cd96, 168], [0x1cd97, 169], [0x1cd98, 171], [0x1cd99, 172], [0x1cd9a, 173], [0x1cd9b, 174], [0x1cd9c, 176], [0x1cd9d, 177], [0x1cd9e, 178], [0x1cd9f, 179],
+    [0x1cda0, 180], [0x1cda1, 181], [0x1cda2, 182], [0x1cda3, 183], [0x1cda4, 184], [0x1cda5, 185], [0x1cda6, 186], [0x1cda7, 187], [0x1cda8, 188], [0x1cda9, 189],
+    [0x1cdaa, 190], [0x1cdab, 191], [0x1cdac, 193], [0x1cdad, 194], [0x1cdae, 195], [0x1cdaf, 196], [0x1cdb0, 197], [0x1cdb1, 198], [0x1cdb2, 199], [0x1cdb3, 200],
+    [0x1cdb4, 201], [0x1cdb5, 202], [0x1cdb6, 203], [0x1cdb7, 204], [0x1cdb8, 205], [0x1cdb9, 206], [0x1cdba, 207], [0x1cdbb, 208], [0x1cdbc, 209], [0x1cdbd, 210],
+    [0x1cdbe, 211], [0x1cdbf, 212], [0x1cdc0, 213], [0x1cdc1, 214], [0x1cdc2, 215], [0x1cdc3, 216], [0x1cdc4, 217], [0x1cdc5, 218], [0x1cdc6, 219], [0x1cdc7, 220],
+    [0x1cdc8, 221], [0x1cdc9, 222], [0x1cdca, 223], [0x1cdcb, 224], [0x1cdcc, 225], [0x1cdcd, 226], [0x1cdce, 227], [0x1cdcf, 228], [0x1cdd0, 229], [0x1cdd1, 230],
+    [0x1cdd2, 231], [0x1cdd3, 232], [0x1cdd4, 233], [0x1cdd5, 234], [0x1cdd6, 235], [0x1cdd7, 236], [0x1cdd8, 237], [0x1cdd9, 238], [0x1cdda, 239], [0x1cddb, 241],
+    [0x1cddc, 242], [0x1cddd, 243], [0x1cdde, 244], [0x1cddf, 246], [0x1cde0, 247], [0x1cde1, 248], [0x1cde2, 249], [0x1cde3, 251], [0x1cde4, 253], [0x1cde5, 254],
+    [0x1cea0, 128], [0x1cea3, 64], [0x1cea8, 1], [0x1ceab, 2], [0x1fb82, 3], [0x1fb85, 63], [0x1fbe6, 20], [0x1fbe7, 40],
+]);
+// The outline of a wedge, in sixths of the cell: x, y, x, y ...
+const WEDGES = new Map([
+    [0x1fb3c, [3, 6, 0, 6, 0, 4]],
+    [0x1fb3d, [6, 6, 0, 6, 0, 4]],
+    [0x1fb3e, [3, 6, 0, 6, 0, 2]],
+    [0x1fb3f, [6, 6, 0, 6, 0, 2]],
+    [0x1fb40, [0, 0, 3, 6, 0, 6]],
+    [0x1fb41, [3, 0, 6, 0, 6, 6, 0, 6, 0, 2]],
+    [0x1fb42, [6, 0, 6, 6, 0, 6, 0, 2]],
+    [0x1fb43, [3, 0, 6, 0, 6, 6, 0, 6, 0, 4]],
+    [0x1fb44, [6, 0, 6, 6, 0, 6, 0, 4]],
+    [0x1fb45, [3, 0, 6, 0, 6, 6, 0, 6]],
+    [0x1fb46, [6, 2, 6, 6, 0, 6, 0, 4]],
+    [0x1fb47, [6, 4, 6, 6, 3, 6]],
+    [0x1fb48, [6, 4, 6, 6, 0, 6]],
+    [0x1fb49, [6, 2, 6, 6, 3, 6]],
+    [0x1fb4a, [6, 2, 6, 6, 0, 6]],
+    [0x1fb4b, [6, 0, 6, 6, 3, 6]],
+    [0x1fb4c, [0, 0, 3, 0, 6, 2, 6, 6, 0, 6]],
+    [0x1fb4d, [0, 0, 6, 2, 6, 6, 0, 6]],
+    [0x1fb4e, [0, 0, 3, 0, 6, 4, 6, 6, 0, 6]],
+    [0x1fb4f, [0, 0, 6, 4, 6, 6, 0, 6]],
+    [0x1fb50, [0, 0, 3, 0, 6, 6, 0, 6]],
+    [0x1fb51, [6, 4, 6, 6, 0, 6, 0, 2]],
+    [0x1fb52, [0, 0, 6, 0, 6, 6, 3, 6, 0, 4]],
+    [0x1fb53, [0, 0, 6, 0, 6, 6, 0, 4]],
+    [0x1fb54, [0, 0, 6, 0, 6, 6, 3, 6, 0, 2]],
+    [0x1fb55, [0, 0, 6, 0, 6, 6, 0, 2]],
+    [0x1fb56, [0, 0, 6, 0, 6, 6, 3, 6]],
+    [0x1fb57, [0, 0, 3, 0, 0, 2]],
+    [0x1fb58, [0, 0, 6, 0, 0, 2]],
+    [0x1fb59, [0, 0, 3, 0, 0, 4]],
+    [0x1fb5a, [0, 0, 6, 0, 0, 4]],
+    [0x1fb5b, [0, 0, 3, 0, 0, 6]],
+    [0x1fb5c, [0, 0, 6, 0, 6, 2, 0, 4]],
+    [0x1fb5d, [0, 0, 6, 0, 6, 4, 3, 6, 0, 6]],
+    [0x1fb5e, [0, 0, 6, 0, 6, 4, 0, 6]],
+    [0x1fb5f, [0, 0, 6, 0, 6, 2, 3, 6, 0, 6]],
+    [0x1fb60, [0, 0, 6, 0, 6, 2, 0, 6]],
+    [0x1fb61, [0, 0, 6, 0, 3, 6, 0, 6]],
+    [0x1fb62, [3, 0, 6, 0, 6, 2]],
+    [0x1fb63, [0, 0, 6, 0, 6, 2]],
+    [0x1fb64, [3, 0, 6, 0, 6, 4]],
+    [0x1fb65, [0, 0, 6, 0, 6, 4]],
+    [0x1fb66, [3, 0, 6, 0, 6, 6]],
+    [0x1fb67, [0, 0, 6, 0, 6, 4, 0, 2]],
+    [0x1fb68, [0, 0, 6, 0, 6, 6, 0, 6, 3, 3]],
+    [0x1fb69, [6, 0, 6, 6, 0, 6, 0, 0, 3, 3]],
+    [0x1fb6a, [6, 6, 0, 6, 0, 0, 6, 0, 3, 3]],
+    [0x1fb6b, [0, 6, 0, 0, 6, 0, 6, 6, 3, 3]],
+    [0x1fb6c, [0, 6, 0, 0, 3, 3]],
+    [0x1fb6d, [0, 0, 6, 0, 3, 3]],
+    [0x1fb6e, [6, 0, 6, 6, 3, 3]],
+    [0x1fb6f, [6, 6, 0, 6, 3, 3]],
+]);
+// Cell geometry for braille, block elements, sextants, octants, wedges and box drawing, so the look
+// of a frame does not depend on the fonts a machine has. Coordinates are
+// device pixels; a cell is w x h at (x, y). paintGeometric returns false for
+// a scalar it does not draw.
+
+// Arms of U+2500..U+257F as [up, right, down, left]: 1 light, 2 heavy, 3 double.
+const BOX = new Map();
+const arms = (from, list) => list.forEach((a, i) => { if (a) BOX.set(from + i, a.split('').map(Number)); });
+arms(0x2500, ['0101', '0202', '1010', '2020']);
+arms(0x250c, ['0110', '0210', '0120', '0220', '0011', '0012', '0021', '0022', '1100', '1200', '2100', '2200',
+              '1001', '1002', '2001', '2002', '1110', '1210', '2110', '1120', '2120', '2210', '1220', '2220',
+              '1011', '1012', '2011', '1021', '2021', '2012', '1022', '2022', '0111', '0112', '0211', '0212',
+              '0121', '0122', '0221', '0222', '1101', '1102', '1201', '1202', '2101', '2102', '2201', '2202',
+              '1111', '1112', '1211', '1212', '2111', '1121', '2121', '2112', '2211', '1122', '1221', '2212',
+              '1222', '2122', '2221', '2222']);
+arms(0x2550, ['0303', '3030', '0310', '0130', '0330', '0013', '0031', '0033', '1300', '3100', '3300', '1003',
+              '3001', '3003', '1310', '3130', '3330', '1013', '3031', '3033', '0313', '0131', '0333', '1303',
+              '3101', '3303', '1313', '3131', '3333']);
+arms(0x2574, ['0001', '1000', '0100', '0010', '0002', '2000', '0200', '0020', '0201', '1020', '0102', '2010']);
+// Dashed lines: [horizontal?, weight, dashes].
+const DASH = new Map([[0x2504, [1, 1, 3]], [0x2505, [1, 2, 3]], [0x2506, [0, 1, 3]], [0x2507, [0, 2, 3]],
+                      [0x2508, [1, 1, 4]], [0x2509, [1, 2, 4]], [0x250a, [0, 1, 4]], [0x250b, [0, 2, 4]],
+                      [0x254c, [1, 1, 2]], [0x254d, [1, 2, 2]], [0x254e, [0, 1, 2]], [0x254f, [0, 2, 2]]]);
+
+function rect(ctx, x0, y0, x1, y1) {
+    const a = Math.round(x0), b = Math.round(y0);
+    const w = Math.max(1, Math.round(x1) - a), h = Math.max(1, Math.round(y1) - b);
+    ctx.fillRect(a, b, w, h);
+}
+
+function boxLines(ctx, a, x, y, w, h) {
+    const t1 = Math.max(1, Math.round(w / 9)), t2 = Math.max(t1 + 1, Math.round(t1 * 2));
+    const cx = x + Math.floor(w / 2), cy = y + Math.floor(h / 2);
+    const width = k => (k === 2 ? t2 : t1);
+    const off = t1;  // a double line's strokes sit off either side of the centre
+    const [up, right, down, left] = a;
+    const vertical = Math.max(up === 3 ? 0 : up, down === 3 ? 0 : down), horizontal = Math.max(left === 3 ? 0 : left, right === 3 ? 0 : right);
+    const anyDoubleV = up === 3 || down === 3, anyDoubleH = left === 3 || right === 3;
+    // single or heavy arms: from the centre (covering the joint) to the edge
+    const reachH = vertical ? Math.ceil(width(vertical) / 2) : 0, reachV = horizontal ? Math.ceil(width(horizontal) / 2) : 0;
+    const extH = anyDoubleV ? off + Math.ceil(t1 / 2) : reachH, extV = anyDoubleH ? off + Math.ceil(t1 / 2) : reachV;
+    if (right && right !== 3) { const t = width(right); rect(ctx, cx - extH, cy - t / 2, x + w, cy - t / 2 + t); }
+    if (left && left !== 3) { const t = width(left); rect(ctx, x, cy - t / 2, cx + extH, cy - t / 2 + t); }
+    if (down && down !== 3) { const t = width(down); rect(ctx, cx - t / 2, cy - extV, cx - t / 2 + t, y + h); }
+    if (up && up !== 3) { const t = width(up); rect(ctx, cx - t / 2, y, cx - t / 2 + t, cy + extV); }
+    // double arms: two strokes; a stroke stops at the inner corner where an
+    // arm leaves on its side, and reaches the outer stroke otherwise
+    const h1 = t1 / 2;
+    if (right === 3) for (const s of [-1, 1]) {
+        const side = s < 0 ? up : down;
+        rect(ctx, side ? cx + off - h1 : cx - off - h1, cy + s * off - h1, x + w, cy + s * off - h1 + t1);
+    }
+    if (left === 3) for (const s of [-1, 1]) {
+        const side = s < 0 ? up : down;
+        rect(ctx, x, cy + s * off - h1, (side ? cx - off - h1 : cx + off - h1) + t1, cy + s * off - h1 + t1);
+    }
+    if (down === 3) for (const s of [-1, 1]) {
+        const side = s < 0 ? left : right;
+        rect(ctx, cx + s * off - h1, side ? cy + off - h1 : cy - off - h1, cx + s * off - h1 + t1, y + h);
+    }
+    if (up === 3) for (const s of [-1, 1]) {
+        const side = s < 0 ? left : right;
+        rect(ctx, cx + s * off - h1, y, cx + s * off - h1 + t1, (side ? cy - off - h1 : cy + off - h1) + t1);
+    }
+}
+
+function dashes(ctx, [horizontal, weight, n], x, y, w, h) {
+    const t = Math.max(1, Math.round(w / 9)) * weight;
+    const cx = x + Math.floor(w / 2), cy = y + Math.floor(h / 2);
+    const length = horizontal ? w : h, step = length / n, on = step * 0.6;
+    for (let i = 0; i < n; i++) {
+        const a = i * step + (step - on) / 2;
+        if (horizontal) rect(ctx, x + a, cy - t / 2, x + a + on, cy - t / 2 + t);
+        else rect(ctx, cx - t / 2, y + a, cx - t / 2 + t, y + a + on);
+    }
+}
+
+function arc(ctx, cp, x, y, w, h) {
+    const t = Math.max(1, Math.round(w / 9));
+    const cx = x + Math.floor(w / 2) + (t % 2 ? 0.5 : 0), cy = y + Math.floor(h / 2) + (t % 2 ? 0.5 : 0);
+    const r = Math.min(w, h) / 2;
+    const toX = cp === 0x256d || cp === 0x2570 ? x + w : x, toY = cp === 0x256d || cp === 0x256e ? y + h : y;
+    ctx.save();
+    ctx.lineWidth = t;
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.beginPath();
+    ctx.moveTo(cx, toY);
+    ctx.lineTo(cx, cy + (toY > cy ? r : -r));
+    ctx.arcTo(cx, cy, cx + (toX > cx ? r : -r), cy, r);
+    ctx.lineTo(toX, cy);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function diagonal(ctx, cp, x, y, w, h) {
+    ctx.save();
+    ctx.lineWidth = Math.max(1, Math.round(w / 9));
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.beginPath();
+    if (cp !== 0x2572) { ctx.moveTo(x + w, y); ctx.lineTo(x, y + h); }
+    if (cp !== 0x2571) { ctx.moveTo(x, y); ctx.lineTo(x + w, y + h); }
+    ctx.stroke();
+    ctx.restore();
+}
+
+// Braille: the eight dots on a 2 x 4 lattice of equal squares.
+const DOTS = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
+function braille(ctx, bits, x, y, w, h) {
+    const sw = w / 2, sh = h / 4;
+    const d = Math.max(1, Math.round(Math.min(sw, sh) * 0.62));
+    for (let k = 0; k < 8; k++) {
+        if (!(bits & (1 << k))) continue;
+        const [col, row] = DOTS[k];
+        const px = Math.round(x + col * sw + (sw - d) / 2), py = Math.round(y + row * sh + (sh - d) / 2);
+        ctx.fillRect(px, py, d, d);
+    }
+}
+
+function blocks(ctx, cp, x, y, w, h) {
+    const X = f => x + w * f, Y = f => y + h * f;
+    if (cp === 0x2580) rect(ctx, x, y, x + w, Y(0.5));
+    else if (cp >= 0x2581 && cp <= 0x2588) rect(ctx, x, Y(1 - (cp - 0x2580) / 8), x + w, y + h);
+    else if (cp >= 0x2589 && cp <= 0x258f) rect(ctx, x, y, X((0x2590 - cp) / 8), y + h);
+    else if (cp === 0x2590) rect(ctx, X(0.5), y, x + w, y + h);
+    else if (cp >= 0x2591 && cp <= 0x2593) {
+        ctx.save();
+        ctx.globalAlpha = (cp - 0x2590) / 4;
+        rect(ctx, x, y, x + w, y + h);
+        ctx.restore();
+    } else if (cp === 0x2594) rect(ctx, x, y, x + w, Y(1 / 8));
+    else if (cp === 0x2595) rect(ctx, X(7 / 8), y, x + w, y + h);
+    else {
+        // quadrants U+2596..U+259F: upper-left, upper-right, lower-left, lower-right
+        const q = {0x2596: 4, 0x2597: 8, 0x2598: 1, 0x2599: 1 | 4 | 8, 0x259a: 1 | 8, 0x259b: 1 | 2 | 4,
+                   0x259c: 1 | 2 | 8, 0x259d: 2, 0x259e: 2 | 4, 0x259f: 2 | 4 | 8}[cp];
+        if (q & 1) rect(ctx, x, y, X(0.5), Y(0.5));
+        if (q & 2) rect(ctx, X(0.5), y, x + w, Y(0.5));
+        if (q & 4) rect(ctx, x, Y(0.5), X(0.5), y + h);
+        if (q & 8) rect(ctx, X(0.5), Y(0.5), x + w, y + h);
+    }
+}
+
+// Sextants U+1FB00..U+1FB3B: 2 x 3 cells, the code points skipping the
+// patterns that already exist (empty, left half, right half, full).
+function sextant(ctx, cp, x, y, w, h) {
+    let bits = cp - 0x1fb00 + 1;
+    if (bits >= 21) bits++;
+    if (bits >= 42) bits++;
+    for (let k = 0; k < 6; k++)
+        if (bits & (1 << k)) rect(ctx, x + (k % 2) * w / 2, y + Math.floor(k / 2) * h / 3,
+                                  x + (k % 2 + 1) * w / 2, y + (Math.floor(k / 2) + 1) * h / 3);
+}
+
+// Octants: 2 x 4 parts, bit k the part k + 1, two to a row from the upper left.
+function octant(ctx, parts, x, y, w, h) {
+    for (let k = 0; k < 8; k++)
+        if (parts & (1 << k)) rect(ctx, x + (k % 2) * w / 2, y + Math.floor(k / 2) * h / 4,
+                                   x + (k % 2 + 1) * w / 2, y + (Math.floor(k / 2) + 1) * h / 4);
+}
+
+// Wedges U+1FB3C..U+1FB6F: a straight cut across the cell, its outline in sixths of the cell. The corners lie on
+// whole pixels, where the parts of a sextant end, so that a slope goes on from cell to cell.
+function wedge(ctx, at, x, y, w, h) {
+    ctx.beginPath();
+    for (let i = 0; i < at.length; i += 2) ctx.lineTo(Math.round(x + w * at[i] / 6), Math.round(y + h * at[i + 1] / 6));
+    ctx.fill();
+}
+
+// Corner triangles U+25E2..U+25E5: half of the cell, cut from corner to corner.
+function corner(ctx, cp, x, y, w, h) {
+    const without = {0x25e2: 0, 0x25e3: 1, 0x25e4: 2, 0x25e5: 3}[cp];     // the corner it does not reach
+    ctx.beginPath();
+    [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].forEach((at, i) => { if (i !== without) ctx.lineTo(...at); });
+    ctx.fill();
+}
+
+function isGeometric(cp) {
+    return (cp >= 0x2800 && cp <= 0x28ff) || (cp >= 0x2580 && cp <= 0x259f) || BOX.has(cp) || DASH.has(cp) ||
+           (cp >= 0x256d && cp <= 0x2573) || (cp >= 0x1fb00 && cp <= 0x1fb3b) || WEDGES.has(cp) || OCTANTS.has(cp) ||
+           (cp >= 0x25e2 && cp <= 0x25e5);
+}
+
+// Paint cp in the context's current fillStyle.
+function paintGeometric(ctx, cp, x, y, w, h) {
+    if (cp >= 0x2800 && cp <= 0x28ff) braille(ctx, cp - 0x2800, x, y, w, h);
+    else if (cp >= 0x2580 && cp <= 0x259f) blocks(ctx, cp, x, y, w, h);
+    else if (BOX.has(cp)) boxLines(ctx, BOX.get(cp), x, y, w, h);
+    else if (DASH.has(cp)) dashes(ctx, DASH.get(cp), x, y, w, h);
+    else if (cp >= 0x256d && cp <= 0x2570) arc(ctx, cp, x, y, w, h);
+    else if (cp >= 0x2571 && cp <= 0x2573) diagonal(ctx, cp, x, y, w, h);
+    else if (cp >= 0x1fb00 && cp <= 0x1fb3b) sextant(ctx, cp, x, y, w, h);
+    else if (WEDGES.has(cp)) wedge(ctx, WEDGES.get(cp), x, y, w, h);
+    else if (cp >= 0x25e2 && cp <= 0x25e5) corner(ctx, cp, x, y, w, h);
+    else if (OCTANTS.has(cp)) octant(ctx, OCTANTS.get(cp), x, y, w, h);
+    else return false;
+    return true;
+}
+// A frame on a canvas: every cell's background, then its glyph, at a whole
+// number of device pixels per cell so edges stay crisp at any device pixel
+// ratio. Braille, blocks and box drawing are cell geometry (glyphs.mjs);
+// other glyphs use the monospace font stack, centred in their cells.
+//
+// Where the browser has WebGL2 the GPU paints the frame: the cells go up as
+// one small texture each frame, each glyph is drawn once into an atlas, and
+// one draw call paints every cell. A frame that changed nothing is not drawn
+// at all. Elsewhere, or with {renderer: '2d'}, a 2D canvas paints the cells
+// that changed.
+
+const FONT = 'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
+const hex = new Map();
+const css = rgb => {
+    let s = hex.get(rgb);
+    if (!s) { s = '#' + rgb.toString(16).padStart(6, '0'); if (hex.size < 65536) hex.set(rgb, s); }
+    return s;
+};
+
+class Canvas2DCells {
+    constructor(canvas, {cellWidth = 8} = {}) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d', {alpha: false});
+        this.cellWidth = cellWidth;
+        this.previous = null;
+        this.frame = null;
+    }
+
+    // CSS pixels per cell column; rows are twice as tall.
+    setCellWidth(css) {
+        if (css !== this.cellWidth) { this.cellWidth = css; this.previous = null; if (this.frame) this.draw(this.frame); }
+    }
+
+    layout(columns, rows) {
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(2, Math.round(this.cellWidth * dpr)), h = w * 2;
+        const width = columns * w, height = rows * h;
+        if (this.canvas.width !== width || this.canvas.height !== height || this.w !== w || this.dpr !== dpr) {
+            this.canvas.width = width;
+            this.canvas.height = height;
+            this.canvas.style.width = `${width / dpr}px`;
+            this.canvas.style.height = `${height / dpr}px`;
+            this.previous = null;
+        }
+        this.w = w; this.h = h; this.dpr = dpr;
+    }
+
+    draw(frame) {
+        this.frame = frame;
+        this.layout(frame.columns, frame.rows);
+        const {ctx, w, h} = this, c = frame.cells, p = this.previous;
+        const n = frame.columns * frame.rows;
+        let changed = 0;
+        if (p && p.length === c.length) for (let i = 0; i < c.length; i += 4)
+            if (c[i] !== p[i] || c[i + 1] !== p[i + 1] || c[i + 2] !== p[i + 2] || c[i + 3] !== p[i + 3]) changed++;
+        const full = !p || p.length !== c.length || changed > n * 0.35;
+        ctx.font = `${Math.round(h * 0.7)}px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (full) {
+            for (let y = 0; y < frame.rows; y++) {
+                let x = 0;
+                while (x < frame.columns) {
+                    const bg = c[(y * frame.columns + x) * 4 + 2];
+                    let end = x + 1;
+                    while (end < frame.columns && c[(y * frame.columns + end) * 4 + 2] === bg) end++;
+                    ctx.fillStyle = css(bg);
+                    ctx.fillRect(x * w, y * h, (end - x) * w, h);
+                    x = end;
+                }
+            }
+            for (let i = 0; i < n; i++) this.glyph(frame, i);
+        } else if (changed) {
+            for (let i = 0; i < n; i++) {
+                const k = i * 4;
+                if (c[k] === p[k] && c[k + 1] === p[k + 1] && c[k + 2] === p[k + 2] && c[k + 3] === p[k + 3]) continue;
+                const x = (i % frame.columns) * w, y = Math.floor(i / frame.columns) * h;
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(x, y, w, h);
+                ctx.clip();
+                ctx.fillStyle = css(c[k + 2]);
+                ctx.fillRect(x, y, w, h);
+                this.glyph(frame, i);
+                ctx.restore();
+            }
+        }
+        this.previous = c;
+    }
+
+    glyph(frame, i) {
+        const c = frame.cells, k = i * 4, flags = c[k + 3];
+        if (!(flags & 1) || (flags & 2) || c[k] === 32) return;
+        const {ctx, w, h} = this;
+        const x = (i % frame.columns) * w, y = Math.floor(i / frame.columns) * h;
+        ctx.fillStyle = css(c[k + 1]);
+        if (!(flags & 4) && paintGeometric(ctx, c[k], x, y, w, h)) return;
+        const columns = Math.max(1, (flags >> 8) & 255);
+        const text = flags & 4 ? frame.clusters.get(i) ?? String.fromCodePoint(c[k]) : String.fromCodePoint(c[k]);
+        ctx.fillText(text, x + (w * columns) / 2, y + h / 2 + h * 0.03);
+    }
+
+    // The cell under a client point (CSS pixels), clamped to the frame.
+    cellAt(clientX, clientY) {
+        const r = this.canvas.getBoundingClientRect();
+        const columns = this.frame?.columns ?? 1, rows = this.frame?.rows ?? 1;
+        const x = Math.floor(((clientX - r.left) * columns) / r.width), y = Math.floor(((clientY - r.top) * rows) / r.height);
+        return {x: Math.min(columns - 1, Math.max(0, x)), y: Math.min(rows - 1, Math.max(0, y)),
+                inside: clientX >= r.left && clientX < r.right && clientY >= r.top && clientY < r.bottom};
+    }
+}
+
+const VERTEX = `#version 300 es
+void main() {
+    // One triangle that covers the whole canvas.
+    gl_Position = vec4(float((gl_VertexID & 1) * 4 - 1), float((gl_VertexID >> 1) * 4 - 1), 0.0, 1.0);
+}`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp usampler2D;
+uniform usampler2D cells;     // per cell: scalar, foreground, background, flags (as the program wrote them)
+uniform usampler2D slots;     // per cell: its glyph's place in the atlas, plus one (zero for none); the top bit marks a colour glyph
+uniform sampler2D atlas;      // each glyph two cells wide: coverage in alpha, and a colour glyph's own colours
+uniform vec2 cell;            // device pixels per cell
+uniform ivec2 grid;           // columns and rows
+uniform int across;           // atlas places per row
+out vec4 color;
+
+vec3 rgb(uint c) { return vec3(float((c >> 16) & 255u), float((c >> 8) & 255u), float(c & 255u)) / 255.0; }
+
+void main() {
+    vec2 px = vec2(gl_FragCoord.x, float(grid.y) * cell.y - gl_FragCoord.y);
+    ivec2 at = clamp(ivec2(floor(px / cell)), ivec2(0), grid - 1);
+    uvec4 here = texelFetch(cells, at, 0);
+    vec2 local = px - vec2(at) * cell;
+    ivec2 lead = at;
+    if ((here.w & 2u) != 0u && at.x > 0) { lead.x -= 1; local.x += cell.x; }
+    uint raw = texelFetch(slots, lead, 0).r;
+    uint slot = raw & 0x7fffffffu;
+    vec4 glyph = vec4(0.0);
+    if (slot != 0u) {
+        int s = int(slot) - 1;
+        vec2 origin = vec2(float(s % across) * 2.0 * cell.x, float(s / across) * cell.y);
+        glyph = texelFetch(atlas, ivec2(origin + local), 0);
+    }
+    // A colour glyph (an emoji) shows its own colours, as the 2D canvas shows it; any other takes the foreground.
+    vec3 ink = (raw & 0x80000000u) != 0u ? glyph.rgb : rgb(texelFetch(cells, lead, 0).y);
+    color = vec4(mix(rgb(here.z), ink, glyph.a), 1.0);
+}`;
+
+class WebGLCells {
+    static create(canvas, options) {
+        const gl = canvas.getContext('webgl2', {alpha: false, antialias: false, depth: false, stencil: false,
+                                                 premultipliedAlpha: false, preserveDrawingBuffer: false});
+        if (!gl) return null;
+        try { return new WebGLCells(canvas, gl, options); } catch (error) { console.warn('argand: WebGL2 presenter unavailable:', error); return null; }
+    }
+
+    constructor(canvas, gl, {cellWidth = 8} = {}) {
+        this.canvas = canvas;
+        this.gl = gl;
+        this.cellWidth = cellWidth;
+        this.previous = null;
+        this.frame = null;
+        this.scratch = document.createElement('canvas');
+        this.ink = this.scratch.getContext('2d', {willReadFrequently: true});
+        this.setup();
+        canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; });
+        canvas.addEventListener('webglcontextrestored', () => { this.lost = false; this.setup(); this.previous = null; if (this.frame) this.draw(this.frame); });
+    }
+
+    setup() {
+        const gl = this.gl;
+        const shader = (type, source) => {
+            const s = gl.createShader(type);
+            gl.shaderSource(s, source);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+            return s;
+        };
+        const program = gl.createProgram();
+        gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX));
+        gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAGMENT));
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+        gl.useProgram(program);
+        this.program = program;
+        this.vao = gl.createVertexArray();
+        gl.bindVertexArray(this.vao);
+        const texture = unit => {
+            const t = gl.createTexture();
+            gl.activeTexture(gl.TEXTURE0 + unit);
+            gl.bindTexture(gl.TEXTURE_2D, t);
+            for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST);
+            for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+            return t;
+        };
+        this.cellsTexture = texture(0);
+        this.slotsTexture = texture(1);
+        this.atlasTexture = texture(2);
+        this.uniforms = {};
+        for (const name of ['cells', 'slots', 'atlas', 'cell', 'grid', 'across']) this.uniforms[name] = gl.getUniformLocation(program, name);
+        gl.uniform1i(this.uniforms.cells, 0);
+        gl.uniform1i(this.uniforms.slots, 1);
+        gl.uniform1i(this.uniforms.atlas, 2);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        this.gridSize = null;
+        this.atlasCell = null;
+    }
+
+    setCellWidth(css) {
+        if (css !== this.cellWidth) { this.cellWidth = css; this.previous = null; if (this.frame) this.draw(this.frame); }
+    }
+
+    layout(columns, rows) {
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(2, Math.round(this.cellWidth * dpr)), h = w * 2;
+        const width = columns * w, height = rows * h;
+        if (this.canvas.width !== width || this.canvas.height !== height || this.w !== w || this.dpr !== dpr) {
+            this.canvas.width = width;
+            this.canvas.height = height;
+            this.canvas.style.width = `${width / dpr}px`;
+            this.canvas.style.height = `${height / dpr}px`;
+            this.previous = null;
+        }
+        this.w = w; this.h = h; this.dpr = dpr;
+    }
+
+    // An empty atlas for glyphs of this cell size: places two cells wide, as many as one texture holds.
+    resetAtlas() {
+        const gl = this.gl, {w, h} = this;
+        const limit = Math.min(2048, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+        this.across = Math.max(1, Math.floor(limit / (2 * w)));
+        const down = Math.max(1, Math.floor(limit / h));
+        this.capacity = this.across * down;
+        this.places = new Map();
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, this.across * 2 * w, down * h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        this.scratch.width = 2 * w;
+        this.scratch.height = h;
+        this.atlasCell = `${w}x${h}`;
+        this.slots = null;
+    }
+
+    // The glyph's place in the atlas, drawn there the first time it is seen; 0 for a cell without one.
+    place(frame, i) {
+        const c = frame.cells, k = i * 4, flags = c[k + 3];
+        if (!(flags & 1) || (flags & 2) || c[k] === 32) return 0;
+        const columns = Math.max(1, (flags >> 8) & 255);
+        const text = flags & 4 ? frame.clusters.get(i) ?? String.fromCodePoint(c[k]) : null;
+        const key = text === null ? c[k] * 4 + columns : `${columns}:${text}`;
+        let at = this.places.get(key);
+        if (at !== undefined) return at;
+        if (this.places.size >= this.capacity) return -1;
+        at = this.places.size + 1;
+        const {ink, w, h} = this;
+        ink.setTransform(1, 0, 0, 1, 0, 0);
+        ink.globalAlpha = 1;
+        ink.clearRect(0, 0, 2 * w, h);
+        ink.fillStyle = '#ffffff';
+        if (text !== null || !paintGeometric(ink, c[k], 0, 0, w, h)) {
+            ink.globalAlpha = 1;
+            ink.font = `${Math.round(h * 0.7)}px ${FONT}`;
+            ink.textAlign = 'center';
+            ink.textBaseline = 'middle';
+            ink.fillText(text ?? String.fromCodePoint(c[k]), (w * columns) / 2, h / 2 + h * 0.03);
+        }
+        // Drawn in white, a glyph with any other colour in it is a colour glyph.
+        const pixels = ink.getImageData(0, 0, 2 * w, h).data;
+        let colour = false;
+        for (let k = 0; k < pixels.length && !colour; k += 4)
+            colour = pixels[k + 3] > 32 && (Math.abs(pixels[k] - pixels[k + 1]) > 24 || Math.abs(pixels[k + 1] - pixels[k + 2]) > 24);
+        const gl = this.gl, s = at - 1;
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, (s % this.across) * 2 * w, Math.floor(s / this.across) * h, gl.RGBA, gl.UNSIGNED_BYTE, this.scratch);
+        if (colour) at = (at | 0x80000000) >>> 0;
+        this.places.set(key, at);
+        return at;
+    }
+
+    draw(frame) {
+        this.frame = frame;
+        if (this.lost) return;
+        this.layout(frame.columns, frame.rows);
+        const gl = this.gl, c = frame.cells, n = frame.columns * frame.rows;
+        if (this.atlasCell !== `${this.w}x${this.h}`) this.resetAtlas();
+        let p = this.previous;
+        if (!p || p.length !== c.length || !this.slots || this.slots.length !== n) {
+            p = null;
+            this.slots = new Uint32Array(n);
+        }
+        // The glyphs of the cells that changed; when the atlas is full it starts again, and every cell with it.
+        let changed = 0;
+        for (let pass = 0; pass < 2; pass++) {
+            let full = false;
+            for (let i = 0; i < n; i++) {
+                const k = i * 4;
+                if (p && c[k] === p[k] && c[k + 1] === p[k + 1] && c[k + 2] === p[k + 2] && c[k + 3] === p[k + 3] &&
+                    !(c[k + 3] & 4)) continue;
+                changed++;
+                const at = this.place(frame, i);
+                if (at < 0) { full = true; break; }
+                this.slots[i] = at;
+            }
+            // A frame with more glyphs than the atlas holds keeps those it placed.
+            if (!full || pass === 1) break;
+            this.resetAtlas();
+            this.slots = new Uint32Array(n);
+            p = null;
+            changed = 0;
+        }
+        this.previous = c;
+        if (!changed && this.drawn) return;
+        if (this.gridSize !== `${frame.columns}x${frame.rows}`) {
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, this.cellsTexture);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, frame.columns, frame.rows, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, null);
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D, this.slotsTexture);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, frame.columns, frame.rows, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, null);
+            this.gridSize = `${frame.columns}x${frame.rows}`;
+        }
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.cellsTexture);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, frame.columns, frame.rows, gl.RGBA_INTEGER, gl.UNSIGNED_INT, c);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, this.slotsTexture);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, frame.columns, frame.rows, gl.RED_INTEGER, gl.UNSIGNED_INT, this.slots);
+        gl.useProgram(this.program);
+        gl.bindVertexArray(this.vao);
+        gl.uniform2f(this.uniforms.cell, this.w, this.h);
+        gl.uniform2i(this.uniforms.grid, frame.columns, frame.rows);
+        gl.uniform1i(this.uniforms.across, this.across);
+        gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        this.drawn = true;
+    }
+
+    cellAt(clientX, clientY) { return Canvas2DCells.prototype.cellAt.call(this, clientX, clientY); }
+}
+
+// The presenter a page uses: the GPU's where it can, otherwise the 2D canvas's.
+class CellCanvas {
+    constructor(canvas, options = {}) {
+        // ?renderer=2d in the page's address asks for the 2D canvas, for comparison.
+        const asked = options.renderer ?? (typeof location !== 'undefined' ? new URLSearchParams(location.search).get('renderer') : null);
+        const gpu = asked !== '2d' && typeof WebGL2RenderingContext !== 'undefined' ? WebGLCells.create(canvas, options) : null;
+        return gpu ?? new Canvas2DCells(canvas, options);
+    }
+}
+// The browser side of Argand's web host. The page holds no secret of its
+// own: the address the application printed carries a single-use secret in
+// its fragment, which this page moves to sessionStorage and removes from
+// the address before connecting. Admission gives this tab its own session
+// (an S message): a token for reconnecting, which admits one connection at
+// a time, and a verifier the page checks on every later admission before
+// it sends any input.
+const PROTOCOL = 1, PASTE_LIMIT = 256 * 1024, MESSAGE_LIMIT = 1024 * 1024 - 64;
+const KEY = {ESCAPE: 0x110000, ENTER: 0x110001, TAB: 0x110002, BACKSPACE: 0x110003, INSERT: 0x110004, DELETE: 0x110005,
+             HOME: 0x110006, END: 0x110007, PAGE_UP: 0x110008, PAGE_DOWN: 0x110009, UP: 0x11000a, DOWN: 0x11000b,
+             LEFT: 0x11000c, RIGHT: 0x11000d, F1: 0x11000e};
+const NAMED = {Escape: KEY.ESCAPE, Enter: KEY.ENTER, Tab: KEY.TAB, Backspace: KEY.BACKSPACE, Insert: KEY.INSERT,
+               Delete: KEY.DELETE, Home: KEY.HOME, End: KEY.END, PageUp: KEY.PAGE_UP, PageDown: KEY.PAGE_DOWN,
+               ArrowUp: KEY.UP, ArrowDown: KEY.DOWN, ArrowLeft: KEY.LEFT, ArrowRight: KEY.RIGHT};
+for (let i = 1; i <= 12; i++) NAMED[`F${i}`] = KEY.F1 + i - 1;
+const BUTTONS = [1, 2, 4];
+const URL_KEY = 'argand.web.address', SESSION_KEY = 'argand.web.session';
+
+const canvas = document.querySelector('canvas'), input = document.querySelector('textarea');
+const chip = document.querySelector('p'), body = document.body;
+const cells = new CellCanvas(canvas, {cellWidth: 8});
+const decoder = new TextDecoder('utf-8'), encoder = new TextEncoder();
+const hexOf = bytes => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+const store = {
+    get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* storage off: this tab cannot reload */ } },
+    drop(k) { try { sessionStorage.removeItem(k); } catch { /* nothing kept */ } },
+};
+
+const stats = location.search === '?stats=1';
+// A new address is kept beside this tab's session, never in place of it:
+// the application may still honour the session, and the address may be
+// spent or made up.
+function takeAddress(hash) {
+    const fragment = /^#t=([0-9a-f]{32})$/.exec(hash);
+    if (!fragment) return false;
+    store.set(URL_KEY, fragment[1]);
+    return true;
+}
+takeAddress(location.hash);
+history.replaceState(null, '', '/');
+
+let ws = null, verified = false, sawSession = false, stopped = false, viewOnly = false, lead = false, attempts = 0;
+let gotHello = false, noHello = 0, retry = 0, viaAddress = false, openAccess = false;
+// Automatic retries present the session; they stop RETRY_LIMIT ms after the
+// first failure (a dropped tunnel's port could be taken by someone else).
+// A key, a click, the browser coming online or the tab showing retries again.
+const RETRY_LIMIT = 120000;
+let failingSince = 0;
+let columns = 0, rows = 0, grid = null, clusters = new Map(), wide = false, scheduled = false, matte = 0;
+let violations = 0, frames = 0, bytes = 0, draws = 0, drawMs = 0, lastCell = '';
+
+function status(text, keep = false) {
+    chip.textContent = text;
+    chip.hidden = !keep && text === '';
+    body.dataset.state = text || 'live';
+}
+document.addEventListener('securitypolicyviolation', () => {
+    violations++;
+    body.dataset.violations = String(violations);
+    status(`Blocked by the page policy (${violations})`, true);
+});
+body.dataset.violations = '0';
+
+function stop(text) {
+    stopped = true;
+    status(text, true);
+    if (ws) ws.close();
+}
+
+function session() {
+    try { return JSON.parse(store.get(SESSION_KEY) || 'null'); } catch { return null; }
+}
+
+// A stored address first (it is the newest thing the user gave this tab),
+// then the session. The session is never thrown away: only the
+// application can tell whether it still honours it.
+function connect() {
+    if (stopped || ws) return;     // one connection at a time, however connect is reached
+    clearTimeout(retry);
+    const known = session(), address = store.get(URL_KEY);
+    viaAddress = !!address;
+    const query = address ? `?t=${address}` : known ? `?s=${known.client}` : '';
+    status(attempts ? 'Reconnecting' : 'Connecting', true);
+    verified = sawSession = gotHello = false;
+    const socket = new WebSocket(`ws://${location.host}/ws${query}`);
+    ws = socket;
+    socket.binaryType = 'arraybuffer';
+    socket.onmessage = e => { if (e.data instanceof ArrayBuffer) receive(new Uint8Array(e.data)); };
+    socket.onclose = e => {
+        if (ws === socket) ws = null;
+        verified = false;
+        if (stopped) return;
+        if (e.code === 1001) { stop('The application has closed'); return; }
+        if (!gotHello) {
+            noHello++;
+            if (!failingSince) failingSince = performance.now();
+        }
+        if (noHello >= 3 && viaAddress) {
+            // Three tries with this address and no hello: spent, made up or
+            // from an application that has gone. Drop it; keep the session.
+            // With a session to fall back on, drop the address. Without one, keep it:
+            // it may be unspent and the way to the application down.
+            if (session()) { store.drop(URL_KEY); noHello = attempts = 0; }
+        } else if (!known && !address && !openAccess && attempts >= 2) {
+            stop('Open the address the application printed');
+            return;
+        }
+        const unreachable = noHello >= 3;
+        const delay = Math.min(8000, 500 * 2 ** Math.min(attempts, 4));
+        attempts++;
+        status(!unreachable ? 'Disconnected; reconnecting'
+               : store.get(URL_KEY) ? 'This address did not work: it was used, it expired, or the application cannot be reached. Press a key to retry'
+               : 'Cannot reach the application; press a key to retry', true);
+        if (failingSince && performance.now() - failingSince >= RETRY_LIMIT) return;   // until the user acts
+        retry = setTimeout(connect, delay);
+    };
+}
+
+// Retry at once when the user acts or the browser says the way back may be open.
+function retryNow() {
+    if (stopped || ws) return;
+    attempts = 0;
+    failingSince = 0;
+    connect();
+}
+addEventListener('keydown', retryNow, true);
+addEventListener('pointerdown', retryNow, true);
+addEventListener('online', retryNow);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) retryNow(); });
+
+// A new address typed or pasted into this tab changes only the fragment,
+// so the page is not loaded again: start over with it here.
+addEventListener('hashchange', () => {
+    if (!takeAddress(location.hash)) return;
+    history.replaceState(null, '', '/');
+    clearTimeout(retry);
+    const old = ws;
+    ws = null;
+    if (old) { old.onclose = null; old.close(); }
+    stopped = verified = false;
+    attempts = noHello = failingSince = 0;
+    connect();
+});
+
+const u16 = (b, o) => b[o] | (b[o + 1] << 8);
+function receive(b) {
+    bytes += b.length;
+    if (b[0] === 0x53) admitted(b);
+    else if (b[0] === 0x48) hello(b);
+    else if (b[0] === 0x46 && verified) frame(b);
+}
+
+// This connection's session: 'S', version, token (16 bytes), verifier (16 bytes).
+function admitted(b) {
+    if (b[1] !== PROTOCOL || b.length < 34) { stop(`This page speaks protocol ${PROTOCOL}; the application speaks ${b[1]}`); return; }
+    const client = hexOf(b.subarray(2, 18)), verifier = hexOf(b.subarray(18, 34)), known = session();
+    // Through a session, the application must prove it is the one that gave it.
+    // Through an address, it may be a new run of the application: its session replaces the old.
+    if (!viaAddress && known && known.verifier !== verifier) { stop('A different application answered at this address'); return; }
+    store.set(SESSION_KEY, JSON.stringify({client, verifier}));
+    store.drop(URL_KEY);
+    sawSession = true;
+}
+
+function hello(b) {
+    if (b[1] !== PROTOCOL) { stop(`This page speaks protocol ${PROTOCOL}; the application speaks ${b[1]}`); return; }
+    const c = u16(b, 2), r = u16(b, 4), flags = b[9], o = 10;
+    // A tab with a session sends nothing until the application has proved it knows the verifier.
+    if (session() && !sawSession) { stop('A different application answered at this address'); return; }
+    if (!sawSession) openAccess = true;     // no session was given: an application with open access
+    const titleLength = u16(b, o);
+    document.title = decoder.decode(b.subarray(o + 2, o + 2 + titleLength)) || 'Argand';
+    matte = b[6] << 16 | b[7] << 8 | b[8];
+    document.documentElement.style.background = body.style.background = `#${matte.toString(16).padStart(6, '0')}`;
+    viewOnly = !!(flags & 2);
+    lead = !!(flags & 1);
+    columns = c; rows = r;
+    grid = new Uint32Array(c * r * 4);
+    for (let i = 0; i < c * r; i++) { grid[i * 4] = 32; grid[i * 4 + 2] = matte; grid[i * 4 + 3] = 1 << 8; }
+    clusters = new Map();
+    cells.previous = null;
+    verified = gotHello = true;
+    noHello = failingSince = 0;
+    attempts = 0;
+    status(viewOnly ? 'View only' : '');
+    layout();
+    if (lead) sendViewport();
+}
+
+function frame(b) {
+    frames++;
+    let o = 8;
+    const runs = u16(b, 6);
+    for (let run = 0; run < runs; run++) {
+        let x = u16(b, o);
+        const y = u16(b, o + 2), count = u16(b, o + 4);
+        o += 6;
+        for (let k = 0; k < count && x < columns && y < rows; k++) {
+            const length = b[o++];
+            const text = length ? decoder.decode(b.subarray(o, o + length)) : '';
+            o += length;
+            const span = b[o++] || 1;
+            const fg = b[o] << 16 | b[o + 1] << 8 | b[o + 2], bg = b[o + 3] << 16 | b[o + 4] << 8 | b[o + 5];
+            o += 6;
+            const i = y * columns + x, cp = text ? text.codePointAt(0) : 32;
+            const several = text.length > (cp > 0xffff ? 2 : 1);
+            grid[i * 4] = cp; grid[i * 4 + 1] = fg; grid[i * 4 + 2] = bg;
+            grid[i * 4 + 3] = (text ? 1 : 0) | (several ? 4 : 0) | (span << 8);
+            if (several) clusters.set(i, text); else clusters.delete(i);
+            if (span === 2 && x + 1 < columns) {
+                const j = i + 1;
+                grid[j * 4] = 32; grid[j * 4 + 1] = fg; grid[j * 4 + 2] = bg; grid[j * 4 + 3] = 2 | (1 << 8);
+                clusters.delete(j);
+                wide = true;
+            }
+            x += span;
+        }
+    }
+    schedule();
+}
+
+function schedule() {
+    if (scheduled || document.hidden) return;
+    scheduled = true;
+    requestAnimationFrame(draw);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { cells.previous = null; schedule(); } });
+
+function draw() {
+    scheduled = false;
+    if (!grid) return;
+    const start = performance.now();
+    // CellCanvas keeps the array it drew, so each draw gets a new one. Its
+    // changed-cell path clips a cell to one column, so a frame that touched
+    // a wide glyph is drawn whole.
+    if (wide) cells.previous = null;
+    wide = false;
+    cells.draw({columns, rows, cells: grid.slice(), clusters: new Map(clusters)});
+    drawMs += performance.now() - start;
+    draws++;
+    if (!body.dataset.ready) body.dataset.ready = '1';
+}
+
+function layout() {
+    if (!columns || !rows) return;
+    const dpr = window.devicePixelRatio || 1;
+    let width = Math.min(innerWidth / columns, innerHeight / (2 * rows));
+    width = Math.max(1 / dpr, Math.floor(width * dpr) / dpr);
+    cells.setCellWidth(width);
+    schedule();
+}
+
+function sendViewport() {
+    send({type: 'resize', columns: Math.max(1, Math.floor(innerWidth / 8)), rows: Math.max(1, Math.floor(innerHeight / 16))});
+}
+
+let resizeTimer = 0;
+addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { layout(); if (lead) sendViewport(); }, 100);
+});
+
+function send(message) {
+    if (!ws || ws.readyState !== 1 || !verified) return false;
+    if (viewOnly && message.type !== 'resize') return false;
+    ws.send(JSON.stringify(message));
+    return true;
+}
+
+const modifiers = e => (e.shiftKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.ctrlKey ? 4 : 0) | (e.metaKey ? 8 : 0);
+
+input.addEventListener('keydown', e => {
+    if (e.isComposing || e.keyCode === 229 || e.metaKey) return;
+    const named = NAMED[e.key];
+    const state = e.repeat ? 1 : 0;
+    if (named !== undefined) {
+        e.preventDefault();
+        send({type: 'key', key: named, mods: modifiers(e), state});
+        return;
+    }
+    const scalars = [...e.key];
+    if (scalars.length !== 1) return;
+    if (e.ctrlKey && !e.altKey && 'vcx'.includes(e.key.toLowerCase())) return;
+    e.preventDefault();
+    send({type: 'key', key: scalars[0].codePointAt(0), mods: modifiers(e), state});
+});
+let composing = false;
+input.addEventListener('compositionstart', () => { composing = true; });
+input.addEventListener('compositionend', e => {
+    composing = false;
+    if (e.data) send({type: 'text', text: e.data.toWellFormed()});
+    input.value = '';
+});
+input.addEventListener('input', e => {
+    if (composing || e.isComposing) return;
+    const text = input.value;
+    input.value = '';
+    if (text && e.inputType !== 'insertFromPaste') send({type: 'text', text: text.toWellFormed()});
+});
+
+// Cut text to at most limit bytes of UTF-8, at a code point boundary.
+function cut(text, limit) {
+    let used = 0, end = 0;
+    for (const scalar of text) {
+        const size = encoder.encode(scalar).length;
+        if (used + size > limit) break;
+        used += size;
+        end += scalar.length;
+    }
+    return text.slice(0, end);
+}
+input.addEventListener('paste', e => {
+    e.preventDefault();
+    const whole = (e.clipboardData?.getData('text/plain') ?? '').toWellFormed();
+    if (!whole) return;
+    let text = cut(whole, PASTE_LIMIT);
+    while (text && encoder.encode(JSON.stringify({type: 'paste', text})).length > MESSAGE_LIMIT)
+        text = cut(text, Math.floor(encoder.encode(text).length * 0.9));
+    if (send({type: 'paste', text}) && text.length < whole.length)
+        status(`Paste cut to ${Math.round(encoder.encode(text).length / 1024)} KiB`, true);
+});
+
+let captured = null;
+const at = e => cells.cellAt(e.clientX, e.clientY);
+canvas.addEventListener('pointerdown', e => {
+    input.focus({preventScroll: true});
+    e.preventDefault();
+    captured = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    const p = at(e);
+    send({type: 'down', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e)});
+});
+canvas.addEventListener('pointermove', e => {
+    if (!document.hasFocus()) return;
+    const p = at(e);
+    if (!p.inside && captured !== e.pointerId) return;
+    const key = `${p.x},${p.y}`;
+    if (key === lastCell) return;
+    lastCell = key;
+    send({type: 'move', x: p.x, y: p.y, mods: modifiers(e)});
+});
+canvas.addEventListener('pointerup', e => {
+    if (captured !== e.pointerId) return;
+    captured = null;
+    const p = at(e);
+    send({type: 'up', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e)});
+});
+// A pointer the browser takes away is cancelled on the host as a blur is.
+const lost = e => { if (captured === e.pointerId) { captured = null; send({type: 'focus', gained: false}); } };
+canvas.addEventListener('pointercancel', lost);
+canvas.addEventListener('lostpointercapture', lost);
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+const wheel = {x: 0, y: 0};
+canvas.addEventListener('wheel', e => {
+    e.preventDefault();
+    const lines = e.deltaMode === 1 ? 1 : e.deltaMode === 2 ? 20 : 1 / 40;
+    wheel.x += e.deltaX * lines; wheel.y += e.deltaY * lines;
+    const dx = Math.max(-1024, Math.min(1024, Math.trunc(wheel.x))), dy = Math.max(-1024, Math.min(1024, Math.trunc(wheel.y)));
+    if (!dx && !dy) return;
+    wheel.x -= dx; wheel.y -= dy;
+    const p = at(e);
+    send({type: 'wheel', x: p.x, y: p.y, dx, dy, mods: modifiers(e)});
+}, {passive: false});
+addEventListener('blur', () => send({type: 'focus', gained: false}));
+addEventListener('focus', () => send({type: 'focus', gained: true}));
+addEventListener('pointerdown', () => input.focus({preventScroll: true}));
+
+if (stats) setInterval(() => {
+    console.log(`ntstats ${JSON.stringify({frames, bytes, draws, drawMs: draws ? +(drawMs / draws).toFixed(2) : 0})}`);
+    frames = bytes = draws = drawMs = 0;
+}, 2000);
+
+input.focus({preventScroll: true});
+connect();
+})();
+</script>
+</body>
+</html>

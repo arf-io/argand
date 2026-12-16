@@ -1,0 +1,114 @@
+{
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 0,
+ "steps": [
+  {
+   "op": "define",
+   "path": "/fill",
+   "value": "#11171e"
+  },
+  {
+   "op": "define",
+   "path": "/active",
+   "value": false
+  },
+  {
+   "op": "define",
+   "path": "/value",
+   "value": 0.35
+  },
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#101319"
+  },
+  {
+   "op": "box",
+   "id": "place",
+   "parent": "screen",
+   "kind": "stack",
+   "padding": {
+    "left": 8,
+    "top": 5
+   },
+   "item": {
+    "columns": {
+     "min": 60,
+     "max": 60,
+     "bounded": true
+    },
+    "rows": {
+     "min": 10,
+     "max": 10,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "panel",
+   "id": "slot",
+   "parent": "place",
+   "fill": {
+    "expression": {
+     "path": "/fill"
+    }
+   }
+  },
+  {
+   "op": "define",
+   "path": "/data",
+   "type": "json",
+   "value": [
+    {
+     "x": 0.1,
+     "y": 0.3
+    },
+    {
+     "x": 0.4,
+     "y": 0.8
+    },
+    {
+     "x": 0.7,
+     "y": 0.2
+    },
+    {
+     "x": 0.9,
+     "y": 0.7
+    }
+   ]
+  },
+  {
+   "op": "plot",
+   "id": "widget",
+   "parent": "slot",
+   "sampling": "braille",
+   "average": "srgb",
+   "foreground": "#71c2bc",
+   "background": {
+    "expression": {
+     "path": "/fill"
+    }
+   },
+   "domain": {
+    "x": {
+     "min": 0,
+     "max": 1
+    },
+    "y": {
+     "min": 0,
+     "max": 1
+    }
+   },
+   "sampleCenters": true,
+   "kind": "scatter",
+   "data": {
+    "expression": {
+     "path": "/data"
+    }
+   }
+  }
+ ]
+}

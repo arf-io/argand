@@ -1,0 +1,21 @@
+# camera_sky poses script: actions. The language is described in ../poses.c.
+camera 0.0 10.0 40.0 0.0 -14.0 0.0
+target 0.0 0.0 0.0
+time 100000
+turn 30.0 10.0
+print
+time 200000
+turn -75.0 -40.0
+print
+time 300000
+dolly 12.0
+print
+time 400000
+move 3.0 -2.0 5.0
+print
+time 500000
+dolly 80.0
+print
+time 600000
+fit 120.0 40.0 1.24 -10.0 -3.0 0.0 12.0 4.0 -6.0 0.0 8.0 3.0
+print

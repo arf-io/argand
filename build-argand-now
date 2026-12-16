@@ -1,0 +1,177 @@
+#!/bin/sh
+# Builds all of Argand: the SDK in build/, its installed copy in install/, and the Gallery and the Studio in build-apps/.
+# ./build-argand-now --help lists the options.
+#
+# It needs CMake, a C compiler and a build tool. What this computer does not have it offers to download from its makers,
+# checks against the SHA-256 in tools/build-argand-now/needs.txt, and keeps in build/tools.
+#
+# The build is shown with the SDK itself, so this script makes only as much as that takes, the library and
+# tools/build-argand-now, and leaves the rest to it.
+set -eu
+CDPATH='' cd -- "$(dirname -- "$0")"
+
+fail() { echo "build-argand-now: $*" >&2; exit 1; }
+
+log=build/build-argand-now.log
+jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+before="" yes=""
+for word in "$@"; do
+    [ "$before" = --jobs ] && case $word in *[!0-9]*|'') ;; *) jobs=$word ;; esac
+    [ "$word" = --yes ] && yes=1
+    before=$word
+done
+mkdir -p build
+: > "$log"
+
+# ---- what it needs ----------------------------------------------------------
+
+kept=$PWD/build/tools
+PATH=$kept/bin:$PATH
+export PATH
+found=build/build-argand-now.tools      # what it builds with, which the screen says too
+: > "$found"
+missing=
+says() { printf '  %-11s %s\n' "$1" "$2" | tee -a "$found"; }
+
+# A Mac without Apple's tools has commands of these names that only open a window.
+apple() { [ "$(uname -s)" != Darwin ] || case $(command -v "$1") in /usr/bin/*) xcode-select -p >/dev/null 2>&1 ;; esac; }
+
+version=$(cmake --version 2>/dev/null | sed -n '1s/^cmake version \([0-9.]*\).*/\1/p') || version=
+major=${version%%.*} minor=${version#*.} minor=${minor%%.*}
+if [ -n "$version" ] && { [ "$major" -gt 3 ] || { [ "$major" -eq 3 ] && [ "$minor" -ge 20 ]; }; }; then
+    says CMake "$version, $(command -v cmake)"
+else
+    missing="$missing cmake"
+fi
+
+if [ -z "${CC:-}" ] && [ -x "$kept/bin/cc" ]; then CC=$kept/bin/cc; export CC; fi
+compiler=${CC:-cc}
+# It has to make a program, not only be there.
+printf '#include <math.h>\n#include <stdio.h>\nint main(int n, char **v) { (void)v; return printf("%%g", sqrt(n)) < 1; }\n' > build/try.c
+if { [ -n "${CC:-}" ] || { command -v cc >/dev/null 2>&1 && apple cc; }; } && $compiler build/try.c -o build/try -lm >> "$log" 2>&1 && ./build/try > /dev/null; then
+    says 'C compiler' "$($compiler --version 2>/dev/null | sed -n 1p), $(command -v "${compiler%% *}")"
+elif [ -n "${CC:-}" ]; then
+    fail "CC is $CC, and that does not make a program. What it said is in $log."
+else
+    missing="$missing zig"
+fi
+rm -f build/try build/try.c
+
+if [ -n "${CMAKE_GENERATOR:-}" ]; then
+    says 'Build tool' "$CMAKE_GENERATOR"
+elif [ -x "$kept/bin/ninja" ]; then
+    says 'Build tool' "Ninja $(ninja --version), $kept/bin/ninja"
+    export CMAKE_GENERATOR=Ninja
+elif command -v make >/dev/null 2>&1 && apple make; then
+    says 'Build tool' "$(make --version 2>/dev/null | sed -n 1p), $(command -v make)"
+else
+    missing="$missing ninja"
+fi
+
+sum_of() {
+    if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1"; else openssl dgst -sha256 -r "$1"; fi | sed 's/[ *].*//'
+}
+# The row of needs.txt for a tool on this computer, as $tool $version $bytes $sha $from.
+row() {
+    set -- $(awk -v t="$1" -v s="$(uname -s)" -v m="$(uname -m)" '$1 == t && $3 == s && $4 == m' tools/build-argand-now/needs.txt)
+    [ $# = 7 ] || return 1
+    tool=$1 version=$2 bytes=$5 sha=$6 from=$7
+}
+# What the row is called, and what it is here for.
+named() { case $tool in cmake) name=CMake use=CMake about= ;; ninja) name=Ninja use='Build tool' about=', a build tool' ;; zig) name=Zig use='C compiler' about=', for the C compiler in it' ;; esac; }
+
+if [ -n "$missing" ]; then
+    echo
+    echo "This computer does not have all that Argand is built with. What is missing can be downloaded from its"
+    echo "makers. It is checked, and kept in build/tools; nothing is installed anywhere else."
+    for need in $missing; do
+        row "$need" || fail "there is no $need to download for $(uname -s) on $(uname -m). Argand needs a C99 compiler, CMake 3.20 or newer, and make or Ninja."
+        named
+        printf '\n  %s %s%s, %s MB\n    from    %s\n    sha256  %s\n' "$name" "$version" "$about" "$(awk -v b="$bytes" 'BEGIN { printf "%.1f", b / 1e6 }')" "$from" "$sha"
+    done
+    echo
+    if [ -z "$yes" ]; then
+        { [ -t 0 ] && [ -t 1 ]; } || fail "nothing was downloaded: there is nobody to ask. --yes says yes to it."
+        printf 'Download them now? [Y/n] '
+        read -r answer || answer=n
+        case $answer in ''|[Yy]*) ;; *) fail "nothing was downloaded. Argand needs a C99 compiler, CMake 3.20 or newer, and make or Ninja." ;; esac
+    fi
+    command -v curl >/dev/null 2>&1 || fail "there is no curl here to download with."
+    mkdir -p "$kept/bin"
+    if [ -t 2 ]; then bar=--progress-bar; else bar='--silent --show-error'; fi
+    for need in $missing; do
+        row "$need"
+        named
+        file=$kept/${from##*/}
+        echo "Downloading $name $version"
+        rm -rf "${kept:?}/${tool:?}"
+        curl --fail --location --proto =https $bar --output "$file" "$from" || { rm -f "$file"; fail "$from could not be downloaded."; }
+        is=$(sum_of "$file")
+        if [ "$is" != "$sha" ]; then
+            rm -f "$file"
+            echo "  expected  $sha" >&2
+            echo "  it is     ${is:-unknown: there is no sha256sum, shasum or openssl here}" >&2
+            fail "$from is not the file it should be. It was deleted, and nothing in it was run."
+        fi
+        echo "  sha256 $is, as expected"
+        mkdir "$kept/$tool"
+        case $file in
+            *.tar.gz) tar -xzf "$file" -C "$kept/$tool" ;;
+            *) (cd "$kept/$tool" && cmake -E tar xf "$file") ;;        # it is there by now, and reads them all
+        esac
+        rm -f "$file"
+        case $tool in
+            cmake)
+                for program in "$kept"/cmake/*/bin/* "$kept"/cmake/*/CMake.app/Contents/bin/*; do
+                    if [ -f "$program" ]; then ln -sf "$program" "$kept/bin/"; fi
+                done
+                cmake --version >> "$log" 2>&1 ;;
+            ninja)
+                chmod +x "$kept/ninja/ninja"
+                ln -sf "$kept/ninja/ninja" "$kept/bin/ninja"
+                export CMAKE_GENERATOR=Ninja
+                ninja --version >> "$log" 2>&1 ;;
+            zig)
+                for program in cc ar ranlib; do
+                    printf '#!/bin/sh\nZIG_GLOBAL_CACHE_DIR="%s/zig-cache" exec "%s" %s "$@"\n' "$kept" "$(echo "$kept"/zig/*/zig)" "$program" > "$kept/bin/$program"
+                    chmod +x "$kept/bin/$program"
+                done
+                CC=$kept/bin/cc
+                export CC
+                "$CC" --version >> "$log" 2>&1 ;;
+        esac || fail "$name does not run on this computer. What it said is in $log."
+        says "$use" "$name $version from $from, sha256 $sha"
+    done
+fi
+
+# ---- what shows the rest ----------------------------------------------------
+
+make_it() {
+    # A folder that is set up already keeps what it was set up with.
+    if [ -f build/CMakeCache.txt ]; then cmake -S . -B build; else cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF; fi &&
+        cmake --build build --target build-argand-now --parallel "$jobs"
+}
+
+if [ -t 1 ]; then
+    make_it >> "$log" 2>&1 &
+    made=$!
+    trap 'kill "$made" 2>/dev/null; echo; exit 130' INT TERM
+    while kill -0 "$made" 2>/dev/null; do
+        # Ninja counts [12/340], make says [ 12%].
+        printf '\r\033[KMaking what draws this build %s' "$(sed -n 's/^\(\[[0-9/ %]*\]\).*/\1/p' "$log" | tail -n 1)"
+        sleep 1
+    done
+    trap - INT TERM
+    good=0
+    wait "$made" || good=1
+    printf '\r\033[K'
+else
+    echo "Making what draws this build"
+    good=0
+    make_it >> "$log" 2>&1 || good=1
+fi
+if [ "$good" != 0 ]; then
+    tail -n 30 "$log" >&2
+    fail "that did not work. All of it is in $log."
+fi
+exec ./build/build-argand-now --root "$PWD" "$@"

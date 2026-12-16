@@ -1,0 +1,17 @@
+{"size": [80, 24], "steps": [
+ {"op": "define", "path": "/queue/load", "value": 0.4},
+ {"op": "panel", "id": "screen", "fill": "#0c0d16"},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column",
+  "padding": {"left": 4, "top": 1, "right": 4, "bottom": 1}, "gap": 1,
+  "items": [{"growColumns": true, "rows": {"min": 1, "max": 1, "bounded": true}},
+            {"growColumns": true, "growRows": true}]},
+ {"op": "label", "id": "head", "parent": "page", "text": "INGEST QUEUE", "foreground": "#6d6f98"},
+ {"op": "layer-view", "id": "rain", "parent": "page", "hitTestable": false,
+  "background": "#0c0d16", "raster": {"sampling": "hybrid"},
+  "paints": [{"weather": "rain-threads", "weatherOptions": {
+    "intensity": {"expression": {"path": "/queue/load"}}, "repeatUs": 1500000,
+    "camera": {"position": [0, 8, 40], "yaw": 0, "pitch": 0}, "emitter": [0, 14, 0]}}],
+  "frameUs": 33000},
+ {"advance": 1500000},
+ {"op": "set", "path": "/queue/load", "value": 3}
+]}

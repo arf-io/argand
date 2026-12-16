@@ -1,0 +1,736 @@
+{
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "box",
+   "id": "root",
+   "kind": "stack",
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 52,
+     "max": 52,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "graph-scene",
+   "id": "graph",
+   "parent": "root",
+   "hitTestable": true,
+   "nodes": [
+    {
+     "id": 1,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "width": 0,
+     "height": 0,
+     "from": [
+      -38,
+      18,
+      0
+     ],
+     "card": {
+      "padding": {
+       "left": 1,
+       "top": 1,
+       "right": 1,
+       "bottom": 1
+      },
+      "minColumns": 22,
+      "maxColumns": 44,
+      "bordered": true,
+      "borderColor": "#c995ba",
+      "fill": "#14202a",
+      "rows": [
+       {
+        "text": "Project",
+        "color": "#c995ba"
+       },
+       {
+        "text": "Project / Human-centered operations",
+        "color": "#e4dfd2"
+       },
+       {
+        "text": "ready",
+        "color": "#a2c7b5"
+       },
+       {
+        "text": "SHA 1b07bf8b234eeafd6ce21970a6d1d48570608f057d449cd553a53fc2180e65d0",
+        "color": "#a8a0b4"
+       }
+      ]
+     }
+    },
+    {
+     "id": 2,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "width": 0,
+     "height": 0,
+     "from": [
+      0,
+      18,
+      0
+     ],
+     "card": {
+      "padding": {
+       "left": 1,
+       "top": 1,
+       "right": 1,
+       "bottom": 1
+      },
+      "minColumns": 22,
+      "maxColumns": 44,
+      "bordered": true,
+      "borderColor": "#c5a16e",
+      "fill": "#14202a",
+      "rows": [
+       {
+        "text": "Session",
+        "color": "#c5a16e"
+       },
+       {
+        "text": "Session: provenance reconciliation",
+        "color": "#e4dfd2"
+       },
+       {
+        "text": "ready",
+        "color": "#a2c7b5"
+       },
+       {
+        "text": "SHA eafa40ca91cbfb7fdcd2b5a6542a42b06175ec2556a51cd086af27595a3b49a2",
+        "color": "#a8a0b4"
+       }
+      ]
+     }
+    },
+    {
+     "id": 3,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "width": 0,
+     "height": 0,
+     "from": [
+      38,
+      18,
+      0
+     ],
+     "card": {
+      "padding": {
+       "left": 1,
+       "top": 1,
+       "right": 1,
+       "bottom": 1
+      },
+      "minColumns": 22,
+      "maxColumns": 44,
+      "bordered": true,
+      "borderColor": "#71b8a1",
+      "fill": "#14202a",
+      "rows": [
+       {
+        "text": "Turn",
+        "color": "#71b8a1"
+       },
+       {
+        "text": "Turn: inspect the pending requests",
+        "color": "#e4dfd2"
+       },
+       {
+        "text": "ready",
+        "color": "#a2c7b5"
+       },
+       {
+        "text": "SHA 63a73ec068795df217078f0d9a7c254e064b5ca9cc76c12af1289feb8bbf42d0",
+        "color": "#a8a0b4"
+       }
+      ]
+     }
+    },
+    {
+     "id": 4,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "width": 0,
+     "height": 0,
+     "from": [
+      -38,
+      -2,
+      0
+     ],
+     "card": {
+      "padding": {
+       "left": 1,
+       "top": 1,
+       "right": 1,
+       "bottom": 1
+      },
+      "minColumns": 22,
+      "maxColumns": 44,
+      "bordered": true,
+      "borderColor": "#6fb8a4",
+      "fill": "#14202a",
+      "rows": [
+       {
+        "text": "Request",
+        "color": "#6fb8a4"
+       },
+       {
+        "text": "Request: validate the supplied source records",
+        "color": "#e4dfd2"
+       },
+       {
+        "text": "waiting",
+        "color": "#a2c7b5"
+       },
+       {
+        "text": "SHA daa4daf91882ef8a43fb9962f01d049b128a98708ff7bcf2a77c889be2c3861c",
+        "color": "#a8a0b4"
+       }
+      ]
+     }
+    },
+    {
+     "id": 5,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "width": 0,
+     "height": 0,
+     "from": [
+      0,
+      -2,
+      0
+     ],
+     "card": {
+      "padding": {
+       "left": 1,
+       "top": 1,
+       "right": 1,
+       "bottom": 1
+      },
+      "minColumns": 22,
+      "maxColumns": 44,
+      "bordered": true,
+      "borderColor": "#6fb8a4",
+      "fill": "#14202a",
+      "rows": [
+       {
+        "text": "Request",
+        "color": "#6fb8a4"
+       },
+       {
+        "text": "Request: reconcile conflicting evidence",
+        "color": "#e4dfd2"
+       },
+       {
+        "text": "ready",
+        "color": "#a2c7b5"
+       },
+       {
+        "text": "SHA d1c9888ca65ad656374141076394dec159df37a45c036b4761e29c7b72d27a0f",
+        "color": "#a8a0b4"
+       }
+      ]
+     }
+    },
+    {
+     "id": 6,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "width": 0,
+     "height": 0,
+     "from": [
+      38,
+      -2,
+      0
+     ],
+     "card": {
+      "padding": {
+       "left": 1,
+       "top": 1,
+       "right": 1,
+       "bottom": 1
+      },
+      "minColumns": 22,
+      "maxColumns": 44,
+      "bordered": true,
+      "borderColor": "#9aa4da",
+      "fill": "#14202a",
+      "rows": [
+       {
+        "text": "Action",
+        "color": "#9aa4da"
+       },
+       {
+        "text": "Action: read explicit evidence",
+        "color": "#e4dfd2"
+       },
+       {
+        "text": "ready",
+        "color": "#a2c7b5"
+       },
+       {
+        "text": "SHA dacd757bf3bc450f5881609c05b85f4c17aee255bd3d68f86d0095f5a4f29e50",
+        "color": "#a8a0b4"
+       }
+      ]
+     }
+    },
+    {
+     "id": 7,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "width": 0,
+     "height": 0,
+     "from": [
+      -38,
+      -22,
+      0
+     ],
+     "card": {
+      "padding": {
+       "left": 1,
+       "top": 1,
+       "right": 1,
+       "bottom": 1
+      },
+      "minColumns": 22,
+      "maxColumns": 44,
+      "bordered": true,
+      "borderColor": "#9aa4da",
+      "fill": "#14202a",
+      "rows": [
+       {
+        "text": "Action",
+        "color": "#9aa4da"
+       },
+       {
+        "text": "Action: calculate manifest hashes",
+        "color": "#e4dfd2"
+       },
+       {
+        "text": "ready",
+        "color": "#a2c7b5"
+       },
+       {
+        "text": "SHA 9bd50fa056ee28c0aa710dcdb8f07c260e096bd3b2b612a5d9f7e58a8b93f9a9",
+        "color": "#a8a0b4"
+       }
+      ]
+     }
+    },
+    {
+     "id": 8,
+     "position": [
+      0,
+      0,
+      0
+     ],
+     "width": 0,
+     "height": 0,
+     "from": [
+      0,
+      -22,
+      0
+     ],
+     "card": {
+      "padding": {
+       "left": 1,
+       "top": 1,
+       "right": 1,
+       "bottom": 1
+      },
+      "minColumns": 22,
+      "maxColumns": 44,
+      "bordered": true,
+      "borderColor": "#9aa4da",
+      "fill": "#14202a",
+      "rows": [
+       {
+        "text": "Action",
+        "color": "#9aa4da"
+       },
+       {
+        "text": "Action: report unverified claims",
+        "color": "#e4dfd2"
+       },
+       {
+        "text": "ready",
+        "color": "#a2c7b5"
+       },
+       {
+        "text": "SHA a1166ce615092faff73c491f38a1ebb0b26b551011efc85ad93fbe89122b7f96",
+        "color": "#a8a0b4"
+       }
+      ]
+     }
+    }
+   ],
+   "edges": [
+    {
+     "source": 1,
+     "target": 2,
+     "color": "#5c8f91",
+     "opacity": 0.5,
+     "selectedOpacity": 0.85,
+     "tip": 0.6
+    },
+    {
+     "source": 2,
+     "target": 3,
+     "color": "#5c8f91",
+     "opacity": 0.5,
+     "selectedOpacity": 0.85,
+     "tip": 0.6
+    },
+    {
+     "source": 3,
+     "target": 4,
+     "color": "#5c8f91",
+     "opacity": 0.5,
+     "selectedOpacity": 0.85,
+     "tip": 0.6
+    },
+    {
+     "source": 3,
+     "target": 5,
+     "color": "#5c8f91",
+     "opacity": 0.5,
+     "selectedOpacity": 0.85,
+     "tip": 0.6
+    },
+    {
+     "source": 4,
+     "target": 6,
+     "color": "#5c8f91",
+     "opacity": 0.5,
+     "selectedOpacity": 0.85,
+     "tip": 0.6
+    },
+    {
+     "source": 4,
+     "target": 7,
+     "color": "#5c8f91",
+     "opacity": 0.5,
+     "selectedOpacity": 0.85,
+     "tip": 0.6
+    },
+    {
+     "source": 5,
+     "target": 7,
+     "color": "#5c8f91",
+     "opacity": 0.5,
+     "selectedOpacity": 0.85,
+     "tip": 0.6
+    },
+    {
+     "source": 5,
+     "target": 8,
+     "color": "#5c8f91",
+     "opacity": 0.5,
+     "selectedOpacity": 0.85,
+     "tip": 0.6
+    }
+   ],
+   "layout": {
+    "kind": "packed",
+    "mode": "layered",
+    "axis": "across",
+    "packed": {
+     "seed": 2030
+    }
+   },
+   "transitionStart": 0,
+   "transitionUs": 800000,
+   "easing": "smoother",
+   "view": {
+    "position": [
+     0,
+     8,
+     162
+    ],
+    "right": [
+     1,
+     0,
+     0
+    ],
+    "up": [
+     0,
+     1,
+     0
+    ],
+    "forward": [
+     0,
+     0,
+     -1
+    ],
+    "center": [
+     160,
+     96
+    ],
+    "focal": 153.6321148860012,
+    "scale": 1,
+    "nearPlane": 0.15,
+    "farPlane": 500
+   },
+   "raster": {
+    "sampling": "hybrid"
+   },
+   "background": "#111018",
+   "edgeTag": {
+    "owner": 1073741824,
+    "role": "detail",
+    "priority": 2,
+    "sampling": "braille"
+   },
+   "tipSize": 0.1,
+   "underlay": "graph3d-sky",
+   "cardClip": {
+    "x": 0,
+    "y": 1,
+    "columns": 160,
+    "rows": 48
+   },
+   "focus": {
+    "enabled": true,
+    "durationUs": 900000,
+    "easing": "smoother",
+    "anchor": [
+     0,
+     8,
+     0
+    ],
+    "minDepth": 35,
+    "maxDepth": 10000,
+    "minCard": {
+     "columns": 22,
+     "rows": 3
+    },
+    "gap": {
+     "columns": 4,
+     "rows": 2
+    },
+    "rows": 48,
+    "top": 0.36
+   },
+   "card": {
+    "callback": "graph3d-cards",
+    "params": {
+     "source": true
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "band",
+   "parent": "root",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 0
+   },
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "box",
+   "id": "band-inner",
+   "parent": "band",
+   "kind": "stack",
+   "padding": {
+    "left": 1,
+    "right": 1
+   },
+   "item": {
+    "columns": {
+     "min": 0,
+     "max": 158,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    },
+    "growColumns": true
+   },
+   "paintHook": "graph3d-header"
+  },
+  {
+   "op": "label",
+   "id": "title",
+   "parent": "band-inner",
+   "text": "ARGAND | F1 Help | F6 Reader",
+   "foreground": "#bcc3bb",
+   "tabStop": 4
+  },
+  {
+   "op": "box",
+   "id": "prompt-slot",
+   "parent": "root",
+   "kind": "stack",
+   "padding": {
+    "left": 0,
+    "top": 49
+   },
+   "item": {
+    "columns": {
+     "min": 160,
+     "max": 160,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "prompt",
+   "id": "prompt",
+   "parent": "prompt-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "flow": "marquee",
+   "insets": {
+    "left": 2,
+    "right": 1
+   },
+   "fill": {
+    "color": "#0b121b",
+    "alpha": 0.22
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "textInk": {
+    "color": "#e4dacc",
+    "alpha": 1
+   },
+   "selection": {
+    "color": "#43637f",
+    "alpha": 0.8
+   },
+   "caret": {
+    "shape": "tint",
+    "color": "#aaa0a2",
+    "style": "graph3d-breathe"
+   },
+   "minRows": 1,
+   "maxRows": 1,
+   "labels": [
+    {
+     "text": ">",
+     "anchor": "top-left",
+     "maxColumns": 1,
+     "ink": {
+      "color": "#bbd7c5",
+      "alpha": 1
+     },
+     "above": true
+    }
+   ],
+   "repaintUs": 20000
+  },
+  {
+   "op": "box",
+   "id": "status-slot",
+   "parent": "root",
+   "kind": "stack",
+   "padding": {
+    "left": 1,
+    "top": 51
+   },
+   "item": {
+    "columns": {
+     "min": 158,
+     "max": 158,
+     "bounded": true
+    },
+    "rows": {
+     "min": 1,
+     "max": 1,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "status-area",
+   "id": "status",
+   "parent": "status-slot",
+   "focusable": true,
+   "hitTestable": true,
+   "text": {
+    "color": "#71c2bc",
+    "alpha": 1
+   },
+   "fillMix": {
+    "ink": "tinted"
+   },
+   "layout": "ordered",
+   "speedX": 8,
+   "speedY": 1,
+   "fadeUs": 500000,
+   "gapUs": 300000,
+   "messages": [
+    {
+     "id": 1,
+     "mode": "horizontal",
+     "text": "CONTEXT GRAPH / click any visible card while the inspector is open. Shared actions keep one identity"
+    }
+   ]
+  },
+  {
+   "op": "focus",
+   "id": "prompt"
+  },
+  {
+   "advance": 0
+  },
+  {
+   "render": true
+  }
+ ]
+}

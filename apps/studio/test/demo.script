@@ -1,0 +1,49 @@
+# size 170x50
+# The home page's demonstration (DEMOS.studio in site/src/js/site.mjs),
+# step for step: place a title and a progress bar from the shelf, move the
+# bar under the title, make the timeline 4 s, key the bar's value at 0 s,
+# move to 3 s and type 96, play it, then show the code.
+wait 1400
+key space
+key home
+click-on @to=12 BUILD
+wait 200
+click 8 9
+wait 400
+click-on @to=12 BUILD
+wait 200
+click 8 35
+wait 400
+drag 113 22 113 26 500
+wait 400
+click-on @from=56 @top=40 60 s
+wait 100
+click-on @from=56 @top=40 60 s
+text 4
+key enter
+wait 300
+click-on @to=12 value
+wait 300
+key k
+wait 400
+click-on @from=56 @top=40 @dx=-1 3s
+wait 600
+click-on @to=12 value
+wait 300
+text 96
+key enter
+wait 400
+dump demo-keyed.cells
+key home
+key space
+wait 2500
+dump demo-playing.cells
+key c
+wait 1500
+dump demo-code.cells
+key c
+wait 500
+key s ctrl
+wait 200
+key enter
+wait 200

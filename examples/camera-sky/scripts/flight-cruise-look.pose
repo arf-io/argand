@@ -1,0 +1,20 @@
+# camera_sky poses script: flight-cruise-look. The language is described in ../poses.c.
+camera 0.0 0.0 0.0 -18.0 8.0 12.0
+cruise 14.0 28.0 12.0
+time 1000000
+look 20.0 30.0 5.0
+time 1200000
+print
+time 3000000
+print
+rig orbit
+time 3100000
+input 10.0 4.0 0.0
+print
+time 3200000
+input 0.0 0.0 2.0
+print
+time 6000000
+print
+time 10000000
+print

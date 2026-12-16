@@ -1,0 +1,17 @@
+# size 80x24
+# The Studio at four window sizes, a label placed in each.
+wait 200
+key /
+text Label
+key enter
+wait 1200
+dump layout-80x24.cells
+size 120 36
+wait 1200
+dump layout-120x36.cells
+size 166 50
+wait 1200
+dump layout-166x50.cells
+size 240 70
+wait 1200
+dump layout-240x70.cells

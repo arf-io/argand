@@ -1,0 +1,202 @@
+{
+ "size": [
+  40,
+  6
+ ],
+ "steps": [
+  {
+   "op": "define",
+   "path": "/level",
+   "value": 0
+  },
+  {
+   "op": "define",
+   "path": "/count",
+   "value": 0
+  },
+  {
+   "op": "define",
+   "path": "/clicks",
+   "value": 0
+  },
+  {
+   "op": "define",
+   "path": "/heard",
+   "value": 0
+  },
+  {
+   "op": "define",
+   "path": "/caption",
+   "value": "waiting"
+  },
+  {
+   "op": "panel",
+   "id": "root",
+   "fill": "#101319"
+  },
+  {
+   "op": "box",
+   "id": "col",
+   "parent": "root",
+   "kind": "column"
+  },
+  {
+   "op": "label",
+   "id": "status",
+   "parent": "col",
+   "foreground": "#71c2bc",
+   "text": {
+    "expression": {
+     "concat": [
+      {
+       "path": "/caption"
+      },
+      " ",
+      {
+       "if": {
+        "condition": {
+         "greaterThan": [
+          {
+           "time": "ms"
+          },
+          250
+         ]
+        },
+        "then": "late",
+        "else": "early"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "op": "checkbox",
+   "id": "arm",
+   "parent": "col",
+   "label": "arm"
+  },
+  {
+   "op": "progress",
+   "id": "bar",
+   "parent": "col",
+   "maximum": 100,
+   "filled": {
+    "foreground": "#e4e8bf",
+    "background": "#101319"
+   },
+   "remaining": {
+    "foreground": "#101319",
+    "background": "#101319"
+   },
+   "ramp": {
+    "kind": "braille-right"
+   },
+   "value": {
+    "expression": {
+     "multiply": [
+      {
+       "path": "/count"
+      },
+      10
+     ]
+    }
+   }
+  },
+  {
+   "op": "trigger",
+   "id": 1,
+   "source": "/level",
+   "comparison": "above",
+   "threshold": 5,
+   "debounceMs": 80,
+   "target": "/count",
+   "action": "increment",
+   "value": 3
+  },
+  {
+   "op": "trigger",
+   "id": 2,
+   "source": "/level",
+   "threshold": -1,
+   "event": "/element/arm/checkbox-changed",
+   "target": "/clicks",
+   "action": "increment",
+   "value": 1
+  },
+  {
+   "op": "trigger",
+   "id": 3,
+   "source": "/level",
+   "threshold": -1,
+   "event": "/host/ping",
+   "debounceMs": 50,
+   "target": "/heard",
+   "valueFrom": "intentValue"
+  },
+  {
+   "op": "schedule",
+   "id": 7,
+   "atUs": 300000,
+   "command": {
+    "op": "set",
+    "path": "/caption",
+    "value": "scheduled"
+   }
+  },
+  {
+   "advance": 100000
+  },
+  {
+   "op": "set",
+   "path": "/level",
+   "value": 9
+  },
+  {
+   "click": [
+    1,
+    1
+   ]
+  },
+  {
+   "op": "art",
+   "id": "badge",
+   "ansi": "\u001b[38;2;228;232;191;48;2;16;19;25m[ok]"
+  },
+  {
+   "op": "cell-art",
+   "id": "badge-art",
+   "parent": "col",
+   "art": "badge"
+  },
+  {
+   "op": "editor",
+   "id": "note",
+   "parent": "col",
+   "text": "ab",
+   "focusable": true,
+   "hitTestable": true
+  },
+  {
+   "op": "focus",
+   "id": "note"
+  },
+  {
+   "render": true
+  },
+  {
+   "text": "xyz"
+  },
+  {
+   "advance": 130000
+  },
+  {
+   "op": "emit-intent",
+   "event": "/host/ping",
+   "value": 4,
+   "payload": {
+    "from": "host"
+   }
+  }
+ ]
+}
