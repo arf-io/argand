@@ -1,0 +1,58 @@
+# exhibit logbook
+# size 120x36
+# A folder of logs (run.py makes it): the list, a file that is not text, one
+# that cannot be read, a folder in it and the log there. Ctrl+o lists the
+# folder again and Escape closes the list without leaving the room. Then a
+# file of records as the journal and the log of macOS write them, and a path
+# that is typed.
+wait 1500
+dump open-list.cells
+text wtmp
+key enter
+wait 300
+dump open-binary.cells
+key backspace
+key backspace
+key backspace
+key backspace
+# unless root, who can read every file
+text secret
+key enter
+wait 300
+dump open-secret.cells
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+key backspace
+# end
+text web
+key enter
+wait 300
+dump open-web.cells
+key enter
+wait 500
+dump open-opened.cells
+key o ctrl
+wait 300
+dump open-again.cells
+key escape
+wait 400
+dump open-closed.cells
+key o ctrl
+key left
+text records
+key enter
+wait 500
+dump open-records.cells
+key o ctrl
+text ~/logs/app.log
+key enter
+wait 500
+dump open-typed.cells
+key o ctrl
+text ~/logs/tool.txt
+key enter
+wait 500
+dump open-stated.cells

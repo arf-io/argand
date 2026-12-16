@@ -1,0 +1,34 @@
+# size 170x50
+# A screen made by hand for the export tests: the three stock formulas
+# (a shade on argand-tide, a hung panel on argand-sway, drawn content
+# on argand-weave) and a prompt, each found with the shelf filter, placed
+# and dragged apart, then saved.
+wait 200
+key /
+text Shade
+key enter
+wait 150
+drag 113 22 97 16 200
+wait 50
+key /
+text Hung panel
+key enter
+wait 150
+drag 113 22 131 17 200
+wait 50
+key /
+text Drawn content
+key enter
+wait 150
+drag 113 22 100 30 200
+wait 50
+key /
+text Prompt
+key enter
+wait 150
+drag 113 22 128 33 200
+wait 500
+key s ctrl
+wait 200
+key enter
+wait 200

@@ -1,0 +1,64 @@
+# size 170x50
+# K on the stage keys where the piece is, K on a number's row that number, and
+# the line at the bottom says which, when, and how many keys there are. On a
+# row that takes no keys, and with nothing selected, it says what to do. The
+# row the keys go to is marked. A press on the ruler gives a round time; a key
+# is taken a cell beside it too, and Delete removes the key, not the piece.
+wait 300
+key k
+wait 200
+dump keying-none.cells
+key /
+text Progress
+key enter
+wait 300
+key ,
+key home
+key k
+wait 300
+dump keying-place.cells
+click-on @from=56 @top=40 @dx=-1 20s
+wait 200
+key right
+key right
+key right
+wait 300
+dump keying-moved.cells
+click-on @from=56 @top=40 30s
+wait 200
+dump keying-ruler.cells
+key enter
+wait 200
+key k
+wait 300
+dump keying-row.cells
+key k
+wait 300
+dump keying-removed.cells
+key w
+wait 200
+dump keying-wave-x.cells
+click-on @to=30 @top=20 filled
+wait 200
+key k
+wait 200
+dump keying-words.cells
+key escape
+wait 200
+click-on @from=56 @top=40 @dx=-1 20s
+wait 200
+click-on @from=90 @top=44 @dx=1 ◆
+wait 300
+dump keying-ease.cells
+key delete
+wait 300
+dump keying-deleted.cells
+click-on @to=12 value
+wait 200
+key w
+wait 300
+dump keying-wave.cells
+key s ctrl
+wait 300
+key enter
+wait 400

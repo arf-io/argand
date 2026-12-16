@@ -1,0 +1,88 @@
+# size 120x36
+# One press opens a sample, and a screen of the library; moving the pointer
+# over one lights it. The second press of a double click lands on whatever
+# came up under the sheet: on a row of the desk (12), and on "go on without
+# saving" in the question about unsaved work (30, 16); it does nothing there:
+# a 9, which means nothing to the Studio, is not typed into a field either.
+# In the library the history shown is that of the screen the pointer rests
+# on. An earlier version takes two presses.
+wait 300
+key o ctrl
+wait 300
+move 14 5
+wait 100
+dump press-over-second.cells
+move 14 4
+wait 100
+dump press-over-first.cells
+click 14 5
+wait 300
+dump press-opened.cells
+wait 3000
+dump press-later.cells
+key s ctrl
+wait 300
+key enter
+wait 500
+key o ctrl
+wait 300
+click 14 12
+click 14 12
+wait 600
+text 99
+key enter
+wait 200
+dump press-double.cells
+key /
+text Label
+key enter
+wait 300
+key escape
+size 120 30
+key o ctrl
+wait 300
+move 14 4
+wait 400
+click 30 16
+click 30 16
+wait 600
+dump press-asked.cells
+click 30 16
+wait 400
+size 120 36
+wait 100
+dump press-answered.cells
+key o ctrl
+wait 300
+click 14 4
+wait 300
+key s ctrl
+wait 300
+key enter
+wait 500
+key l ctrl
+wait 500
+move 10 8
+wait 400
+move 10 10
+wait 100
+dump press-crossed.cells
+wait 400
+dump press-rested.cells
+move 40 8
+wait 60
+move 70 8
+wait 500
+dump press-reached.cells
+click 70 8
+wait 200
+dump press-version.cells
+wait 600
+click 70 8
+wait 600
+dump press-restored.cells
+key l ctrl
+wait 500
+click-on @top=8 @to=40 Operations
+wait 400
+dump press-library.cells

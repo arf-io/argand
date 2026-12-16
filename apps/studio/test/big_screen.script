@@ -1,0 +1,26 @@
+# size 170x50
+# A screen of 400 by 120 on a stage of about 120 by 40: set on the desk,
+# panned with the wheel, Shift+wheel and a right-button drag, then a label
+# placed at the centre of what shows.
+wait 200
+click-on DETAILS
+wait 100
+click-on Width of the screen
+text 400
+key enter
+click-on Height of the screen
+text 120
+key enter
+wait 200
+wheel 115 20 5
+wheel 115 20 10 shift
+drag 125 20 95 10 300 right
+key /
+text Label
+key enter
+wait 1500
+dump big1.cells
+key s ctrl
+wait 200
+key enter
+wait 200

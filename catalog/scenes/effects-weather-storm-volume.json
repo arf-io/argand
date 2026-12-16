@@ -1,0 +1,69 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  100,
+  40
+ ],
+ "timeUs": 2600000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 100,
+   "height": 40
+  },
+  {
+   "op": "camera",
+   "position": [
+    24,
+    16,
+    36
+   ],
+   "yaw": -33,
+   "pitch": -12,
+   "fov": 67
+  },
+  {
+   "op": "emitter",
+   "id": 1,
+   "effect": "weather/storm-volume",
+   "count": 0,
+   "runningTimeMs": 0,
+   "position": [
+    -0.2430007859470365,
+    8.97469229831892,
+    -1.3309475280092349
+   ],
+   "extent": [
+    26,
+    5,
+    23
+   ],
+   "wind": [
+    2.2,
+    0.1,
+    1.3
+   ],
+   "gravity": [
+    0,
+    -4,
+    0
+   ],
+   "sizeMin": 0.9,
+   "sizeMax": 2.1,
+   "lifetimeMinMs": 3000,
+   "lifetimeMaxMs": 4000,
+   "alpha": 1
+  },
+  {
+   "op": "world-style",
+   "id": 1,
+   "paint": "source",
+   "seed": 2654436959,
+   "lifeMs": 5000,
+   "count": 160,
+   "scale": 0.65,
+   "gravity": 8
+  }
+ ]
+}

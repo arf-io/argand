@@ -1,0 +1,27 @@
+# size 170x50
+# args full.argand.json
+# A screen with 256 pieces, the most it holds: a piece placed, one from a
+# pack and a copy are refused in words, and nothing is marked as changed.
+wait 800
+key /
+text Panel
+key enter
+wait 300
+dump full-place.cells
+key escape
+key p
+wait 600
+text smooth gauge
+wait 200
+key enter
+wait 300
+dump full-pack.cells
+key escape
+wait 300
+key escape
+wait 300
+click-on @from=45 last
+wait 300
+key d ctrl
+wait 300
+dump full-copy.cells

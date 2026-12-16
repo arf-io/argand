@@ -1,0 +1,19 @@
+{
+ "size": [
+  160,
+  52
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "shade",
+   "id": "sky",
+   "background": "aurora",
+   "backgroundOptions": {
+    "sampling": "braille",
+    "cellInk": "match"
+   },
+   "repaintUs": 33000
+  }
+ ]
+}

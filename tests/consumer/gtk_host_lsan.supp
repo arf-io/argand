@@ -1,0 +1,24 @@
+# What the toolkit keeps for the life of the process the first time a window is shown or text is measured:
+# font and fontconfig caches, the GL probe, the first layout. Each entry names the function that makes the
+# allocation (or a library that never calls back into the host); a library that GTK calls into, or that calls
+# the host's code, is not named, because a module name matches every frame in a stack and would also hide a
+# leak of the host's own objects made under GTK's calls (a texture, a layout, a widget).
+#
+# Mesa's GL stack (libEGL and the driver behind it, libgallium) keeps what it allocates at the first window for
+# the life of the process. It never calls back into GTK or the host. The graphics driver is built without frame
+# pointers, so the sanitizer's fast unwinder ends a stack at its first frame and the GTK function that asked for
+# the display's GL (gdk_display_init_egl) is not in it: both are named, so the groups pass with either unwinder.
+#
+# The host's own code is not listed: a stack with a frame of it, or a leak made by the host's painting, shows.
+# tests/consumer/gtk_host.c checks the second from the allocator's side, by opening and closing windows.
+leak:pango_layout_get_size
+leak:pango_layout_get_pixel_extents
+leak:pango_context_get_metrics
+leak:gtk_layout_manager_measure
+leak:gtk_widget_realize
+leak:gtk_widget_show
+leak:gdk_display_prepare_gl
+leak:libfontconfig.so
+leak:gdk_display_init_egl
+leak:libEGL
+leak:libgallium

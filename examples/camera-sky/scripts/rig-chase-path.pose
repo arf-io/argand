@@ -1,0 +1,20 @@
+# camera_sky poses script: rig-chase-path. The language is described in ../poses.c.
+camera 0.0 10.0 40.0 0.0 -14.0 0.0
+path node 3.0 loop 1 -6.0 2.0 -6.0 6.0 2.0 -6.0 6.0 2.0 6.0 -6.0 2.0 6.0
+chase-path
+rig chase
+time 0
+print
+time 1200000
+print
+time 4000000
+print
+time 9000000
+print
+time 9100000
+input 10.0 4.0 0.0
+print
+time 17000000
+print
+time 30000000
+print

@@ -1,0 +1,32 @@
+{"format": "argand.pack.v1", "name": "readouts", "title": "Readouts", "version": "0.1.0",
+ "description": "A labelled level and an alarm switch, composed from stock parts in page palette roles.",
+ "components": [
+  {"name": "labelled-level", "title": "Labelled level",
+   "description": "A word over a bar filled to a level.",
+   "size": [24, 2],
+   "params": {"label": {"default": "LOAD", "help": "The word over the bar."},
+              "value": {"default": 40, "help": "The level, 0 to 100."}},
+   "commands": [
+    {"op": "box", "id": "$id", "kind": "column", "items": [{"growColumns": true}, {"growColumns": true}]},
+    {"op": "label", "id": "$id-label", "parent": "$id", "text": "$(label)", "foreground": "$dim"},
+    {"op": "progress", "id": "$id-bar", "parent": "$id", "maximum": 100, "value": "$(value)",
+     "filled": {"foreground": "$a", "background": "$deep"}, "remaining": {"foreground": "$line", "background": "$deep"},
+     "ramp": {"kind": "eighths-right"}}
+   ],
+   "preview": {"size": [28, 4], "atUs": 0}},
+  {"name": "alarm-switch", "title": "Alarm switch",
+   "description": "A checkbox that reveals a warning line when it is checked.",
+   "size": [24, 2],
+   "params": {"label": {"default": "Arm alarm", "help": "The checkbox's label."}},
+   "commands": [
+    {"op": "box", "id": "$id", "kind": "column", "items": [{"growColumns": true}, {"growColumns": true}]},
+    {"op": "checkbox", "id": "$id-box", "parent": "$id", "label": "$(label)", "checked": false,
+     "style": {"normal": {"foreground": "$text", "background": "$raised"},
+               "focused": {"foreground": "$ink", "background": "$c"},
+               "engaged": {"foreground": "$ink", "background": "$b"}}},
+    {"op": "label", "id": "$id-alert", "parent": "$id", "text": "ALARM ARMED", "foreground": "$bad"}
+   ],
+   "hidden": ["$id-alert"],
+   "rules": [{"when": "checkbox-changed", "source": "$id-box", "do": "show", "target": "$id-alert"}],
+   "preview": {"size": [28, 4], "atUs": 0}}
+ ]}

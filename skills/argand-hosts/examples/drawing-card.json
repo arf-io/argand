@@ -1,0 +1,12 @@
+{"size": [48, 14], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#0c0d16", "framed": true, "border": {"foreground": "#3a3c5e"}},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column",
+  "padding": {"left": 2, "top": 0, "right": 2, "bottom": 0}, "gap": 1,
+  "items": [{"growColumns": true}, {"growColumns": true, "growRows": true}, {"growColumns": true}]},
+ {"op": "label", "id": "title", "parent": "page", "text": "DEPTH  ·  café 界", "foreground": "#b7b8d2"},
+ {"op": "digits", "id": "count", "parent": "page", "value": 2030, "face": "segments",
+  "sampling": "braille", "stroke": 1, "foreground": "#af88bb"},
+ {"op": "progress", "id": "bar", "parent": "page", "value": 41, "maximum": 100,
+  "filled": {"foreground": "#69a9a5", "background": "#191a2a"},
+  "remaining": {"foreground": "#2a2b42", "background": "#191a2a"}, "ramp": {"kind": "eighths-right"}}
+]}

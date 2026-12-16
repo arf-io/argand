@@ -1,0 +1,165 @@
+{
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 650000,
+ "steps": [
+  {
+   "op": "define",
+   "path": "/fill",
+   "value": "#11171e"
+  },
+  {
+   "op": "define",
+   "path": "/active",
+   "value": false
+  },
+  {
+   "op": "define",
+   "path": "/value",
+   "value": 0.35
+  },
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#101319"
+  },
+  {
+   "op": "box",
+   "id": "place",
+   "parent": "screen",
+   "kind": "stack",
+   "padding": {
+    "left": 8,
+    "top": 5
+   },
+   "item": {
+    "columns": {
+     "min": 60,
+     "max": 60,
+     "bounded": true
+    },
+    "rows": {
+     "min": 10,
+     "max": 10,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "panel",
+   "id": "slot",
+   "parent": "place",
+   "fill": {
+    "expression": {
+     "path": "/fill"
+    }
+   }
+  },
+  {
+   "op": "define",
+   "path": "/data",
+   "type": "json",
+   "value": [
+    {
+     "x": 0.0,
+     "y": 0.15,
+     "color": "#76c3bd"
+    },
+    {
+     "x": 0.3333333333333333,
+     "y": 0.8,
+     "color": "#8cc9c0"
+    },
+    {
+     "x": 0.6666666666666666,
+     "y": 0.35,
+     "color": "#7dc5be"
+    },
+    {
+     "x": 1.0,
+     "y": 0.65,
+     "color": "#87c8bf"
+    }
+   ]
+  },
+  {
+   "op": "plot",
+   "id": "widget",
+   "parent": "slot",
+   "sampling": "braille",
+   "average": "srgb",
+   "foreground": "#71c2bc",
+   "background": {
+    "expression": {
+     "path": "/fill"
+    }
+   },
+   "domain": {
+    "x": {
+     "min": 0,
+     "max": 1
+    },
+    "y": {
+     "min": 0,
+     "max": 1
+    }
+   },
+   "sampleCenters": true,
+   "kind": "bars",
+   "sampleColors": true,
+   "barFill": 1,
+   "barGap": 2,
+   "barSnap": true,
+   "data": {
+    "expression": {
+     "path": "/data"
+    }
+   }
+  },
+  [
+   {
+    "op": "set",
+    "path": "/fill",
+    "value": "#263837"
+   },
+   {
+    "op": "set",
+    "path": "/active",
+    "value": true
+   },
+   {
+    "op": "set",
+    "path": "/value",
+    "value": 0.8
+   },
+   {
+    "op": "set",
+    "path": "/data",
+    "value": [
+     {
+      "x": 0.0,
+      "y": 0.65,
+      "color": "#87c8bf"
+     },
+     {
+      "x": 0.3333333333333333,
+      "y": 0.35,
+      "color": "#7dc5be"
+     },
+     {
+      "x": 0.6666666666666666,
+      "y": 0.8,
+      "color": "#8cc9c0"
+     },
+     {
+      "x": 1.0,
+      "y": 0.15,
+      "color": "#76c3bd"
+     }
+    ]
+   }
+  ]
+ ]
+}

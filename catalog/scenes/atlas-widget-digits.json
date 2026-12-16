@@ -1,0 +1,51 @@
+{
+ "vocabulary": "catalog",
+ "seed": 2030,
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 650000,
+ "steps": [
+  {
+   "op": "resize",
+   "width": 80,
+   "height": 24
+  },
+  {
+   "op": "environment",
+   "style": "solid",
+   "background": 1053465,
+   "stars": 0
+  },
+  {
+   "op": "widget",
+   "id": 1,
+   "kind": "digits",
+   "x": 8,
+   "y": 5,
+   "width": 30,
+   "height": 10,
+   "text": "Digits",
+   "value": 67,
+   "min": 0,
+   "max": 100,
+   "data": [
+    0.15,
+    0.8,
+    0.35,
+    0.65
+   ],
+   "sampling": "braille",
+   "alpha": 0.3
+  },
+  {
+   "op": "widget",
+   "id": 1,
+   "value": 92,
+   "selected": true,
+   "alpha": 0.7,
+   "text": "Digits active"
+  }
+ ]
+}

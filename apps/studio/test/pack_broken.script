@@ -1,0 +1,6 @@
+# size 170x50
+# A damaged pack of one's own: the sheet says it was left out, and lists the rest.
+wait 300
+key p
+wait 600
+dump pack-broken.cells

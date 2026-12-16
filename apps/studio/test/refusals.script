@@ -1,0 +1,47 @@
+# size 170x50
+# args refusals.argand.json
+# What the running screen cannot do: a rule it cannot follow when its button
+# is pressed, and a keyed value that leaves its range at 2 s of 4.
+wait 300
+key tab
+wait 200
+click-on @from=56 Paint
+wait 100
+dump refusals-rule.cells
+click-on @from=56 Say
+wait 100
+dump refusals-on.cells
+key f2
+wait 2000
+dump refusals-stopped.cells
+wait 9000
+dump refusals-still.cells
+key space
+wait 200
+dump refusals-again.cells
+# From the start it plays again, as far as it can.
+key home
+wait 100
+key space
+wait 500
+dump refusals-home.cells
+# The time set by hand past that moment stays there, and the value is mended
+# there: with a key of 40 at 3.75 s the timeline plays on past 2 s.
+key space
+wait 100
+click-on @to=40 @top=40 bar
+wait 300
+click 160 44
+wait 300
+dump refusals-hand.cells
+click-on @to=14 value
+wait 300
+text 40
+key enter
+wait 300
+dump refusals-mended.cells
+key home
+wait 100
+key space
+wait 2700
+dump refusals-through.cells

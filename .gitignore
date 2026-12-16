@@ -1,0 +1,10 @@
+/build*/
+/install*/
+.DS_Store
+__pycache__/
+/dist/Argand-Gallery.html
+/dist/Argand-Workshop.html
+/dist-site/
+# The Python module as built in place by an editable install
+bindings/python/src/argand/_native*.so
+bindings/python/src/argand/_native*.pyd

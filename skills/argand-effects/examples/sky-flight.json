@@ -1,0 +1,24 @@
+{"size": [80, 24], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#0c0d16"},
+ {"op": "box", "id": "layers", "parent": "screen", "kind": "stack",
+  "item": {"growColumns": true, "growRows": true}},
+ {"op": "backdrop", "id": "sky", "parent": "layers", "hitTestable": false, "frameUs": 33000,
+  "layers": [
+   {"kind": "field", "field": {"sky": "haze", "skyOptions": {"background": "#0c0d16",
+     "hazeDepth": 0.55, "hazeEnergy": 0.4, "hazeTurnSeconds": 120}}},
+   {"kind": "stars", "stars": {"sky": "source", "skyOptions": {"density": 6}}}],
+  "view": {"background": "#0c0d16", "fovDegrees": 70, "nearDepth": 0.1, "farDepth": 1000,
+   "camera": {"exposureUs": 100000, "flight": {"kind": "steps",
+     "origin": {"position": [0, 0, 0], "yaw": 10, "pitch": -4, "roll": 0},
+     "lookPitchMin": -90, "lookPitchMax": 90,
+     "steps": [{"kind": "cruise", "durationUs": 60000000, "speed": 9}]}}}},
+ {"op": "box", "id": "page", "parent": "layers", "kind": "column",
+  "padding": {"left": 4, "top": 2, "right": 4, "bottom": 2}, "gap": 1,
+  "items": [{"growColumns": true, "rows": {"min": 1, "max": 1, "bounded": true}},
+            {"columns": {"min": 20, "max": 40, "bounded": true}, "rows": {"min": 5, "max": 7, "bounded": true}},
+            {"growColumns": true, "rows": {"min": 1, "max": 1, "bounded": true}}]},
+ {"op": "label", "id": "title", "parent": "page", "text": "UPLINK", "foreground": "#eeedf8"},
+ {"op": "digits", "id": "rate", "parent": "page", "value": 2030, "face": "segments",
+  "sampling": "braille", "stroke": 1, "foreground": "#af88bb"},
+ {"op": "label", "id": "foot", "parent": "page", "text": "frames a second, all stations", "foreground": "#9a9cc4"}
+]}

@@ -1,0 +1,30 @@
+# exhibit prompts
+# hall
+# size 120x36
+# Every piece has a look of its own. With the hall in ember (5), the sheet
+# opens on ember; another palette there is for the piece in front alone, and
+# the next one has its own colours back. Then the mouse: a click on a way to
+# draw, one on a colour, and one beside the sheet, which keeps them.
+wait 1500
+key 5
+wait 900
+key f4
+wait 700
+dump look-hall-0.cells
+key down
+wait 700
+key enter
+wait 900
+dump look-hall-1.cells
+key right
+wait 1500
+dump look-hall-2.cells
+key f4
+wait 600
+click 6 29
+click 30 26
+wait 600
+dump look-hall-3.cells
+click 60 4
+wait 900
+dump look-hall-4.cells

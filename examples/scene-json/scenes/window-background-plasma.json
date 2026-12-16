@@ -1,0 +1,15 @@
+{
+ "size": [
+  100,
+  40
+ ],
+ "timeUs": 1200000,
+ "steps": [
+  {
+   "op": "shade",
+   "id": "background",
+   "background": "plasma",
+   "repaintUs": 33000
+  }
+ ]
+}

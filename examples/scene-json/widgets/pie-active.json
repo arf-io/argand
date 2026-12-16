@@ -1,0 +1,221 @@
+{
+ "size": [
+  80,
+  24
+ ],
+ "timeUs": 650000,
+ "steps": [
+  {
+   "op": "define",
+   "path": "/fill",
+   "value": "#11171e"
+  },
+  {
+   "op": "define",
+   "path": "/active",
+   "value": false
+  },
+  {
+   "op": "define",
+   "path": "/value",
+   "value": 0.35
+  },
+  {
+   "op": "panel",
+   "id": "screen",
+   "fill": "#101319"
+  },
+  {
+   "op": "box",
+   "id": "place",
+   "parent": "screen",
+   "kind": "stack",
+   "padding": {
+    "left": 8,
+    "top": 5
+   },
+   "item": {
+    "columns": {
+     "min": 28,
+     "max": 28,
+     "bounded": true
+    },
+    "rows": {
+     "min": 12,
+     "max": 12,
+     "bounded": true
+    }
+   }
+  },
+  {
+   "op": "panel",
+   "id": "slot",
+   "parent": "place",
+   "fill": {
+    "expression": {
+     "path": "/fill"
+    }
+   }
+  },
+  {
+   "op": "define",
+   "path": "/data",
+   "type": "json",
+   "value": [
+    {
+     "x": 0,
+     "y": 3,
+     "color": {
+      "space": "oklch",
+      "channels": [
+       0.72,
+       0.09,
+       180
+      ]
+     }
+    },
+    {
+     "x": 1,
+     "y": 5,
+     "color": {
+      "space": "oklch",
+      "channels": [
+       0.72,
+       0.09,
+       259
+      ]
+     }
+    },
+    {
+     "x": 2,
+     "y": 2,
+     "color": {
+      "space": "oklch",
+      "channels": [
+       0.72,
+       0.09,
+       338
+      ]
+     }
+    },
+    {
+     "x": 3,
+     "y": 4,
+     "color": {
+      "space": "oklch",
+      "channels": [
+       0.72,
+       0.09,
+       57
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "op": "plot",
+   "id": "widget",
+   "parent": "slot",
+   "sampling": "braille",
+   "average": "srgb",
+   "foreground": "#71c2bc",
+   "background": {
+    "expression": {
+     "path": "/fill"
+    }
+   },
+   "domain": {
+    "x": {
+     "min": 0,
+     "max": 1
+    },
+    "y": {
+     "min": 0,
+     "max": 1
+    }
+   },
+   "sampleCenters": true,
+   "kind": "pie",
+   "sampleColors": true,
+   "startDegrees": 90,
+   "rimInset": 0.5,
+   "holeRatio": 0.6164414002968976,
+   "data": {
+    "expression": {
+     "path": "/data"
+    }
+   }
+  },
+  [
+   {
+    "op": "set",
+    "path": "/fill",
+    "value": "#263837"
+   },
+   {
+    "op": "set",
+    "path": "/active",
+    "value": true
+   },
+   {
+    "op": "set",
+    "path": "/value",
+    "value": 0.8
+   },
+   {
+    "op": "set",
+    "path": "/data",
+    "value": [
+     {
+      "x": 0,
+      "y": 4,
+      "color": {
+       "space": "oklch",
+       "channels": [
+        0.72,
+        0.09,
+        180
+       ]
+      }
+     },
+     {
+      "x": 1,
+      "y": 2,
+      "color": {
+       "space": "oklch",
+       "channels": [
+        0.72,
+        0.09,
+        259
+       ]
+      }
+     },
+     {
+      "x": 2,
+      "y": 5,
+      "color": {
+       "space": "oklch",
+       "channels": [
+        0.72,
+        0.09,
+        338
+       ]
+      }
+     },
+     {
+      "x": 3,
+      "y": 3,
+      "color": {
+       "space": "oklch",
+       "channels": [
+        0.72,
+        0.09,
+        57
+       ]
+      }
+     }
+    ]
+   }
+  ]
+ ]
+}

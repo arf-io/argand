@@ -1,0 +1,15 @@
+# camera_sky poses script: path-camera. The language is described in ../poses.c.
+camera 0.0 0.0 0.0 10.0 -5.0 0.0
+path camera 3.0 loop 1 -6.0 2.0 -6.0 6.0 2.0 -6.0 6.0 2.0 6.0 -6.0 2.0 6.0
+time 0
+print-path
+time 1200000
+print-path
+time 4000000
+print-path
+time 9000000
+print-path
+time 17000000
+print-path
+time 30000000
+print-path

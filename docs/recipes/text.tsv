@@ -1,0 +1,37 @@
+algorithm	profile	capability	required_behavior	identity
+0	0	TEXT-09	Settle at once: opacity 1 for show, 0 for hide; hue i*hueSpread is kept (OKLab).	text/direct-ink
+1	0	TEXT-09	Opacity p for show, 1-p for hide, with p the eased progress; hue i*hueSpread.	text/ink-dissolve
+2	0	TEXT-10	x += (r-.5)*2*scatter*away + sin(180*raw)*wind*(b-.5); y -= distance*(.4+.6b)*away; opacity min(1,2p) or 1-p.	text/glyph-rain
+3	0	TEXT-09	Glyph alphabet[unit(seed^(i+1)*919, floor(age*scrambleHz))*n] while active, also before a hide's delay; opacity min(1,4p) or 1-p.	text/cipher-resolve
+4	0	TEXT-09	Glyph alphabet[floor(start+raw*(n*cycles+distance)) mod n] from a seeded start; opacity scaled by .65+.35*(.18+.82|cos(180*frac)|).	text/station-board
+5	0	TIME-07	Stepped visibility at rank*stagger in forward order; no jitter or duration variation.	text/ribbon-left
+6	0	TIME-07	As algorithm 5 in reverse order.	text/ribbon-right
+7	0	TEXT-10	x += +/-(width+scatter)*away (show from the right, hide to the left); opacity min(1,3p) or 1-p.	text/travelling-line
+8	0	TEXT-10	Angle r*360 + raw*360*cycles; x += cos*scatter*away, y += sin*distance*away*.5; opacity min(1,2p) or 1-p.	text/satellite-type
+9	0	TEXT-10	x += (cos(r*360)*.7*width + .5*width - column)*away, y += sin(r*360)*distance*away; opacity min(1,3p) or 1-p.	text/star-map-type
+10	0	TEXT-10	Parity lanes x += +/-scatter*away, y += -/+.3*distance*away; hue i*hueSpread + 80*sin(180*raw); opacity p or 1-p.	text/prism-stitch
+11	0	TEXT-10	x += sin(180*raw*(2+cycles) + r*360)*scatter*away + wind*away; y travels by distance*(.5+.5b); opacity min(1,2.5p) or 1-p.	text/gravity-loom
+12	0	TEXT-09	Glyph U+2500 while raw < .18, also before a hide's delay; x += +/-2*away by parity; opacity min(1,5p) or 1-p.	text/scanline-type
+13	0	TEXT-10	y += +/-distance*away + sin(540*raw)*overshoot*distance*(1-raw); opacity p or 1-p.	text/elastic-type
+14	0	TIME-07	Stepped visibility at rank*stagger in forward order.	text/keystep
+15	0	TEXT-10	x += -scatter*away left of width/2, +scatter*away right of it; opacity min(1,2p) or 1-p.	text/curtain-type
+16	0	TEXT-10	Travel t = 1-p (show) or p (hide); x += (r-.5)*scatter*t + wind*t*t; y += distance*(.45+.55b)*t*t; opacity p or 1-p.	text/glyph-fall
+17	0	TEXT-09	As 16 with a lift and fall arc and sine drift; above travel .3 the glyph is one of U+00B7 U+2219 U+2801 U+2808 by index.	text/ash-type
+0	1	TEXT-09	Settle at once without hue.	text/instant-ink
+1	1	TEXT-09	Opacity smoothstep of the linear visibility fraction.	text/velvet-dissolve
+2	1	TEXT-10	x += (r-.5)*scatter*away + sin(180*raw)*(b-.5)*wind; y += -/+distance*(.4+.6b)*away; opacity min(1,3raw) or min(1,2(1-raw)); two echoes.	text/skyfall-type
+3	1	TEXT-09	Glyph alphabet[unit(seed^i, floor(age*scrambleHz))*n] after onset; opacity min(1,5raw) or 1-raw.	text/static-resolve
+4	1	TEXT-09	Step the alphabet at scrambleHz to the target (a target outside it is appended); y += .35*away*sin(.18*age*scrambleHz); blank before onset.	text/departure-board
+5	1	TEXT-10	x += -scatter*away; opacity smoothstep of visibility.	text/weft-left
+6	1	TEXT-10	x += scatter*away; opacity smoothstep of visibility.	text/weft-right
+18	1	TEXT-10	y += distance*away (show rises into place; hide moves up); opacity smoothstep of visibility.	text/rising-ink
+16	1	TEXT-10	y += -distance*away (mirror of 18); opacity smoothstep of visibility.	text/falling-ink
+7	1	TEXT-10	x += +/-(count+scatter)*away; opacity linear visibility.	text/ticker-type
+19	1	TEXT-10	x = line midpoint + (column - midpoint)*(1-away), rounded half up on the absolute coordinate.	text/iris-type
+9	1	TEXT-10	Angle r*360 + away*cycles*360; x += cos*scatter*away, y += sin*distance*away; hue hueSpread*away; two echoes.	text/constellation-type
+20	1	TEXT-10	x += sin((i mod 3)*120 + 360*away)*scatter*away; y += +/-distance*away by parity; hue ((i mod 3)-1)*hueSpread*away; two echoes.	text/prism-weave
+21	1	TEXT-10	y += sin(i*.55 rad - 360*away)*distance*away; x += wind*away.	text/ink-tide
+22	1	TEXT-10	x -= scatter*away; y -= sin(180*raw)*distance*(.4+.6r); hue hueSpread*away; two echoes.	text/comet-stitch
+8	1	TEXT-10	x += sin(360*cycles*away)*scatter*away; y += cos(360*cycles*away)*distance*away; two echoes.	text/orbital-type
+23	1	TEXT-10	x += +/-scatter*away by parity; y -= distance*sin(90*away).	text/folded-type
+24	1	TEXT-10	x += +/-.4*scatter*away and y += +/-distance*away by parity.	text/zipper-type

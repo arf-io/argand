@@ -1,0 +1,11 @@
+{"size": [60, 12], "steps": [
+ {"op": "panel", "id": "screen", "fill": "#0c0d16"},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column", "padding": {"left": 3, "top": 1, "right": 3, "bottom": 1}, "gap": 1, "items": [{"growColumns": true}, {"growColumns": true}, {"growColumns": true, "growRows": true}, {"growColumns": true}, {"growColumns": true}]},
+ {"op": "label", "id": "title", "parent": "page", "text": "BACKUP", "foreground": "#b7b8d2"},
+ {"op": "rule", "id": "line", "parent": "page", "foreground": "#2a2b42"},
+ {"op": "label", "id": "body", "parent": "page", "wrap": "word", "text": "Nightly copy of the photo library. 41,208 of 66,000 files.", "foreground": "#6d6f98"},
+ {"op": "progress", "id": "bar", "parent": "page", "value": 62, "maximum": 100, "filled": {"foreground": "#69a9a5", "background": "#191a2a"}, "remaining": {"foreground": "#2a2b42", "background": "#191a2a"}, "ramp": {"kind": "eighths-right"}},
+ {"op": "box", "id": "foot", "parent": "page", "kind": "row", "gap": 1, "items": [{}, {"growColumns": true}]},
+ {"op": "wait", "id": "spin", "parent": "foot", "phaseUs": 120000, "foreground": "#69a9a5"},
+ {"op": "label", "id": "keys", "parent": "foot", "text": "copying  ·  q quits", "foreground": "#4a4c6e"}
+]}

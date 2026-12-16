@@ -1,0 +1,25 @@
+# exhibit signal
+# size 80x24
+# A window with room for ten of the thirteen ways to draw. The list follows
+# the mark to glow, to the last one and back to the first; what is kept is
+# the last one.
+wait 1800
+key f4
+wait 700
+dump look-glow-0.cells
+key left
+key end
+key up
+key up
+wait 700
+dump look-glow-1.cells
+key end
+wait 700
+dump look-glow-2.cells
+key home
+wait 500
+dump look-glow-3.cells
+key end
+key enter
+wait 900
+dump look-glow-4.cells

@@ -1,0 +1,31 @@
+{
+ "schema": "argand.project.v1",
+ "name": "Status board (v1 project)",
+ "seed": 73,
+ "width": 64,
+ "height": 20,
+ "background": 726043,
+ "timeUs": 650000,
+ "timeline": [],
+ "final": [],
+ "commands": [{"op": "environment", "stars": 0, "style": "solid", "background": 726043}],
+ "resources": {},
+ "prompt": {"active": true, "text": ""},
+ "elements": [
+  {"id": 1, "kind": "text", "name": "Heading", "geometry": {"x": 2, "y": 1, "width": 40, "height": 1},
+   "props": {"text": "Status board", "padding": 0, "border": "none", "material": 1, "backgroundMaterial": 2, "alpha": 1, "enabled": true},
+   "events": {"activate": []}},
+  {"id": 2, "kind": "button", "name": "Refresh", "geometry": {"x": 2, "y": 4, "width": 20, "height": 3},
+   "props": {"text": "Refresh", "padding": 1, "border": "none", "material": 1, "backgroundMaterial": 2, "alpha": 1, "enabled": true},
+   "events": {"activate": [{"op": "draft", "text": "refresh"}]}},
+  {"id": 3, "kind": "progress", "name": "Load", "geometry": {"x": 2, "y": 8, "width": 26, "height": 3},
+   "props": {"text": "Load", "value": 65, "min": 0, "max": 100, "padding": 1, "border": "none", "material": 1, "backgroundMaterial": 2, "alpha": 1, "enabled": true},
+   "events": {"activate": []}},
+  {"id": 4, "kind": "bars", "name": "Traffic", "geometry": {"x": 32, "y": 3, "width": 28, "height": 10},
+   "props": {"text": "Traffic", "data": [0.2, 0.5, 0.35, 0.8, 0.6, 0.95], "sampling": "braille", "padding": 1, "border": "rounded", "material": 1, "backgroundMaterial": 2, "alpha": 1, "enabled": true},
+   "events": {"activate": []}},
+  {"id": 5, "kind": "checkbox", "name": "Alerts", "geometry": {"x": 2, "y": 12, "width": 24, "height": 3},
+   "props": {"text": "Alerts", "padding": 1, "border": "none", "material": 1, "backgroundMaterial": 2, "alpha": 1, "enabled": true},
+   "events": {"activate": []}}
+ ]
+}

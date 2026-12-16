@@ -1,0 +1,32 @@
+# camera_sky poses script: grab-crane-pan. The language is described in ../poses.c.
+screen 80 24 80 20
+camera 0.0 10.0 40.0 0.0 -14.0 0.0
+rig crane
+crane 0.0 0.0 0.0 0.0 12.0 36.0
+mesh -12.0 -6.0 -4.0 12.0 -6.0 -4.0 12.0 10.0 -4.0
+mesh -12.0 -6.0 -4.0 12.0 10.0 -4.0 -12.0 10.0 -4.0
+mesh -20.0 -6.0 6.0 20.0 -6.0 6.0 0.0 -6.0 -30.0
+time 100000
+grab 40.0 8.0
+time 150000
+drag 3.0 0.0
+print
+time 200000
+drag 4.0 2.0
+print
+time 250000
+drag -1.0 3.0
+print
+release
+time 400000
+grab 44.0 9.0
+time 450000
+drag -4.0 0.0 pan
+print
+time 500000
+drag -2.0 3.0 pan
+print
+time 550000
+drag 1.0 3.0 pan
+print
+release
