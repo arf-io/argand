@@ -250,6 +250,25 @@ static void by_hand(void)
     CHECK(count("unread") == 2 && any_note("unread", 15, "the text of label `level` is computed (from ``${level}``)"));
 }
 
+/* A command whose id is longer than a note names: the note shows it cut, with "...", and the notes stay text.
+ * A character of three bytes lies where the cut falls. */
+static void long_ids(void)
+{
+    char id[121];
+    memset(id, 'x', 90);
+    memcpy(id + 90, "\xe6\xbc\xa2", 3);
+    memset(id + 93, 'y', 27);
+    id[120] = 0;
+    char program[512];
+    snprintf(program, sizeof program, "import sys\nlevel = len(sys.argv)\nscene.command(f'{{\"op\":\"label\",\"id\":\"%s\",\"text\":\"{level}\"}}')\n", id);
+    CHECK(import_text("long.py", program) == ARGAND_RESULT_OK);
+    CHECK(count("commands") == 1 && count("unread") == 1);
+    char named[128];
+    snprintf(named, sizeof named, "the text of label `%.90s", id);
+    CHECK(any_note("unread", 3, named) && any_note("unread", 3, "...` is computed (from `level`)"));
+    CHECK(!strstr(what("unread", 0), "yyy"));      /* cut before the end */
+}
+
 /* The Gallery's signal desk feed, written in all five languages: one format of five commands with values made each frame. */
 static void signal_feeds(void)
 {
@@ -817,6 +836,7 @@ int main(int argc, char **argv)
     }
     exports();
     by_hand();
+    long_ids();
     signal_feeds();
     traps();
     printable_notes();

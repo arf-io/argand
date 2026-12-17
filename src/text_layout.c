@@ -95,8 +95,8 @@ bool argand_text_layout_options_valid(const ArgandTextLayoutOptions *options)
            extent_valid(options->bounds.rows) &&
            (options->wrap == ARGAND_WRAP_NONE || options->wrap == ARGAND_WRAP_WORD ||
             options->wrap == ARGAND_WRAP_CLUSTER) &&
-           (options->align == ARGAND_TEXT_ALIGN_START || options->align == ARGAND_TEXT_ALIGN_CENTER ||
-            options->align == ARGAND_TEXT_ALIGN_END) &&
+           (options->align == ARGAND_ALIGN_START || options->align == ARGAND_ALIGN_CENTER ||
+            options->align == ARGAND_ALIGN_END) &&
            (options->base_direction == ARGAND_DIRECTION_AUTO || options->base_direction == ARGAND_DIRECTION_LTR ||
             options->base_direction == ARGAND_DIRECTION_RTL);
 }
@@ -466,12 +466,12 @@ static void place_marker(ArgandTextLayout *layout, LayoutRow *row, uint32_t colu
     else layout->end = anchor;
 }
 
-static int32_t row_origin(const ArgandTextLayout *layout, const LayoutRow *row, ArgandTextAlign align)
+static int32_t row_origin(const ArgandTextLayout *layout, const LayoutRow *row, ArgandAlign align)
 {
     const int32_t padding = (int32_t)(layout->size.columns - row->columns);
-    if (align == ARGAND_TEXT_ALIGN_CENTER) return padding / 2;
+    if (align == ARGAND_ALIGN_CENTER) return padding / 2;
     const bool rtl = row->base & 1u;
-    return (align == ARGAND_TEXT_ALIGN_START ? rtl : !rtl) ? padding : 0;
+    return (align == ARGAND_ALIGN_START ? rtl : !rtl) ? padding : 0;
 }
 
 static ArgandResult place_logical_range(ArgandTextLayout *layout, size_t first, size_t end,

@@ -42,7 +42,7 @@ authored ones. A `null` on a nullable field resets it to its default.
 A panel shows the fill it was given last: its own `fill` lies over its
 material's, and a later command with a `material` that fills drops it.
 Common fields:
-`id` (1 to 63 of `A-Z a-z 0-9 _ - .`), `parent` (fixed at creation, absent
+`id` (`A-Z a-z 0-9 _ - .`, up to 255 bytes or the scene's `id_bytes`), `parent` (fixed at creation, absent
 mounts at the tree root, which holds one element), `role`, `enabled`,
 `focusable`, `hitTestable`, `ownColors` (the element and what is in it keep
 their colours when the scene is shown through a colour map, as a swatch

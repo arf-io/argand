@@ -8,7 +8,7 @@ import {Playback} from './player.mjs';
 import {Stage, describeScene, renderMirror, summarize} from './stage.mjs';
 import {Clock} from './loop.mjs';
 import {fieldsForm, requiredDefaults} from './fields.mjs';
-import {$, base64Bytes, copyText, download, h, pageData} from './dom.mjs';
+import {$, base64Bytes, copyText, download, h, pageData, fill} from './dom.mjs';
 import {appHeader, fitCellWidth, formatTime, showFatal, tabs} from './chrome.mjs';
 import {History, LAYERS, CATALOG_KINDS, ROOT, activationCommand, compileProject, createProject, elementAt, exportProject, exportV1,
         importProject, isCatalog, nextId, catalogOpOf, placeCatalog, rootOf, subtree, validateProject} from './project.mjs';
@@ -566,7 +566,7 @@ class Workshop {
             try { v = JSON.parse(activation.value || '[]'); } catch (err) { this.message(`Activation: ${err.message}`, true); return; }
             this.edit(p => { p.elements.find(x => x.id === e.id).activation = v; }, `Activation of ${e.id} set.`);
         });
-        this.elementPanel.replaceChildren(
+        fill(this.elementPanel,
             h('div', {class: 'panel-row'}, h('span', {class: 'caps', text: 'Element'}), h('code', {text: e.id})),
             h('p', {class: 'op-help'}, h('code', {text: e.op}), ` ${op?.help ?? ''}`),
             h('div', {class: 'field'}, h('label', {for: 'element-name', text: 'name'}),
@@ -619,7 +619,7 @@ class Workshop {
             onchange: async e => { const f = e.target.files?.[0]; if (f) await this.importText(await f.text()); e.target.value = ''; }});
         const inCatalog = isCatalog(p);
         this.importStock ??= h('input', {type: 'checkbox', id: 'import-stock'});
-        this.projectPanel.replaceChildren(
+        fill(this.projectPanel,
             h('div', {class: 'toolbar'},
               h('button', {type: 'button', text: 'New', onclick: () => this.newProject()}),
               h('button', {type: 'button', text: 'Import…', onclick: () => file.click()}), file,

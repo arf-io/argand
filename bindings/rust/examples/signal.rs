@@ -116,7 +116,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             emoji: raw::ARGAND_WIDTH_TWO,
         },
         wrap: raw::ARGAND_WRAP_NONE,
-        align: raw::ARGAND_TEXT_ALIGN_START,
+        align: raw::ARGAND_ALIGN_START,
         direction: raw::ARGAND_DIRECTION_AUTO,
         tab_stop: 4,
         ellipsis: false,

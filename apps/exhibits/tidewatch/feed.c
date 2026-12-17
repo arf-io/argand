@@ -37,7 +37,7 @@
 #define NET_SLOTS 60
 #define AREA_BARS 180       /* bars in a filled chart: about one per column of braille */
 #define SAMPLE_SECONDS 0.5
-#define FEED_US 90000
+#define FEED_US ARGAND_FRAME_US
 
 /* The Tidal Glass story. */
 #define FAINT "#2d505e"

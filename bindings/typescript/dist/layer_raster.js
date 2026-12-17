@@ -1,8 +1,8 @@
-import { nativeField, nativeSize, packedColor, pointerSlot, readCellStyle, samplingModes, setNativeField, toU32, writeNativeSize } from "./native.js";
+import { nativeField, nativeSize, packedColor, pointerSlot, readCellStyle, glyphStyles, setNativeField, toU32, writeNativeSize } from "./native.js";
 import { field, writeVector } from "./spatial.js";
 const roles = ["fill", "detail", "blade"];
 function writeTag(arena, address, tag, failure) {
-    const type = "ArgandLayerTag", role = roles.indexOf(tag?.role ?? "fill"), sampling = samplingModes.indexOf(tag?.sampling ?? "cell");
+    const type = "ArgandLayerTag", role = roles.indexOf(tag?.role ?? "fill"), sampling = glyphStyles.indexOf(tag?.sampling ?? "cell");
     if (role < 0 || sampling < 0)
         throw failure(1);
     setNativeField(arena, address, type, "owner", toU32(tag?.owner ?? 0));
@@ -59,7 +59,7 @@ export function layerRasterBindings(raw, failure, createFrame) {
                 setNativeField(arena, settings, type, "kept_layers", toU32(options.keptLayers ?? 0));
                 arena.setFloat64(field(arena, settings, type, "depth_scale"), options.depthScale ?? 0);
                 setNativeField(arena, settings, type, "merge_depth", toU32(options.mergeDepth ?? 0));
-                const sampling = samplingModes.indexOf(options.sampling ?? "cell");
+                const sampling = glyphStyles.indexOf(options.sampling ?? "cell");
                 if (sampling < 0)
                     throw failure(1);
                 setNativeField(arena, settings, type, "sampling", sampling);
@@ -92,7 +92,7 @@ export function layerRasterBindings(raw, failure, createFrame) {
                         return undefined;
                     return { depth: arena.float64(depth), tag: { owner: nativeField(arena, tag, "ArgandLayerTag", "owner"),
                             role: roles[nativeField(arena, tag, "ArgandLayerTag", "role")], priority: nativeField(arena, tag, "ArgandLayerTag", "priority"),
-                            sampling: samplingModes[nativeField(arena, tag, "ArgandLayerTag", "sampling")] } };
+                            sampling: glyphStyles[nativeField(arena, tag, "ArgandLayerTag", "sampling")] } };
                 }),
                 triangle: (view, points, value) => use((arena, raster) => {
                     const corners = arena.allocate(arena.api.size("ArgandVec3") * 3);

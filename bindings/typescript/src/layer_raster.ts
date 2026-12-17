@@ -1,13 +1,13 @@
 import type { Color, OffscreenFrame, Point, SampledCell, Size, Vec3 } from "./index.js";
 import type { RawAPI, RawArena } from "./raw.js";
-import { nativeField, nativeSize, packedColor, pointerSlot, readCellStyle, samplingModes, setNativeField, toU32,
+import { nativeField, nativeSize, packedColor, pointerSlot, readCellStyle, glyphStyles, setNativeField, toU32,
   writeNativeSize } from "./native.js";
 import { field, writeVector } from "./spatial.js";
 
 /* Layered sample rasters (<argand/layer_raster.h>): the drawing path of
  * the surface, flow and hull studies. */
 
-type Sampling = typeof samplingModes[number];
+type Sampling = typeof glyphStyles[number];
 
 export interface LayerTag {
   /** Zero draws but never owns a cell. Owners compete by priority, then depth. */
@@ -82,7 +82,7 @@ type Failure = (code: number) => Error;
 const roles = ["fill", "detail", "blade"] as const;
 
 function writeTag(arena: RawArena, address: number, tag: LayerTag | undefined, failure: Failure): void {
-  const type = "ArgandLayerTag", role = roles.indexOf(tag?.role ?? "fill"), sampling = samplingModes.indexOf(tag?.sampling ?? "cell");
+  const type = "ArgandLayerTag", role = roles.indexOf(tag?.role ?? "fill"), sampling = glyphStyles.indexOf(tag?.sampling ?? "cell");
   if (role < 0 || sampling < 0) throw failure(1);
   setNativeField(arena, address, type, "owner", toU32(tag?.owner ?? 0));
   setNativeField(arena, address, type, "role", role);
@@ -142,7 +142,7 @@ export function layerRasterBindings(raw: RawAPI, failure: Failure, createFrame: 
         setNativeField(arena, settings, type, "kept_layers", toU32(options.keptLayers ?? 0));
         arena.setFloat64(field(arena, settings, type, "depth_scale"), options.depthScale ?? 0);
         setNativeField(arena, settings, type, "merge_depth", toU32(options.mergeDepth ?? 0));
-        const sampling = samplingModes.indexOf(options.sampling ?? "cell");
+        const sampling = glyphStyles.indexOf(options.sampling ?? "cell");
         if (sampling < 0) throw failure(1);
         setNativeField(arena, settings, type, "sampling", sampling);
         arena.result("argand_layer_raster_create", pointerSlot(arena, 0), pointerSlot(arena, settings), pointerSlot(arena, out));
@@ -174,7 +174,7 @@ export function layerRasterBindings(raw: RawAPI, failure: Failure, createFrame: 
           if (arena.unsigned(found, arena.api.size("_Bool")) === 0n) return undefined;
           return { depth: arena.float64(depth), tag: { owner: nativeField(arena, tag, "ArgandLayerTag", "owner"),
             role: roles[nativeField(arena, tag, "ArgandLayerTag", "role")], priority: nativeField(arena, tag, "ArgandLayerTag", "priority"),
-            sampling: samplingModes[nativeField(arena, tag, "ArgandLayerTag", "sampling")] } };
+            sampling: glyphStyles[nativeField(arena, tag, "ArgandLayerTag", "sampling")] } };
         }),
         triangle: (view, points, value) => use((arena, raster) => {
           const corners = arena.allocate(arena.api.size("ArgandVec3") * 3);

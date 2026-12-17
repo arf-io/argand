@@ -16,7 +16,7 @@ def open(scene: object) -> State:
 
 
 def feed(scene: object, now_us: int, state: State) -> None:
-    if state.last_feed and now_us - state.last_feed < 90000:
+    if state.last_feed and now_us - state.last_feed < 16666:  # a frame at 60 a second
         return
     state.last_feed = now_us
     t = now_us / 1e6

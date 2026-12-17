@@ -240,7 +240,7 @@ static ArgandResult paint_segments(const Digits *state, const DigitsText *text, 
         if (digit == ':') {
             /* Centered in its slot, on a cell boundary unless the samples are single dots. */
             int64_t x = left + ((int64_t)digit_cells * 2 - stroke) / 2;
-            if (options->sampling != ARGAND_SAMPLE_BRAILLE) x -= x % 2;
+            if (options->sampling != ARGAND_GLYPHS_BRAILLE) x -= x % 2;
             result = segment_fill(state,canvas,paint,slot,7,x,height / 4 - stroke / 2,stroke,stroke);
             if (result == ARGAND_RESULT_OK)
                 result = segment_fill(state,canvas,paint,slot,7,x,3 * height / 4 - stroke / 2,stroke,stroke);

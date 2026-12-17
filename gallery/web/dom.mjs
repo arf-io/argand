@@ -14,6 +14,13 @@ export function h(tag, attributes = {}, ...children) {
     return e;
 }
 
+// Puts children in parent in place of what it held. Like h(), it leaves out null, undefined and false, which
+// replaceChildren would write as those words.
+export function fill(parent, ...children) {
+    parent.replaceChildren(...children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false));
+    return parent;
+}
+
 export const $ = (selector, root = document) => root.querySelector(selector);
 
 let ids = 0;

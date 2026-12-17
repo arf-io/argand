@@ -140,7 +140,7 @@ element that arrives.
  {"op": "panel", "id": "screen", "fill": "#0c0d16"},
  {"op": "box", "id": "layers", "parent": "screen", "kind": "stack",
   "item": {"growColumns": true, "growRows": true}},
- {"op": "backdrop", "id": "sky", "parent": "layers", "hitTestable": false, "frameUs": 33000,
+ {"op": "backdrop", "id": "sky", "parent": "layers", "hitTestable": false, "frameUs": 16666,
   "layers": [
    {"kind": "field", "field": {"sky": "haze",
      "skyOptions": {"background": "#0c0d16", "hazeDepth": 0.7, "hazeTurnSeconds": 60}}},
@@ -157,7 +157,7 @@ element that arrives.
             {"growColumns": true}]},
  {"op": "text-effect", "id": "headline", "parent": "page", "hitTestable": false,
   "text": "ARRIVALS FROM THE OUTER LINE", "foreground": "#eeedf8",
-  "transition": "departure-board", "startUs": 0, "frameUs": 33000},
+  "transition": "departure-board", "startUs": 0, "frameUs": 16666},
  {"op": "digits", "id": "count", "parent": "page", "value": 2030, "face": "segments",
   "sampling": "braille", "stroke": 1, "foreground": "#af88bb"},
  {"op": "label", "id": "foot", "parent": "page", "text": "platforms open", "foreground": "#6d6f98"}

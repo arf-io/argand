@@ -11,7 +11,7 @@ project(ArgandTerminalGallery LANGUAGES C)
 # looks) or, for catalog command documents, in the catalog vocabulary;
 # the families are compiled with catalog/cmake/families.cmake, which keeps
 # their shared helper names apart, as catalog_run and the WASM module do.
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial graph simulation posix_host)
+find_package(Argand 0.2 CONFIG REQUIRED COMPONENTS spatial graph simulation posix_host)
 
 get_filename_component(REPO "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 set(RUNNER_DIR "${REPO}/examples/scene-json")

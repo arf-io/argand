@@ -31,7 +31,7 @@ static Fixture fixture(const ArgandStatusAreaOptions *options)
     const ArgandPanelOptions screen = {.fill = ground};
     CHECK(argand_tree_create(NULL,&f.tree) == ARGAND_RESULT_OK);
     CHECK(argand_panel_mount(f.tree,(ArgandNodeId){0},display,&screen,&root) == ARGAND_RESULT_OK);
-    const ArgandBoxLayout place = {.kind=ARGAND_BOX_LAYOUT_STACK,.padding={.left=2,.top=3,.right=0,.bottom=0},.gap=0,.horizontal=ARGAND_BOX_START,.vertical=ARGAND_BOX_START,
+    const ArgandBoxLayout place = {.kind=ARGAND_BOX_LAYOUT_STACK,.padding={.left=2,.top=3,.right=0,.bottom=0},.gap=0,.horizontal=ARGAND_ALIGN_START,.vertical=ARGAND_ALIGN_START,
                                    .fallback={.columns={.min=30,.max=30,.bounded=true},.rows={.min=5,.max=5,.bounded=true},.grow_columns=false,.grow_rows=false},.items=NULL,.item_count=0};
     CHECK(argand_box_layout_mount(f.tree,root,display,&place,&slot) == ARGAND_RESULT_OK);
     CHECK(argand_status_area_mount(f.tree,slot,interactive,options,&f.area) == ARGAND_RESULT_OK);

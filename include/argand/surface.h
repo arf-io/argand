@@ -7,16 +7,8 @@
 extern "C" {
 #endif
 
-typedef enum ArgandSurfaceMaskKind {
-    ARGAND_MASK_RECTANGLE,
-    ARGAND_MASK_ELLIPSE,
-    ARGAND_MASK_DIAMOND,
-    ARGAND_MASK_ROUNDED_RECTANGLE,
-    ARGAND_MASK_ALPHA
-} ArgandSurfaceMaskKind;
-
 typedef struct ArgandSurfaceMask {
-    ArgandSurfaceMaskKind kind;
+    ArgandShape kind;           /* RECTANGLE, ROUNDED, ELLIPSE, DIAMOND or ALPHA (base.h). */
     ArgandCellRect bounds;
     double radius;              /* Rounded rectangle, in cells. */
     const uint8_t *alpha;       /* Alpha mask, row-major. */
@@ -28,13 +20,7 @@ typedef struct ArgandSurfaceMask {
  * relative to origin, a frame position. A callback may change what is
  * drawn or clear *keep to drop it. Either callback may be NULL. Cells that
  * are composited from another frame are not offered again. */
-typedef struct ArgandSurfaceGlyph {
-    ArgandCellPoint position;
-    ArgandByteView glyph;          /* Replacement bytes must outlive the callback. */
-    uint8_t columns;
-    ArgandCellStyle style;
-    ArgandOwnerToken owner;
-} ArgandSurfaceGlyph;
+/* A glyph write is an ArgandPlacedGlyph (frame.h); replacement bytes must outlive the callback. */
 typedef struct ArgandSurfaceFill { ArgandCellRect bounds; ArgandRgba color; ArgandOwnerToken owner; } ArgandSurfaceFill;
 /* One cell a write is about to change, offered to a tap's compositor after
  * the glyph and fill callbacks. beneath is the cell as composed so far: the
@@ -58,7 +44,7 @@ typedef struct ArgandSurfaceBlend {
     ArgandOwnerToken owner;
 } ArgandSurfaceBlend;
 typedef struct ArgandSurfaceTap {
-    ArgandResult (*glyph)(void *user, ArgandSurfaceGlyph *glyph, bool *keep);
+    ArgandResult (*glyph)(void *user, ArgandPlacedGlyph *glyph, bool *keep);
     ArgandResult (*fill)(void *user, ArgandSurfaceFill *fill, bool *keep);
     void *user;
     ArgandCellPoint origin;

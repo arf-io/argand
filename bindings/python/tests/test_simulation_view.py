@@ -12,7 +12,7 @@ from support import publish
 if not {"spatial", "simulation"} <= set(available_components()):
     raise unittest.SkipTest("spatial and simulation omitted from this wheel")
 
-from argand.canvas import SamplingMode
+from argand.canvas import GlyphStyle
 from argand.deposit import DepositOverflow, DepositRules
 from argand.simulation_view import (SimBody, SimCamera, SimEmitter, SimFlow, SimFloor, SimSink, SimSurface,
                                       SimTriangle, SimulationOptions, SimulationViewOptions)
@@ -42,23 +42,23 @@ def pond(second_body=False):
         SimEmitter(1, seed=11, count=60, running_us=2_000_000, life_min_us=1_000_000, life_max_us=1_000_000,
                    position=(0, 3, 0), extent=(6, 0, 6), velocity=(0, -8, 0), gravity=(0, -9.81, 0), size_min=.05,
                    size_max=.08, collision=True, wets=True, colliders=(1,), contact=lib.ARGAND_SIM_CONTACT_SPLASH,
-                   alpha=1, trail_us=60000, color=INK, sampling=SamplingMode.BRAILLE),
+                   alpha=1, trail_us=60000, color=INK, sampling=GlyphStyle.BRAILLE),
         SimEmitter(2, seed=12, count=20, running_us=2_000_000, life_min_us=4_000_000, life_max_us=4_000_000,
                    position=(7, 6, 0), extent=(3, 0, 4), velocity=(0, -6, 0), gravity=(0, -2, 0), size_min=.3,
                    size_max=.5, collision=True, deposit=True, colliders=(2,), contact=lib.ARGAND_SIM_CONTACT_REST,
-                   motion=1, flutter_hz=1.4, flutter=.5, alpha=.95, color=GOLD, sampling=SamplingMode.BRAILLE),
+                   motion=1, flutter_hz=1.4, flutter=.5, alpha=.95, color=GOLD, sampling=GlyphStyle.BRAILLE),
         SimEmitter(3, seed=13, rate=20, running_us=3_000_000, life_min_us=2_000_000, life_max_us=2_000_000,
                    shape=lib.ARGAND_SIM_SHAPE_ELLIPSOID, position=(-6, 4, -4), extent=(2, 1, 2), velocity=(0, -3, 0),
                    gravity=(0, -6, 0), size_min=.2, size_max=.3, collision=True, floor=True, deposit=True,
-                   contact=lib.ARGAND_SIM_CONTACT_REST, alpha=1, color=STONE, sampling=SamplingMode.HALF_BLOCK))
+                   contact=lib.ARGAND_SIM_CONTACT_REST, alpha=1, color=STONE, sampling=GlyphStyle.HALF_BLOCK))
     floor = SimFloor(enabled=True, visible=True, restitution=.18, friction=.65, settle_speed=.6, cell_size=3,
                      alpha=.15, deposits=DepositRules(max_individual=8, max_tiles=8,
                                                       overflow=DepositOverflow.MERGE_TO_TILE),
-                     sampling=SamplingMode.HALF_BLOCK, line_color=(84, 123, 119, 255), matte_color=(55, 66, 56, 255))
+                     sampling=GlyphStyle.HALF_BLOCK, line_color=(84, 123, 119, 255), matte_color=(55, 66, 56, 255))
     flow = SimFlow(1, stages=((200_000, 400_000),), rates=((0, 1), (1_000_000, 3)),
                    method=lib.ARGAND_FLOW_STEP_EXPONENTIAL)
-    return SimulationOptions(background=(8, 19, 34, 255), sampling=SamplingMode.BRAILLE,
-                             mesh_sampling=SamplingMode.HALF_BLOCK, camera=SimCamera((0, 10, 16), pitch=-30, fov=60),
+    return SimulationOptions(background=(8, 19, 34, 255), sampling=GlyphStyle.BRAILLE,
+                             mesh_sampling=GlyphStyle.HALF_BLOCK, camera=SimCamera((0, 10, 16), pitch=-30, fov=60),
                              floor=floor, triangles=tuple(triangles), surfaces=surfaces, flows=(flow,), bodies=bodies,
                              emitters=emitters)
 
@@ -69,7 +69,7 @@ def basin():
                  SimTriangle(((4, 0, -3), (-4, 0, 3), (4, 0, 3)), STONE, 1, 1))
     flow = SimFlow(1, stages=((200_000, 400_000),), rates=((0, 1), (1_000_000, 3)),
                    method=lib.ARGAND_FLOW_STEP_EXPONENTIAL)
-    return SimulationOptions(background=(16, 24, 32, 255), sampling=SamplingMode.BRAILLE,
+    return SimulationOptions(background=(16, 24, 32, 255), sampling=GlyphStyle.BRAILLE,
                              camera=SimCamera((0, 8, 8), pitch=-45, span=12, orthographic=True),
                              triangles=triangles, surfaces=(SimSurface(1, darkening=.6),), flows=(flow,),
                              sinks=(SimSink(1, 1, .8, 3, 1_500_000, 500_000),))

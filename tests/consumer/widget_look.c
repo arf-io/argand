@@ -26,7 +26,7 @@ static void names(void)
     static const char *const expected[] = {"rule-hue", "segment-hue", "bar-ink", "pulse-fill"};
     CHECK(argand_widget_look_count() == 4);
     for (size_t i = 0; i < 4; ++i) {
-        ArgandWidgetLookInfo info;
+        ArgandNameInfo info;
         size_t index = 9;
         OK(argand_widget_look_info(i, &info));
         CHECK(!strcmp(info.name, expected[i]) && info.description[0]);
@@ -34,7 +34,7 @@ static void names(void)
         CHECK(index == i);
     }
     size_t index;
-    ArgandWidgetLookInfo info;
+    ArgandNameInfo info;
     CHECK(argand_widget_look_info(4, &info) == ARGAND_RESULT_OUT_OF_RANGE);
     CHECK(argand_widget_look_find("glow", &index) == ARGAND_RESULT_INVALID_ARGUMENT);
 }

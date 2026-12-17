@@ -28,7 +28,7 @@ static void block_rule(void)
     samples.pixels[0] = (ArgandCanvasPixel){.color=red,.covered=true};
     samples.pixels[3] = (ArgandCanvasPixel){.color=green,.covered=true};
     ArgandSampledCell cell;
-    const ArgandSampleOptions options = {.mode=ARGAND_SAMPLE_CELL,.average=ARGAND_AVERAGE_SRGB};
+    const ArgandSampleOptions options = {.mode=ARGAND_GLYPHS_CELL,.average=ARGAND_AVERAGE_SRGB};
     OK(argand_cell_sample_rule(&samples,options,ARGAND_CELL_RULE_MEAN,&cell));
     CHECK(!strcmp(cell.glyph," ") && rgb(cell.style.background,32,32,191));
     OK(argand_cell_sample_with(&samples,options,&cell));
@@ -37,7 +37,7 @@ static void block_rule(void)
     CHECK(!strcmp(cell.glyph,"\xe2\x96\x88") && rgb(cell.style.foreground,128,128,0) &&
           rgb(cell.style.background,0,0,255));
     /* The rule is for cell sampling of covered tiles only. */
-    OK(argand_cell_sample_rule(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_SRGB},ARGAND_CELL_RULE_BLOCK,&cell));
+    OK(argand_cell_sample_rule(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_SRGB},ARGAND_CELL_RULE_BLOCK,&cell));
     CHECK(!strcmp(cell.glyph,"\xe2\xa0\x91"));
     samples.pixels[0].covered = samples.pixels[3].covered = false;
     OK(argand_cell_sample_rule(&samples,options,ARGAND_CELL_RULE_BLOCK,&cell));
@@ -116,7 +116,7 @@ static ArgandTree *under(ArgandNodeId *root)
 static ArgandPlotOptions meter(const ArgandPlotDatum *data)
 {
     return (ArgandPlotOptions){.kind=ARGAND_PLOT_BARS,.data=data,.count=2,.domain={.x={.min=0,.max=1},.y={.min=0,.max=1}},.foreground=red,
-                               .background=blue,.sampling=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_SRGB,
+                               .background=blue,.sampling=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_SRGB,
                                .bar_fill=1,.bar_snap=true,.bar_horizontal=true,
                                .ground={.kind=ARGAND_PLOT_GROUND_BENEATH}};
 }
@@ -140,21 +140,21 @@ static void beneath(void)
           rgb(cell(tree,2,0).style.background,0,0,0));
     CHECK(glyph(cell(tree,0,1),"\xe2\x96\x80"));
     /* Half blocks average the ground into uncovered samples. */
-    spec.sampling = ARGAND_SAMPLE_HALF_BLOCK;
+    spec.sampling = ARGAND_GLYPHS_HALF_BLOCK;
     OK(argand_plot_set(tree,chart,&spec));
     OK(argand_tree_publish(tree,size));
     CHECK(glyph(cell(tree,0,0),"\xe2\x96\x80") && rgb(cell(tree,0,0).style.foreground,255,0,0) &&
           rgb(cell(tree,0,0).style.background,255,0,0));
     CHECK(rgb(cell(tree,1,0).style.foreground,192,64,64) && rgb(cell(tree,1,0).style.background,192,64,64));
     /* Cell sampling with the block rule: a partly lit cell is a full block of its ink. */
-    spec.sampling = ARGAND_SAMPLE_CELL;
+    spec.sampling = ARGAND_GLYPHS_CELL;
     spec.cell_rule = ARGAND_CELL_RULE_BLOCK;
     OK(argand_plot_set(tree,chart,&spec));
     OK(argand_tree_publish(tree,size));
     CHECK(glyph(cell(tree,1,0),"\xe2\x96\x88") && rgb(cell(tree,1,0).style.foreground,255,0,0) &&
           rgb(cell(tree,1,0).style.background,128,128,128));
     /* Ink alpha mixes the ink over the ground. */
-    spec.sampling = ARGAND_SAMPLE_BRAILLE;
+    spec.sampling = ARGAND_GLYPHS_BRAILLE;
     spec.ground.ink_alpha = .5;
     OK(argand_plot_set(tree,chart,&spec));
     OK(argand_tree_publish(tree,size));
@@ -201,7 +201,7 @@ static void ink(void)
     const ArgandPlotDatum data[] = {{.point={0,1},.color={0}},{.point={1,.5},.color={0}}};
     Seen seen = {0};
     ArgandPlotOptions spec = {.kind=ARGAND_PLOT_BARS,.data=data,.count=2,.domain={.x={.min=0,.max=1},.y={.min=0,.max=1}},.foreground=red,
-                              .sampling=ARGAND_SAMPLE_BRAILLE,.reveal={.start_us=0,.duration_us=1000,.easing=ARGAND_LINEAR,.style=ARGAND_PLOT_REVEAL_GROW},
+                              .sampling=ARGAND_GLYPHS_BRAILLE,.reveal={.start_us=0,.duration_us=1000,.easing=ARGAND_LINEAR,.style=ARGAND_PLOT_REVEAL_GROW},
                               .ink={.color=brighten,.user=&seen,.repaint_us=0}};
     OK(argand_plot_mount(tree,(ArgandNodeId){0},enabled,&spec,&chart));
     OK(argand_tree_tick(tree,500,ARGAND_MOTION_FULL));
@@ -231,7 +231,7 @@ static void horizontal(void)
     OK(argand_tree_create(NULL,&tree));
     const ArgandPlotDatum data[] = {{.point={0,1},.color={0}},{.point={1,.5},.color={0}}};
     ArgandPlotOptions spec = {.kind=ARGAND_PLOT_BARS,.data=data,.count=2,.domain={.x={.min=0,.max=1},.y={.min=0,.max=1}},.foreground=red,
-                              .sampling=ARGAND_SAMPLE_BRAILLE,.bar_fill=1,.bar_snap=true,.bar_horizontal=true,
+                              .sampling=ARGAND_GLYPHS_BRAILLE,.bar_fill=1,.bar_snap=true,.bar_horizontal=true,
                               .reveal={.start_us=0,.duration_us=1000,.easing=ARGAND_LINEAR,.style=ARGAND_PLOT_REVEAL_GROW}};
     OK(argand_plot_mount(tree,(ArgandNodeId){0},enabled,&spec,&chart));
     /* Two slots of four sample rows, growing from the left. */
@@ -269,7 +269,7 @@ static void sample_paint(void)
     const ArgandPaint paint = {.kind=ARGAND_PAINT_SAMPLER,.content.sampler={.sample=gradient,.user=NULL},.opacity=1};
     const ArgandPlotDatum data[] = {{.point={0,.25},.color={0}}};
     ArgandPlotOptions spec = {.kind=ARGAND_PLOT_BARS,.data=data,.count=1,.domain={.x={.min=0,.max=1},.y={.min=0,.max=1}},.foreground=red,
-                              .sampling=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_SRGB,.bar_fill=1,.bar_snap=true,
+                              .sampling=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_SRGB,.bar_fill=1,.bar_snap=true,
                               .bar_horizontal=true,.sample_paint={.paint=&paint,.origin={0,0},.index=3,.conversion={0},.repaint_us=0}};
     OK(argand_plot_mount(tree,(ArgandNodeId){0},enabled,&spec,&chart));
     OK(argand_tree_publish(tree,(ArgandCellSize){2,1}));
@@ -292,7 +292,7 @@ static void sample_paint(void)
     /* Digits take the same paint. */
     OK(argand_tree_create(NULL,&tree));
     ArgandNodeId node;
-    const ArgandDigitsOptions digits = {.value=88,.foreground=red,.face=ARGAND_DIGITS_SEGMENTS,.sampling=ARGAND_SAMPLE_BRAILLE,
+    const ArgandDigitsOptions digits = {.value=88,.foreground=red,.face=ARGAND_DIGITS_SEGMENTS,.sampling=ARGAND_GLYPHS_BRAILLE,
                                         .average=ARGAND_AVERAGE_SRGB,.sample_paint={.paint=&paint,.origin={0,0},.index=3,.conversion={0},.repaint_us=0}};
     OK(argand_digits_mount(tree,(ArgandNodeId){0},enabled,&digits,&node));
     OK(argand_tree_publish(tree,(ArgandCellSize){8,4}));
@@ -306,7 +306,7 @@ static void digits_wipe(void)
     ArgandNodeId root, node;
     ArgandTree *tree = under(&root);
     ArgandDigitsOptions spec = {.value=88,.foreground=red,.background=blue,.face=ARGAND_DIGITS_SEGMENTS,
-                                .sampling=ARGAND_SAMPLE_BRAILLE,.reveal={.start_us=100,.duration_us=1000,.easing=ARGAND_LINEAR,.style=ARGAND_PLOT_REVEAL_WIPE},
+                                .sampling=ARGAND_GLYPHS_BRAILLE,.reveal={.start_us=100,.duration_us=1000,.easing=ARGAND_LINEAR,.style=ARGAND_PLOT_REVEAL_WIPE},
                                 .ground={.kind=ARGAND_PLOT_GROUND_BENEATH}};
     OK(argand_digits_mount(tree,root,enabled,&spec,&node));
     const ArgandCellSize size = {8,4};
@@ -327,7 +327,7 @@ static void digits_wipe(void)
     CHECK(!glyph(cell(tree,5,0),"\xe2\x96\x80"));
     /* Ink alpha and the block rule apply to digits too. */
     spec.ground.ink_alpha = .5;
-    spec.sampling = ARGAND_SAMPLE_CELL;
+    spec.sampling = ARGAND_GLYPHS_CELL;
     spec.cell_rule = ARGAND_CELL_RULE_BLOCK;
     OK(argand_digits_set(tree,node,&spec));
     OK(argand_tree_publish(tree,size));

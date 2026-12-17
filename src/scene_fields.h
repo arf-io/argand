@@ -29,8 +29,8 @@ extern const ArgandSceneField style_fields[2], insets_fields[4], width_fields[2]
 ArgandCellStyle style_of(ArgandSceneArg o);
 ArgandBoxInsets insets_of(ArgandSceneArg o);
 ArgandWidthPolicy width_of(ArgandSceneArg o);
-ArgandGlyphPattern pattern_of(ArgandSceneArg o);
-ArgandGlyphRamp ramp_of(ArgandSceneArg o);
+ArgandResult pattern_of(ArgandSceneContext *c, ArgandSceneArg o, ArgandGlyphPattern *out);
+ArgandResult ramp_of(ArgandSceneContext *c, ArgandSceneArg o, ArgandGlyphRamp *out);
 ArgandBorderGlyphs border_of(ArgandSceneArg o);
 ArgandExtentRange extent_of(ArgandSceneArg o);
 ArgandBoxItem box_item_of(ArgandSceneArg o);

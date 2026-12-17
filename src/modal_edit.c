@@ -236,12 +236,12 @@ static int word_class(const ArgandModalEditor *m, uint32_t g)
  * of one class (small) or of nonblanks (big); an empty line is a word.
  * Operator ends may stop at the caret's own end (end = 2) or the end of
  * the document (end >= 1). */
-static size_t word_destination(const ArgandModalEditor *m, const Doc *d, size_t at, ArgandModalMotion motion, bool big,
+static size_t word_destination(const ArgandModalEditor *m, const Doc *d, size_t at, ArgandTextMove motion, bool big,
                                int end)
 {
-    size_t destination = motion == ARGAND_MODAL_WORD_PREVIOUS ? 0 : d->count;
+    size_t destination = motion == ARGAND_TEXT_MOVE_WORD_PREVIOUS ? 0 : d->count;
     if (!end && d->count && d->g[d->count - 1] != '\n')
-        destination = motion == ARGAND_MODAL_WORD_PREVIOUS ? 0 : d->count - 1;
+        destination = motion == ARGAND_TEXT_MOVE_WORD_PREVIOUS ? 0 : d->count - 1;
     for (size_t i = 0; i <= d->count;) {
         size_t start = i, stop = i;
         bool empty = false;
@@ -260,10 +260,10 @@ static size_t word_destination(const ArgandModalEditor *m, const Doc *d, size_t 
             while (i < d->count && word_class(m,d->g[i]) && (big || word_class(m,d->g[i]) == kind)) ++i;
             stop = i;
         }
-        if (motion == ARGAND_MODAL_WORD_PREVIOUS) {
+        if (motion == ARGAND_TEXT_MOVE_WORD_PREVIOUS) {
             if (start < at) destination = start;
             else break;
-        } else if (motion == ARGAND_MODAL_WORD_NEXT) {
+        } else if (motion == ARGAND_TEXT_MOVE_WORD_NEXT) {
             if (start > at) { destination = start; break; }
         } else if (!empty) {
             const size_t last = stop - 1;
@@ -285,26 +285,26 @@ static Span line_span(const Doc *d, size_t at)
     return s;
 }
 
-static ArgandResult move_once(ArgandModalEditor *m, const Doc *d, const ArgandModalView *view, size_t *caret, ArgandModalMotion motion,
+static ArgandResult move_once(ArgandModalEditor *m, const Doc *d, const ArgandModalView *view, size_t *caret, ArgandTextMove motion,
                               bool big)
 {
     const Span line = line_span(d,*caret);
     switch (motion) {
-        case ARGAND_MODAL_CHAR_PREVIOUS: *caret = *caret ? *caret - 1 : 0; break;
-        case ARGAND_MODAL_CHAR_NEXT: *caret = *caret < d->count ? *caret + 1 : d->count; break;
-        case ARGAND_MODAL_DOCUMENT_START: *caret = 0; break;
-        case ARGAND_MODAL_DOCUMENT_END: *caret = d->count; break;
-        case ARGAND_MODAL_LINE_START: *caret = line.start; break;
-        case ARGAND_MODAL_LINE_FIRST: *caret = line.first; break;
-        case ARGAND_MODAL_LINE_LAST: *caret = line.end > line.start ? line.end - 1 : line.start; break;
-        case ARGAND_MODAL_LINE_END: *caret = line.end; break;
-        case ARGAND_MODAL_WORD_NEXT: case ARGAND_MODAL_WORD_PREVIOUS: case ARGAND_MODAL_WORD_END:
+        case ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER: *caret = *caret ? *caret - 1 : 0; break;
+        case ARGAND_TEXT_MOVE_NEXT_CLUSTER: *caret = *caret < d->count ? *caret + 1 : d->count; break;
+        case ARGAND_TEXT_MOVE_DOCUMENT_START: *caret = 0; break;
+        case ARGAND_TEXT_MOVE_DOCUMENT_END: *caret = d->count; break;
+        case ARGAND_TEXT_MOVE_LINE_START: *caret = line.start; break;
+        case ARGAND_TEXT_MOVE_LINE_FIRST: *caret = line.first; break;
+        case ARGAND_TEXT_MOVE_LINE_LAST: *caret = line.end > line.start ? line.end - 1 : line.start; break;
+        case ARGAND_TEXT_MOVE_LINE_END: *caret = line.end; break;
+        case ARGAND_TEXT_MOVE_WORD_NEXT: case ARGAND_TEXT_MOVE_WORD_PREVIOUS: case ARGAND_TEXT_MOVE_WORD_END:
             *caret = word_destination(m,d,*caret,motion,big,0);
             break;
-        case ARGAND_MODAL_ROW_UP: case ARGAND_MODAL_ROW_DOWN: {
+        case ARGAND_TEXT_MOVE_ROW_UP: case ARGAND_TEXT_MOVE_ROW_DOWN: {
             if (!view || !view->row) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
             size_t out;
-            const ArgandResult r = view->row(view->user,d->off[*caret],motion == ARGAND_MODAL_ROW_UP ? -1 : 1,&out);
+            const ArgandResult r = view->row(view->user,d->off[*caret],motion == ARGAND_TEXT_MOVE_ROW_UP ? -1 : 1,&out);
             if (r != ARGAND_RESULT_OK) return r;
             *caret = scalar_at(d,out);
             break;
@@ -331,12 +331,12 @@ static ArgandResult run_operator(ArgandModalEditor *m, const Doc *d, const Argan
     const size_t origin = caret_of(m,d);
     size_t a = origin, b = origin, reg_a = SIZE_MAX, reg_b = 0;
     const bool row = motion && motion->action == ARGAND_MODAL_MOVE &&
-        (motion->value == ARGAND_MODAL_ROW_UP || motion->value == ARGAND_MODAL_ROW_DOWN);
+        (motion->value == ARGAND_TEXT_MOVE_ROW_UP || motion->value == ARGAND_TEXT_MOVE_ROW_DOWN);
     const bool linewise = own_key || row;
     uint32_t total = total_count;
     if (linewise) {
         while (a > 0 && d->g[a - 1] != '\n') --a;
-        if (row && motion->value == ARGAND_MODAL_ROW_UP) {
+        if (row && motion->value == ARGAND_TEXT_MOVE_ROW_UP) {
             if (!a) { m->operating = false; cancel_register(m); return ARGAND_RESULT_OK; }
             uint32_t previous = total;
             total = 1;
@@ -367,26 +367,26 @@ static ArgandResult run_operator(ArgandModalEditor *m, const Doc *d, const Argan
         }
     } else {
         if (!motion || motion->action != ARGAND_MODAL_MOVE) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
-        ArgandModalMotion step = motion->value;
-        const bool word = step == ARGAND_MODAL_WORD_NEXT || step == ARGAND_MODAL_WORD_PREVIOUS || step == ARGAND_MODAL_WORD_END;
-        if (!word && step != ARGAND_MODAL_CHAR_PREVIOUS && step != ARGAND_MODAL_CHAR_NEXT && step != ARGAND_MODAL_LINE_START &&
-            step != ARGAND_MODAL_LINE_FIRST && step != ARGAND_MODAL_LINE_LAST)
+        ArgandTextMove step = motion->value;
+        const bool word = step == ARGAND_TEXT_MOVE_WORD_NEXT || step == ARGAND_TEXT_MOVE_WORD_PREVIOUS || step == ARGAND_TEXT_MOVE_WORD_END;
+        if (!word && step != ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER && step != ARGAND_TEXT_MOVE_NEXT_CLUSTER && step != ARGAND_TEXT_MOVE_LINE_START &&
+            step != ARGAND_TEXT_MOVE_LINE_FIRST && step != ARGAND_TEXT_MOVE_LINE_LAST)
             return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
-        const bool change_word = op == ARGAND_MODAL_CHANGE && step == ARGAND_MODAL_WORD_NEXT && origin < d->count &&
+        const bool change_word = op == ARGAND_MODAL_CHANGE && step == ARGAND_TEXT_MOVE_WORD_NEXT && origin < d->count &&
             word_class(m,d->g[origin]);
-        bool inclusive = step == ARGAND_MODAL_WORD_END || step == ARGAND_MODAL_LINE_LAST;
-        if (change_word) { step = ARGAND_MODAL_WORD_END; inclusive = true; }
+        bool inclusive = step == ARGAND_TEXT_MOVE_WORD_END || step == ARGAND_TEXT_MOVE_LINE_LAST;
+        if (change_word) { step = ARGAND_TEXT_MOVE_WORD_END; inclusive = true; }
         size_t caret = origin;
         for (uint32_t i = 0; i < total; ++i) {
             if (word) caret = word_destination(m,d,caret,step,motion->big,change_word && i == 0 ? 2 : 1);
-            else if (step == ARGAND_MODAL_CHAR_PREVIOUS) caret = caret ? caret - 1 : 0;
-            else if (step == ARGAND_MODAL_CHAR_NEXT) caret = caret < d->count ? caret + 1 : d->count;
-            else if (step == ARGAND_MODAL_LINE_LAST) {
+            else if (step == ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER) caret = caret ? caret - 1 : 0;
+            else if (step == ARGAND_TEXT_MOVE_NEXT_CLUSTER) caret = caret < d->count ? caret + 1 : d->count;
+            else if (step == ARGAND_TEXT_MOVE_LINE_LAST) {
                 while (caret < d->count && !line_end_scalar(d->g[caret])) ++caret;
                 inclusive = false;
             } else {
                 while (caret > 0 && !line_end_scalar(d->g[caret - 1])) --caret;
-                if (step == ARGAND_MODAL_LINE_FIRST) while (caret < d->count && (d->g[caret] == ' ' || d->g[caret] == '\t')) ++caret;
+                if (step == ARGAND_TEXT_MOVE_LINE_FIRST) while (caret < d->count && (d->g[caret] == ' ' || d->g[caret] == '\t')) ++caret;
             }
         }
         a = caret < origin ? caret : origin;
@@ -602,10 +602,10 @@ static ArgandResult run_move(ArgandModalEditor *m, const Doc *d, const ArgandMod
         const ArgandResult r = set_caret(m,d,caret,true);
         return r == ARGAND_RESULT_OK ? enter_mode(m,b->next_mode) : r;
     }
-    if (has && b->collapse && (b->value == ARGAND_MODAL_CHAR_PREVIOUS || b->value == ARGAND_MODAL_CHAR_NEXT))
-        return set_caret(m,d,b->value == ARGAND_MODAL_CHAR_PREVIOUS ? first : last,false);
-    const bool once = b->value == ARGAND_MODAL_LINE_START || b->value == ARGAND_MODAL_LINE_FIRST ||
-        b->value == ARGAND_MODAL_LINE_LAST || b->value == ARGAND_MODAL_LINE_END;
+    if (has && b->collapse && (b->value == ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER || b->value == ARGAND_TEXT_MOVE_NEXT_CLUSTER))
+        return set_caret(m,d,b->value == ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER ? first : last,false);
+    const bool once = b->value == ARGAND_TEXT_MOVE_LINE_START || b->value == ARGAND_TEXT_MOVE_LINE_FIRST ||
+        b->value == ARGAND_TEXT_MOVE_LINE_LAST || b->value == ARGAND_TEXT_MOVE_LINE_END;
     for (uint32_t i = 0; i < (once ? 1 : repeats); ++i) {
         const ArgandResult r = move_once(m,d,view,&caret,b->value,b->big);
         if (r != ARGAND_RESULT_OK) return r;
@@ -835,7 +835,7 @@ ArgandResult argand_modal_editor_create(const ArgandAllocator *allocator, Argand
         for (size_t k = 0; k < mode->count; ++k) {
             const ArgandModalBinding *b = &mode->bindings[k];
             if (b->action > ARGAND_MODAL_ENTER || b->next_mode > options->mode_count ||
-                (b->action == ARGAND_MODAL_MOVE && b->value > ARGAND_MODAL_WORD_END) ||
+                (b->action == ARGAND_MODAL_MOVE && b->value > ARGAND_TEXT_MOVE_WORD_END) ||
                 (b->action == ARGAND_MODAL_OPERATOR && b->value > ARGAND_MODAL_YANK) ||
                 (b->action == ARGAND_MODAL_COMMAND && b->value > ARGAND_MODAL_SELECT_ALL))
                 return ARGAND_RESULT_INVALID_ARGUMENT;

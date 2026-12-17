@@ -66,15 +66,17 @@ ArgandResult register_stage_stream(ArgandScene *scene)
                                                 .easing = ARGAND_LINEAR, .seed = 1};
     ArgandPatternMaterial palette = argand_pattern_material_defaults();
     static const uint32_t stock[] = {0x28304f, 0x785c89, 0x367876, 0xae7357, 0x504565};
+    static ArgandRgba colors[5];
     palette.palette_count = 5;
-    for (size_t i = 0; i < 5; ++i) palette.palette[i] = rgba(stock[i]);
+    for (size_t i = 0; i < 5; ++i) colors[i] = rgba(stock[i]);
+    palette.palette = colors;
     material_define(MATERIAL_SLOTS, &palette);
     const ArgandSceneCallback ink = {.name = "stage-ink", .kind = ARGAND_SCENE_CALLBACK_PAINT_HOOK,
-                                     .paint = {.glyph = stage_glyph, .blend = stage_blend, .repaint_us = 20000},
+                                     .paint = {.glyph = stage_glyph, .blend = stage_blend, .repaint_us = ARGAND_FRAME_US},
                                      .make = make, .release = release,
                                      .help = "A stage node's ink and blend: params {node, role, dx, dy, vertical, background, base, palette}."};
     const ArgandSceneCallback blend = {.name = "stage-blend", .kind = ARGAND_SCENE_CALLBACK_PAINT_HOOK,
-                                       .paint = {.blend = stage_blend, .repaint_us = 20000}, .make = make, .release = release,
+                                       .paint = {.blend = stage_blend, .repaint_us = ARGAND_FRAME_US}, .make = make, .release = release,
                                        .help = "A stage node's blend alone (its fill)."};
     ArgandResult r = argand_scene_register_callback(scene, &ink);
     return r ? r : argand_scene_register_callback(scene, &blend);

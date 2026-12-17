@@ -81,7 +81,7 @@ static int scene(int kind, ArgandSpatialProjectionKind projection, size_t *fragm
     CHECK(argand_spatial_rasterize(NULL,&options,&instance,1,&raster) == ARGAND_RESULT_OK);
     for (int y = 0; y < SIDE; ++y)
         for (int x = 0; x < SIDE; ++x) {
-            const ArgandSpatialScreen screen = {(2*x+1-SIDE)/(double)SIDE,(SIDE-2*y-1)/(double)SIDE};
+            const ArgandPoint screen = {(2*x+1-SIDE)/(double)SIDE,(SIDE-2*y-1)/(double)SIDE};
             const size_t at = (size_t)y*SIDE+(size_t)x;
             ArgandSpatialPickTriangle left[MOST];
             memcpy(left,triangles,sizeof(left));

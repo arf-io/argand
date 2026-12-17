@@ -232,7 +232,7 @@ static void render(App *app, ArgandTimeUs now)
     const double time = elapsed / 1000000.0;
     sky(app, time);
     if (app->result == ARGAND_RESULT_OK) {
-        app->result = argand_canvas_render(app->canvas, ARGAND_SAMPLE_BRAILLE, NULL, &app->frame);
+        app->result = argand_canvas_render(app->canvas, ARGAND_GLYPHS_BRAILLE, NULL, &app->frame);
     }
     box(app, 3, 1, 106, 5,
         app->scene == FLIGHT ? "FLIGHT DECK  /  COPPER APPROACH" :
@@ -325,13 +325,13 @@ int main(int argc, char **argv)
         app.result = argand_canvas_create(NULL, (ArgandCellSize){COLS * 2, ROWS * 4}, &app.canvas);
     }
     ArgandAnsiPresenter presenter = {
-        .capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = true, .utf8 = true, .braille = true, .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
+        .capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = true, .utf8 = true, .glyphs = ARGAND_GLYPH_SET_BRAILLE, .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
         .matte = night, .write = write_bytes, .write_context = stdout
     };
     app.start = clock_us();
     while (app.result == ARGAND_RESULT_OK && !app.quit && !interrupted) {
         render(&app, clock_us());
-        if (app.result == ARGAND_RESULT_OK) app.result = argand_ansi_present(&presenter, app.frame, clock_us());
+        if (app.result == ARGAND_RESULT_OK) app.result = argand_ansi_present(&presenter, app.frame, NULL, clock_us());
         argand_frame_destroy(app.frame);
         app.frame = NULL;
         fflush(stdout);

@@ -13,10 +13,7 @@ extern "C" {
  * glyph stamps, braille dot accumulation, background tints, and local
  * layers composited onto a host. Colors are opaque RGB; alpha channels
  * are ignored on input and written as 255. */
-typedef struct ArgandLayerCell {
-    uint32_t scalar;               /* Unicode scalar; 32 is a space. */
-    ArgandRgba foreground, background;
-} ArgandLayerCell;
+/* A cell is an ArgandDrawnCell (frame.h): its scalar is a Unicode scalar, 32 a space. */
 
 /* Painting mixes and flattens by the rules of <argand/mix.h>, glyphs
  * classified as single scalars. The layer's stock rules mix by
@@ -29,9 +26,9 @@ typedef struct ArgandCellLayer ArgandCellLayer;
 ArgandResult argand_cell_layer_create(const ArgandAllocator *allocator, ArgandCellSize size, ArgandCellLayer **out);
 void argand_cell_layer_destroy(ArgandCellLayer *layer);
 ArgandCellSize argand_cell_layer_size(const ArgandCellLayer *layer);
-ArgandResult argand_cell_layer_fill(ArgandCellLayer *layer, ArgandLayerCell cell);
-ArgandResult argand_cell_layer_get(const ArgandCellLayer *layer, ArgandCellPoint at, ArgandLayerCell *out);
-ArgandResult argand_cell_layer_set(ArgandCellLayer *layer, ArgandCellPoint at, ArgandLayerCell cell);
+ArgandResult argand_cell_layer_fill(ArgandCellLayer *layer, ArgandDrawnCell cell);
+ArgandResult argand_cell_layer_get(const ArgandCellLayer *layer, ArgandCellPoint at, ArgandDrawnCell *out);
+ArgandResult argand_cell_layer_set(ArgandCellLayer *layer, ArgandCellPoint at, ArgandDrawnCell cell);
 
 /* Copy a frame's lead cells (continuations become spaces with their
  * styles) into a layer of the same size, or a layer into a frame. Writing

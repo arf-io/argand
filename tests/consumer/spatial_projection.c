@@ -29,7 +29,7 @@ static int projection(void)
     CHECK(visible && sample.screen.x == 1 && sample.screen.y == -.5 && sample.depth == 10);
     OK(argand_spatial_unproject(&orthographic, sample.screen, 2, &view));
     CHECK(view.x == 4 && view.y == -1 && view.z == -2);
-    CHECK(argand_spatial_unproject(&perspective, (ArgandSpatialScreen){.x = 2, .y = 0}, 2, &view) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_spatial_unproject(&perspective, (ArgandPoint){.x = 2, .y = 0}, 2, &view) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(view.x == 4);
     CHECK(argand_spatial_project(&perspective, (ArgandVec3){NAN, 0, 0}, &visible, &sample) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(visible && sample.depth == 10);
@@ -38,9 +38,9 @@ static int projection(void)
     CHECK(visible && sample.screen.x == .5 && sample.screen.y == .5);
     OK(argand_spatial_unproject(&wide, sample.screen, 2, &view));
     CHECK(view.x == DBL_MAX);
-    CHECK(argand_spatial_unproject(&wide, (ArgandSpatialScreen){.x = 1, .y = 0}, 2, &view) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_spatial_unproject(&wide, (ArgandPoint){.x = 1, .y = 0}, 2, &view) == ARGAND_RESULT_OUT_OF_RANGE);
     const ArgandSpatialProjection skinny = {.kind = ARGAND_SPATIAL_PERSPECTIVE, .half_width = 0x1p-1074, .half_height = 1, .near_depth = 1, .far_depth = DBL_MAX};
-    OK(argand_spatial_unproject(&skinny, (ArgandSpatialScreen){.x = 0x1p-50, .y = 0}, 0x1p1023, &view));
+    OK(argand_spatial_unproject(&skinny, (ArgandPoint){.x = 0x1p-50, .y = 0}, 0x1p1023, &view));
     CHECK(view.x == 0x1p-101);
     return 0;
 }
@@ -101,14 +101,14 @@ static int picking(void)
     };
     bool found = false;
     ArgandSpatialHit hit;
-    const ArgandSpatialScreen center = {0};
+    const ArgandPoint center = {0};
     OK(argand_spatial_pick(&perspective, center, geometry, 4, &found, &hit));
     CHECK(found && hit.object_id == 42 && hit.primitive_id == 9 && hit.triangle_index == 1);
     CHECK(hit.depth == 3 && hit.view.x == 0 && hit.view.y == 0 && hit.view.z == -3);
     CHECK(hit.weights.x == .25 && hit.weights.y == .5 && hit.weights.z == .25);
-    OK(argand_spatial_pick(&orthographic, (ArgandSpatialScreen){.x=.5,.y=-1}, geometry, 4, &found, &hit));
+    OK(argand_spatial_pick(&orthographic, (ArgandPoint){.x=.5,.y=-1}, geometry, 4, &found, &hit));
     CHECK(found && hit.weights.z == 1);
-    OK(argand_spatial_pick(&orthographic, (ArgandSpatialScreen){.x = 1, .y = 1}, geometry, 4, &found, &hit));
+    OK(argand_spatial_pick(&orthographic, (ArgandPoint){.x = 1, .y = 1}, geometry, 4, &found, &hit));
     CHECK(!found && hit.object_id == 42);
     OK(argand_spatial_pick(&perspective, center, NULL, 0, &found, &hit));
     CHECK(!found && hit.object_id == 42);
@@ -120,7 +120,7 @@ static int picking(void)
         {.view = {{-1,-1,-3},{1,-1,-3},{0,1,-3}}, .object_id = 11, .primitive_id = 0},
         {.view = {{-1,-1,-3},{1,-1,-3},{0,1,nextafter(-3, 0)}}, .object_id = 12, .primitive_id = 0}
     };
-    OK(argand_spatial_pick(&perspective, (ArgandSpatialScreen){.x=0,.y=-.25}, close, 2, &found, &hit));
+    OK(argand_spatial_pick(&perspective, (ArgandPoint){.x=0,.y=-.25}, close, 2, &found, &hit));
     CHECK(found && hit.depth == 3 && hit.object_id == 12);
     return 0;
 }
@@ -142,7 +142,7 @@ static int numeric_environment(void)
     memcpy(&signaling_nan, &signaling_bits, sizeof(signaling_nan));
     CHECK(argand_spatial_project(&p, (ArgandVec3){signaling_nan,0,-1}, &visible, &value) == ARGAND_RESULT_INVALID_ARGUMENT);
     ArgandVec3 view = {17,18,19};
-    CHECK(argand_spatial_unproject(&p, (ArgandSpatialScreen){.x=0,.y=0}, signaling_nan, &view) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_spatial_unproject(&p, (ArgandPoint){.x=0,.y=0}, signaling_nan, &view) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(visible && value.screen.x == 0x1.999999999999ap-4 && view.x == 17);
     CHECK(fegetround() == FE_DOWNWARD && fetestexcept(FE_ALL_EXCEPT) == FE_DIVBYZERO);
     CHECK(fesetenv(&saved) == 0);

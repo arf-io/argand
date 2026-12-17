@@ -79,17 +79,27 @@ static void selection_replacement_and_aliasing(void)
     CHECK(same_caret(argand_editor_selection(editor).anchor, before.anchor));
     CHECK(same_caret(argand_editor_selection(editor).active, before.active));
 
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_PREVIOUS_CLUSTER, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, false) == ARGAND_RESULT_OK);
     selection(editor, 1, 1);
     CHECK(same_caret(argand_editor_selection(editor).active, before.active));
     select_range(editor, emoji_end, 1);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_NEXT_CLUSTER, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_NEXT_CLUSTER, false) == ARGAND_RESULT_OK);
     selection(editor, emoji_end, emoji_end);
+    /* A modal editor's own moves, and one past the list, are refused, and the selection stays. */
+    {
+        const ArgandEditorSelection kept = argand_editor_selection(editor);
+        static const ArgandTextMove modal_only[] = {ARGAND_TEXT_MOVE_ROW_UP, ARGAND_TEXT_MOVE_LINE_FIRST, ARGAND_TEXT_MOVE_WORD_END,
+                                                    (ArgandTextMove)(ARGAND_TEXT_MOVE_WORD_END + 1)};
+        for (size_t i = 0; i < sizeof modal_only / sizeof *modal_only; ++i)
+            CHECK(argand_editor_move(editor, modal_only[i], false) == ARGAND_RESULT_INVALID_ARGUMENT);
+        selection(editor, emoji_end, emoji_end);
+        CHECK(argand_editor_selection(editor).active.offset == kept.active.offset);
+    }
     CHECK(same_caret(argand_editor_selection(editor).active, before.anchor));
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_PREVIOUS_CLUSTER, true) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, true) == ARGAND_RESULT_OK);
     selection(editor, emoji_end, 4);
     equal(argand_editor_selected_text(editor), BYTES(EMOJI));
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_PREVIOUS_CLUSTER, true) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, true) == ARGAND_RESULT_OK);
     selection(editor, emoji_end, 1);
 
     const ArgandClusterId a = identity(editor, 0), z = identity(editor, 3);
@@ -136,7 +146,7 @@ static void resegmentation_relocates_the_caret(void)
     CHECK(argand_editor_delete(editor, false) == ARGAND_RESULT_OK);
     CHECK(argand_text_cluster_count(argand_editor_text(editor)) == 1);
     selection(editor, 8, 8);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_PREVIOUS_CLUSTER, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, false) == ARGAND_RESULT_OK);
     selection(editor, 0, 0);
     argand_editor_destroy(editor);
 
@@ -151,24 +161,24 @@ static void resegmentation_relocates_the_caret(void)
 static void line_navigation_and_policy(void)
 {
     ArgandEditor *editor = create(BYTES("A\r\nBC\xe2\x80\xa8" "D\n"), NULL);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_LINE_END, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_LINE_END, false) == ARGAND_RESULT_OK);
     selection(editor, 1, 1);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_NEXT_CLUSTER, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_NEXT_CLUSTER, false) == ARGAND_RESULT_OK);
     selection(editor, 3, 3);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_LINE_END, true) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_LINE_END, true) == ARGAND_RESULT_OK);
     selection(editor, 3, 5);
     equal(argand_editor_selected_text(editor), BYTES("BC"));
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_NEXT_CLUSTER, false) == ARGAND_RESULT_OK);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_NEXT_CLUSTER, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_NEXT_CLUSTER, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_NEXT_CLUSTER, false) == ARGAND_RESULT_OK);
     selection(editor, 8, 8);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_LINE_END, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_LINE_END, false) == ARGAND_RESULT_OK);
     selection(editor, 9, 9);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_LINE_START, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_LINE_START, false) == ARGAND_RESULT_OK);
     selection(editor, 8, 8);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_DOCUMENT_END, false) == ARGAND_RESULT_OK);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_LINE_START, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_DOCUMENT_END, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_LINE_START, false) == ARGAND_RESULT_OK);
     selection(editor, 10, 10);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_DOCUMENT_START, true) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_DOCUMENT_START, true) == ARGAND_RESULT_OK);
     selection(editor, 10, 0);
     argand_editor_destroy(editor);
 
@@ -194,7 +204,7 @@ static void line_navigation_and_policy(void)
 
     const ArgandEditorOptions readonly = {.lines = ARGAND_EDITOR_MULTILINE, .read_only = true};
     editor = create(BYTES("read\nonly"), &readonly);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_DOCUMENT_END, true) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_DOCUMENT_END, true) == ARGAND_RESULT_OK);
     equal(argand_editor_selected_text(editor), BYTES("read\nonly"));
     CHECK(argand_editor_replace_selection(editor, BYTES("change")) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY);
     CHECK(argand_editor_delete(editor, true) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY);
@@ -219,11 +229,11 @@ static void clamped_motion_keeps_active_affinity(void)
     ArgandEditor *editor = create(BYTES("ab"), NULL);
     const ArgandCaret start = {.offset = 0, .affinity = ARGAND_CARET_TRAILING}, end = {.offset = 2, .affinity = ARGAND_CARET_LEADING};
     CHECK(argand_editor_set_selection(editor, (ArgandEditorSelection){.anchor=start,.active=start}) == ARGAND_RESULT_OK);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_PREVIOUS_CLUSTER, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, false) == ARGAND_RESULT_OK);
     CHECK(same_caret(argand_editor_selection(editor).anchor, start));
     CHECK(same_caret(argand_editor_selection(editor).active, start));
     CHECK(argand_editor_set_selection(editor, (ArgandEditorSelection){.anchor=start,.active=end}) == ARGAND_RESULT_OK);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_NEXT_CLUSTER, true) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_NEXT_CLUSTER, true) == ARGAND_RESULT_OK);
     CHECK(same_caret(argand_editor_selection(editor).anchor, start));
     CHECK(same_caret(argand_editor_selection(editor).active, end));
     argand_editor_destroy(editor);
@@ -347,7 +357,7 @@ static void allocation_failure_and_long_document(void)
     CHECK(argand_editor_replace_selection(editor, (ArgandByteView){long_text,32768}) == ARGAND_RESULT_OK);
     free(long_text);
     selection(editor, 32768, 32768);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_LINE_START, true) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_LINE_START, true) == ARGAND_RESULT_OK);
     selection(editor, 32768, 0);
     CHECK(argand_editor_selected_text(editor).count == 32768);
     CHECK(argand_editor_delete(editor, true) == ARGAND_RESULT_OK);

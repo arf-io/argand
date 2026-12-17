@@ -92,7 +92,7 @@ static ArgandResult draw(const ArgandPaintHook *hook, ArgandTimeUs now, ArgandMo
                                              .grow_columns = false, .grow_rows = false}};
     const ArgandLabelOptions text = {.text = {blocks, 360},
                                      .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_CLUSTER,
-                                               .align = ARGAND_TEXT_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false,
+                                               .align = ARGAND_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false,
                                                .color = {.foreground = {0x71, 0xc2, 0xbc, 255}, .background = {0}}}};
     r = argand_panel_mount(tree, (ArgandNodeId){0}, plain, &paper, &root);
     if (!r) r = argand_box_layout_mount(tree, root, plain, &at, &place);
@@ -147,7 +147,7 @@ static void names(void)
         if (info.pattern) {
             CHECK(m.ink.content.sampler.user == &m.pattern);
             CHECK(argand_pattern_material_valid(&m.pattern));
-            CHECK(m.pattern.kind == (ArgandPatternKind)(i - 12));
+            CHECK(m.pattern.kind == (ArgandPattern)(i - 12));
         }
     }
     ArgandStockMaterialInfo info;
@@ -230,8 +230,8 @@ static void brightness(ArgandStockMaterial *m) { m->pattern.brightness = 500; }
 static void scale(ArgandStockMaterial *m) { m->pattern.scale = 1024; }
 static void aspect(ArgandStockMaterial *m) { m->pattern.aspect = 700; }
 static void wrap(ArgandStockMaterial *m) { m->pattern.wrap = ARGAND_PATTERN_WRAP_STEPS; }
-static void hue_wheel(ArgandStockMaterial *m) { m->pattern.color = ARGAND_PATTERN_HUE_WHEEL; }
-static void rgb_sine(ArgandStockMaterial *m) { m->pattern.color = ARGAND_PATTERN_RGB_SINE; }
+static void hue_wheel(ArgandStockMaterial *m) { m->pattern.color = ARGAND_PATTERN_COLOR_HUE_WHEEL; }
+static void rgb_sine(ArgandStockMaterial *m) { m->pattern.color = ARGAND_PATTERN_COLOR_RGB_SINE; }
 static void reverse(ArgandStockMaterial *m) { m->pattern.reverse = true; }
 static void origin(ArgandStockMaterial *m) { m->pattern.origin_x = 7; }
 static void phase(ArgandStockMaterial *m) { m->pattern.phase = 300; }
@@ -279,9 +279,17 @@ static void parameters(void)
     ArgandRgba many[33];
     for (size_t i = 0; i < 33; ++i) many[i] = neon[i % 3];
     ArgandStockMaterial m;
+    /* Palettes longer than the 32 and 8 a stock material once copied: it borrows them. */
+    OK(argand_material_stock("pattern-plasma", &(ArgandMaterialStockOptions){.palette = {many, 33}}, &m));
+    CHECK(m.pattern.palette == many && m.pattern.palette_count == 33);
+    OK(argand_material_stock("indexed", &(ArgandMaterialStockOptions){.palette = {many, 9}}, &m));
+    CHECK(m.ink.content.channels.palette.colors == many && m.ink.content.channels.palette.count == 9);
+    ArgandStockMaterial copy = m;
+    argand_material_stock_bind(&copy);
+    CHECK(copy.ink.content.channels.palette.colors == many);
     size_t refused = 0, tried = 0;
     const struct { const char *name; ArgandMaterialStockOptions options; } bad[] = {
-        {"pattern-plasma", {.palette = {many, 33}}}, {"indexed", {.palette = {many, 9}}}, {"hsl", {.palette = {neon, 3}}},
+        {"hsl", {.palette = {neon, 3}}},
         {"hsl", {.period_ms = 500}}, {"rgb", {.base = {1, 2, 3, 255}}}, {"pattern-plasma", {.period_ms = 86400001}},
         {"pattern-plasma", {.palette = {NULL, 3}}},
     };
@@ -291,9 +299,9 @@ static void parameters(void)
     CHECK(argand_pattern_material_valid(&p));
     const ArgandPatternMaterial good = p;
 #define REFUSE(statement) do { p = good; statement; ++tried; refused += !argand_pattern_material_valid(&p); } while (0)
-    REFUSE(p.period_ms = 0); REFUSE(p.rotation_period_ms = 0); REFUSE(p.palette_count = 0); REFUSE(p.palette_count = 33);
-    REFUSE(p.scale = 0); REFUSE(p.speed_falloff = 0); REFUSE(p.speed_falloff = 1001); REFUSE(p.kind = (ArgandPatternKind)12);
-    REFUSE(p.rotation = (ArgandPatternRotation)3); REFUSE(p.focus = (ArgandPatternFocus)5); REFUSE(p.wrap = (ArgandPatternWrap)3);
+    REFUSE(p.period_ms = 0); REFUSE(p.rotation_period_ms = 0); REFUSE(p.palette_count = 0); REFUSE(p.palette = NULL);
+    REFUSE(p.scale = 0); REFUSE(p.speed_falloff = 0); REFUSE(p.speed_falloff = 1001); REFUSE(p.kind = (ArgandPattern)12);
+    REFUSE(p.rotation = (ArgandPatternTurn)3); REFUSE(p.focus = (ArgandPatternFocus)5); REFUSE(p.wrap = (ArgandPatternWrap)3);
     REFUSE(p.color = (ArgandPatternColor)3); REFUSE(p.saturation_falloff = 1001); REFUSE(p.brightness = -1); REFUSE(p.aspect = -1);
 #undef REFUSE
     CHECK(refused == tried);

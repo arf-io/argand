@@ -1577,7 +1577,7 @@ static bool find_sentinel(const Import *im, const char *text, size_t length, siz
 typedef struct Reading {
     Import *im;
     const ArgandJson *j;
-    char op[64], id[SCENE_ID_BYTES + 1];
+    char op[64], id[96];      /* named in a note only: a longer id is shown cut */
     bool computed;            /* the command holds a hole */
     bool lost;                /* its op or id is computed */
     uint32_t line;
@@ -1704,7 +1704,13 @@ static void read_command(Import *im, const ArgandJson *j, uint32_t at)
         return;
     }
     string_member(j, at, "op", g.op, sizeof g.op);
-    string_member(j, at, "id", g.id, sizeof g.id);
+    if (!string_member(j, at, "id", g.id, sizeof g.id)) {
+        const uint32_t named = argand_json_field(j, at, "id");
+        if (named != ARGAND_JSON_NONE && argand_json_token(j, named)->type == ARGAND_JSON_STRING) {
+            const ArgandByteView raw = argand_json_span(j, named);
+            snprintf(g.id, sizeof g.id, "%.*s...", (int)(sizeof g.id - 5 < raw.count - 2 ? sizeof g.id - 5 : raw.count - 2), (const char *)raw.data + 1);
+        }
+    }
     argand_json_write_begin(im->commands, '{');
     argand_json_write_key(im->commands, "line");
     argand_json_write_integer(im->commands, g.line);

@@ -15,9 +15,9 @@ static ArgandResult star_cell(void *user, const ArgandBackdropView *view, int32_
 }
 
 static ArgandResult star_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth,
-                              ArgandStarLook *out)
+                              ArgandStarLook *out, ArgandStarMark *marks, size_t capacity)
 {
-    return argand_sky_study_look(((const Stars *)user)->sky, view, star, distance, depth, out);
+    return argand_sky_study_look(((const Stars *)user)->sky, view, star, distance, depth, out, marks, capacity);
 }
 
 /* The scene projection, truncated to whole samples. */

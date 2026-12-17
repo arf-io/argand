@@ -12,7 +12,7 @@ In an x64 developer PowerShell, fill in the archive path, SHA-256, and full Git
 commit from the release receipt. Use a fresh working directory.
 
 ```powershell
-$archive = (Resolve-Path '.\argand-sdk-0.1.0-windows-x86_64-msvc-complete.tar.gz').Path
+$archive = (Resolve-Path '.\argand-sdk-0.2.0-windows-x86_64-msvc-complete.tar.gz').Path
 $expectedSha = '<archive SHA-256>'
 $expectedCommit = '<full lowercase source commit>'
 if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expectedSha) { throw 'Wrong archive SHA-256' }

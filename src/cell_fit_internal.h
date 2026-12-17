@@ -8,7 +8,7 @@
 /* argand_cell_fit with the bytes of the glyph in storage that stays. */
 ArgandResult argand_cell_fit_glyph(const ArgandRgba *samples, ArgandCellSize grid, uint32_t glyphs, ArgandByteView *glyph, ArgandCellStyle *style);
 
-/* The character and the colors of 4 x 8 samples, as ARGAND_CELL_GLYPHS_SHAPES has them. */
+/* The character and the colors of 4 x 8 samples, as ARGAND_GLYPH_SET_SHAPES has them. */
 ArgandResult argand_cell_shapes(const ArgandRgba samples[32], ArgandByteView *glyph, ArgandCellStyle *style);
 /* The sets argand_cell_shapes_in chooses from: those of ShadyTerm; with the shade blocks where no shape comes near; with the
  * sextants too. */
@@ -20,8 +20,8 @@ typedef struct ArgandHeldShape { const char *glyph; uint32_t mask; bool dots; } 
 ArgandResult argand_cell_shapes_held(const ArgandRgba samples[32], ArgandShapeSet set, ArgandHeldShape *held, ArgandByteView *glyph, ArgandCellStyle *style);
 /* A cell that a marked surface is in: its character follows the line between the marks, and not the colors, so it stays
  * while they change. Where there is one mark it is a half block. The characters are those of the layout, from
- * ARGAND_SUBCELL_QUADRANTS on; braille and glow have no shapes and are not for this. */
-ArgandResult argand_cell_shapes_marked(const ArgandRgba samples[32], const uint8_t marks[32], ArgandSubcellLayout layout, ArgandByteView *glyph, ArgandCellStyle *style);
+ * ARGAND_GLYPHS_QUADRANT on; braille and glow have no shapes and are not for this. */
+ArgandResult argand_cell_shapes_marked(const ArgandRgba samples[32], const uint8_t marks[32], ArgandGlyphStyle layout, ArgandByteView *glyph, ArgandCellStyle *style);
 /* ShadyTerm's glow, for a whole picture of columns x rows cells at 4 x 8 points each (row by row from the top): dithered
  * braille, sharpened, on a dim and blurred copy of the picture. Each cell's glyph and style go to the arrays given. The
  * allocator is one as the SDK holds it: NULL or no functions is the C library's. */
@@ -43,6 +43,6 @@ const ArgandMixRules *argand_styled_rules(ArgandGlyphStyle style, const ArgandMi
 /* A layer whose cells will be drawn in a style: its mixes read them as a frame's under that style do. */
 void argand_cell_layer_follow(ArgandCellLayer *layer, ArgandGlyphStyle style);
 /* A sampled cell as a layer keeps it. */
-ArgandLayerCell argand_cell_layer_sampled(const ArgandSampledCell *cell);
+ArgandDrawnCell argand_cell_layer_sampled(const ArgandSampledCell *cell);
 
 #endif

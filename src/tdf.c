@@ -257,7 +257,7 @@ ArgandResult argand_tdf_render(const ArgandTdfFontSet *set, ArgandByteView text,
     if (font->kind == ARGAND_TDF_OUTLINE) {
         if (!options->outline) return ARGAND_RESULT_INVALID_ARGUMENT;
         for (int i = 0; i < 18; ++i)
-            if (!argand_art_cell_valid((ArgandArtCell){.scalar = options->outline->glyphs[i], .foreground = {0}, .background = {0}}) || !options->outline->glyphs[i])
+            if (!argand_art_cell_valid((ArgandDrawnCell){.scalar = options->outline->glyphs[i], .foreground = {0}, .background = {0}}) || !options->outline->glyphs[i])
                 return ARGAND_RESULT_INVALID_ARGUMENT;
     }
     const unsigned char *s = (const unsigned char *)text.data;
@@ -285,9 +285,9 @@ ArgandResult argand_tdf_render(const ArgandTdfFontSet *set, ArgandByteView text,
     ArgandCellArt *art;
     ArgandResult result = argand_cell_art_allocate(allocator, (ArgandCellSize){(uint32_t)width, (uint32_t)height}, &art);
     if (result != ARGAND_RESULT_OK) return result;
-    for (size_t i = 0; i < art->count; ++i) art->cells[i] = (ArgandArtCell){.scalar = 0, .foreground = colors.foreground, .background = colors.background};
+    for (size_t i = 0; i < art->count; ++i) art->cells[i] = (ArgandDrawnCell){.scalar = 0, .foreground = colors.foreground, .background = colors.background};
 
-    const ArgandArtCell blank = {.scalar = options->transparent_blanks ? 0 : ' ', .foreground = colors.foreground, .background = colors.background};
+    const ArgandDrawnCell blank = {.scalar = options->transparent_blanks ? 0 : ' ', .foreground = colors.foreground, .background = colors.background};
     uint64_t top = 0;
     for (size_t at = 0; at <= text.count;) {
         const size_t start = at;
@@ -306,9 +306,9 @@ ArgandResult argand_tdf_render(const ArgandTdfFontSet *set, ArgandByteView text,
             const TdfGlyph *g = glyph_for(font, scalar);
             const uint64_t box = g ? g->width : columns;
             for (uint32_t row = 0; row < line_height; ++row) {
-                ArgandArtCell *line = art->cells + (size_t)(top + row) * art->size.columns;
+                ArgandDrawnCell *line = art->cells + (size_t)(top + row) * art->size.columns;
                 for (uint64_t column = 0; column < columns; ++column) {
-                    ArgandArtCell cell = blank;
+                    ArgandDrawnCell cell = blank;
                     if (g && column < box) {
                         const TdfCell stored = row < g->height ?
                             set->cells[g->first + (size_t)row * g->width + column] : (TdfCell){0, 0};
@@ -316,9 +316,9 @@ ArgandResult argand_tdf_render(const ArgandTdfFontSet *set, ArgandByteView text,
                         if (font->kind == ARGAND_TDF_COLOR) {
                             const unsigned a = stored.attribute;
                             const unsigned background = options->ice_colors ? a >> 4 : (a >> 4) & 7;
-                            cell = (ArgandArtCell){.scalar = ' ', .foreground = rgb(dos[a & 15]), .background = rgb(dos[background])};
+                            cell = (ArgandDrawnCell){.scalar = ' ', .foreground = rgb(dos[a & 15]), .background = rgb(dos[background])};
                         } else {
-                            cell = (ArgandArtCell){.scalar = ' ', .foreground = colors.foreground, .background = colors.background};
+                            cell = (ArgandDrawnCell){.scalar = ' ', .foreground = colors.foreground, .background = colors.background};
                         }
                         if (font->kind == ARGAND_TDF_OUTLINE && byte >= 'A' && byte <= 'R')
                             cell.scalar = options->outline->glyphs[byte - 'A'];

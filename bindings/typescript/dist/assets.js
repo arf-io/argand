@@ -51,7 +51,7 @@ export function assetBindings(raw, failure) {
                     if (!Number.isInteger(at.x) || !Number.isInteger(at.y) || at.x < 0 || at.y < 0 || at.x >= size.columns
                         || at.y >= size.rows)
                         throw failure(2);
-                    const type = "ArgandArtCell", stride = arena.api.size(type);
+                    const type = "ArgandDrawnCell", stride = arena.api.size(type);
                     const cell = arena.pointer(view + arena.api.field("ArgandCellArtView", "cells").offset) + (at.y * size.columns + at.x) * stride;
                     const scalar = Number(arena.unsigned(cell + arena.api.field(type, "scalar").offset, 4));
                     return { glyph: scalar ? String.fromCodePoint(scalar) : "",

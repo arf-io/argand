@@ -6,7 +6,7 @@ This is the Python player. It loads the same scene documents as the reference pl
 must produce the same cells: `--dump` writes a frame to compare.
 
     argand_play.py ID                          in a terminal
-    argand_play.py ID --size 120x36 --fps 30 --seconds 2 --dump out.cells
+    argand_play.py ID --size 120x36 --fps 60 --seconds 2 --dump out.cells
     argand_play.py --list
 
 Headless time is exact: frame k is fed, advanced and rendered at k * 1000000 / fps
@@ -509,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="list the exhibits")
     parser.add_argument("--exhibits", default="apps/exhibits", help="the exhibits directory (default apps/exhibits)")
     parser.add_argument("--size", type=parse_size, default=None, help="CxR (headless: default 120x36)")
-    parser.add_argument("--fps", type=float, default=30.0, help="headless frames per second (default 30)")
+    parser.add_argument("--fps", type=float, default=60.0, help="headless frames per second (default 60)")
     parser.add_argument("--seconds", type=float, default=None, help="headless: run this long (default 4)")
     parser.add_argument("--dump", metavar="PATH", help="headless: write the last frame as cells")
     parser.add_argument("--reduced", action="store_true", help="reduced motion")
@@ -534,7 +534,7 @@ def main(argv: list[str] | None = None) -> int:
     headless = args.dump is not None or args.seconds is not None
     try:
         if headless:
-            fps = args.fps if args.fps > 0 else 30.0
+            fps = args.fps if args.fps > 0 else 60.0
             ok = run_headless(player, args.size or (120, 36), fps, 4.0 if args.seconds is None else args.seconds,
                               args.dump)
             status = 0 if ok else 1

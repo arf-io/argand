@@ -210,7 +210,7 @@ static void publish_at(Screen *screen, ArgandDamageReason reason, uint64_t paint
     OK(argand_tree_publish(screen->tree, screen->size));
     const ArgandTreeDamage *damage = argand_tree_damage_record(screen->tree);
     const uint64_t nodes = screen->tree->render.nodes_painted - before;
-    if (damage->reason != reason || (reason == ARGAND_DAMAGE_NONE && nodes != painted)) {
+    if (damage->reason != reason || (reason == ARGAND_DAMAGE_PARTIAL && nodes != painted)) {
         fprintf(stderr, "line %d: reason %d, not %d; %u nodes painted, not %u\n", line, (int)damage->reason, (int)reason,
                 (unsigned)nodes, (unsigned)painted);
         exit(EXIT_FAILURE);
@@ -246,28 +246,28 @@ static void a_progress_bar_is_painted_alone(void)
     for (size_t i = 0; i < sizeof values / sizeof *values; ++i) {
         bar->value = values[i];
         set_bar(&screen);
-        publish(&screen, ARGAND_DAMAGE_NONE, 1);
+        publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
         only(&screen, screen.bar);
     }
     bar->reversed = true;
     set_bar(&screen);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     bar->ascii = true;
     bar->maximum = 9;
     set_bar(&screen);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     /* Opaque backgrounds of its own. */
     bar->filled.background = (ArgandRgba){10, 60, 80, 255};
     bar->remaining.background = (ArgandRgba){5, 10, 15, 255};
     set_bar(&screen);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     bar->value = 2;
     set_bar(&screen);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     /* By its property. */
     bar->value = 8;
     OK(argand_tree_property_set(screen.tree, (ArgandPropertyRef){screen.bar, ARGAND_PROPERTY_VALUE}, (ArgandValue){.kind = ARGAND_VALUE_U64, .as.u64 = 8}));
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     only(&screen, screen.bar);
     argand_tree_destroy(screen.tree);
 }
@@ -290,38 +290,38 @@ static void a_scroll_bar_is_painted_alone(void)
     for (size_t i = 0; i < sizeof offsets / sizeof *offsets; ++i) {
         scroll->offset = offsets[i];
         OK(argand_scrollbar_set(screen.tree, screen.scroll, *scroll));
-        publish(&screen, ARGAND_DAMAGE_NONE, 1);
+        publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
         only(&screen, screen.scroll);
     }
     scroll->offset = 5;
     OK(argand_tree_property_set(screen.tree, (ArgandPropertyRef){screen.scroll, ARGAND_PROPERTY_OFFSET}, (ArgandValue){.kind = ARGAND_VALUE_U64, .as.u64 = 5}));
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     only(&screen, screen.scroll);
 
     /* The focus, a key, a drag and the focus gone: what the component answers to an event names its node too. */
     move_focus(&screen, ON_SCROLL);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     only(&screen, screen.scroll);
     OK(key(&screen, ARGAND_KEY_RIGHT));
     read_scroll(&screen, 6);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     OK(pointer(&screen, ARGAND_EVENT_POINTER_DOWN, screen.scroll, 0));
     read_scroll(&screen, 0);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     OK(pointer(&screen, ARGAND_EVENT_POINTER_MOVE, screen.scroll, 21));
     read_scroll(&screen, 40);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     only(&screen, screen.scroll);
     OK(pointer(&screen, ARGAND_EVENT_POINTER_UP, screen.scroll, 21));
     move_focus(&screen, NOWHERE);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
 
     /* Both bars at once are two nodes. */
     screen.bar_options.value = 9;
     set_bar(&screen);
     scroll->offset = 3;
     OK(argand_scrollbar_set(screen.tree, screen.scroll, *scroll));
-    publish(&screen, ARGAND_DAMAGE_NONE, 2);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 2);
     argand_tree_destroy(screen.tree);
 
     /* What the application draws from the focus or the offset follows an event too. */
@@ -331,7 +331,7 @@ static void a_scroll_bar_is_painted_alone(void)
     move_focus(&screen, ON_SCROLL);
     screen.bar_options.value = 5;       /* As a program might, in answer to the same key. */
     OK(argand_progress_set(screen.tree, screen.bar, screen.bar_options));
-    publish(&screen, ARGAND_DAMAGE_NONE, 3);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 3);
     argand_tree_destroy(screen.tree);
 
     /* No row left for it inside the panel: no cell changes. */
@@ -340,7 +340,7 @@ static void a_scroll_bar_is_painted_alone(void)
     mount(&screen);
     screen.scroll_options.offset = 0;
     OK(argand_scrollbar_set(screen.tree, screen.scroll, screen.scroll_options));
-    publish(&screen, ARGAND_DAMAGE_NONE, 0);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 0);
     CHECK(!argand_tree_damage_record(screen.tree)->count);
     argand_tree_destroy(screen.tree);
 }
@@ -352,53 +352,53 @@ static void a_press_is_painted_alone(void)
     /* By the program. */
     screen.selected = true;
     OK(argand_item_set(screen.tree, screen.item, true));
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     only(&screen, screen.item);
     OK(argand_item_set(screen.tree, screen.item, true));
     CHECK(argand_tree_pending(screen.tree) == ARGAND_INVALIDATE_NONE);
     screen.checked = true;
     OK(argand_checkbox_set(screen.tree, screen.box, true));
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     only(&screen, screen.box);
     screen.selected = false;
     OK(argand_tree_property_set(screen.tree, (ArgandPropertyRef){screen.item, ARGAND_PROPERTY_SELECTED}, (ArgandValue){.kind = ARGAND_VALUE_BOOL}));
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
 
     /* The focus goes from one to the next: the one it left and the one it reached. */
     move_focus(&screen, ON_BUTTON);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     only(&screen, screen.button);
     move_focus(&screen, ON_ITEM);
-    publish(&screen, ARGAND_DAMAGE_NONE, 2);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 2);
     OK(key(&screen, ' '));
     screen.selected = true;
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     move_focus(&screen, NOWHERE);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
 
     /* Down, off it, on it again and up. A press takes the focus with it. */
     OK(pointer(&screen, ARGAND_EVENT_POINTER_DOWN, screen.button, 0));
     screen.pressed = true;
     screen.focus = ON_BUTTON;
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     OK(pointer(&screen, ARGAND_EVENT_POINTER_MOVE, screen.button, -1));
     screen.pressed = false;
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     OK(pointer(&screen, ARGAND_EVENT_POINTER_MOVE, screen.button, 0));
     screen.pressed = true;
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     OK(pointer(&screen, ARGAND_EVENT_POINTER_UP, screen.button, 0));
     screen.pressed = false;
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     only(&screen, screen.button);
 
     /* Held when the focus is taken from it: the press is cancelled, and no longer shown. */
     OK(pointer(&screen, ARGAND_EVENT_POINTER_DOWN, screen.button, 0));
     screen.pressed = true;
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     move_focus(&screen, ON_SCROLL);
     screen.pressed = false;
-    publish(&screen, ARGAND_DAMAGE_NONE, 2);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 2);
     argand_tree_destroy(screen.tree);
 
     /* A background only while focused: when the focus goes, the panel's is back. */
@@ -422,23 +422,23 @@ static void a_choice_is_painted_alone(ArgandChoiceKind kind)
     for (size_t i = 0; i < sizeof rows / sizeof *rows; ++i) {
         screen.row = rows[i];
         OK(argand_choice_set(screen.tree, screen.list, rows[i]));
-        publish(&screen, ARGAND_DAMAGE_NONE, 1);
+        publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
         only(&screen, screen.list);
     }
     screen.row = 0;
     OK(argand_tree_property_set(screen.tree, (ArgandPropertyRef){screen.list, ARGAND_PROPERTY_SELECTED}, (ArgandValue){.kind = ARGAND_VALUE_U64}));
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
 
     /* By a person: the focus, two keys (the second steps over the disabled row), a click. */
     move_focus(&screen, ON_LIST);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     only(&screen, screen.list);
     OK(key(&screen, ARGAND_KEY_DOWN));
     screen.row = 1;
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     OK(key(&screen, ARGAND_KEY_DOWN));
     screen.row = 3;
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     if (kind == ARGAND_CHOICE_SELECT) {
         /* Opened, it asks for more rows. */
         OK(key(&screen, ARGAND_KEY_ENTER));
@@ -453,10 +453,10 @@ static void a_choice_is_painted_alone(ArgandChoiceKind kind)
         OK(argand_choice_get(screen.tree, screen.list, &state));
         screen.row = state.selected;
         CHECK(screen.row == 1);         /* The first row shown of a list that has scrolled. */
-        publish(&screen, ARGAND_DAMAGE_NONE, 1);
+        publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     }
     move_focus(&screen, ON_BUTTON);
-    publish(&screen, ARGAND_DAMAGE_NONE, 2);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 2);
     argand_tree_destroy(screen.tree);
 }
 
@@ -468,7 +468,7 @@ static void a_label_colour_is_painted_alone(void)
     screen.title_ink = (ArgandRgba){250, 200, 90, 255};
     OK(argand_tree_property_set(screen.tree, (ArgandPropertyRef){screen.title, ARGAND_PROPERTY_FOREGROUND},
                                 (ArgandValue){.kind = ARGAND_VALUE_RGBA, .as.rgba = screen.title_ink}));
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     only(&screen, screen.title);
     argand_tree_destroy(screen.tree);
 }
@@ -513,10 +513,10 @@ static void what_the_tree_cannot_follow_is_painted_with_it(void)
     mount(&screen);
     screen.bar_options.value = 8;
     set_bar(&screen);
-    publish(&screen, ARGAND_DAMAGE_NONE, 2);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 2);
     /* Named by the program: its word for what changed, and only that. */
     OK(argand_tree_invalidate(screen.tree, screen.bar, ARGAND_INVALIDATE_PAINT));
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     argand_tree_destroy(screen.tree);
 
     screen = first;
@@ -532,7 +532,7 @@ static void what_the_tree_cannot_follow_is_painted_with_it(void)
     publish(&screen, ARGAND_DAMAGE_LAYOUT, 0);
     screen.bar_options.value = 2;
     set_bar(&screen);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     argand_tree_destroy(screen.tree);
 
     screen = first;
@@ -580,10 +580,10 @@ static void the_same_again_does_nothing(void)
     bar.ramp = argand_glyph_ramp(ARGAND_RAMP_ASCII);
     OK(argand_progress_set(tree, screen.bar, bar));
     screen.bar_options = bar;
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     screen.scroll_options.focused_track_glyph = argand_glyph_text("=");
     OK(argand_scrollbar_set(tree, screen.scroll, screen.scroll_options));
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     const ArgandLabelOptions other = title(&screen, "Transfar");
     OK(argand_label_set(tree, screen.title, &other));
     CHECK(argand_tree_pending(tree) == ARGAND_INVALIDATE_LAYOUT);
@@ -629,7 +629,7 @@ static void a_leaf_is_measured_when_it_changes(void)
     ArgandTree *tree = screen.tree;
     screen.bar_options.value = 8;
     set_bar(&screen);
-    measured(&screen, ARGAND_DAMAGE_NONE, 1, 0, __LINE__);
+    measured(&screen, ARGAND_DAMAGE_PARTIAL, 1, 0, __LINE__);
     /* One label longer: one label measured. */
     const char *const names[] = {"Transfer of one file", "Transfer"};
     for (size_t i = 0; i < 2; ++i) {
@@ -653,7 +653,7 @@ static void a_leaf_is_measured_when_it_changes(void)
     OK(argand_button_configure(tree, screen.button, (ArgandByteView){"Go", 2}, &screen.press_style));
     measured(&screen, ARGAND_DAMAGE_LAYOUT, 0, 1, __LINE__);
     move_focus(&screen, ON_LIST);
-    publish(&screen, ARGAND_DAMAGE_NONE, 1);
+    publish(&screen, ARGAND_DAMAGE_PARTIAL, 1);
     OK(key(&screen, ARGAND_KEY_ENTER));
     const uint32_t rows = argand_tree_placement(tree, screen.list)->preferred.rows;
     OK(argand_tree_publish(tree, screen.size));
@@ -671,7 +671,7 @@ static void a_leaf_is_measured_when_it_changes(void)
     mount(&screen);
     screen.bar_options.value = 8;
     set_bar(&screen);
-    measured(&screen, ARGAND_DAMAGE_NONE, 2, 1, __LINE__);
+    measured(&screen, ARGAND_DAMAGE_PARTIAL, 2, 1, __LINE__);
     argand_tree_destroy(screen.tree);
 }
 

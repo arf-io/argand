@@ -454,7 +454,7 @@ static ArgandResult at(Scene *scene, ArgandNodeId parent, int32_t x, int32_t y, 
     const ArgandBoxItem item = {.columns = {.min = (uint32_t)w, .max = (uint32_t)w, .bounded = true}, .rows = {.min = (uint32_t)h, .max = (uint32_t)h, .bounded = true}, .grow_columns = false, .grow_rows = false};
     /* Padding for a position on the screen, an offset for one before it. */
     const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = (uint32_t)(x > 0 ? x : 0), .top = (uint32_t)(y > 0 ? y : 0), .right = 0, .bottom = 0}, .gap = 0,
-                                    .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START, .fallback = item, .items = NULL, .item_count = 0, .offset = {x < 0 ? x : 0, y < 0 ? y : 0}};
+                                    .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START, .fallback = item, .items = NULL, .item_count = 0, .offset = {x < 0 ? x : 0, y < 0 ? y : 0}};
     return argand_box_layout_mount(scene->tree, parent, plain, &layout, out);
 }
 
@@ -469,7 +469,7 @@ static ArgandResult label(Scene *scene, ArgandNodeId parent, const Node *n, int3
     for (size_t k = 0; k < n->text_count; ++k) count += encode(n->text[k], bytes + count);
     ArgandNodeId place, node;
     const ArgandLabelOptions options = {.text = {bytes, count}, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_ONE}, .wrap = ARGAND_WRAP_CLUSTER,
-        .align = ARGAND_TEXT_ALIGN_START, .direction = ARGAND_DIRECTION_LTR, .tab_stop = 4, .ellipsis = false, .color = {.foreground = rgba(n->fg), .background = {0}}}};
+        .align = ARGAND_ALIGN_START, .direction = ARGAND_DIRECTION_LTR, .tab_stop = 4, .ellipsis = false, .color = {.foreground = rgba(n->fg), .background = {0}}}};
     ArgandResult result = at(scene, parent, x, y, w, h, &place);
     if (result == ARGAND_RESULT_OK) result = argand_label_mount(scene->tree, place, plain, &options, &node);
     return result == ARGAND_RESULT_OK ? hook(scene, node, ink_for(scene, n, ROLE_TEXT, x, y), true) : result;
@@ -493,12 +493,15 @@ static ArgandResult rule(Scene *scene, ArgandNodeId parent, const Node *n)
                                          "╴ ╶ ", "╱╲╱╲", " ∙•∙", "○·○·"};
     const int style = n->style % 12;
     const bool vertical = n->h > n->w;
-    ArgandGlyphPattern pattern = argand_glyph_pattern(vertical && style < 3 ? (style == 0 ? "│" : style == 1 ? "┃" : "║") :
-                                                      sets[style], 150000);
+    ArgandGlyph glyphs[4];  /* The rule copies them when it is mounted. */
+    ArgandGlyphPattern pattern;
+    ArgandResult result = argand_glyph_pattern(vertical && style < 3 ? (style == 0 ? "│" : style == 1 ? "┃" : "║") :
+                                               sets[style], 150000, glyphs, 4, &pattern);
+    if (result != ARGAND_RESULT_OK) return result;
     pattern.backward = true;
     const ArgandRuleOptions options = {.vertical = vertical, .color = {.foreground = rgba(n->fg), .background = {0}}, .pattern = pattern};
     ArgandNodeId place, node;
-    ArgandResult result = at(scene, parent, 0, 0, vertical ? 1 : n->w, vertical ? n->h : 1, &place);
+    result = at(scene, parent, 0, 0, vertical ? 1 : n->w, vertical ? n->h : 1, &place);
     if (result == ARGAND_RESULT_OK) result = argand_rule_mount(scene->tree, place, plain, options, &node);
     if (result != ARGAND_RESULT_OK) return result;
     Ink *ink = ink_for(scene, n, ROLE_RULE, 0, 0);
@@ -509,10 +512,12 @@ static ArgandResult rule(Scene *scene, ArgandNodeId parent, const Node *n)
 static ArgandGlyphRamp progress_ramp(int style)
 {
     if (style == 0) return argand_glyph_ramp(ARGAND_RAMP_EIGHTHS_RIGHT);
-    ArgandGlyphRamp ramp = {.count = 9};
-    ramp.steps[0] = argand_glyph_text(style == 1 ? "─" : "□");
-    for (int i = 1; i < 9; ++i) ramp.steps[i] = argand_glyph_text(style == 1 ? "▄" : "■");
-    return ramp;
+    /* Nine steps, the first apart: the bar copies them when it is mounted or set. */
+    static ArgandGlyph steps[2][9];
+    ArgandGlyph *ramp = steps[style == 1 ? 0 : 1];
+    ramp[0] = argand_glyph_text(style == 1 ? "─" : "□");
+    for (int i = 1; i < 9; ++i) ramp[i] = argand_glyph_text(style == 1 ? "▄" : "■");
+    return (ArgandGlyphRamp){ramp, 9};
 }
 
 /* Components whose options follow the clock, set again at each frame. */
@@ -603,9 +608,10 @@ static ArgandResult cursor(Scene *scene, ArgandNodeId parent, const Node *n)
     const int style = n->style % 5;
     if (!n->glyph && style == 4) {
         /* A dot that steps around the braille cell every 120 ms. */
-        const ArgandWaitOptions options = {.style = {.foreground = rgba(n->fg), .background = {0}}, .phase_us = 120000,
-                                           .frames = argand_glyph_pattern("⠁⠂⠄⠈⠐⠠⡀⢀", 0)};
-        result = argand_wait_mount(scene->tree, place, plain, options, &node);
+        ArgandGlyph dots[8];  /* The wait mark copies them when it is mounted. */
+        ArgandWaitOptions options = {.style = {.foreground = rgba(n->fg), .background = {0}}, .phase_us = 120000};
+        result = argand_glyph_pattern("⠁⠂⠄⠈⠐⠠⡀⢀", 0, dots, 8, &options.frames);
+        if (result == ARGAND_RESULT_OK) result = argand_wait_mount(scene->tree, place, plain, options, &node);
     } else {
         static const char *const glyphs[4] = {"█", "▁", "▏", "▸"};
         const ArgandCursorOptions options = {.style = {.foreground = rgba(n->fg), .background = {0}}, .visible = true,
@@ -673,7 +679,7 @@ static ArgandResult pie_options(const Pie *pie, ArgandTimeUs now, ArgandPlotOpti
     options->data = pie->data;
     options->count = n->data_count;
     options->sample_colors = true;
-    options->sampling = ARGAND_SAMPLE_BRAILLE;
+    options->sampling = ARGAND_GLYPHS_BRAILLE;
     options->average = ARGAND_AVERAGE_LAST;
     /* Integer dot positions, inclusive of the rim, exclusive of the hole. */
     options->radius = sqrt((double)r2 + .5);
@@ -770,7 +776,7 @@ static ArgandResult series_options(const Scene *scene, Series *s, ArgandTimeUs n
     options->count = m;
     options->domain = (ArgandPlotBounds){.x = {.min = 0, .max = (double)wide}, .y = {.min = 0, .max = (double)tall}};
     options->sample_colors = true;
-    options->sampling = ARGAND_SAMPLE_BRAILLE;
+    options->sampling = ARGAND_GLYPHS_BRAILLE;
     options->average = ARGAND_AVERAGE_NEWEST;
     options->sample_centers = true;
     options->marker = !marker && n->kind == SCATTER && n->style % 2 ? ARGAND_PLOT_MARK_PLUS : ARGAND_PLOT_MARK_POINT;
@@ -859,7 +865,7 @@ static ArgandResult area(Scene *scene, const Node *n, int32_t screen_rows)
         Area *outer = area_by_id(n->parent);
         if (!outer) return ARGAND_RESULT_INVALID_ARGUMENT;
         if (!outer->has_inside) {
-            const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {0}, .gap = 0, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+            const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {0}, .gap = 0, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                 .fallback = {.columns = {.min = 0, .max = UINT32_MAX, .bounded = false}, .rows = {.min = 0, .max = UINT32_MAX, .bounded = false}, .grow_columns = true, .grow_rows = true}, .items = NULL, .item_count = 0, .offset = {0, 0}};
             const ArgandResult result = argand_box_layout_mount(scene->tree, outer->status, plain, &stack, &outer->inside);
             if (result != ARGAND_RESULT_OK) return result;
@@ -950,12 +956,12 @@ static ArgandRgba material_ink(int32_t material);
 static ArgandResult environment(Scene *scene, const Node *n, ArgandCellSize screen)
 {
     SkyOptions o = {.kind = SKY_ENVIRONMENT, .size = screen, .seed = 2030, .background = n->bg,
-                    .sampling = ARGAND_SAMPLE_HYBRID, .stars = (unsigned)n->stars, .star_far = n->star_far ? n->star_far : 150,
+                    .sampling = ARGAND_GLYPHS_HYBRID, .stars = (unsigned)n->stars, .star_far = n->star_far ? n->star_far : 150,
                     .camera = {.position = {0, 10, 48}, .yaw = 0, .pitch = -8, .roll = 0}, .fov = n->fov ? n->fov : 65, .near_depth = .15,
                     .far_depth = 500, .sky_density = 9, .sky_radius = 280, .sky_exposure = 6500, .trail_ms = 100,
                     .text_lightness = .83, .text_chroma = .1};
     if ((o.style = camera_sky_style(n->style_name)) < 0) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (n->sampling[0] && argand_sampling_mode_parse(n->sampling, &o.sampling) != ARGAND_RESULT_OK) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (n->sampling[0] && argand_glyph_style_parse(n->sampling, &o.sampling) != ARGAND_RESULT_OK) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (n->has_camera) o.camera = (ArgandCameraPose){.position = {n->camera[0], n->camera[1], n->camera[2]}, .yaw = n->camera[3], .pitch = n->camera[4],
                                                      .roll = n->camera[5]};
     o.viewport = (ArgandCellSize){screen.columns, screen.rows > 4 ? screen.rows - 4 : 1};
@@ -999,9 +1005,9 @@ static ArgandResult header(Scene *scene, ArgandCellSize screen)
     static const char wide[] = "ARGAND | F1 Help | F6 Reader", narrow[] = "ARGAND | F1 help";
     const bool small = screen.columns < 60;
     const ArgandLabelOptions text = {.text = {small ? narrow : wide, small ? sizeof(narrow) - 1 : sizeof(wide) - 1},
-                                     .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4,
+                                     .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4,
                                   .ellipsis = false, .color = {.foreground = rgba(0xbcc3bb), .background = {0}}}};
-    const ArgandBoxLayout inset = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 1, .top = 0, .right = 1, .bottom = 0}, .gap = 0, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout inset = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 1, .top = 0, .right = 1, .bottom = 0}, .gap = 0, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                                    .fallback = {.columns = {.min = 0, .max = screen.columns - 2, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = true, .grow_rows = false}, .items = NULL, .item_count = 0, .offset = {0, 0}};
     ArgandNodeId band, inner, label;
     ArgandResult result = at(scene, scene->screen, 0, 0, (int32_t)screen.columns, 1, &band);
@@ -1032,10 +1038,13 @@ static ArgandResult prompt(Scene *scene, ArgandCellSize screen)
     o.caret = (ArgandCaretOptions){.shape = ARGAND_CARET_TINT, .color = rgba(0xaaa0a2), .style = argand_caret_breathe};
     o.min_rows = 1;
     o.max_rows = 8 < screen.rows - 5 ? 8 : screen.rows - 5;
-    o.labels[o.label_count++] = (ArgandPromptLabel){.text = {">", 1}, .anchor = ARGAND_PROMPT_TOP_LEFT, .max_columns = 1,
-                                                    .ink = {.color = rgba(0xbbd7c5), .alpha = 1}, .above = true};
-    o.repaint_us = 20000;
-    const ArgandBoxLayout bottom = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 0, .top = 0, .right = 0, .bottom = 2}, .gap = 0, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_END,
+    static ArgandPromptLabel chevron;   /* The prompt copies it; set_prompt may read it again. */
+    chevron = (ArgandPromptLabel){.text = {">", 1}, .anchor = ARGAND_PROMPT_TOP_LEFT, .max_columns = 1,
+                                  .ink = {.color = rgba(0xbbd7c5), .alpha = 1}, .above = true};
+    o.labels = &chevron;
+    o.label_count = 1;
+    o.repaint_us = ARGAND_FRAME_US;
+    const ArgandBoxLayout bottom = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 0, .top = 0, .right = 0, .bottom = 2}, .gap = 0, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_END,
                                     .fallback = {.columns = {.min = screen.columns, .max = screen.columns, .bounded = true}, .rows = {.min = 0, .max = 0, .bounded = false}, .grow_columns = false, .grow_rows = false}, .items = NULL, .item_count = 0, .offset = {0, 0}};
     ArgandNodeId slot, node;
     result = argand_box_layout_mount(scene->tree, scene->screen, plain, &bottom, &slot);
@@ -1086,7 +1095,7 @@ static ArgandResult mount(Scene *scene, const Node *n, int32_t screen_rows)
     result = argand_panel_mount(scene->tree, place, plain, &fill, &slot);
     if (result == ARGAND_RESULT_OK) result = hook(scene, slot, ink_for(scene, n, ROLE_FILL, 0, 0), false);
     ArgandNodeId body;
-    const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {0}, .gap = 0, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {0}, .gap = 0, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
         .fallback = {.columns = {.min = (uint32_t)n->w, .max = (uint32_t)n->w, .bounded = true}, .rows = {.min = (uint32_t)n->h, .max = (uint32_t)n->h, .bounded = true}, .grow_columns = false, .grow_rows = false}, .items = NULL, .item_count = 0, .offset = {0, 0}};
     if (result == ARGAND_RESULT_OK) result = argand_box_layout_mount(scene->tree, slot, plain, &stack, &body);
     if (result != ARGAND_RESULT_OK) return result;
@@ -1136,17 +1145,24 @@ static int pattern_field(ArgandPatternMaterial *c, const char *name, size_t key,
                                         "concentric", "moire", "aurora", "interference", "chevrons", "diamond"};
 #define PIS(field) (key == sizeof(field) - 1 && !strncmp(name, field, key))
     if (PIS("kind")) {
-        for (uint32_t i = 0; i < 12; ++i) if (!strcmp(value, kinds[i])) { c->kind = (ArgandPatternKind)i; return 1; }
+        for (uint32_t i = 0; i < 12; ++i) if (!strcmp(value, kinds[i])) { c->kind = (ArgandPattern)i; return 1; }
         return 0;
     }
     if (PIS("palette")) {
-        c->palette_count = 0;
-        for (const char *p = value; *p && c->palette_count < 32;) {
+        /* The material borrows its palette: one pool for the program's materials. */
+        static ArgandRgba pool[4096];
+        static size_t used;
+        ArgandRgba *colors = pool + used;
+        uint32_t n = 0;
+        for (const char *p = value; *p && used + n < sizeof pool / sizeof *pool;) {
             char *end;
-            c->palette[c->palette_count++] = rgba((uint32_t)strtoul(p, &end, 10));
+            colors[n++] = rgba((uint32_t)strtoul(p, &end, 10));
             p = *end == ',' ? end + 1 : end;
         }
-        return c->palette_count > 0;
+        used += n;
+        c->palette = colors;
+        c->palette_count = n;
+        return n > 0;
     }
     const long long v = strtoll(value, NULL, 10);
     struct { const char *name; int32_t *s; uint32_t *u; } fields[] = {
@@ -1168,7 +1184,7 @@ static int pattern_field(ArgandPatternMaterial *c, const char *name, size_t key,
             return 1;
         }
     if (PIS("focusMode")) { c->focus = (ArgandPatternFocus)v; return 1; }
-    if (PIS("rotationMode")) { c->rotation = (ArgandPatternRotation)v; return 1; }
+    if (PIS("rotationMode")) { c->rotation = (ArgandPatternTurn)v; return 1; }
     if (PIS("gradientWrap")) { c->wrap = (ArgandPatternWrap)v; return 1; }
     if (PIS("colorMode")) { c->color = (ArgandPatternColor)v; return 1; }
     if (PIS("baseRgb")) { c->base = rgba((uint32_t)v); return 1; }
@@ -1423,12 +1439,14 @@ int main(int argc, char **argv)
                                 .easing = ARGAND_LINEAR, .seed = 1};
     ArgandPatternMaterial scene_palette = argand_pattern_material_defaults();
     scene_palette.palette_count = (uint32_t)scene.palette_count;
-    for (size_t i = 0; i < 32; ++i) scene_palette.palette[i] = rgba(scene.palette[i]);
+    static ArgandRgba scene_colors[32];
+    for (size_t i = 0; i < 32; ++i) scene_colors[i] = rgba(scene.palette[i]);
+    scene_palette.palette = scene_colors;
     material_define(MATERIAL_SLOTS, &scene_palette);
 
     ArgandNodeId root;
     const ArgandPanelOptions background = {.fill = rgba(scene.background)};
-    const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {0}, .gap = 0, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {0}, .gap = 0, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
         .fallback = {.columns = {.min = screen.columns, .max = screen.columns, .bounded = true}, .rows = {.min = screen.rows, .max = screen.rows, .bounded = true}, .grow_columns = false, .grow_rows = false}, .items = NULL, .item_count = 0, .offset = {0, 0}};
     scene.columns = screen.columns;
     ArgandResult result = argand_tree_create(NULL, &scene.tree);
@@ -1478,11 +1496,11 @@ int main(int argc, char **argv)
     const ArgandFrame *frame = argand_tree_frame(scene.tree);
     if (!dump_path) {
         ArgandAnsiPresenter presenter = {.capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = false,
-                                                          .utf8 = true, .half_blocks = true, .braille = true,
+                                                          .utf8 = true, .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                           .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
                                          .matte = rgba(scene.background), .write = file_write, .write_context = stdout};
         const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-        ok = argand_frame_present(&sink, frame, 0) == ARGAND_RESULT_OK;
+        ok = argand_frame_present(&sink, frame, NULL, 0) == ARGAND_RESULT_OK;
     }
     argand_tree_destroy(scene.tree);
     argand_stage_destroy(stage_scene.stage);

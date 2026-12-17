@@ -116,7 +116,7 @@ ArgandResult scene_shader_of(ArgandSceneContext *c, ArgandSceneArg arg, ArgandSh
     /* Without a painter it compiles nothing: a record of what is asked for, checked, that becomes the shader if the one
      * there cannot take its values. */
     const ArgandShaderOptions options = {
-        .source = argand_scene_text(argand_scene_member(arg, "source")), .glyphs = (ArgandGlyphStyle)argand_scene_choice(argand_scene_member(arg, "glyphs")),
+        .source = argand_scene_text(argand_scene_member(arg, "source")), .glyphs = argand_scene_glyph_style(argand_scene_member(arg, "glyphs")),
         .speed = argand_scene_number(argand_scene_member(arg, "speed")), .paused = argand_scene_bool(argand_scene_member(arg, "paused")),
         .still = (ArgandTimeUs)argand_scene_integer(argand_scene_member(arg, "stillUs")), .allocator = argand_allocator_arg(&s->allocator)};
     ArgandShader *asked;

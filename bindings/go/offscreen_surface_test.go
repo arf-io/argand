@@ -27,7 +27,7 @@ func TestOffscreenSurfaceRetainsGeometryAndMasks(t *testing.T) {
 	mustOK(t, root.Fill(offscreenRect(0, 2), blue, 55))
 	mustOK(t, root.Glyph(Point{}, "界", 2, panelInk, wideOwner))
 	alpha := []byte{255, 0, 128}
-	child, err := root.Child(offscreenRect(1, 3), &SurfaceMask{Kind: MaskAlpha,
+	child, err := root.Child(offscreenRect(1, 3), &SurfaceMask{Kind: ShapeAlpha,
 		Bounds: offscreenRect(0, 3), Stride: 3, Alpha: alpha})
 	mustOK(t, err)
 	alpha[2] = 0

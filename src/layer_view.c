@@ -97,7 +97,7 @@ static ArgandResult measure_layer(const void *value, ArgandMeasureContext *conte
 static ArgandResult update_layer(void *value, ArgandUpdateInfo info, ArgandUpdateReply *reply)
 {
     const ArgandLayerViewOptions *o = &((const LayerView *)value)->options;
-    cadence(info, o->frame_us ? o->frame_us : argand_backdrop_animates(o->backdrop, o->backdrop_count, &o->backdrop_view) ? 33333 : 0, reply);
+    cadence(info, o->frame_us ? o->frame_us : argand_backdrop_animates(o->backdrop, o->backdrop_count, &o->backdrop_view) ? ARGAND_FRAME_US : 0, reply);
     return ARGAND_RESULT_OK;
 }
 
@@ -106,7 +106,7 @@ static ArgandResult write_cells(ArgandPaintContext *paint, const ArgandCellLayer
     const ArgandCellSize size = argand_cell_layer_size(cells);
     for (int32_t y = 0; y < (int32_t)size.rows; ++y)
         for (int32_t x = 0; x < (int32_t)size.columns; ++x) {
-            ArgandLayerCell cell;
+            ArgandDrawnCell cell;
             ArgandResult r = argand_cell_layer_get(cells, (ArgandCellPoint){x, y}, &cell);
             if (!r) r = argand_paint_fill(paint, (ArgandCellRect){{x, y}, {1, 1}}, cell.background);
             if (!r && !(skip_spaces && cell.scalar == 32)) {

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from argand import CallError, NativeError, Tree, available_components
 from argand.blend import Composite
-from argand.canvas import SampleAverage, SampleOptions, SamplingMode
+from argand.canvas import SampleAverage, SampleOptions, GlyphStyle
 from argand.raw import lib
 from support import publish
 
@@ -150,7 +150,7 @@ class LayerLineAndLightTests(unittest.TestCase):
                 self.assertEqual((raster.size, raster.cell_size), ((8, 8), (4, 2)))
                 hit = raster.cell_hit((1, 1))
                 self.assertEqual(hit.sample.object_id, 1)
-                with raster.frame(SampleOptions(SamplingMode.CELL, SampleAverage.SRGB)) as frame:
+                with raster.frame(SampleOptions(GlyphStyle.CELL, SampleAverage.SRGB)) as frame:
                     self.assertEqual(frame.size, (4, 2))
                     self.assertEqual(frame.cell((1, 1)).background[0], 200)
         moved = Transform.create(translation=(1, 2, 3)).point((1, 1, 1))
@@ -202,7 +202,7 @@ class ModelViewTests(unittest.TestCase):
             tree.set_model_view(node, turning)
             tree.tick(0)
             publish(tree, *size)
-            self.assertEqual(tree.next_update, 33000)
+            self.assertEqual(tree.next_update, 16666)
             before = tree.model_view_hit(node, (12, 6)).sample.depth
             tree.tick(700000)
             publish(tree, *size)

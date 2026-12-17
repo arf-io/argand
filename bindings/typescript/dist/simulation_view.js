@@ -1,5 +1,5 @@
-import { packedColor, samplingModes } from "./native.js";
-const samplingCodes = Object.fromEntries(samplingModes.map((name, code) => [name, code]));
+import { packedColor, glyphStyles } from "./native.js";
+const samplingCodes = Object.fromEntries(glyphStyles.map((name, code) => [name, code]));
 const snake = (name) => name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
 function topFields(arena, type) {
     return arena.api.fields(type).filter(name => !name.includes("."));
@@ -44,7 +44,7 @@ function writeScalar(arena, address, type, size, value) {
         bits = BigInt(value);
     else if (typeof value === "string") {
         const known = samplingCodes[value];
-        const named = known !== undefined && type === "ArgandSamplingMode" ? BigInt(known) : arena.api.constant(value);
+        const named = known !== undefined && type === "ArgandGlyphStyle" ? BigInt(known) : arena.api.constant(value);
         if (named === undefined)
             throw arena.error(1);
         bits = named;

@@ -235,8 +235,8 @@ static ArgandEvent press(uint32_t code)
 static void row_steps(void)
 {
     static const ArgandModalBinding normal[] = {
-        {.chord = {.key = 'j'}, .action = ARGAND_MODAL_MOVE, .value = ARGAND_MODAL_ROW_DOWN},
-        {.chord = {.key = 'k'}, .action = ARGAND_MODAL_MOVE, .value = ARGAND_MODAL_ROW_UP},
+        {.chord = {.key = 'j'}, .action = ARGAND_MODAL_MOVE, .value = ARGAND_TEXT_MOVE_ROW_DOWN},
+        {.chord = {.key = 'k'}, .action = ARGAND_MODAL_MOVE, .value = ARGAND_TEXT_MOVE_ROW_UP},
     };
     const ArgandModalMode modes[] = {{.label = TEXT("N"), .bindings = normal, .count = 2, .counts = true}};
     ArgandPromptOptions o = plain();
@@ -276,7 +276,7 @@ static uint32_t sized(ArgandPromptFlow flow, uint32_t columns, uint32_t min_rows
     OK(argand_tree_create(NULL, &tree));
     OK(argand_editor_create(NULL, (ArgandByteView){0}, NULL, &editor));
     const ArgandMountOptions display = {.enabled = true};
-    const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                                    .fallback = {.columns = {.min = columns, .max = columns, .bounded = true}}};
     OK(argand_box_layout_mount(tree, (ArgandNodeId){0}, display, &stack, &box));
     ArgandPromptOptions o = plain();

@@ -154,9 +154,24 @@ def check_oblique(work, out):
     expect(not find(hidden, 'THE SKY'), 'h did not hide the panel')
     shown = dump(work, 'oblique-7')
     expect(find(shown, 'THE SKY'), 'a second h did not bring the panel back')
-    before, after = dump(work, 'oblique-8'), dump(work, 'oblique-9')
+    after = dump(work, 'oblique-9')
     expect(find(after, '\u276f speed') and find(after, '10.0'), 'right three times did not raise the speed to 10')
-    places = [at for at, (scalar, _, _) in before.items() if dots(scalar) and at[0] < 60]
+    # The same script with the speed left as it was, at the same moment: a key step is the key and then 50 ms, so each
+    # key is a wait of 50. Stars move between any two frames; a change of speed must not move them more than that.
+    steady = os.path.join(work, 'steady')
+    os.makedirs(steady, exist_ok=True)
+    with open(os.path.join(HERE, 'oblique.script')) as f:
+        script = f.read()
+    at = script.index('dump oblique-8.cells')
+    script = script[:at] + script[at:].replace('key right\n', 'wait 50\n').replace('dump oblique-9.cells', 'dump oblique-steady.cells')
+    with open(os.path.join(steady, 'oblique.script'), 'w') as f:
+        f.write(script)
+    run = subprocess.run([a_gallery(), '--exhibit', 'oblique', '--inside', '--size', '120x36', '--script', 'oblique.script'], cwd=steady,
+                         env=dict(os.environ, AK_TRACE='1', AK_ANONYMOUS='1', HOME=steady), capture_output=True, text=True, timeout=patient(600))
+    expect(run.returncode == 0, f'the Gallery exited with {run.returncode}:\n{run.stdout}{run.stderr}')
+    unchanged = dump(steady, 'oblique-steady')
+    expect(find(unchanged, '\u276f speed') and not find(unchanged, '10.0'), 'the run without the keys raised the speed too')
+    places = [at for at, (scalar, _, _) in unchanged.items() if dots(scalar) and at[0] < 60]
     there = {at for at, (scalar, _, _) in after.items() if dots(scalar)}
     kept = sum(any((x + i, y + j) in there for i in (-1, 0, 1) for j in (-1, 0, 1)) for x, y in places)
     expect(len(places) > 10 and kept > len(places) * .8, f'a change of speed moved the sky: {kept} of {len(places)} stars kept their places')
@@ -623,11 +638,11 @@ def check_look(work, out):
 def check_look_glow(work, out):
     """A small window: the sheet leaves the piece its nine rows, and the ways to draw go past below DRAWN WITH."""
     first, glow, last, top, kept = (dump(work, f'look-glow-{i}') for i in range(5))
-    expect(find(first, '1 of 13') and find(first, '\u00b7 as made') and not find(first, 'glow'), 'the sheet does not begin at the first way to draw:\n' + screen(first))
-    expect(find(glow, '11 of 13') and find(glow, '\u276f glow'), 'glow did not come in sight:\n' + screen(glow))
+    expect(find(first, '1 of 13') and find(first, '\u00b7 as made') and not find(first, 'lit braille'), 'the sheet does not begin at the first way to draw:\n' + screen(first))
+    expect(find(glow, '11 of 13') and find(glow, '\u276f lit braille'), 'lit braille did not come in sight:\n' + screen(glow))
     above = {at: cell for at, cell in glow.items() if at[1] < 9}
     expect(pieces(above, 0x2801, 0x28ff) > 20 and pieces(above, 0x1fb00, 0x1fbff) == 0, 'the piece above the sheet is not drawn in glow:\n' + screen(glow))
-    expect(find(last, '13 of 13') and find(last, '\u276f sextant mix') and find(last, 'shade mix'), 'End did not go to the last way to draw:\n' + screen(last))
+    expect(find(last, '13 of 13') and find(last, '\u276f sextant mix') and find(last, 'alpha   '), 'End did not go to the last way to draw:\n' + screen(last))
     expect(find(top, '1 of 13') and find(top, '\u276f as made'), 'Home did not go back to the first:\n' + screen(top))
     expect(not find(kept, 'L O O K') and looks(work)['exhibits'] == [{'exhibit': 'signal', 'style': 'shapes-sextants', 'colors': ''}], f'the way chosen was not kept: {looks(work)}')
 

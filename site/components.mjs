@@ -81,7 +81,7 @@ function sceneOf({root, commands, hidden = [], rules = [], size: [w, h]}, {group
         {op: 'box', id: 'layers', parent: 'screen', kind: 'stack', item: fixed(columns, rows)},
         {op: 'paint', id: 'dunes', kind: 'palette', field: {pattern: 'plasma', scaleX: 30, scaleY: 12, rotation: 'swing', rotationPeriodUs: 9000000, swingDegrees: 30},
          palette: {colors: ['#ff8b3d', '#f0434f', '#ff5c9e', '#8d5ceb'], address: 'reflect'}},
-        {op: 'material', id: 'behind-it', fill: 'dunes', repaintUs: 50000},
+        {op: 'material', id: 'behind-it', fill: 'dunes', repaintUs: 16666},
         {op: 'panel', id: 'behind', parent: 'layers', material: 'behind-it'});
     if (!fills) steps.push({op: 'box', id: 'middle', parent: over ? 'layers' : 'screen', kind: 'stack', horizontal: 'center', vertical: 'center', item: fixed(w, h)});
     for (const c of commands) {

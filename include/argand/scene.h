@@ -48,6 +48,8 @@ typedef struct ArgandSceneOptions {
     uint32_t advance_chunk_steps;
     uint32_t resources;
     ArgandPackLimits packs;
+    ArgandStoreOptions store;      /* the value store's: paths of 1024 bytes when it says nothing */
+    uint32_t id_bytes;             /* the longest id of an element, a resource or a named node, its end included; 256 when 0 */
 } ArgandSceneOptions;
 
 ArgandResult argand_scene_create(const ArgandAllocator *allocator, const ArgandSceneOptions *options, ArgandScene **out);
@@ -172,6 +174,9 @@ bool argand_scene_bool(ArgandSceneArg arg);
 ArgandByteView argand_scene_text(ArgandSceneArg arg);
 /* The index of a CHOICE value in its choices. */
 size_t argand_scene_choice(ArgandSceneArg arg);
+/* The glyph style (base.h) a CHOICE or STRING value names, by its name
+ * (argand_glyph_style_parse); AS_DRAWN when it is absent or names none. */
+ArgandGlyphStyle argand_scene_glyph_style(ArgandSceneArg arg);
 ArgandRgba argand_scene_color(ArgandSceneArg arg);
 ArgandGlyph argand_scene_glyph(ArgandSceneArg arg);
 /* The value's own document and token, or NULL when absent. */

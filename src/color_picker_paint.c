@@ -203,7 +203,7 @@ static void cells_at(Ink *ink, PickerCells *cells, Sampler *s, int x, int y)
             cells->cells = more;
             cells->capacity = count;
         }
-        ArgandSubcellPaint paint = {.layout = ARGAND_SUBCELL_FINEST, .sample = sample, .sample_context = s, .ink = ink->role[ARGAND_PAGE_TEXT], .paper = s->ground};
+        ArgandSubcellPaint paint = {.layout = ARGAND_GLYPHS_FINEST, .sample = sample, .sample_context = s, .ink = ink->role[ARGAND_PAGE_TEXT], .paper = s->ground};
         cells->known = false;
         for (int j = 0; j < s->h; ++j)
             for (int i = 0; i < s->w; ++i) {

@@ -1,7 +1,7 @@
 {"size": [120, 36], "timeUs": 3000000, "steps": [
  {"op": "panel", "id": "screen", "fill": "#120a13"},
  {"op": "box", "id": "layers", "parent": "screen", "kind": "stack", "item": {"growColumns": true, "growRows": true}},
- {"op": "backdrop", "id": "sky", "parent": "layers", "hitTestable": false, "frameUs": 33000,
+ {"op": "backdrop", "id": "sky", "parent": "layers", "hitTestable": false, "frameUs": 16666,
   "layers": [
    {"kind": "field", "field": {"sky": "haze", "skyOptions": {"background": "#120a13", "hazeDepth": 0.72, "hazeTurnSeconds": 80, "sampling": "shapes"}}},
    {"kind": "stars", "stars": {"source": "lattice", "cellSize": 12, "radius": 72, "perCell": 3, "output": "glyphs", "tag": {"sampling": "shapes"}, "trailLimit": 26, "hashSeed": 2030,
@@ -14,7 +14,7 @@
   "items": [{"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}, {"growColumns": true, "growRows": true}, {"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}]},
  {"op": "box", "id": "head", "parent": "page", "kind": "row", "gap": 2, "items": [{"columns": {"min": 21, "max": 21, "bounded": true}}, {"growColumns": true}]},
  {"op": "text-effect", "id": "title", "parent": "head", "hitTestable": false, "text": "O B L I Q U E   S K Y", "foreground": "#fff1ea",
-  "transition": "ink-dissolve", "transitionOptions": {"durationUs": 900000, "staggerUs": 40000}, "startUs": 0, "frameUs": 33000},
+  "transition": "ink-dissolve", "transitionOptions": {"durationUs": 900000, "staggerUs": 40000}, "startUs": 0, "frameUs": 16666},
  {"op": "label", "id": "readout", "parent": "head", "align": "end", "text": "heading 30°  slant 26°  7.0 u/s", "foreground": "#9d6d90"},
  {"op": "box", "id": "body", "parent": "page", "kind": "row", "gap": 2, "vertical": "end",
   "items": [{"growColumns": true, "growRows": true}, {"columns": {"min": 30, "max": 46, "bounded": true}, "growColumns": true, "rows": {"min": 13, "max": 13, "bounded": true}}]},

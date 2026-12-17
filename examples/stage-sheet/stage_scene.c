@@ -34,6 +34,18 @@ void stage_scene_defaults(StageScene *scene)
     memset(scene, 0, sizeof(*scene));
     argand_stage_background_stock("plasma", &scene->background);
     scene->background.impulses = scene->impulses;
+    /* The stock lists in the scene's own storage, so a count given alone
+     * reads what it always has: the stock palette repeated through the
+     * store, and zero past the stock stars and novas. */
+    ArgandStageBackground *b = &scene->background;
+    for (size_t i = 0; i < 256; ++i) scene->palette[i] = b->pattern.palette[i % b->pattern.palette_count];
+    memcpy(scene->star_colors, b->star_colors, b->star_color_count * sizeof *b->star_colors);
+    memcpy(scene->star_glyphs, b->star_glyphs, b->star_glyph_count * sizeof *b->star_glyphs);
+    memcpy(scene->nova_glyphs, b->nova_glyphs, b->nova_glyph_count * sizeof *b->nova_glyphs);
+    b->pattern.palette = scene->palette;
+    b->star_colors = scene->star_colors;
+    b->star_glyphs = scene->star_glyphs;
+    b->nova_glyphs = scene->nova_glyphs;
 }
 
 static void set_value(StageScene *scene, int index, int32_t v)
@@ -41,7 +53,7 @@ static void set_value(StageScene *scene, int index, int32_t v)
     ArgandStageBackground *b = &scene->background;
     ArgandPatternMaterial *p = &b->pattern;
     switch (index) {
-    case PATTERN: p->kind = (ArgandPatternKind)v; break;
+    case PATTERN: p->kind = (ArgandPattern)v; break;
     case FOCUS_MODE: p->focus = (ArgandPatternFocus)v; break;
     case FOCUS_X: p->focus_x = v; break;
     case FOCUS_Y: p->focus_y = v; break;
@@ -57,10 +69,10 @@ static void set_value(StageScene *scene, int index, int32_t v)
     case PIVOT_X: p->pivot_x = v; break;
     case PIVOT_Y: p->pivot_y = v; break;
     case ROTATION_PERIOD_MS: p->rotation_period_ms = (uint32_t)v; break;
-    case ROTATION_MODE: p->rotation = (ArgandPatternRotation)v; break;
+    case ROTATION_MODE: p->rotation = (ArgandPatternTurn)v; break;
     case SWING: p->swing = v; break;
     case PHASE: p->phase = v; break;
-    case PIXEL_MODE: b->grid = (ArgandStageGrid)v; break;
+    case PIXEL_MODE: b->grid = (ArgandGlyphStyle)v; break;
     case SEED: b->seed = (uint32_t)v; break;
     case BASE_COLOR: p->base = rgba_of((uint32_t)v); break;
     case INK_COLOR: b->ink = rgba_of((uint32_t)v); break;
@@ -111,7 +123,8 @@ static size_t list(const char *value, uint32_t *out, size_t limit)
 
 static size_t colors(const char *value, ArgandRgba *out, size_t limit)
 {
-    uint32_t packed[32];
+    uint32_t packed[256];
+    if (limit > 256) limit = 256;
     const size_t n = list(value, packed, limit);
     for (size_t i = 0; i < n; ++i) out[i] = rgba_of(packed[i]);
     return n;
@@ -121,10 +134,12 @@ int stage_scene_field(StageScene *scene, const char *name, size_t length, const 
 {
     ArgandStageBackground *b = &scene->background;
 #define NAMED(word) (length == sizeof(word) - 1 && !strncmp(name, word, length))
-    if (NAMED("palette")) return colors(value, b->pattern.palette, ARGAND_PATTERN_COLORS) > 0;
-    if (NAMED("starPalette")) return colors(value, b->star_colors, ARGAND_STAGE_STAR_COLORS) > 0;
-    if (NAMED("glyphs")) return list(value, b->star_glyphs, ARGAND_STAGE_STAR_GLYPHS) > 0;
-    if (NAMED("novaGlyphs")) return list(value, b->nova_glyphs, ARGAND_STAGE_NOVA_GLYPHS) > 0;
+#define OWN(member, store, parse) (b->member = scene->store, parse(value, scene->store, sizeof scene->store / sizeof *scene->store) > 0)
+    if (NAMED("palette")) return OWN(pattern.palette, palette, colors);
+    if (NAMED("starPalette")) return OWN(star_colors, star_colors, colors);
+    if (NAMED("glyphs")) return OWN(star_glyphs, star_glyphs, list);
+    if (NAMED("novaGlyphs")) return OWN(nova_glyphs, nova_glyphs, list);
+#undef OWN
     if (NAMED("events")) {
         b->impulse_count = 0;
         for (const char *p = value; *p && b->impulse_count < ARGAND_STAGE_IMPULSES;) {
@@ -151,6 +166,13 @@ int stage_scene_field(StageScene *scene, const char *name, size_t length, const 
 
 ArgandResult stage_scene_layers(StageScene *scene)
 {
+    /* A count reads no further than the scene's storage. */
+    const ArgandStageBackground *b = &scene->background;
+#define FITS(count, store) (b->count <= sizeof scene->store / sizeof *scene->store)
+    if (!FITS(pattern.palette_count, palette) || !FITS(star_color_count, star_colors) || !FITS(star_glyph_count, star_glyphs) ||
+        !FITS(nova_glyph_count, nova_glyphs))
+        return ARGAND_RESULT_INVALID_ARGUMENT;
+#undef FITS
     ArgandResult result = argand_stage_create(NULL, &scene->background, &scene->stage);
     return result == ARGAND_RESULT_OK ? argand_stage_layers(scene->stage, scene->layers) : result;
 }

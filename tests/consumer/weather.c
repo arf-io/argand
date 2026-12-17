@@ -54,7 +54,7 @@ static ArgandFrame *layer_frame(const ArgandLayerViewDraw *draws, size_t draw_co
     ArgandNodeId node;
     ArgandFrame *out = NULL;
     if (argand_tree_create(NULL, &tree)) return NULL;
-    const ArgandLayerViewOptions o = {.raster = {.sampling = ARGAND_SAMPLE_HYBRID}, .background = ink, .draws = draws, .draw_count = draw_count,
+    const ArgandLayerViewOptions o = {.raster = {.sampling = ARGAND_GLYPHS_HYBRID}, .background = ink, .draws = draws, .draw_count = draw_count,
                                       .paints = paints, .paint_count = paint_count};
     ArgandResult r = argand_layer_view_mount(tree, (ArgandNodeId){0}, plain, &o, &node);
     if (!r) r = argand_tree_tick(tree, time, ARGAND_MOTION_FULL);
@@ -112,7 +112,7 @@ static void names(void)
     CHECK(argand_weather_info(28, &(ArgandWeatherInfo){0}) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_surface_field_count() == 4);
     for (size_t i = 0; i < 4; ++i) {
-        ArgandSurfaceFieldInfo info;
+        ArgandNameInfo info;
         OK(argand_surface_field_info(i, &info));
         CHECK(argand_surface_field_find(info.name, &index) == ARGAND_RESULT_OK && index == i && strlen(info.description) > 10);
     }
@@ -377,12 +377,12 @@ static void stages(void)
 
 /* ---- surface fields ---- */
 
-static size_t layer_changed(const ArgandCellLayer *a, ArgandCellSize size, ArgandLayerCell blank_cell)
+static size_t layer_changed(const ArgandCellLayer *a, ArgandCellSize size, ArgandDrawnCell blank_cell)
 {
     size_t n = 0;
     for (int32_t y = 0; y < (int32_t)size.rows; ++y)
         for (int32_t x = 0; x < (int32_t)size.columns; ++x) {
-            ArgandLayerCell c;
+            ArgandDrawnCell c;
             if (argand_cell_layer_get(a, (ArgandCellPoint){x, y}, &c) || memcmp(&c, &blank_cell, sizeof c)) ++n;
         }
     return n;
@@ -392,7 +392,7 @@ static size_t painted_cells(const ArgandSurfaceField *f, ArgandTimeUs now)
 {
     ArgandCellLayer *layer;
     if (argand_cell_layer_create(NULL, study, &layer)) return SIZE_MAX;
-    ArgandLayerCell before;
+    ArgandDrawnCell before;
     memset(&before, 0, sizeof before);
     argand_cell_layer_get(layer, (ArgandCellPoint){0, 0}, &before);
     const ArgandResult r = argand_surface_field_paint(f, now, layer);
@@ -483,7 +483,7 @@ static void fields(void)
         if (p) { argand_cell_layer_create(NULL, study, &la); argand_cell_layer_create(NULL, study, &lb); \
                  argand_surface_field_paint(&a, 900000, la); argand_surface_field_paint(&b, 900000, lb); \
                  for (int32_t y = 0; y < (int32_t)study.rows; ++y) for (int32_t x = 0; x < (int32_t)study.columns; ++x) { \
-                     ArgandLayerCell ca, cb; argand_cell_layer_get(la, (ArgandCellPoint){x, y}, &ca); argand_cell_layer_get(lb, (ArgandCellPoint){x, y}, &cb); \
+                     ArgandDrawnCell ca, cb; argand_cell_layer_get(la, (ArgandCellPoint){x, y}, &ca); argand_cell_layer_get(lb, (ArgandCellPoint){x, y}, &cb); \
                      n += memcmp(&ca, &cb, sizeof ca) != 0; } \
                  argand_cell_layer_destroy(la); argand_cell_layer_destroy(lb); } \
         else { argand_layer_raster_create(NULL, &(ArgandLayerRasterOptions){.cells = study}, &ra); argand_layer_raster_create(NULL, &(ArgandLayerRasterOptions){.cells = study}, &rb); \
@@ -531,9 +531,42 @@ static void fields(void)
 
 /* ---- electrical arcs ---- */
 
+/* An allocator that counts what it hands out and takes back. */
+typedef struct Counted { size_t allocations, live; } Counted;
+static void *counted_allocate(void *context, size_t bytes, size_t alignment)
+{
+    (void)alignment;   /* malloc's alignment suits every record the library allocates. */
+    Counted *c = context;
+    void *p = malloc(bytes ? bytes : 1);
+    if (!p) return NULL;
+    c->allocations++;
+    c->live++;
+    return p;
+}
+static void counted_release(void *context, void *address, size_t bytes, size_t alignment)
+{
+    (void)bytes; (void)alignment;
+    ((Counted *)context)->live--;
+    free(address);
+}
+
+/* Cells with a glyph other than a space. */
+static size_t marked(const ArgandLayerRaster *raster)
+{
+    size_t n = 0;
+    for (int32_t y = 0; y < (int32_t)study.rows; ++y)
+        for (int32_t x = 0; x < (int32_t)study.columns; ++x) {
+            ArgandSampledCell c;
+            argand_layer_raster_cell(raster, (ArgandCellPoint){x, y}, &c);
+            n += c.glyph_size && c.glyph[0] != ' ';
+        }
+    return n;
+}
+
 static void arcs(void)
 {
-    ArgandWeatherArc a = {.id = 1, .count = 5, .points = {{{0, 14, 0}, -1}, {{4, 10, 2}, 0}, {{8, 7, 0}, 1}, {{3, 6, 5}, 1}, {{11, 3, 1}, 2}},
+    static const ArgandWeatherArcPoint five[5] = {{{0, 14, 0}, -1}, {{4, 10, 2}, 0}, {{8, 7, 0}, 1}, {{3, 6, 5}, 1}, {{11, 3, 1}, 2}};
+    ArgandWeatherArc a = {.id = 1, .count = 5, .points = five,
                           .speed = 20, .jitter = .4, .alpha = .8, .flicker = .15, .hold_us = 300000, .fade_us = 400000, .seed = 9,
                           .color = {0x71, 0xc2, 0xbc, 255}};
     ArgandWeatherView view = {.size = study, .viewport_rows = 36, .camera = argand_weather_camera_default()};
@@ -558,20 +591,56 @@ static void arcs(void)
     CHECK(drawn[0] == 0 && drawn[1] > 0 && drawn[2] > 0 && drawn[3] == 0);
     ArgandLayerRaster *raster;
     OK(argand_layer_raster_create(NULL, &(ArgandLayerRasterOptions){.cells = study}, &raster));
+    ArgandWeatherArcPoint edited[5];
     ArgandWeatherArc b = a;
-    b.points[2].parent = 3;
+    b.points = edited;
+    memcpy(edited, five, sizeof edited);
+    edited[2].parent = 3;
     CHECK(argand_weather_arc_draw(&view, &b, raster) == ARGAND_RESULT_INVALID_ARGUMENT);
     b = a;
     b.speed = 0;
     CHECK(argand_weather_arc_draw(&view, &b, raster) == ARGAND_RESULT_INVALID_ARGUMENT);
-    b = a;
-    b.points[1].position = b.points[0].position;
+    b.speed = a.speed;
+    b.points = edited;
+    memcpy(edited, five, sizeof edited);
+    edited[1].position = edited[0].position;
     CHECK(argand_weather_arc_draw(&view, &b, raster) == ARGAND_RESULT_INVALID_ARGUMENT);
     b = a;
-    b.count = 33;
+    b.points = NULL;   /* A count with no points. */
     CHECK(argand_weather_arc_draw(&view, &b, raster) == ARGAND_RESULT_INVALID_ARGUMENT);
     argand_layer_raster_destroy(raster);
-    printf("weather: an arc grows (%zu, %zu cells), is gone after its fade, and bad arcs are refused\n", drawn[1], drawn[2]);
+
+    /* 200 points, more than the 32 the record once held and the 64 drawn without work storage: a chain along a
+     * curve. Its work storage comes from the raster's allocator and goes back; five points take none. */
+    enum { CHAIN = 200 };
+    ArgandWeatherArcPoint *chain = calloc(CHAIN, sizeof *chain);
+    CHECK(chain != NULL);
+    for (int i = 0; chain && i < CHAIN; ++i)
+        chain[i] = (ArgandWeatherArcPoint){{-14 + i * .14, 3 + 10 * sin(i * .03), 0}, i - 1};
+    Counted counted = {0};
+    const ArgandAllocator allocator = {&counted, counted_allocate, counted_release};
+    ArgandWeatherArc long_arc = {.id = 2, .count = CHAIN, .points = chain, .speed = 20, .hold_us = 2000000, .alpha = 1, .seed = 3,
+                                 .color = {0x71, 0xc2, 0xbc, 255}};
+    size_t growing = 0, grown = 0;
+    for (int t = 0; t < 2; ++t) {
+        OK(argand_layer_raster_create(&allocator, &(ArgandLayerRasterOptions){.cells = study}, &raster));
+        OK(argand_layer_raster_clear(raster, ink));
+        const size_t before = counted.allocations, live = counted.live;
+        view.now = t ? 1700000 : 400000;   /* The chain is about 31 units long: grown by 1.6 s at 20 a second. */
+        OK(argand_weather_arc_draw(&view, &long_arc, raster));
+        CHECK(counted.allocations == before + 1 && counted.live == live);
+        if (t) {
+            grown = marked(raster);
+            a.start_us = 0;
+            OK(argand_weather_arc_draw(&view, &a, raster));
+            CHECK(counted.allocations == before + 1);
+        } else growing = marked(raster);
+        argand_layer_raster_destroy(raster);
+    }
+    CHECK(counted.live == 0 && growing > 0 && grown > growing);
+    free(chain);
+    printf("weather: an arc grows (%zu, %zu cells), is gone after its fade, 200 points grow (%zu, %zu cells) with work storage "
+           "from the raster's allocator, and bad arcs are refused\n", drawn[1], drawn[2], growing, grown);
 }
 
 /* ---- the scene fields ---- */
@@ -762,7 +831,7 @@ static void scene_fields(void)
     }
     choices = strstr(text, "\"silk-tide\",\"satin-rings\"");
     for (size_t i = 0; choices && i < argand_surface_field_count(); ++i) {
-        ArgandSurfaceFieldInfo info;
+        ArgandNameInfo info;
         OK(argand_surface_field_info(i, &info));
         const size_t n = strlen(info.name);
         CHECK(choices[0] == '"' && !strncmp(choices + 1, info.name, n) && choices[n + 1] == '"');

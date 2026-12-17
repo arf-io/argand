@@ -61,7 +61,7 @@ static Emitter stock_emitter(uint32_t id, int algorithm)
                        .spread={1,1,1},.gravity={0,-4,0},.wind={1.5,0,.8},.wind_variation={.8,.15,1},.shape_weights={1,0,0},
                        .drag=1.4,.lift=.3,.flutter_hz=1.4,.flutter=.5,.size_min=.6,.size_max=1.4,.alpha=.95,.heat=12,.radius=6,
                        .wind_scale=12,.wind_period=6,.collision=true,.deposit=true,.trail_us=120000,.birth_fade_us=120000,
-                       .death_fade_us=700000,.sampling=ARGAND_SAMPLE_BRAILLE},
+                       .death_fade_us=700000,.sampling=ARGAND_GLYPHS_BRAILLE},
                  .algorithm=algorithm,.tumble={45,65,90},.surface_alpha=.22,.vein=.75,.curl=0,.back_tint=.3,.two_sided=true};
     int material = 1;
     if (algorithm == RAIN) {
@@ -175,7 +175,7 @@ static void ocean_grid(Scene *s)
 static void build_float(Scene *s)
 {
     s->sim.background = RGB(0x081322);
-    s->sim.sampling = s->sim.mesh_sampling = ARGAND_SAMPLE_BRAILLE;
+    s->sim.sampling = s->sim.mesh_sampling = ARGAND_GLYPHS_BRAILLE;
     camera(s,(ArgandVec3){0,10,20},0,-27,65,24,true,3);
     s->chrome = (Chrome){.header=true,.node_label="SHARED OCEAN",.node_color=0x83c8e5,
                          .path={{-6,2,-6},{6,2,-6},{6,2,6},{-6,2,6}},.path_count=4,.path_speed=3};
@@ -205,7 +205,7 @@ static void build_float(Scene *s)
 static void build_surface(Scene *s)
 {
     s->sim.background = RGB(0x11151f);
-    s->sim.sampling = s->sim.mesh_sampling = ARGAND_SAMPLE_HALF_BLOCK;
+    s->sim.sampling = s->sim.mesh_sampling = ARGAND_GLYPHS_HALF_BLOCK;
     camera(s,(ArgandVec3){22,18,38},-28,-17,65,65,false,1+3);
     s->chrome = (Chrome){.header=true,.prompt=true,
         .status="SURFACE LAB / Left collector visible; right collector invisible. Rain and leaves contact both"};
@@ -235,11 +235,11 @@ static void build_surface(Scene *s)
         if (list[i].algorithm == LEAF) {
             e.sim.count = 40; e.sim.position = (ArgandVec3){list[i].x,10,0}; e.sim.velocity = (ArgandVec3){0,-9,0};
             e.sim.deposit = true; e.sim.color = RGB(leaf_ink); e.sim.size_min = .65; e.sim.size_max = 1.15;
-            e.sim.sampling = ARGAND_SAMPLE_BRAILLE; e.surface_alpha = .12; e.vein = .85; e.tumble = (ArgandVec3){17,33,24};
+            e.sim.sampling = ARGAND_GLYPHS_BRAILLE; e.surface_alpha = .12; e.vein = .85; e.tumble = (ArgandVec3){17,33,24};
         } else {
             e.sim.count = 180; e.sim.position = (ArgandVec3){list[i].x,13,0}; e.sim.velocity = (ArgandVec3){0,-18,0};
             e.sim.deposit = false; e.sim.color = RGB(rain_ink); e.sim.size_min = .06; e.sim.size_max = .12;
-            e.sim.trail_us = 45000; e.sim.sampling = ARGAND_SAMPLE_HALF_BLOCK;
+            e.sim.trail_us = 45000; e.sim.sampling = ARGAND_GLYPHS_HALF_BLOCK;
         }
         add_emitter(s,e);
     }
@@ -247,7 +247,7 @@ static void build_surface(Scene *s)
     c.sim.count = 30; c.sim.running_us = 6000000; c.sim.position = (ArgandVec3){-8,4,0}; c.sim.extent = (ArgandVec3){8,0,8};
     c.sim.velocity = (ArgandVec3){0,-6,0}; c.sim.spread = c.sim.gravity = c.sim.wind = c.sim.wind_variation = (ArgandVec3){0,0,0};
     c.sim.drag = 0; c.sim.heat = 0; c.sim.deposit = false; c.sim.size_min = .12; c.sim.size_max = .24;
-    c.sim.life_min_us = c.sim.life_max_us = 10000000; colliders(&c,1); c.sim.sampling = ARGAND_SAMPLE_HALF_BLOCK;
+    c.sim.life_min_us = c.sim.life_max_us = 10000000; colliders(&c,1); c.sim.sampling = ARGAND_GLYPHS_HALF_BLOCK;
     c.sim.color = RGB(leaf_ink);
     add_emitter(s,c);
 }
@@ -256,8 +256,8 @@ static void build_surface(Scene *s)
 static void build_flow(Scene *s)
 {
     s->sim.background = RGB(0x0b1424);
-    s->sim.sampling = ARGAND_SAMPLE_BRAILLE;
-    s->sim.mesh_sampling = ARGAND_SAMPLE_HALF_BLOCK;
+    s->sim.sampling = ARGAND_GLYPHS_BRAILLE;
+    s->sim.mesh_sampling = ARGAND_GLYPHS_HALF_BLOCK;
     camera(s,(ArgandVec3){0,9,9},0,-50,65,18,true,3);
     s->chrome = (Chrome){.header=true};
     s->sim.floor.visible = true;
@@ -280,8 +280,8 @@ static void build_flow(Scene *s)
 static void build_waterfall(Scene *s)
 {
     s->sim.background = RGB(0x111018);
-    s->sim.sampling = ARGAND_SAMPLE_HYBRID;
-    s->sim.mesh_sampling = ARGAND_SAMPLE_HALF_BLOCK;
+    s->sim.sampling = ARGAND_GLYPHS_HYBRID;
+    s->sim.mesh_sampling = ARGAND_GLYPHS_HALF_BLOCK;
     camera(s,(ArgandVec3){10,7,12},-35,-18,60,0,false,4);
     s->chrome = (Chrome){.header=true,.prompt=true};
     const double x = 0, z = 0, h = 3, width = 4, length = 6, alpha = .8;
@@ -327,8 +327,8 @@ static void build_waterfall(Scene *s)
 static void build_channel(Scene *s)
 {
     s->sim.background = RGB(0x0c1622);
-    s->sim.sampling = ARGAND_SAMPLE_HYBRID;
-    s->sim.mesh_sampling = ARGAND_SAMPLE_HALF_BLOCK;
+    s->sim.sampling = ARGAND_GLYPHS_HYBRID;
+    s->sim.mesh_sampling = ARGAND_GLYPHS_HALF_BLOCK;
     camera(s,(ArgandVec3){0,14,16},0,-40,60,0,false,4);
     s->chrome = (Chrome){.header=true,.prompt=true};
     surface(s,1)->darkening = .25;
@@ -349,8 +349,8 @@ static void build_channel(Scene *s)
 static void build_thickness(Scene *s)
 {
     s->sim.background = RGB(0x101820);
-    s->sim.sampling = ARGAND_SAMPLE_HYBRID;
-    s->sim.mesh_sampling = ARGAND_SAMPLE_HALF_BLOCK;
+    s->sim.sampling = ARGAND_GLYPHS_HYBRID;
+    s->sim.mesh_sampling = ARGAND_GLYPHS_HALF_BLOCK;
     camera(s,(ArgandVec3){8,9,14},-25,-28,60,0,false,4);
     s->chrome = (Chrome){.header=true,.prompt=true};
     surface(s,1)->darkening = .25;
@@ -371,7 +371,7 @@ static void build_thickness(Scene *s)
 static void build_foam(Scene *s)
 {
     s->sim.background = RGB(0x081322);
-    s->sim.sampling = s->sim.mesh_sampling = ARGAND_SAMPLE_BRAILLE;
+    s->sim.sampling = s->sim.mesh_sampling = ARGAND_GLYPHS_BRAILLE;
     camera(s,(ArgandVec3){0,10,20},0,-27,65,24,true,4);
     s->chrome = (Chrome){.header=true,.prompt=true};
     ocean_grid(s);
@@ -386,8 +386,8 @@ static void build_foam(Scene *s)
 static void study(Scene *s, uint32_t background, ArgandVec3 position, double yaw, double pitch)
 {
     s->sim.background = RGB(background);
-    s->sim.sampling = ARGAND_SAMPLE_BRAILLE;
-    s->sim.mesh_sampling = ARGAND_SAMPLE_HALF_BLOCK;
+    s->sim.sampling = ARGAND_GLYPHS_BRAILLE;
+    s->sim.mesh_sampling = ARGAND_GLYPHS_HALF_BLOCK;
     camera(s,position,yaw,pitch,60,0,false,3);
     s->chrome = (Chrome){.header=true};
     s->sim.floor.visible = true;
@@ -596,7 +596,7 @@ ArgandResult build_scene(Scene *s, const char *name, uint32_t width, uint32_t he
     s->sim.floor = (ArgandSimFloor){.enabled=true,.visible=false,.height=0,.restitution=.18,.friction=.65,.settle_speed=.6,
                                     .reentrain_speed=6,.cell_size=3,.alpha=.15,.evaporation=.04,.wetness_gain=.03,
                                     .deposits={.max_individual=256,.max_tiles=128,.overflow=ARGAND_DEPOSIT_MERGE_TO_TILE},
-                                    .sampling=ARGAND_SAMPLE_HALF_BLOCK,.line_color=RGB(0x547b77),.matte_color=RGB(0x374238)};
+                                    .sampling=ARGAND_GLYPHS_HALF_BLOCK,.line_color=RGB(0x547b77),.matte_color=RGB(0x374238)};
     if (!strcmp(name,"float")) build_float(s);
     else if (!strcmp(name,"surface")) build_surface(s);
     else if (!strcmp(name,"flow")) build_flow(s);
@@ -985,7 +985,9 @@ static int dump_state(const ArgandSimulation *sim, const Scene *s, uint64_t time
         fprintf(f,"%llu water %zu %.17g %.17g %.17g\n",t,i,w.received,w.stored,w.wetness);
     }
     if (s->sim.flow_count) {
-        ArgandFlowSample flow;
+        ArgandFlowPort ports[ARGAND_FLOW_MAX_STAGES + 1];
+        double retained[ARGAND_FLOW_MAX_STAGES];
+        ArgandFlowSample flow = {.ports = ports, .retained = retained, .capacity = ARGAND_FLOW_MAX_STAGES};
         bad |= argand_simulation_flow_state(sim,1,time_us,&flow) != ARGAND_RESULT_OK;
         for (size_t k = 0; k <= s->flows[0].stage_count; ++k)
             fprintf(f,"%llu port %zu %.17g %.17g\n",t,k,flow.ports[k].volume,flow.ports[k].rate);

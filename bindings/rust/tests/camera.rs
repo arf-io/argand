@@ -317,7 +317,7 @@ fn a_backdrop_field_reduces_samples_to_cells_by_grid_and_sampling() {
     };
     // Half-block reduction: each half averages one red and one blue column.
     argand::render_field(
-        layer(raw::ARGAND_BACKDROP_SAMPLES, raw::ARGAND_SAMPLE_HALF_BLOCK),
+        layer(raw::ARGAND_GLYPHS_SAMPLES, raw::ARGAND_GLYPHS_HALF_BLOCK),
         &backdrop_view(size),
         &mut frame.view(),
     )
@@ -329,7 +329,7 @@ fn a_backdrop_field_reduces_samples_to_cells_by_grid_and_sampling() {
     );
     // Direct encodings.
     argand::render_field(
-        layer(raw::ARGAND_BACKDROP_VERTICAL, raw::ARGAND_SAMPLE_HALF_BLOCK),
+        layer(raw::ARGAND_GLYPHS_HALF_COLUMNS, raw::ARGAND_GLYPHS_HALF_BLOCK),
         &backdrop_view(size),
         &mut frame.view(),
     )
@@ -340,7 +340,7 @@ fn a_backdrop_field_reduces_samples_to_cells_by_grid_and_sampling() {
         (0x258c, red, blue)
     );
     argand::render_field(
-        layer(raw::ARGAND_BACKDROP_CELL, raw::ARGAND_SAMPLE_HALF_BLOCK),
+        layer(raw::ARGAND_GLYPHS_CELL, raw::ARGAND_GLYPHS_HALF_BLOCK),
         &backdrop_view(size),
         &mut frame.view(),
     )
@@ -349,7 +349,7 @@ fn a_backdrop_field_reduces_samples_to_cells_by_grid_and_sampling() {
     assert_eq!((scalar, style.background), (' ' as u32, blue));
     // Dither: the right samples' scalars have fraction .75 > .5, the left .25.
     argand::render_field(
-        layer(raw::ARGAND_BACKDROP_DITHER, raw::ARGAND_SAMPLE_HALF_BLOCK),
+        layer(raw::ARGAND_GLYPHS_DITHER, raw::ARGAND_GLYPHS_HALF_BLOCK),
         &backdrop_view(size),
         &mut frame.view(),
     )

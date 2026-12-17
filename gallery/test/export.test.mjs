@@ -202,7 +202,7 @@ function buildNativeExport(lang, dir) {
             GOSUMDB: 'off', GOTOOLCHAIN: 'local', CGO_ENABLED: '1'};
         const modulePath = 'github.com/arf-io/argand/bindings/go';
         execFileSync('go', ['mod', 'download', modulePath], {...options, env});
-        const config = execFileSync('go', ['run', `${modulePath}/cmd/argand-config@v0.1.0`,
+        const config = execFileSync('go', ['run', `${modulePath}/cmd/argand-config@v0.2.0`,
             '-prefix', install, '-components', 'graph,spatial,simulation'], {...options, env});
         const configFile = join(dir, 'cgo.env');
         const binary = join(dir, 'exported');
@@ -211,7 +211,7 @@ function buildNativeExport(lang, dir) {
             'build-go-export', configFile, binary], {...options, env});
         return [binary, []];
     }
-    symlinkSync(rustCrate, join(dir, 'argand-0.1.0'), 'dir');
+    symlinkSync(rustCrate, join(dir, 'argand-0.2.0'), 'dir');
     const env = {...process.env, ARGAND_SDK_PREFIX: install};
     const cargo = process.env.ARGAND_GALLERY_CARGO ?? 'cargo';
     const name = readFileSync(join(dir, 'Cargo.toml'), 'utf8').match(/^name = "([^"]+)"$/m)[1];

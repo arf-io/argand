@@ -30,10 +30,10 @@ static struct {
     Lettering made;
     double edge[MOST_LETTERS + 1];      /* where each letter ends, in points */
     int line_of[MOST_LETTERS], count;
-    double top[3], foot[3], cap[3];
+    double top[LETTER_LINES], foot[LETTER_LINES], cap[LETTER_LINES];
     const ArgandShaderPainter *under;
     const ArgandCellSize *window;
-    Tape tape[3];
+    Tape tape[LETTER_LINES];
 } set;
 
 bool letters_open(const char *font, size_t bytes) { return argand_outline_font_decode((ArgandByteView){font, bytes}, NULL, &set.font) == ARGAND_RESULT_OK; }
@@ -43,7 +43,7 @@ void letters_close(void)
     argand_outline_font_destroy(set.font);
     free(set.face);
     free(set.side);
-    for (int i = 0; i < 3; ++i) { free(set.tape[i].face); free(set.tape[i].side); }
+    for (int i = 0; i < LETTER_LINES; ++i) { free(set.tape[i].face); free(set.tape[i].side); }
     memset(&set, 0, sizeof set);
 }
 

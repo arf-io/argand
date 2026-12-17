@@ -89,7 +89,7 @@ static ArgandResult screen_of(ArgandTree *tree, ArgandNodeId *box)
     const ArgandPanelOptions fill = {.fill = {0x12, 0x34, 0x56, 255}};
     const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .fallback = {.columns = {40, 40, true}, .rows = {6, 6, true}}};
     const ArgandLabelOptions text = {.text = {"Reduced colours", 15},
-        .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+        .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
                   .direction = ARGAND_DIRECTION_LTR, .tab_stop = 4, .color = {.foreground = {0xe2, 0xd9, 0xc9, 255}}}};
     ArgandResult r = argand_panel_mount(tree, (ArgandNodeId){0}, plain, &fill, &root);
     if (!r) r = argand_box_layout_mount(tree, root, plain, &stack, box);

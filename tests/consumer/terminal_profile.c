@@ -87,8 +87,8 @@ int main(int argc, char **argv)
 
     const ArgandTerminalCapabilities caps = report.capabilities;
     fprintf(stderr, "%d %d %d %d %d %d %d %d %d %d\n", report.input_tty, report.output_tty,
-            report.host_available, caps.interactive, caps.color, caps.utf8, caps.braille,
-            caps.half_blocks, caps.pointer, caps.bracketed_paste);
+            report.host_available, caps.interactive, caps.color, caps.utf8, (caps.glyphs & ARGAND_GLYPH_SET_BRAILLE) != 0,
+            (caps.glyphs & ARGAND_GLYPH_SET_HALF_BLOCKS) != 0, caps.pointer, caps.bracketed_paste);
     const ArgandMotionPolicy motion = full ? ARGAND_MOTION_FULL : ARGAND_MOTION_REDUCED;
     ArgandRgba colors[ARGAND_XTERM256_COLORS];
     ArgandPaletteView palette = {0};
@@ -118,7 +118,7 @@ int main(int argc, char **argv)
         ArgandAnsiPresenter presenter = {.capabilities=caps,.palette=palette,.write=file_write,
                                          .write_context=stdout};
         const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-        CHECK(argand_frame_present(&sink, argand_tree_frame(tree), 1) == ARGAND_RESULT_OK && fflush(stdout) == 0);
+        CHECK(argand_frame_present(&sink, argand_tree_frame(tree), NULL, 1) == ARGAND_RESULT_OK && fflush(stdout) == 0);
     }
     CHECK(argand_tree_next_update(tree).scheduled == full);
     argand_tree_destroy(tree);

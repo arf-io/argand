@@ -337,7 +337,7 @@ async function terminal(app: App, sdk: Argand): Promise<number> {
 
 /** Run with the process's arguments; resolves to the exit status. */
 export async function run(options: AppOptions, argv: readonly string[] = process.argv.slice(2)): Promise<number> {
-  let seconds: number | undefined, fps = 30, dump: string | undefined;
+  let seconds: number | undefined, fps = 60, dump: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const value = argv[i + 1];
     if (argv[i] === "--seconds" && value !== undefined) { seconds = Number(value); i++; }

@@ -145,7 +145,7 @@ fn pond(second_body: bool) -> SimulationScene {
         alpha: 1.,
         trail_us: 60_000,
         color: INK,
-        sampling: raw::ARGAND_SAMPLE_BRAILLE,
+        sampling: raw::ARGAND_GLYPHS_BRAILLE,
         ..Default::default()
     };
     scene.emitters.push(SimEmitter {
@@ -173,7 +173,7 @@ fn pond(second_body: bool) -> SimulationScene {
         flutter: 0.5,
         alpha: 0.95,
         color: GOLD,
-        sampling: raw::ARGAND_SAMPLE_BRAILLE,
+        sampling: raw::ARGAND_GLYPHS_BRAILLE,
         ..Default::default()
     };
     scene.emitters.push(SimEmitter {
@@ -200,8 +200,8 @@ fn pond(second_body: bool) -> SimulationScene {
     });
     let options = &mut scene.options;
     options.background = Rgba::opaque(8, 19, 34);
-    options.sampling = raw::ARGAND_SAMPLE_BRAILLE;
-    options.mesh_sampling = raw::ARGAND_SAMPLE_HALF_BLOCK;
+    options.sampling = raw::ARGAND_GLYPHS_BRAILLE;
+    options.mesh_sampling = raw::ARGAND_GLYPHS_HALF_BLOCK;
     options.camera.position = v(0., 10., 16.);
     options.camera.pitch = -30.;
     options.camera.fov = 60.;
@@ -215,7 +215,7 @@ fn pond(second_body: bool) -> SimulationScene {
     options.floor.deposits.max_individual = 8;
     options.floor.deposits.max_tiles = 8;
     options.floor.deposits.overflow = raw::ARGAND_DEPOSIT_MERGE_TO_TILE;
-    options.floor.sampling = raw::ARGAND_SAMPLE_HALF_BLOCK;
+    options.floor.sampling = raw::ARGAND_GLYPHS_HALF_BLOCK;
     options.floor.line_color = Rgba::opaque(84, 123, 119);
     options.floor.matte_color = Rgba::opaque(55, 66, 56);
     scene

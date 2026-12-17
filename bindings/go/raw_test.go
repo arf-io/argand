@@ -188,14 +188,21 @@ func TestRawFrameSinkCallback(t *testing.T) {
 	api, err := NativeAPI()
 	mustOK(t, err)
 	var escaped *RawCallbackFrame
-	var received uint64
+	var received, damaged uint64
 	var fail bool
 	cause := errors.New("sink refused")
 	const callback = "ArgandFrameSink.present"
 	callbacks, err := api.NewCallbacks(map[string]RawCallback{
 		callback: func(frame *RawCallbackFrame) error {
 			escaped = frame
-			now, err := frame.Argument(1)
+			damage, err := frame.Argument(1)
+			if err != nil {
+				return err
+			}
+			if damaged, err = frame.Unsigned(damage, 8); err != nil {
+				return err
+			}
+			now, err := frame.Argument(2)
 			if err != nil {
 				return err
 			}
@@ -221,12 +228,22 @@ func TestRawFrameSinkCallback(t *testing.T) {
 		now := f.value("ArgandTimeUs")
 		const instant = uint64(9007199254740993)
 		mustOK(t, scope.SetUnsigned(now, 8, instant))
-		mustOK(t, scope.Result("argand_frame_present", f.pointer(sink), frame, now))
-		if received != instant {
-			t.Fatalf("native callback time = %d", received)
+		mustOK(t, scope.Result("argand_frame_present", f.pointer(sink), frame, f.pointer(0), now))
+		if received != instant || damaged != 0 {
+			t.Fatalf("native callback time = %d, damage = %#x", received, damaged)
+		}
+		damage := f.value("ArgandDamageView")
+		f.set(damage, "ArgandDamageView", "generation", 7)
+		mustOK(t, scope.Result("argand_frame_present", f.pointer(sink), frame, f.pointer(damage), now))
+		if damaged != uint64(damage) {
+			t.Fatalf("the sink was given damage %#x, not %#x", damaged, uint64(damage))
+		}
+		f.set(damage, "ArgandDamageView", "count", 1)
+		if err := scope.Result("argand_frame_present", f.pointer(sink), frame, f.pointer(damage), now); !errors.Is(err, InvalidArgument) {
+			t.Fatalf("a count without rectangles = %v", err)
 		}
 		fail = true
-		if err := scope.Result("argand_frame_present", f.pointer(sink), frame, now); !errors.Is(err, CallbackFailed) {
+		if err := scope.Result("argand_frame_present", f.pointer(sink), frame, f.pointer(0), now); !errors.Is(err, CallbackFailed) {
 			t.Fatalf("callback failure = %v", err)
 		}
 		if failures := callbacks.TakeErrors(); len(failures) != 1 || !errors.Is(failures[0], cause) {

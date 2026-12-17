@@ -11,7 +11,7 @@ const {PARTS} = await import('../parts.mjs');
 const story = storyOf(read('apps/front/story.h'));
 
 test('each program that hangs on the front is there, under the name it has in the Gallery', () => {
-    const hung = story.stops.filter(stop => stop.kind === 'STOP_SCREEN' && stop.piece !== 'studio' && !stop.piece.startsWith('parts/'));
+    const hung = story.stops.filter(stop => stop.kind === 'STOP_SCREEN' && !['studio', 'front'].includes(stop.piece) && !stop.piece.startsWith('parts/'));
     assert.ok(hung.length >= 3, 'the front shows exhibits');
     const order = read('apps/exhibits/ORDER').split('\n').map(s => s.trim());
     for (const {piece, heading} of hung) {
@@ -21,6 +21,15 @@ test('each program that hangs on the front is there, under the name it has in th
         assert.ok(title.startsWith(heading.split(' ')[0].slice(0, 6)), `${title} is called ${heading}`);
     }
     assert.equal(story.stops.filter(stop => stop.piece === 'studio').length, 1);
+});
+
+test('the front hangs in a window of itself, once, where it goes from part to part by itself', () => {
+    assert.equal(story.stops.filter(stop => stop.piece === 'front').length, 1);
+    const page = read('site/src/js/front.mjs');
+    assert.match(page, /id === 'front' \? this\.urls\.front/, 'the page runs its own program there');
+    assert.match(page, /id === 'front' \? \['--tour'\]/, 'with --tour');
+    assert.match(read('apps/front/page.c'), /!strcmp\(argv\[i\], "--tour"\)/);
+    assert.doesNotMatch(home({story, feeds: []}), /gallery\/#front/, 'and the page names no Gallery exhibit for it');
 });
 
 test('each screen of components is put together from the looks that the components have', () => {

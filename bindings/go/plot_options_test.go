@@ -17,7 +17,7 @@ func TestPlotBarAndRevealOptions(t *testing.T) {
 	mustOK(t, err)
 	defer tree.Close()
 	data := []PlotDatum{{X: 0, Y: 1, Color: chartRed}, {X: 1, Y: .5, Color: chartBlue}}
-	options := PlotOptions{Kind: PlotBars, Data: data, Domain: unitBounds, Sampling: SampleBraille,
+	options := PlotOptions{Kind: PlotBars, Data: data, Domain: unitBounds, Sampling: GlyphsBraille,
 		SampleColors: true, Foreground: chartRed, Background: chartClear}
 	plot, err := tree.MountPlot(Node{}, skinDisplay, options)
 	mustOK(t, err)
@@ -79,7 +79,7 @@ func TestPieStartAndScatterMarkers(t *testing.T) {
 	mustOK(t, err)
 	defer tree.Close()
 	data := []PlotDatum{{X: 0, Y: 1, Color: chartRed}, {X: 1, Y: 1, Color: chartBlue}}
-	pie := PlotOptions{Kind: PlotPie, Data: data, Sampling: SampleBraille, SampleColors: true, Background: chartClear}
+	pie := PlotOptions{Kind: PlotPie, Data: data, Sampling: GlyphsBraille, SampleColors: true, Background: chartClear}
 	plot, err := tree.MountPlot(Node{}, skinDisplay, pie)
 	mustOK(t, err)
 	mustOK(t, tree.Publish(Size{8, 4}))
@@ -108,7 +108,7 @@ func TestPieStartAndScatterMarkers(t *testing.T) {
 	}
 
 	points := PlotOptions{Kind: PlotScatter, Data: []PlotDatum{{X: .9, Y: 1}}, Domain: unitBounds,
-		Sampling: SampleBraille, Foreground: chartRed, Background: chartClear}
+		Sampling: GlyphsBraille, Foreground: chartRed, Background: chartClear}
 	mustOK(t, tree.SetPlot(plot, points))
 	mustOK(t, tree.Publish(Size{4, 1}))
 	expectRow(t, tree, 0, "", "", "", "⠈")
@@ -128,7 +128,7 @@ func TestSegmentDigitsWithGoInk(t *testing.T) {
 	defer tree.Close()
 	calls := 0
 	number := DigitsOptions{Value: 7, Foreground: chartRed, Background: chartClear, Face: DigitsSegments,
-		MinimumDigits: 2, Sampling: SampleBraille, InkRepaintUs: 100,
+		MinimumDigits: 2, Sampling: GlyphsBraille, InkRepaintUs: 100,
 		Ink: func(segment DigitsSegment, _ Color) (Color, error) {
 			calls++
 			color := chartRed

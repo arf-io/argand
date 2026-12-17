@@ -380,7 +380,7 @@ ArgandPaintHook argand_material_hook(ArgandMaterialHook *material)
     hook.before = material->fill || mixed || composed(material) ? material_before : NULL;
     hook.after = mixed ? material_after : NULL;
     hook.blend = composed(material) && !mixed ? material_blend : NULL;
-    hook.repaint_us = material->repaint_us ? material->repaint_us : 20000;
+    hook.repaint_us = material->repaint_us ? material->repaint_us : ARGAND_FRAME_US;
     hook.user = material;
     return hook;
 }

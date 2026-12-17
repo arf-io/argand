@@ -20,8 +20,8 @@ const COLUMN: BoxLayout = BoxLayout {
         bottom: 0,
     },
     gap: 0,
-    horizontal: raw::ARGAND_BOX_START,
-    vertical: raw::ARGAND_BOX_START,
+    horizontal: raw::ARGAND_ALIGN_START,
+    vertical: raw::ARGAND_ALIGN_START,
     fallback: raw::ArgandBoxItem {
         columns: raw::ArgandExtentRange {
             min: 0,
@@ -54,21 +54,27 @@ fn glyph_ramp_pattern_and_border_values() {
     broken.length = 2;
     assert!(!broken.is_valid());
 
-    assert_eq!(GlyphRamp::kind(raw::ARGAND_RAMP_EIGHTHS_RIGHT).count, 9);
-    assert_eq!(GlyphRamp::kind(raw::ARGAND_RAMP_BRAILLE_RIGHT).count, 3);
-    assert_eq!(GlyphRamp::kind(raw::ARGAND_RAMP_ASCII).count, 2);
-    assert_eq!(GlyphRamp::kind(99).count, 0);
+    assert_eq!(GlyphRamp::kind(raw::ARGAND_RAMP_EIGHTHS_RIGHT).count(), 9);
+    assert_eq!(GlyphRamp::kind(raw::ARGAND_RAMP_BRAILLE_RIGHT).count(), 3);
+    assert_eq!(GlyphRamp::kind(raw::ARGAND_RAMP_ASCII).count(), 2);
+    assert_eq!(GlyphRamp::kind(99).count(), 0);
     let ramp = GlyphRamp::new(&["·", "◆"]).unwrap();
     assert_eq!(ramp.steps().collect::<Vec<_>>(), ["·", "◆"]);
     assert!(GlyphRamp::new(&["·"]).is_none());
     assert!(GlyphRamp::new(&["·", "ab"]).is_none());
+    // Any number of steps, more than the nine a ramp once held.
+    let seventeen: Vec<String> = ('a'..='q').map(String::from).collect();
+    let seventeen: Vec<&str> = seventeen.iter().map(String::as_str).collect();
+    assert_eq!(GlyphRamp::new(&seventeen).unwrap().count(), 17);
 
     let pattern = GlyphPattern::new("─·_‾-━", 150_000).unwrap();
-    assert_eq!(pattern.count, 6);
+    assert_eq!(pattern.count(), 6);
     assert_eq!(pattern.step_us, 150_000);
     assert_eq!(pattern.glyphs().last(), Some("━"));
-    assert!(GlyphPattern::new("123456789", 0).is_none());
+    // Any number of glyphs, more than the eight a pattern once held.
+    assert_eq!(GlyphPattern::new("123456789", 0).unwrap().count(), 9);
     assert!(GlyphPattern::new("a漢", 0).is_none());
+    assert!(GlyphPattern::new("", 0).is_none());
 
     assert_eq!(
         BorderGlyphs::style(raw::ARGAND_BORDER_ROUNDED)
@@ -89,7 +95,7 @@ fn progress_ramps_ascii_reversed_and_vertical() {
         remaining: DIM,
         ..Default::default()
     };
-    let node = tree.mount_progress(None, DISPLAY, options).unwrap();
+    let node = tree.mount_progress(None, DISPLAY, &options).unwrap();
     publish(&mut tree, 8, 1);
     // 21 of 64 over eight cells is two full cells and five eighths.
     row(&tree, 0, &["█", "█", "▋", " ", " ", " ", " ", " "]);
@@ -98,26 +104,26 @@ fn progress_ramps_ascii_reversed_and_vertical() {
 
     options.ramp = GlyphRamp::kind(raw::ARGAND_RAMP_BRAILLE_RIGHT);
     options.value = 20;
-    tree.set_progress(&node, options).unwrap();
+    tree.set_progress(&node, &options).unwrap();
     publish(&mut tree, 8, 1);
     row(&tree, 0, &["⣿", "⣿", "⡇", " ", " ", " ", " ", " "]);
 
     options.ramp = GlyphRamp::default();
     options.ascii = true;
-    tree.set_progress(&node, options).unwrap();
+    tree.set_progress(&node, &options).unwrap();
     publish(&mut tree, 8, 1);
     row(&tree, 0, &["#", "#", "-", "-", "-", "-", "-", "-"]);
 
     options.ascii = false;
     options.reversed = true;
     options.value = 32;
-    tree.set_progress(&node, options).unwrap();
+    tree.set_progress(&node, &options).unwrap();
     publish(&mut tree, 8, 1);
     row(&tree, 0, &[" ", " ", " ", " ", "█", "█", "█", "█"]);
 
     options.vertical = true;
     options.value = 20;
-    tree.set_progress(&node, options).unwrap();
+    tree.set_progress(&node, &options).unwrap();
     publish(&mut tree, 1, 4);
     assert_eq!(glyph(&tree, 0, 3), "█");
     assert_eq!(glyph(&tree, 0, 2), "▂");
@@ -127,20 +133,35 @@ fn progress_ramps_ascii_reversed_and_vertical() {
     options.vertical = false;
     options.reversed = false;
     options.value = 32;
-    tree.set_progress(&node, options).unwrap();
+    tree.set_progress(&node, &options).unwrap();
     publish(&mut tree, 4, 1);
     row(&tree, 0, &["◆", "◆", "·", "·"]);
 
+    // The bar reads its ramp back as a copy.
+    assert_eq!(tree.progress(&node).unwrap().ramp.steps().collect::<Vec<_>>(), ["·", "◆"]);
+
+    // Seventeen steps resolve a sixteenth of a cell: 41 of 64 over two cells.
+    let seventeen: Vec<String> = ('a'..='q').map(String::from).collect();
+    let seventeen: Vec<&str> = seventeen.iter().map(String::as_str).collect();
+    let mut fine = options.clone();
+    fine.ramp = GlyphRamp::new(&seventeen).unwrap();
+    fine.value = 41;
+    tree.set_progress(&node, &fine).unwrap();
+    publish(&mut tree, 2, 1);
+    row(&tree, 0, &["q", "e"]);
+    assert_eq!(tree.progress(&node).unwrap().ramp, fine.ramp);
+    tree.set_progress(&node, &options).unwrap();
+    publish(&mut tree, 4, 1);
+
     // A ramp of one step is refused and the prior options keep painting.
-    options.ramp.count = 1;
-    let error = tree.set_progress(&node, options).unwrap_err();
+    options.ramp = GlyphRamp::from_glyphs(vec![Glyph::new("·").unwrap()]);
+    let error = tree.set_progress(&node, &options).unwrap_err();
     assert_eq!(
         error.native.unwrap().name(),
         Some("ARGAND_RESULT_INVALID_ARGUMENT")
     );
-    options.ramp.count = 2;
-    options.ramp.steps[1].length = 0;
-    assert!(tree.set_progress(&node, options).is_err());
+    options.ramp = GlyphRamp::from_glyphs(vec![Glyph::new("·").unwrap(), Glyph::EMPTY]);
+    assert!(tree.set_progress(&node, &options).is_err());
     publish(&mut tree, 4, 1);
     row(&tree, 0, &["◆", "◆", "·", "·"]);
     assert_eq!(tree.progress(&node).unwrap().value, 32);
@@ -249,7 +270,7 @@ fn rule_patterns_travel_and_panel_borders_take_strokes() {
         pattern: GlyphPattern::new("─·_‾-━", 150).unwrap(),
         ..Default::default()
     };
-    let rule_node = tree.mount_rule(Some(&boxed), DISPLAY, rule).unwrap();
+    let rule_node = tree.mount_rule(Some(&boxed), DISPLAY, &rule).unwrap();
     let panel = |glyphs| PanelOptions {
         framed: true,
         border: INK,
@@ -266,7 +287,7 @@ fn rule_patterns_travel_and_panel_borders_take_strokes() {
     tree.mount_rule(
         Some(&frame_node),
         DISPLAY,
-        RuleOptions {
+        &RuleOptions {
             color: INK,
             ..Default::default()
         },
@@ -291,7 +312,7 @@ fn rule_patterns_travel_and_panel_borders_take_strokes() {
     assert_eq!(tree.next_update(), None);
 
     rule.pattern = GlyphPattern::default();
-    tree.set_rule(&rule_node, rule).unwrap();
+    tree.set_rule(&rule_node, &rule).unwrap();
     let single = BorderGlyphs {
         top_left: Glyph::new("◆").unwrap(),
         horizontal: Glyph::new("═").unwrap(),
@@ -306,8 +327,14 @@ fn rule_patterns_travel_and_panel_borders_take_strokes() {
     let mut heavy = BorderGlyphs::style(raw::ARGAND_BORDER_HEAVY);
     heavy.vertical.length = raw::ARGAND_GLYPH_BYTES as u8 + 1;
     assert!(tree.set_panel(&frame_node, panel(heavy)).is_err());
-    rule.pattern.count = raw::ARGAND_GLYPH_PATTERN_STEPS as u8 + 1;
-    assert!(tree.set_rule(&rule_node, rule).is_err());
+    rule.pattern = GlyphPattern::from_glyphs(vec![Glyph::new("-").unwrap(), Glyph::EMPTY]);
+    assert!(tree.set_rule(&rule_node, &rule).is_err());
+
+    // Ten glyphs, more than the eight a pattern once held, repeat along the rule.
+    rule.pattern = GlyphPattern::new("0123456789", 0).unwrap();
+    tree.set_rule(&rule_node, &rule).unwrap();
+    publish(&mut tree, 12, 4);
+    row(&tree, 0, &["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "1"]);
 }
 
 #[test]

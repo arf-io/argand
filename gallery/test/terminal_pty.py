@@ -12,6 +12,7 @@ modes were set and restored.
 import fcntl
 import json
 import os
+import re
 import pty
 import select
 import struct
@@ -26,11 +27,15 @@ DISABLE = b"\x1b[?1049l"
 
 
 class Terminal:
-    def __init__(self, program, report, columns, rows):
+    def __init__(self, program, report, columns, rows, color_term):
         self.master, self.slave = pty.openpty()
         self.set_size(columns, rows)
-        # The test sends xterm keys and SGR mouse sequences to this PTY.
-        env = dict(os.environ, TERM="xterm-256color")
+        # The test sends xterm keys and SGR mouse sequences to this PTY. What the terminal says of its colours is
+        # the test's, not the machine's: without COLORTERM an xterm-256color terminal is given 256 colours.
+        env = {k: v for k, v in os.environ.items() if k not in ("COLORTERM", "NO_COLOR")}
+        env["TERM"] = "xterm-256color"
+        if color_term:
+            env["COLORTERM"] = color_term
         self.process = subprocess.Popen([program, "--report", report], stdin=self.slave, stdout=self.slave,
                                         stderr=subprocess.PIPE, start_new_session=True, env=env)
         self.display = bytearray()
@@ -85,13 +90,21 @@ class Terminal:
 
 
 def main(program):
+    run(program, None, rb"38;5;\d", rb"38;2;\d")         # 256 colours: indexed foregrounds only
+    run(program, "truecolor", rb"38;2;\d", rb"38;5;\d")  # 24-bit colours only
+
+
+def run(program, color_term, wanted, unwanted):
+    colours = f"COLORTERM={color_term}" if color_term else "no COLORTERM"
     with tempfile.TemporaryDirectory() as scratch:
         report_path = os.path.join(scratch, "report.json")
-        tty = Terminal(program, report_path, 210, 62)
+        tty = Terminal(program, report_path, 210, 62, color_term)
         tty.read_until(b"Argand Gallery")
         assert ENABLE in tty.display, "the alternate screen was entered"
         assert b"\x1b[?1006h" in tty.display, "SGR mouse reporting was enabled"
-        print("PASS the Gallery drew its first frame on the terminal with SGR mouse reporting on")
+        assert re.search(wanted, tty.display) and not re.search(unwanted, tty.display), \
+            f"{colours}: the colours are written as {wanted!r} and never as {unwanted!r}"
+        print(f"PASS with {colours} the Gallery drew its first frame on the terminal, in its colours, with SGR mouse reporting on")
 
         tty.send(b"\x1b[B")                       # Down: the second entry opens
         tty.read_until("Text, active".encode())
@@ -111,7 +124,7 @@ def main(program):
         assert report["entry"] == "widget-text-active", report
         assert report["focus"] == "scene", report
         assert report["size"] == [180, 50], report
-        print(f"PASS a click focused the scene, the resize reached {report['size'][0]}x{report['size'][1]}, "
+        print(f"PASS with {colours} a click focused the scene, the resize reached {report['size'][0]}x{report['size'][1]}, "
               f"Ctrl+Q exited 0 and restored the terminal ({len(tty.display)} display bytes)")
 
 

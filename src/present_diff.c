@@ -59,6 +59,8 @@ struct ArgandAnsiDiff {
     bool configured, sgr_known;
     uint8_t tolerance;
     size_t held;               /* columns that show colours within the tolerance, and not their own */
+    uint64_t generation;       /* the tree generation grids[current] shows, from the damage it came with; 0 unknown */
+    size_t rows_kept;          /* of the present in progress */
     uint32_t sgr_foreground, sgr_background;
     DiffConfig config;
     ArgandAnsiBuffer buffer;
@@ -105,6 +107,7 @@ void argand_ansi_diff_invalidate(ArgandAnsiDiff *diff)
     if (!diff) return;
     diff->shown = false;
     diff->sgr_known = false;
+    diff->generation = 0;
 }
 
 ArgandResult argand_ansi_diff_set_tolerance(ArgandAnsiDiff *diff, uint8_t levels)
@@ -131,8 +134,8 @@ static DiffConfig config_of(const ArgandAnsiPresenter *presenter)
     memset(&config, 0, sizeof(config));
     config.color = caps.color;
     config.utf8 = caps.utf8;
-    config.half_blocks = caps.half_blocks;
-    config.braille = caps.braille;
+    config.half_blocks = caps.glyphs & ARGAND_GLYPH_SET_HALF_BLOCKS;
+    config.braille = caps.glyphs & ARGAND_GLYPH_SET_BRAILLE;
     config.width = caps.width;
     if (caps.color != ARGAND_COLOR_MONO) config.matte = (ArgandRgba){presenter->matte.red, presenter->matte.green,
                                                                      presenter->matte.blue, 0};
@@ -394,14 +397,51 @@ static ArgandByteView left_bytes(const Left *left, char *based)
                                    left->width);
 }
 
+/* Whether the damage leaves row y alone. */
+static bool row_untouched(const ArgandDamageView *damage, uint32_t y)
+{
+    for (size_t i = 0; i < damage->count; ++i) {
+        const ArgandCellRect r = damage->rects[i];
+        if (r.size.columns && (int64_t)y >= r.origin.y && (int64_t)y < (int64_t)r.origin.y + r.size.rows) return false;
+    }
+    return true;
+}
+
+/* Row y of the grid shown, as it was: its cells and their glyph bytes, which go into the next grid's pool. */
+static ArgandResult keep_row(ArgandAnsiDiff *diff, const DiffGrid *old, DiffGrid *next, uint32_t y, uint32_t columns, size_t *held)
+{
+    const DiffCell *from = old->cells + (size_t)y * columns;
+    DiffCell *to = next->cells + (size_t)y * columns;
+    for (uint32_t x = 0; x < columns; ++x) {
+        DiffCell cell = from[x];
+        uint32_t offset;
+        const ArgandResult result = pool_append(&diff->allocator, next, (ArgandByteView){old->pool + cell.glyph, cell.bytes}, &offset);
+        if (result != ARGAND_RESULT_OK) return result;
+        cell.glyph = offset;
+        if (cell.held) *held += cell.width;
+        to[x] = cell;
+    }
+    return ARGAND_RESULT_OK;
+}
+
 static ArgandResult present_rows(ArgandAnsiDiff *diff, const ArgandAnsiPresenter *presenter, const ArgandFrame *frame,
-                                 const DiffGrid *old, DiffGrid *next, bool repaint, Emitter *e)
+                                 const DiffGrid *old, DiffGrid *next, bool repaint, const ArgandDamageView *damage, Emitter *e)
 {
     const ArgandTerminalCapabilities caps = presenter->capabilities;
     const uint32_t columns = frame->size.columns;
     size_t held = 0;
     char based[2][3 + ARGAND_ANSI_BASED_LIMIT];
+    /* Partial damage one generation on from what the terminal shows: the rows it leaves alone are as they were. */
+    const bool keep = damage && damage->reason == ARGAND_DAMAGE_PARTIAL && old && !repaint && diff->generation &&
+                      damage->generation == diff->generation + 1 && (damage->rects || !damage->count);
+    diff->rows_kept = 0;
     for (uint32_t y = 0; columns && y < frame->size.rows; ++y) {
+        if (keep && row_untouched(damage, y)) {
+            const ArgandResult result = keep_row(diff, old, next, y, columns, &held);
+            if (result != ARGAND_RESULT_OK) return result;
+            ++diff->rows_kept;
+            continue;
+        }
         const FrameCell *frame_row = frame->cells + (size_t)y * columns;
         DiffCell *row = next->cells + (size_t)y * columns;
         const DiffCell *old_row = old ? old->cells + (size_t)y * columns : NULL;
@@ -497,6 +537,7 @@ ArgandResult argand_ansi_diff_present_full(ArgandAnsiDiff *diff, const ArgandAns
         !argand_ansi_capabilities_valid(presenter->capabilities, presenter->palette))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     diff->shown = diff->sgr_known = false;
+    diff->generation = 0;
     const bool interactive = presenter->capabilities.interactive;
     const bool bracket = synchronized && interactive;
     ArgandAnsiBuffer *buffer = &diff->buffer;
@@ -514,12 +555,16 @@ ArgandResult argand_ansi_diff_present_full(ArgandAnsiDiff *diff, const ArgandAns
 }
 
 ArgandResult argand_ansi_diff_present(ArgandAnsiDiff *diff, const ArgandAnsiPresenter *presenter, const ArgandFrame *frame,
-                                      bool synchronized)
+                                      const ArgandDamageView *damage, bool synchronized)
 {
     if (!diff || !frame || !presenter || !presenter->write ||
         !argand_ansi_capabilities_valid(presenter->capabilities, presenter->palette))
         return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (!presenter->capabilities.interactive) return argand_ansi_diff_present_full(diff, presenter, frame, false);
+    if (!argand_damage_view_valid(damage)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!presenter->capabilities.interactive) {
+        diff->generation = 0;
+        return argand_ansi_diff_present_full(diff, presenter, frame, false);
+    }
     configure(diff, presenter);
     const DiffGrid *old = diff->retained ? &diff->grids[diff->current] : NULL;
     if (old && (old->size.columns != frame->size.columns || old->size.rows != frame->size.rows)) old = NULL;
@@ -533,7 +578,7 @@ ArgandResult argand_ansi_diff_present(ArgandAnsiDiff *diff, const ArgandAnsiPres
     ArgandResult result = prepare_grid(&diff->allocator, next, frame->size);
     if (result == ARGAND_RESULT_OK && synchronized) result = argand_ansi_buffer_append(buffer, LITERAL("\x1b[?2026h"));
     const size_t header = buffer->count;
-    if (result == ARGAND_RESULT_OK) result = present_rows(diff, presenter, frame, old, next, repaint, &e);
+    if (result == ARGAND_RESULT_OK) result = present_rows(diff, presenter, frame, old, next, repaint, damage, &e);
     if (result == ARGAND_RESULT_OK && buffer->count == header) buffer->count = 0;
     if (result == ARGAND_RESULT_OK && buffer->count && synchronized)
         result = argand_ansi_buffer_append(buffer, LITERAL("\x1b[?2026l"));
@@ -541,8 +586,12 @@ ArgandResult argand_ansi_diff_present(ArgandAnsiDiff *diff, const ArgandAnsiPres
         result = presenter->write(presenter->write_context, (ArgandByteView){buffer->data, buffer->count});
     if (result != ARGAND_RESULT_OK) {
         diff->shown = diff->sgr_known = false;
+        diff->generation = 0;
         return result;
     }
+    diff->generation = damage ? damage->generation : 0;
+    diff->stats.rows_kept += diff->rows_kept;
+    diff->stats.last_rows_kept = diff->rows_kept;
     diff->current ^= 1u;
     diff->retained = diff->shown = true;
     diff->sgr_known = e.sgr_known;

@@ -73,7 +73,7 @@ static Bytes sample(void)
 
 static uint32_t rgb(ArgandRgba c) { return (uint32_t)c.red << 16 | (uint32_t)c.green << 8 | c.blue; }
 
-static ArgandArtCell at(const ArgandCellArt *art, uint32_t x, uint32_t y)
+static ArgandDrawnCell at(const ArgandCellArt *art, uint32_t x, uint32_t y)
 {
     const ArgandCellArtView v = argand_cell_art_view(art);
     CHECK(x < v.size.columns && y < v.size.rows);

@@ -161,7 +161,7 @@ int main(int argc, char **argv)
 
     ArgandAnsiPresenter presenter = {
         .capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = animate > 0, .utf8 = true,
-                         .half_blocks = true, .braille = true, .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
+                         .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE, .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
         .matte = options.background, .write = file_write, .write_context = stdout};
     const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
     int ok = 1;
@@ -171,7 +171,7 @@ int main(int argc, char **argv)
         ok = argand_tree_tick(tree, now, ARGAND_MOTION_FULL) == ARGAND_RESULT_OK &&
              argand_tree_publish(tree, size) == ARGAND_RESULT_OK;
         if (ok && dump_path) ok = dump(argand_tree_frame(tree), dump_path);
-        else if (ok) ok = argand_frame_present(&sink, argand_tree_frame(tree), now) == ARGAND_RESULT_OK;
+        else if (ok) ok = argand_frame_present(&sink, argand_tree_frame(tree), NULL, now) == ARGAND_RESULT_OK;
         if (animate > 0) {
             fflush(stdout);
 #ifdef _WIN32

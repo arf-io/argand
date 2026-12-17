@@ -118,14 +118,14 @@ function projectionPointer(arena, projection, failure) {
     return pointer(arena, address);
 }
 function screenSlot(arena, screen) {
-    const type = "ArgandSpatialScreen", slot = arena.value(type);
+    const type = "ArgandPoint", slot = arena.value(type);
     arena.setFloat64(field(arena, slot, type, "x"), screen.x);
     arena.setFloat64(field(arena, slot, type, "y"), screen.y);
     return slot;
 }
 function readProjected(arena, address) {
     const type = "ArgandSpatialProjected";
-    const screenType = "ArgandSpatialScreen", screen = field(arena, address, type, "screen");
+    const screenType = "ArgandPoint", screen = field(arena, address, type, "screen");
     return { screen: { x: readDouble(arena, screen, screenType, "x"), y: readDouble(arena, screen, screenType, "y") },
         depth: readDouble(arena, address, type, "depth") };
 }

@@ -24,6 +24,7 @@ condition holds, with a generous limit.
 """
 import ctypes
 import ctypes.util
+import faulthandler
 import fcntl
 import os
 import pty
@@ -419,7 +420,11 @@ class Probe:
         if self.proc.poll() is None:
             self.proc.kill()
         self.pump(0.2)
-        code = self.proc.wait()
+        try:
+            code = self.proc.wait(30)
+        except subprocess.TimeoutExpired:
+            print("     (observation) the probe outlived SIGKILL by 30 s; its state: %s" % process_state(self.proc.pid), flush=True)
+            code = None
         for fd in (self.cmd, self.rep, self.master):
             if fd is not None:
                 try:
@@ -1121,7 +1126,7 @@ def group_speed(env, work, x, binary, seconds, server_pid, extra=()):
               (cost / 1000.0, (last["present_cpu"] - first["present_cpu"]) / done / 1000.0, (last["paint_cpu"] - first["paint_cpu"]) / done / 1000.0))
         # What the assertion below bounds: the host's own cost of a painted frame, that is the processor time of the
         # stepping thread spent copying the frame for the window (present_cpu) and inside the window's draw
-        # (paint_cpu), per painted frame, at 200x56 cells. 33333 us is one frame at 30 frames a second. It is not a
+        # (paint_cpu), per painted frame, at 200x56 cells. 16667 us is one frame at 60 frames a second. It is not a
         # frame rate: it leaves out the tree's tick and publish, the X server, the compositor and the display, and
         # it says nothing about how often frames are shown. The counters are the thread's processor time, not the
         # wall clock, so a busy machine does not move them much.
@@ -1130,11 +1135,11 @@ def group_speed(env, work, x, binary, seconds, server_pid, extra=()):
         # an unoptimised or sanitised build is a failure and the assertion cannot be skipped by a configuration slip.
         build = probe.ask("build", "BUILD")
         if build == "BUILD optimized":
-            check("speed: the host's own cost per frame (paint and present, processor time) is under the 33 ms frame budget", 0 < cost < 33333, cost)
+            check("speed: the host's own cost per frame (paint and present, processor time) is under the 16.7 ms frame budget", 0 < cost < 16667, cost)
         elif os.environ.get("ARGAND_GTK_REQUIRE_OPTIMIZED"):
             check("speed: the build is optimised and not sanitised, as ARGAND_GTK_REQUIRE_OPTIMIZED requires", False, build)
         else:
-            print("     (the build is not optimised: the cost is reported, and not held to the 33 ms frame budget)")
+            print("     (the build is not optimised: the cost is reported, and not held to the 16.7 ms frame budget)")
     check("the probe exits 0", probe.finish() == 0)
 
 
@@ -1173,9 +1178,9 @@ def group_speed_session(binary, seconds, extra=()):
                last["ticks"] - first["ticks"], env.get("WAYLAND_DISPLAY") or env.get("DISPLAY")))
         check("speed: the animated window paints repeatedly", paints >= 1)
         if probe.ask("build", "BUILD") == "BUILD optimized":     # the same bound as group_speed's: the host's own paint plus present time
-            check("speed: the host's own cost per frame is under the 33 ms frame budget", 0 < cost < 33333, cost)
+            check("speed: the host's own cost per frame is under the 16.7 ms frame budget", 0 < cost < 16667, cost)
         else:
-            print("     (the build is not optimised: the cost is reported, and not held to the 33 ms frame budget)")
+            print("     (the build is not optimised: the cost is reported, and not held to the 16.7 ms frame budget)")
         check("the probe exits 0", probe.finish() == 0)
         return 1 if failures else 0
     finally:
@@ -1360,6 +1365,10 @@ def group_idle(env, work, x, binary):
     check("idle: the scene's update, due every 2 s, runs in 5 s (the host wakes for it)", last["updates"] - first["updates"] >= 1, (first, last))
     check("idle: a caret that blinks every 2 s does not keep the frame clock running", ticks <= 6, (first, last))
     check("idle: the loop does not step at the display's rate", steps <= 40, (first, last))
+    # A step after which the tree shows the generation the window has already is not read (the tree's damage).
+    unread = last["unread"] - first["unread"]
+    print("     (observation) %d of those steps found the frame the window shows already, and %d rows were kept in all" % (unread, last["rows_kept"]))
+    check("idle: a step with no new frame does not read the frame", unread >= 1 and unread <= steps, (first, last))
     check("the probe exits 0", probe.finish() == 0)
 
 
@@ -1809,8 +1818,20 @@ GROUPS = {"unit": group_unit, "render": group_render, "input": group_input, "clo
           "idle": group_idle, "extra": group_extra, "text": group_text, "paint": group_paint, "example": group_example}
 
 
+def process_state(pid):
+    """The state letter and the kernel function a process waits in, where /proc has them."""
+    try:
+        state = open("/proc/%d/stat" % pid).read().rsplit(")", 1)[1].split()[0]
+        wchan = open("/proc/%d/wchan" % pid).read().strip()
+        return "%s in %s" % (state, wchan or "?")
+    except OSError:
+        return "unknown"
+
+
 def main():
     binary, group = os.path.abspath(sys.argv[1]), sys.argv[2]
+    # ctest stops a group at 600 s without a word; at 570 every thread's stack is printed first, to say where it waited.
+    faulthandler.dump_traceback_later(570, exit=True)
     seconds = float(sys.argv[sys.argv.index("--speed") + 1]) if "--speed" in sys.argv else 3.0
     if group == "speed" and "--session" in sys.argv:
         return group_speed_session(binary, seconds, sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ())
@@ -1835,7 +1856,12 @@ def main():
             xc.close()
         if server:
             server.send_signal(signal.SIGTERM)
-            server.wait()
+            try:
+                server.wait(30)
+            except subprocess.TimeoutExpired:
+                print("     (observation) Xvfb outlived SIGTERM by 30 s; its state: %s" % process_state(server.pid), flush=True)
+                server.kill()
+                server.wait(30)
         shutil.rmtree(work, ignore_errors=True)
     if failures:
         print("%d FAILED: %s" % (len(failures), ", ".join(failures[:12])))

@@ -358,17 +358,17 @@ def sky():
             f"sky-{name}", title, description + " Stars in front, under a camera in a banked turn.", (60, 16),
             [el("backdrop", "$id", layers=[{"kind": "field", "field": {"sky": name, "skyOptions": options}},
                                          {"kind": "stars", "stars": {"sky": "source"}}],
-                view=sky_view(flight_turn()), frameUs=33000)]))
+                view=sky_view(flight_turn()), frameUs=16666)]))
     out.append(component(
         "study-stars", "Study stars", "A lattice of twinkling braille stars over drifting contours, turning slowly.", (60, 16),
         [el("backdrop", "$id", layers=[{"kind": "field", "field": {"sky": "solid", "skyOptions": {"background": "$ink"}}},
                                      {"kind": "stars", "stars": {"sky": "study"}}],
-            view=sky_view(flight_turn(degrees=40, seconds=30, speed=4)), frameUs=33000)]))
+            view=sky_view(flight_turn(degrees=40, seconds=30, speed=4)), frameUs=16666)]))
     out.append(component(
         "source-stars", "Source stars", "Glyph stars streaking past a banking flight.", (60, 16),
         [el("backdrop", "$id", layers=[{"kind": "field", "field": {"sky": "solid", "skyOptions": {"background": "$ink"}}},
                                      {"kind": "stars", "stars": {"sky": "source"}}],
-            view=sky_view(flight_turn(yaw=-18, pitch=8, roll=12, degrees=-90, bank=32, seconds=18, speed=9)), frameUs=33000)]))
+            view=sky_view(flight_turn(yaw=-18, pitch=8, roll=12, degrees=-90, bank=32, seconds=18, speed=9)), frameUs=16666)]))
     op, fields, _ = starter("Starfield")
     fields["layers"][0]["stars"]["style"]["palette"] = ["$bright", "$text", "$c", "$d", "$e"]
     fields["layers"][0]["stars"]["style"]["peak"] = "$bright"
@@ -385,7 +385,7 @@ def sky():
         [el("backdrop", "$id", windowBackground="warp",
             windowBackgroundOptions={"palette": {"colors": list(ACCENTS), "background": "$ink", "ink": "$text"}},
             view={"background": "$ink", "camera": {"pose": {"position": [0, 10, 48], "pitch": -8}}, "fovDegrees": 65,
-                  "nearDepth": 0.15, "farDepth": 500}, frameUs=33000)]))
+                  "nearDepth": 0.15, "farDepth": 500}, frameUs=16666)]))
     for weather, title, label in WEATHERS:
         if label:
             op, fields, _ = starter(label)
@@ -393,25 +393,25 @@ def sky():
             stepped = weather in ("silver-squall", "snowglobe")
             if stepped:
                 options = {"camera": {"position": [0, 8, 40], "yaw": 0, "pitch": 0}, "viewportRows": 16}
-                op, fields = "layer-view", {"raster": {"sampling": "hybrid"}, "background": "$ink", "frameUs": 33000,
+                op, fields = "layer-view", {"raster": {"sampling": "hybrid"}, "background": "$ink", "frameUs": 16666,
                                             "draws": [{"weather": weather, "weatherOptions": options}]}
             else:
                 # The stock study camera, the emitter above the ground, drawn and painted as the weather catalogue shows it.
                 options = {"emitter": [0, 9, 0], "viewportRows": 16, "repeatUs": 3000000}
-                op, fields = "layer-view", {"raster": {"sampling": "hybrid"}, "background": "$ink", "frameUs": 33000,
+                op, fields = "layer-view", {"raster": {"sampling": "hybrid"}, "background": "$ink", "frameUs": 16666,
                                             "draws": [{"weather": weather, "weatherOptions": options}],
                                             "paints": [{"weather": weather, "weatherOptions": options}]}
         out.append(component(f"weather-{weather}", title, f"The {title.lower()} weather on a layer view.", (48, 16), [el(op, "$id", **fields)]))
     for surface, title in SURFACES:
         out.append(component(
             f"surface-{surface}", title, f"The {title.lower()} surface field, rippling without end.", (40, 12),
-            [el("layer-view", "$id", raster={"sampling": "hybrid"}, background="$ink", frameUs=33000,
+            [el("layer-view", "$id", raster={"sampling": "hybrid"}, background="$ink", frameUs=16666,
                 draws=[{"surfaceField": surface, "surfaceFieldOptions": {"x": 20, "y": 6, "continuous": True}}])],
             preview={"atUs": 5000000}))
     for stage, title in STAGES:
         out.append(component(
             f"stage-{stage}", title, f"The {stage} stage background in the palette's accents, under twinkling stars.", (60, 16),
-            [el("backdrop", "$id", stage=stage, view={"background": "$ink"}, frameUs=33000,
+            [el("backdrop", "$id", stage=stage, view={"background": "$ink"}, frameUs=16666,
                 stageOptions={"pattern": {"palette": list(ACCENTS), "base": "$ink"}, "starColors": ["$bright", "$c"]})]))
     op, fields, _ = starter("Embers")
     out.append(component("embers", "Embers", "Sparks drifting upward and fading.", (40, 12), [el(op, "$id", **fields)]))
@@ -459,7 +459,7 @@ def windows():
         out.append(component(
             f"background-{name}", f"{title} window", f"A framed window over the {name} window background, in the palette's accents.", (40, 12),
             [el("box", "$id", kind="stack", item={"growColumns": True, "growRows": True}),
-             el("shade", "$id-field", "$id", background=name, repaintUs=33000,
+             el("shade", "$id-field", "$id", background=name, repaintUs=16666,
                 backgroundOptions={"sampling": "braille", "palette": {"colors": list(ACCENTS), "background": "$ink", "ink": "$text"}}),
              el("mix-frame", "$id-frame", "$id", glyphs={"style": "rounded"}, ink={"color": "$line", "alpha": 1},
                 scrim={"color": "$ink", "alpha": 0.15}),
@@ -499,7 +499,7 @@ def windows():
     out.append(component(
         "sky-window", "Sky window", "A panel of text in front of a haze sky with stars.", (48, 14),
         [el("box", "$id", kind="stack", item={"growColumns": True, "growRows": True}),
-         el("backdrop", "$id-sky", "$id", hitTestable=False, frameUs=33000,
+         el("backdrop", "$id-sky", "$id", hitTestable=False, frameUs=16666,
             layers=[{"kind": "field", "field": {"sky": "haze", "skyOptions": {"background": "$ink", "hazeDepth": 0.7, "hazeTurnSeconds": 60}}},
                     {"kind": "stars", "stars": {"sky": "source"}}], view=sky_view(flight_turn())),
          el("box", "$id-page", "$id", kind="column", padding=pad(6, 3, 6, 3), item={"growColumns": True, "growRows": True}),
@@ -570,7 +570,7 @@ def motion():
         out.append(component(
             f"flight-{name}", f"{title} flight", description + " Placed on its own it flies over stars; dropped on a backdrop, a layer view or a model view, it flies that camera.",
             (60, 16),
-            [el("backdrop", "$id", frameUs=33000, layers=[{"kind": "field", "field": {"sky": "solid", "skyOptions": {"background": "$ink"}}},
+            [el("backdrop", "$id", frameUs=16666, layers=[{"kind": "field", "field": {"sky": "solid", "skyOptions": {"background": "$ink"}}},
                                                         {"kind": "stars", "stars": {"sky": "source"}}],
                 view={"background": "$ink", "fovDegrees": 70, "nearDepth": 0.1, "farDepth": 1000, "camera": camera})],
             targets={"backdrop": {"view": {"camera": camera}}, "layer-view": {"view": {"camera": {"flight": flight}}}, "model-view": orbit}))

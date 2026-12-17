@@ -47,7 +47,9 @@ these.
 - **Starfields.** A lattice with sphere or capped-cube culling, or a list;
   generator, look, projection and visibility callbacks; glyph marks with
   trails from an earlier camera or a moving star, or dot marks written as
-  tagged fragments into an `ArgandLayerRaster`.
+  tagged fragments into an `ArgandLayerRaster`. A look writes its marks into
+  storage the draw hands it, as many as the starfield's `mark_capacity`
+  (zero: four; scene `markCapacity`).
 - **The stock look as data.** `ArgandStarStyle` gives a starfield without a
   look callback its color, a palette picked by each star's hue, a peak
   color, a glyph, an alpha, a trail strength and a twinkle.

@@ -10,7 +10,7 @@
 typedef struct ChromeState {
     ArgandAllocator allocator;
     ArgandWindowChrome chrome;
-    char *labels;               /* All label bytes, owned. */
+    void *block;                /* The controls, then all label bytes, owned. */
     size_t bytes;
     size_t pressed;             /* Index pressed, or count. */
     ArgandNodeId mount;
@@ -18,12 +18,13 @@ typedef struct ChromeState {
 } ChromeState;
 
 ARGAND_DECLARE_ALIGNMENT(ChromeState);
+ARGAND_DECLARE_ALIGNMENT(ArgandWindowControl);
 
 static const ArgandComponentOps chrome_ops;
 
 static bool valid_chrome(const ArgandWindowChrome *chrome)
 {
-    if (!chrome || chrome->count > ARGAND_WINDOW_CHROME_MAX_CONTROLS || !chrome->control.columns ||
+    if (!chrome || (chrome->count && !chrome->controls) || chrome->count > (size_t)INT32_MAX || !chrome->control.columns ||
         !chrome->control.rows || chrome->control.columns > INT32_MAX || chrome->control.rows > INT32_MAX ||
         chrome->inset > INT32_MAX || chrome->gap > INT32_MAX || chrome->top > INT32_MAX ||
         (chrome->side != ARGAND_WINDOW_CHROME_RIGHT && chrome->side != ARGAND_WINDOW_CHROME_LEFT) ||
@@ -38,30 +39,46 @@ static bool valid_chrome(const ArgandWindowChrome *chrome)
     return true;
 }
 
-ArgandResult argand_window_chrome_layout(const ArgandWindowChrome *chrome, uint32_t width,
-                                         ArgandCellRect out[ARGAND_WINDOW_CHROME_MAX_CONTROLS])
+/* The first control's column; the row must end by INT32_MAX. The count is
+ * at most INT32_MAX (valid_chrome), so the products fit in 64 bits. */
+static ArgandResult chrome_start(const ArgandWindowChrome *chrome, uint32_t width, int64_t *start)
 {
-    if (!out || !valid_chrome(chrome)) return ARGAND_RESULT_INVALID_ARGUMENT;
     const int64_t w = chrome->control.columns, n = (int64_t)chrome->count;
     const int64_t total = n ? n * w + (n - 1) * (int64_t)chrome->gap : 0;
-    int64_t start = chrome->side == ARGAND_WINDOW_CHROME_LEFT ? (int64_t)chrome->inset
-                                                          : (int64_t)width - chrome->inset - total;
-    if (start < 0) start = 0;
-    if (start + total > INT32_MAX) return ARGAND_RESULT_OUT_OF_RANGE;
-    for (size_t i = 0; i < chrome->count; ++i)
-        out[i] = (ArgandCellRect){{(int32_t)(start + (int64_t)i * (w + chrome->gap)),(int32_t)chrome->top},chrome->control};
+    int64_t s = chrome->side == ARGAND_WINDOW_CHROME_LEFT ? (int64_t)chrome->inset : (int64_t)width - chrome->inset - total;
+    if (s < 0) s = 0;
+    if (s + total > INT32_MAX) return ARGAND_RESULT_OUT_OF_RANGE;
+    *start = s;
+    return ARGAND_RESULT_OK;
+}
+
+static ArgandCellRect control_rect(const ArgandWindowChrome *chrome, int64_t start, size_t i)
+{
+    const int64_t step = (int64_t)chrome->control.columns + chrome->gap;
+    return (ArgandCellRect){{(int32_t)(start + (int64_t)i * step),(int32_t)chrome->top},chrome->control};
+}
+
+ArgandResult argand_window_chrome_layout(const ArgandWindowChrome *chrome, uint32_t width, ArgandCellRect *out,
+                                         size_t capacity)
+{
+    if ((!out && capacity) || !valid_chrome(chrome)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (capacity < chrome->count) return ARGAND_RESULT_OUT_OF_RANGE;
+    int64_t start;
+    const ArgandResult result = chrome_start(chrome,width,&start);
+    if (result != ARGAND_RESULT_OK) return result;
+    for (size_t i = 0; i < chrome->count; ++i) out[i] = control_rect(chrome,start,i);
     return ARGAND_RESULT_OK;
 }
 
 ArgandResult argand_window_chrome_hit(const ArgandWindowChrome *chrome, uint32_t width, ArgandCellPoint point, size_t *index)
 {
-    if (!index) return ARGAND_RESULT_INVALID_ARGUMENT;
-    ArgandCellRect rects[ARGAND_WINDOW_CHROME_MAX_CONTROLS];
-    const ArgandResult result = argand_window_chrome_layout(chrome,width,rects);
+    if (!index || !valid_chrome(chrome)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    int64_t start;
+    const ArgandResult result = chrome_start(chrome,width,&start);
     if (result != ARGAND_RESULT_OK) return result;
     *index = chrome->count;
     for (size_t i = 0; i < chrome->count; ++i) {
-        const ArgandCellRect r = rects[i];
+        const ArgandCellRect r = control_rect(chrome,start,i);
         if (point.x >= r.origin.x && point.y >= r.origin.y &&
             (int64_t)point.x < (int64_t)r.origin.x + r.size.columns &&
             (int64_t)point.y < (int64_t)r.origin.y + r.size.rows) {
@@ -168,13 +185,14 @@ static ArgandResult paint_text(const ChromeState *state, ArgandPaintContext *pai
 static ArgandResult paint_chrome(const void *value, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     const ChromeState *state = value;
-    ArgandCellRect rects[ARGAND_WINDOW_CHROME_MAX_CONTROLS];
-    ArgandResult result = argand_window_chrome_layout(&state->chrome,assigned.columns,rects);
+    int64_t start = 0;
+    ArgandResult result = chrome_start(&state->chrome,assigned.columns,&start);
     for (size_t i = 0; i < state->chrome.count && result == ARGAND_RESULT_OK; ++i) {
         const ArgandWindowControl *c = &state->chrome.controls[i];
-        if (c->ink.background.alpha) result = argand_paint_fill(paint,rects[i],c->ink.background);
-        if (result == ARGAND_RESULT_OK && c->framed) result = paint_frame(paint,rects[i],c);
-        if (result == ARGAND_RESULT_OK) result = paint_text(state,paint,rects[i],c);
+        const ArgandCellRect rect = control_rect(&state->chrome,start,i);
+        if (c->ink.background.alpha) result = argand_paint_fill(paint,rect,c->ink.background);
+        if (result == ARGAND_RESULT_OK && c->framed) result = paint_frame(paint,rect,c);
+        if (result == ARGAND_RESULT_OK) result = paint_text(state,paint,rect,c);
     }
     return result;
 }
@@ -206,14 +224,15 @@ static ArgandResult event_chrome(void *value, ArgandEventContext *context, const
         return ARGAND_RESULT_OK;
     reply->consume = true;
     reply->capture = ARGAND_CAPTURE_RELEASE;
-    const char byte = (char)(uint8_t)index;
-    return argand_event_emit(context,ARGAND_INTENT_WINDOW_CHROME,(ArgandByteView){&byte,1});
+    char bytes[8];
+    for (unsigned i = 0; i < 8; ++i) bytes[i] = (char)(uint8_t)((uint64_t)index >> (i * 8));
+    return argand_event_emit(context,ARGAND_INTENT_WINDOW_CHROME,(ArgandByteView){bytes,sizeof bytes});
 }
 
-static void release_labels(ChromeState *state)
+static void release_block(ChromeState *state)
 {
-    if (state->labels) argand_release(&state->allocator,state->labels,state->bytes,1);
-    state->labels = NULL;
+    if (state->block) argand_release(&state->allocator,state->block,state->bytes,ARGAND_ALIGNMENT(ArgandWindowControl));
+    state->block = NULL;
     state->bytes = 0;
 }
 
@@ -221,33 +240,38 @@ static void dispose_chrome(void *value)
 {
     ChromeState *state = value;
     const ArgandAllocator allocator = state->allocator;
-    release_labels(state);
+    release_block(state);
     argand_release(&allocator,state,sizeof(*state),ARGAND_ALIGNMENT(ChromeState));
 }
 
 static const ArgandComponentOps chrome_ops = {.measure=measure_chrome,.layout=argand_control_leaf,.update=NULL,.paint=paint_chrome,.event=event_chrome,.dispose=dispose_chrome};
 
-/* Copy the chrome with labels moved into one owned buffer. */
+/* Copy the chrome with its controls and labels moved into one owned block. */
 static ArgandResult adopt(ChromeState *state, const ArgandWindowChrome *chrome)
 {
-    size_t bytes = 0;
+    if (chrome->count > SIZE_MAX / sizeof(ArgandWindowControl)) return ARGAND_RESULT_OUT_OF_RANGE;
+    size_t bytes = chrome->count * sizeof(ArgandWindowControl);
     for (size_t i = 0; i < chrome->count; ++i) {
         if (chrome->controls[i].label.count > SIZE_MAX - bytes) return ARGAND_RESULT_OUT_OF_RANGE;
         bytes += chrome->controls[i].label.count;
     }
-    char *labels = bytes ? argand_allocate(&state->allocator,bytes,1) : NULL;
-    if (bytes && !labels) return ARGAND_RESULT_ALLOCATION_FAILED;
-    release_labels(state);
-    state->chrome = *chrome;
-    state->labels = labels;
-    state->bytes = bytes;
+    void *block = bytes ? argand_allocate(&state->allocator,bytes,ARGAND_ALIGNMENT(ArgandWindowControl)) : NULL;
+    if (bytes && !block) return ARGAND_RESULT_ALLOCATION_FAILED;
+    ArgandWindowControl *controls = block;
+    char *labels = (char *)block + chrome->count * sizeof(ArgandWindowControl);
     size_t at = 0;
     for (size_t i = 0; i < chrome->count; ++i) {
         const ArgandByteView label = chrome->controls[i].label;
+        controls[i] = chrome->controls[i];
         if (label.count) memcpy(labels + at,label.data,label.count);
-        state->chrome.controls[i].label = (ArgandByteView){label.count ? labels + at : NULL,label.count};
+        controls[i].label = (ArgandByteView){label.count ? labels + at : NULL,label.count};
         at += label.count;
     }
+    release_block(state);
+    state->chrome = *chrome;
+    state->chrome.controls = chrome->count ? controls : NULL;
+    state->block = block;
+    state->bytes = bytes;
     state->pressed = chrome->count;
     return ARGAND_RESULT_OK;
 }

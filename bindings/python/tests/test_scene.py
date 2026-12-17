@@ -403,6 +403,14 @@ class ScenePackTests(unittest.TestCase):
             scene.pack_remove("mine", "quiet")
             with self.assertRaises(SceneError):
                 scene.pack_write("mine")
+        with Scene(SceneOptions(id_bytes=4)) as scene:
+            scene.command({"op": "label", "id": "abc", "text": "x"})
+            with self.assertRaises(SceneError):
+                scene.command({"op": "label", "id": "abcd", "text": "x"})
+        with Scene(SceneOptions(store_path_bytes=5)) as scene:
+            scene.command({"op": "define", "path": "/abc", "value": 1})
+            with self.assertRaises(SceneError):
+                scene.command({"op": "define", "path": "/abcd", "value": 1})
         with Scene(SceneOptions(packs=PackLimits(size=5))) as scene:
             with self.assertRaises(SceneError) as caught:
                 scene.register_pack(PACK)

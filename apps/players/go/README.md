@@ -41,7 +41,7 @@ go build -C apps/players/go -tags "$ARGAND_GO_TAGS" -o argand-play-go .
 
 apps/players/go/argand-play-go --list
 apps/players/go/argand-play-go signal
-apps/players/go/argand-play-go signal --size 120x36 --fps 30 --seconds 2 --dump out.cells
+apps/players/go/argand-play-go signal --size 120x36 --fps 60 --seconds 2 --dump out.cells
 go test -C apps/players/go -tags "$ARGAND_GO_TAGS" ./...
 ```
 
@@ -54,8 +54,8 @@ it; other linkers do not know that option.
 To compare with the reference player (`argand-play`, built from `apps/players/c`):
 
 ```sh
-argand-play signal --size 120x36 --fps 30 --seconds 2 --dump ref.cells
-apps/players/go/argand-play-go signal --size 120x36 --fps 30 --seconds 2 --dump go.cells
+argand-play signal --size 120x36 --fps 60 --seconds 2 --dump ref.cells
+apps/players/go/argand-play-go signal --size 120x36 --fps 60 --seconds 2 --dump go.cells
 cmp ref.cells go.cells
 ```
 

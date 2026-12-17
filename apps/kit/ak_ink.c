@@ -422,13 +422,13 @@ static bool stroke_cell(const ArgandRgba from[POINTS], bool glow, ArgandSampledC
     if (glow) {
         /* The dots of the glow follow the shape alone, so that a light that runs over a stroke leaves every dot where it is. */
         for (int k = 0; k < POINTS; ++k) points[k] = from[k].alpha ? (ArgandRgba){255, 255, 255, 255} : (ArgandRgba){0, 0, 0, 255};
-        if (argand_cell_fit(points, (ArgandCellSize){AK_POINTS_ACROSS, AK_POINTS_DOWN}, ARGAND_CELL_GLYPHS_GLOW, cell) != ARGAND_RESULT_OK ||
+        if (argand_cell_fit(points, (ArgandCellSize){AK_POINTS_ACROSS, AK_POINTS_DOWN}, ARGAND_GLYPH_SET_GLOW, cell) != ARGAND_RESULT_OK ||
             (cell->glyph_size == 1 && cell->glyph[0] == ' ')) return false;
         cell->style.foreground = mean;
         return true;
     }
     for (int k = 0; k < POINTS; ++k) points[k] = from[k].alpha ? mean : (ArgandRgba){0, 0, 0, 0};
-    if (argand_cell_fit(points, (ArgandCellSize){AK_POINTS_ACROSS, AK_POINTS_DOWN}, ARGAND_CELL_GLYPHS_SHAPES, cell) != ARGAND_RESULT_OK) return false;
+    if (argand_cell_fit(points, (ArgandCellSize){AK_POINTS_ACROSS, AK_POINTS_DOWN}, ARGAND_GLYPH_SET_SHAPES, cell) != ARGAND_RESULT_OK) return false;
     const unsigned char *bytes = (const unsigned char *)cell->glyph;
     if (cell->glyph_size != 3 || bytes[0] != 0xe2 || bytes[1] < 0xa0 || bytes[1] > 0xa3) return true;
     ArgandRgba parts[8] = {{0}};
@@ -441,7 +441,7 @@ static bool stroke_cell(const ArgandRgba from[POINTS], bool glow, ArgandSampledC
         }
         any = any || drawn >= 2;
     }
-    return any && argand_cell_fit(parts, (ArgandCellSize){2, 4}, ARGAND_CELL_GLYPHS_OCTANTS, cell) == ARGAND_RESULT_OK;
+    return any && argand_cell_fit(parts, (ArgandCellSize){2, 4}, ARGAND_GLYPH_SET_OCTANTS, cell) == ARGAND_RESULT_OK;
 }
 
 /* The soft light of the glow under strokes: each cell's light, the mean of what is drawn in it, blurred across the cells
@@ -708,7 +708,7 @@ void ak_thumb(const AkInk *ink, int x, int y, int w, int h, const ArgandFrame *s
                 parts[part] = fade > 0.0 ? toward(c, fade_to, fade > 1.0 ? 1.0 : fade) : c;
             }
             ArgandSampledCell cell;
-            if (argand_cell_fit(parts, (ArgandCellSize){2, 4}, ARGAND_CELL_GLYPHS_OCTANTS, &cell) != ARGAND_RESULT_OK) continue;
+            if (argand_cell_fit(parts, (ArgandCellSize){2, 4}, ARGAND_GLYPH_SET_OCTANTS, &cell) != ARGAND_RESULT_OK) continue;
             put(ink, x + i, y + j, cell.glyph, cell.glyph_size, 1, cell.style.foreground, cell.style.background);
         }
     }

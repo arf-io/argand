@@ -116,8 +116,8 @@ def canvas_origin(grid):
 
 
 def unspaced(s):
-    """Letter-spaced capitals read as words: 'S H E L F' -> 'SHELF'."""
-    return s.replace(' ', '')
+    """Letter-spaced capitals read as words: 'S H E L F' -> 'SHELF', and a star of the sky between two of them is not read."""
+    return ''.join(c for c in s if c != ' ' and not speck(c))
 
 
 def library(work):
@@ -581,9 +581,21 @@ def check_choices(work, out):
 
 def check_published(work, out):
     """A screen saved by the published Studio (fixtures/published-every-kind: its 47 starters placed by its own every_kind
-    run) opens, and the scene takes and draws it."""
+    run) opens, and the scene takes and draws it. It names glyph styles as that Studio did ("layout": "upper-lower"):
+    they open as the one list of glyph styles names them, and a name neither list has is refused."""
     expect('opened' in out and '47 pieces' in out, out)
     print('  ' + out.strip())
+    fixture = os.path.join(HERE, 'fixtures', 'published-every-kind.nocturne.json')  # earlier
+    with open(fixture) as f:
+        text = f.read()
+    expect('"layout": "upper-lower"' in text, 'the fixture no longer names a glyph style as the earlier Studio did')
+    for name, opens in (('half-block', True), ('upper-lowest', False)):
+        path = os.path.join(work, f'layout-{name}.json')
+        with open(path, 'w') as f:
+            f.write(text.replace('"layout": "upper-lower"', f'"layout": "{name}"'))
+        run = subprocess.run([STUDIO, '--check-open', path], cwd=work, capture_output=True, text=True, env=ENV)
+        said = run.stdout + run.stderr
+        expect((run.returncode == 0 and '47 pieces' in said) == opens, f'a layout named {name} {"does not open" if opens else "opens"}: {said}')
 
 
 def check_packs(work, out):
@@ -819,7 +831,8 @@ def check_desk_keys(work, out):
     expect(row('focused', 'width') == '18', f'the label was not placed 18 wide: {row("focused", "width")}')
     # Backspace on the width: the piece stays, the value is cleared to be typed.
     there('cleared')
-    expect(row('cleared', 'width') not in ('18', None) and 'width: type the new value and press Enter' in status('cleared'),
+    # Cleared, the field shows only its caret, which blinks: the dump may come in either half of a blink.
+    expect(row('cleared', 'width') in ('\u258f', None) and 'width' in screen(shot('cleared')) and 'width: type the new value and press Enter' in status('cleared'),
            f'Backspace on the width did not clear it to be typed: shown {row("cleared", "width")}, said {status("cleared").strip()}')
     there('kept')
     expect(row('kept', 'width') == '18', f'Escape did not keep the width: {row("kept", "width")}')
@@ -2820,7 +2833,7 @@ def build_c(root, target, env):
 def build_rust(root, target, env):
     cargo = tool('cargo')
     crate = os.path.join(target, 'rust')
-    os.symlink(os.path.join(root, 'bindings', 'rust'), os.path.join(crate, 'argand-0.1.0'))
+    os.symlink(os.path.join(root, 'bindings', 'rust'), os.path.join(crate, 'argand-0.2.0'))
     # The binding's own lock, so an offline build finds every dependency already fetched.
     shutil.copy(os.path.join(root, 'bindings', 'rust', 'Cargo.lock'), os.path.join(crate, 'Cargo.lock'))
     cache = os.environ.get('ARGAND_STUDIO_TEST_CARGO_TARGET') or os.path.join(os.path.dirname(STUDIO), 'export-cargo')

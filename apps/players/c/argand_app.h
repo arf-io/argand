@@ -293,7 +293,7 @@ int argand_app_main(int argc, char **argv, const char *title, const char *steps,
                                            .paint = argand_app_paint, .event = argand_app_event};
     ArgandApp app = {.design = {columns, rows}, .feed = feed, .user = user};
     const char *dump = NULL;
-    double seconds = -1.0, fps = 30.0;
+    double seconds = -1.0, fps = 60.0;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--dump") && i + 1 < argc) dump = argv[++i];
         else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atof(argv[++i]);
