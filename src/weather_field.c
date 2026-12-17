@@ -173,7 +173,7 @@ ArgandResult argand_surface_field_tile_(const ArgandSurfaceField *field, int alg
 
 /* ---- Names, stock and validation ---- */
 
-static const ArgandSurfaceFieldInfo names[4] = {
+static const ArgandNameInfo names[4] = {
     {"silk-tide", "A train of soft ripples in a five-stop silk palette."},
     {"satin-rings", "One soft Gaussian ring expanding and fading."},
     {"opal-fronts", "A ring of dots expanding from the centre."},
@@ -182,7 +182,7 @@ static const ArgandSurfaceFieldInfo names[4] = {
 
 size_t argand_surface_field_count(void) { return 4; }
 
-ArgandResult argand_surface_field_info(size_t index, ArgandSurfaceFieldInfo *out)
+ArgandResult argand_surface_field_info(size_t index, ArgandNameInfo *out)
 {
     if (!out || index >= 4) return ARGAND_RESULT_INVALID_ARGUMENT;
     *out = names[index];

@@ -8,8 +8,15 @@ text too), moves things, mixes colours and sends a terminal only what
 changed. The same program can run in a terminal, in a
 window and in a browser.
 
-Version 0.1.0 uses native ABI 3, and there are bindings for Go, Rust,
+Version 0.2.0 uses native ABI 3, and there are bindings for Go, Rust,
 TypeScript and Python.
+
+Until 1.0 a minor release may still change the C interface, and
+[the change notes](docs/ABI-3-CHANGES.md) say how. From 1.0 it holds through
+the 1.x releases: a minor release adds functions, and adds members only at the
+end of a record, where zero keeps what the record did before. A program written
+for 1.0 will build against every later 1.x ([C ABI](docs/ABI.md),
+[compatibility](docs/COMPATIBILITY.md)).
 
 [Try it in your browser](https://argand.dev/) · [Quickstart](docs/QUICKSTART.md) · [Install and compatibility](docs/COMPATIBILITY.md) · [Language bindings](docs/BINDINGS.md)
 
@@ -19,7 +26,9 @@ TypeScript and Python.
 your browser: the same C programs you build here, compiled to WebAssembly.
 [Every component](https://argand.dev/docs/components/) has a page
 there where it runs, with its looks, its settings and the code that draws it in
-JSON, C, Rust, Go, Python and TypeScript.
+JSON, C, Rust, Go, Python and TypeScript. The site is drawn with Argand too: its
+front page is a terminal program ([apps/front](apps/front)) compiled to
+WebAssembly and painted on a canvas.
 
 The [Gallery](https://argand.dev/gallery/) is a hall of running
 screens to walk through ([apps/gallery](apps/gallery)).
@@ -101,7 +110,12 @@ public API.
 | [scene-json](examples/scene-json/main.c) | 22 of the example screens and 38 widget states as JSON documents |
 
 One setting chooses what a picture is drawn with: whole cells, half blocks,
-sextants, braille and more. Open this one's page and change it:
+sextants, braille and more. It is `ArgandGlyphStyle` (`<argand/base.h>`), the
+same values wherever a picture becomes cells (canvases, backdrops, skies, stage
+grids, window backgrounds and shading), and the same names in a scene:
+`cell`, `half-block`, `half-columns`, `quadrant`, `sextant`, `octant`, `wedge`,
+`braille`, `finest`, `shapes`, `shapes-sextants`, `shades`, `glow`, `samples`,
+`dither`, `hybrid` and `as-drawn`. Open this one's page and change it:
 
 <!-- live: look donut-chart -->
 
@@ -214,7 +228,7 @@ int main(int count, char **words)
     if (result == ARGAND_RESULT_OK) result = argand_scene_register_stock(scene);
     if (result == ARGAND_RESULT_OK) result = argand_scene_command(scene, (ArgandByteView){screen, strlen(screen)});
     if (result == ARGAND_RESULT_OK) result = argand_scene_render(scene, (ArgandCellSize){72, 1}, &frame);
-    if (result == ARGAND_RESULT_OK) result = argand_ansi_present(&out, frame, 0);
+    if (result == ARGAND_RESULT_OK) result = argand_ansi_present(&out, frame, NULL, 0);
     if (result != ARGAND_RESULT_OK) fprintf(stderr, "argand_disk: %s\n", argand_result_name((int32_t)result));
     argand_scene_destroy(scene);
     return result != ARGAND_RESULT_OK;
@@ -225,6 +239,102 @@ int main(int count, char **words)
 their own and a progress bar, for six seconds. Ctrl+C stops it and puts your
 terminal back. With a number of milliseconds instead, it prints the one
 picture for that moment.
+
+## One program in five languages
+
+The Signal meter is a component of its own: a row of twelve cells under a
+label, which `+` and `-` raise and lower, and `q` ends. It is written once in
+each language. Given the same keys, all five print the same frames, byte for
+byte; the TypeScript and Python tests check theirs against the C program's.
+
+| Language | Program | Run it |
+|---|---|---|
+| C | [examples/signal-c](examples/signal-c/signal.c) | `cmake -S examples/signal-c -B build-signal -DCMAKE_PREFIX_PATH="$PWD/install" && cmake --build build-signal && build-signal/argand_signal` |
+| Rust | [bindings/rust/examples/signal.rs](bindings/rust/examples/signal.rs) | `cargo run --manifest-path bindings/rust/Cargo.toml --example signal` |
+| Go | [bindings/go/examples/signal](bindings/go/examples/signal/main.go) | `go run -tags "$ARGAND_GO_TAGS" ./examples/signal`, in `bindings/go`, after [argand-config](bindings/go/README.md) |
+| Python | [bindings/python/examples/signal_meter.py](bindings/python/examples/signal_meter.py) | `python bindings/python/examples/signal_meter.py` |
+| TypeScript | [bindings/typescript/examples/signal.mjs](bindings/typescript/examples/signal.mjs) | `node examples/signal.mjs`, in `bindings/typescript` |
+
+This is the Python one, all of it. A component says how big it wants to be,
+paints itself, and answers keys; the tree does the rest.
+
+```python
+"""A keyboard-controlled signal meter built using the installed wheel."""
+
+import sys
+
+from argand import Component, Input, Tree
+from argand.raw import lib
+
+
+WIDTH = 12
+INK = (100, 230, 190, 255)
+BACKGROUND = (24, 32, 46, 255)
+
+
+class SignalMeter(Component):
+    def __init__(self):
+        self.level = 4
+
+    def measure(self, context, limits):
+        return WIDTH, 1
+
+    def paint(self, context, assigned):
+        for column in range(min(WIDTH, assigned[0])):
+            glyph = "#" if column < self.level else "."
+            context.glyph((column, 0), glyph, 1, INK, BACKGROUND)
+
+    def event(self, event):
+        key = event.key
+        if key is None or key[2] != lib.ARGAND_KEY_PRESS:
+            return
+        if key[0] == ord("+"):
+            self.level = min(WIDTH, self.level + 1)
+        elif key[0] == ord("-"):
+            self.level = max(0, self.level - 1)
+        else:
+            return
+        event.consume()
+        event.invalidate()
+
+
+def render(tree):
+    tree.publish(WIDTH, 2)
+    frame = tree.frame
+    width, height = frame.size
+    for row in range(height):
+        column = 0
+        line = []
+        while column < width:
+            cell = frame.cell((column, row))
+            line.append(cell.glyph if cell.columns else " ")
+            column += max(1, cell.columns)
+        print("".join(line), flush=True)
+
+
+def main():
+    with Tree() as tree:
+        root = tree.mount_box(kind=lib.ARGAND_BOX_LAYOUT_COLUMN)
+        tree.mount_label("Signal level", parent=root, foreground=INK, background=BACKGROUND)
+        meter = tree.mount(SignalMeter(), parent=root, focusable=True, hit_testable=False)
+        now = 0
+        tree.tick(now)
+        render(tree)
+        tree.set_focus(meter)
+        for line in sys.stdin:
+            key = line[:1]
+            if key == "q":
+                break
+            if key in ("+", "-"):
+                now += 50_000
+                tree.tick(now)
+                tree.dispatch(now, Input.key(key))
+                render(tree)
+
+
+if __name__ == "__main__":
+    main()
+```
 
 ## What is in it
 
@@ -372,6 +482,41 @@ Weather, skies and stage backgrounds are in `Argand::spatial`.
   digits four cells by five.
   [Stage inks](docs/CONTRACTS.md#stage-inks-and-the-stage-digit-face)
 
+### Sending only what changed
+
+- `<argand/damage.h>`: every publish of a tree has a generation and its
+  damage: up to eight rectangles (`ARGAND_DAMAGE_RECTS`) that hold every cell
+  that changed, or the reason the whole frame was painted, such as a resize,
+  a layout change or a post-process. The terminal differ
+  (`argand_ansi_diff_present`) and the POSIX, GTK and web hosts read it and
+  keep the rows it leaves alone, and a frame sink (`ArgandFrameSink`) is given
+  it with each frame. A quiet screen sends nothing.
+  [Example](tests/consumer/damage.c) ·
+  [What changed in the interface since the first release](docs/ABI-3-CHANGES.md)
+
+### Packs, and the colour picker
+
+- [Component packs](docs/PACKS.md): finished pieces placed by name, such as a
+  gauge, a prompt or a title that writes itself, each with its movement, its
+  colours from a page palette, and what it does when somebody uses it. A pack
+  is one JSON file, so it works in C, in the four bindings and in the Studio.
+- `<argand/color_picker.h>`: one colour, chosen in any of seven colour spaces,
+  on a field of two channels or a wheel, with a track for each channel, the
+  colour typed as `#rrggbb` or in words, the colours that go with it, and
+  palettes to take one from. It is a component
+  (`argand_color_picker_view_mount`), an object for a program that paints its
+  own pages, and a pack of ten entries (`packs/color_picker.json`) for a
+  picker that should look or behave another way.
+
+### Limits you choose
+
+Every limit the library keeps is an option with a default, and a record of
+zeroes gives the defaults. `ArgandSceneOptions` sets how many values,
+triggers, schedules, elements and resources a scene holds, how deep and long
+its JSON may be, and how long an id or an event path is (256 bytes when it
+says nothing). `ArgandStoreOptions` sets the longest path in a value store
+(1024 bytes when it says nothing).
+
 ### Keeping a screen up to date
 
 - `<argand/scene.h>`: a whole screen from JSON commands, as in the program
@@ -404,7 +549,7 @@ cmake --install build --prefix "$PWD/install"
 In your project's `CMakeLists.txt`:
 
 ```cmake
-find_package(Argand 0.1 CONFIG REQUIRED)
+find_package(Argand 0.2 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE Argand::argand)
 ```
 
@@ -416,7 +561,7 @@ checkout alone.
 Two more parts are separate. For 3D (cameras, meshes, projection, picking, contact), ask for `spatial`:
 
 ```cmake
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial)
+find_package(Argand 0.2 CONFIG REQUIRED COMPONENTS spatial)
 target_link_libraries(my_app PRIVATE Argand::spatial)
 ```
 
@@ -498,6 +643,38 @@ When you want to write a whole application, the
 list, a progress bar, a page to scroll and a component of its own. The
 [control reference](docs/CONTROL-REFERENCE.md) has the keys.
 
+## Roadmap
+
+- **0.2**, this release: one type for each idea, one glyph style, damage from
+  the tree to the terminal, window and web hosts and to frame sinks, packs as
+  components with the colour picker, the sizes a scene and a value store keep
+  (ids, event paths, store paths and the scene's tables) as options with
+  defaults, no public record holding an array whose length is a limit, and
+  everything Argand ships drawn at 60 frames a second.
+  [What changed since the first release](docs/ABI-3-CHANGES.md).
+- **0.x**: point releases on the way to 1.0, each with its changes noted.
+- **1.0**: the C interface settled for the 1.x releases, once the rest is in.
+  The Studio becomes Argand Stage. The Stage keeps what you make as components,
+  shows which component in a chain set each value, and what you placed follows
+  its component when that changes. Every limit still fixed in the code becomes
+  an option with a default. A program chooses its renderer. A guide moves a
+  program written for the 2.x releases to Argand. And the interface is checked
+  against what later releases need (inputs, worlds, renderers), so each can be
+  added to it without changing what is there.
+- **1.1**: the everyday parts screens keep asking for, and the gaps people and
+  agents using Argand report. The application kit publishes only when
+  something changed, and the TypeScript binding's page presenter uploads only
+  the cells that changed.
+- **1.2**: native renderers. A tree drawn by the graphics processor, through
+  OpenGL, Vulkan, Metal and Direct3D 11, or by WebGPU and WebGL2 in a browser,
+  and reduced to cells for a terminal. The renderer joins each host's options
+  at the end of the record, so 1.0 programs keep building.
+- **Later**: point releases for the rest. Two aims measure the renderer: a
+  first-person 3D game and a world of blocks, drawn in cells at the speed a
+  terminal can show them.
+
+Report what you need at <https://github.com/arf-io/argand/issues>.
+
 ## Contributing
 
 People and agents are both welcome. A pull request needs tests that show the
@@ -517,6 +694,7 @@ knowledge as agent skills, split by task and installed with the SDK. Report bugs
 - [Component catalog](docs/COMPONENTS.md)
 - [JSON scene layer](docs/SCENE.md)
 - [Component packs](docs/PACKS.md)
+- [Changes to the C interface since the first release](docs/ABI-3-CHANGES.md)
 - [Reference by area](docs/areas/README.md)
 - [Public contracts](docs/CONTRACTS.md)
 - [Language bindings](docs/BINDINGS.md)

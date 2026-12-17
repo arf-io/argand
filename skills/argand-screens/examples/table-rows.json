@@ -1,6 +1,6 @@
 {"size": [84, 16], "timeUs": 2500000, "steps": [
  {"op": "paint", "id": "haze", "kind": "palette", "field": {"pattern": "aurora", "scaleX": 90, "scaleY": 30, "rotation": "swing", "rotationPeriodUs": 30000000, "swingDegrees": 16}, "palette": {"colors": ["#061118", "#0a1921", "#0f232e", "#061118"], "address": "reflect"}},
- {"op": "material", "id": "haze-mat", "fill": "haze", "repaintUs": 100000},
+ {"op": "material", "id": "haze-mat", "fill": "haze", "repaintUs": 16666},
  {"op": "panel", "id": "screen", "fill": "#061118", "material": "haze-mat"},
  {"op": "box", "id": "page", "parent": "screen", "kind": "column", "gap": 0, "items": [{"growColumns": true, "growRows": true}], "padding": {"left": 3, "top": 1, "right": 3, "bottom": 1}},
  {"op": "panel", "id": "panel", "parent": "page", "framed": true, "glyphs": {"style": "rounded"}, "border": {"foreground": "#1b3845"}, "fill": "#0a1921cc", "padding": {"left": 1, "top": 0, "right": 1, "bottom": 0}, "title": {"text": " SERVICES ", "style": {"foreground": "#5a8491"}}},

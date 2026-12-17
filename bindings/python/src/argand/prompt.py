@@ -22,7 +22,6 @@ from .raw import ffi, lib
 from .skin import BorderGlyphs, GlyphPattern, glyph_native, glyph_text, mark_native
 from .status import CLEAR_TINT, _tint
 
-MAX_LABELS = int(lib.ARGAND_PROMPT_MAX_LABELS)
 
 
 class PromptFlow(IntEnum):
@@ -237,15 +236,17 @@ class PromptOptions:
                 setattr(native, name, ffi.new("ArgandTint *", _tint(getattr(self, name)))[0])
         if self.border is not None:
             native.border = ffi.new("ArgandBorderGlyphs *", self.border._native())[0]
-        if len(self.labels) > MAX_LABELS:
-            raise ValueError(f"a prompt has at most {MAX_LABELS} labels")
-        for index, label in enumerate(self.labels):
+        records = []
+        for label in self.labels:
             text, view = counted(label.text)
             keep.append(text)
-            native.labels[index] = {"text": view, "anchor": label.anchor, "offset": cell_point(label.offset),
-                                    "max_columns": label.max_columns, "ink": _tint(label.ink),
-                                    "above": label.above, "source": label.source}
-        native.label_count = len(self.labels)
+            records.append({"text": view, "anchor": label.anchor, "offset": cell_point(label.offset),
+                            "max_columns": label.max_columns, "ink": _tint(label.ink),
+                            "above": label.above, "source": label.source})
+        labels = ffi.new("ArgandPromptLabel[]", records) if records else ffi.NULL
+        keep.append(labels)
+        native.labels = labels
+        native.label_count = len(records)
         if self.gutter is not None:
             enabled, min_columns, ink = self.gutter
             native.gutter = {"enabled": enabled, "min_columns": min_columns, "ink": _tint(ink)}
@@ -264,7 +265,7 @@ class PromptOptions:
         if self.caret.glyph is not None:
             caret.glyph = glyph_native(self.caret.glyph)
         if self.caret.frames is not None:
-            caret.frames = ffi.new("ArgandGlyphPattern *", self.caret.frames._native())[0]
+            caret.frames = ffi.new("ArgandGlyphPattern *", self.caret.frames._native(keep))[0]
         for name in ("color", "secondary"):
             if getattr(self.caret, name) is not None:
                 setattr(caret, name, rgba(getattr(self.caret, name)))

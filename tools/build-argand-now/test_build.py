@@ -281,12 +281,14 @@ with tempfile.TemporaryDirectory(prefix='build argand now ') as top:
     folder = top + '/stopped'
     project(folder)
     write(folder + '/CMakeLists.txt', 'cmake_minimum_required(VERSION 3.20)\nproject(Small C)\nexecute_process(COMMAND ${CMAKE_COMMAND} -E sleep 60)\n')
-    began = time.monotonic()
     at = Terminal(100, 30, '--root', folder)
     expect(at.until('stop'), 'a long step is shown')
+    # The time is counted from the key: how long the step took to begin is the machine's load, not the key's.
+    began = time.monotonic()
     at.press('q')
     code, said = at.left()
-    expect(code == 130 and 'Stopped.' in said and time.monotonic() - began < 40, f'Q ends it at once: {code}')
+    took = time.monotonic() - began
+    expect(code == 130 and 'Stopped.' in said and took < 30, f'Q ends it at once: {code}, {took:.1f} s, stopped said: {"Stopped." in said}')
     at = Terminal(100, 30, '--root', folder)
     at.until('stop')
     os.kill(at.child, signal.SIGTERM)

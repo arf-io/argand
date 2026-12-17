@@ -712,7 +712,7 @@ static const char *const prompt_piece[] = {
     "ey\":\"y\",\"action\":\"command\",\"value\":\"redo\",\"modifiers\":[\"control\"]},{\"key\":\"z\",\"action\":\"command\""
     ",\"value\":\"redo\",\"modifiers\":[\"control\",\"shift\"]},{\"key\":\"f\",\"modifiers\":[\"control\"],\"action\":\"en"
     "ter\",\"nextMode\":1},{\"key\":\"f2\",\"action\":\"enter\",\"nextMode\":1}]}],\"initialMode\":",
-    "},\"repaintUs\":33000,\"readOnly\":",
+    "},\"repaintUs\":16666,\"readOnly\":",
     ",\"text\":\"",
     "\"}"};
 

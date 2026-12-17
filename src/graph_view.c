@@ -63,6 +63,7 @@ static bool valid_selection(const ArgandGraphLayout *layout, ArgandGraphHit valu
     case ARGAND_GRAPH_HIT_NONE: return !value.id;
     case ARGAND_GRAPH_HIT_NODE: return argand_graph_find_node(layout, value.id) != SIZE_MAX;
     case ARGAND_GRAPH_HIT_EDGE: return argand_graph_find_edge(layout, value.id) != SIZE_MAX;
+    case ARGAND_GRAPH_HIT_OVERLAY: return false;   /* a graph view has no overlays */
     }
     return false;
 }
@@ -108,7 +109,7 @@ static ArgandResult build_view(GraphView *view, const ArgandGraphViewOptions *op
     memset(view->labels, 0, count * sizeof(*view->labels));
     const ArgandTextLayoutOptions layout = {
         .width=options->width, .bounds={.columns={.min=0,.max=ARGAND_GRAPH_MAX_LABEL_COLUMNS,.bounded=true}, .rows={.min=0,.max=1,.bounded=true}},
-        .align=ARGAND_TEXT_ALIGN_START, .wrap=ARGAND_WRAP_NONE, .base_direction=ARGAND_DIRECTION_AUTO,
+        .align=ARGAND_ALIGN_START, .wrap=ARGAND_WRAP_NONE, .base_direction=ARGAND_DIRECTION_AUTO,
         .tab_stop=4, .ellipsis=true
     };
     for (size_t i = 0; i < options->label_count; ++i) {

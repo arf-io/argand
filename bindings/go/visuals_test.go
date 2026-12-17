@@ -27,7 +27,7 @@ func TestTypedPlotProjectionRevealAndDigits(t *testing.T) {
 	const start = 1<<53 + 1
 	size := Size{12, 4}
 	options := PlotOptions{
-		Kind: PlotScatter, Sampling: SampleBraille, Domain: &domain, Preferred: size,
+		Kind: PlotScatter, Sampling: GlyphsBraille, Domain: &domain, Preferred: size,
 		Foreground: testInk.Foreground, DataLimit: 3,
 		Data:   []PlotDatum{{.25, .25, Color{}}, {1, 1, Color{}}, {1.75, 1.75, Color{}}},
 		Reveal: PlotReveal{StartUs: start, DurationUs: 120, Easing: Smooth},

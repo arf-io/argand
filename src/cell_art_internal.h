@@ -7,7 +7,7 @@
 
 struct ArgandCellArt {
     ArgandAllocator allocator;
-    ArgandArtCell *cells;
+    ArgandDrawnCell *cells;
     ArgandCellSize size;
     size_t count;
 };

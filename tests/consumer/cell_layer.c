@@ -15,9 +15,9 @@
 static ArgandRgba rgb(uint32_t v) { return (ArgandRgba){(uint8_t)(v >> 16),(uint8_t)(v >> 8),(uint8_t)v,255}; }
 static uint32_t packed(ArgandRgba c) { return ((uint32_t)c.red << 16)|((uint32_t)c.green << 8)|c.blue; }
 
-static ArgandLayerCell get(const ArgandCellLayer *layer, int32_t x, int32_t y)
+static ArgandDrawnCell get(const ArgandCellLayer *layer, int32_t x, int32_t y)
 {
-    ArgandLayerCell cell;
+    ArgandDrawnCell cell;
     CHECK(argand_cell_layer_get(layer,(ArgandCellPoint){x,y},&cell) == ARGAND_RESULT_OK);
     return cell;
 }
@@ -58,11 +58,11 @@ static void painting(void)
     ArgandCellLayer *layer;
     CHECK(argand_cell_layer_create(NULL,(ArgandCellSize){6,3},&layer) == ARGAND_RESULT_OK);
     const ArgandMixRules rules = {0};
-    CHECK(argand_cell_layer_fill(layer,(ArgandLayerCell){.scalar=32,.foreground=rgb(0x111111),.background=rgb(0x101010)}) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_layer_fill(layer,(ArgandDrawnCell){.scalar=32,.foreground=rgb(0x111111),.background=rgb(0x101010)}) == ARGAND_RESULT_OK);
     /* A glyph over a half block keeps the flattened color as background. */
-    CHECK(argand_cell_layer_set(layer,(ArgandCellPoint){1,1},(ArgandLayerCell){.scalar=0x2580,.foreground=rgb(0x204060),.background=rgb(0x000000)}) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_layer_set(layer,(ArgandCellPoint){1,1},(ArgandDrawnCell){.scalar=0x2580,.foreground=rgb(0x204060),.background=rgb(0x000000)}) == ARGAND_RESULT_OK);
     CHECK(argand_cell_layer_glyph(layer,(ArgandCellPoint){1,1},'*',rgb(0xffffff),.5,rules) == ARGAND_RESULT_OK);
-    ArgandLayerCell c = get(layer,1,1);
+    ArgandDrawnCell c = get(layer,1,1);
     CHECK(c.scalar == '*' && packed(c.background) == 0x102030 && packed(c.foreground) == 0x889098);
     CHECK(argand_cell_layer_glyph(layer,(ArgandCellPoint){-1,9},'*',rgb(0xffffff),1,rules) == ARGAND_RESULT_OK);
     /* Dots accumulate bits; the last dot sets the ink. */
@@ -86,7 +86,7 @@ static void painting(void)
     CHECK(argand_cell_layer_create(NULL,(ArgandCellSize){3,1},&tile) == ARGAND_RESULT_OK);
     CHECK(argand_cell_layer_tint(tile,(ArgandCellPoint){0,0},rgb(0x646464),1,false,rules) == ARGAND_RESULT_OK);
     CHECK(argand_cell_layer_glyph(tile,(ArgandCellPoint){2,0},'+',rgb(0xc8c8c8),1,rules) == ARGAND_RESULT_OK);
-    CHECK(argand_cell_layer_fill(layer,(ArgandLayerCell){.scalar=32,.foreground=rgb(0),.background=rgb(0)}) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_layer_fill(layer,(ArgandDrawnCell){.scalar=32,.foreground=rgb(0),.background=rgb(0)}) == ARGAND_RESULT_OK);
     ArgandCellCompositeOptions options = argand_cell_composite_options_default();
     options.origin_x = 2.6;
     options.origin_y = .2;
@@ -106,7 +106,7 @@ static void painting(void)
     CHECK(argand_cell_layer_read_frame(copy,frame) == ARGAND_RESULT_OK);
     for (int32_t y = 0; y < 3; ++y)
         for (int32_t x = 0; x < 6; ++x) {
-            const ArgandLayerCell a = get(layer,x,y), b = get(copy,x,y);
+            const ArgandDrawnCell a = get(layer,x,y), b = get(copy,x,y);
             CHECK(a.scalar == b.scalar && packed(a.foreground) == packed(b.foreground) &&
                   packed(a.background) == packed(b.background));
         }
@@ -146,7 +146,7 @@ static void fields(void)
 {
     ArgandCellLayer *layer;
     CHECK(argand_cell_layer_create(NULL,(ArgandCellSize){4,3},&layer) == ARGAND_RESULT_OK);
-    CHECK(argand_cell_layer_set(layer,(ArgandCellPoint){1,2},(ArgandLayerCell){.scalar='k',.foreground=rgb(0x111111),.background=rgb(0x222222)}) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_layer_set(layer,(ArgandCellPoint){1,2},(ArgandDrawnCell){.scalar='k',.foreground=rgb(0x111111),.background=rgb(0x222222)}) == ARGAND_RESULT_OK);
     /* Bounds hang off the left and bottom; offsets put the centre on (2, 1). */
     Seen seen = {.calls=0,.center={.x=2.5,.y=1,.offset_x=.5,.aspect_y=2,.root=ARGAND_FIELD_ROOT_NEWTON}};
     const ArgandCellRect bounds = {{-1,1},{4,5}};
@@ -155,7 +155,7 @@ static void fields(void)
     CHECK(seen.position[0].x == 1 && seen.position[0].y == 0 && seen.position[5].x == 3 && seen.position[5].y == 1);
     CHECK(seen.distance[0] == 2 && seen.distance[1] == 1 && seen.distance[2] == 0 && seen.distance[5] == 2);
     CHECK(fabs(seen.distance[3]-sqrt(8)) < 1e-15 && fabs(seen.distance[4]-sqrt(5)) < 1e-15);
-    ArgandLayerCell c = get(layer,0,1);
+    ArgandDrawnCell c = get(layer,0,1);
     CHECK(c.scalar == '#' && packed(c.foreground) == 0x010203 && packed(c.background) == 0xffffff);
     c = get(layer,2,1);
     CHECK(c.scalar == '+' && packed(c.background) == 0xffffff && packed(c.foreground) == 0x808080);

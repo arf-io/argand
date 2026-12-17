@@ -43,7 +43,7 @@ class PromptMaterialTests(unittest.TestCase):
             gc.collect()                         # the tree alone keeps the paints, the stars and their glyphs
             tree.tick(0)
             tree.publish(W, H)
-            self.assertEqual(tree.next_update, 33333)       # a prompt with a material repaints by itself
+            self.assertEqual(tree.next_update, 16666)       # a prompt with a material repaints by itself
             frame = tree.frame
 
             previous = None

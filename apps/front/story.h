@@ -44,9 +44,9 @@ static const Stop stops[] = {
      STOP_PICTURE, NULL, ARGAND_GLYPHS_SEXTANT, 0.7f, SUN(2)},
     {NULL, "WEDGES", "A wedge cuts its cell along a slant, and a curve seen up close is a row of slants. Check the rim of the sun.",
      STOP_PICTURE, NULL, ARGAND_GLYPHS_WEDGE, 0.7f, SUN(3)},
-    {NULL, "GLOW", "ShadyTerm's signature style: eight braille dots a cell, lit by ordered dithering, over a dim, blurred copy of the picture. The blur is the glow.",
+    {NULL, "BRAILLE", "A braille character has eight dots, so one cell holds eight points of the picture. Each dot is lit by ordered dithering over a dim, blurred copy of the picture, which fills the space between the dots.",
      STOP_PICTURE, NULL, ARGAND_GLYPHS_GLOW, 0.7f, SUN(4)},
-    {NULL, "SHADES", "Where no shape fits the picture, Argand mixes the two colours of the cell with a shade block. There are three of those, at a quarter, a half and three quarters.",
+    {NULL, "ALPHA\nCHANNELS", "Where no shape fits the picture, Argand mixes the cell's two colours with a shade block, at a quarter, a half or three quarters: an alpha channel drawn in characters.",
      STOP_PICTURE, NULL, ARGAND_GLYPHS_SHADES, 0.7f, SUN(5)},
 
     {"programs", "GET STARTED QUICK\nWITH THE INCLUDED EXHIBITS", "The SDK comes with 12 finished programs and the source of each. Six of them run on this page: click one and it takes your keys and your pointer. Start from the one that is nearest to what you want to build.",
@@ -99,6 +99,9 @@ static const Stop stops[] = {
 
     {"agents", "MADE FOR\nAGENTS", "The repository has skills that a coding agent loads when it needs them: how to compose a screen, feed it live data and check the picture it made. skills/install.sh puts them where Claude, Codex and Gemini look.",
      STOP_AGENTS, NULL, ARGAND_GLYPHS_SHAPES, 1.2f, {1.4f, -0.50f, 3.0f, 92, 0, -0.6f, 0, 0, 1, 0.9f, 0, 0.75f}},
+
+    {"itself", "BUILT WITH\nARGAND", "This page is one terminal program, compiled to WebAssembly and drawn in cells on a canvas. The window beside this runs the same program again, at its own size, and goes from part to part by itself. Click it and the arrow keys move it.",
+     STOP_SCREEN, "front", ARGAND_GLYPHS_SHAPES, 1.2f, {1.1f, -0.30f, 3.15f, 96, 0.2f, -0.12f, 0.2f, 0.6f, 1, 0.3f, 0, 0.9f}},
 
     {"end", "START\nHERE", "Argand is open source, under the Apache License 2.0.",
      STOP_END, NULL, ARGAND_GLYPHS_SHAPES, 1.0f, {0.8f, -0.22f, 3.3f, 100, 0.30f, -0.04f, 0.34f, 0.7f, 1, 0.2f, 0, 1}},

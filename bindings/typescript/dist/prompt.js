@@ -101,10 +101,8 @@ export function writePromptLook(host, arena, options, look, keep) {
     writeBorder(arena, at(arena, options, type, "border"), look.border);
     writeTint(arena, at(arena, options, type, "border_ink"), look.borderInk);
     if (look.labels) {
-        const limit = Number(arena.api.constant("ARGAND_PROMPT_MAX_LABELS"));
-        if (look.labels.length > limit)
-            throw arena.error(2);
-        const labelType = "ArgandPromptLabel", size = arena.api.size(labelType), base = at(arena, options, type, "labels");
+        const labelType = "ArgandPromptLabel", size = arena.api.size(labelType);
+        const base = look.labels.length ? arena.allocate(size * look.labels.length) : 0;
         look.labels.forEach((label, index) => {
             const entry = base + index * size;
             arena.write(entry, new Uint8Array(size));
@@ -119,6 +117,7 @@ export function writePromptLook(host, arena, options, look, keep) {
             setNativeField(arena, entry, labelType, "above", label.above ? 1 : 0);
             setChoice(arena, entry, labelType, "source", ["text", "mode", "status"], label.source);
         });
+        setNativeField(arena, options, type, "labels", base);
         setNativeField(arena, options, type, "label_count", look.labels.length);
     }
     if (look.gutter) {
@@ -227,7 +226,9 @@ export function writeModalOptions(host, arena, options, modal, keep, execute) {
                 throw arena.error(1);
             setNativeField(arena, record, bindingType, "action", action);
             if (binding.value !== undefined) {
-                const value = arena.api.constant(`ARGAND_MODAL_${upperSnake(binding.value)}`);
+                /* A motion is an ArgandTextMove; charPrevious and charNext are its clusters. */
+                const motion = binding.value === "charPrevious" ? "previousCluster" : binding.value === "charNext" ? "nextCluster" : binding.value;
+                const value = arena.api.constant(binding.action === "move" ? `ARGAND_TEXT_MOVE_${upperSnake(motion)}` : `ARGAND_MODAL_${upperSnake(binding.value)}`);
                 if (value === undefined)
                     throw arena.error(1);
                 setNativeField(arena, record, bindingType, "value", value);

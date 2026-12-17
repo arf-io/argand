@@ -318,7 +318,7 @@ unsafe fn tap_state<'a>(user: *mut c_void) -> &'a mut TapState {
 
 unsafe extern "C" fn tap_glyph(
     user: *mut c_void,
-    glyph: *mut raw::ArgandSurfaceGlyph,
+    glyph: *mut raw::ArgandPlacedGlyph,
     keep: *mut bool,
 ) -> raw::ArgandResult {
     let state = unsafe { tap_state(user) };
@@ -427,19 +427,19 @@ impl SurfaceMask<'_> {
         let mut mask = raw::ArgandSurfaceMask::default();
         match *self {
             Self::Rectangle(bounds) => {
-                mask.kind = raw::ARGAND_MASK_RECTANGLE;
+                mask.kind = raw::ARGAND_SHAPE_RECTANGLE;
                 mask.bounds = bounds;
             }
             Self::Ellipse(bounds) => {
-                mask.kind = raw::ARGAND_MASK_ELLIPSE;
+                mask.kind = raw::ARGAND_SHAPE_ELLIPSE;
                 mask.bounds = bounds;
             }
             Self::Diamond(bounds) => {
-                mask.kind = raw::ARGAND_MASK_DIAMOND;
+                mask.kind = raw::ARGAND_SHAPE_DIAMOND;
                 mask.bounds = bounds;
             }
             Self::RoundedRectangle(bounds, radius) => {
-                mask.kind = raw::ARGAND_MASK_ROUNDED_RECTANGLE;
+                mask.kind = raw::ARGAND_SHAPE_ROUNDED;
                 mask.bounds = bounds;
                 mask.radius = radius;
             }
@@ -448,7 +448,7 @@ impl SurfaceMask<'_> {
                 stride,
                 alpha,
             } => {
-                mask.kind = raw::ARGAND_MASK_ALPHA;
+                mask.kind = raw::ARGAND_SHAPE_ALPHA;
                 mask.bounds = bounds;
                 mask.alpha = alpha.as_ptr();
                 mask.stride = stride;

@@ -303,7 +303,7 @@ static void editor_view(void)
     CHECK(argand_editor_create(NULL,bytes("ab\nאב\nlast"),NULL,&editor) == ARGAND_RESULT_OK);
     CHECK(argand_editor_set_undo_limit(editor,4) == ARGAND_RESULT_OK);
     ArgandEditorBinding bindings[] = {
-        {.chord={.key=ARGAND_KEY_END,.modifiers=0},.action=ARGAND_EDITOR_ACTION_MOVE,.move=ARGAND_EDITOR_DOCUMENT_END,.slot=0,.extend=false,.repeat=false},
+        {.chord={.key=ARGAND_KEY_END,.modifiers=0},.action=ARGAND_EDITOR_ACTION_MOVE,.move=ARGAND_TEXT_MOVE_DOCUMENT_END,.slot=0,.extend=false,.repeat=false},
         {.chord={.key='z',.modifiers=ARGAND_MOD_CONTROL},.action=ARGAND_EDITOR_ACTION_UNDO,.move=0,.slot=0,.extend=false,.repeat=false}
     };
     const ArgandEditorKeyMap keys = {.bindings=bindings,.count=2,.registers=NULL};

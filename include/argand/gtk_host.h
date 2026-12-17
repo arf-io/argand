@@ -18,7 +18,7 @@ typedef struct ArgandGtkHost ArgandGtkHost;
  * cells. MIRROR: another host (a POSIX terminal host, or the web host in
  * DRIVE) ticks and publishes; the window shows that frame, scaled to fit.
  * Zero is DRIVE; a program that also runs a terminal host chooses MIRROR. */
-typedef enum ArgandGtkHostMode { ARGAND_GTK_HOST_DRIVE, ARGAND_GTK_HOST_MIRROR } ArgandGtkHostMode;
+/* The mode is an ArgandHostMode (base.h). */
 
 /* What a close request from the window manager does. REPORT (zero): the
  * step says so and the window stays until the application closes the host.
@@ -40,7 +40,7 @@ typedef void (*ArgandGtkWake)(void *context);
  * default listed. */
 typedef struct ArgandGtkHostOptions {
     const char *title;          /* the window title; NULL: empty */
-    ArgandGtkHostMode mode;
+    ArgandHostMode mode;
     ArgandGtkClosePolicy close;
     bool view_only;             /* discard the window's input (a close request still counts) */
     bool key_release;           /* also deliver key releases; presses and repeats always are */
@@ -134,10 +134,13 @@ typedef struct ArgandGtkPresentStats {
     uint64_t paint_us;          /* time spent inside those draws */
     uint64_t first_paint_us, last_paint_us;
     size_t last_cells_changed;
+    /* From the tree's damage (damage.h): steps whose frame the window showed
+     * already, so it was not read, and rows taken as they were because the
+     * damage left them alone. */
+    uint64_t frames_unread, rows_kept;
 } ArgandGtkPresentStats;
 
-/* Descriptors and time for the application's own wait. */
-typedef struct ArgandGtkPollFd { int fd; bool want_read, want_write; } ArgandGtkPollFd;
+/* Descriptors and time for the application's own wait: ArgandPollFd (base.h). */
 
 /* Open a window. The caller lends the tree until close and serializes
  * every call on the host and the tree. A GTK 4 display is needed: the
@@ -211,7 +214,7 @@ ArgandResult argand_gtk_host_step(ArgandGtkHost *host, ArgandTimeUs now, const A
  * argand_gtk_host_deadline, from inside a dispatch of the default context is
  * allowed: they only prepare and query the context, they dispatch nothing,
  * and what they return is a snapshot. */
-size_t argand_gtk_host_poll_fds(ArgandGtkHost *host, ArgandGtkPollFd *fds, size_t capacity);
+size_t argand_gtk_host_poll_fds(ArgandGtkHost *host, ArgandPollFd *fds, size_t capacity);
 /* The time by which step should run next, on the caller's clock (now is the
  * caller's present time); false when nothing is due and the application
  * can wait on the descriptors alone. In DRIVE the host ticks the tree, so

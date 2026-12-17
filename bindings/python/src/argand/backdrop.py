@@ -21,24 +21,12 @@ from ._bridge import Call, Hooks, run
 from ._components import require
 from ._values import cell_size, rgba, rgba_tuple, vec3, write_rgba
 from .camera import CameraPose, FlightPlan
-from .canvas import SampleAverage, SamplingMode
+from .canvas import SampleAverage, GlyphStyle
 from .raw import ffi, lib
 from .surface import OffscreenFrame
 from .twinkle import CellStars, Twinkle
 
 require("spatial")
-
-
-class BackdropGrid(IntEnum):
-    """SAMPLES: 2 x 4 samples per cell reduced by `sampling` and `average`; HALF and VERTICAL: halves as
-    U+2580 and U+258C; CELL: one sample per cell as the background; DITHER: a braille dot per sample where
-    the scalar's fractional part exceeds the threshold."""
-
-    SAMPLES = lib.ARGAND_BACKDROP_SAMPLES
-    HALF = lib.ARGAND_BACKDROP_HALF
-    VERTICAL = lib.ARGAND_BACKDROP_VERTICAL
-    CELL = lib.ARGAND_BACKDROP_CELL
-    DITHER = lib.ARGAND_BACKDROP_DITHER
 
 
 @dataclass(frozen=True)
@@ -90,8 +78,8 @@ class FieldLayer:
     color: object = None
     threshold: object = None
     contrast: object = None
-    grid: int = BackdropGrid.SAMPLES
-    sampling: int = SamplingMode.CELL
+    grid: int = GlyphStyle.SAMPLES
+    sampling: int = GlyphStyle.CELL
     average: int = SampleAverage.LINEAR
     background: tuple = (0, 0, 0, 255)
 

@@ -1482,10 +1482,17 @@ sampling for PAINT-10. Panel-specific content providers follow in M9.
 
 ## Frame sinks and ANSI presentation
 
-Include `<argand/present.h>`. `argand_frame_present` passes the frame
-and an explicit timestamp to the caller-supplied sink. The callback
-borrows the frame for the call. `argand_ansi_present` is a ready-made sink
-callback that writes to a caller-supplied byte writer. The caller owns
+Include `<argand/present.h>`. `argand_frame_present` passes the frame,
+its damage and an explicit timestamp to the caller-supplied sink. The
+callback borrows the frame and the damage for the call. The damage
+(`<argand/damage.h>`, from `argand_tree_damage`) says which cells changed
+since the frame before; NULL, or any reason but `ARGAND_DAMAGE_PARTIAL`,
+means every cell, and a sink that ignores it and shows every cell is
+always right. Damage with an unknown reason, more than
+`ARGAND_DAMAGE_RECTS` rectangles, or a count without rectangles is
+refused with `ARGAND_RESULT_INVALID_ARGUMENT` before the sink is called.
+`argand_ansi_present` is a ready-made sink callback that writes every
+cell to a caller-supplied byte writer. The caller owns
 transport, terminal acquisition, negotiated capabilities and clock.
 
 Go writes a frame through `Frame.WriteANSI` with an `io.Writer`.
@@ -2886,7 +2893,7 @@ terminal host on the same tree:
   host cancel, which clears the tree's focus and every gesture, including
   the browsers'. With focus reports off the terminal is not asked for
   them, and the POSIX host ignores one it sends anyway.
-- Set `mode = ARGAND_WEB_HOST_MIRROR`. A zero mode is DRIVE, and two hosts
+- Set `mode = ARGAND_HOST_MODE_MIRROR`. A zero mode is DRIVE, and two hosts
   ticking one tree tick it twice.
 - Step both hosts from one thread, in either order. The web host never
   ticks or publishes, never dispatches a resize or a host cancel, and
@@ -3243,15 +3250,17 @@ See the [window consumer](../tests/consumer/window.c).
 
 ## Window chrome, modal layers, panel meshes and shades
 
-`<argand/window_chrome.h>` lays out up to 8 title-bar controls in a chrome
-area. Controls run from the chosen side in array order: on the left side
+`<argand/window_chrome.h>` lays out any number of title-bar controls in a
+chrome area, writing one rectangle a control into the caller's storage (a
+capacity below the count is refused). Controls run from the chosen side in array order: on the left side
 the first control is nearest the left edge, on the right side the last is
 nearest the right edge. A row that does not fit starts at the near edge's
 inset on the left side and at column zero on the right.
 `argand_window_chrome_hit` returns the control under a point, or the control
 count when none is. The mounted leaf paints the chrome across its assigned
 width and emits `ARGAND_INTENT_WINDOW_CHROME` when a press and its release land
-on one control. Labels are copied.
+on one control; its payload is the control's index in eight bytes, least
+significant first. The controls and their labels are copied.
 
 `<argand/modal.h>` mounts a stack whose direct children are its base
 content. Each pushed layer, at most 8, covers the whole stack: it paints its
@@ -3341,17 +3350,20 @@ header names 24 stock materials (`argand_material_stock_count`, `_info`,
 kind, each over a palette of its own. `argand_material_stock` fills a complete
 `ArgandStockMaterial` (the ink paint, the material hook with its conversion,
 the pattern record, the arrays a channel paint reads) and binds it; it
-refuses an unknown name, a palette longer than the material takes (32 for a
-pattern material, 8 for `indexed`, none for the other channel materials),
-a period or base for a channel material and an invalid result with
-`ARGAND_RESULT_INVALID_ARGUMENT`, leaving `*out` unchanged. The record points
-into itself: after a copy, or after replacing its ink, call
+refuses an unknown name, a palette for a channel material other than
+`indexed`, a period or base for a channel material and an invalid result
+with `ARGAND_RESULT_INVALID_ARGUMENT`, leaving `*out` unchanged. A palette in
+the options is borrowed, of any length, and must outlive the material; with
+none, the palette is the library's stock colors. The record points into
+itself: after a copy, or after replacing its ink, call
 `argand_material_stock_bind` (or `argand_material_stock_hook`, which binds) on the
 copy. The installed hook borrows the record.
 
 `ArgandPatternMaterial` is a plain record; `argand_pattern_material_defaults` gives
 the stock values and `argand_pattern_material_valid` checks every member against
-the ranges the header lists. `argand_pattern_material_field`, `_palette` and
+the ranges the header lists. Its palette is borrowed (`palette` and
+`palette_count`, at least one color; a count with no palette is invalid):
+set both together, since the stock palette has five colors. `argand_pattern_material_field`, `_palette` and
 `_color` and the three samplers refuse an invalid record with
 `ARGAND_RESULT_INVALID_ARGUMENT`, so a material hook drawing one fails its frame.
 A field or palette hook replaces the stock formula and may call it; its
@@ -3439,9 +3451,12 @@ header names 12 stage backgrounds (`argand_stage_background_count`, `_info`,
 kind, and the stage's grid, ink, seed, stars, novas and ripples; an unknown
 name is `ARGAND_RESULT_INVALID_ARGUMENT` and leaves `*out` unchanged.
 `argand_stage_background_valid` checks every member against the ranges the header
-lists, the pattern with `argand_pattern_material_valid`. `argand_stage_create` copies
-a valid record and its impulses (at most 128, borrowed only during the call)
-into one block and refuses an invalid one with `ARGAND_RESULT_INVALID_ARGUMENT`.
+lists, the pattern with `argand_pattern_material_valid`. The star glyphs, star
+colors and nova glyphs are borrowed lists of any length, at least one each; a
+count with no list is invalid. `argand_stage_create` copies a valid record, its
+pattern's palette, those three lists and its impulses (at most 128), all
+borrowed only during the call, into one block and refuses an invalid one with
+`ARGAND_RESULT_INVALID_ARGUMENT`.
 
 `argand_stage_layers` fills two backdrop layers whose callbacks are the header's
 public formulas: a FIELD layer on the record's grid (`argand_stage_field_scalar`
@@ -3468,7 +3483,12 @@ dot starfield beside a stage is refused, as are `stageOptions` without
 Include `<argand/prompt_material.h>` and link `Argand::argand`. The
 header names 16 stock prompt materials (`argand_prompt_material_count`,
 `_info`, `_find`); `argand_prompt_material_stock` fills a complete
-`ArgandPromptMaterial` for a name, and any member may then change.
+`ArgandPromptMaterial` for a name, and any member may then change. Its
+`palette`, `star_palette` and `glyphs` point at storage and a count (any
+count; at least one color in each palette): a stock material's point at
+the library's, the caller keeps its own while a material draws, and
+`argand_prompt_surface_mount` and `_set` copy them with the text, so a
+surface keeps nothing of the caller's.
 `argand_prompt_material_valid` checks every member against the ranges the
 header lists; `argand_prompt_material_field`, `_star`, `_hue` and
 `argand_prompt_surface_mount` and `_set` refuse an invalid record with
@@ -3864,7 +3884,8 @@ raster's sample backgrounds) and `argand_surface_field_paint` (a painted field,
 on cells) validate it on every call and refuse a bad record with
 `ARGAND_RESULT_INVALID_ARGUMENT`; each draws nothing for the other kind and
 outside the field's life. `argand_weather_arc_draw` draws an `ArgandWeatherArc`
-through a view, refusing a bad tree (a parent that is not an earlier point,
+of any number of points through a view (more than 64 take work storage from
+the raster's allocator for the draw), refusing a bad tree (a parent that is not an earlier point,
 a zero-length segment) or out-of-range timing. Nothing in the header calls
 the platform's libm: every result is the same on every platform.
 
@@ -4387,13 +4408,16 @@ the analytic unnormalized normal `(-dx,1,-dz)`.
 
 ### Flow and thickness
 
-`argand_flow_sample` takes up to eight serial stages and 64 sorted,
+`argand_flow_sample` takes up to `ARGAND_FLOW_MAX_STAGES` (eight) serial
+stages and 64 sorted,
 nonoverlapping half-open inlet segments. Each segment supplies a
 constant rate in cubic world units per second between two timestamps
 in microseconds. Rate is in [0, 1,000,000]. Outside the segments the
 inlet supplies zero. The sample has a port for the inlet and for each
-successive outlet. Port volume is cumulative through the query time.
-A port's rate is instantaneous. At a step discontinuity on an
+successive outlet, written to the caller's storage, which holds one more
+port than its capacity; a capacity below the stage count is refused. Port
+volume is cumulative through the query time. A port's rate is
+instantaneous. At a step discontinuity on an
 unfiltered port it is the value on the right.
 
 Each stage first delays the incoming signal by its transit time, then

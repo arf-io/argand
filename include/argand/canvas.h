@@ -9,34 +9,16 @@
 extern "C" {
 #endif
 
-/* How the 2 x 4 samples of a cell become one character and two colors.
+/* How the 2 x 4 samples of a cell become one character and two colors: a
+ * glyph style (base.h), AS_DRAWN being CELL.
  *   CELL        one color, the mean of all.
  *   HALF_BLOCK  the upper and the lower half.
  *   BRAILLE     dots on the mean of what is beneath.
  *   HYBRID      braille where the samples have edges, else half blocks.
- * The rest choose, by argand_cell_fit (cell_fit.h), the character of a set that
- * comes closest to the eight samples. Their colors are means in OKLab,
- * whatever the rule of averaging.
- *   QUADRANT    parts of 2 x 2.
- *   SEXTANT     parts of 2 x 3.
- *   OCTANT      parts of 2 x 4, which many fonts lack yet.
- *   WEDGE       edges at an angle, and level ones at eight heights.
- *   FINEST      the closest of quadrants, eighths, sextants and wedges. */
-typedef enum ArgandSamplingMode {
-    ARGAND_SAMPLE_CELL,
-    ARGAND_SAMPLE_HALF_BLOCK,
-    ARGAND_SAMPLE_BRAILLE,
-    ARGAND_SAMPLE_HYBRID,
-    ARGAND_SAMPLE_QUADRANT,
-    ARGAND_SAMPLE_SEXTANT,
-    ARGAND_SAMPLE_OCTANT,
-    ARGAND_SAMPLE_WEDGE,
-    ARGAND_SAMPLE_FINEST,
-    ARGAND_SAMPLE_SHAPES,
-    ARGAND_SAMPLE_GLOW,
-    ARGAND_SAMPLE_SHADES,
-    ARGAND_SAMPLE_SHAPES_SEXTANTS
-} ArgandSamplingMode;
+ * QUADRANT to SHAPES_SEXTANTS choose, by argand_cell_fit (cell_fit.h), the
+ * character of a set that comes closest to the eight samples. Their colors
+ * are means in OKLab, whatever the rule of averaging. HALF_COLUMNS, SAMPLES
+ * and DITHER are refused. */
 
 typedef struct ArgandCanvasPixel {
     ArgandRgba color;
@@ -57,17 +39,15 @@ typedef struct ArgandSampledCell {
     ArgandOwnerToken owner;
 } ArgandSampledCell;
 
-/* The mode that stands for a glyph style; AS_DRAWN is the stock given. */
-ArgandSamplingMode argand_glyph_style_sampling(ArgandGlyphStyle style, ArgandSamplingMode stock);
 /* "as-drawn", "cell", "half-block", "quadrant", "sextant", "octant", "wedge",
- * "braille", "finest" and "shapes". The name of an unknown style is NULL; an unknown
- * name is UNSUPPORTED_CAPABILITY and leaves *out. */
+ * "braille", "finest", "shapes", "glow", "shades", "shapes-sextants",
+ * "hybrid", "half-columns", "samples" and "dither". The name of an unknown
+ * style is NULL; an unknown name is UNSUPPORTED_CAPABILITY and leaves *out. */
 const char *argand_glyph_style_name(ArgandGlyphStyle style);
 ArgandResult argand_glyph_style_parse(const char *name, ArgandGlyphStyle *out);
-ArgandResult argand_sampling_mode_parse(const char *name, ArgandSamplingMode *out);
 /* Pure sample reduction. Geometric braille preserves all eight dots,
  * including a full mask. Output colors are straight RGBA8. */
-ArgandResult argand_cell_sample(const ArgandCellSamples *samples, ArgandSamplingMode mode, ArgandSampledCell *out);
+ArgandResult argand_cell_sample(const ArgandCellSamples *samples, ArgandGlyphStyle mode, ArgandSampledCell *out);
 
 /* How the samples behind one cell color are combined. Every rule weights
  * a sample by its alpha.
@@ -87,7 +67,7 @@ typedef enum ArgandSampleAverage {
     ARGAND_AVERAGE_LINEAR, ARGAND_AVERAGE_SRGB, ARGAND_AVERAGE_SRGB_FLOOR, ARGAND_AVERAGE_OKLAB, ARGAND_AVERAGE_OKLCH,
     ARGAND_AVERAGE_HSL, ARGAND_AVERAGE_LAST, ARGAND_AVERAGE_NEWEST
 } ArgandSampleAverage;
-typedef struct ArgandSampleOptions { ArgandSamplingMode mode; ArgandSampleAverage average; } ArgandSampleOptions;
+typedef struct ArgandSampleOptions { ArgandGlyphStyle mode; ArgandSampleAverage average; } ArgandSampleOptions;
 ArgandResult argand_cell_sample_with(const ArgandCellSamples *samples, ArgandSampleOptions options, ArgandSampledCell *out);
 /* What cell sampling writes for a tile with geometric coverage.
  *   MEAN   the stock rule: a space over the mean of all eight samples.
@@ -207,7 +187,7 @@ typedef struct ArgandCanvasRender {
 /* Create a frame with ownership of its glyph bytes. The optional allocator
  * belongs to the resulting frame. Edge samples outside the canvas use
  * its background. Errors preserve the caller's output pointer. */
-ArgandResult argand_canvas_render(const ArgandCanvas *canvas, ArgandSamplingMode mode,
+ArgandResult argand_canvas_render(const ArgandCanvas *canvas, ArgandGlyphStyle mode,
                            const ArgandAllocator *allocator, ArgandFrame **out);
 ArgandResult argand_canvas_render_with(const ArgandCanvas *canvas, ArgandCanvasRender options,
                                 const ArgandAllocator *allocator, ArgandFrame **out);

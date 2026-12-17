@@ -157,7 +157,7 @@ func TestEditorCaretAndViewportGeometry(t *testing.T) {
 	if scroll != (Size{Columns: 5}) {
 		t.Fatalf("effective scroll: %+v", scroll)
 	}
-	rect, err := AnchorRect(viewport, child, BoxCenter, BoxEnd, Point{X: 1, Y: -1})
+	rect, err := AnchorRect(viewport, child, AlignCenter, AlignEnd, Point{X: 1, Y: -1})
 	mustOK(t, err)
 	if rect != (Rect{Origin: Point{X: -2, Y: -5}, Size: child}) {
 		t.Fatalf("anchored child: %+v", rect)

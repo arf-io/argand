@@ -1,5 +1,6 @@
 #include <argand/modal_edit.h>
 #include <argand/prompt.h>
+#include <argand/scene.h>
 
 #include <math.h>
 #include <stdio.h>
@@ -33,7 +34,7 @@ static Fixture fixture(const ArgandPromptOptions *base, uint32_t x, uint32_t col
     CHECK(argand_editor_create(NULL,(ArgandByteView){0},NULL,&f.editor) == ARGAND_RESULT_OK);
     const ArgandPanelOptions screen = {.fill = ground};
     CHECK(argand_panel_mount(f.tree,(ArgandNodeId){0},display,&screen,&root) == ARGAND_RESULT_OK);
-    const ArgandBoxLayout stack = {.kind=ARGAND_BOX_LAYOUT_STACK,.padding={.left=x,.top=0,.right=0,.bottom=2},.gap=0,.horizontal=ARGAND_BOX_START,.vertical=ARGAND_BOX_END,
+    const ArgandBoxLayout stack = {.kind=ARGAND_BOX_LAYOUT_STACK,.padding={.left=x,.top=0,.right=0,.bottom=2},.gap=0,.horizontal=ARGAND_ALIGN_START,.vertical=ARGAND_ALIGN_END,
                                    .fallback={.columns={.min=columns,.max=columns,.bounded=true},.rows={.min=0,.max=0,.bounded=false},.grow_columns=false,.grow_rows=false},.items=NULL,.item_count=0};
     CHECK(argand_box_layout_mount(f.tree,root,display,&stack,&layers) == ARGAND_RESULT_OK);
     (void)slot;
@@ -158,8 +159,10 @@ static void presentation(void)
     o.framed = true;
     o.border = argand_border_glyphs(ARGAND_BORDER_ROUNDED);
     o.border_ink = (ArgandTint){.color={140,207,196,255},.alpha=1};
-    o.labels[o.label_count++] = (ArgandPromptLabel){.text=TEXT(" T "),.anchor=ARGAND_PROMPT_TOP_LEFT,.offset={2,0},.max_columns=0,.ink={.color={1,2,3,255},.alpha=1},.above=false,.source=ARGAND_PROMPT_LABEL_TEXT};
-    o.labels[o.label_count++] = (ArgandPromptLabel){.text=TEXT("x"),.anchor=ARGAND_PROMPT_BOTTOM_RIGHT,.offset={2,1},.max_columns=0,.ink={.color={4,5,6,255},.alpha=1},.above=false,.source=ARGAND_PROMPT_LABEL_TEXT};
+    ArgandPromptLabel shown[2];
+    o.labels = shown;
+    shown[o.label_count++] = (ArgandPromptLabel){.text=TEXT(" T "),.anchor=ARGAND_PROMPT_TOP_LEFT,.offset={2,0},.max_columns=0,.ink={.color={1,2,3,255},.alpha=1},.above=false,.source=ARGAND_PROMPT_LABEL_TEXT};
+    shown[o.label_count++] = (ArgandPromptLabel){.text=TEXT("x"),.anchor=ARGAND_PROMPT_BOTTOM_RIGHT,.offset={2,1},.max_columns=0,.ink={.color={4,5,6,255},.alpha=1},.above=false,.source=ARGAND_PROMPT_LABEL_TEXT};
     o.gutter = (ArgandPromptGutter){.enabled=true,.min_columns=3,.ink={.color={131,146,158,255},.alpha=1}};
     o.prefix = argand_mark_text("> ");
     o.prefix_ink = (ArgandTint){.color={9,9,9,255},.alpha=1};
@@ -186,8 +189,11 @@ static void presentation(void)
     m.newline = argand_glyph_text("\xe2\x86\xb5");
     m.caret = (ArgandCaretOptions){.shape = ARGAND_CARET_GLYPH, .glyph = argand_glyph_text("|"), .color = {1,1,1,255},
                                    .blink_us = 1000, .duty = .5,
-                                   .frames = argand_glyph_pattern("123",100)};
+                                   .frames = {0}};
+    static ArgandGlyph caret_frames[3];
+    CHECK(argand_glyph_pattern("123",100,caret_frames,3,&m.caret.frames) == ARGAND_RESULT_OK);
     Fixture g = fixture(&m,0,10);
+    for (int i = 0; i < 3; ++i) caret_frames[i] = argand_glyph_text("x");   /* the prompt keeps its own frames */
     CHECK(argand_prompt_draft(g.tree,g.prompt,TEXT("a\nbcdefghij"),11) == ARGAND_RESULT_OK);
     g.now = 250;
     publish(&g,40,10);
@@ -320,7 +326,7 @@ static void modal_host(void)
 {
     static const ArgandModalBinding normal[] = {
         {.chord={.key='i',.modifiers=0},.action=ARGAND_MODAL_ENTER,.value=0,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=2},
-        {.chord={.key='j',.modifiers=0},.action=ARGAND_MODAL_MOVE,.value=ARGAND_MODAL_ROW_DOWN,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
+        {.chord={.key='j',.modifiers=0},.action=ARGAND_MODAL_MOVE,.value=ARGAND_TEXT_MOVE_ROW_DOWN,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
         {.chord={.key=':',.modifiers=0},.action=ARGAND_MODAL_COMMAND_LINE,.value=0,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=3},
     };
     const ArgandModalMode modes[] = {
@@ -333,9 +339,11 @@ static void modal_host(void)
     o.max_rows = 4;
     o.insets = (ArgandBoxInsets){.left=0,.top=1,.right=0,.bottom=0};
     o.caret.shape = ARGAND_CARET_HIDDEN;
-    o.labels[o.label_count++] = (ArgandPromptLabel){.text=TEXT("x"),.anchor=ARGAND_PROMPT_TOP_LEFT,.offset={0,0},.max_columns=0,.ink={.color={9,9,9,255},.alpha=1},.above=false,
+    ArgandPromptLabel sources[2];
+    o.labels = sources;
+    sources[o.label_count++] = (ArgandPromptLabel){.text=TEXT("x"),.anchor=ARGAND_PROMPT_TOP_LEFT,.offset={0,0},.max_columns=0,.ink={.color={9,9,9,255},.alpha=1},.above=false,
                                                     .source=ARGAND_PROMPT_LABEL_MODE};
-    o.labels[o.label_count++] = (ArgandPromptLabel){.text=TEXT("status"),.anchor=ARGAND_PROMPT_TOP_LEFT,.offset={2,0},.max_columns=0,.ink={.color={9,9,9,255},.alpha=1},.above=false,
+    sources[o.label_count++] = (ArgandPromptLabel){.text=TEXT("status"),.anchor=ARGAND_PROMPT_TOP_LEFT,.offset={2,0},.max_columns=0,.ink={.color={9,9,9,255},.alpha=1},.above=false,
                                                     .source=ARGAND_PROMPT_LABEL_STATUS};
     Fixture f = fixture(&o,0,4);
     ArgandModalEditor *modal;
@@ -369,6 +377,68 @@ static void modal_host(void)
     argand_modal_editor_destroy(modal);
 }
 
+/* Ten labels, more than the eight the record once held, each on its own
+ * column of the top border; the prompt keeps its own copy of them. */
+static void many_labels(void)
+{
+    ArgandPromptOptions o = argand_prompt_options_default();
+    o.flow = ARGAND_PROMPT_GROW;
+    o.min_rows = o.max_rows = 1;
+    o.insets = (ArgandBoxInsets){.left=1,.top=1,.right=1,.bottom=1};
+    o.framed = true;
+    o.border = argand_border_glyphs(ARGAND_BORDER_ROUNDED);
+    static const char digits[] = "0123456789";
+    ArgandPromptLabel labels[10];
+    for (int i = 0; i < 10; ++i)
+        labels[i] = (ArgandPromptLabel){.text={digits + i,1},.anchor=ARGAND_PROMPT_TOP_LEFT,.offset={2 + i,0},.ink={.color={1,2,3,255},.alpha=1}};
+    o.labels = labels;
+    o.label_count = 10;
+    Fixture f = fixture(&o,0,20);
+    for (int i = 0; i < 10; ++i) labels[i].text = (ArgandByteView){"z",1};   /* The prompt's copy is unchanged. */
+    f.now = 1;
+    CHECK(argand_prompt_draft(f.tree,f.prompt,TEXT("a"),1) == ARGAND_RESULT_OK);
+    publish(&f,40,10);
+    for (int i = 0; i < 10; ++i) {
+        const char want[2] = {digits[i],0};
+        CHECK(glyph_is(cell(&f,2 + i,5),want));
+    }
+    /* A count with no labels is refused. */
+    ArgandPromptOptions none = o;
+    none.editor = f.editor;
+    none.labels = NULL;
+    CHECK(argand_prompt_set(f.tree,f.prompt,&none) == ARGAND_RESULT_INVALID_ARGUMENT);
+    destroy(&f);
+
+    /* The same ten labels from a scene document: they draw as one run of digits. */
+    char doc[2048];
+    int at = snprintf(doc,sizeof doc,"{\"op\":\"prompt\",\"id\":\"p\",\"framed\":true,\"insets\":{\"left\":1,\"top\":1,\"right\":1,\"bottom\":1},"
+                                     "\"labels\":[");
+    for (int i = 0; i < 10; ++i)
+        at += snprintf(doc + at,sizeof doc - (size_t)at,"%s{\"text\":\"%d\",\"offset\":{\"x\":%d,\"y\":0},\"ink\":{\"color\":\"#ffffff\",\"alpha\":1}}",
+                       i ? "," : "",i,2 + i);
+    snprintf(doc + at,sizeof doc - (size_t)at,"]}");
+    ArgandScene *scene;
+    CHECK(argand_scene_create(NULL,NULL,&scene) == ARGAND_RESULT_OK && argand_scene_register_stock(scene) == ARGAND_RESULT_OK);
+    const ArgandResult accepted = argand_scene_command(scene,(ArgandByteView){doc,strlen(doc)});
+    if (accepted != ARGAND_RESULT_OK) fprintf(stderr,"scene refused: %s\n",argand_scene_error(scene));
+    CHECK(accepted == ARGAND_RESULT_OK);
+    const ArgandFrame *view;
+    CHECK(argand_scene_advance(scene,0,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK && argand_scene_render(scene,(ArgandCellSize){30,6},&view) == ARGAND_RESULT_OK);
+    int runs = 0;
+    for (int32_t y = 0; y < 6; ++y)
+        for (int32_t x = 0; x + 9 < 30; ++x) {
+            int k = 0;
+            for (; k < 10; ++k) {
+                ArgandCellView c;
+                CHECK(argand_frame_cell(view,(ArgandCellPoint){x + k,y},&c) == ARGAND_RESULT_OK);
+                if (c.glyph.count != 1 || c.glyph.data[0] != digits[k]) break;
+            }
+            runs += k == 10;
+        }
+    CHECK(runs == 1);
+    argand_scene_destroy(scene);
+}
+
 int main(void)
 {
     modal_host();
@@ -383,6 +453,7 @@ int main(void)
     effects_follow_the_frame();
     effect_policies();
     presentation();
+    many_labels();
     puts("prompt consumer: ok");
     return 0;
 }

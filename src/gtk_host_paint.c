@@ -391,7 +391,7 @@ static void geometry(ArgandGtkHost *g, int width, int height)
     /* DRIVE draws at the scale asked for (the window is sized in whole
      * cells); MIRROR fits the frame it is given inside the window. */
     double scale = wanted;
-    if (g->options.mode == ARGAND_GTK_HOST_MIRROR && g->columns && g->rows) {
+    if (g->options.mode == ARGAND_HOST_MODE_MIRROR && g->columns && g->rows) {
         const double sx = width / (g->columns * base_w), sy = height / (g->rows * base_h);
         scale = sx < sy ? sx : sy;
     }
@@ -400,7 +400,7 @@ static void geometry(ArgandGtkHost *g, int width, int height)
     g->cell_h = scale * base_h;
     g->origin_x = (width - g->cell_w * g->columns) / 2;
     g->origin_y = (height - g->cell_h * g->rows) / 2;
-    if (g->options.mode == ARGAND_GTK_HOST_DRIVE) g->origin_x = g->origin_y = 0;
+    if (g->options.mode == ARGAND_HOST_MODE_DRIVE) g->origin_x = g->origin_y = 0;
 }
 
 /* The rows of pixels a band of the picture covers: one band for each row of cells, the first

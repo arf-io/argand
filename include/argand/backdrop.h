@@ -58,23 +58,20 @@ typedef struct ArgandBackdropSample {
     double x, y, width, height;
 } ArgandBackdropSample;
 
-/* How a field reaches cells.
- *   SAMPLES   2 x 4 samples per cell, reduced by `sampling` and `average`.
- *   HALF      top and bottom halves as U+2580.
- *   VERTICAL  left and right halves as U+258C.
- *   CELL      one sample per cell as the background.
+/* How a field reaches cells: its `grid`, a glyph style (base.h) of these, AS_DRAWN being SAMPLES.
+ *   SAMPLES       2 x 4 samples per cell, reduced by `sampling` and `average`.
+ *   HALF_BLOCK    top and bottom halves as U+2580.
+ *   HALF_COLUMNS  left and right halves as U+258C.
+ *   CELL          one sample per cell as the background.
  *   DITHER    a braille dot per sample where the fractional part of the
  *             scalar exceeds threshold(x, y, dot); the foreground is the
  *             cell-center color over field.background.
  * Where the view's glyph style is ARGAND_GLYPHS_SHAPES, or every layer asks for
- * ARGAND_SAMPLE_SHAPES (a field's `sampling`, a starfield's tag), HALF and CELL
+ * ARGAND_GLYPHS_SHAPES (a field's `sampling`, a starfield's tag), HALF and CELL
  * fields with the starfields over them are one picture of 4 x 8 points a
  * cell: the field is evaluated for half cells and runs smoothly between
  * them, a star and its trail are points of light, whatever glyph their look
- * names, and each cell is drawn as ARGAND_CELL_GLYPHS_SHAPES says. */
-typedef enum ArgandBackdropGrid {
-    ARGAND_BACKDROP_SAMPLES, ARGAND_BACKDROP_HALF, ARGAND_BACKDROP_VERTICAL, ARGAND_BACKDROP_CELL, ARGAND_BACKDROP_DITHER
-} ArgandBackdropGrid;
+ * names, and each cell is drawn as ARGAND_GLYPH_SET_SHAPES says. */
 
 /* A NULL scalar is zero everywhere; a NULL color is the view background. */
 typedef struct ArgandBackdropField {
@@ -87,8 +84,8 @@ typedef struct ArgandBackdropField {
      * the sampler's fallback. NULL uses the sampler's own contrast rule. */
     ArgandResult (*contrast)(void *user, const ArgandRgba pixels[8], unsigned *dots);
     void *user;
-    ArgandBackdropGrid grid;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle grid;
+    ArgandGlyphStyle sampling;
     ArgandSampleAverage average;
     ArgandRgba background;      /* DITHER cell background. */
 } ArgandBackdropField;
@@ -120,11 +117,11 @@ typedef struct ArgandStarMark {
     ArgandStarMarkWhen when;
 } ArgandStarMark;
 
-enum { ARGAND_STAR_MARKS = 4 };
+/* A look writes its marks into the storage the draw hands it (at most
+ * the starfield's mark_capacity) and says here how many. */
 typedef struct ArgandStarLook {
     ArgandRgba color;
-    size_t mark_count;          /* Zero: no marks; the star is skipped. */
-    ArgandStarMark marks[ARGAND_STAR_MARKS];
+    size_t mark_count;          /* Zero: no marks; the star is skipped. More than the capacity fails the draw. */
     double trail_alpha;         /* Zero: no trail. */
 } ArgandStarLook;
 
@@ -209,9 +206,11 @@ typedef struct ArgandStarfield {
      * cube of half-size radius around the camera for a list. */
     ArgandResult (*star)(void *user, const ArgandBackdropView *view, int32_t cell_x, int32_t cell_y, int32_t cell_z,
                          uint32_t index, ArgandStar *out);
-    /* NULL: the stock look, one dot or glyph drawn as `style` says. */
+    /* NULL: the stock look, one dot or glyph drawn as `style` says. A look
+     * writes up to capacity marks into marks, which the draw owns and reads
+     * when the look returns, and fills out. */
     ArgandResult (*look)(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth,
-                         ArgandStarLook *out);
+                         ArgandStarLook *out, ArgandStarMark *marks, size_t capacity);
     ArgandStarProject project;  /* NULL: argand_backdrop_project, scaled to samples for dots. */
     ArgandResult (*visible)(void *user, const ArgandBackdropView *view, ArgandCellPoint sample, double depth, bool *out);
     void *user;
@@ -219,6 +218,7 @@ typedef struct ArgandStarfield {
     ArgandLayerTag tag;
     ArgandStarStyle style;      /* The stock look as data; its twinkle also scales a custom look. */
     ArgandStarDrift drift;
+    size_t mark_capacity;       /* Marks a look may write for one star; zero: 4. More than 4 are allocated per draw from the view's allocator. */
 } ArgandStarfield;
 
 /* A cell layer: one optional glyph per cell, stamped with
@@ -280,7 +280,8 @@ ArgandResult argand_backdrop_project(void *user, const ArgandBackdropView *view,
  * Every cell is written as rendered, glyph, foreground and background,
  * over whatever lies beneath. A nonzero repaint_us repaints on that
  * cadence under full motion; with a zero repaint_us a backdrop whose view
- * has a flight or whose layers twinkle repaints 30 times a second, and
+ * has a flight or whose layers twinkle repaints every frame at 60 a second
+ * (ARGAND_FRAME_US), and
  * any other backdrop only when the tree repaints it. The layers, and
  * everything their callbacks and arrays reference, are borrowed for the
  * life of the mount. */

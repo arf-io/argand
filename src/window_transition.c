@@ -560,8 +560,8 @@ static ArgandResult resolve(const ArgandWindowTransitionOptions *given, ArgandWi
     *o = given ? *given : stock;
     const uint32_t set = o->set;
     if (set & ~0xffu) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if ((unsigned)o->geometry > ARGAND_WINDOW_GEOMETRY_TEXEL || (unsigned)o->shape > ARGAND_WINDOW_SHAPE_POLYGON) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (o->geometry != ARGAND_WINDOW_GEOMETRY_TEXEL && o->shape > ARGAND_WINDOW_SHAPE_WAVE) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if ((unsigned)o->geometry > ARGAND_WINDOW_GEOMETRY_TEXEL || (unsigned)o->shape > ARGAND_SHAPE_POLYGON) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (o->geometry != ARGAND_WINDOW_GEOMETRY_TEXEL && o->shape > ARGAND_SHAPE_WAVE) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (!within(o->width, 0, 2147483647.0) || !within(o->height, 0, 2147483647.0)) return ARGAND_RESULT_OUT_OF_RANGE;
     if (!o->width) o->width = 30;
     if (!o->height) o->height = 14;
@@ -598,7 +598,7 @@ static ArgandResult resolve(const ArgandWindowTransitionOptions *given, ArgandWi
         !within(c->position.x, -big, big) || !within(c->position.y, -big, big) || !within(c->position.z, -big, big) ||
         !within(c->yaw, -big, big) || !within(c->pitch, -big, big) || !within(c->roll, -big, big))
         return ARGAND_RESULT_OUT_OF_RANGE;
-    if (o->shape == ARGAND_WINDOW_SHAPE_POLYGON) {
+    if (o->shape == ARGAND_SHAPE_POLYGON) {
         if (!o->polygon || o->polygon_count < 3 || o->polygon_count > ARGAND_WINDOW_POLYGON_MAX) return ARGAND_RESULT_INVALID_ARGUMENT;
         for (size_t i = 0; i < o->polygon_count; i++) {
             if (!within(o->polygon[i].x, -big, big) || !within(o->polygon[i].y, -big, big)) return ARGAND_RESULT_OUT_OF_RANGE;

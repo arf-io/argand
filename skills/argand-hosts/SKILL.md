@@ -32,7 +32,9 @@ the detail.
   bytes become events through the input decoder.
 - **The frame comes out as cells.** `argand_frame_cell` reads one cell. A
   frame sink (`ArgandFrameSink`, `argand_frame_present`) or your own drawing code
-  turns it into escape sequences, canvas calls or toolkit drawing.
+  turns it into escape sequences, canvas calls or toolkit drawing. A sink is
+  given the frame's damage (`argand_tree_damage`: which cells changed since
+  the frame before), or NULL for every cell.
 - **The host chooses the policies.** Colour depth, glyph support, width
   policy and `ARGAND_MOTION_FULL` or `ARGAND_MOTION_REDUCED` are the host's
   decisions, passed in; the SDK draws to them.

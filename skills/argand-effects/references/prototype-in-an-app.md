@@ -125,9 +125,9 @@ static const ArgandSceneCallback band = {
 The document names it where a stock sky would go:
 
 ```json
-[{"op": "backdrop", "id": "bg", "frameUs": 33000,
+[{"op": "backdrop", "id": "bg", "frameUs": 16666,
   "layers": [{"kind": "field", "field": {"formula": {"callback": "scan-band", "params": {"periodSeconds": 3}},
-                                         "grid": "half"}}],
+                                         "grid": "half-block"}}],
   "view": {"background": "#0c0d16"}}]
 ```
 

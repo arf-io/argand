@@ -58,11 +58,7 @@ typedef enum ArgandWindowGeometry { ARGAND_WINDOW_GEOMETRY_NATIVE, ARGAND_WINDOW
 /* The window's outline. NATIVE and SOURCE take RECTANGLE to WAVE; TEXEL
  * takes all twelve, with outlines of its own (POLYGON is the options'
  * polygon, CLOUD three overlapping ellipses). */
-typedef enum ArgandWindowShape {
-    ARGAND_WINDOW_SHAPE_RECTANGLE, ARGAND_WINDOW_SHAPE_ROUNDED, ARGAND_WINDOW_SHAPE_ELLIPSE, ARGAND_WINDOW_SHAPE_HEXAGON,
-    ARGAND_WINDOW_SHAPE_DIAMOND, ARGAND_WINDOW_SHAPE_CAPSULE, ARGAND_WINDOW_SHAPE_TICKET, ARGAND_WINDOW_SHAPE_SQUIRCLE,
-    ARGAND_WINDOW_SHAPE_PETAL, ARGAND_WINDOW_SHAPE_WAVE, ARGAND_WINDOW_SHAPE_CLOUD, ARGAND_WINDOW_SHAPE_POLYGON
-} ArgandWindowShape;
+/* A window's shape is an ArgandShape (base.h), RECTANGLE to POLYGON. */
 
 /* How the camera maps the world to cells.
  *   VERTICAL    basis and pose from argand_table_sin in degrees; the field of
@@ -124,7 +120,7 @@ enum { ARGAND_WINDOW_POLYGON_MAX = 64 };
 typedef struct ArgandWindowTransitionOptions {
     uint32_t set;                   /* ArgandWindowTransitionSet bits. */
     ArgandWindowGeometry geometry;
-    ArgandWindowShape shape;
+    ArgandShape shape;
     double width, height;
     double overshoot, bend, scatter, anchor_x, anchor_y;
     uint32_t folds;

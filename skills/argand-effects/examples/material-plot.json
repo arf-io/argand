@@ -1,5 +1,5 @@
 {"size": [80, 24], "steps": [
- {"op": "material", "id": "tide", "stock": "pattern-wave", "repaintUs": 50000,
+ {"op": "material", "id": "tide", "stock": "pattern-wave", "repaintUs": 16666,
   "stockOptions": {"palette": ["#3a7d9c", "#59b8b0", "#8fd6c2", "#59b8b0"], "base": "#061118",
                    "periodMs": 6000, "wrap": "mirror", "smooth": true}},
  {"op": "panel", "id": "screen", "fill": "#061118"},

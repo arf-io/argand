@@ -21,7 +21,7 @@
 
 enum { MAX_ACKS = 64, MAX_COLUMNS = 512, NAME_COLUMNS = 16, BAND_COLUMNS = 9, TEXT = 48 << 10, SPANS = 256 << 10 };
 #define CHANGE_US 4000000   /* how long each palette stays until one is chosen */
-#define CHART_US 80000
+#define CHART_US ARGAND_FRAME_US
 
 typedef struct Room {
     ArgandPaletteSet *set;

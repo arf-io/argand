@@ -159,7 +159,7 @@ static char *fixed_view(const ArgandCameraPose *pose, ArgandModelDraw draw, bool
     ArgandSpatialMesh *place;
     OK(argand_spatial_mesh_decode_obj(NULL, (ArgandByteView){source, n}, &place));
     ArgandModelViewOptions o = {.mesh = place, .tint = {255, 255, 255, 255}, .draw = draw, .custom_camera = true, .point_radius = 1,
-                                .light = {.direction = {.35, -.5, -.8}, .ambient = .3}, .sample = {.mode = ARGAND_SAMPLE_HALF_BLOCK}};
+                                .light = {.direction = {.35, -.5, -.8}, .ambient = .3}, .sample = {.mode = ARGAND_GLYPHS_HALF_BLOCK}};
     OK(argand_camera_pose_to_spatial(pose, NULL, &o.camera));
     /* The place's box is 24 by 9 by 24 about (0, 4.5, 0). */
     const double radius = sqrt(12 * 12 + 4.5 * 4.5 + 12 * 12), aspect = W * 2.0 / (H * 4);
@@ -333,7 +333,7 @@ static void cadence(void)
     OK(view(scene, fields));
     free(frame_at(scene, 2000000, ARGAND_MOTION_FULL));
     next = argand_tree_next_update(argand_scene_tree(scene));
-    CHECK(next.scheduled && next.at == 2033000);
+    CHECK(next.scheduled && next.at == 2000000 + ARGAND_FRAME_US);
     /* The script lasts three seconds: past them the last pose stays, and the view asks for nothing more. */
     char *last = frame_at(scene, 3000001, ARGAND_MOTION_FULL);
     char *rest = frame_at(scene, 3100000, ARGAND_MOTION_FULL);
@@ -345,7 +345,7 @@ static void cadence(void)
     OK(view(scene, "\"flight\":null,\"turnPerSecond\":0.5"));
     free(frame_at(scene, 61000000, ARGAND_MOTION_FULL));
     next = argand_tree_next_update(argand_scene_tree(scene));
-    CHECK(next.scheduled && next.at == 61033000);
+    CHECK(next.scheduled && next.at == 61000000 + ARGAND_FRAME_US);
     OK(view(scene, "\"azimuth\":0.5,\"turnPerSecond\":0"));
     free(frame_at(scene, 62000000, ARGAND_MOTION_FULL));
     CHECK(!argand_tree_next_update(argand_scene_tree(scene)).scheduled);

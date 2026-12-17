@@ -7,7 +7,7 @@ const wasm = await readFile(new URL("../dist/argand.wasm", import.meta.url));
 
 test("owned canvas reduces clipped subcell ink into an independent frame", async () => {
   const sdk = await loadArgand(wasm);
-  const mode = sdk.parseSamplingMode("braille");
+  const mode = sdk.parseGlyphStyle("braille");
   const ink = { color: [250, 80, 0, 255], owner: (1n << 63n) + 11n };
   const background = [0, 0, 60, 255];
   const canvas = sdk.createCanvas({ columns: 3, rows: 5 });
@@ -58,8 +58,8 @@ test("canvas draws each primitive and keeps its state after rejected ink", async
   };
   try {
     assert.deepEqual(canvas.size, size);
-    assert.equal(sdk.parseSamplingMode("half-block"), "halfBlock");
-    assert.throws(() => sdk.parseSamplingMode("cell\0braille"), error => error.code === 1);
+    assert.equal(sdk.parseGlyphStyle("half-block"), "halfBlock");
+    assert.throws(() => sdk.parseGlyphStyle("cell\0braille"), error => error.code === 1);
     canvas.border(bounds, ink);
     owner({ x: 3, y: 0 }, ink.owner);
     owner(center, 0n);
@@ -91,7 +91,7 @@ test("a cell is fitted to its samples", async () => {
   const cell = sdk.fitCell([day, night, night, night, night, night], { columns: 2, rows: 3 }, ["sextants"]);
   assert.deepEqual(cell, { glyph: "\u{1fb00}", style: { foreground: day, background: night }, owner: 0n });
   assert.equal(sdk.fitCell(Array(32).fill(day), { columns: 4, rows: 8 }).glyph, " ");
-  assert.equal(sdk.parseSamplingMode("finest"), "finest");
+  assert.equal(sdk.parseGlyphStyle("finest"), "finest");
   for (const [count, columns, rows, sets] of [[1, 2, 3], [10, 2, 5], [0, 0, 0], [8, 2, 4, ["dots"]]]) {
     assert.throws(() => sdk.fitCell(Array(count).fill(day), { columns, rows }, sets), error => error.code === 1);
   }

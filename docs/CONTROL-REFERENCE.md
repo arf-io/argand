@@ -70,9 +70,11 @@ static ArgandResult hue(void *user, ArgandPaintCell *cell, bool *keep)
                             ARGAND_GAMUT_CLIP, &cell->style.foreground);
 }
 
-ArgandRuleOptions rule = {.color = ink, .pattern = argand_glyph_pattern("─·_‾-━", 150000)};
+ArgandGlyph strokes[6];                 /* the rule copies them when mounted */
+ArgandRuleOptions rule = {.color = ink};
+argand_glyph_pattern("─·_‾-━", 150000, strokes, 6, &rule.pattern);
 argand_rule_mount(tree, parent, mount, rule, &node);
-argand_tree_set_paint_hook(tree, node, &(ArgandPaintHook){.glyph = hue, .repaint_us = 20000});
+argand_tree_set_paint_hook(tree, node, &(ArgandPaintHook){.glyph = hue, .repaint_us = ARGAND_FRAME_US});
 ```
 
 The SDK source checkout has a larger example in `examples/widget-sheet`.

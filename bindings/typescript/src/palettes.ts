@@ -20,10 +20,7 @@ export interface PagePalette {
   readonly roles: Readonly<Record<PageRole, Color>>;
 }
 
-/** By the number of their ARGAND_GLYPHS_ constant. */
-export const glyphStyles = ["asDrawn", "cell", "halfBlock", "quadrant", "sextant", "octant", "wedge", "braille",
-  "finest", "shapes", "glow", "shades", "shapesSextants"] as const;
-export type GlyphStyle = typeof glyphStyles[number];
+export { glyphStyles, type GlyphStyle } from "./native.js";
 
 /** A map from colors to colors. A pair's own color goes exactly to its partner and every other follows the pairs around
  * it, so gradients and shaded pictures keep their shape. */

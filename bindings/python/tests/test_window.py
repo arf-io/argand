@@ -8,7 +8,7 @@ from argand.controls import PanelOptions
 from argand.raw import lib
 from argand.skin import BorderGlyphs, BorderStyle
 from argand.window import (ChromePlacement, ChromeSide, INTENT_MODAL_DISMISS, INTENT_WINDOW_CHROME, ModalLayer,
-                             WindowAction, WindowChrome, WindowControl, chrome_hit, chrome_layout)
+                             WindowAction, WindowChrome, WindowControl, chrome_hit, chrome_index, chrome_layout)
 from support import glyphs, publish
 
 
@@ -39,8 +39,15 @@ class ChromeTests(unittest.TestCase):
         self.assertEqual(chrome_hit(left, 60, (13, 2)), 3)
         with self.assertRaises(NativeError):
             chrome_hit(replace(left, control=(10, 0)), 60, (0, 0))
+        twelve = replace(left, controls=left.controls * 4, control=(2, 1), inset=0, gap=0)   # more than the old eight
+        rects = chrome_layout(twelve, 40)
+        self.assertEqual((len(rects), rects[11][0]), (12, 22))
+        self.assertEqual(rects[11][1], 1)
+        self.assertEqual(chrome_hit(twelve, 40, (23, 1)), 11)
+        self.assertEqual(chrome_hit(twelve, 40, (24, 1)), 12)
+        self.assertEqual(chrome_layout(replace(left, controls=()), 60), [])
         with self.assertRaises(ValueError):
-            chrome_layout(replace(left, controls=left.controls * 4), 60)
+            chrome_index(b"\x01")
 
     def test_mounted_chrome_draws_emits_and_replaces(self):
         right, left = chrome(ChromeSide.RIGHT), chrome(ChromeSide.LEFT)
@@ -57,7 +64,8 @@ class ChromeTests(unittest.TestCase):
             click(tree, 37, 2, True)
             self.assertTrue(click(tree, 38, 2, False).consumed)
             intent = tree.peek_intent()
-            self.assertEqual((intent.kind, intent.payload), (INTENT_WINDOW_CHROME, b"\x01"))
+            self.assertEqual((intent.kind, intent.payload), (INTENT_WINDOW_CHROME, b"\x01" + bytes(7)))
+            self.assertEqual(chrome_index(intent.payload), 1)
             tree.pop_intent()
             click(tree, 37, 2, True)
             click(tree, 50, 2, False)

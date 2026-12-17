@@ -1,3 +1,4 @@
+#include "glyphs_internal.h"
 #include "property_internal.h"
 #include "canvas_internal.h"
 
@@ -249,7 +250,7 @@ ArgandResult argand_tree_set_post_process(ArgandTree *tree, ArgandFramePostProce
 
 ArgandResult argand_tree_set_glyph_style(ArgandTree *tree, ArgandGlyphStyle style)
 {
-    if (!tree || !argand_glyph_style_name(style)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!tree || !argand_glyphs_whole(style)) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
     if (style != tree->glyphs) argand_tree_dirty(tree, ARGAND_INVALIDATE_PAINT);
     tree->glyphs = style;

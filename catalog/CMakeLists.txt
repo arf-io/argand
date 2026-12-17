@@ -13,8 +13,8 @@ project(ArgandCatalog LANGUAGES C)
 # a generated header renaming the family's external symbols, so every
 # family links into the one runner. gallery/wasm does the same for the
 # module.
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial graph)
-find_package(Argand 0.1 CONFIG OPTIONAL_COMPONENTS simulation)
+find_package(Argand 0.2 CONFIG REQUIRED COMPONENTS spatial graph)
+find_package(Argand 0.2 CONFIG OPTIONAL_COMPONENTS simulation)
 
 get_filename_component(REPO "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 set(RUNNER_DIR "${REPO}/examples/scene-json")

@@ -234,7 +234,7 @@ ArgandResult argand_tree_view_ready(ArgandTree *tree, ArgandCellSize size, Argan
 void argand_tree_view_commit(ArgandTree *tree, ArgandFrame *view);
 void argand_tree_view_refresh(ArgandTree *tree, ArgandCellRect rect);
 void argand_tree_view_release(ArgandTree *tree, ArgandFrame *view);
-/* Whether a publish at size can paint the invalidated nodes alone: ARGAND_DAMAGE_NONE and their slots in paint order,
+/* Whether a publish at size can paint the invalidated nodes alone: ARGAND_DAMAGE_PARTIAL and their slots in paint order,
  * or the reason every node has to be painted. */
 ArgandDamageReason argand_render_plan(const ArgandTree *tree, ArgandCellSize size, uint32_t slots[ARGAND_DAMAGE_RECTS], size_t *count);
 void argand_render_discard(ArgandTree *tree);

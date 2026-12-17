@@ -1,7 +1,9 @@
 #include <argand/layer_raster.h>
 
+#include "glyphs_internal.h"
 #include "allocator.h"
 #include "canvas_internal.h"
+#include "layer_raster_internal.h"
 #include "component_internal.h"
 #include "surface_internal.h"
 
@@ -30,13 +32,15 @@ struct ArgandLayerRaster {
     uint32_t layers, kept;
     double depth_scale;
     uint32_t merge;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     ArgandGlyphStyle glyphs;
     size_t count;
     uint32_t *background;
     uint8_t *counts;
     Fragment *fragments;
 };
+
+const ArgandAllocator *argand_layer_raster_allocator_(const ArgandLayerRaster *raster) { return &raster->allocator; }
 
 ARGAND_DECLARE_ALIGNMENT(ArgandLayerRaster);
 ARGAND_DECLARE_ALIGNMENT(Fragment);
@@ -60,7 +64,7 @@ static uint32_t mix(uint32_t a, uint32_t b, double t)
     return out;
 }
 
-static bool valid_mode(ArgandSamplingMode mode)
+static bool valid_mode(ArgandGlyphStyle mode)
 {
     return argand_sampling_valid(mode);
 }
@@ -79,7 +83,7 @@ ArgandResult argand_layer_raster_create(const ArgandAllocator *allocator, const 
                                         ArgandLayerRaster **out)
 {
     ArgandAllocator resolved;
-    if (!out || !options || !argand_allocator_get(allocator,&resolved) || !valid_mode(options->sampling) || !argand_glyph_style_name(options->glyphs) ||
+    if (!out || !options || !argand_allocator_get(allocator,&resolved) || !valid_mode(options->sampling) || !argand_glyphs_whole(options->glyphs) ||
         !(options->depth_scale >= 0) || !isfinite(options->depth_scale))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     const uint32_t layers = options->layers ? options->layers : 6;
@@ -196,7 +200,7 @@ ArgandResult argand_layer_raster_nearest(const ArgandLayerRaster *raster, Argand
     if (!*found) return ARGAND_RESULT_OK;
     const Fragment *f = raster->fragments+index*raster->layers;
     *depth = f->depth/raster->depth_scale;
-    if (tag) *tag = (ArgandLayerTag){.owner=f->owner,.role=(ArgandLayerRole)f->role,.priority=f->priority,.sampling=(ArgandSamplingMode)f->sampling};
+    if (tag) *tag = (ArgandLayerTag){.owner=f->owner,.role=(ArgandLayerRole)f->role,.priority=f->priority,.sampling=(ArgandGlyphStyle)f->sampling};
     return ARGAND_RESULT_OK;
 }
 
@@ -405,18 +409,18 @@ static void encode(uint32_t codepoint, ArgandSampledCell *out)
 static void resolve_samples(ArgandSampledCell *out, const uint32_t *pixels, const uint32_t *background,
                             unsigned coverage, int sampling)
 {
-    const uint32_t glyphs = argand_sampling_glyphs((ArgandSamplingMode)sampling);
+    const uint32_t glyphs = argand_sampling_glyphs((ArgandGlyphStyle)sampling);
     if (glyphs) {
         ArgandRgba colors[8];
         for (int i = 0; i < 8; ++i) colors[i] = unpack(pixels[i]);
         if (argand_cell_fit(colors,(ArgandCellSize){2,4},glyphs,out) == ARGAND_RESULT_OK) return;
     }
     uint32_t glyph = 32, fg = 0xcdd9d1, bg = average(pixels,255);
-    if (sampling == ARGAND_SAMPLE_HALF_BLOCK) {
+    if (sampling == ARGAND_GLYPHS_HALF_BLOCK) {
         glyph = 0x2580; fg = average(pixels,27); bg = average(pixels,228);
-    } else if ((sampling == ARGAND_SAMPLE_BRAILLE || sampling == ARGAND_SAMPLE_HYBRID) && coverage) {
+    } else if ((sampling == ARGAND_GLYPHS_BRAILLE || sampling == ARGAND_GLYPHS_HYBRID) && coverage) {
         glyph = 0x2800+(coverage&255); fg = average(pixels,coverage&255); bg = average(background,255);
-    } else if (sampling >= ARGAND_SAMPLE_BRAILLE) {
+    } else if (sampling == ARGAND_GLYPHS_BRAILLE || sampling == ARGAND_GLYPHS_HYBRID) {
         double lum[8], mean = 0, variance = 0;
         unsigned mask = 0;
         for (int i = 0; i < 8; ++i) {
@@ -429,7 +433,7 @@ static void resolve_samples(ArgandSampledCell *out, const uint32_t *pixels, cons
         }
         if (variance > 12 && mask && mask != 255) {
             glyph = 0x2800+mask; fg = average(pixels,mask); bg = average(pixels,255^mask);
-        } else if (sampling == ARGAND_SAMPLE_HYBRID) {
+        } else if (sampling == ARGAND_GLYPHS_HYBRID) {
             glyph = 0x2580; fg = average(pixels,27); bg = average(pixels,228);
         }
     }
@@ -447,7 +451,7 @@ static void resolve(const ArgandLayerRaster *r, ArgandGlyphStyle glyphs, uint32_
         counts[k] = r->counts[index];
         bool blade = false;
         for (int j = 0; j < counts[k]; ++j)
-            if (lists[k][j].role == ARGAND_LAYER_BLADE && lists[k][j].sampling == ARGAND_SAMPLE_BRAILLE) blade = true;
+            if (lists[k][j].role == ARGAND_LAYER_BLADE && lists[k][j].sampling == ARGAND_GLYPHS_BRAILLE) blade = true;
         if (!blade && counts[k] > (int)r->kept) counts[k] = (int)r->kept;
     }
     uint32_t owner = 0;
@@ -475,9 +479,9 @@ static void resolve(const ArgandLayerRaster *r, ArgandGlyphStyle glyphs, uint32_
                 transmission *= 1-f->alpha/65535.0;
             }
         }
-    sampling = (int)argand_glyph_style_sampling(glyphs,(ArgandSamplingMode)sampling);
+    sampling = (int)argand_glyph_style_or(glyphs,(ArgandGlyphStyle)sampling);
     bool blade = false, outline = false;
-    if (sampling == ARGAND_SAMPLE_BRAILLE && owner)
+    if (sampling == ARGAND_GLYPHS_BRAILLE && owner)
         for (int k = 0; k < 8; ++k) {
             double transmission = 1;
             for (int j = 0; j < counts[k]; ++j) {
@@ -517,21 +521,21 @@ static ArgandResult custom(const ArgandLayerRaster *r, ArgandGlyphStyle glyphs, 
     ArgandLayerResolveCell view;
     memset(&view,0,sizeof(view));
     view.cell = (ArgandCellPoint){(int32_t)x,(int32_t)y};
-    view.sampling = argand_glyph_style_sampling(glyphs,r->sampling);
+    view.sampling = argand_glyph_style_or(glyphs,r->sampling);
     for (int k = 0; k < 8; ++k) {
         const size_t index = (size_t)(y*4+(uint32_t)k/2)*r->samples.columns+x*2+(uint32_t)k%2;
         const Fragment *list = r->fragments+index*r->layers;
         int count = r->counts[index];
         bool blade = false;
         for (int j = 0; j < count; ++j)
-            if (list[j].role == ARGAND_LAYER_BLADE && list[j].sampling == ARGAND_SAMPLE_BRAILLE) blade = true;
+            if (list[j].role == ARGAND_LAYER_BLADE && list[j].sampling == ARGAND_GLYPHS_BRAILLE) blade = true;
         if (!blade && count > (int)r->kept) count = (int)r->kept;
         ArgandLayerFragment *mine = storage+k*MAX_LAYERS;
         for (int j = 0; j < count; ++j)
             mine[j] = (ArgandLayerFragment){.sample={(int32_t)(x*2+(uint32_t)k%2),(int32_t)(y*4+(uint32_t)k/2)},
                                             .depth=list[j].depth/r->depth_scale,.color=unpack(list[j].rgb),.alpha=list[j].alpha/65535.0,
                                             .tag={.owner=list[j].owner,.role=(ArgandLayerRole)list[j].role,.priority=list[j].priority,
-                                         .sampling=(ArgandSamplingMode)list[j].sampling}};
+                                         .sampling=(ArgandGlyphStyle)list[j].sampling}};
         view.samples[k] = (ArgandLayerSampleView){.background=unpack(r->background[index]),.fragments=mine,.count=(size_t)count};
     }
     ArgandSampledCell cell = {0};

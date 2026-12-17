@@ -79,6 +79,20 @@ test("a growing framed prompt draws labels, gutter, prefix and a styled caret", 
   }
 });
 
+test("a framed prompt draws more labels than the eight a prompt once held", async () => {
+  const sdk = await loadArgand(wasm);
+  const labels = Array.from({ length: 10 }, (_, i) => ({ text: String(i), anchor: "topLeft", offset: { x: 2 + i, y: 0 } }));
+  const f = fixture(sdk, { framed: true, border: "rounded", borderInk: { color: [140, 207, 196, 255], alpha: 1 }, labels, caret: { shape: "hidden" } }, 0, 14);
+  try {
+    f.publish();
+    const top = Array.from({ length: 10 }, (_, y) => y).find(y => f.glyph(0, y) === "╭");
+    assert.notEqual(top, undefined);
+    assert.equal(Array.from({ length: 10 }, (_, i) => f.glyph(2 + i, top)).join(""), "0123456789");
+  } finally {
+    f.close();
+  }
+});
+
 test("a prompt per-cluster ink callback recolors text, and submit on enter queues a submission", async () => {
   const sdk = await loadArgand(wasm);
   const f = fixture(sdk, { insets: { left: 2 }, caret: { shape: "hidden" }, submitOnEnter: true, keys: "stock",

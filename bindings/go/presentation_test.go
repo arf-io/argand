@@ -146,6 +146,19 @@ func TestWindowChromeControls(t *testing.T) {
 	if _, hit, _ := left.Hit(60, Point{13, 2}); hit {
 		t.Fatal("the gap between controls was hit")
 	}
+	// Twelve controls, more than the eight the record once held.
+	many := WindowChrome{Side: WindowChromeLeft, Control: Size{2, 1}}
+	for i := 0; i < 12; i++ {
+		many.Controls = append(many.Controls, WindowControl{Action: WindowCustom, Glyph: "x", Ink: ink})
+	}
+	manyRects, err := many.Layout(40)
+	mustOK(t, err)
+	if len(manyRects) != 12 || manyRects[11].Origin.X != 22 {
+		t.Fatalf("twelve controls = %+v", manyRects)
+	}
+	if index, hit, err := many.Hit(40, Point{23, 0}); err != nil || !hit || index != 11 {
+		t.Fatalf("hit the twelfth = %d %v %v", index, hit, err)
+	}
 	tree, err := NewTree()
 	mustOK(t, err)
 	defer tree.Close()
@@ -172,7 +185,7 @@ func TestWindowChromeControls(t *testing.T) {
 		mustOK(t, err)
 	}
 	intent, pending, err := tree.PeekIntent()
-	if err != nil || !pending || intent.Kind != WindowChromeIntent || intent.Payload != "\x01" {
+	if err != nil || !pending || intent.Kind != WindowChromeIntent || intent.Payload != "\x01\x00\x00\x00\x00\x00\x00\x00" {
 		t.Fatalf("chrome intent = %+v %v %v", intent, pending, err)
 	}
 	left.Controls[0].Label = "Back"

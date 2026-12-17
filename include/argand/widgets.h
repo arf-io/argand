@@ -13,7 +13,7 @@ extern "C" {
 typedef struct ArgandLabelStyle {
     ArgandWidthPolicy width;  /* Set both ambiguous and emoji widths. */
     ArgandWrapMode wrap;
-    ArgandTextAlign align;
+    ArgandAlign align;
     ArgandDirection direction;
     uint32_t tab_stop;      /* Must be positive. */
     bool ellipsis;
@@ -26,8 +26,8 @@ typedef struct ArgandLabelOptions { ArgandByteView text; ArgandLabelStyle style;
  * shade sees every cell already drawn under the panel, so it can be
  * translucent glass over what is behind, a tint, a procedural or textured
  * paint, or scanlines. Animate it with a paint hook's repaint_us. The
- * context is borrowed for the life of the options. */
-typedef struct ArgandPanelBackground { ArgandCellShade shade; void *context; } ArgandPanelBackground;
+ * context is borrowed for the life of the options. The record is an
+ * ArgandShadeHook (shade.h). */
 
 /* The frame strokes default to light square corners, or to ASCII when
  * ascii is set. argand_border_glyphs supplies rounded, double and heavy sets,
@@ -40,7 +40,7 @@ typedef struct ArgandPanelOptions {
     ArgandLabelOptions title;
     const ArgandClipMask *body_mask;  /* Optional child-local shape. */
     ArgandBorderGlyphs glyphs;
-    ArgandPanelBackground background;
+    ArgandShadeHook background;
     uint32_t title_inset;         /* Columns from the frame's left edge to the title; zero is one. */
 } ArgandPanelOptions;
 

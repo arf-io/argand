@@ -18,7 +18,7 @@
 
 #define ROWS 9
 #define CELLS 4                 /* time, destination, platform, status */
-#define FEED_US 90000
+#define FEED_US ARGAND_FRAME_US
 #define HIDE_US 1100000         /* how long a departed row takes to scramble out */
 #define FLIP_US 420000
 #define FIRST_DEPARTURE 12      /* seconds from the start of the board to its first departure */

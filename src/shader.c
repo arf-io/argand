@@ -1,3 +1,4 @@
+#include "glyphs_internal.h"
 #include "shader_internal.h"
 #include "cell_fit_internal.h"
 
@@ -62,7 +63,7 @@ ArgandResult argand_shader_create(const ArgandShaderOptions *options, char *why,
     if (!s) return ARGAND_RESULT_ALLOCATION_FAILED;
     memset(s, 0, sizeof *s);
     s->allocator = allocator;
-    s->layout = argand_glyph_style_layout(options->glyphs, ARGAND_SUBCELL_SHAPES);
+    s->layout = argand_glyph_style_or(options->glyphs, ARGAND_GLYPHS_SHAPES);
     s->speed = options->speed > 0 ? options->speed : 1;
     s->paused = options->paused;
     s->still = options->still ? options->still : 8000000;
@@ -144,7 +145,7 @@ ArgandResult argand_shader_set(ArgandShader *s, ArgandByteView name, const float
 
 /* ---- the picture ------------------------------------------------------ */
 
-static ArgandResult draw(ArgandShader *s, ArgandCellSize size, ArgandTimeUs moment, uint32_t scale, ArgandSubcellLayout layout)
+static ArgandResult draw(ArgandShader *s, ArgandCellSize size, ArgandTimeUs moment, uint32_t scale, ArgandGlyphStyle layout)
 {
     const uint64_t columns = (uint64_t)size.columns * 2 * scale, rows = (uint64_t)size.rows * 4 * scale;
     if (!columns || !rows || columns > 16384 || rows > 16384) return ARGAND_RESULT_OUT_OF_RANGE;
@@ -256,9 +257,9 @@ static ArgandResult glow_all(ArgandShader *s, ArgandCellSize size)
     return result;
 }
 
-static ArgandResult fit(ArgandShader *s, const ArgandShadeSample *sample, ArgandSubcellLayout layout, ArgandShadeCell *out, bool *keep)
+static ArgandResult fit(ArgandShader *s, const ArgandShadeSample *sample, ArgandGlyphStyle layout, ArgandShadeCell *out, bool *keep)
 {
-    if (layout == ARGAND_SUBCELL_GLOW) {
+    if (layout == ARGAND_GLYPHS_GLOW) {
         Fitted *cell = s->cells + (size_t)sample->position.y * sample->size.columns + (size_t)sample->position.x;
         if (cell->picture != s->picture) {
             const ArgandResult result = glow_all(s, sample->size);
@@ -274,18 +275,18 @@ static ArgandResult fit(ArgandShader *s, const ArgandShadeSample *sample, Argand
         uint8_t marks[32];
         /* What it was is of use only in the picture right before. */
         if (cell->picture != s->picture - 1) cell->held = (ArgandHeldShape){0};
-        if (layout >= ARGAND_SUBCELL_QUADRANTS && points_of(s, sample->position, marked, marks)) {
+        if (argand_glyphs_fitted(layout) && points_of(s, sample->position, marked, marks)) {
             cell->cell = (ArgandShadeCell){.columns = 1};
             cell->held = (ArgandHeldShape){0};
             result = argand_cell_shapes_marked(marked, marks, layout, &cell->cell.glyph, &cell->cell.style);
-        } else if (layout == ARGAND_SUBCELL_SHAPES || layout == ARGAND_SUBCELL_SHADES || layout == ARGAND_SUBCELL_SHAPES_SEXTANTS) {  /* The picture has the thirty-two points of the cell. */
+        } else if (layout == ARGAND_GLYPHS_SHAPES || layout == ARGAND_GLYPHS_SHADES || layout == ARGAND_GLYPHS_SHAPES_SEXTANTS) {  /* The picture has the thirty-two points of the cell. */
             cell->cell = (ArgandShadeCell){.columns = 1};
-            result = argand_cell_shapes_held(marked, layout == ARGAND_SUBCELL_SHADES ? ARGAND_SHAPE_SET_SHADES : layout == ARGAND_SUBCELL_SHAPES_SEXTANTS ? ARGAND_SHAPE_SET_SEXTANTS : ARGAND_SHAPE_SET_SHAPES,
+            result = argand_cell_shapes_held(marked, layout == ARGAND_GLYPHS_SHADES ? ARGAND_SHAPE_SET_SHADES : layout == ARGAND_GLYPHS_SHAPES_SEXTANTS ? ARGAND_SHAPE_SET_SEXTANTS : ARGAND_SHAPE_SET_SHAPES,
                                              &cell->held, &cell->cell.glyph, &cell->cell.style);
         } else {
             /* Braille is asked for as a style, for dots of the brighter points over the ground they leave. */
-            const bool dots = layout == ARGAND_SUBCELL_BRAILLE;
-            ArgandSubcellPaint paint = {.layout = dots ? ARGAND_SUBCELL_FINEST : layout, .sample = look, .sample_context = s};
+            const bool dots = layout == ARGAND_GLYPHS_BRAILLE;
+            ArgandSubcellPaint paint = {.layout = dots ? ARGAND_GLYPHS_FINEST : layout, .sample = look, .sample_context = s};
             ArgandShadeSample asked = *sample;
             asked.glyphs = dots ? ARGAND_GLYPHS_BRAILLE : ARGAND_GLYPHS_AS_DRAWN;
             result = argand_shade_subcells(&paint, &asked, &cell->cell, keep);
@@ -303,8 +304,8 @@ ArgandResult argand_shader_shade(void *shader, const ArgandShadeSample *sample, 
     if (!s || !sample || !out || !keep || sample->position.x < 0 || sample->position.y < 0 ||
         (uint32_t)sample->position.x >= sample->size.columns || (uint32_t)sample->position.y >= sample->size.rows) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (s->program) {
-        const ArgandSubcellLayout layout = argand_glyph_style_layout(sample->glyphs, s->layout);
-        const uint32_t scale = layout >= ARGAND_SUBCELL_WEDGES ? 2 : 1;
+        const ArgandGlyphStyle layout = argand_glyph_style_or(sample->glyphs, s->layout);
+        const uint32_t scale = argand_glyphs_fine(layout) ? 2 : 1;
         const ArgandTimeUs moment = s->paused || sample->motion == ARGAND_MOTION_REDUCED ? s->still : sample->now;
         ArgandResult result = ARGAND_RESULT_OK;
         if (!s->current || moment != s->moment || layout != s->fitted_as || s->columns != sample->size.columns * 2 * scale || s->rows != sample->size.rows * 4 * scale)

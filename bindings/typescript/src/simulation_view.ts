@@ -1,6 +1,6 @@
 import type { Color, Vec3 } from "./index.js";
 import type { RawArena } from "./raw.js";
-import { packedColor, samplingModes } from "./native.js";
+import { packedColor, glyphStyles } from "./native.js";
 
 /* The stock simulation scene (<argand/simulation_view.h>). Its options
  * are a large tree of plain records; they are written field by field from
@@ -33,8 +33,8 @@ export interface SimTriangle {
  */
 export interface SimulationOptions {
   readonly background?: Color;
-  readonly sampling?: typeof samplingModes[number];
-  readonly meshSampling?: typeof samplingModes[number];
+  readonly sampling?: typeof glyphStyles[number];
+  readonly meshSampling?: typeof glyphStyles[number];
   readonly camera?: SimCamera;
   readonly triangles?: readonly SimTriangle[];
   readonly stepsPerSecond?: number;
@@ -46,7 +46,7 @@ export interface SimulationViewOptions {
   readonly preferred?: { readonly columns: number; readonly rows: number };
 }
 
-const samplingCodes: Record<string, number> = Object.fromEntries(samplingModes.map((name, code) => [name, code]));
+const samplingCodes: Record<string, number> = Object.fromEntries(glyphStyles.map((name, code) => [name, code]));
 
 const snake = (name: string) => name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
 
@@ -90,7 +90,7 @@ function writeScalar(arena: RawArena, address: number, type: string, size: numbe
   else if (typeof value === "number" && Number.isInteger(value)) bits = BigInt(value);
   else if (typeof value === "string") {
     const known = samplingCodes[value];
-    const named = known !== undefined && type === "ArgandSamplingMode" ? BigInt(known) : arena.api.constant(value);
+    const named = known !== undefined && type === "ArgandGlyphStyle" ? BigInt(known) : arena.api.constant(value);
     if (named === undefined) throw arena.error(1);
     bits = named;
   } else throw new TypeError(`Expected an integer for ${type}`);

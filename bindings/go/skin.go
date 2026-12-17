@@ -47,17 +47,11 @@ func (glyph Glyph) Valid() bool {
 	return err == nil
 }
 
-// GlyphRampSteps and GlyphPatternSteps bound the fixed-size skins.
-const (
-	GlyphRampSteps    = C.ARGAND_GLYPH_RAMP_STEPS
-	GlyphPatternSteps = C.ARGAND_GLYPH_PATTERN_STEPS
-)
-
-// GlyphRamp lists coverage steps for one cell, from untouched to full. A zero
-// Count selects the component's stock ramp.
+// GlyphRamp lists coverage steps for one cell, from untouched to full; any
+// number of two or more. No steps select the component's stock ramp. A
+// progress bar copies the steps when it is mounted or set.
 type GlyphRamp struct {
-	Steps [GlyphRampSteps]Glyph
-	Count uint8
+	Steps []Glyph
 }
 
 type GlyphRampKind uint32
@@ -79,88 +73,111 @@ func StockRamp(kind GlyphRampKind) GlyphRamp {
 	return rampFromNative(C.argand_glyph_ramp(C.ArgandGlyphRampKind(kind)))
 }
 
-// NewGlyphRamp builds a ramp from two to nine steps.
+// NewGlyphRamp builds a ramp from two or more steps.
 func NewGlyphRamp(steps ...Glyph) (GlyphRamp, error) {
-	if len(steps) == 1 || len(steps) > GlyphRampSteps {
+	if len(steps) == 1 {
 		return GlyphRamp{}, OutOfRange
 	}
-	var ramp GlyphRamp
-	for index, step := range steps {
+	for _, step := range steps {
 		if !step.Valid() {
 			return GlyphRamp{}, InvalidArgument
 		}
-		ramp.Steps[index] = step
 	}
-	ramp.Count = uint8(len(steps))
-	return ramp, nil
+	return GlyphRamp{Steps: append([]Glyph(nil), steps...)}, nil
 }
 
-func (ramp GlyphRamp) native() (C.ArgandGlyphRamp, error) {
-	out := C.ArgandGlyphRamp{count: C.uint8_t(ramp.Count)}
-	if int(ramp.Count) > GlyphRampSteps {
-		return out, InvalidArgument
+// native lowers the steps into the arena, which lives for the call.
+func (ramp GlyphRamp) native(arena *RawArena) (C.ArgandGlyphRamp, error) {
+	if len(ramp.Steps) > int(^uint32(0)) {
+		return C.ArgandGlyphRamp{}, OutOfRange
 	}
-	for index := range ramp.Steps {
-		glyph, err := ramp.Steps[index].native()
-		if err != nil {
-			return out, err
+	steps, err := nativeSlice[C.ArgandGlyph](arena, len(ramp.Steps))
+	if err != nil {
+		return C.ArgandGlyphRamp{}, err
+	}
+	for index, step := range ramp.Steps {
+		if steps[index], err = step.native(); err != nil {
+			return C.ArgandGlyphRamp{}, err
 		}
-		out.steps[index] = glyph
 	}
-	return out, nil
+	return C.ArgandGlyphRamp{steps: unsafe.SliceData(steps), count: C.uint32_t(len(steps))}, nil
 }
 
+// rampFromNative copies the steps a native ramp points at.
 func rampFromNative(ramp C.ArgandGlyphRamp) GlyphRamp {
-	out := GlyphRamp{Count: uint8(ramp.count)}
-	for index := range out.Steps {
-		out.Steps[index] = glyphFromNative(ramp.steps[index])
+	if ramp.count == 0 || ramp.steps == nil {
+		return GlyphRamp{}
+	}
+	native := unsafe.Slice(ramp.steps, int(ramp.count))
+	out := GlyphRamp{Steps: make([]Glyph, len(native))}
+	for index := range native {
+		out.Steps[index] = glyphFromNative(native[index])
 	}
 	return out
 }
 
-// GlyphPattern repeats glyphs along a run of cells. Cell i shows
-// Glyphs[(i + Offset + elapsed / StepUs) mod Count]; Backward travels toward
-// the start. A zero Count selects the component's stock glyph.
+// GlyphPattern repeats glyphs along a run of cells, any number of them. Cell
+// i shows Glyphs[(i + Offset + elapsed / StepUs) mod len(Glyphs)]; Backward
+// travels toward the start. No glyphs select the component's stock glyph. A
+// rule and a wait mark copy the glyphs when mounted or set.
 type GlyphPattern struct {
-	Glyphs   [GlyphPatternSteps]Glyph
-	Count    uint8
+	Glyphs   []Glyph
 	Offset   int32
 	StepUs   uint64
 	Backward bool
 }
 
-// NewGlyphPattern makes one glyph per scalar of text, at most eight. Invalid
-// text returns the empty pattern.
+// NewGlyphPattern makes one glyph per scalar of text. Invalid text returns
+// the empty pattern.
 func NewGlyphPattern(text string, stepUs uint64) GlyphPattern {
-	if strings.IndexByte(text, 0) >= 0 {
+	if text == "" || strings.IndexByte(text, 0) >= 0 {
 		return GlyphPattern{}
 	}
 	native := C.CString(text)
 	defer C.free(unsafe.Pointer(native))
-	return patternFromNative(C.argand_glyph_pattern(native, C.ArgandTimeUs(stepUs)))
+	// One glyph per scalar: the text's length in bytes is always enough.
+	storage := (*C.ArgandGlyph)(C.calloc(C.size_t(len(text)), C.size_t(unsafe.Sizeof(C.ArgandGlyph{}))))
+	if storage == nil {
+		return GlyphPattern{}
+	}
+	defer C.free(unsafe.Pointer(storage))
+	var out C.ArgandGlyphPattern
+	if C.argand_glyph_pattern(native, C.ArgandTimeUs(stepUs), storage, C.size_t(len(text)), &out) != C.ARGAND_RESULT_OK {
+		return GlyphPattern{}
+	}
+	return patternFromNative(out)
 }
 
-func (pattern GlyphPattern) native() (C.ArgandGlyphPattern, error) {
-	out := C.ArgandGlyphPattern{count: C.uint8_t(pattern.Count), offset: C.int32_t(pattern.Offset),
-		step_us: C.ArgandTimeUs(pattern.StepUs), backward: C.bool(pattern.Backward)}
-	if int(pattern.Count) > GlyphPatternSteps {
-		return out, InvalidArgument
+// native lowers the glyphs into the arena, which lives for the call.
+func (pattern GlyphPattern) native(arena *RawArena) (C.ArgandGlyphPattern, error) {
+	out := C.ArgandGlyphPattern{offset: C.int32_t(pattern.Offset), step_us: C.ArgandTimeUs(pattern.StepUs),
+		backward: C.bool(pattern.Backward)}
+	if len(pattern.Glyphs) > int(^uint32(0)) {
+		return out, OutOfRange
 	}
-	for index := range pattern.Glyphs {
-		glyph, err := pattern.Glyphs[index].native()
-		if err != nil {
+	glyphs, err := nativeSlice[C.ArgandGlyph](arena, len(pattern.Glyphs))
+	if err != nil {
+		return out, err
+	}
+	for index, glyph := range pattern.Glyphs {
+		if glyphs[index], err = glyph.native(); err != nil {
 			return out, err
 		}
-		out.glyphs[index] = glyph
 	}
+	out.glyphs, out.count = unsafe.SliceData(glyphs), C.uint32_t(len(glyphs))
 	return out, nil
 }
 
+// patternFromNative copies the glyphs a native pattern points at.
 func patternFromNative(pattern C.ArgandGlyphPattern) GlyphPattern {
-	out := GlyphPattern{Count: uint8(pattern.count), Offset: int32(pattern.offset),
-		StepUs: uint64(pattern.step_us), Backward: bool(pattern.backward)}
-	for index := range out.Glyphs {
-		out.Glyphs[index] = glyphFromNative(pattern.glyphs[index])
+	out := GlyphPattern{Offset: int32(pattern.offset), StepUs: uint64(pattern.step_us), Backward: bool(pattern.backward)}
+	if pattern.count == 0 || pattern.glyphs == nil {
+		return out
+	}
+	native := unsafe.Slice(pattern.glyphs, int(pattern.count))
+	out.Glyphs = make([]Glyph, len(native))
+	for index := range native {
+		out.Glyphs[index] = glyphFromNative(native[index])
 	}
 	return out
 }

@@ -184,7 +184,7 @@ static void hook(void)
     ArgandTree *tree;
     CHECK(argand_tree_create(NULL, &tree) == ARGAND_RESULT_OK);
     ArgandNodeId root, rule;
-    const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 3, .top = 2, .right = 0, .bottom = 0}, .gap = 0, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 3, .top = 2, .right = 0, .bottom = 0}, .gap = 0, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                                     .fallback = {.columns = {.min = 6, .max = 6, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = false, .grow_rows = false}, .items = NULL, .item_count = 0};
     CHECK(argand_box_layout_mount(tree, (ArgandNodeId){0}, (ArgandMountOptions){.enabled = true, .focusable = false, .hit_testable = false}, &layout, &root) == ARGAND_RESULT_OK);
     const ArgandRuleOptions options = {.color = {.foreground = {255, 255, 255, 255}, .background = {0, 0, 0, 255}}};
@@ -192,7 +192,7 @@ static void hook(void)
     ArgandPaint caller = {.kind = ARGAND_PAINT_SAMPLER, .opacity = 1, .content.sampler = {.sample = checker_color, .user = NULL}};
     ArgandMaterialHook material = {.ink = &caller, .origin = {3, 2}};
     const ArgandPaintHook paint_hook = argand_material_hook(&material);
-    CHECK(paint_hook.glyph && !paint_hook.before && paint_hook.repaint_us == 20000);
+    CHECK(paint_hook.glyph && !paint_hook.before && paint_hook.repaint_us == ARGAND_FRAME_US);
     CHECK(argand_tree_set_paint_hook(tree, rule, &paint_hook) == ARGAND_RESULT_OK);
     CHECK(argand_tree_tick(tree, 0, ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
     CHECK(argand_tree_publish(tree, (ArgandCellSize){12, 4}) == ARGAND_RESULT_OK);
@@ -229,7 +229,7 @@ static void running(void)
     ArgandNodeId root, label, button, panel, view, inner;
     const ArgandBoxLayout column = {.kind = ARGAND_BOX_LAYOUT_COLUMN};
     CHECK(argand_box_layout_mount(tree, (ArgandNodeId){0}, (ArgandMountOptions){.enabled = true, .focusable = false, .hit_testable = false}, &column, &root) == ARGAND_RESULT_OK);
-    const ArgandLabelOptions text = {.text = {"Text", 4}, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+    const ArgandLabelOptions text = {.text = {"Text", 4}, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
                                                .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = {9, 9, 9, 255}, .background = {0, 0, 0, 255}}}};
     CHECK(argand_label_mount(tree, root, (ArgandMountOptions){.enabled = true, .focusable = false, .hit_testable = false}, &text, &label) == ARGAND_RESULT_OK);
     const ArgandControlStyle style = argand_control_style_default();
@@ -286,18 +286,18 @@ static void mixing(void)
     ArgandNodeId root, art, panel, label;
     const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK};
     CHECK(argand_box_layout_mount(tree, (ArgandNodeId){0}, (ArgandMountOptions){.enabled = true, .focusable = false, .hit_testable = false}, &stack, &root) == ARGAND_RESULT_OK);
-    const ArgandArtCell cells[3] = {{.scalar = 0x2580, .foreground = {200, 100, 50, 255}, .background = {10, 20, 30, 255}},
+    const ArgandDrawnCell cells[3] = {{.scalar = 0x2580, .foreground = {200, 100, 50, 255}, .background = {10, 20, 30, 255}},
                                     {.scalar = 0x2580, .foreground = {200, 100, 50, 255}, .background = {10, 20, 30, 255}},
                                     {.scalar = 'q', .foreground = {90, 90, 90, 255}, .background = {40, 40, 40, 255}}};
     const ArgandCellArtOptions under = {.art = {.cells = cells, .size = {3, 1}}, .opacity = 1, .mix = {.rounding = ARGAND_MIX_ROUND_NEAREST, .flatten = ARGAND_FLATTEN_COVERAGE}};
     CHECK(argand_cell_art_mount(tree, root, (ArgandMountOptions){.enabled = true, .focusable = false, .hit_testable = false}, &under, &art) == ARGAND_RESULT_OK);
     const ArgandPanelOptions fill = {.fill = {100, 150, 200, 255}};
-    const ArgandBoxLayout sized = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 0, .top = 0, .right = 0, .bottom = 0}, .gap = 0, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout sized = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 0, .top = 0, .right = 0, .bottom = 0}, .gap = 0, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                                    .fallback = {.columns = {.min = 3, .max = 3, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = false, .grow_rows = false}, .items = NULL, .item_count = 0};
     ArgandNodeId box;
     CHECK(argand_box_layout_mount(tree, root, (ArgandMountOptions){.enabled = true, .focusable = false, .hit_testable = false}, &sized, &box) == ARGAND_RESULT_OK);
     CHECK(argand_panel_mount(tree, box, (ArgandMountOptions){.enabled = true, .focusable = false, .hit_testable = false}, &fill, &panel) == ARGAND_RESULT_OK);
-    const ArgandLabelOptions text = {.text = {"T", 1}, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+    const ArgandLabelOptions text = {.text = {"T", 1}, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
                                             .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = {250, 250, 250, 255}, .background = {0, 0, 0, 0}}}};
     CHECK(argand_label_mount(tree, panel, (ArgandMountOptions){.enabled = true, .focusable = false, .hit_testable = false}, &text, &label) == ARGAND_RESULT_OK);
     const ArgandMaterialMix fill_rule = {.fill_alpha = .3, .fill = {.ink = ARGAND_MIX_INK_TINTED}}, text_rule = {0};

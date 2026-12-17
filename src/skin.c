@@ -51,16 +51,16 @@ bool argand_glyph_valid(ArgandGlyph glyph)
 
 bool argand_glyph_ramp_valid(const ArgandGlyphRamp *ramp)
 {
-    if (ramp->count == 1 || ramp->count > ARGAND_GLYPH_RAMP_STEPS) return false;
-    for (uint8_t i = 0; i < ramp->count; ++i)
+    if (ramp->count == 1 || (ramp->count && !ramp->steps)) return false;
+    for (uint32_t i = 0; i < ramp->count; ++i)
         if (!ramp->steps[i].length || !argand_glyph_valid(ramp->steps[i])) return false;
     return true;
 }
 
 bool argand_glyph_pattern_valid(const ArgandGlyphPattern *pattern)
 {
-    if (pattern->count > ARGAND_GLYPH_PATTERN_STEPS) return false;
-    for (uint8_t i = 0; i < pattern->count; ++i)
+    if (pattern->count && !pattern->glyphs) return false;
+    for (uint32_t i = 0; i < pattern->count; ++i)
         if (!pattern->glyphs[i].length || !argand_glyph_valid(pattern->glyphs[i])) return false;
     return true;
 }
@@ -77,54 +77,64 @@ ArgandByteView argand_glyph_view(const ArgandGlyph *glyph, const char *stock)
     return glyph->length ? (ArgandByteView){glyph->utf8,glyph->length} : (ArgandByteView){stock,strlen(stock)};
 }
 
-static ArgandGlyphRamp ramp_of(const char *const *steps, uint8_t count)
-{
-    ArgandGlyphRamp ramp = {.count = count};
-    for (uint8_t i = 0; i < count; ++i) ramp.steps[i] = argand_glyph_text(steps[i]);
-    return ramp;
-}
+/* A glyph from a string literal, as argand_glyph_text builds it. */
+#define GLYPH(s) {s, (uint8_t)(sizeof(s) - 1)}
+#define RAMP(steps) ((ArgandGlyphRamp){steps, (uint32_t)(sizeof(steps) / sizeof(*(steps)))})
 
 ArgandGlyphRamp argand_glyph_ramp(ArgandGlyphRampKind kind)
 {
-    static const char *const solid[] = {" ","█"};
-    static const char *const right[] = {" ","▏","▎","▍","▌","▋","▊","▉","█"};
-    static const char *const up[] = {" ","▁","▂","▃","▄","▅","▆","▇","█"};
-    static const char *const braille_right[] = {" ","⡇","⣿"};
-    static const char *const braille_up[] = {" ","⣀","⣤","⣶","⣿"};
-    static const char *const shade[] = {" ","░","▒","▓","█"};
-    static const char *const squares[] = {"□","■"};
-    static const char *const line[] = {"─","▄"};
-    static const char *const ascii[] = {"-","#"};
+    static const ArgandGlyph solid[] = {GLYPH(" "),GLYPH("█")};
+    static const ArgandGlyph right[] = {GLYPH(" "),GLYPH("▏"),GLYPH("▎"),GLYPH("▍"),GLYPH("▌"),GLYPH("▋"),GLYPH("▊"),GLYPH("▉"),GLYPH("█")};
+    static const ArgandGlyph up[] = {GLYPH(" "),GLYPH("▁"),GLYPH("▂"),GLYPH("▃"),GLYPH("▄"),GLYPH("▅"),GLYPH("▆"),GLYPH("▇"),GLYPH("█")};
+    static const ArgandGlyph braille_right[] = {GLYPH(" "),GLYPH("⡇"),GLYPH("⣿")};
+    static const ArgandGlyph braille_up[] = {GLYPH(" "),GLYPH("⣀"),GLYPH("⣤"),GLYPH("⣶"),GLYPH("⣿")};
+    static const ArgandGlyph shade[] = {GLYPH(" "),GLYPH("░"),GLYPH("▒"),GLYPH("▓"),GLYPH("█")};
+    static const ArgandGlyph squares[] = {GLYPH("□"),GLYPH("■")};
+    static const ArgandGlyph line[] = {GLYPH("─"),GLYPH("▄")};
+    static const ArgandGlyph ascii[] = {GLYPH("-"),GLYPH("#")};
     switch (kind) {
-    case ARGAND_RAMP_SOLID: return ramp_of(solid,2);
-    case ARGAND_RAMP_EIGHTHS_RIGHT: return ramp_of(right,9);
-    case ARGAND_RAMP_EIGHTHS_UP: return ramp_of(up,9);
-    case ARGAND_RAMP_BRAILLE_RIGHT: return ramp_of(braille_right,3);
-    case ARGAND_RAMP_BRAILLE_UP: return ramp_of(braille_up,5);
-    case ARGAND_RAMP_SHADE: return ramp_of(shade,5);
-    case ARGAND_RAMP_SQUARES: return ramp_of(squares,2);
-    case ARGAND_RAMP_LINE: return ramp_of(line,2);
-    case ARGAND_RAMP_ASCII: return ramp_of(ascii,2);
+    case ARGAND_RAMP_SOLID: return RAMP(solid);
+    case ARGAND_RAMP_EIGHTHS_RIGHT: return RAMP(right);
+    case ARGAND_RAMP_EIGHTHS_UP: return RAMP(up);
+    case ARGAND_RAMP_BRAILLE_RIGHT: return RAMP(braille_right);
+    case ARGAND_RAMP_BRAILLE_UP: return RAMP(braille_up);
+    case ARGAND_RAMP_SHADE: return RAMP(shade);
+    case ARGAND_RAMP_SQUARES: return RAMP(squares);
+    case ARGAND_RAMP_LINE: return RAMP(line);
+    case ARGAND_RAMP_ASCII: return RAMP(ascii);
     }
     return (ArgandGlyphRamp){0};
 }
+#undef RAMP
 
-ArgandGlyphPattern argand_glyph_pattern(const char *utf8, ArgandTimeUs step_us)
+/* Each scalar of text as one glyph, counted; written to glyphs when given. */
+static bool pattern_glyphs(ArgandByteView text, ArgandGlyph *glyphs, size_t *count)
 {
-    ArgandGlyphPattern pattern = {.step_us = step_us};
-    if (!utf8) return pattern;
-    const ArgandByteView text = {utf8,strlen(utf8)};
-    size_t offset = 0;
+    size_t offset = 0, n = 0;
     while (offset < text.count) {
         const size_t first = offset;
         uint32_t scalar;
-        if (pattern.count == ARGAND_GLYPH_PATTERN_STEPS ||
-            argand_utf8_decode(text,&offset,&scalar) != ARGAND_RESULT_OK) return (ArgandGlyphPattern){0};
-        const ArgandGlyph glyph = argand_glyph_utf8((ArgandByteView){utf8 + first,offset - first});
-        if (!glyph.length) return (ArgandGlyphPattern){0};
-        pattern.glyphs[pattern.count++] = glyph;
+        if (argand_utf8_decode(text,&offset,&scalar) != ARGAND_RESULT_OK) return false;
+        const ArgandGlyph glyph = argand_glyph_utf8((ArgandByteView){text.data + first,offset - first});
+        if (!glyph.length) return false;
+        if (glyphs) glyphs[n] = glyph;
+        ++n;
     }
-    return pattern;
+    *count = n;
+    return true;
+}
+
+ArgandResult argand_glyph_pattern(const char *utf8, ArgandTimeUs step_us, ArgandGlyph *glyphs, size_t capacity,
+                                  ArgandGlyphPattern *out)
+{
+    if (!utf8 || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandByteView text = {utf8,strlen(utf8)};
+    size_t count;
+    if (!pattern_glyphs(text,NULL,&count)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (count > capacity || count > UINT32_MAX || (count && !glyphs)) return ARGAND_RESULT_OUT_OF_RANGE;
+    pattern_glyphs(text,glyphs,&count);
+    *out = (ArgandGlyphPattern){.glyphs = count ? glyphs : NULL, .count = (uint32_t)count, .step_us = step_us};
+    return ARGAND_RESULT_OK;
 }
 
 ArgandByteView argand_glyph_pattern_at(const ArgandGlyphPattern *pattern, int64_t index, ArgandTimeUs now,

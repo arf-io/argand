@@ -99,7 +99,7 @@ static void run(ArgandColorMode color, Mode mode, unsigned frames, const ArgandP
 {
     Sink sink = {0};
     const ArgandAnsiPresenter presenter = {
-        .capabilities = {.color = color, .interactive = true, .utf8 = true, .half_blocks = true, .braille = true,
+        .capabilities = {.color = color, .interactive = true, .utf8 = true, .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                          .width = {ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}},
         .matte = {0, 0, 0, 0}, .palette = *palette, .write = count, .write_context = &sink};
     ArgandFrame *frame;
@@ -116,9 +116,9 @@ static void run(ArgandColorMode color, Mode mode, unsigned frames, const ArgandP
         const unsigned long long bytes_before = sink.bytes;
         const clock_t start = clock();
         ArgandResult result;
-        if (mode == FULL) result = argand_ansi_present((void *)&presenter, frame, 0);
+        if (mode == FULL) result = argand_ansi_present((void *)&presenter, frame, NULL, 0);
         else if (mode == FULL_BUFFERED) result = argand_ansi_diff_present_full(diff, &presenter, frame, true);
-        else result = argand_ansi_diff_present(diff, &presenter, frame, true);
+        else result = argand_ansi_diff_present(diff, &presenter, frame, NULL, true);
         const clock_t elapsed = clock() - start;
         CHECK(result == ARGAND_RESULT_OK);
         /* Frame 0 is the initial full paint; report it apart from the animation. */
@@ -145,7 +145,7 @@ static void run(ArgandColorMode color, Mode mode, unsigned frames, const ArgandP
         const unsigned repeats = 2000;
         const unsigned long long before = sink.bytes;
         const clock_t start = clock();
-        for (unsigned i = 0; i < repeats; ++i) CHECK(argand_ansi_diff_present(diff, &presenter, frame, true) == ARGAND_RESULT_OK);
+        for (unsigned i = 0; i < repeats; ++i) CHECK(argand_ansi_diff_present(diff, &presenter, frame, NULL, true) == ARGAND_RESULT_OK);
         const clock_t elapsed = clock() - start;
         CHECK(sink.bytes == before);
         printf("  %-26s %4u frames %9d bytes/frame %8d writes/frame %8.1f us/frame\n", "differential, unchanged",

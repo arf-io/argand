@@ -126,6 +126,16 @@ edge = {'op': 'widget', 'id': 4, 'kind': 'edge', 'x': 4, 'y': 3, 'width': 40, 'h
 check(drawn('an edge', [{**edge, 'data': [0, 0, 1, 1]}]) != sky, 'an edge is drawn')
 refused('an edge with numbers left over', [{**edge, 'data': [0, 0, 1, 1, 2, 0]}], 'data', 'two points')
 
+# ---- electrical arcs ----
+# The arc's points reach the weather glue (catalog-electrical), which keeps its own copy for the arc to borrow.
+arc = {'op': 'electrical-arc', 'id': 1, 'seed': 7,
+       'points': [{'position': [-8, 6, 0], 'parent': -1}, {'position': [0, 10, 0], 'parent': 0}, {'position': [8, 6, 0], 'parent': 1}]}
+for at in (120000, 400000):
+    before, after = drawn('a sky at %d us' % at, [], time_us=at), drawn('an arc at %d us' % at, [arc], time_us=at)
+    check(any(after.get(cell) != shown for cell, shown in before.items()), f'an arc of three points is drawn at {at} us')
+first_parent = {**arc, 'points': [{**arc['points'][0], 'parent': 0}] + arc['points'][1:]}
+refused('an arc whose first point has a parent', [first_parent], 'topology')
+
 if failures:
     sys.exit(f'{failures} failed')
 print('catalog objects ok')

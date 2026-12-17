@@ -7,6 +7,7 @@ from ._bridge import CallbackOwner, CallError
 from ._cells import Cell, read_cell  # noqa: F401  (Cell is re-exported)
 from ._components import available_components
 from ._values import mount_options
+from .damage import read_damage
 from .assets import AssetsMixin
 from .color_picker import ColorPickerMixin
 from .component import OPS, point, size, style
@@ -94,7 +95,7 @@ def _label(text, foreground, background):
     owner, view = counted(text)
     label_style = {
         "width": {"ambiguous": lib.ARGAND_WIDTH_ONE, "emoji": lib.ARGAND_WIDTH_TWO},
-        "wrap": lib.ARGAND_WRAP_NONE, "align": lib.ARGAND_TEXT_ALIGN_START,
+        "wrap": lib.ARGAND_WRAP_NONE, "align": lib.ARGAND_ALIGN_START,
         "direction": lib.ARGAND_DIRECTION_AUTO, "tab_stop": 4,
         "color": style(foreground, background),
     }
@@ -258,7 +259,7 @@ class Tree(CallbackOwner, ControlsMixin, PlotMixin, PaintHookMixin, PostProcessM
             return self._node(out[0])
 
     def mount_box(self, *, parent=None, kind=lib.ARGAND_BOX_LAYOUT_STACK, padding=(0, 0, 0, 0), gap=0,
-                  horizontal=lib.ARGAND_BOX_START, vertical=lib.ARGAND_BOX_START, fallback=None, items=(),
+                  horizontal=lib.ARGAND_ALIGN_START, vertical=lib.ARGAND_ALIGN_START, fallback=None, items=(),
                   offset=(0, 0), mount=None):
         """Mount a box layout. `fallback` and each of `items` are (columns, rows, grow_columns,
         grow_rows) with columns and rows as (min, max) or (min, None) for unbounded;
@@ -274,7 +275,7 @@ class Tree(CallbackOwner, ControlsMixin, PlotMixin, PaintHookMixin, PostProcessM
             return self._node(out[0])
 
     def set_box(self, node, *, kind=lib.ARGAND_BOX_LAYOUT_STACK, padding=(0, 0, 0, 0), gap=0,
-                horizontal=lib.ARGAND_BOX_START, vertical=lib.ARGAND_BOX_START, fallback=None, items=(),
+                horizontal=lib.ARGAND_ALIGN_START, vertical=lib.ARGAND_ALIGN_START, fallback=None, items=(),
                 offset=(0, 0)):
         """Replace the configuration of a mounted box layout."""
         with self._lock:
@@ -349,6 +350,13 @@ class Tree(CallbackOwner, ControlsMixin, PlotMixin, PaintHookMixin, PostProcessM
     def frame(self):
         with self._lock:
             return Frame(self, self._revision) if lib.argand_tree_frame(self._handle()) != ffi.NULL else None
+
+    def damage(self):
+        """What the last successful publish changed: a `Damage`. Generation 0, with FIRST, before the first publish."""
+        with self._lock:
+            out = ffi.new("ArgandDamageView *")
+            check(lib.argand_tree_damage(self._handle(), out))
+            return read_damage(out)
 
     def geometry(self, node):
         with self._lock:

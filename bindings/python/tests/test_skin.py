@@ -30,10 +30,12 @@ class GlyphValueTests(unittest.TestCase):
         self.assertEqual(GlyphRamp.stock(RampKind.ASCII).steps, ("-", "#"))
         pattern = GlyphPattern.of("─·_‾-━", 150000)
         self.assertEqual((len(pattern.glyphs), pattern.step_us, pattern.glyphs[5]), (6, 150000, "━"))
-        with self.assertRaises(ValueError):
-            GlyphPattern.of("123456789")
+        # Any number of glyphs, more than the eight a pattern once held.
+        self.assertEqual(GlyphPattern.of("123456789").glyphs, tuple("123456789"))
         with self.assertRaises(ValueError):
             GlyphPattern.of("a漢")
+        with self.assertRaises(ValueError):
+            GlyphPattern.of("")
         self.assertEqual(BorderGlyphs.stock(BorderStyle.ROUNDED).top_left, "╭")
         self.assertEqual(ControlMarks.stock().checkbox_on, "[x] ")
 
@@ -75,6 +77,16 @@ class ProgressTests(unittest.TestCase):
             publish(tree, 4, 1)
             self.assertEqual(glyphs(tree, 0, 4), ["◆", "◆", "·", "·"])
             self.assertEqual(tree.progress(node).ramp.steps, ("·", "◆"))
+
+            # Seventeen steps, more than the nine a ramp once held, resolve a
+            # sixteenth of a cell: 41 of 64 over two cells is 20 sixteenths.
+            fine = replace(options, value=41, ramp=GlyphRamp(tuple("abcdefghijklmnopq")))
+            tree.set_progress(node, fine)
+            publish(tree, 2, 1)
+            self.assertEqual(glyphs(tree, 0, 2), ["q", "e"])
+            self.assertEqual(tree.progress(node).ramp, fine.ramp)
+            tree.set_progress(node, options)
+            publish(tree, 4, 1)
 
             with self.assertRaises(NativeError) as refused:
                 tree.set_progress(node, replace(options, ramp=GlyphRamp(("·",))))
@@ -155,7 +167,11 @@ class RuleAndPanelTests(unittest.TestCase):
             self.assertEqual(glyphs(tree, 0, 4)[3], "─")
             self.assertEqual(glyphs(tree, 1, 8), ["◆"] + ["═"] * 6 + ["┐"])
             with self.assertRaises(ValueError):
-                tree.set_rule(rule, RuleOptions(pattern=GlyphPattern(("─",) * 9)))
+                tree.set_rule(rule, RuleOptions(pattern=GlyphPattern(("─", "漢"))))
+            # Ten glyphs, more than the eight a pattern once held, repeat along the rule.
+            tree.set_rule(rule, RuleOptions(color=INK, pattern=GlyphPattern.of("0123456789")))
+            publish(tree, 12, 4)
+            self.assertEqual(glyphs(tree, 0, 12), list("012345678901"))
 
 
 class ControlMarkTests(unittest.TestCase):

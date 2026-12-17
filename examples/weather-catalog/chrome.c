@@ -55,7 +55,7 @@ static ArgandResult scene_paint(const void *state, ArgandPaintContext *paint, Ar
     const Chrome *c = state;
     for (int32_t y = 0; y < (int32_t)size.rows; ++y)
         for (int32_t x = 0; x < (int32_t)size.columns; ++x) {
-            ArgandLayerCell cell;
+            ArgandDrawnCell cell;
             ArgandResult r = argand_cell_layer_get(c->scene, (ArgandCellPoint){x, y}, &cell);
             if (r == ARGAND_RESULT_OK) r = argand_paint_fill(paint, (ArgandCellRect){{x, y}, {1, 1}}, cell.background);
             if (r == ARGAND_RESULT_OK && cell.scalar != 32) {
@@ -82,7 +82,7 @@ static ArgandResult header_paint(void *user, ArgandPaintContext *paint, ArgandCe
     return r;
 }
 
-static ArgandResult band(Chrome *c, ArgandBoxInsets padding, ArgandBoxItem item, ArgandBoxAlign cross, ArgandNodeId *out)
+static ArgandResult band(Chrome *c, ArgandBoxInsets padding, ArgandBoxItem item, ArgandAlign cross, ArgandNodeId *out)
 {
     const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = padding, .vertical = cross, .fallback = item};
     return argand_box_layout_mount(c->tree, c->layers, plain, &layout, out);
@@ -95,7 +95,7 @@ static ArgandResult header(Chrome *c)
     const uint32_t w = c->size.columns;
     ArgandNodeId slot, bar;
     const ArgandBoxLayout row = {.kind = ARGAND_BOX_LAYOUT_STACK, .fallback = {.columns = {.min = w, .max = w, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = false, .grow_rows = false}};
-    ArgandResult r = band(c, (ArgandBoxInsets){0}, (ArgandBoxItem){.columns = {.min = w, .max = w, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = false, .grow_rows = false}, ARGAND_BOX_START, &slot);
+    ArgandResult r = band(c, (ArgandBoxInsets){0}, (ArgandBoxItem){.columns = {.min = w, .max = w, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = false, .grow_rows = false}, ARGAND_ALIGN_START, &slot);
     if (r == ARGAND_RESULT_OK) r = argand_box_layout_mount(c->tree, slot, plain, &row, &bar);
     if (r == ARGAND_RESULT_OK) r = argand_tree_set_paint_hook(c->tree, bar, &hook);
     return r;
@@ -124,13 +124,16 @@ static ArgandResult prompt(Chrome *c, ArgandEditor *editor)
     o.caret = (ArgandCaretOptions){.shape = ARGAND_CARET_TINT, .color = rgb(0xaaa0a2), .style = breathe};
     o.min_rows = 1;
     o.max_rows = 8 < c->size.rows - 5 ? 8 : c->size.rows - 5;
-    o.labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT(">"), .anchor = ARGAND_PROMPT_TOP_LEFT, .max_columns = 1,
-                                                    .ink = {.color = rgb(0xbbd7c5), .alpha = 1}, .above = true};
-    o.repaint_us = 20000;
+    static ArgandPromptLabel chevron;   /* The prompt copies it; set_prompt may read it again. */
+    chevron = (ArgandPromptLabel){.text = TEXT(">"), .anchor = ARGAND_PROMPT_TOP_LEFT, .max_columns = 1,
+                                  .ink = {.color = rgb(0xbbd7c5), .alpha = 1}, .above = true};
+    o.labels = &chevron;
+    o.label_count = 1;
+    o.repaint_us = ARGAND_FRAME_US;
     ArgandNodeId slot, node;
     const uint32_t w = c->size.columns;
     ArgandResult r = band(c, (ArgandBoxInsets){.left = 0, .top = 0, .right = 0, .bottom = 2}, (ArgandBoxItem){.columns = {.min = w, .max = w, .bounded = true}, .rows = {.min = 0, .max = 0, .bounded = false}, .grow_columns = false, .grow_rows = false},
-                          ARGAND_BOX_END, &slot);
+                          ARGAND_ALIGN_END, &slot);
     if (r == ARGAND_RESULT_OK) r = argand_prompt_mount(c->tree, slot, focusable, &o, &node);
     if (r == ARGAND_RESULT_OK) r = argand_tree_tick(c->tree, 0, ARGAND_MOTION_FULL);
     if (r == ARGAND_RESULT_OK) r = argand_tree_publish(c->tree, c->size);
@@ -218,7 +221,7 @@ ArgandResult chrome_compose(const Scene *scene, const ArgandCellLayer *layer, Ar
     if (r == ARGAND_RESULT_OK && scene->label_count) {
         r = band(c, (ArgandBoxInsets){0}, (ArgandBoxItem){.columns = {.min = c->size.columns, .max = c->size.columns, .bounded = true},
                                                    .rows = {.min = c->size.rows, .max = c->size.rows, .bounded = true}, .grow_columns = false, .grow_rows = false},
-                 ARGAND_BOX_START, &text_slot);
+                 ARGAND_ALIGN_START, &text_slot);
         const ArgandBoxLayout whole = {.kind = ARGAND_BOX_LAYOUT_STACK,
                                        .fallback = {.columns = {.min = c->size.columns, .max = c->size.columns, .bounded = true},
                                                     .rows = {.min = c->size.rows, .max = c->size.rows, .bounded = true}, .grow_columns = false, .grow_rows = false}};

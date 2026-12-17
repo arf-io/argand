@@ -45,8 +45,8 @@ query. `NULL` hints read `TERM`, `COLORTERM`, the locale (`LC_ALL`, then
   `en_US.UTF_8`, with an underscore, is not, and then every glyph outside
   ASCII is drawn as `?` (observed: the progress bar of a test screen came
   out as a row of `?`).
-- **half_blocks, braille**: UTF-8, and either not interactive or a family
-  from the first list.
+- **glyphs** (`ARGAND_GLYPH_SET_HALF_BLOCKS`, `ARGAND_GLYPH_SET_BRAILLE`):
+  UTF-8, and either not interactive or a family from the first list.
 - **pointer, bracketed_paste**: the host is available and the family is
   from the first list.
 - **width**: ambiguous-width characters one column, emoji two.
@@ -207,8 +207,13 @@ yourself:
 ArgandAnsiPresenter presenter = {.capabilities = report.capabilities,
                              .write = file_write, .write_context = stdout};
 const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-argand_frame_present(&sink, frame, now);
+argand_frame_present(&sink, frame, NULL, now);
 ```
+
+The damage is NULL here: `argand_ansi_present` writes every cell whatever it
+says. A sink of your own that sends only what changed takes the tree's damage
+(`ArgandDamageView damage; argand_tree_damage(tree, &damage);`) and is passed
+`&damage`.
 
 With `interactive` false, `argand_ansi_present` writes plain rows with no
 control sequences. `tests/consumer/terminal_profile.c` does exactly this;

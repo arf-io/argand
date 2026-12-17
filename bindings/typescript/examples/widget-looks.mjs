@@ -63,12 +63,12 @@ function widget(tree) {
     const rule = tree.mountRule({ style: { foreground: ink, background: fill }, pattern: sdk.glyphPattern("─·_‾-━", 150000n) },
       { parent: slot });
     // The rule inks each cell with a hue that advances along it and with time.
-    tree.setPaintHook(rule, { repaintUs: 20000n, glyph: cell =>
+    tree.setPaintHook(rule, { repaintUs: 16666n, glyph: cell =>
       ({ style: { ...cell.style, foreground: oklch(0.70, 0.065, Number((BigInt(cell.lead.x * 7) + cell.now / 20000n) % 360n)) } }) });
   } else if (kind === "digits") {
     tree.mountDigits({ value: active ? 92n : 67n, foreground: ink, background: fill, face: "segments", minimumDigits: 2,
       sampling: "braille", average: "srgb", reveal, ground: { kind: "beneath" }, cellRule: "block",
-      ink: { repaintUs: 20000n, color: at => oklch(0.78, 0.11, Number((BigInt(at.segment * 47 + at.slot * 90) + at.now / 20000n) % 360n)) } },
+      ink: { repaintUs: 16666n, color: at => oklch(0.78, 0.11, Number((BigInt(at.segment * 47 + at.slot * 90) + at.now / 20000n) % 360n)) } },
     { parent: slot });
   } else if (kind === "donut") {
     const weights = [3, 5, 2, 4];

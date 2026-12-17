@@ -8,15 +8,14 @@
 use crate::shade::{shade_trampoline, ShadeFn, ShadeState, SubcellPaint, SubcellState};
 use crate::tree::Kept;
 use crate::{
-    bytes, raw, status, BorderGlyphs, CallError, CellStyle, ControlStyle, GlyphPattern, Intent,
+    bytes, raw, status, BorderGlyphs, CallError, CellStyle, ControlStyle, GlyphPattern, GlyphRamp, Intent,
     MountOptions, NativeError, Node, ShadeCell, ShadeSample, Tree,
 };
 use std::ffi::c_void;
 
 pub use raw::{
     ArgandControlEvent as ControlEvent, ArgandCursorOptions as CursorOptions,
-    ArgandLabelStyle as LabelStyle, ArgandProgressOptions as ProgressOptions,
-    ArgandRuleOptions as RuleOptions, ArgandScrollBarOptions as ScrollBarOptions,
+    ArgandLabelStyle as LabelStyle, ArgandScrollBarOptions as ScrollBarOptions,
 };
 
 /// A panel background drawn over the fill and beneath the frame. The shade
@@ -86,14 +85,14 @@ impl PanelOptions<'_> {
             }
         });
         let background = match state.as_mut() {
-            None => raw::ArgandPanelBackground::default(),
-            Some(BackgroundState::Shade(shade)) => raw::ArgandPanelBackground {
+            None => raw::ArgandShadeHook::default(),
+            Some(BackgroundState::Shade(shade)) => raw::ArgandShadeHook {
                 shade: Some(shade_trampoline::<Box<ShadeFn>>),
                 context: std::ptr::from_mut(&mut **shade).cast::<c_void>(),
             },
             Some(BackgroundState::Subcells(paint)) => {
                 let (shade, context) = paint.shade();
-                raw::ArgandPanelBackground { shade, context }
+                raw::ArgandShadeHook { shade, context }
             }
         };
         let native = raw::ArgandPanelOptions {
@@ -139,10 +138,63 @@ impl WaitOptions<'_> {
             style: self.style,
             phase_us: self.phase_us,
             ascii: self.ascii,
-            frames: self.frames,
+            frames: self.frames.native(),
             sequence: bytes(self.sequence),
             ink: self.ink,
             ink_alpha: self.ink_alpha,
+        }
+    }
+}
+
+/// Options of a rule. The stock glyph is a light line, or ASCII with
+/// `ascii`; a pattern repeats along the rule and travels when it has a step.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RuleOptions {
+    pub vertical: bool,
+    pub ascii: bool,
+    pub color: CellStyle,
+    pub pattern: GlyphPattern,
+}
+
+impl RuleOptions {
+    /// The native record, borrowing the pattern's glyphs for the call.
+    fn native(&self) -> raw::ArgandRuleOptions {
+        raw::ArgandRuleOptions {
+            vertical: self.vertical,
+            ascii: self.ascii,
+            color: self.color,
+            pattern: self.pattern.native(),
+        }
+    }
+}
+
+/// Options of a progress bar. It fills from the left or the top, or from
+/// the far end when reversed; the ramp resolves the boundary cell, and the
+/// empty ramp selects the stock one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ProgressOptions {
+    pub value: u32,
+    pub maximum: u32,
+    pub filled: CellStyle,
+    pub remaining: CellStyle,
+    pub vertical: bool,
+    pub reversed: bool,
+    pub ascii: bool,
+    pub ramp: GlyphRamp,
+}
+
+impl ProgressOptions {
+    /// The native record, borrowing the ramp's steps for the call.
+    fn native(&self) -> raw::ArgandProgressOptions {
+        raw::ArgandProgressOptions {
+            value: self.value,
+            maximum: self.maximum,
+            filled: self.filled,
+            remaining: self.remaining,
+            vertical: self.vertical,
+            reversed: self.reversed,
+            ascii: self.ascii,
+            ramp: self.ramp.native(),
         }
     }
 }
@@ -262,16 +314,18 @@ impl Tree {
         &mut self,
         parent: Option<&Node>,
         mount: MountOptions,
-        rule: RuleOptions,
+        rule: &RuleOptions,
     ) -> Result<Node, CallError> {
+        let native = rule.native();
         self.mount_with(parent, |tree, parent, out| unsafe {
-            raw::argand_rule_mount(tree, parent, mount, rule, out)
+            raw::argand_rule_mount(tree, parent, mount, native, out)
         })
     }
 
-    pub fn set_rule(&mut self, node: &Node, rule: RuleOptions) -> Result<(), CallError> {
+    pub fn set_rule(&mut self, node: &Node, rule: &RuleOptions) -> Result<(), CallError> {
+        let native = rule.native();
         self.call_with(node, |tree, id| unsafe {
-            raw::argand_rule_set(tree, id, rule)
+            raw::argand_rule_set(tree, id, native)
         })
     }
 
@@ -315,27 +369,40 @@ impl Tree {
         &mut self,
         parent: Option<&Node>,
         mount: MountOptions,
-        options: ProgressOptions,
+        options: &ProgressOptions,
     ) -> Result<Node, CallError> {
+        let native = options.native();
         self.mount_with(parent, |tree, parent, out| unsafe {
-            raw::argand_progress_mount(tree, parent, mount, options, out)
+            raw::argand_progress_mount(tree, parent, mount, native, out)
         })
     }
 
     /// An invalid glyph or ramp fails with `ARGAND_RESULT_INVALID_ARGUMENT` and
     /// leaves the prior options.
-    pub fn set_progress(&mut self, node: &Node, options: ProgressOptions) -> Result<(), CallError> {
+    pub fn set_progress(&mut self, node: &Node, options: &ProgressOptions) -> Result<(), CallError> {
+        let native = options.native();
         self.call_with(node, |tree, id| unsafe {
-            raw::argand_progress_set(tree, id, options)
+            raw::argand_progress_set(tree, id, native)
         })
     }
 
+    /// The bar's options, its ramp copied out of the bar.
     pub fn progress(&self, node: &Node) -> Result<ProgressOptions, NativeError> {
-        let mut out = ProgressOptions::default();
+        let mut out = raw::ArgandProgressOptions::default();
         self.read_with(node, |tree, id| unsafe {
             raw::argand_progress_get(tree, id, &mut out)
         })?;
-        Ok(out)
+        Ok(ProgressOptions {
+            value: out.value,
+            maximum: out.maximum,
+            filled: out.filled,
+            remaining: out.remaining,
+            vertical: out.vertical,
+            reversed: out.reversed,
+            ascii: out.ascii,
+            // The bar's steps live until its next set; copied before then.
+            ramp: unsafe { GlyphRamp::from_native(out.ramp) },
+        })
     }
 
     pub fn mount_scrollbar(

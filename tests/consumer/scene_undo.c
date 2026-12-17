@@ -1,5 +1,6 @@
 /* Undo and redo in the editors a scene creates: the prompt and editor ops keep an undo history, through the
- * conventional key map and through modal commands; a draft or a restored state starts a new history. */
+ * conventional key map and through modal commands; a draft or a restored state starts a new history. And a modal
+ * prompt's motions, named in the scene, move the caret where their names say. */
 #include <argand/scene.h>
 
 #include <stdio.h>
@@ -64,6 +65,34 @@ static void walk(const char *element_op)
     ctrl("y", 0);
     ctrl("y", 0);
     CHECK(shows("abcde") && !shows("abcdef"));
+}
+
+/* Each motion by its name: a mark pasted after the move shows where the caret is. */
+static void motions(void)
+{
+    static const char *const keys[][2] = {{"n", "row-down"}, {"a", "line-start"}, {"p", "row-up"}, {"e", "line-end"},
+                                          {"f", "line-first"}, {"l", "line-last"}, {"w", "word-next"}, {"b", "word-previous"}};
+    char op[2048], *at = op;
+    const char *const end = op + sizeof op;
+    at += snprintf(at, (size_t)(end - at), "[{\"op\":\"prompt\",\"id\":\"p\",\"lines\":\"multiline\",\"text\":\"ab cd\\n  ef gh\","
+                   "\"textInk\":{\"color\":\"#ffffff\",\"alpha\":1},\"modal\":{\"modes\":[{\"label\":\"\",\"inserts\":true,\"bindings\":[");
+    for (size_t i = 0; i < sizeof keys / sizeof *keys; ++i)
+        at += snprintf(at, (size_t)(end - at), "%s{\"key\":\"%s\",\"action\":\"move\",\"value\":\"%s\",\"modifiers\":[\"control\"],\"collapse\":true}",
+                       i ? "," : "", keys[i][0], keys[i][1]);
+    snprintf(at, (size_t)(end - at), "]}]}},{\"op\":\"focus\",\"id\":\"p\"}]");
+    CHECK(send("{\"op\":\"reset\"}") == ARGAND_RESULT_OK);
+    CHECK(send(op) == ARGAND_RESULT_OK && shows("ab cd") && shows("  ef gh"));
+    /* The caret starts at the start. */
+    ctrl("e", 0);                                   /* line-end: after "ab cd" */
+    CHECK(send("{\"op\":\"paste\",\"text\":\"1\"}") == ARGAND_RESULT_OK && shows("ab cd1"));
+    ctrl("n", 0);                                   /* row-down: the second row, at its end */
+    CHECK(send("{\"op\":\"paste\",\"text\":\"2\"}") == ARGAND_RESULT_OK && shows("  ef gh2"));
+    ctrl("f", 0);                                   /* line-first: before "ef", past the spaces */
+    CHECK(send("{\"op\":\"paste\",\"text\":\"3\"}") == ARGAND_RESULT_OK && shows("  3ef gh2"));
+    ctrl("a", 0);                                   /* line-start: before the spaces */
+    CHECK(send("{\"op\":\"paste\",\"text\":\"4\"}") == ARGAND_RESULT_OK && shows("4  3ef gh2"));
+    ctrl("p", 0);                                   /* row-up: into the first line, at its start or a column in as drawn */
+    CHECK(send("{\"op\":\"paste\",\"text\":\"5\"}") == ARGAND_RESULT_OK && shows("4  3ef gh2") && (shows("5ab cd1") || shows("a5b cd1")));
 }
 
 static void snapshots(void)
@@ -192,6 +221,7 @@ int main(void)
     walk(op);
     /* The editor op. */
     walk("{\"op\":\"editor\",\"id\":\"p\",\"text\":\"abc\"}");
+    motions();
     snapshots();
     limit();
     snprintf(op, sizeof op, "{\"op\":\"prompt\",\"id\":\"p\",\"parent\":\"root\",\"text\":\"abc\",%s}", ink);

@@ -46,7 +46,7 @@ static void names(void)
     CHECK(argand_stage_ink_count() == 4);
     static const char *const expected[] = {"solid", "hsv", "palette", "oklch"};
     for (size_t i = 0; i < 4; ++i) {
-        ArgandStageInkInfo info;
+        ArgandNameInfo info;
         size_t index = 9;
         ArgandStageInk ink;
         OK(argand_stage_ink_info(i, &info));
@@ -56,7 +56,7 @@ static void names(void)
         OK(argand_stage_ink_stock(info.name, &ink));
         CHECK(argand_stage_ink_valid(&ink) && ink.hue == (ArgandStageHue)i && ink.hue_step == 17 && ink.hue_speed == 24);
     }
-    ArgandStageInkInfo info;
+    ArgandNameInfo info;
     size_t index;
     ArgandStageInk ink = {.hue_step = 5};
     CHECK(argand_stage_ink_info(4, &info) == ARGAND_RESULT_OUT_OF_RANGE);
@@ -73,7 +73,7 @@ static void pinned(void)
                                         UINT64_C(0x99f8720cf984bae7)};
     for (size_t i = 0; i < 4; ++i) {
         ArgandStageInk ink;
-        OK(argand_stage_ink_info(i, &(ArgandStageInkInfo){0}));
+        OK(argand_stage_ink_info(i, &(ArgandNameInfo){0}));
         OK(argand_stage_ink_stock(i == 0 ? "solid" : i == 1 ? "hsv" : i == 2 ? "palette" : "oklch", &ink));
         const uint64_t d = digest(&ink);
         CHECK(d == digests[i]);
@@ -99,7 +99,7 @@ static void pinned(void)
 static void motion(void)
 {
     for (size_t i = 0; i < 4; ++i) {
-        ArgandStageInkInfo info;
+        ArgandNameInfo info;
         ArgandStageInk ink;
         ArgandRgba a, b, c;
         OK(argand_stage_ink_info(i, &info));
@@ -144,9 +144,9 @@ static void palette(void)
 {
     /* A palette paint of its own replaces the stock palette. */
     ArgandPatternMaterial pattern = argand_pattern_material_defaults();
+    static const ArgandRgba two[] = {{255, 0, 0, 255}, {0, 0, 255, 255}};
     pattern.palette_count = 2;
-    pattern.palette[0] = (ArgandRgba){255, 0, 0, 255};
-    pattern.palette[1] = (ArgandRgba){0, 0, 255, 255};
+    pattern.palette = two;
     ArgandPaint paint = {.kind = ARGAND_PAINT_SAMPLER, .opacity = 1};
     paint.content.sampler = (ArgandPaintSampler){.sample = argand_pattern_material_palette_paint, .user = &pattern};
     ArgandStageInk stock, own;
@@ -273,16 +273,15 @@ static void scene_fields(void)
         "{\"hueSpeed\":60,\"pattern\":{\"palette\":[\"#ff0000\",\"#00ff00\",\"#0000ff\"],\"wrap\":\"mirror\"}}",
         "{\"saturation\":300,\"brightness\":700}"};
     ArgandPatternMaterial pattern = argand_pattern_material_defaults();
+    static const ArgandRgba three[] = {{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}};
     pattern.palette_count = 3;
-    pattern.palette[0] = (ArgandRgba){255, 0, 0, 255};
-    pattern.palette[1] = (ArgandRgba){0, 255, 0, 255};
-    pattern.palette[2] = (ArgandRgba){0, 0, 255, 255};
+    pattern.palette = three;
     pattern.wrap = ARGAND_PATTERN_WRAP_MIRROR;
     ArgandPaint palette = {.kind = ARGAND_PAINT_SAMPLER, .opacity = 1};
     palette.content.sampler = (ArgandPaintSampler){.sample = argand_pattern_material_palette_paint, .user = &pattern};
     size_t same = 0;
     for (size_t i = 0; i < 4; ++i) {
-        ArgandStageInkInfo info;
+        ArgandNameInfo info;
         OK(argand_stage_ink_info(i, &info));
         OK(argand_stage_ink_stock(info.name, &c_ink));
         if (i == 0) { c_ink.color = (ArgandRgba){200, 100, 0, 255}; c_ink.pulse = true; c_ink.base = (ArgandRgba){0, 0, 0, 255}; }

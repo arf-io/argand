@@ -468,7 +468,7 @@ static ArgandResult shell_sync(ArgandSceneContext *c)
                         "\"selection\":{\"color\":\"#43637f\",\"alpha\":0.8},"
                         "\"caret\":{\"shape\":\"tint\",\"color\":\"#aaa0a2\",\"style\":\"weather-breathe\"},\"minRows\":1,\"maxRows\":8,"
                         "\"labels\":[{\"text\":\">\",\"anchor\":\"top-left\",\"maxColumns\":1,\"ink\":{\"color\":\"#bbd7c5\",\"alpha\":1},\"above\":true}],"
-                        "\"repaintUs\":20000},");
+                        "\"repaintUs\":16666},");
         const uint32_t over = view ? argand_json_field(view, 0, "prompt") : ARGAND_JSON_NONE;
         if (over != ARGAND_JSON_NONE && argand_json_token(view, over)->type == ARGAND_JSON_OBJECT && argand_json_token(view, over)->count) {
             const ArgandByteView span = argand_json_span(view, over);

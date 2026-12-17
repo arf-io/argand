@@ -330,7 +330,7 @@ static ArgandResult op_text_effect(ArgandSceneContext *c, const ArgandSceneArgs 
     o.layout = (ArgandTextLayoutOptions){.width = width_of(argand_scene_member(layout, "width")),
                                          .bounds = {.columns = axis_of(argand_scene_member(layout, "columns")), .rows = axis_of(argand_scene_member(layout, "rows"))},
                                          .wrap = (ArgandWrapMode)argand_scene_choice(argand_scene_member(layout, "wrap")),
-                                         .align = (ArgandTextAlign)argand_scene_choice(argand_scene_member(layout, "align")),
+                                         .align = (ArgandAlign)argand_scene_choice(argand_scene_member(layout, "align")),
                                          .base_direction = (ArgandDirection)argand_scene_choice(argand_scene_member(layout, "direction")),
                                          .tab_stop = (uint32_t)argand_scene_integer(argand_scene_member(layout, "tabStop")),
                                          .ellipsis = argand_scene_bool(argand_scene_member(layout, "ellipsis"))};
@@ -437,7 +437,7 @@ static ArgandResult op_mix_frame(ArgandSceneContext *c, const ArgandSceneArgs *a
 /* ---- shade ---- */
 
 static const ArgandSceneField subcell_fields[] = {
-    FLD("layout", ARGAND_SCENE_CHOICE, 0, 0, 0, "cell upper-lower left-right braille quadrants sextants octants wedges finest", NULL, NULL),
+    FLD("layout", ARGAND_SCENE_CHOICE, 0, 0, 0, "cell half-block half-columns braille quadrant sextant octant wedge finest", NULL, NULL),
     CBK("sample", "subcell-sample", 0, "The field: ArgandSubcellSample."),
     CBK("threshold", "subcell-threshold", 0, "Braille dot thresholds; absent raises a dot above 0.5."),
     FLD("ink", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL), FLD("paper", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL),
@@ -458,7 +458,7 @@ static const ArgandSceneField window_palette_fields[] = {
 };
 /* ArgandWindowBackgroundOptions: an absent member is the stock. */
 const ArgandSceneField scene_window_background_fields[15] = {
-    FLD("sampling", ARGAND_SCENE_CHOICE, 0, 0, 0, "half vertical braille cell quadrants sextants octants wedges finest", NULL,
+    FLD("sampling", ARGAND_SCENE_CHOICE, 0, 0, 0, "half-block half-columns braille cell quadrant sextant octant wedge finest", NULL,
         "Half blocks, side-by-side halves, braille dots, whole cells, parts of 2 x 2, 2 x 3 or 2 x 4, edges at an angle, or the closest of all but octants."),
     FLD("stars", ARGAND_SCENE_CHOICE, 0, 0, 0, "twinkle none", NULL, NULL),
     FLD("gradientScreens", ARGAND_SCENE_NUMBER, B, .01, 100, NULL, NULL, "Screens one turn of the ramp spans; absent: 0.75."),
@@ -478,8 +478,8 @@ const ArgandSceneField scene_window_background_fields[15] = {
 static const ArgandSceneField glass_fields[] = {
     FLD("color", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL), FLD("alpha", ARGAND_SCENE_NUMBER, B, 0, 1, NULL, NULL, NULL),
     {.name = "lines", .type = ARGAND_SCENE_STRING, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
-     .help = "ASCII text of the first four rows.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 4, .property = 0},
-    LIST_OF("ink", ARGAND_SCENE_COLOR, 0, 0, 4, "The ink of each line."),
+     .help = "ASCII text of the first rows, one a row.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
+    LIST_OF("ink", ARGAND_SCENE_COLOR, 0, 0, 0, "The ink of each line; a line without one is drawn in transparent black."),
     FLD("indent", ARGAND_SCENE_INTEGER, B, 0, 4096, NULL, NULL, "Columns kept clear on each side."),
 };
 static const ArgandSceneField recolor_story_fields[] = {
@@ -565,11 +565,11 @@ ArgandResult scene_window_background(ArgandSceneContext *c, const char *field, A
 #undef SET
     po.hue_offset = argand_scene_number(argand_scene_member(p, "hueOffset"));
     o.gradient_phase = argand_scene_number(argand_scene_member(options, "gradientPhase"));
-    o.sampling = (ArgandWindowBackgroundSampling)argand_scene_choice(argand_scene_member(options, "sampling"));
+    o.sampling = argand_scene_glyph_style(argand_scene_member(options, "sampling"));
     o.stars = (ArgandWindowBackgroundStars)argand_scene_choice(argand_scene_member(options, "stars"));
     o.variant = (ArgandWindowBackgroundVariant)argand_scene_choice(argand_scene_member(options, "variant"));
     o.cell_ink = (ArgandWindowBackgroundCellInk)argand_scene_choice(argand_scene_member(options, "cellInk"));
-    ArgandWindowBackgroundInfo info;
+    ArgandNameInfo info;
     if (argand_window_background_info(argand_scene_choice(name), &info)) return argand_scene_context_fail(c, field, "Unknown window background");
     ArgandWindowPalette *palette = malloc(sizeof *palette);
     if (!palette) return ARGAND_RESULT_ALLOCATION_FAILED;
@@ -589,7 +589,7 @@ ArgandResult scene_window_background(ArgandSceneContext *c, const char *field, A
 ArgandResult scene_page_palette(ArgandSceneContext *c, const char *field, ArgandSceneArg arg, ArgandPagePalette *out)
 {
     const ArgandByteView name = argand_scene_text(arg);
-    char text[SCENE_ID_BYTES + 1];
+    char text[64];          /* the longest palette name, with room */
     if (name.count >= sizeof text) return argand_scene_context_fail(c, field, "No palette has that name");
     memcpy(text, name.data, name.count);
     text[name.count] = 0;
@@ -663,20 +663,31 @@ static ArgandResult op_shade(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
         o.shade = argand_window_background_shade;
         o.context = b;
     } else if (argand_scene_present(glass)) {
-        /* The glass and copies of its lines, kept for this realization. */
-        struct GlassKept { ArgandWindowGlass glass; char lines[4][256]; } *g;
-        if ((r = argand_scene_context_keep(c, sizeof *g, (void **)&g))) return r;
-        memset(g, 0, sizeof *g);
+        /* The glass, its lines, their inks and copies of the text, kept in one block for this realization. */
         const ArgandSceneArg lines = argand_scene_member(glass, "lines"), ink = argand_scene_member(glass, "ink");
-        for (size_t i = 0; i < argand_scene_items(lines) && i < 4; i++) {
+        const size_t count = argand_scene_items(lines);
+        size_t text = 0;
+        for (size_t i = 0; i < count; i++) {
             const ArgandByteView t = argand_scene_text(argand_scene_item(lines, i));
             for (size_t k = 0; k < t.count; k++)
                 if ((unsigned char)t.data[k] < 32 || (unsigned char)t.data[k] > 126) return argand_scene_context_fail(c, "glass", "Glass lines are printable ASCII");
-            if (t.count >= sizeof g->lines[i]) return argand_scene_context_fail(c, "glass", "A glass line is longer than 255 characters");
-            memcpy(g->lines[i], t.data, t.count);
-            g->glass.lines[i] = (ArgandByteView){g->lines[i], t.count};
+            text += t.count;
         }
-        for (size_t i = 0; i < argand_scene_items(ink) && i < 4; i++) g->glass.ink[i] = argand_scene_color(argand_scene_item(ink, i));
+        struct GlassKept { ArgandWindowGlass glass; ArgandByteView views[]; } *g;
+        const size_t views = sizeof *g + count * sizeof(ArgandByteView), inks = views + count * sizeof(ArgandRgba);
+        if ((r = argand_scene_context_keep(c, inks + text, (void **)&g))) return r;
+        ArgandRgba *ink_of = (ArgandRgba *)((char *)g + views);
+        char *at = (char *)g + inks;
+        for (size_t i = 0; i < count; i++) {
+            const ArgandByteView t = argand_scene_text(argand_scene_item(lines, i));
+            if (t.count) memcpy(at, t.data, t.count);
+            g->views[i] = (ArgandByteView){at, t.count};
+            at += t.count;
+            ink_of[i] = i < argand_scene_items(ink) ? argand_scene_color(argand_scene_item(ink, i)) : (ArgandRgba){0};
+        }
+        g->glass.lines = g->views;
+        g->glass.ink = ink_of;
+        g->glass.line_count = count;
         g->glass.color = argand_scene_color(argand_scene_member(glass, "color"));
         g->glass.alpha = argand_scene_number(argand_scene_member(glass, "alpha"));
         g->glass.indent = (int32_t)argand_scene_integer(argand_scene_member(glass, "indent"));
@@ -690,7 +701,7 @@ static ArgandResult op_shade(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
     } else {
         o.shade = (ArgandCellShade)function_of(c, argand_scene_get(a, "shade"), &o.context, &r);
     }
-    o.subcells.layout = (ArgandSubcellLayout)argand_scene_choice(argand_scene_member(sub, "layout"));
+    o.subcells.layout = argand_scene_glyph_style(argand_scene_member(sub, "layout"));
     o.subcells.sample = (ArgandSubcellSample)function_of(c, argand_scene_member(sub, "sample"), &o.subcells.sample_context, &r);
     o.subcells.threshold = (ArgandSubcellThreshold)function_of(c, argand_scene_member(sub, "threshold"), &o.subcells.threshold_context, &r);
     o.subcells.ink = argand_scene_color(argand_scene_member(sub, "ink"));
@@ -776,7 +787,7 @@ static ArgandResult keymap_of(ArgandSceneContext *c, ArgandSceneArg list, Argand
         const ArgandSceneArg o = argand_scene_item(list, i);
         b[i] = (ArgandEditorBinding){.chord = {.key = key_of(argand_scene_member(o, "key")), .modifiers = modifiers_of(argand_scene_member(o, "modifiers"))},
                                      .action = (ArgandEditorAction)argand_scene_choice(argand_scene_member(o, "action")),
-                                     .move = (ArgandEditorMove)argand_scene_choice(argand_scene_member(o, "move")),
+                                     .move = (ArgandTextMove)argand_scene_choice(argand_scene_member(o, "move")),
                                      .slot = (size_t)argand_scene_integer(argand_scene_member(o, "slot")), .extend = argand_scene_bool(argand_scene_member(o, "extend")),
                                      .repeat = argand_scene_bool(argand_scene_member(o, "repeat"))};
     }
@@ -806,7 +817,8 @@ static ArgandCaretOptions caret_of(ArgandSceneContext *c, ArgandSceneArg o, Arga
     memset(&k, 0, sizeof k);
     k.shape = (ArgandCaretShape)argand_scene_choice(argand_scene_member(o, "shape"));
     k.glyph = argand_scene_glyph(argand_scene_member(o, "glyph"));
-    k.frames = pattern_of(argand_scene_member(o, "frames"));
+    const ArgandResult kept = pattern_of(c, argand_scene_member(o, "frames"), &k.frames);
+    if (kept) *status = kept;
     k.color = argand_scene_color(argand_scene_member(o, "color"));
     k.secondary = argand_scene_color(argand_scene_member(o, "secondary"));
     k.alpha = argand_scene_number(argand_scene_member(o, "alpha"));
@@ -1044,19 +1056,19 @@ static const ArgandSceneField look_fields[] = {
     FLD("waveAmplitude", ARGAND_SCENE_INTEGER, B, 0, 100000, NULL, NULL, NULL), DEGREES("baseHue", NULL),
     PERMILLE("saturation", NULL), PERMILLE("brightness", "How far the field mixes over base."), PERMILLE("grain", NULL),
     {.name = "palette", .type = ARGAND_SCENE_COLOR, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
-     .help = "The palette's stops.", .fields = NULL, .field_count = 0, .min_items = 1, .max_items = ARGAND_PROMPT_MATERIAL_COLORS, .property = 0},
+     .help = "The palette's stops.", .fields = NULL, .field_count = 0, .min_items = 1, .max_items = 0, .property = 0},
     FLD("bands", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Rows fall off from the focus row, as in the stock looks drawn around a prompt."),
     FLD("focusRow", ARGAND_SCENE_INTEGER, B, -1, 1000000, NULL, NULL, "-1 is the middle row."),
     FLD("rowSpeed", ARGAND_SCENE_INTEGER, B, 1, 1000000, NULL, NULL, "Thousandths of the speed each row away keeps."),
     PERMILLE("rowSaturation", NULL), PERMILLE("rowBrightness", NULL),
     FLD("stars", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, NULL), PERMILLE("starDensity", "Thousandths of cells holding a star."),
     FLD("starGlyphs", ARGAND_SCENE_CHOICE, 0, 0, 0, "mixed braille punctuation math custom", NULL, NULL),
-    FLD("glyphs", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, "The custom star glyphs, one character each (at most 32)."),
+    FLD("glyphs", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, "The custom star glyphs, one character each."),
     FLD("starPeriodMs", ARGAND_SCENE_INTEGER, B, 1, 1000000, NULL, NULL, NULL),
     FLD("starPeriodRangeMs", ARGAND_SCENE_INTEGER, B, 0, 1000000, NULL, NULL, NULL),
     PERMILLE("starDuty", NULL), PERMILLE("starAttack", NULL), PERMILLE("starFloor", NULL), PERMILLE("starPeak", NULL),
     {.name = "starPalette", .type = ARGAND_SCENE_COLOR, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
-     .help = "A star takes one of these.", .fields = NULL, .field_count = 0, .min_items = 1, .max_items = ARGAND_PROMPT_MATERIAL_COLORS, .property = 0},
+     .help = "A star takes one of these.", .fields = NULL, .field_count = 0, .min_items = 1, .max_items = 0, .property = 0},
     FLD("foreground", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, "Text and labels."), FLD("base", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, "The paper."),
     DEGREES("hueStep", "Degrees of hue from one index to the next."), DEGREES("hueSpeed", "Degrees of hue a second."),
     PERMILLE("hueSaturation", NULL), PERMILLE("hueBrightness", NULL), PERMILLE("textScrim", NULL),
@@ -1076,7 +1088,7 @@ static const ArgandSceneField look_fields[] = {
 /* The look the element names, with its options applied. */
 static ArgandResult look_of(ArgandSceneContext *c, const ArgandSceneArgs *a, ArgandPromptMaterial *m)
 {
-    ArgandPromptMaterialInfo info;
+    ArgandNameInfo info;
     if (argand_prompt_material_info(argand_scene_choice(argand_scene_get(a, "look")), &info) || argand_prompt_material_stock(info.name, m))
         return argand_scene_context_fail(c, "look", "Unknown look");
     const ArgandSceneArg o = argand_scene_get(a, "lookOptions");
@@ -1086,7 +1098,7 @@ static ArgandResult look_of(ArgandSceneContext *c, const ArgandSceneArgs *a, Arg
 #define SET_CHOICE(n, member, type) if (HAS(n)) m->member = (type)argand_scene_choice(argand_scene_member(o, n));
 #define SET_BOOL(n, member) if (HAS(n)) m->member = argand_scene_bool(argand_scene_member(o, n));
 #define SET_COLOR(n, member) if (HAS(n)) m->member = argand_scene_color(argand_scene_member(o, n));
-    SET_CHOICE("effect", effect, ArgandPromptMaterialEffect) SET_CHOICE("color", color, ArgandPromptMaterialColor)
+    SET_CHOICE("effect", effect, ArgandPattern) SET_CHOICE("color", color, ArgandPatternColor)
     SET_CHOICE("pixels", pixels, ArgandPromptMaterialPixels) SET_CHOICE("layout", layout, ArgandPromptMaterialLayout)
     SET_INT("seed", seed, uint32_t)
     if (HAS("origin")) {
@@ -1112,24 +1124,29 @@ static ArgandResult look_of(ArgandSceneContext *c, const ArgandSceneArgs *a, Arg
         m->border = borders[argand_scene_choice(argand_scene_member(o, "border")) % 4];
     }
     const ArgandSceneArg palette = argand_scene_member(o, "palette"), stars = argand_scene_member(o, "starPalette");
-    if (argand_scene_items(palette)) {
-        m->palette_count = (uint32_t)argand_scene_items(palette);
-        for (uint32_t i = 0; i < m->palette_count && i < ARGAND_PROMPT_MATERIAL_COLORS; i++) m->palette[i] = argand_scene_color(argand_scene_item(palette, i));
-    }
-    if (argand_scene_items(stars)) {
-        m->star_palette_count = (uint32_t)argand_scene_items(stars);
-        for (uint32_t i = 0; i < m->star_palette_count && i < ARGAND_PROMPT_MATERIAL_COLORS; i++)
-            m->star_palette[i] = argand_scene_color(argand_scene_item(stars, i));
+    /* The lists live as long as the realization; the surface copies them. */
+    ArgandResult r = ARGAND_RESULT_OK;
+    for (int k = 0; k < 2; k++) {
+        const ArgandSceneArg list = k ? stars : palette;
+        const size_t n = argand_scene_items(list);
+        ArgandRgba *colors;
+        if (!n) continue;
+        if ((r = argand_scene_context_keep(c, n * sizeof *colors, (void **)&colors))) return r;
+        for (size_t i = 0; i < n; i++) colors[i] = argand_scene_color(argand_scene_item(list, i));
+        if (k) { m->star_palette = colors; m->star_palette_count = (uint32_t)n; }
+        else { m->palette = colors; m->palette_count = (uint32_t)n; }
     }
     if (HAS("glyphs")) {
         const ArgandByteView kinds = argand_scene_text(argand_scene_member(o, "glyphs"));
-        uint32_t n = 0;
+        uint32_t *scalars = NULL, n = 0;
+        if (kinds.count && (r = argand_scene_context_keep(c, kinds.count * sizeof *scalars, (void **)&scalars))) return r;
         for (size_t at = 0; at < kinds.count; n++) {
             uint32_t scalar;
-            if (n == ARGAND_PROMPT_MATERIAL_GLYPHS || argand_utf8_decode(kinds, &at, &scalar) || scalar < 32)
-                return argand_scene_context_fail(c, "lookOptions", "glyphs holds more than 32 characters or one that cannot be drawn");
-            m->glyphs[n] = scalar;
+            if (argand_utf8_decode(kinds, &at, &scalar) || scalar < 32)
+                return argand_scene_context_fail(c, "lookOptions", "glyphs holds a character that cannot be drawn");
+            scalars[n] = scalar;
         }
+        m->glyphs = scalars;
         m->glyph_count = n;
     }
     const ArgandSceneArg captions = argand_scene_member(o, "captions");
@@ -1141,7 +1158,7 @@ static ArgandResult look_of(ArgandSceneContext *c, const ArgandSceneArgs *a, Arg
                 m->captions[k + j] = argand_scene_text(span > 1 ? argand_scene_item(caption, j) : caption);
         k += span;
     }
-    ArgandResult r = ARGAND_RESULT_OK;
+    r = ARGAND_RESULT_OK;
     if (HAS("fieldPaint") && (r = scene_paint_of(c, argand_scene_member(o, "fieldPaint"), &m->paint))) return r;
 #undef HAS
 #undef INT
@@ -1205,7 +1222,7 @@ static const ArgandSceneField prompt_fields[] = {
     FLD("overhangRows", ARGAND_SCENE_INTEGER, B, 0, 65535, NULL, NULL, NULL), OBJ("insets", insets_fields, NULL),
     OBJ("fill", tint_fields, NULL), OBJ("fillMix", mix_fields, NULL), FLD("framed", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, NULL),
     OBJ("border", border_fields, NULL), OBJ("borderInk", tint_fields, NULL),
-    LST("labels", label_tint_fields, 0, ARGAND_PROMPT_MAX_LABELS, NULL), OBJ("gutter", gutter_fields, NULL),
+    LST("labels", label_tint_fields, 0, 0, NULL), OBJ("gutter", gutter_fields, NULL),
     FLD("prefix", ARGAND_SCENE_STRING, B, 0, ARGAND_MARK_BYTES - 1, NULL, NULL, NULL), OBJ("prefixInk", tint_fields, NULL),
     OBJ("textInk", tint_fields, "Document ink."), OBJ("textScrim", tint_fields, NULL), OBJ("textMix", mix_fields, NULL),
     FLD("show", ARGAND_SCENE_CHOICE, 0, 0, 0, "all before-caret-tail before-caret-head", NULL, NULL),
@@ -1253,15 +1270,28 @@ static uint32_t register_of(ArgandSceneArg arg)
 
 static uint32_t modal_value(ArgandSceneArg action, ArgandSceneArg value)
 {
-    static const char *const motions = "char-previous char-next row-up row-down document-start document-end line-start "
-                                       "line-first line-last line-end word-next word-previous word-end";
+    /* A motion by its name: ArgandTextMove does not keep the order of these names. */
+    static const struct { const char *name; ArgandTextMove move; } motion_names[] = {
+        {"char-previous", ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER}, {"char-next", ARGAND_TEXT_MOVE_NEXT_CLUSTER},
+        {"row-up", ARGAND_TEXT_MOVE_ROW_UP}, {"row-down", ARGAND_TEXT_MOVE_ROW_DOWN},
+        {"document-start", ARGAND_TEXT_MOVE_DOCUMENT_START}, {"document-end", ARGAND_TEXT_MOVE_DOCUMENT_END},
+        {"line-start", ARGAND_TEXT_MOVE_LINE_START}, {"line-first", ARGAND_TEXT_MOVE_LINE_FIRST},
+        {"line-last", ARGAND_TEXT_MOVE_LINE_LAST}, {"line-end", ARGAND_TEXT_MOVE_LINE_END},
+        {"word-next", ARGAND_TEXT_MOVE_WORD_NEXT}, {"word-previous", ARGAND_TEXT_MOVE_WORD_PREVIOUS},
+        {"word-end", ARGAND_TEXT_MOVE_WORD_END},
+    };
     static const char *const operators = "delete change yank";
     static const char *const commands = "insert-newline delete-backward delete-forward delete-under delete-before "
                                         "delete-to-line-end put-after put-before open-below open-above step-right undo redo "
                                         "repeat escape search-next select-all";
     const size_t kind = argand_scene_choice(action);
-    const char *list = kind == ARGAND_MODAL_MOVE ? motions : kind == ARGAND_MODAL_OPERATOR ? operators : kind == ARGAND_MODAL_COMMAND ? commands : NULL;
     const ArgandByteView v = argand_scene_text(value);
+    if (kind == ARGAND_MODAL_MOVE) {
+        for (size_t i = 0; i < sizeof motion_names / sizeof *motion_names; ++i)
+            if (strlen(motion_names[i].name) == v.count && !memcmp(motion_names[i].name, v.data, v.count)) return motion_names[i].move;
+        return 0;
+    }
+    const char *list = kind == ARGAND_MODAL_OPERATOR ? operators : kind == ARGAND_MODAL_COMMAND ? commands : NULL;
     uint32_t index = 0;
     for (const char *p = list; p && *p; index++) {
         const char *q = p;
@@ -1427,9 +1457,13 @@ static ArgandResult op_prompt(ArgandSceneContext *c, const ArgandSceneArgs *a, v
     o.border_ink = tint_of(argand_scene_get(a, "borderInk"));
     const ArgandSceneArg labels = argand_scene_get(a, "labels");
     o.label_count = argand_scene_items(labels);
-    for (size_t i = 0; i < o.label_count && i < ARGAND_PROMPT_MAX_LABELS; i++) {
+    /* The prompt copies its labels; this block lasts as long as the realization. */
+    ArgandPromptLabel *label_list = NULL;
+    if (o.label_count && (r = argand_scene_context_keep(c, o.label_count * sizeof *label_list, (void **)&label_list))) return r;
+    o.labels = label_list;
+    for (size_t i = 0; i < o.label_count; i++) {
         const ArgandSceneArg l = argand_scene_item(labels, i);
-        o.labels[i] = (ArgandPromptLabel){.text = argand_scene_text(argand_scene_member(l, "text")), .anchor = (ArgandPromptAnchor)argand_scene_choice(argand_scene_member(l, "anchor")),
+        label_list[i] = (ArgandPromptLabel){.text = argand_scene_text(argand_scene_member(l, "text")), .anchor = (ArgandPromptAnchor)argand_scene_choice(argand_scene_member(l, "anchor")),
                                           .offset = point_of(argand_scene_member(l, "offset")), .max_columns = (uint32_t)argand_scene_integer(argand_scene_member(l, "maxColumns")),
                                           .ink = tint_of(argand_scene_member(l, "ink")), .above = argand_scene_bool(argand_scene_member(l, "above")),
                                           .source = (ArgandPromptLabelSource)argand_scene_choice(argand_scene_member(l, "source"))};
@@ -1620,7 +1654,7 @@ static const ArgandSceneField window_control_fields[] = {
     FLD("framed", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, NULL), OBJ("border", border_fields, "Empty strokes are light square ones."),
 };
 static const ArgandSceneField window_chrome_fields[] = {
-    LST("controls", window_control_fields, 0, ARGAND_WINDOW_CHROME_MAX_CONTROLS, NULL),
+    LST("controls", window_control_fields, 0, 0, NULL),
     FLD("side", ARGAND_SCENE_CHOICE, 0, 0, 0, "right left", NULL, NULL), OBJ("control", size_fields, "Every control's size."),
     FLD("inset", ARGAND_SCENE_INTEGER, B, 0, 65535, NULL, NULL, NULL), FLD("gap", ARGAND_SCENE_INTEGER, B, 0, 65535, NULL, NULL, NULL),
     FLD("top", ARGAND_SCENE_INTEGER, B, 0, 65535, NULL, NULL, NULL),
@@ -1633,9 +1667,14 @@ static ArgandResult op_window_chrome(ArgandSceneContext *c, const ArgandSceneArg
     memset(&o, 0, sizeof o);
     const ArgandSceneArg list = argand_scene_get(a, "controls");
     o.count = argand_scene_items(list);
-    for (size_t i = 0; i < o.count && i < ARGAND_WINDOW_CHROME_MAX_CONTROLS; i++) {
+    /* The controls are copied by mount and set; this block lasts as long as the realization. */
+    ArgandWindowControl *controls = NULL;
+    ArgandResult r;
+    if (o.count && (r = argand_scene_context_keep(c, o.count * sizeof *controls, (void **)&controls))) return r;
+    o.controls = controls;
+    for (size_t i = 0; i < o.count; i++) {
         const ArgandSceneArg k = argand_scene_item(list, i);
-        o.controls[i] = (ArgandWindowControl){.action = (ArgandWindowAction)argand_scene_choice(argand_scene_member(k, "action")), .glyph = argand_scene_glyph(argand_scene_member(k, "glyph")),
+        controls[i] = (ArgandWindowControl){.action = (ArgandWindowAction)argand_scene_choice(argand_scene_member(k, "action")), .glyph = argand_scene_glyph(argand_scene_member(k, "glyph")),
                                               .label = argand_scene_text(argand_scene_member(k, "label")), .ink = style_of(argand_scene_member(k, "ink")),
                                               .framed = argand_scene_bool(argand_scene_member(k, "framed")), .border = border_of(argand_scene_member(k, "border"))};
     }
@@ -1865,7 +1904,7 @@ static ArgandResult transition_mesh(ArgandSceneContext *c, const ArgandSceneArgs
     SET_NUMBER("alpha", ARGAND_WINDOW_TRANSITION_SET_ALPHA, alpha)
 #undef SET_NUMBER
     o.geometry = (ArgandWindowGeometry)argand_scene_choice(argand_scene_member(t, "geometry"));
-    o.shape = (ArgandWindowShape)argand_scene_choice(argand_scene_member(t, "shape"));
+    o.shape = (ArgandShape)argand_scene_choice(argand_scene_member(t, "shape"));
     o.width = argand_scene_number(argand_scene_member(t, "width"));
     o.height = argand_scene_number(argand_scene_member(t, "height"));
     o.folds = (uint32_t)argand_scene_integer(argand_scene_member(t, "folds"));

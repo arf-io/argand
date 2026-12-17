@@ -167,7 +167,7 @@ typedef struct Scan {
 /* One pass over the tokens. Without a grid it measures and validates;
  * with one it writes cells. */
 static ArgandResult scan(const uint32_t *s, size_t n, uint32_t *values, const ArgandAnsiArtOptions *o,
-                         size_t last_visible, ArgandArtCell *grid, uint32_t grid_width, Scan *out)
+                         size_t last_visible, ArgandDrawnCell *grid, uint32_t grid_width, Scan *out)
 {
     Pen pen = {unstyled_ink, 0, false, -1};
     uint32_t row = 0, column = 0;
@@ -205,7 +205,7 @@ static ArgandResult scan(const uint32_t *s, size_t n, uint32_t *values, const Ar
         if (c == '\r' || c < 32 || (c >= 0x7f && c < 0xa0)) continue;
         if (o->max_columns && column >= o->max_columns) return ARGAND_RESULT_OUT_OF_RANGE;
         if (grid) {
-            grid[(size_t)row * grid_width + column] = (ArgandArtCell){
+            grid[(size_t)row * grid_width + column] = (ArgandDrawnCell){
                 .scalar = c, .foreground = {(uint8_t)(pen.fg >> 16), (uint8_t)(pen.fg >> 8), (uint8_t)pen.fg, 255},
                 .background = {(uint8_t)(pen.bg >> 16), (uint8_t)(pen.bg >> 8), (uint8_t)pen.bg, 255}};
         }
@@ -247,7 +247,7 @@ ArgandResult argand_cell_art_decode_ansi(ArgandByteView utf8, const ArgandAnsiAr
             if (measured.width && (uint64_t)size.columns * size.rows > o.max_cells) result = ARGAND_RESULT_OUT_OF_RANGE;
             else result = argand_cell_art_allocate(allocator, size, &art);
             if (result == ARGAND_RESULT_OK) {
-                const ArgandArtCell blank = {.scalar = 0, .foreground = {0xdd, 0xdd, 0xdd, 255}, .background = {0, 0, 0, 255}};
+                const ArgandDrawnCell blank = {.scalar = 0, .foreground = {0xdd, 0xdd, 0xdd, 255}, .background = {0, 0, 0, 255}};
                 for (size_t i = 0; i < art->count; ++i) art->cells[i] = blank;
                 if (measured.width) {
                     /* Rows past the last filled one are empty and were dropped. */

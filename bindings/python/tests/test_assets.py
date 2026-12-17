@@ -8,7 +8,7 @@ from pathlib import Path
 from argand import CallError, NativeError, Tree
 from argand.assets import (CellArt, OutlineFont, PaletteSet, TdfFontSet, TdfKind, cp437_scalar, parse_hex_color,
                              xterm_color)
-from argand.canvas import Canvas, CanvasInk, SampleOptions, SamplingMode
+from argand.canvas import Canvas, CanvasInk, SampleOptions, GlyphStyle
 from argand.controls import RuleOptions
 from argand.material import Material, Paint, sample_paint
 from argand.raw import lib
@@ -196,7 +196,7 @@ class OutlineFontTests(unittest.TestCase):
                 lit = sum(canvas.pixel((x, y)).covered for y in range(24) for x in range(40))
                 self.assertGreater(lit, 20)
                 with canvas.render(__import__("argand.canvas", fromlist=["CanvasRender"]).CanvasRender(
-                        SampleOptions(SamplingMode.BRAILLE))) as frame:
+                        SampleOptions(GlyphStyle.BRAILLE))) as frame:
                     self.assertTrue(any(frame.cell((x, y)).glyph not in ("", " ") for y in range(6) for x in range(20)))
             with self.assertRaises(NativeError):
                 font.draw(Canvas(4, 4), "A", -1)

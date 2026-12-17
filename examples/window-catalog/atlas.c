@@ -142,7 +142,7 @@ static ArgandResult star_cell(void *user, const ArgandBackdropView *view, int32_
 }
 
 static ArgandResult star_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance_ignored,
-                              double depth, ArgandStarLook *out)
+                              double depth, ArgandStarLook *out, ArgandStarMark *marks, size_t capacity)
 {
     (void)user; (void)distance_ignored; (void)depth;
     const Vec3 d = v3_sub(v3(star->position.x, star->position.y, star->position.z),
@@ -155,8 +155,8 @@ static ArgandResult star_look(void *user, const ArgandBackdropView *view, const 
     const double twinkle = .83 + .17 * look_sin(view->time / 1e6 * 40 + star->phase * 360);
     out->color = RGB(look_oklch((int32_t)((.73 + star->luminance * .16) * 1e6), 20000,
                                (int32_t)((40 + star->hue * 270) * 1000)));
-    out->marks[out->mark_count++] = (ArgandStarMark){.alpha = exposure * twinkle};
-    if (exposure > .7) out->marks[out->mark_count++] = (ArgandStarMark){.dx = 1, .alpha = exposure * .2};
+    marks[out->mark_count++] = (ArgandStarMark){.alpha = exposure * twinkle};
+    if (exposure > .7 && out->mark_count < capacity) marks[out->mark_count++] = (ArgandStarMark){.dx = 1, .alpha = exposure * .2};
     return ARGAND_RESULT_OK;
 }
 
@@ -209,7 +209,7 @@ static ArgandResult draw_glass(ArgandLayerRaster *raster, const Camera3 *c, Arga
                               .right = {c->right.x, c->right.y, c->right.z}, .up = {c->up.x, c->up.y, c->up.z},
                               .forward = {c->forward.x, c->forward.y, c->forward.z}, .center = {c->cx, c->cy},
                               .focal = c->focal, .near_plane = near_plane, .far_plane = far_plane};
-    const ArgandLayerTag glass = {.owner = 4, .role = ARGAND_LAYER_FILL, .priority = 0, .sampling = ARGAND_SAMPLE_HALF_BLOCK};
+    const ArgandLayerTag glass = {.owner = 4, .role = ARGAND_LAYER_FILL, .priority = 0, .sampling = ARGAND_GLYPHS_HALF_BLOCK};
     const double vis = visibility(now);
     if (vis < .001) return ARGAND_RESULT_OK;
     for (int i = 0; i < 3; ++i) {
@@ -267,19 +267,19 @@ int atlas_render(ArgandFrame *screen, ArgandTimeUs now)
     /* One layer raster holds the sky's samples, the stars and the glass;
      * the raster's resolve decides every cell. */
     ArgandLayerRaster *raster = NULL;
-    const ArgandLayerRasterOptions options = {.cells = {W, H}, .sampling = ARGAND_SAMPLE_HYBRID};
+    const ArgandLayerRasterOptions options = {.cells = {W, H}, .sampling = ARGAND_GLYPHS_HYBRID};
     ArgandResult r = argand_layer_raster_create(NULL, &options, &raster);
     ArgandBackdropLayer layers[2] = {{0}, {0}};
     layers[0].kind = ARGAND_BACKDROP_LAYER_FIELD;
     layers[0].field = (ArgandBackdropField){.scalar = env_scalar, .color = env_color, .contrast = env_contrast, .user = sky,
-                                            .grid = ARGAND_BACKDROP_SAMPLES, .sampling = ARGAND_SAMPLE_HYBRID,
+                                            .grid = ARGAND_GLYPHS_SAMPLES, .sampling = ARGAND_GLYPHS_HYBRID,
                                             .average = ARGAND_AVERAGE_SRGB};
     layers[1].kind = ARGAND_BACKDROP_LAYER_STARS;
     layers[1].stars = (ArgandStarfield){.source = ARGAND_STARS_LATTICE, .cell_size = 50, .radius = star_far,
                                         .per_cell = 1 + 250 / 125, .max_extent = 8, .cull = ARGAND_STARS_CUBE,
                                         .output = ARGAND_STARS_DOTS, .star = star_cell, .look = star_look,
                                         .project = star_project, .user = sky,
-                                        .tag = {.owner = 0x10000000u, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_SAMPLE_BRAILLE}};
+                                        .tag = {.owner = 0x10000000u, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_GLYPHS_BRAILLE}};
     const ArgandBackdropView view = {.size = {W, H}, .time = now, .background = RGB(environment_background),
                                      .camera = {.position = {camera_position.x, camera_position.y, camera_position.z}, .yaw = 0, .pitch = camera_pitch, .roll = 0},
                                      .fov_degrees = fov, .near_depth = near_plane, .far_depth = far_plane, .target = raster};

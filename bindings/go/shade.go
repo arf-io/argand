@@ -11,9 +11,9 @@ static ArgandResult go_cell_shade(void *context, const ArgandShadeSample *sample
     return argandGoCellShade((uintptr_t)context, (ArgandShadeSample *)sample, out, keep);
 }
 
-static ArgandPanelBackground go_panel_background(uintptr_t handle)
+static ArgandShadeHook go_panel_background(uintptr_t handle)
 {
-    return (ArgandPanelBackground){.shade = handle ? go_cell_shade : NULL, .context = (void *)handle};
+    return (ArgandShadeHook){.shade = handle ? go_cell_shade : NULL, .context = (void *)handle};
 }
 
 static ArgandResult go_paint_shade(ArgandPaintContext *paint, ArgandCellRect local, uintptr_t handle)
@@ -181,7 +181,7 @@ func (owner *callOwner) result(err error) error {
 }
 
 // panelBackground leases the panel's shade to the node.
-func panelBackground(state *treeState, held *lease, shade CellShade) C.ArgandPanelBackground {
+func panelBackground(state *treeState, held *lease, shade CellShade) C.ArgandShadeHook {
 	if shade == nil {
 		return C.go_panel_background(0)
 	}

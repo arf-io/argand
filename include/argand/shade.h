@@ -37,6 +37,9 @@ typedef struct ArgandShadeSample {
  * argand_paint_shade, the shade view of <argand/paint_view.h>) and a cell
  * layer (argand_cell_layer_shade). */
 typedef ArgandResult (*ArgandCellShade)(void *context, const ArgandShadeSample *sample, ArgandShadeCell *out, bool *keep);
+/* A cell formula and its context: a panel's background (widgets.h), a
+ * prompt material's region (prompt_material.h). The context is borrowed. */
+typedef struct ArgandShadeHook { ArgandCellShade shade; void *context; } ArgandShadeHook;
 
 /* Mixing over what is beneath, by the rules of <argand/mix.h> (NULL is
  * the zero record), with opaque results; pass sample->rules to agree with
@@ -67,32 +70,30 @@ ArgandResult argand_cell_layer_shade(ArgandCellLayer *layer, ArgandCellRect boun
                                      ArgandMixRules rules, ArgandCellShade shade, void *context);
 
 /* Subcell sampling: a shade that paints a field by sampling it at fixed
- * points inside each cell and encoding the samples as glyph and colors.
- *   CELL         one sample at the center becomes the background; a blank
- *                glyph takes the ink.
- *   UPPER_LOWER  samples at a quarter and three quarters of the height
- *                become the ink and background of an upper half block.
- *   LEFT_RIGHT   the same across the width, for a left half block.
- *   BRAILLE      eight dots at the centers of a 2 x 4 grid; a dot is
- *                raised when its sample level exceeds its threshold. The
- *                ink is the center sample and the background is paper.
+ * points inside each cell and encoding the samples as glyph and colors, by
+ * a glyph style (base.h); AS_DRAWN is CELL, and HYBRID, SAMPLES and DITHER
+ * are refused.
+ *   CELL          one sample at the center becomes the background; a blank
+ *                 glyph takes the ink.
+ *   HALF_BLOCK    samples at a quarter and three quarters of the height
+ *                 become the ink and background of an upper half block.
+ *   HALF_COLUMNS  the same across the width, for a left half block.
+ *   BRAILLE       eight dots at the centers of a 2 x 4 grid; a dot is
+ *                 raised when its sample level exceeds its threshold. The
+ *                 ink is the center sample and the background is paper.
  * The rest sample the centers of equal parts and take the character and the
  * two colors that argand_cell_fit (cell_fit.h) finds closest; a cell whose
  * samples hardly differ is a space.
- *   QUADRANTS    2 x 2 parts.
- *   SEXTANTS     2 x 3 parts.
- *   OCTANTS      2 x 4 parts, which many fonts lack yet.
- *   WEDGES       2 x 4 samples, and 4 x 8 where an edge goes through the
- *                cell, drawn with edges at an angle and level ones.
- *   FINEST       as many, drawn with the closest of quadrants, eighths,
- *                sextants and wedges.
- *   SHAPES       as many, as ShadyTerm draws: octants, wedges, eighths, and
- *                braille for what barely appears (cell_fit.h). */
-typedef enum ArgandSubcellLayout {
-    ARGAND_SUBCELL_CELL, ARGAND_SUBCELL_UPPER_LOWER, ARGAND_SUBCELL_LEFT_RIGHT, ARGAND_SUBCELL_BRAILLE,
-    ARGAND_SUBCELL_QUADRANTS, ARGAND_SUBCELL_SEXTANTS, ARGAND_SUBCELL_OCTANTS, ARGAND_SUBCELL_WEDGES, ARGAND_SUBCELL_FINEST,
-    ARGAND_SUBCELL_SHAPES, ARGAND_SUBCELL_GLOW, ARGAND_SUBCELL_SHADES, ARGAND_SUBCELL_SHAPES_SEXTANTS
-} ArgandSubcellLayout;
+ *   QUADRANT      2 x 2 parts.
+ *   SEXTANT       2 x 3 parts.
+ *   OCTANT        2 x 4 parts, which many fonts lack yet.
+ *   WEDGE         2 x 4 samples, and 4 x 8 where an edge goes through the
+ *                 cell, drawn with edges at an angle and level ones.
+ *   FINEST        as many, drawn with the closest of quadrants, eighths,
+ *                 sextants and wedges.
+ *   SHAPES        as many, drawn with octants, wedges, eighths, and
+ *                 braille for what barely appears (cell_fit.h), and GLOW,
+ *                 SHADES and SHAPES_SEXTANTS as base.h says. */
 
 typedef struct ArgandSubcellQuery {
     ArgandPoint position;    /* Region-local, in cells; (0,0) is the region's upper left. */
@@ -108,7 +109,7 @@ typedef ArgandResult (*ArgandSubcellSample)(void *context, const ArgandSubcellQu
 typedef ArgandResult (*ArgandSubcellThreshold)(void *context, ArgandCellPoint cell, unsigned dot, double *out);
 
 typedef struct ArgandSubcellPaint {
-    ArgandSubcellLayout layout;
+    ArgandGlyphStyle layout;
     ArgandSubcellSample sample;
     void *sample_context;
     ArgandSubcellThreshold threshold;  /* NULL raises a dot whose level exceeds .5. */
@@ -120,8 +121,6 @@ typedef struct ArgandSubcellPaint {
  * as a panel background or call it from a shade that adds to it. Glyph
  * bytes are static. */
 ArgandResult argand_shade_subcells(void *paint, const ArgandShadeSample *sample, ArgandShadeCell *out, bool *keep);
-/* The layout that stands for a glyph style; AS_DRAWN is the stock given. */
-ArgandSubcellLayout argand_glyph_style_layout(ArgandGlyphStyle style, ArgandSubcellLayout stock);
 
 #ifdef __cplusplus
 }

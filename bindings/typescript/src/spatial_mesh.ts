@@ -1,7 +1,7 @@
 import type { CallbackFailure, Color, CompositeOptions, OffscreenFrame, PaintAddress, PlotOptions, Point, SampleOptions, Size,
   Utf8, Vec3 } from "./index.js";
 import { averageCode } from "./charts.js";
-import { samplingModes } from "./native.js";
+import { glyphStyles } from "./native.js";
 import type { RawAPI, RawArena } from "./raw.js";
 import { cameraPointer, checkedCount, field, pointer, readDouble, readUInt, readVector, transformPointer,
   writeProjection, writeUInt, writeVector, type SpatialCamera, type SpatialProjection, type SpatialTransform } from "./spatial.js";
@@ -237,10 +237,10 @@ function sizeSlot(arena: RawArena, value: number): number {
 }
 
 function samplingSlot(arena: RawArena, mode: SpatialSampling, failure: Failure): number {
-  const code = samplingModes.indexOf(mode);
+  const code = glyphStyles.indexOf(mode);
   if (code < 0) throw failure(1);
-  const out = arena.value("ArgandSamplingMode");
-  arena.setUnsigned(out, arena.api.size("ArgandSamplingMode"), BigInt(code));
+  const out = arena.value("ArgandGlyphStyle");
+  arena.setUnsigned(out, arena.api.size("ArgandGlyphStyle"), BigInt(code));
   return out;
 }
 
@@ -369,7 +369,7 @@ export function writeLight(arena: RawArena, address: number, light: SpatialLight
 
 export function writeSampleOptions(arena: RawArena, address: number, sampling: SpatialCellSampling, failure: Failure): void {
   const value = typeof sampling === "string" ? { mode: sampling } : sampling;
-  const mode = samplingModes.indexOf(value.mode);
+  const mode = glyphStyles.indexOf(value.mode);
   if (mode < 0) throw failure(1);
   writeUInt(arena, address, "ArgandSampleOptions", "mode", BigInt(mode));
   writeUInt(arena, address, "ArgandSampleOptions", "average", BigInt(averageCode(arena, value.average)));

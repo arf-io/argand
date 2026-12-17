@@ -35,7 +35,7 @@ fn fixture(options: impl FnOnce(&mut PromptOptions<'_>)) -> (Tree, argand::Node,
                     bottom: 2,
                     ..Default::default()
                 },
-                vertical: raw::ARGAND_BOX_END,
+                vertical: raw::ARGAND_ALIGN_END,
                 fallback: raw::ArgandBoxItem {
                     columns: raw::ArgandExtentRange {
                         min: 40,
@@ -136,7 +136,7 @@ fn a_draft_reports_only_the_changed_middle() {
     assert_eq!(records[0].text.utf8[0] as u8, b'A');
     assert_eq!(editor.text(), "xyzA0123456q");
     editor
-        .move_caret(raw::ARGAND_EDITOR_DOCUMENT_START, false)
+        .move_caret(raw::ARGAND_TEXT_MOVE_DOCUMENT_START, false)
         .unwrap();
     editor.delete(false).unwrap();
     assert_eq!(editor.text(), "yzA0123456q");
@@ -172,12 +172,26 @@ fn caret_style_and_cluster_ink_closures_shape_the_frame() {
         "▌",
         "the caret glyph sits after the text"
     );
-    // Too many labels are refused before native code sees them.
+    // Twelve labels, more than the eight the record once held, are taken.
     let editor = Editor::new("", raw::ARGAND_EDITOR_SINGLE_LINE).unwrap();
     let mut crowded = PromptOptions::new(editor);
-    crowded.labels =
-        vec![(raw::ArgandPromptLabel::default(), "x"); raw::ARGAND_PROMPT_MAX_LABELS as usize + 1];
-    assert!(tree.set_prompt(&node, crowded).is_err());
+    crowded.labels = vec![(raw::ArgandPromptLabel::default(), "x"); 12];
+    assert!(tree.set_prompt(&node, crowded).is_ok());
+}
+
+#[test]
+fn caret_frames_take_any_number_of_glyphs() {
+    // Ten frames, more than the eight a pattern once held, one per 100 us.
+    let (mut tree, _node, _editor) = fixture(|prompt| {
+        prompt.options.caret.shape = raw::ARGAND_CARET_GLYPH;
+        prompt.options.caret.blink_us = 0;
+        prompt.caret_frames = argand::GlyphPattern::new("abcdefghij", 100).unwrap();
+    });
+    tree.dispatch(0, Input::Text("hey"), DispatchPolicy::default())
+        .unwrap();
+    tree.tick(950, raw::ARGAND_MOTION_FULL).unwrap();
+    publish(&mut tree, 40, 10);
+    assert_eq!(glyph(&tree, 5, 7), "j", "the tenth frame at 950 us");
 }
 
 #[test]
