@@ -100,7 +100,7 @@ static ArgandResult op_cell_art_resource(ArgandSceneContext *c, const ArgandScen
         r = argand_cell_art_create(NULL, size, &art);
         for (size_t i = 0; !r && i < argand_scene_items(list); i++) {
             const ArgandSceneArg t = argand_scene_item(list, i);
-            const ArgandArtCell cell = {.scalar = (uint32_t)argand_scene_integer(argand_scene_item(t, 0)), .foreground = argand_scene_color(argand_scene_item(t, 1)),
+            const ArgandDrawnCell cell = {.scalar = (uint32_t)argand_scene_integer(argand_scene_item(t, 0)), .foreground = argand_scene_color(argand_scene_item(t, 1)),
                                         .background = argand_scene_color(argand_scene_item(t, 2))};
             r = argand_cell_art_set(art, (ArgandCellPoint){(int32_t)(i % size.columns), (int32_t)(i / size.columns)}, cell);
         }
@@ -236,7 +236,7 @@ static ArgandResult op_outline_text(ArgandSceneContext *c, const ArgandSceneArgs
     r = argand_canvas_create(NULL, size, &canvas);
     if (!r) r = argand_canvas_clear(canvas, argand_scene_color(argand_scene_get(a, "background")));
     if (!r) r = argand_outline_text_draw(font, canvas, text, &o, NULL);
-    if (!r) r = argand_canvas_render(canvas, (ArgandSamplingMode)argand_scene_choice(argand_scene_get(a, "sampling")), NULL, &frame);
+    if (!r) r = argand_canvas_render(canvas, argand_scene_glyph_style(argand_scene_get(a, "sampling")), NULL, &frame);
     if (!r) r = argand_cell_art_create(NULL, argand_frame_size(frame), &art);
     const ArgandCellSize cells = frame ? argand_frame_size(frame) : (ArgandCellSize){0, 0};
     for (int32_t y = 0; !r && y < (int32_t)cells.rows; ++y)
@@ -245,7 +245,7 @@ static ArgandResult op_outline_text(ArgandSceneContext *c, const ArgandSceneArgs
             r = argand_frame_cell(frame, (ArgandCellPoint){x, y}, &cell);
             ArgandRgba fg = cell.style.foreground, bg = cell.style.background;
             fg.alpha = bg.alpha = 255;
-            if (!r) r = argand_cell_art_set(art, (ArgandCellPoint){x, y}, (ArgandArtCell){.scalar = first_scalar(cell.glyph), .foreground = fg, .background = bg});
+            if (!r) r = argand_cell_art_set(art, (ArgandCellPoint){x, y}, (ArgandDrawnCell){.scalar = first_scalar(cell.glyph), .foreground = fg, .background = bg});
         }
     argand_frame_destroy(frame);
     argand_canvas_destroy(canvas);
@@ -353,8 +353,8 @@ static const ArgandSceneField stock_origin_items[] = {
 #define PATTERN_FIELDS \
     INT("periodMs", 0, 86400000, "A pattern material's period; zero is stock."), \
     {.name = "palette", .type = ARGAND_SCENE_COLOR, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, \
-     .help = "Colors replacing a pattern material's palette (at most 32) or the indexed material's (at most 8).", .fields = NULL, \
-     .field_count = 0, .min_items = 1, .max_items = ARGAND_PATTERN_COLORS, .property = 0}, \
+     .help = "Colors replacing a pattern material's palette or the indexed material's.", .fields = NULL, \
+     .field_count = 0, .min_items = 1, .max_items = 0, .property = 0}, \
     COLOR("base", "A pattern material's base color, the color its brightness mixes over."), \
     CHOICE("kind", "solid linear diagonal wave rotating-linear plasma concentric moire aurora interference chevrons diamond", \
            "A pattern material's formula."), \
@@ -399,13 +399,13 @@ void scene_pattern_members(ArgandSceneArg o, ArgandPatternMaterial *p)
 #define SET(name, member, type) if (HAS(name)) p->member = (type)integer(o, name);
 #define SET_CHOICE(name, member, type) if (HAS(name)) p->member = (type)choice(o, name);
 #define SET_BOOL(name, member) if (HAS(name)) p->member = flag(o, name);
-    SET_CHOICE("kind", kind, ArgandPatternKind) SET_CHOICE("focus", focus, ArgandPatternFocus)
+    SET_CHOICE("kind", kind, ArgandPattern) SET_CHOICE("focus", focus, ArgandPatternFocus)
     SET("focusX", focus_x, int32_t) SET("focusY", focus_y, int32_t) SET("saturation", saturation, int32_t)
     SET("brightness", brightness, int32_t) SET("speedFalloff", speed_falloff, int32_t)
     SET("saturationFalloff", saturation_falloff, int32_t) SET("brightnessFalloff", brightness_falloff, int32_t)
     SET("aspect", aspect, int32_t) SET("scale", scale, int32_t) SET("angle", angle, int32_t)
     SET("pivotX", pivot_x, int32_t) SET("pivotY", pivot_y, int32_t) SET("rotationPeriodMs", rotation_period_ms, uint32_t)
-    SET_CHOICE("rotation", rotation, ArgandPatternRotation) SET("swing", swing, int32_t) SET("phase", phase, int32_t)
+    SET_CHOICE("rotation", rotation, ArgandPatternTurn) SET("swing", swing, int32_t) SET("phase", phase, int32_t)
     SET_CHOICE("wrap", wrap, ArgandPatternWrap) SET_BOOL("smooth", smooth) SET_CHOICE("color", color, ArgandPatternColor)
     SET("hueOffset", hue_offset, int32_t) SET_BOOL("motion", motion) SET("waveAmplitude", wave_amplitude, int32_t)
     SET_BOOL("reverse", reverse)
@@ -419,14 +419,17 @@ void scene_pattern_members(ArgandSceneArg o, ArgandPatternMaterial *p)
 #undef SET_BOOL
 }
 
-/* The named stock material with its options, bound in place. */
-static ArgandResult stock_of(ArgandSceneContext *c, ArgandSceneArg stock, ArgandSceneArg o, ArgandStockMaterial *out)
+/* The named stock material with its options, bound in place. The material
+ * borrows its palette: *owned is the caller's to free with the material. */
+static ArgandResult stock_of(ArgandSceneContext *c, ArgandSceneArg stock, ArgandSceneArg o, ArgandStockMaterial *out, ArgandRgba **owned)
 {
     ArgandStockMaterialInfo info;
     if (argand_material_stock_info(argand_scene_choice(stock), &info)) return argand_scene_context_fail(c, "stock", "Unknown stock material");
-    ArgandRgba palette[ARGAND_PATTERN_COLORS];
     const ArgandSceneArg colors = argand_scene_member(o, "palette");
-    const size_t n = argand_scene_items(colors) < ARGAND_PATTERN_COLORS ? argand_scene_items(colors) : ARGAND_PATTERN_COLORS;
+    const size_t n = argand_scene_items(colors);
+    ArgandRgba *palette = n ? malloc(n * sizeof *palette) : NULL;
+    if (n && !palette) return ARGAND_RESULT_ALLOCATION_FAILED;
+    *owned = palette;
     for (size_t i = 0; i < n; i++) palette[i] = argand_scene_color(argand_scene_item(colors, i));
     ArgandMaterialStockOptions options = {.seed = (uint32_t)integer(o, "seed"), .period_ms = (uint32_t)integer(o, "periodMs"),
                                           .palette = {.colors = palette, .count = n}};
@@ -483,8 +486,10 @@ typedef struct PaintObject {
     ArgandKeyframeTrack opacity;
     void *sampler;
     ArgandStockMaterial stock;
+    ArgandRgba *stock_palette;      /* what stock and stage_pattern borrow */
     ArgandStageInk stage;
     ArgandPatternMaterial stage_pattern;
+    ArgandRgba *stage_colors;
     ArgandPaint stage_palette;
 } PaintObject;
 
@@ -492,6 +497,7 @@ static void paint_destroy(void *object)
 {
     PaintObject *p = object;
     free(p->stops); free(p->colors); free(p->palette); free(p->channel_stops); free(p->keys);
+    free(p->stock_palette); free(p->stage_colors);
     free(p);
 }
 
@@ -521,7 +527,7 @@ static ArgandResult op_paint(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
         static const char *const content[] = {"kind", "field", "solid", "gradient", "palette", "channels", "sampler", "stock", "stockOptions"};
         for (size_t i = 0; !r && i < COUNT(content); i++)
             if (argand_scene_present(argand_scene_get(a, content[i]))) r = argand_scene_context_fail(c, content[i], "A stage ink takes no kind, content or stock of its own");
-        ArgandStageInkInfo info;
+        ArgandNameInfo info;
         if (!r && (argand_stage_ink_info(argand_scene_choice(stage), &info) || argand_stage_ink_stock(info.name, &p->stage))) r = ARGAND_RESULT_INVALID_ARGUMENT;
         ArgandStageInk *k = &p->stage;
 #define HAS(name) argand_scene_present(argand_scene_member(stage_o, name))
@@ -541,9 +547,12 @@ static ArgandResult op_paint(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
                 *q = argand_pattern_material_defaults();
                 if (argand_scene_present(argand_scene_member(pattern, "periodMs"))) q->period_ms = (uint32_t)integer(pattern, "periodMs");
                 if (argand_scene_present(argand_scene_member(pattern, "base"))) q->base = argand_scene_color(argand_scene_member(pattern, "base"));
-                if (argand_scene_present(colors)) {
-                    q->palette_count = (uint32_t)argand_scene_items(colors);
-                    for (size_t i = 0; i < q->palette_count; i++) q->palette[i] = argand_scene_color(argand_scene_item(colors, i));
+                const size_t n = argand_scene_items(colors);
+                if (argand_scene_present(colors) && n) {
+                    if (!(p->stage_colors = malloc(n * sizeof *p->stage_colors))) r = ARGAND_RESULT_ALLOCATION_FAILED;
+                    for (size_t i = 0; !r && i < n; i++) p->stage_colors[i] = argand_scene_color(argand_scene_item(colors, i));
+                    q->palette = p->stage_colors;
+                    q->palette_count = (uint32_t)n;
                 }
                 scene_pattern_members(pattern, q);
                 if (!argand_pattern_material_valid(q)) r = argand_scene_context_fail(c, "stageInkOptions", "Pattern option out of range");
@@ -561,7 +570,7 @@ static ArgandResult op_paint(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
         static const char *const content[] = {"kind", "field", "solid", "gradient", "palette", "channels", "sampler"};
         for (size_t i = 0; !r && i < COUNT(content); i++)
             if (argand_scene_present(argand_scene_get(a, content[i]))) r = argand_scene_context_fail(c, content[i], "A stock paint takes no kind or content of its own");
-        if (!r) r = stock_of(c, stock, argand_scene_get(a, "stockOptions"), &p->stock);
+        if (!r) r = stock_of(c, stock, argand_scene_get(a, "stockOptions"), &p->stock, &p->stock_palette);
         if (r) { paint_destroy(p); return r; }
         p->paint = p->stock.ink;
     } else if (argand_scene_present(argand_scene_get(a, "stockOptions"))) {
@@ -572,7 +581,7 @@ static ArgandResult op_paint(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
     k->kind = kind;
     k->opacity = argand_scene_number(argand_scene_get(a, "opacity"));
     const ArgandSceneArg focus = argand_scene_get(a, "focus");
-    k->focus = (ArgandPaintFocus){.mode = (ArgandPaintFocusMode)choice(focus, "mode"), .center_x = num(focus, "centerX"), .center_y = num(focus, "centerY"),
+    k->focus = (ArgandPaintFocus){.mode = (ArgandPatternFocus)choice(focus, "mode"), .center_x = num(focus, "centerX"), .center_y = num(focus, "centerY"),
                                   .speed_falloff = num(focus, "speedFalloff"), .saturation_falloff = num(focus, "saturationFalloff"),
                                   .brightness_falloff = num(focus, "brightnessFalloff"), .reach = num(focus, "reach")};
     const ArgandSceneArg f = argand_scene_get(a, "field"), pt = argand_scene_member(f, "phaseTrack");
@@ -580,7 +589,7 @@ static ArgandResult op_paint(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
         p->phase = (ArgandTween){.from = num(pt, "from"), .to = num(pt, "to"), .duration_us = (uint64_t)integer(pt, "durationUs"), .delay_us = (uint64_t)integer(pt, "delayUs"),
                                  .easing = (ArgandEasing)choice(pt, "easing"), .repeat = (ArgandRepeat)choice(pt, "repeat")};
         k->field = (ArgandPaintField){.pattern = (ArgandPaintPattern)choice(f, "pattern"), .origin_x = num(f, "originX"), .origin_y = num(f, "originY"), .scale_x = num(f, "scaleX"),
-                                      .scale_y = num(f, "scaleY"), .angle_degrees = num(f, "angleDegrees"), .rotation = (ArgandPaintRotation)choice(f, "rotation"),
+                                      .scale_y = num(f, "scaleY"), .angle_degrees = num(f, "angleDegrees"), .rotation = (ArgandPatternTurn)choice(f, "rotation"),
                                       .rotation_period_us = (ArgandTimeUs)integer(f, "rotationPeriodUs"), .swing_degrees = num(f, "swingDegrees"), .reverse_rotation = flag(f, "reverseRotation"),
                                       .phase = num(f, "phase"), .wave_amplitude = num(f, "waveAmplitude"), .phase_track = argand_scene_present(pt) ? &p->phase : NULL};
         if (k->kind == ARGAND_PAINT_SOLID) k->content.solid = color_value_of(argand_scene_get(a, "solid"));
@@ -709,7 +718,15 @@ typedef struct MaterialObject {
     ArgandMaterialMix mix;
     ArgandCompositeOptions ink_composite, fill_composite;
     ArgandColorEffect ink_effects[MATERIAL_EFFECTS], fill_effects[MATERIAL_EFFECTS];
+    ArgandRgba *palette;            /* what stock borrows */
 } MaterialObject;
+
+static void material_destroy(void *object)
+{
+    MaterialObject *m = object;
+    if (m) free(m->palette);
+    free(m);
+}
 
 static size_t effects_of(ArgandSceneArg list, ArgandColorEffect out[MATERIAL_EFFECTS])
 {
@@ -739,7 +756,7 @@ static ArgandResult op_material(ArgandSceneContext *c, const ArgandSceneArgs *a,
     /* A stock material first; the fields present then replace its members. */
     const ArgandSceneArg stock = argand_scene_get(a, "stock");
     if (argand_scene_present(stock)) {
-        if ((r = stock_of(c, stock, argand_scene_get(a, "stockOptions"), &m->stock))) { free(m); return r; }
+        if ((r = stock_of(c, stock, argand_scene_get(a, "stockOptions"), &m->stock, &m->palette))) { material_destroy(m); return r; }
         m->hook = m->stock.hook;
     } else if (argand_scene_present(argand_scene_get(a, "stockOptions"))) {
         free(m);
@@ -785,8 +802,8 @@ static ArgandResult op_material(ArgandSceneContext *c, const ArgandSceneArgs *a,
         r = argand_scene_context_fail(c, "inkEffects", "An effect amount is outside its range");
     if (!r && !argand_color_effects_valid(m->fill_effects, m->hook.fill_effect_count))
         r = argand_scene_context_fail(c, "fillEffects", "An effect amount is outside its range");
-    if (r) { free(m); return r; }
-    return argand_scene_context_provide(c, m, free);
+    if (r) { material_destroy(m); return r; }
+    return argand_scene_context_provide(c, m, material_destroy);
 }
 
 /* Shared by plots and digits: a ground rule and a sample paint. */
@@ -865,7 +882,7 @@ static ArgandResult op_frame(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
     const ArgandSceneArg list = argand_scene_get(a, "cells");
     const size_t n = argand_scene_items(list);
     if ((uint64_t)size.columns * size.rows != n) return argand_scene_context_fail(c, "cells", "Cell count must be columns times rows");
-    ArgandContentCell *cells = calloc(n ? n : 1, sizeof *cells);
+    ArgandPlacedGlyph *cells = calloc(n ? n : 1, sizeof *cells);
     char *glyphs = calloc(n ? n * 4 : 1, 1);
     if (!cells || !glyphs) { free(cells); free(glyphs); return ARGAND_RESULT_ALLOCATION_FAILED; }
     for (size_t i = 0; i < n; i++) {
@@ -877,7 +894,7 @@ static ArgandResult op_frame(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
         else if (s >= 0x800) { g[k++] = (char)(0xe0 | s >> 12); g[k++] = (char)(0x80 | ((s >> 6) & 63)); g[k++] = (char)(0x80 | (s & 63)); }
         else if (s >= 0x80) { g[k++] = (char)(0xc0 | s >> 6); g[k++] = (char)(0x80 | (s & 63)); }
         else if (s) g[k++] = (char)s;
-        cells[i] = (ArgandContentCell){.position = {(int32_t)(i % size.columns), (int32_t)(i / size.columns)}, .glyph = {g, k}, .columns = (uint8_t)(k ? 1 : 0),
+        cells[i] = (ArgandPlacedGlyph){.position = {(int32_t)(i % size.columns), (int32_t)(i / size.columns)}, .glyph = {g, k}, .columns = (uint8_t)(k ? 1 : 0),
                                        .style = {.foreground = k ? argand_scene_color(argand_scene_item(t, 1)) : (ArgandRgba){0, 0, 0, 0}, .background = argand_scene_color(argand_scene_item(t, 2))}, .owner = 0};
     }
     ArgandFrame *frame;

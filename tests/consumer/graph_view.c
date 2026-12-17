@@ -124,6 +124,9 @@ int main(void)
     ArgandGraphHit selection;
     CHECK(argand_graph_view_selection(tree, graph, &selection) == ARGAND_RESULT_OK);
     CHECK(selection.kind == ARGAND_GRAPH_HIT_EDGE && selection.id == 31);
+    /* A graph view has no overlays: selecting one is refused, and the selection stays as it was. */
+    CHECK(argand_graph_view_select(tree, graph, (ArgandGraphHit){.kind=ARGAND_GRAPH_HIT_OVERLAY,.id=31}) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_graph_view_selection(tree, graph, &selection) == ARGAND_RESULT_OK && selection.kind == ARGAND_GRAPH_HIT_EDGE && selection.id == 31);
     ArgandEventIntentView intent;
     CHECK(argand_tree_peek_event_intent(tree, &intent));
     CHECK(argand_graph_event_decode(intent, &selection) == ARGAND_RESULT_OK && selection.id == 31);

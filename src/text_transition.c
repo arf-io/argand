@@ -896,7 +896,7 @@ static void lay_out(Run *q, ArgandByteView text)
 ArgandResult argand_text_transition_build_(void *memory, size_t bytes, const char *name, uint32_t seed, ArgandByteView text,
                                            const ArgandTextTransitionOptions *options)
 {
-    size_t need, index;
+    size_t need = 0, index = 0;
     ArgandResult r = argand_text_transition_measure_(name, text, options, &need);
     if (r) return r;
     if (!memory || bytes < need) return ARGAND_RESULT_INSUFFICIENT_BUFFER;

@@ -24,7 +24,7 @@ extern "C" {
  * This header draws none of it. A shader painter does: the GPU's, from
  * <argand/gpu.h>, the browser's, or one of your own. Where there is none,
  * or it cannot, the fallback is shown. What the painter drew is sampled into
- * characters and colors as every other field is (ArgandSubcellLayout), so the
+ * characters and colors as every other field is (ArgandGlyphStyle), so the
  * glyph style of a tree applies. */
 
 /* The values of one uniform, in order: the components of a vector after one

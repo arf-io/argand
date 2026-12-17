@@ -1,5 +1,6 @@
 /* A color picker as an object: its options, the color, and what a key, a press, the wheel or typed text does. It is
  * drawn by color_picker_paint.c, which leaves what can be pressed, and mounted by color_picker_view.c. */
+#include "glyphs_internal.h"
 #include "color_picker_internal.h"
 #include "component_internal.h"
 #include "heap_internal.h"
@@ -22,7 +23,7 @@ static bool utf8_view(ArgandByteView text) { return !text.count || (text.data &&
 static bool options_valid(const ArgandColorPickerOptions *o)
 {
     if (o->form < ARGAND_COLOR_PICKER_SHEET || o->form > ARGAND_COLOR_PICKER_SWATCHES_ONLY || o->parts > ARGAND_COLOR_PICKER_ALL || o->spaces >= 1u << PICKER_SPACES ||
-        o->glyphs < ARGAND_GLYPHS_AS_DRAWN || o->glyphs > ARGAND_GLYPHS_SHAPES_SEXTANTS || o->channel > ALPHA || o->palette_sets > 7 || o->give_sets > 7 ||
+        !argand_glyphs_whole(o->glyphs) || o->channel > ALPHA || o->palette_sets > 7 || o->give_sets > 7 ||
         (o->gamut != ARGAND_GAMUT_CLIP && o->gamut != ARGAND_GAMUT_REDUCE_CHROMA) ||
         (o->palette_count && !o->palettes) || !utf8(o->title)) return false;
     if (o->palette_count > 4096) return false;

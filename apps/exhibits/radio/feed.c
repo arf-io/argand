@@ -224,7 +224,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
     if (r->asked) { choose(exhibit, r, r->track + r->asked, now); r->asked = 0; }
     if (r->playing) { r->position += dt; r->held = false; }
     if (r->position >= pieces[r->track].seconds) choose(exhibit, r, r->track + 1, now);
-    if (r->last_sent && now - r->last_sent < ak_app_step(33000)) return;
+    if (r->last_sent && now - r->last_sent < ak_app_step(ARGAND_FRAME_US)) return;
     if (r->held && r->last_sent && r->sent_track == r->track && r->sent_volume == r->volume) return;
     r->last_sent = now;
     r->sent_track = r->track;

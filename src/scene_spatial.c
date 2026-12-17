@@ -103,7 +103,7 @@ static ArgandCellRect rect_of(ArgandSceneArg o)
 static const ArgandSceneField sample_fields[] = { CHOICE("mode", SAMPLINGS, NULL), CHOICE("average", AVERAGES, NULL) };
 static ArgandSampleOptions sample_of(ArgandSceneArg o)
 {
-    return (ArgandSampleOptions){.mode = (ArgandSamplingMode)choice(o, "mode"), .average = (ArgandSampleAverage)choice(o, "average")};
+    return (ArgandSampleOptions){.mode = argand_scene_glyph_style(argand_scene_member(o, "mode")), .average = (ArgandSampleAverage)choice(o, "average")};
 }
 static const ArgandSceneField camera_fields[] = {
     VEC3("position", NULL), VEC3("right", NULL), VEC3("up", NULL), VEC3("backward", NULL), NUM("tolerance", NULL),
@@ -387,12 +387,12 @@ static const ArgandSceneField width_fields[] = {
     FLD("ambiguous", ARGAND_SCENE_INTEGER, B, 1, 2, NULL, NULL, NULL), FLD("emoji", ARGAND_SCENE_INTEGER, B, 1, 2, NULL, NULL, NULL),
 };
 static const ArgandSceneField card_fields[] = {
-    LST("rows", row_fields, 0, ARGAND_GRAPH_SCENE_MAX_ROWS, NULL), OBJ("padding", insets_fields, NULL),
+    LST("rows", row_fields, 0, 0, NULL), OBJ("padding", insets_fields, NULL),
     INT("minColumns", 0, 65535, NULL), INT("maxColumns", 0, 65535, NULL), INT("minRows", 0, 65535, NULL), INT("maxRows", 0, 65535, NULL),
     BOOL("bordered", NULL), OBJ("border", border_fields, "Empty strokes select the rounded ones."), COLOR("borderColor", NULL),
     COLOR("fill", NULL), NUM("fillOpacity", NULL), NUM("inkOpacity", NULL), BOOL("hidden", NULL), BOOL("placed", NULL),
     OBJ("origin", point_fields, NULL), OBJ("width", width_fields, "Zero members select one column."),
-    INT("fixedRows", 0, ARGAND_GRAPH_SCENE_MAX_ROWS, NULL), INT("scroll", 0, 65535, NULL),
+    INT("fixedRows", 0, 65535, NULL), INT("scroll", 0, 65535, NULL),
 };
 static const ArgandSceneField gnode_fields[] = {
     INT("id", 1, ID, NULL), BOOL("pinned", NULL), VEC3("position", NULL), NUM("width", NULL), NUM("height", NULL),
@@ -465,14 +465,20 @@ static ArgandByteView kept_text(ArgandSceneContext *c, ArgandSceneArg arg)
     return (ArgandByteView){copy, t.count};
 }
 
-static ArgandGraphSceneCard card_of(ArgandSceneContext *c, ArgandSceneArg o)
+/* A card with its rows kept with the realization, as its text is. */
+static ArgandResult card_of(ArgandSceneContext *c, ArgandSceneArg o, ArgandGraphSceneCard *out)
 {
     ArgandGraphSceneCard k;
     memset(&k, 0, sizeof k);
     const ArgandSceneArg rows = argand_scene_member(o, "rows");
-    for (size_t i = 0; i < argand_scene_items(rows) && i < ARGAND_GRAPH_SCENE_MAX_ROWS; i++) {
+    const size_t count = argand_scene_items(rows);   /* Within the scene's JSON limits, which are 32-bit. */
+    ArgandGraphSceneRow *kept = NULL;
+    ArgandResult r = count ? argand_scene_context_keep(c, count * sizeof *kept, (void **)&kept) : ARGAND_RESULT_OK;
+    if (r) return r;
+    k.rows = kept;
+    for (size_t i = 0; i < count; i++) {
         const ArgandSceneArg row = argand_scene_item(rows, i);
-        k.rows[k.row_count++] = (ArgandGraphSceneRow){.text = kept_text(c, argand_scene_member(row, "text")), .color = color(row, "color"),
+        kept[k.row_count++] = (ArgandGraphSceneRow){.text = kept_text(c, argand_scene_member(row, "text")), .color = color(row, "color"),
                                                       .indent = (uint32_t)integer(row, "indent"), .width = (uint32_t)integer(row, "width"),
                                                       .gap = (uint32_t)integer(row, "gap"), .link = (uint64_t)integer(row, "link")};
     }
@@ -495,7 +501,8 @@ static ArgandGraphSceneCard card_of(ArgandSceneContext *c, ArgandSceneArg o)
     k.width = (ArgandWidthPolicy){.ambiguous = (ArgandWidthChoice)integer(width, "ambiguous"), .emoji = (ArgandWidthChoice)integer(width, "emoji")};
     k.fixed_rows = (uint32_t)integer(o, "fixedRows");
     k.scroll = (uint32_t)integer(o, "scroll");
-    return k;
+    *out = k;
+    return ARGAND_RESULT_OK;
 }
 
 static ArgandResult op_graph_scene(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
@@ -517,14 +524,15 @@ static ArgandResult op_graph_scene(ArgandSceneContext *c, const ArgandSceneArgs 
         const ArgandSceneArg d = argand_scene_item(nodes, i);
         node[i] = (ArgandGraphSceneNode){.node = {.id = (uint64_t)integer(d, "id"), .pinned = flag(d, "pinned"), .position = vec3_of(argand_scene_member(d, "position")),
                                       .width = num(d, "width"), .height = num(d, "height")},
-                                     .from = vec3_of(argand_scene_member(d, "from")), .card = card_of(c, argand_scene_member(d, "card"))};
+                                     .from = vec3_of(argand_scene_member(d, "from"))};
+        r = card_of(c, argand_scene_member(d, "card"), &node[i].card);
     }
     for (size_t i = 0; !r && i < ne; i++) {
         const ArgandSceneArg d = argand_scene_item(edges, i);
         edge[i] = (ArgandGraphSceneEdge){.edge = {.source = (uint64_t)integer(d, "source"), .target = (uint64_t)integer(d, "target"), .weight = num(d, "weight")},
                                          .color = color(d, "color"), .opacity = num(d, "opacity"), .selected_opacity = num(d, "selectedOpacity"), .tip = num(d, "tip")};
     }
-    for (size_t i = 0; !r && i < no; i++) overlay[i] = card_of(c, argand_scene_item(overlays, i));
+    for (size_t i = 0; !r && i < no; i++) r = card_of(c, argand_scene_item(overlays, i), &overlay[i]);
     if (r) return r;
     o.nodes = node;
     o.node_count = nn;
@@ -554,10 +562,10 @@ static ArgandResult op_graph_scene(ArgandSceneContext *c, const ArgandSceneArgs 
     o.view = layer_view_of(argand_scene_get(a, "view"));
     const ArgandSceneArg raster = argand_scene_get(a, "raster"), tag = argand_scene_get(a, "edgeTag"), focus = argand_scene_get(a, "focus");
     o.raster = (ArgandLayerRasterOptions){.cells = {0, 0}, .layers = (uint32_t)integer(raster, "layers"), .kept_layers = (uint32_t)integer(raster, "keptLayers"),
-                                          .depth_scale = num(raster, "depthScale"), .merge_depth = (uint32_t)integer(raster, "mergeDepth"), .sampling = (ArgandSamplingMode)choice(raster, "sampling")};
+                                          .depth_scale = num(raster, "depthScale"), .merge_depth = (uint32_t)integer(raster, "mergeDepth"), .sampling = argand_scene_glyph_style(argand_scene_member(raster, "sampling"))};
     o.background = argand_scene_color(argand_scene_get(a, "background"));
     o.edge_tag = (ArgandLayerTag){.owner = (uint32_t)integer(tag, "owner"), .role = (ArgandLayerRole)choice(tag, "role"), .priority = (uint8_t)integer(tag, "priority"),
-                                  .sampling = (ArgandSamplingMode)choice(tag, "sampling")};
+                                  .sampling = argand_scene_glyph_style(argand_scene_member(tag, "sampling"))};
     o.tip_size = argand_scene_number(argand_scene_get(a, "tipSize"));
     void *underlay_user = NULL, *card_user = NULL;
     o.underlay = (ArgandResult (*)(void *, ArgandLayerRaster *, const ArgandLayerCamera *, ArgandTimeUs))function_of(c, argand_scene_get(a, "underlay"), &underlay_user);
@@ -905,7 +913,7 @@ static const ArgandSceneField tag_fields[] = {
 static ArgandLayerTag tag_of(ArgandSceneArg o)
 {
     return (ArgandLayerTag){.owner = (uint32_t)integer(o, "owner"), .role = (ArgandLayerRole)choice(o, "role"), .priority = (uint8_t)integer(o, "priority"),
-                            .sampling = (ArgandSamplingMode)choice(o, "sampling")};
+                            .sampling = argand_scene_glyph_style(argand_scene_member(o, "sampling"))};
 }
 static const ArgandSceneField rules_fields[] = { CHOICE("mix", "weighted delta", NULL), CHOICE("flatten", "half-blocks coverage background shapes", NULL) };
 /* The choices name cell-layer rules; a missing member is the layer's stock. */
@@ -994,7 +1002,7 @@ static const ArgandSceneField field_layer_fields[] = {
     NULLABLE_CHOICE("sky", SKY_FIELDS, "A stock sky field (<argand/sky.h>) in place of a formula; the layer is the sky's, "
                     "so its other members are refused and skyOptions says the rest."),
     OBJ("skyOptions", sky_option_fields, "The stock sky's background, sampling and seed."),
-    CHOICE("grid", "samples half vertical cell dither", NULL), CHOICE("sampling", SAMPLINGS, NULL),
+    CHOICE("grid", "samples half-block half-columns cell dither", NULL), CHOICE("sampling", SAMPLINGS, NULL),
     CHOICE("average", AVERAGES, NULL), COLOR("background", "Dither cell background."),
 };
 static const ArgandSceneField stars_layer_fields[] = {
@@ -1010,6 +1018,7 @@ static const ArgandSceneField stars_layer_fields[] = {
     OBJ("paint", rules_fields, NULL), OBJ("tag", tag_fields, NULL),
     OBJ("style", star_style_fields, "The stock look as data: color, glyph, trail and twinkle. The twinkle also scales a formula's look."),
     OBJ("drift", drift_fields, "Stars that move under a still camera."),
+    INT("markCapacity", 0, 1048576, "Marks a formula's look may write for one star; zero is four. Absent keeps the formula's."),
 };
 static const ArgandSceneField cells_layer_fields[] = {
     CBK("formula", "backdrop-cells", 0, "Provider of a cell callback; absent draws the stock twinkling cells of `stars`."),
@@ -1056,7 +1065,7 @@ static ArgandResult stock_sky(ArgandSceneContext *c, ArgandSceneArg object, cons
 #define SET(member_name, bit, member, read) \
     if (argand_scene_present(argand_scene_member(o, member_name))) { so.member = read(argand_scene_member(o, member_name)); so.set |= bit; }
     SET("background", ARGAND_SKY_SET_BACKGROUND, background, argand_scene_color)
-    SET("sampling", ARGAND_SKY_SET_SAMPLING, sampling, (ArgandSamplingMode)argand_scene_choice)
+    SET("sampling", ARGAND_SKY_SET_SAMPLING, sampling, argand_scene_glyph_style)
     SET("seed", ARGAND_SKY_SET_SEED, seed, (uint32_t)argand_scene_integer)
     SET("starCount", ARGAND_SKY_SET_STAR_COUNT, star_count, (uint32_t)argand_scene_integer)
     SET("starFar", ARGAND_SKY_SET_STAR_FAR, star_far, argand_scene_number)
@@ -1107,7 +1116,7 @@ ArgandResult scene_backdrop_layers(ArgandSceneContext *c, ArgandSceneArg list, A
             break;
         }
         if (argand_scene_present(field_sky) || argand_scene_present(stars_sky)) {
-            ArgandSkyInfo info;
+            ArgandNameInfo info;
             if (argand_scene_present(field_sky) ? l->kind != ARGAND_BACKDROP_LAYER_FIELD : l->kind != ARGAND_BACKDROP_LAYER_STARS) {
                 r = argand_scene_context_fail(c, "layers", "A stock sky must match the layer's kind: field.sky for a field, stars.sky for stars");
                 break;
@@ -1123,8 +1132,8 @@ ArgandResult scene_backdrop_layers(ArgandSceneContext *c, ArgandSceneArg list, A
             continue;
         }
         if ((r = provide(c, argand_scene_member(f, "formula"), &l->field))) break;
-        l->field.grid = (ArgandBackdropGrid)choice(f, "grid");
-        l->field.sampling = (ArgandSamplingMode)choice(f, "sampling");
+        l->field.grid = argand_scene_glyph_style(argand_scene_member(f, "grid"));
+        l->field.sampling = argand_scene_glyph_style(argand_scene_member(f, "sampling"));
         l->field.average = (ArgandSampleAverage)choice(f, "average");
         l->field.background = color(f, "background");
         if ((r = provide(c, argand_scene_member(s, "formula"), &l->stars))) break;
@@ -1146,6 +1155,7 @@ ArgandResult scene_backdrop_layers(ArgandSceneContext *c, ArgandSceneArg list, A
         l->stars.count = (size_t)integer(s, "count");
         l->stars.output = (ArgandStarOutput)choice(s, "output");
         l->stars.trail_limit = num(s, "trailLimit");
+        if (argand_scene_present(argand_scene_member(s, "markCapacity"))) l->stars.mark_capacity = (size_t)integer(s, "markCapacity");
         l->stars.paint = rules_of(argand_scene_member(s, "paint"));
         l->stars.tag = tag_of(argand_scene_member(s, "tag"));
         const ArgandSceneArg style = argand_scene_member(s, "style"), sky = argand_scene_member(k, "stars");
@@ -1202,7 +1212,7 @@ static const ArgandSceneField raster_fields[] = {
 static ArgandLayerRasterOptions raster_of(ArgandSceneArg o)
 {
     return (ArgandLayerRasterOptions){.cells = {0, 0}, .layers = (uint32_t)integer(o, "layers"), .kept_layers = (uint32_t)integer(o, "keptLayers"), .depth_scale = num(o, "depthScale"),
-                                      .merge_depth = (uint32_t)integer(o, "mergeDepth"), .sampling = (ArgandSamplingMode)choice(o, "sampling")};
+                                      .merge_depth = (uint32_t)integer(o, "mergeDepth"), .sampling = argand_scene_glyph_style(argand_scene_member(o, "sampling"))};
 }
 static const ArgandSceneField view_fields[] = {
     COLOR("background", NULL), OBJ("camera", view_camera_fields, NULL), NUM("fovDegrees", "Horizontal; zero is 60."),
@@ -1246,18 +1256,18 @@ static const ArgandSceneField stage_impulse_fields[] = {
 static const ArgandSceneField stage_option_fields[] = {
     OBJ("pattern", scene_pattern_fields, "The field: the pattern material's members over the stock background's "
                                          "(periodMs from 1; its aspect, scale, base, origin and motion serve the ripples and stars too)."),
-    CHOICE("grid", "cells halves vertical-halves braille", "Whole cells in ink, half blocks, side-by-side halves or dithered braille; absent: halves."),
+    CHOICE("grid", "cell half-block half-columns braille", "Whole cells in ink, half blocks, side-by-side halves or dithered braille; absent: half-block."),
     COLOR("ink", "The cells grid's foreground; absent: #e2d9c9."),
     BOOL("stars", "The star and nova lattice; absent: on."), INT("seed", 0, 4294967295.0, "Absent: 7319."),
     INT("starDensity", 0, 1000, "Thousandths of cells that twinkle; absent: 38."),
     INT("starMinMs", 1, DAY_MS, "Absent: 4400."), INT("starRangeMs", 0, DAY_MS, "A star's period adds up to this; absent: 8200."),
     INT("starDuty", 0, 1000, "Thousandths of a period lit; absent: 540."), INT("starPeak", 0, 1000, "Absent: 730."),
     INT("starAttack", 0, 1000, "Thousandths of the lit time rising; absent: 340."),
-    GLYPHS("starGlyphs", ARGAND_STAGE_STAR_GLYPHS, "Scalars the stars draw; absent: twelve dots and braille."),
-    COLORS("starColors", "1 to 32 star colors; absent: six pale ones."),
+    GLYPHS("starGlyphs", 0, "Scalars the stars draw; absent: twelve dots and braille."),
+    COLORS("starColors", "Star colors, at least one; absent: six pale ones."),
     INT("novaChance", 0, 1000, "Thousandths a lattice tile's nova fires a cycle; absent: 30."),
     INT("novaCycleMs", 1, DAY_MS, "Absent: 45000."), INT("novaDurationMs", 1, DAY_MS, "Absent: 3600."),
-    GLYPHS("novaGlyphs", ARGAND_STAGE_NOVA_GLYPHS, "Scalars a nova steps through; absent: five."),
+    GLYPHS("novaGlyphs", 0, "Scalars a nova steps through; absent: five."),
     INT("rippleSpeed", 0, 1000000, "Thousandths of a 256th of a cell a millisecond; absent: 2560."),
     INT("rippleWidth", 1, 1048576, "256ths of a cell; absent: 384."), INT("rippleLifeMs", 1, DAY_MS, "Absent: 3200."),
     INT("rippleOpacity", 0, 1000, "Absent: 280."), INT("rippleRings", 0, 16, "Absent: 2."),
@@ -1266,11 +1276,34 @@ static const ArgandSceneField stage_option_fields[] = {
 #undef GLYPHS
 #undef DAY_MS
 
+/* A list of colors, or of scalars, in kept memory; the stage copies them. */
+static ArgandResult kept_colors(ArgandSceneContext *c, ArgandSceneArg list, const ArgandRgba **out, uint32_t *count)
+{
+    const size_t n = argand_scene_items(list);
+    ArgandRgba *k = NULL;
+    *count = (uint32_t)n;
+    ArgandResult r = n ? argand_scene_context_keep(c, n * sizeof *k, (void **)&k) : ARGAND_RESULT_OK;
+    for (size_t i = 0; !r && i < n; i++) k[i] = argand_scene_color(argand_scene_item(list, i));
+    *out = k;
+    return r;
+}
+
+static ArgandResult kept_scalars(ArgandSceneContext *c, ArgandSceneArg list, const uint32_t **out, uint32_t *count)
+{
+    const size_t n = argand_scene_items(list);
+    uint32_t *k = NULL;
+    *count = (uint32_t)n;
+    ArgandResult r = n ? argand_scene_context_keep(c, n * sizeof *k, (void **)&k) : ARGAND_RESULT_OK;
+    for (size_t i = 0; !r && i < n; i++) k[i] = (uint32_t)argand_scene_integer(argand_scene_item(list, i));
+    *out = k;
+    return r;
+}
+
 /* The named stock stage background with the options present, made in kept
  * memory; its two layers. */
 static ArgandResult stage_layers(ArgandSceneContext *c, ArgandSceneArg name, ArgandSceneArg o, ArgandBackdropLayer layers[ARGAND_STAGE_LAYERS])
 {
-    ArgandStageBackgroundInfo info;
+    ArgandNameInfo info;
     ArgandStageBackground b;
     if (argand_stage_background_info(argand_scene_choice(name), &info) || argand_stage_background_stock(info.name, &b))
         return argand_scene_context_fail(c, "stage", "Unknown stage background");
@@ -1282,14 +1315,12 @@ static ArgandResult stage_layers(ArgandSceneContext *c, ArgandSceneArg name, Arg
         p->base.alpha = 255;
     }
     const ArgandSceneArg palette = argand_scene_member(pattern, "palette");
-    if (argand_scene_present(palette)) {
-        p->palette_count = (uint32_t)argand_scene_items(palette);
-        for (size_t i = 0; i < p->palette_count; i++) p->palette[i] = argand_scene_color(argand_scene_item(palette, i));
-    }
+    ArgandResult r = ARGAND_RESULT_OK;
+    if (argand_scene_present(palette) && (r = kept_colors(c, palette, &p->palette, &p->palette_count))) return r;
     scene_pattern_members(pattern, p);
 #define HAS(n) argand_scene_present(argand_scene_member(o, n))
 #define SET(n, member, type) if (HAS(n)) b.member = (type)integer(o, n);
-    if (HAS("grid")) b.grid = (ArgandStageGrid)choice(o, "grid");
+    if (HAS("grid")) b.grid = argand_scene_glyph_style(argand_scene_member(o, "grid"));
     if (HAS("ink")) b.ink = argand_scene_color(argand_scene_member(o, "ink"));
     if (HAS("stars")) b.stars = flag(o, "stars");
     SET("seed", seed, uint32_t) SET("starDensity", star_density, int32_t) SET("starMinMs", star_min_ms, int32_t)
@@ -1298,22 +1329,9 @@ static ArgandResult stage_layers(ArgandSceneContext *c, ArgandSceneArg name, Arg
     SET("novaDurationMs", nova_duration_ms, int32_t) SET("rippleSpeed", ripple_speed, int32_t)
     SET("rippleWidth", ripple_width, int32_t) SET("rippleLifeMs", ripple_life_ms, int32_t)
     SET("rippleOpacity", ripple_opacity, int32_t) SET("rippleRings", ripple_rings, int32_t)
-    if (HAS("starGlyphs")) {
-        const ArgandSceneArg g = argand_scene_member(o, "starGlyphs");
-        b.star_glyph_count = (uint32_t)argand_scene_items(g);
-        for (size_t i = 0; i < b.star_glyph_count; i++) b.star_glyphs[i] = (uint32_t)argand_scene_integer(argand_scene_item(g, i));
-    }
-    if (HAS("novaGlyphs")) {
-        const ArgandSceneArg g = argand_scene_member(o, "novaGlyphs");
-        b.nova_glyph_count = (uint32_t)argand_scene_items(g);
-        for (size_t i = 0; i < b.nova_glyph_count; i++) b.nova_glyphs[i] = (uint32_t)argand_scene_integer(argand_scene_item(g, i));
-    }
-    if (HAS("starColors")) {
-        const ArgandSceneArg g = argand_scene_member(o, "starColors");
-        b.star_color_count = (uint32_t)argand_scene_items(g);
-        if (b.star_color_count > ARGAND_STAGE_STAR_COLORS) return argand_scene_context_fail(c, "stageOptions", "At most 32 star colors");
-        for (size_t i = 0; i < b.star_color_count; i++) b.star_colors[i] = argand_scene_color(argand_scene_item(g, i));
-    }
+    if (HAS("starGlyphs") && (r = kept_scalars(c, argand_scene_member(o, "starGlyphs"), &b.star_glyphs, &b.star_glyph_count))) return r;
+    if (HAS("novaGlyphs") && (r = kept_scalars(c, argand_scene_member(o, "novaGlyphs"), &b.nova_glyphs, &b.nova_glyph_count))) return r;
+    if (HAS("starColors") && (r = kept_colors(c, argand_scene_member(o, "starColors"), &b.star_colors, &b.star_color_count))) return r;
 #undef SET
 #undef HAS
     ArgandStageImpulse impulses[ARGAND_STAGE_IMPULSES];
@@ -1331,7 +1349,7 @@ static ArgandResult stage_layers(ArgandSceneContext *c, ArgandSceneArg name, Arg
     b.impulses = impulses;
     if (!argand_stage_background_valid(&b)) return argand_scene_context_fail(c, "stageOptions", "Stage option out of range");
     void *memory;
-    ArgandResult r = argand_scene_context_keep(c, argand_stage_size_(), &memory);
+    r = argand_scene_context_keep(c, argand_stage_size_(&b), &memory);
     if (!r) r = argand_stage_init_(memory, &b);
     return r ? r : argand_stage_layers(memory, layers);
 }
@@ -1348,7 +1366,7 @@ static const ArgandSceneField backdrop_fields[] = {
                                "ripples and a star and nova lattice (argand_stage_layers), one name per pattern kind.",
      .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
     OBJ("stageOptions", stage_option_fields, "The stage background's pattern, grid, stars, novas, ripples and impulses."),
-    INT("frameUs", 0, US, "Repaint cadence under full motion. Zero repaints 30 times a second when the camera flies or a layer twinkles, and otherwise only with the tree."),
+    INT("frameUs", 0, US, "Repaint cadence under full motion. Zero repaints 60 times a second when the camera flies or a layer twinkles, and otherwise only with the tree."),
     OBJ("preferred", size_fields, "Cells wanted on an unbounded axis."),
     FLD("clock", ARGAND_SCENE_NUMBER, 0, 0, 0, NULL, NULL, "Any value; an expression of time realizes the element at every settle, "
         "for fields that are themselves expressions of time. A flight and a twinkle need none."),
@@ -1376,7 +1394,7 @@ static ArgandResult op_backdrop(ArgandSceneContext *c, const ArgandSceneArgs *a,
         /* The stage's two layers first, then the document's own, which draw
          * over it, so they are cell-stage layers. */
         for (size_t i = 0; i < o.count; i++)
-            if ((layers[i].kind == ARGAND_BACKDROP_LAYER_FIELD && layers[i].field.grid == ARGAND_BACKDROP_SAMPLES) ||
+            if ((layers[i].kind == ARGAND_BACKDROP_LAYER_FIELD && argand_glyph_style_or(layers[i].field.grid, ARGAND_GLYPHS_SAMPLES) == ARGAND_GLYPHS_SAMPLES) ||
                 (layers[i].kind == ARGAND_BACKDROP_LAYER_STARS && layers[i].stars.output == ARGAND_STARS_DOTS))
                 return argand_scene_context_fail(c, "layers", "Layers over a stage draw on cells: a field on the half, vertical, cell or dither "
                                                           "grid, glyph stars, cells or paint (samples and dot stars come before every cell layer)");
@@ -1392,7 +1410,7 @@ static ArgandResult op_backdrop(ArgandSceneContext *c, const ArgandSceneArgs *a,
          * them on cells as over a stage: a samples field or dot stars there was
          * taken and then could not be drawn. */
         for (size_t i = 0; i < o.count; i++)
-            if ((layers[i].kind == ARGAND_BACKDROP_LAYER_FIELD && layers[i].field.grid == ARGAND_BACKDROP_SAMPLES) ||
+            if ((layers[i].kind == ARGAND_BACKDROP_LAYER_FIELD && argand_glyph_style_or(layers[i].field.grid, ARGAND_GLYPHS_SAMPLES) == ARGAND_GLYPHS_SAMPLES) ||
                 (layers[i].kind == ARGAND_BACKDROP_LAYER_STARS && layers[i].stars.output == ARGAND_STARS_DOTS))
                 return argand_scene_context_fail(c, "layers", "Layers over a window background draw on cells: a field on the half, vertical, "
                                                           "cell or dither grid, glyph stars, cells or paint");

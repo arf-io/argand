@@ -88,7 +88,7 @@ static void styled_text(void)
 static void cells_and_images(void)
 {
     char original[] = "\xe7\x95\x8c";
-    const ArgandContentCell cells[] = {
+    const ArgandPlacedGlyph cells[] = {
         {.position=POINT(0,0),.glyph=BYTES(original),.columns=2,.style={.foreground={255,0,0,255},.background={0}},.owner=31},
         {.position=POINT(1,0),.glyph={0},.columns=0,.style={.foreground={0},.background={0,255,0,255}},.owner=32},
         {.position=POINT(2,0),.glyph=BYTES("Z"),.columns=1,.style={.foreground={0,0,255,255},.background={0}},.owner=33}
@@ -98,7 +98,7 @@ static void cells_and_images(void)
     original[0] = 'X';
     CHECK(glyph(cell(frame,1,0),BYTES("\xe7\x95\x8c")) && cell(frame,1,0).owner == 31 &&
           cell(frame,1,0).style.background.green == 255);
-    const ArgandContentCell bad = {.position=POINT(0,0),.glyph=BYTES("x"),.columns=0,.style={.foreground={0},.background={0}},.owner=0};
+    const ArgandPlacedGlyph bad = {.position=POINT(0,0),.glyph=BYTES("x"),.columns=0,.style={.foreground={0},.background={0}},.owner=0};
     CHECK(argand_frame_from_cells(NULL,(ArgandCellSize){1,1},&bad,1,&frame) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_frame_size(frame).columns == 3);
     argand_frame_destroy(frame);
@@ -122,7 +122,7 @@ static void cells_and_images(void)
     CHECK(argand_image_sample(&image,sampling,.5,.75,&color) == ARGAND_RESULT_INSUFFICIENT_BUFFER &&
           color.red == 9);
     image.count = 5;
-    CHECK(argand_image_rasterize(&image,sampling,(ArgandCellSize){3,5},ARGAND_SAMPLE_BRAILLE,42,NULL,&frame) ==
+    CHECK(argand_image_rasterize(&image,sampling,(ArgandCellSize){3,5},ARGAND_GLYPHS_BRAILLE,42,NULL,&frame) ==
           ARGAND_RESULT_OK);
     CHECK(argand_frame_size(frame).columns == 2 && argand_frame_size(frame).rows == 2);
     CHECK(cell(frame,1,1).owner == 42 && glyph(cell(frame,1,1),BYTES("\xe2\xa0\x81")));
@@ -189,15 +189,28 @@ static void sinks(void)
         .matte={8,16,24,255},.write=collect,.write_context=&output
     };
     const ArgandFrameSink sink = {.context=&presenter,.present=argand_ansi_present};
-    CHECK(argand_frame_present(&sink,frame,9) == ARGAND_RESULT_OK);
+    CHECK(argand_frame_present(&sink,frame,NULL,9) == ARGAND_RESULT_OK);
     CHECK(!strcmp(output.bytes,"\xe7\x95\x8c" "??X\n     \n"));
+    /* Each set stands alone: with braille alone the half block is replaced and the dot kept, and the other way round. */
+    presenter.capabilities.glyphs = ARGAND_GLYPH_SET_BRAILLE;
+    output = (Output){0};
+    CHECK(argand_frame_present(&sink,frame,NULL,9) == ARGAND_RESULT_OK && !strcmp(output.bytes,"\xe7\x95\x8c" "?\xe2\xa0\x81X\n     \n"));
+    presenter.capabilities.glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS;
+    output = (Output){0};
+    CHECK(argand_frame_present(&sink,frame,NULL,9) == ARGAND_RESULT_OK && !strcmp(output.bytes,"\xe7\x95\x8c" "\xe2\x96\x80?X\n     \n"));
+    /* The sets a cell fit uses say nothing of what a terminal shows. */
+    presenter.capabilities.glyphs = ARGAND_GLYPH_SET_FINEST;
+    output = (Output){0};
+    CHECK(argand_frame_present(&sink,frame,NULL,9) == ARGAND_RESULT_OK && !strcmp(output.bytes,"\xe7\x95\x8c" "??X\n     \n"));
+    presenter.capabilities.glyphs = 0;
     presenter.capabilities.utf8 = false;
     output = (Output){0};
-    CHECK(argand_frame_present(&sink,frame,10) == ARGAND_RESULT_OK && !strcmp(output.bytes,"????X\n     \n"));
+    CHECK(argand_frame_present(&sink,frame,NULL,10) == ARGAND_RESULT_OK && !strcmp(output.bytes,"????X\n     \n"));
     presenter.capabilities.interactive = true;
-    presenter.capabilities.utf8 = presenter.capabilities.half_blocks = presenter.capabilities.braille = true;
+    presenter.capabilities.utf8 = true;
+    presenter.capabilities.glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE;
     output = (Output){0};
-    CHECK(argand_frame_present(&sink,frame,11) == ARGAND_RESULT_OK &&
+    CHECK(argand_frame_present(&sink,frame,NULL,11) == ARGAND_RESULT_OK &&
           strstr(output.bytes,"\x1b[1;1H") && strstr(output.bytes,"\x1b[2;1H") &&
           strstr(output.bytes,"\x1b[38;2;255;255;255;48;2;8;16;24m") &&
           strstr(output.bytes,"\xe7\x95\x8c\xe2\x96\x80\xe2\xa0\x81X"));
@@ -205,18 +218,82 @@ static void sinks(void)
     presenter.capabilities.color = ARGAND_COLOR_INDEXED;
     presenter.palette = (ArgandPaletteView){.colors=palette,.count=2};
     output = (Output){0};
-    CHECK(argand_frame_present(&sink,frame,12) == ARGAND_RESULT_OK &&
+    CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_OK &&
           strstr(output.bytes,"\x1b[38;5;1;48;5;0m"));
     presenter.capabilities.color = ARGAND_COLOR_MONO;
     output = (Output){.stop=3};
-    CHECK(argand_frame_present(&sink,frame,13) == ARGAND_RESULT_TRANSPORT_FAILED && output.calls == 3);
-    CHECK(argand_frame_present(NULL,frame,0) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_frame_present(&sink,frame,NULL,13) == ARGAND_RESULT_TRANSPORT_FAILED && output.calls == 3);
+    CHECK(argand_frame_present(NULL,frame,NULL,0) == ARGAND_RESULT_INVALID_ARGUMENT);
+    argand_frame_destroy(frame);
+}
+
+typedef struct Recorder {
+    const ArgandFrame *frame;
+    const ArgandDamageView *damage;
+    ArgandTimeUs now;
+    size_t calls;
+} Recorder;
+
+static ArgandResult record(void *context, const ArgandFrame *frame, const ArgandDamageView *damage, ArgandTimeUs now)
+{
+    Recorder *recorder = context;
+    recorder->frame = frame;
+    recorder->damage = damage;
+    recorder->now = now;
+    ++recorder->calls;
+    return ARGAND_RESULT_OK;
+}
+
+/* A sink is given the damage it was passed, as it was passed; damage no presenter may take is refused first. */
+static void sink_damage(void)
+{
+    ArgandFrame *frame = make_frame(6,3);
+    Recorder recorder = {0};
+    const ArgandFrameSink sink = {.context=&recorder,.present=record};
+    CHECK(argand_frame_present(&sink,frame,NULL,5) == ARGAND_RESULT_OK && recorder.calls == 1 &&
+          recorder.frame == frame && !recorder.damage && recorder.now == 5);
+    const ArgandCellRect rects[ARGAND_DAMAGE_RECTS + 1] = {{.origin={1,1},.size={2,1}}};
+    ArgandDamageView damage = {.generation=4,.reason=ARGAND_DAMAGE_PARTIAL,.rects=rects,.count=1};
+    CHECK(argand_frame_present(&sink,frame,&damage,6) == ARGAND_RESULT_OK && recorder.calls == 2 &&
+          recorder.damage == &damage && recorder.damage->generation == 4 && recorder.damage->rects == rects);
+    damage = (ArgandDamageView){.generation=5,.reason=ARGAND_DAMAGE_GAP};
+    CHECK(argand_frame_present(&sink,frame,&damage,7) == ARGAND_RESULT_OK && recorder.calls == 3);
+
+    /* Refused, and the sink is not called. */
+    const ArgandDamageView refused[] = {
+        {.reason=(ArgandDamageReason)(ARGAND_DAMAGE_GAP + 1)},
+        {.reason=ARGAND_DAMAGE_PARTIAL,.rects=rects,.count=ARGAND_DAMAGE_RECTS + 1},
+        {.reason=ARGAND_DAMAGE_PARTIAL,.count=1},
+    };
+    for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); ++i)
+        CHECK(argand_frame_present(&sink,frame,&refused[i],8) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(recorder.calls == 3);
+
+    /* argand_ansi_present writes every cell whatever the damage says, and refuses what the sink path refuses. */
+    CHECK(argand_frame_set_glyph(frame,POINT(0,0),BYTES("A"),1,ink,1) == ARGAND_RESULT_OK);
+    CHECK(argand_frame_set_glyph(frame,POINT(5,2),BYTES("Z"),1,ink,2) == ARGAND_RESULT_OK);
+    Output whole = {0}, partial = {0};
+    ArgandAnsiPresenter presenter = {
+        .capabilities={.color=ARGAND_COLOR_TRUECOLOR,.interactive=true,.utf8=true,
+                       .width={.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_TWO}},
+        .matte={8,16,24,255},.write=collect,.write_context=&whole
+    };
+    CHECK(argand_ansi_present(&presenter,frame,NULL,0) == ARGAND_RESULT_OK);
+    presenter.write_context = &partial;
+    damage = (ArgandDamageView){.generation=9,.reason=ARGAND_DAMAGE_PARTIAL,.rects=rects,.count=1};
+    CHECK(argand_ansi_present(&presenter,frame,&damage,0) == ARGAND_RESULT_OK);
+    CHECK(whole.count && whole.count == partial.count && !memcmp(whole.bytes,partial.bytes,whole.count) &&
+          strchr(partial.bytes,'A') && strchr(partial.bytes,'Z'));
+    partial = (Output){0};
+    for (size_t i = 0; i < sizeof(refused) / sizeof(refused[0]); ++i)
+        CHECK(argand_ansi_present(&presenter,frame,&refused[i],0) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(partial.calls == 0);
     argand_frame_destroy(frame);
 }
 
 static void sink_grapheme_boundaries(void)
 {
-    const ArgandContentCell cells[] = {
+    const ArgandPlacedGlyph cells[] = {
         {.position=POINT(0,0),.glyph=BYTES("\xf0\x9f\x87\xba"),.columns=2,.style=ink,.owner=1},
         {.position=POINT(2,0),.glyph=BYTES("\xf0\x9f\x87\xb8"),.columns=2,.style=ink,.owner=1},
         {.position=POINT(0,1),.glyph=BYTES("\xf0\x9f\x91\xa9\xe2\x80\x8d"),.columns=2,.style=ink,.owner=1},
@@ -240,7 +317,7 @@ static void sink_grapheme_boundaries(void)
         .write=collect,.write_context=&output
     };
     const ArgandFrameSink sink = { .context = &presenter, .present = argand_ansi_present };
-    CHECK(argand_frame_present(&sink,frame,0) == ARGAND_RESULT_OK);
+    CHECK(argand_frame_present(&sink,frame,NULL,0) == ARGAND_RESULT_OK);
     const char expected[] = "??" "??\n" "\xf0\x9f\x91\xa9\xe2\x80\x8d" "??\n"
                             "\xe1\x84\x80" "?D\n" "\xf0\x9f\x87\xba\xf0\x9f\x87\xb8" "X?\n"
                             "A?B \n";
@@ -266,8 +343,9 @@ int main(void)
     cells_and_images();
     texture_edge_midpoints();
     sinks();
+    sink_damage();
     sink_grapheme_boundaries();
     indexed_reference_palette();
-    puts("Styled Unicode, borrowed content, textures, plain and ANSI sinks passed.");
+    puts("Styled Unicode, borrowed content, textures, plain and ANSI sinks, and the damage a sink is given passed.");
     return EXIT_SUCCESS;
 }

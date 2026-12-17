@@ -105,8 +105,9 @@ static ArgandResult paint_backdrop(ArgandFrame *frame)
 /* One dock slot per untitled window: 18 x 2 tabs two rows above the bottom. */
 static ArgandResult paint_dock(const ArgandSurfaceView *root, int slot)
 {
-    const ArgandWindowGlass tab = {.color = RGB(0x1b2830u), .alpha = .95, .lines = {{"", 0}, {"F6: full reader", 15}},
-                                   .ink = {RGB(0xbad9cdu), RGB(0x8ba5b0u)}, .indent = 1};
+    static const ArgandByteView lines[] = {{"", 0}, {"F6: full reader", 15}};
+    static const ArgandRgba ink[] = {RGB(0xbad9cdu), RGB(0x8ba5b0u)};
+    const ArgandWindowGlass tab = {.color = RGB(0x1b2830u), .alpha = .95, .lines = lines, .ink = ink, .line_count = 2, .indent = 1};
     return argand_surface_shade(root, (ArgandCellRect){{2 + slot * 19, SCREEN_H - 2}, {18, 2}}, 0, ARGAND_MOTION_FULL,
                                 argand_window_glass_shade, (void *)&tab, 0);
 }
@@ -245,7 +246,7 @@ static int run_background(ArgandFrame **screen, int argc, char **argv)
     if (argc >= 5) for (layout = 0; layout < 4 && strcmp(layouts[layout], argv[4]); ++layout) {}
     if (argand_window_background_find(argv[2], &style) != ARGAND_RESULT_OK || layout > 3) return 2;
     /* The SDK's stock background in the chosen sampling, on the stock palette. */
-    const ArgandWindowBackgroundOptions options = {.sampling = (ArgandWindowBackgroundSampling)layout};
+    const ArgandWindowBackgroundOptions options = {.sampling = (ArgandGlyphStyle)layout};
     ArgandWindowBackground *background;
     if (failed(argand_window_background_create(NULL, argv[2], &options, &background), "background")) return 1;
     const ArgandTimeUs now = strtoull(argv[3], NULL, 10);
@@ -487,12 +488,13 @@ static bool parse_glyphs(const char *text, uint32_t glyphs[4])
  * by position, profile glyphs by action. */
 static ArgandResult toolbar_tree(const Profile *p, bool custom, uint32_t width, uint32_t height, uint32_t columns, ArgandTree **out)
 {
-    ArgandWindowChrome chrome = {.count = 4, .side = p->left ? ARGAND_WINDOW_CHROME_LEFT : ARGAND_WINDOW_CHROME_RIGHT,
-                                 .control = {width, height}, .inset = p->left ? 3 : 4, .gap = 1, .top = 6};
+    ArgandWindowControl controls[4];
+    const ArgandWindowChrome chrome = {.controls = controls, .count = 4, .side = p->left ? ARGAND_WINDOW_CHROME_LEFT : ARGAND_WINDOW_CHROME_RIGHT,
+                                       .control = {width, height}, .inset = p->left ? 3 : 4, .gap = 1, .top = 6};
     for (int i = 0; i < 4; ++i) {
         const int a = p->order[i];
         const uint32_t glyph = custom ? p->glyphs[i] : p->glyphs[a];
-        chrome.controls[i] = (ArgandWindowControl){.action = actions[a], .glyph = argand_glyph_scalar(glyph),
+        controls[i] = (ArgandWindowControl){.action = actions[a], .glyph = argand_glyph_scalar(glyph),
                                                    .label = {action_labels[a], strlen(action_labels[a])},
                                                    .ink = {.foreground = RGB(action_colors[a]), .background = RGB(0x1e2938u)}, .framed = true,
                                                    .border = argand_border_glyphs(ARGAND_BORDER_ROUNDED)};
@@ -651,11 +653,11 @@ int main(int argc, char **argv)
         if (dump_path) status = dump(screen, dump_path);
         else {
             ArgandAnsiPresenter presenter = {.capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = false,
-                                                              .utf8 = true, .half_blocks = true, .braille = true,
+                                                              .utf8 = true, .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                               .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
                                              .matte = RGB(backdrop), .write = file_write, .write_context = stdout};
             const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-            status = argand_frame_present(&sink, screen, 0) != ARGAND_RESULT_OK;
+            status = argand_frame_present(&sink, screen, NULL, 0) != ARGAND_RESULT_OK;
         }
     }
     if (screen) argand_frame_destroy(screen);

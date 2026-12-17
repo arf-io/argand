@@ -96,6 +96,7 @@ export const DOCS = [
         {slug: 'contracts', source: 'docs/CONTRACTS.md', title: 'Public contracts', line: 'What each function promises about ownership, time and errors.'},
         {slug: 'component-protocol', source: 'docs/COMPONENT-PROTOCOL.md', title: 'Component and host contracts', line: 'The order of events between a component, the tree and its host, and what happens on failure.'},
         {slug: 'abi', source: 'docs/ABI.md', title: 'C ABI', line: 'For the author of a binding: version checks, ownership and the lifetime of callbacks.'},
+        {slug: 'abi-changes', source: 'docs/ABI-3-CHANGES.md', title: 'Changes since the first release', line: 'Every identifier of the C interface that changed since Argand\'s first release, and what takes its place.'},
         {slug: 'packages', source: 'docs/PACKAGE-DEPENDENCIES.md', title: 'Package dependencies', line: 'Which part of the SDK uses which, and the CMake target each one is in.'},
         {slug: 'windows-host', source: 'docs/WINDOWS-HOST.md', title: 'Windows console host', line: 'Run a C program in a Windows console that it owns.'},
         {slug: 'binding-replay', source: 'tests/consumer/binding_replay/README.md', title: 'Binding replay test', line: 'The same component tree replayed in five languages, with the cells compared.'},
@@ -168,6 +169,7 @@ const whose = (year = new Date().getUTCFullYear()) => `&copy; 2026${year > 2026 
 
 function footer(root) {
     return `<footer class="site">
+<p class="built">Argand is built with Argand</p>
 <p><a href="${SOURCE}/releases/tag/Argand-v${VERSION}">Argand SDK ${VERSION}</a> &middot; Apache License 2.0 &middot; ${whose()} &middot; Headings in <a href="${root}licences/alfa-slab-one.txt">Alfa Slab One</a></p>
 <nav aria-label="Footer"><a href="${root}gallery/">Gallery</a><a href="${root}studio/">Studio</a><a href="${root}docs/">Docs</a><a href="${root}catalogue/">Catalogue</a><a href="${root}workshop/">Workshop</a><a href="${SOURCE}">Source</a></nav>
 </footer>`;
@@ -201,7 +203,7 @@ export function home({story, feeds}) {
         const doors = (...from) => `\n<ul>${story.ways.filter(w => from.includes(w.from)).map(w => `<li><a href="${w.url}">${e(w.label)}</a>: ${e(w.line)}</li>`).join('')}</ul>`;
         if (stop.piece === 'studio') more = '\n<p><a href="studio/">Open the Studio</a></p>';
         else if (stop.piece?.startsWith('parts/') && stop.kind === 'STOP_SCREEN') more = '\n<p><a href="docs/components/">All components, running, with their code</a></p>';
-        else if (stop.kind === 'STOP_SCREEN') more = `\n<p><a href="gallery/#${stop.piece}">${e(said(stop.heading))} in the Gallery</a></p>`;
+        else if (stop.kind === 'STOP_SCREEN' && stop.piece !== 'front') more = `\n<p><a href="gallery/#${stop.piece}">${e(said(stop.heading))} in the Gallery</a></p>`;
         if (stop.kind === 'STOP_CODE') more = `\n${feeds.map(f => `<div role="tabpanel" id="feed-${f.ext}" aria-label="${f.name}"><h3>${f.name}</h3><pre><code>${f.html}</code></pre></div>`).join('\n')}\n<p><a href="docs/bindings/">Compare the bindings</a></p>`;
         if (stop.kind === 'STOP_BUILD') more = `\n<pre><code>${story.build.map(e).join('\n')}</code></pre>`;
         if (stop.kind === 'STOP_PEOPLE') more = doors('FROM_PEOPLE');

@@ -29,9 +29,10 @@ bool argand_glyph_valid(ArgandGlyph glyph);
 
 /* Coverage steps for one cell, from untouched (first) to full (last). A
  * bar with a nine-step ramp resolves an eighth of a cell. Two steps give
- * whole cells. A count of zero selects the component's stock ramp. */
-enum { ARGAND_GLYPH_RAMP_STEPS = 9 };
-typedef struct ArgandGlyphRamp { ArgandGlyph steps[ARGAND_GLYPH_RAMP_STEPS]; uint8_t count; } ArgandGlyphRamp;
+ * whole cells; any number more resolve finer. A count of zero selects the
+ * component's stock ramp. The steps are the caller's: a progress bar copies
+ * them at mount and set. */
+typedef struct ArgandGlyphRamp { const ArgandGlyph *steps; uint32_t count; } ArgandGlyphRamp;
 typedef enum ArgandGlyphRampKind {
     ARGAND_RAMP_SOLID,          /* space, full block */
     ARGAND_RAMP_EIGHTHS_RIGHT,  /* left-anchored eighth blocks, growing right */
@@ -43,24 +44,31 @@ typedef enum ArgandGlyphRampKind {
     ARGAND_RAMP_LINE,           /* light line, lower half block */
     ARGAND_RAMP_ASCII           /* '-', '#' */
 } ArgandGlyphRampKind;
+/* One of the SDK's ramps; its steps are the library's and live as long as
+ * the program. An unknown kind returns the empty ramp. */
 ArgandGlyphRamp argand_glyph_ramp(ArgandGlyphRampKind kind);
 
 /* Glyphs repeated along a run of cells. Cell i shows
  * glyphs[(i + offset + elapsed / step_us) mod count], so a nonzero step
  * makes the pattern travel under full motion; backward subtracts the
  * steps instead, so it travels toward the start. A count of zero selects
- * the component's stock glyph. */
-enum { ARGAND_GLYPH_PATTERN_STEPS = 8 };
+ * the component's stock glyph. The glyphs are the caller's, any number of
+ * them: a rule, a wait mark and a prompt's caret copy them at mount and
+ * set. */
 typedef struct ArgandGlyphPattern {
-    ArgandGlyph glyphs[ARGAND_GLYPH_PATTERN_STEPS];
-    uint8_t count;
+    const ArgandGlyph *glyphs;
+    uint32_t count;
     int32_t offset;
     ArgandTimeUs step_us;
     bool backward;
 } ArgandGlyphPattern;
-/* A pattern of one glyph per scalar in a NUL-terminated string, at most
- * ARGAND_GLYPH_PATTERN_STEPS. Invalid input returns the empty pattern. */
-ArgandGlyphPattern argand_glyph_pattern(const char *utf8, ArgandTimeUs step_us);
+/* A pattern of one glyph per scalar in a NUL-terminated string, written to
+ * glyphs (capacity of them; strlen(utf8) is always enough), at step_us.
+ * Empty text gives the empty pattern. INVALID_ARGUMENT for NULL text or
+ * out, malformed UTF-8 or a scalar that is not one glyph; OUT_OF_RANGE when
+ * the glyphs do not fit. Either way nothing is written. */
+ArgandResult argand_glyph_pattern(const char *utf8, ArgandTimeUs step_us, ArgandGlyph *glyphs, size_t capacity,
+                                  ArgandGlyphPattern *out);
 
 /* The six strokes of a rectangular frame. An empty member falls back to
  * the stock stroke for that position. */

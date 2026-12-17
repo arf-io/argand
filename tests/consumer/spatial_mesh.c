@@ -203,7 +203,7 @@ static int rasterization(void)
     CHECK(sample.object_id == 72 && sample.owner == 82 && sample.depth == 3);
     CHECK(sample.color.blue == 120);
     ArgandFrame *frame;
-    OK(argand_spatial_raster_frame(raster,ARGAND_SAMPLE_BRAILLE,NULL,&frame));
+    OK(argand_spatial_raster_frame(raster,ARGAND_GLYPHS_BRAILLE,NULL,&frame));
     argand_spatial_raster_destroy(raster);
     const ArgandCellSize size = argand_frame_size(frame);
     CHECK(size.columns == 2 && size.rows == 1);
@@ -260,7 +260,7 @@ static int exact_grid_center(void)
 
 typedef struct MountedRaster {
     const ArgandSpatialRaster *raster;
-    ArgandSamplingMode mode;
+    ArgandGlyphStyle mode;
     ArgandNodeId node;
 } MountedRaster;
 
@@ -327,7 +327,7 @@ static ArgandResult translucent_paint(const void *value, ArgandPaintContext *pai
             break;
         }
         const int before = fetestexcept(FE_ALL_EXCEPT);
-        status = argand_spatial_raster_paint(value,paint,(ArgandCellPoint){(int32_t)i,0},ARGAND_SAMPLE_CELL);
+        status = argand_spatial_raster_paint(value,paint,(ArgandCellPoint){(int32_t)i,0},ARGAND_GLYPHS_CELL);
         if (fegetround() != modes[i] || fetestexcept(FE_ALL_EXCEPT) != before)
             status = ARGAND_RESULT_OUT_OF_RANGE;
         if (status != ARGAND_RESULT_OK) break;
@@ -381,14 +381,14 @@ static int mounted_paint_and_hit(void)
     argand_spatial_raster_destroy(clear);
 
     ArgandFrame *direct;
-    OK(argand_spatial_raster_frame(raster,ARGAND_SAMPLE_BRAILLE,NULL,&direct));
+    OK(argand_spatial_raster_frame(raster,ARGAND_GLYPHS_BRAILLE,NULL,&direct));
     ArgandTree *tree;
     OK(argand_tree_create(NULL,&tree));
     ArgandNodeId parent;
     const ArgandMountOptions passive = {.enabled=true,.focusable=false,.hit_testable=false};
     const ArgandComponentOps layout = {.measure=raster_measure,.layout=raster_layout,.paint=raster_container_paint};
     const ArgandComponentOps paint = {.measure=raster_leaf_measure,.layout=raster_leaf_layout,.paint=raster_paint};
-    MountedRaster mounted = {raster,ARGAND_SAMPLE_BRAILLE,{0}};
+    MountedRaster mounted = {raster,ARGAND_GLYPHS_BRAILLE,{0}};
     OK(argand_tree_mount(tree,(ArgandNodeId){0},&layout,&mounted,passive,&parent));
     OK(argand_tree_mount(tree,parent,&paint,&mounted,passive,&mounted.node));
     OK(argand_tree_publish(tree,(ArgandCellSize){4,3}));
@@ -401,7 +401,7 @@ static int mounted_paint_and_hit(void)
     CHECK(memcmp(visible.glyph.data,reference.glyph.data,reference.glyph.count) == 0);
     CHECK(visible.style.foreground.blue == reference.style.foreground.blue);
     CHECK(visible.owner == argand_node_owner(mounted.node) && !hidden.glyph.count);
-    mounted.mode = (ArgandSamplingMode)-1;
+    mounted.mode = (ArgandGlyphStyle)-1;
     OK(argand_tree_invalidate(tree,mounted.node,ARGAND_INVALIDATE_PAINT));
     CHECK(argand_tree_publish(tree,(ArgandCellSize){4,3}) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_tree_frame(tree) == frame);

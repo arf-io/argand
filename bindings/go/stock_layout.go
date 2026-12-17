@@ -7,12 +7,14 @@ import "C"
 
 import "unsafe"
 
-type BoxAlign uint32
+// Align is where a thing sits in the room it is given, along one axis: a box
+// in a layout, a line of text.
+type Align uint32
 
 const (
-	BoxStart  BoxAlign = C.ARGAND_BOX_START
-	BoxCenter BoxAlign = C.ARGAND_BOX_CENTER
-	BoxEnd    BoxAlign = C.ARGAND_BOX_END
+	AlignStart  Align = C.ARGAND_ALIGN_START
+	AlignCenter Align = C.ARGAND_ALIGN_CENTER
+	AlignEnd    Align = C.ARGAND_ALIGN_END
 )
 
 type BoxItem struct {
@@ -29,7 +31,7 @@ func (item BoxItem) native() C.ArgandBoxItem {
 // Items address children by insertion index. Fallback applies to later children.
 type BoxLayout struct {
 	Box
-	Horizontal, Vertical BoxAlign
+	Horizontal, Vertical Align
 	Fallback             BoxItem
 	Items                []BoxItem
 }
@@ -44,7 +46,7 @@ func (box BoxLayout) native(arena *RawArena) (C.ArgandBoxLayout, error) {
 	}
 	return C.ArgandBoxLayout{
 		kind: C.ArgandBoxLayoutKind(box.Kind), gap: C.uint32_t(box.Gap), padding: box.Padding.native(),
-		horizontal: C.ArgandBoxAlign(box.Horizontal), vertical: C.ArgandBoxAlign(box.Vertical),
+		horizontal: C.ArgandAlign(box.Horizontal), vertical: C.ArgandAlign(box.Vertical),
 		fallback: box.Fallback.native(), items: unsafe.SliceData(items), item_count: C.size_t(len(items)),
 	}, nil
 }
@@ -84,15 +86,17 @@ type RuleOptions struct {
 	Pattern         GlyphPattern
 }
 
-func (rule RuleOptions) native() (C.ArgandRuleOptions, error) {
-	pattern, err := rule.Pattern.native()
+func (rule RuleOptions) native(arena *RawArena) (C.ArgandRuleOptions, error) {
+	pattern, err := rule.Pattern.native(arena)
 	return C.ArgandRuleOptions{vertical: C.bool(rule.Vertical), ascii: C.bool(rule.ASCII), color: rule.Style.native(),
 		pattern: pattern}, err
 }
 
 func (tree *Tree) MountRule(parent Node, options MountOptions, rule RuleOptions) (Node, error) {
 	return tree.mountNative(parent, func(tree *C.ArgandTree, parent C.ArgandNodeId, out *C.ArgandNodeId) C.ArgandResult {
-		native, err := rule.native()
+		var arena RawArena
+		defer arena.close()
+		native, err := rule.native(&arena)
 		if err != nil {
 			return nativeStatus(err)
 		}
@@ -102,7 +106,9 @@ func (tree *Tree) MountRule(parent Node, options MountOptions, rule RuleOptions)
 
 func (tree *Tree) SetRule(node Node, rule RuleOptions) error {
 	return tree.callNode(node, func(tree *C.ArgandTree, node C.ArgandNodeId) C.ArgandResult {
-		native, err := rule.native()
+		var arena RawArena
+		defer arena.close()
+		native, err := rule.native(&arena)
 		if err != nil {
 			return nativeStatus(err)
 		}

@@ -143,6 +143,10 @@ export interface SceneOptions {
     readonly resources?: number;
     /** What a component pack may be; each absent or zero member is stock. */
     readonly packs?: PackLimits;
+    /** The longest value path, its end included; 1024 when absent. */
+    readonly storePathBytes?: number;
+    /** The longest id of an element or a resource, its end included; 256 when absent. */
+    readonly idBytes?: number;
     /** Register the stock vocabulary of every linked library; true when omitted. */
     readonly stock?: boolean;
 }

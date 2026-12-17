@@ -106,7 +106,7 @@ typedef struct ArgandPlotOptions {
     double hole_ratio;          /* Donut inner radius in (0,1). Zero selects 0.5. */
     double cell_aspect;
     bool equal_units, sample_colors, ascii;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     ArgandCellSize preferred;
     ArgandRgba foreground, background;
     ArgandPlotReveal reveal;
@@ -202,7 +202,7 @@ typedef struct ArgandDigitsOptions {
     uint8_t minimum_digits;       /* Pad the whole part with leading zeros, up to 19. */
     ArgandGlyph glyph;            /* Strokes face: the cell glyph. Empty selects a full block. */
     uint32_t stroke;              /* Segments face: thickness in samples. Zero selects 2. */
-    ArgandSamplingMode sampling;  /* Segments face. */
+    ArgandGlyphStyle sampling;  /* Segments face. */
     ArgandSampleAverage average;
     ArgandDigitsInk ink;          /* Segments and blocks faces. */
     ArgandByteView text;          /* Nonempty replaces the value; see below. */

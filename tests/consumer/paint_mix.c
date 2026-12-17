@@ -183,7 +183,7 @@ static void layers(void)
                                       .mix = {.rules = {.rounding = ARGAND_MIX_TRUNCATE_PERMILLE}}};
     CHECK(argand_mix_text_mount(tree,stack,display,&run,&text) == ARGAND_RESULT_OK);
     const ArgandMixFrameOptions box = {.glyphs = argand_border_glyphs(ARGAND_BORDER_ROUNDED), .ink = {.color={0},.alpha=1}, .ink_at = ink_by_index};
-    const ArgandBoxLayout corner = {.kind=ARGAND_BOX_LAYOUT_STACK,.padding={.left=4,.top=0,.right=0,.bottom=0},.gap=0,.horizontal=ARGAND_BOX_START,.vertical=ARGAND_BOX_START,
+    const ArgandBoxLayout corner = {.kind=ARGAND_BOX_LAYOUT_STACK,.padding={.left=4,.top=0,.right=0,.bottom=0},.gap=0,.horizontal=ARGAND_ALIGN_START,.vertical=ARGAND_ALIGN_START,
                                     .fallback={.columns={.min=4,.max=4,.bounded=true},.rows={.min=3,.max=3,.bounded=true},.grow_columns=false,.grow_rows=false},.items=NULL,.item_count=0};
     ArgandNodeId place;
     CHECK(argand_box_layout_mount(tree,stack,display,&corner,&place) == ARGAND_RESULT_OK);

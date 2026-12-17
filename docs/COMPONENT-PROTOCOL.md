@@ -209,7 +209,15 @@ and a press or a focus in progress stays. A program that wants a frame
 painted says so with `argand_tree_invalidate`. A paint can run twice in one publish:
 when a node painted alone turns out to read the frame, or to change cells
 outside its clip, what it did is put back and the tree is painted. A paint
-therefore does not advance state of its own. The host supplies new terminal
+therefore does not advance state of its own.
+
+What a publish changed is read with `argand_tree_damage` (`<argand/damage.h>`):
+the publish's generation, counted from 1, and either `PARTIAL` with the
+rectangles of the nodes painted alone (at most eight, none overlapping; every
+cell outside them is the generation before's) or the reason the whole frame
+was painted. A presenter that showed the generation before needs to look only
+inside the rectangles; one that missed a generation takes the frame as whole.
+The host supplies new terminal
 bounds at resize. Host time and motion policy are explicit; reduced motion
 lets the component settle a transition and stop requesting ticks.
 

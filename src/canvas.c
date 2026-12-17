@@ -468,7 +468,7 @@ ArgandResult argand_canvas_render_with(const ArgandCanvas *canvas, ArgandCanvasR
     return ARGAND_RESULT_OK;
 }
 
-ArgandResult argand_canvas_render(const ArgandCanvas *canvas, ArgandSamplingMode mode,
+ArgandResult argand_canvas_render(const ArgandCanvas *canvas, ArgandGlyphStyle mode,
                            const ArgandAllocator *allocator, ArgandFrame **out)
 {
     return argand_canvas_render_with(canvas, (ArgandCanvasRender){.sample = {.mode = mode, .average = ARGAND_AVERAGE_LINEAR}, .coverage = ARGAND_COVERAGE_GEOMETRIC},

@@ -10,6 +10,10 @@
 typedef struct StageScene {
     ArgandStageBackground background;     /* The stock plasma, then the fields. */
     ArgandStageImpulse impulses[ARGAND_STAGE_IMPULSES];
+    /* What the background's palette and lists point at once a field gives
+     * them; the stage copies them. */
+    ArgandRgba palette[256], star_colors[256];
+    uint32_t star_glyphs[256], nova_glyphs[256];
     int32_t quantize;                     /* 0 none, 1 ansi16, 2 xterm256. */
     ArgandStage *stage;
     ArgandBackdropLayer layers[ARGAND_STAGE_LAYERS];

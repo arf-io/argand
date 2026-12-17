@@ -122,7 +122,7 @@ static ArgandResult flaky(ArgandSceneContext *context, const ArgandSceneArgs *ar
     flaky_calls++;
     if (argand_scene_bool(argand_scene_get(args,"fail"))) return argand_scene_context_fail(context,"fail","Asked to fail");
     const ArgandLabelOptions label = {.text=argand_scene_text(argand_scene_get(args,"text")),.style={.width={.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_TWO},.wrap=ARGAND_WRAP_NONE,
-                                      .align=ARGAND_TEXT_ALIGN_START,.direction=ARGAND_DIRECTION_AUTO,.tab_stop=4,.ellipsis=false,.color={.foreground={200,200,200,255},.background={0,0,0,255}}}};
+                                      .align=ARGAND_ALIGN_START,.direction=ARGAND_DIRECTION_AUTO,.tab_stop=4,.ellipsis=false,.color={.foreground={200,200,200,255},.background={0,0,0,255}}}};
     const ArgandNodeId node = argand_scene_context_node(context);
     if (node.tree) return argand_label_set(argand_scene_context_tree(context),node,&label);
     ArgandNodeId out;

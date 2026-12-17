@@ -43,7 +43,7 @@ static ArgandResult update(void *value, ArgandUpdateInfo info, ArgandUpdateReply
     if (info.motion == ARGAND_MOTION_REDUCED && state->motion == ARGAND_MOTION_FULL) state->held = info.now;
     state->motion = info.motion;
     ArgandTimeUs step = state->options.repaint_us;
-    if (!step && argand_backdrop_animates(state->options.layers, state->options.count, &state->options.view)) step = 33333;
+    if (!step && argand_backdrop_animates(state->options.layers, state->options.count, &state->options.view)) step = ARGAND_FRAME_US;
     if (!step || info.motion != ARGAND_MOTION_FULL) return ARGAND_RESULT_OK;
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
     if (step <= UINT64_MAX - info.now) reply->next = (ArgandDeadline){.scheduled = true, .at = info.now + step};

@@ -5,8 +5,8 @@ import unittest
 from argand import CallError, NativeError
 from argand.blend import Composite
 from argand.canvas import (Canvas, CanvasCoverage, CanvasFragment, CanvasInk, CanvasPixel, CanvasRender, CellRule,
-                             DepthCompare, DepthRule, LineRule, SampleAverage, SampleOptions, SamplingMode,
-                             CellGlyphs, cell_fit, cell_sample, parse_sampling_mode)
+                             DepthCompare, DepthRule, LineRule, SampleAverage, SampleOptions, GlyphStyle,
+                             CellGlyphs, cell_fit, cell_sample, parse_glyph_style)
 from argand.mix import MixRounding
 from argand.raw import lib
 
@@ -16,7 +16,7 @@ BLUE = (0, 0, 200, 255)
 
 
 def braille(average):
-    return SampleOptions(SamplingMode.BRAILLE, average)
+    return SampleOptions(GlyphStyle.BRAILLE, average)
 
 
 class CellFitTests(unittest.TestCase):
@@ -24,7 +24,7 @@ class CellFitTests(unittest.TestCase):
         cell = cell_fit([RED, BLUE, BLUE, BLUE, BLUE, BLUE], (2, 3), CellGlyphs.SEXTANTS)
         self.assertEqual((cell.glyph, cell.foreground, cell.background, cell.owner), ("\U0001fb00", RED, BLUE, 0))
         self.assertEqual(cell_fit([RED] * 32, (4, 8)).glyph, " ")
-        self.assertEqual(parse_sampling_mode("finest"), SamplingMode.FINEST)
+        self.assertEqual(parse_glyph_style("finest"), GlyphStyle.FINEST)
 
     def test_refusals(self):
         with self.assertRaises(ValueError):
@@ -43,7 +43,7 @@ class SampleAverageTests(unittest.TestCase):
         self.assertEqual((cell.glyph, cell.foreground[:3]), ("⠉", (151, 0, 0)))
         self.assertEqual(cell_sample(tile, braille(SampleAverage.SRGB_FLOOR)).foreground[:3], (150, 0, 0))
         self.assertEqual(cell_sample(tile, braille(SampleAverage.LAST)).foreground[:3], (101, 0, 0))
-        stock = cell_sample(tile, SampleOptions(SamplingMode.BRAILLE))
+        stock = cell_sample(tile, SampleOptions(GlyphStyle.BRAILLE))
         self.assertEqual(cell_sample(tile, braille(SampleAverage.LINEAR)), stock)
         self.assertGreater(stock.foreground[0], 151)
 
@@ -67,12 +67,12 @@ class SampleAverageTests(unittest.TestCase):
         tile += [CanvasPixel((0, 0, 0, 255), stamp=0)] * 6
         newest = cell_sample(tile, braille(SampleAverage.NEWEST))
         self.assertEqual(newest.foreground[:3], (0, 0, 255))
-        block = cell_sample(tile, SampleOptions(SamplingMode.CELL, SampleAverage.SRGB), rule=CellRule.BLOCK,
+        block = cell_sample(tile, SampleOptions(GlyphStyle.CELL, SampleAverage.SRGB), rule=CellRule.BLOCK,
                             background=[(1, 2, 3, 255)] * 8)
         self.assertEqual(block.glyph, "█")
-        self.assertEqual(parse_sampling_mode("braille"), SamplingMode.BRAILLE)
+        self.assertEqual(parse_glyph_style("braille"), GlyphStyle.BRAILLE)
         with self.assertRaises(NativeError):
-            parse_sampling_mode("nonsense")
+            parse_glyph_style("nonsense")
 
 
 class DepthTests(unittest.TestCase):
@@ -159,14 +159,14 @@ class DepthTests(unittest.TestCase):
             rule = DepthRule(DepthCompare.ALWAYS)
             for x, color in enumerate((RED, NIGHT, (10, 0, 0, 255), (13, 0, 0, 255))):
                 canvas.fragment(CanvasFragment((x, 0), 1, CanvasInk(color)), rule)
-            floor = SampleOptions(SamplingMode.BRAILLE, SampleAverage.SRGB_FLOOR)
+            floor = SampleOptions(GlyphStyle.BRAILLE, SampleAverage.SRGB_FLOOR)
             geometric = CanvasRender(floor, CanvasCoverage.GEOMETRIC)
             contrast = CanvasRender(floor, CanvasCoverage.CONTRAST)
             self.assertEqual(canvas.cell((0, 0), geometric).glyph, "⠉")
             cell = canvas.cell((0, 0), contrast)
             self.assertEqual((cell.glyph, cell.foreground, cell.background), ("⠁", RED, NIGHT))
             self.assertEqual(canvas.cell((1, 0), contrast).foreground[0], 11)
-            rounded = CanvasRender(SampleOptions(SamplingMode.BRAILLE, SampleAverage.SRGB), CanvasCoverage.CONTRAST)
+            rounded = CanvasRender(SampleOptions(GlyphStyle.BRAILLE, SampleAverage.SRGB), CanvasCoverage.CONTRAST)
             self.assertEqual(canvas.cell((1, 0), rounded).foreground[0], 12)
             with self.assertRaises(NativeError) as range_error:
                 canvas.cell((2, 0), contrast)

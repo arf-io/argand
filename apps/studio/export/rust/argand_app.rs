@@ -96,7 +96,7 @@ impl App {
     }
 
     fn main(&mut self, args: Vec<String>) -> Result<u8, (String, u8)> {
-        let (mut seconds, mut fps, mut dump) = (None, 30.0f64, None);
+        let (mut seconds, mut fps, mut dump) = (None, 60.0f64, None);
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
             let mut value = || args.next().ok_or(("an option needs a value".to_owned(), 2));

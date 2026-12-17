@@ -55,3 +55,27 @@ class WidgetLooksTests(unittest.TestCase):
         with contextlib.redirect_stdout(buffer):
             self.assertEqual(self.look.main([]), 0)
         self.assertGreater(buffer.getvalue().count("\n"), 20)
+
+
+class SignalMeterTests(unittest.TestCase):
+    # The SHA-256 of examples/signal-c's output for the keys + + - q, as bindings/typescript/test/examples.test.mjs
+    # records it: the Python program draws the C program's frames, byte for byte.
+    C_FRAMES = "d337d03999d809b9e3d45448546f35cbe7cdd964abe1efe3de7ff0065e47ec01"
+
+    def test_the_signal_meter_draws_the_c_programs_frames(self):
+        import hashlib
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, str(EXAMPLES / "signal_meter.py")], input=b"+\n+\n-\nq\n",
+                                capture_output=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertEqual(hashlib.sha256(result.stdout).hexdigest(), self.C_FRAMES)
+
+    def test_a_changed_frame_is_not_the_c_programs(self):
+        import hashlib
+        import subprocess
+        import sys
+        result = subprocess.run([sys.executable, str(EXAMPLES / "signal_meter.py")], input=b"+\nq\n",
+                                capture_output=True, timeout=60)
+        self.assertEqual(result.returncode, 0)
+        self.assertNotEqual(hashlib.sha256(result.stdout).hexdigest(), self.C_FRAMES)

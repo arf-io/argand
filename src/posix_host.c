@@ -281,8 +281,7 @@ ArgandResult argand_posix_terminal_probe(int input_fd, int output_fd, const Arga
     *out = (ArgandPosixTerminalReport){
         .capabilities = {
             .color = color, .interactive = interactive, .utf8 = utf8,
-            .half_blocks = utf8 && (!interactive || extensions),
-            .braille = utf8 && (!interactive || extensions),
+            .glyphs = utf8 && (!interactive || extensions) ? ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE : 0,
             .pointer = can_host && extensions, .bracketed_paste = can_host && extensions,
             .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO},
         },
@@ -486,9 +485,12 @@ static ArgandResult drive(ArgandPosixHost *host, const ArgandDispatchPolicy *pol
     host->presentation_started = true;
     const bool synchronized = !host->tuning.unsynchronized;
     host->bracket_open = synchronized;
+    /* The tree's damage lets the differ leave the rows that did not change. */
+    ArgandDamageView damage;
+    const bool known = argand_tree_damage(host->tree, &damage) == ARGAND_RESULT_OK;
     result = host->tuning.present == ARGAND_POSIX_PRESENT_FULL
         ? argand_ansi_diff_present_full(host->diff, &host->presenter, argand_tree_frame(host->tree), synchronized)
-        : argand_ansi_diff_present(host->diff, &host->presenter, argand_tree_frame(host->tree), synchronized);
+        : argand_ansi_diff_present(host->diff, &host->presenter, argand_tree_frame(host->tree), known ? &damage : NULL, synchronized);
     if (result == ARGAND_RESULT_OK) host->bracket_open = false;
     host->drawn = host->time;
     step->presented = result == ARGAND_RESULT_OK;

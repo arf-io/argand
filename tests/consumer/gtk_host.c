@@ -24,6 +24,7 @@
 
 #include <argand/backdrop.h>
 #include <argand/gtk_host.h>
+#include <argand/layout.h>
 #include <argand/paint.h>
 #include <argand/posix_host.h>
 #include <argand/sky.h>
@@ -81,7 +82,7 @@ typedef struct App {
     ArgandBackdropLayer layers[4];
     size_t layer_count;
     bool destroyed;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     uint32_t stars;
     const char *field;
     bool flow;
@@ -552,9 +553,10 @@ static void answer(Loop *loop, const char *line)
         CHECK(argand_gtk_host_present_stats(app->gtk, &s) == ARGAND_RESULT_OK);
         say(app, "STATS presents %" PRIu64 " cells %" PRIu64 " ticks %" PRIu64 " paints %" PRIu64 " paint_us %" PRIu64
                  " first %" PRIu64 " last %" PRIu64 " last_cells %zu steps %" PRIu64 " present_us %" PRIu64 " bands %" PRIu64
-                 " present_cpu %" PRIu64 " paint_cpu %" PRIu64 " updates %" PRIu64,
+                 " present_cpu %" PRIu64 " paint_cpu %" PRIu64 " updates %" PRIu64 " unread %" PRIu64 " rows_kept %" PRIu64,
             s.presents, s.cells_changed, s.frame_ticks, s.paints, s.paint_us, s.first_paint_us, s.last_paint_us,
-            s.last_cells_changed, loop->steps, s.present_us, s.bands_drawn, s.present_cpu_us, s.paint_cpu_us, (uint64_t)app->updates);
+            s.last_cells_changed, loop->steps, s.present_us, s.bands_drawn, s.present_cpu_us, s.paint_cpu_us, (uint64_t)app->updates,
+            s.frames_unread, s.rows_kept);
     } else if (!strncmp(line, "dump ", 5)) {
         char path[COMMAND_BYTES];
         snprintf(path, sizeof path, "%s", line + 5);
@@ -740,7 +742,7 @@ static void poll_loop(Loop *loop)
     App *app = loop->app;
     while (!loop->done) {
         struct pollfd fds[40];
-        ArgandGtkPollFd host_fds[32];
+        ArgandPollFd host_fds[32];
         nfds_t n = 0;
         fds[n++] = (struct pollfd){.fd = loop->command_fd, .events = POLLIN};
         size_t count = loop->closed ? 0 : argand_gtk_host_poll_fds(app->gtk, host_fds, 32);
@@ -832,6 +834,28 @@ static gboolean count_runs(gpointer data)
     return G_SOURCE_CONTINUE;
 }
 
+/* A leaf of one row with a letter in its first cell, for the damage in the window: three of them in a column. */
+typedef struct Letter {
+    char letter;
+} Letter;
+
+static ArgandResult letter_measure(const void *value, ArgandMeasureContext *context, ArgandConstraints limits, ArgandCellSize *out)
+{
+    (void)value; (void)context; (void)limits;
+    *out = (ArgandCellSize){4, 1};
+    return ARGAND_RESULT_OK;
+}
+
+static ArgandResult letter_paint(const void *value, ArgandPaintContext *context, ArgandCellSize assigned)
+{
+    const Letter *leaf = value;
+    const ArgandRgba ground = rgba(60, 40, 60, 255);     /* the same for every letter: a new letter changes one cell */
+    const ArgandResult filled = argand_paint_fill(context, (ArgandCellRect){{0, 0}, assigned}, ground);
+    if (filled != ARGAND_RESULT_OK) return filled;
+    const ArgandCellStyle ink = {.foreground = rgba(250, 250, 250, 255), .background = ground};
+    return argand_paint_glyph(context, (ArgandCellPoint){0, 0}, (ArgandByteView){&leaf->letter, 1}, 1, ink);
+}
+
 static int unit(bool display)
 {
     App app = {.reports = stderr};
@@ -854,7 +878,7 @@ static int unit(bool display)
     const ArgandAllocator half = {&counting, counting_allocate, NULL};
     CHECK(argand_gtk_host_open(app.tree, 0, &half, &options, &host) == ARGAND_RESULT_INVALID_ARGUMENT);
     ArgandGtkHostOptions bad = options;
-    bad.mode = (ArgandGtkHostMode)9;
+    bad.mode = (ArgandHostMode)9;
     CHECK(argand_gtk_host_open(app.tree, 0, &allocator, &bad, &host) == ARGAND_RESULT_INVALID_ARGUMENT);
     bad = options; bad.close = (ArgandGtkClosePolicy)9;
     CHECK(argand_gtk_host_open(app.tree, 0, &allocator, &bad, &host) == ARGAND_RESULT_INVALID_ARGUMENT);
@@ -927,7 +951,7 @@ static int unit(bool display)
     CHECK(argand_gtk_host_step(host, 999, NULL, &sentinel) == ARGAND_RESULT_OUT_OF_RANGE && sentinel.input_events == 17);
     ArgandTimeUs deadline = 0;
     CHECK(argand_gtk_host_deadline(host, 1000, &deadline) && deadline == 1000);  /* nothing is published yet */
-    ArgandGtkPollFd fds[16];
+    ArgandPollFd fds[16];
     const size_t total = argand_gtk_host_poll_fds(host, fds, 16);
     if (!(total > 0 && total <= 16)) fprintf(stderr, "descriptor total %zu\n", total);
     CHECK(total > 0 && total <= 16);
@@ -951,21 +975,29 @@ static int unit(bool display)
         /* Whether the window has drawn the frame above by now is the toolkit's frame clock's affair, and on a
          * loaded machine it has: there is then nothing left to draw, and no paint to fail. So the picture changes
          * here, in its last row, and the window has a row to draw again while it cannot allocate the row's
-         * pixels. The wait is for that paint, for up to 30 seconds, and ends with it. Whenever a paint fails in
-         * a step, that step must say so. */
+         * pixels. The change is given to the window while memory can still be had: a present writes into the
+         * cells the window had before the last one, and grows them when they are the smaller, so whether a
+         * present needs memory depends on how many came before it; with none to be had there would be no frame
+         * to show and no paint to fail. Then nothing can be allocated, and the wait is for the paint, for up to
+         * 30 seconds, and ends with it. Whenever a paint fails in a step, that step must say so. */
         ArgandGtkPresentStats seen;
         CHECK(argand_gtk_host_present_stats(host, &seen) == ARGAND_RESULT_OK);
         const uint64_t failures_before = seen.paint_failures;
         app.frozen = true;      /* the last row takes its colour from the count of updates */
         ++app.updates;
         CHECK(argand_tree_invalidate(app.tree, app.node, ARGAND_INVALIDATE_PAINT) == ARGAND_RESULT_OK);
+        ArgandTimeUs t = 23000;
+        CHECK(argand_gtk_host_step(host, t, NULL, &step) == ARGAND_RESULT_OK && step.presented);
+        CHECK(argand_gtk_host_present_stats(host, &seen) == ARGAND_RESULT_OK && seen.presents > 0 && seen.last_cells_changed > 0);
+        const ArgandGtkPresentStats start = seen;     /* to say, if no paint fails, what the host did instead */
         counting.fail_all = true;
         bool failed = false;
-        ArgandTimeUs t = 3000;
+        unsigned refused = 0;
         for (int i = 0; i < 1500 && !failed; ++i) {
             t += 20000;
             g_usleep(20000);
             const ArgandResult got = argand_gtk_host_step(host, t, NULL, &step);
+            if (got == ARGAND_RESULT_ALLOCATION_FAILED) ++refused;
             ArgandGtkPresentStats now;
             CHECK(argand_gtk_host_present_stats(host, &now) == ARGAND_RESULT_OK);
             CHECK(now.paint_failures == seen.paint_failures || got == ARGAND_RESULT_ALLOCATION_FAILED);
@@ -976,7 +1008,12 @@ static int unit(bool display)
         ArgandGtkPresentStats after;
         CHECK(argand_gtk_host_present_stats(host, &after) == ARGAND_RESULT_OK);
         if (!(failed && after.paint_failures > failures_before))
-            fprintf(stderr, "failed %d paint_failures %" PRIu64 ", %" PRIu64 " before\n", (int)failed, after.paint_failures, failures_before);
+            fprintf(stderr, "failed %d paint_failures %" PRIu64 ", %" PRIu64 " before; during the wait: presents +%" PRIu64
+                    " paints +%" PRIu64 " frame_ticks +%" PRIu64 " bands_drawn +%" PRIu64 " frames_unread +%" PRIu64
+                    " rows_kept +%" PRIu64 ", last change %zu cells, %u steps refused\n", (int)failed, after.paint_failures, failures_before,
+                    after.presents - start.presents, after.paints - start.paints, after.frame_ticks - start.frame_ticks,
+                    after.bands_drawn - start.bands_drawn, after.frames_unread - start.frames_unread,
+                    after.rows_kept - start.rows_kept, after.last_cells_changed, refused);
         CHECK(failed && after.paint_failures > failures_before);
         const uint64_t bands = after.bands_drawn;
         for (int i = 0; i < 1500 && after.bands_drawn == bands; ++i) {     /* the same wait, for the paint that recovers */
@@ -1031,7 +1068,7 @@ static int unit(bool display)
     {
         ArgandGtkHostOptions mirrored = options;
         mirrored.title = "argand gtk paint failure";
-        mirrored.mode = ARGAND_GTK_HOST_MIRROR;
+        mirrored.mode = ARGAND_HOST_MODE_MIRROR;
         ArgandGtkHost *window = NULL;
         ArgandTimeUs t = 3800000;
         CHECK(argand_gtk_host_open(app.tree, t, &allocator, &mirrored, &window) == ARGAND_RESULT_OK);
@@ -1070,6 +1107,61 @@ static int unit(bool display)
         CHECK(argand_gtk_host_close(window) == ARGAND_RESULT_OK);
         argand_gtk_host_destroy(window);
         printf("PASS a window opened with no size is 80 by 24 cells\n");
+    }
+
+    /* The tree's damage in the window. A step whose frame the window shows already does not read it; a change to
+     * one leaf of three, one row each, keeps the other rows as the window has them, glyphs and all; and a whole
+     * reading afterwards finds nothing to change, so what was kept is what the frame holds. Only once the window
+     * has painted what it was given are frames compared at all, so the wait is for the first frame left unread. */
+    {
+        ArgandTree *tree = NULL;
+        CHECK(argand_tree_create(NULL, &tree) == ARGAND_RESULT_OK);
+        ArgandNodeId column, leaves[3];
+        const ArgandBoxLayout down = {.kind = ARGAND_BOX_LAYOUT_COLUMN};
+        CHECK(argand_box_layout_mount(tree, (ArgandNodeId){0}, (ArgandMountOptions){.enabled = true}, &down, &column) == ARGAND_RESULT_OK);
+        Letter letters[3] = {{'a'}, {'b'}, {'c'}};
+        const ArgandComponentOps ops = {.measure = letter_measure, .layout = layout, .paint = letter_paint};
+        for (int i = 0; i < 3; ++i)
+            CHECK(argand_tree_mount(tree, column, &ops, &letters[i], (ArgandMountOptions){.enabled = true}, &leaves[i]) == ARGAND_RESULT_OK);
+        ArgandGtkHostOptions small = {.title = "argand gtk damage", .size = {12, 5}, .matte = {8, 8, 8, 255}};
+        ArgandGtkHost *window = NULL;
+        ArgandTimeUs t = 5000000;
+        CHECK(argand_gtk_host_open(tree, t, &allocator, &small, &window) == ARGAND_RESULT_OK);
+        ArgandGtkStep seen = {0};
+        ArgandGtkPresentStats s = {0};
+        for (int i = 0; i < 1500 && !s.frames_unread; ++i) {
+            t += 20000;
+            g_usleep(20000);
+            CHECK(argand_gtk_host_step(window, t, NULL, &seen) == ARGAND_RESULT_OK);
+            CHECK(argand_gtk_host_present_stats(window, &s) == ARGAND_RESULT_OK);
+        }
+        if (!s.frames_unread)
+            fprintf(stderr, "no frame left unread: presents %" PRIu64 " paints %" PRIu64 " bands_drawn %" PRIu64 " rows_kept %" PRIu64 "\n",
+                    s.presents, s.paints, s.bands_drawn, s.rows_kept);
+        CHECK(s.frames_unread > 0 && s.presents > 0);
+        const ArgandGtkPresentStats before = s;
+        letters[1].letter = 'B';
+        CHECK(argand_tree_invalidate(tree, leaves[1], ARGAND_INVALIDATE_PAINT) == ARGAND_RESULT_OK);
+        t += 20000;
+        CHECK(argand_gtk_host_step(window, t, NULL, &seen) == ARGAND_RESULT_OK);
+        CHECK(argand_gtk_host_present_stats(window, &s) == ARGAND_RESULT_OK);
+        if (!(s.presents == before.presents + 1 && s.last_cells_changed == 1 && s.rows_kept >= before.rows_kept + 2))
+            fprintf(stderr, "one leaf changed: presents +%" PRIu64 ", %zu cells, rows_kept +%" PRIu64 ", frames_unread +%" PRIu64 "\n",
+                    s.presents - before.presents, s.last_cells_changed, s.rows_kept - before.rows_kept, s.frames_unread - before.frames_unread);
+        CHECK(s.presents == before.presents + 1 && s.last_cells_changed == 1 && s.rows_kept >= before.rows_kept + 2);
+        const ArgandGtkPresentStats kept = s;
+        CHECK(argand_tree_invalidate(tree, column, ARGAND_INVALIDATE_PAINT) == ARGAND_RESULT_OK);
+        t += 20000;
+        CHECK(argand_gtk_host_step(window, t, NULL, &seen) == ARGAND_RESULT_OK);
+        CHECK(argand_gtk_host_present_stats(window, &s) == ARGAND_RESULT_OK);
+        if (s.presents != kept.presents)
+            fprintf(stderr, "the whole reading found %zu cells that differ from the rows kept\n", s.last_cells_changed);
+        CHECK(s.presents == kept.presents);
+        CHECK(argand_gtk_host_close(window) == ARGAND_RESULT_OK);
+        argand_gtk_host_destroy(window);
+        argand_tree_destroy(tree);
+        printf("PASS the damage in the window: a frame shown already is not read (%" PRIu64 "), one changed leaf keeps the other rows (%" PRIu64 "), and a whole reading agrees\n",
+               s.frames_unread, s.rows_kept - before.rows_kept);
     }
 
     /* Windows opened and closed again leave nothing live: what the host allocates (the rows' pixels are its
@@ -1211,7 +1303,7 @@ int main(int argc, char **argv)
     ArgandGtkHostOptions options = {.title = "argand gtk probe", .matte = {8, 8, 8, 255}, .size = {40, 12},
                                     .close = ARGAND_GTK_CLOSE_REPORT};
     bool mirror = false, glib_loop = false, report_focus = false;
-    app.sampling = ARGAND_SAMPLE_HYBRID;
+    app.sampling = ARGAND_GLYPHS_HYBRID;
     app.stars = 400;
     app.field = "haze";
     loop.priority = G_PRIORITY_DEFAULT_IDLE;
@@ -1229,8 +1321,8 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--field") && i + 1 < argc) app.field = argv[++i];
         else if (!strcmp(a, "--sampling") && i + 1 < argc) {
             const char *m = argv[++i];
-            app.sampling = !strcmp(m, "cell") ? ARGAND_SAMPLE_CELL : !strcmp(m, "half") ? ARGAND_SAMPLE_HALF_BLOCK :
-                           !strcmp(m, "braille") ? ARGAND_SAMPLE_BRAILLE : ARGAND_SAMPLE_HYBRID;
+            app.sampling = !strcmp(m, "cell") ? ARGAND_GLYPHS_CELL : !strcmp(m, "half") ? ARGAND_GLYPHS_HALF_BLOCK :
+                           !strcmp(m, "braille") ? ARGAND_GLYPHS_BRAILLE : ARGAND_GLYPHS_HYBRID;
         }
         else if (!strcmp(a, "--stars") && i + 1 < argc) app.stars = (uint32_t)atoi(argv[++i]);
         else if (!strcmp(a, "--size") && i + 1 < argc) sscanf(argv[++i], "%ux%u", &options.size.columns, &options.size.rows);
@@ -1252,7 +1344,7 @@ int main(int argc, char **argv)
         else CHECK(!"unknown option");
     }
     mount_scene(&app);
-    options.mode = mirror ? ARGAND_GTK_HOST_MIRROR : ARGAND_GTK_HOST_DRIVE;
+    options.mode = mirror ? ARGAND_HOST_MODE_MIRROR : ARGAND_HOST_MODE_DRIVE;
     options.reserved_key = reserved_key;
     options.reserved_context = &app;
     options.after_input = after_input;

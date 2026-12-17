@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Argand VERSION 0.1.0 LANGUAGES C)
+project(Argand VERSION 0.2.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -479,6 +479,9 @@ if(BUILD_TESTING)
     set_target_properties(argand_abi_conformance PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
     target_link_libraries(argand_abi_conformance PRIVATE Argand::argand)
     add_test(NAME abi_conformance COMMAND argand_abi_conformance)
+    add_executable(argand_damage tests/consumer/damage.c)
+    target_link_libraries(argand_damage PRIVATE Argand::argand)
+    add_test(NAME damage COMMAND argand_damage)
     if(TARGET Argand::simulation)
         add_executable(argand_surface_flow_contract tests/consumer/surface_flow.c)
         target_link_libraries(argand_surface_flow_contract PRIVATE Argand::simulation)
@@ -565,7 +568,11 @@ if(BUILD_TESTING)
             # docs/DESCRIPTIONS.md: every description of the product in one file, the same as the sources.
             add_test(NAME descriptions_current COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/descriptions.py" check)
             add_test(NAME descriptions_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_descriptions.py")
+            # One idea, one type: no two public records or lists say the same thing.
+            add_test(NAME duplicate_types COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/duplicate_types.py" check)
+            add_test(NAME duplicate_types_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_duplicate_types.py")
             add_test(NAME coverage_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_coverage.py")
+            add_test(NAME release_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_release.py")
             # The agent skills: frontmatter, links and the index (skills/README.md). Their example
             # documents are rendered by the same script with --runner, once the scene runner is built.
             add_test(NAME skills_current COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/skills/check_skills.py")
@@ -859,6 +866,9 @@ if(BUILD_TESTING)
     add_executable(argand_scene_pack_base tests/consumer/scene_pack_base.c)
     target_link_libraries(argand_scene_pack_base PRIVATE Argand::argand)
     add_test(NAME scene_pack_base COMMAND argand_scene_pack_base)
+    add_executable(argand_store_limits tests/consumer/store_limits.c)
+    target_link_libraries(argand_store_limits PRIVATE Argand::argand)
+    add_test(NAME store_limits COMMAND argand_store_limits)
     add_executable(argand_scene_import tests/consumer/scene_import.c)
     target_link_libraries(argand_scene_import PRIVATE Argand::argand)
     target_compile_definitions(argand_scene_import PRIVATE ARGAND_IMPORT_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/import"

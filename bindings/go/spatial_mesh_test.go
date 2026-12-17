@@ -102,7 +102,7 @@ func TestSpatialMeshTextureAndSnapshot(t *testing.T) {
 	if got := must(t, miss, err); got != (SpatialRasterSample{Color: grid.Background}) {
 		t.Fatalf("miss = %+v", got)
 	}
-	frame, err := raster.Frame(SampleBraille)
+	frame, err := raster.Frame(GlyphsBraille)
 	mustOK(t, err)
 	defer func() { mustOK(t, frame.Close()) }()
 	raster.Close()
@@ -161,13 +161,13 @@ func TestSpatialOBJAndMountedRaster(t *testing.T) {
 		t.Fatalf("outside cell = %v", err)
 	}
 
-	direct, err := raster.Frame(SampleBraille)
+	direct, err := raster.Frame(GlyphsBraille)
 	mustOK(t, err)
 	defer func() { mustOK(t, direct.Close()) }()
 	tree, err := NewTree()
 	mustOK(t, err)
 	defer func() { mustOK(t, tree.Close()) }()
-	mode := SampleBraille
+	mode := GlyphsBraille
 	var escaped *Paint
 	node, err := tree.Mount(Node{}, MountOptions{Enabled: true}, &panelPaintFixture{draw: func(paint *Paint) error {
 		escaped = paint
@@ -187,7 +187,7 @@ func TestSpatialOBJAndMountedRaster(t *testing.T) {
 	if err := escaped.PaintRaster(raster, Point{}, mode); err != StaleReference {
 		t.Fatalf("expired paint = %v", err)
 	}
-	mode = SamplingMode(99)
+	mode = GlyphStyle(99)
 	mustOK(t, tree.Invalidate(node, InvalidatePaint))
 	if err := tree.Publish(Size{2, 2}); !errors.Is(err, InvalidArgument) {
 		t.Fatalf("failed publication = %v", err)

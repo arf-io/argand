@@ -128,11 +128,12 @@ test("translates a native frame sink callback and expires its borrowed arguments
   const cause = new Error("sink refused");
   const callback = "ArgandFrameSink.present";
   const instant = 9007199254740993n;
-  let received, escaped, fail = false;
+  let received, damaged, escaped, fail = false;
   const callbacks = sdk.raw.callbacks({
     [callback](frame) {
       escaped = frame;
-      received = frame.arena.unsigned(frame.argument(1), 8);
+      damaged = frame.arena.pointer(frame.argument(1));
+      received = frame.arena.unsigned(frame.argument(2), 8);
       if (fail) throw cause;
     },
   });
@@ -149,15 +150,23 @@ test("translates a native frame sink callback and expires its borrowed arguments
       const frame = arena.call("argand_tree_frame", handle());
       const now = arena.value("ArgandTimeUs");
       arena.setUnsigned(now, 8, instant);
-      arena.result("argand_frame_present", pointer(arena, sink), frame, now);
+      arena.result("argand_frame_present", pointer(arena, sink), frame, pointer(arena, 0), now);
       assert.equal(received, instant);
+      assert.equal(damaged, 0);
+      const damage = arena.value("ArgandDamageView");
+      set(arena, damage, "ArgandDamageView", "generation", 7);
+      arena.result("argand_frame_present", pointer(arena, sink), frame, pointer(arena, damage), now);
+      assert.equal(damaged, damage, "the sink is given the damage it was passed");
+      set(arena, damage, "ArgandDamageView", "count", 1);
+      assert.throws(() => arena.result("argand_frame_present", pointer(arena, sink), frame, pointer(arena, damage), now),
+        { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" });
       fail = true;
-      assert.throws(() => arena.result("argand_frame_present", pointer(arena, sink), frame, now),
+      assert.throws(() => arena.result("argand_frame_present", pointer(arena, sink), frame, pointer(arena, 0), now),
         { nativeName: "ARGAND_RESULT_CALLBACK_FAILED" });
       assert.deepEqual(callbacks.takeErrors(), [cause]);
       assert.deepEqual(callbacks.takeErrors(), []);
       set(arena, sink, "ArgandFrameSink", "context", asynchronous.context);
-      assert.throws(() => arena.result("argand_frame_present", pointer(arena, sink), frame, now),
+      assert.throws(() => arena.result("argand_frame_present", pointer(arena, sink), frame, pointer(arena, 0), now),
         { nativeName: "ARGAND_RESULT_CALLBACK_FAILED" });
       const rejected = asynchronous.takeErrors();
       assert.equal(rejected.length, 1);

@@ -193,19 +193,19 @@ static ArgandResult shapes(const ArgandRgba *samples, ArgandCellSize grid, uint3
     ArgandRgba fine[FINE];
     if (coarse) for (unsigned i = 0; i < FINE; ++i) fine[i] = samples[(2 * (i / ACROSS) + 1) * grid.rows / (2 * DOWN) * 2 + i % ACROSS / 2];
     const ArgandRgba *points = coarse ? fine : samples;
-    if (way == ARGAND_CELL_GLYPHS_GLOW) return argand_cell_glow(points, glyph, style);
-    return argand_cell_shapes_in(points, way == ARGAND_CELL_GLYPHS_SHADES ? ARGAND_SHAPE_SET_SHADES : way == ARGAND_CELL_GLYPHS_SHAPES_SEXTANTS ? ARGAND_SHAPE_SET_SEXTANTS : ARGAND_SHAPE_SET_SHAPES,
+    if (way == ARGAND_GLYPH_SET_GLOW) return argand_cell_glow(points, glyph, style);
+    return argand_cell_shapes_in(points, way == ARGAND_GLYPH_SET_SHADES ? ARGAND_SHAPE_SET_SHADES : way == ARGAND_GLYPH_SET_SHAPES_SEXTANTS ? ARGAND_SHAPE_SET_SEXTANTS : ARGAND_SHAPE_SET_SHAPES,
                                  glyph, style);
 }
 
 ArgandResult argand_cell_fit_glyph(const ArgandRgba *samples, ArgandCellSize grid, uint32_t glyphs, ArgandByteView *glyph, ArgandCellStyle *style)
 {
-    if (glyphs == ARGAND_CELL_GLYPHS_SHAPES || glyphs == ARGAND_CELL_GLYPHS_SHADES || glyphs == ARGAND_CELL_GLYPHS_SHAPES_SEXTANTS || glyphs == ARGAND_CELL_GLYPHS_GLOW)
+    if (glyphs == ARGAND_GLYPH_SET_SHAPES || glyphs == ARGAND_GLYPH_SET_SHADES || glyphs == ARGAND_GLYPH_SET_SHAPES_SEXTANTS || glyphs == ARGAND_GLYPH_SET_GLOW)
         return shapes(samples, grid, glyphs, glyph, style);
     const bool coarse = grid.columns == 2 && grid.rows >= 2 && grid.rows <= 4;
     if (!samples || !glyph || !style || glyphs & ~(uint32_t)ALL_GLYPHS || !(coarse || (grid.columns == ACROSS && grid.rows == DOWN)))
         return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (!glyphs) glyphs = ARGAND_CELL_GLYPHS_FINEST;
+    if (!glyphs) glyphs = ARGAND_GLYPH_SET_FINEST;
     unsigned count = grid.columns * grid.rows, alike = 1;
     while (alike < count && same(samples[alike], samples[0])) ++alike;
     if (alike == count) {
@@ -220,7 +220,7 @@ ArgandResult argand_cell_fit_glyph(const ArgandRgba *samples, ArgandCellSize gri
         else if (i >= grid.columns && same(samples[i], samples[i - grid.columns])) from = i - grid.columns;
         tone[i] = from < i ? tone[from] : tone_of(samples[i]);
     }
-    const bool exact = coarse && glyphs == (grid.rows == 2 ? ARGAND_CELL_GLYPHS_QUADRANTS : grid.rows == 3 ? ARGAND_CELL_GLYPHS_SEXTANTS : ARGAND_CELL_GLYPHS_OCTANTS);
+    const bool exact = coarse && glyphs == (grid.rows == 2 ? ARGAND_GLYPH_SET_QUADRANTS : grid.rows == 3 ? ARGAND_GLYPH_SET_SEXTANTS : ARGAND_GLYPH_SET_OCTANTS);
     Fit f = {.tone = tone, .count = count};
     if (coarse && !exact) {
         blend(tone, grid.rows, fine);
@@ -249,13 +249,13 @@ ArgandResult argand_cell_fit_glyph(const ArgandRgba *samples, ArgandCellSize gri
                 candidate(&f, 0xffff0000u, glyph_quadrants[12]);
                 candidate(&f, 0xccccccccu, glyph_quadrants[10]);
             }
-            if (glyphs & ARGAND_CELL_GLYPHS_QUADRANTS) vote(&f, split, 2, glyph_quadrants);
+            if (glyphs & ARGAND_GLYPH_SET_QUADRANTS) vote(&f, split, 2, glyph_quadrants);
             /* No wedge has an edge that is level or upright: with the wedges one came out as teeth. */
             const bool straight = (split & 0x11111111u) * 15 == split || (split & 15) * 0x11111111u == split;
-            if (glyphs & (ARGAND_CELL_GLYPHS_EIGHTHS | ARGAND_CELL_GLYPHS_WEDGES)) nearest(&f, split, glyph_eighths, sizeof glyph_eighths / sizeof *glyph_eighths, 1);
-            if (glyphs & ARGAND_CELL_GLYPHS_SEXTANTS) vote(&f, split, 3, glyph_sextants);
-            if (glyphs & ARGAND_CELL_GLYPHS_OCTANTS) vote(&f, split, 4, glyph_octants);
-            if (glyphs & ARGAND_CELL_GLYPHS_WEDGES && !straight) nearest(&f, split, glyph_wedges, sizeof glyph_wedges / sizeof *glyph_wedges, NEAREST_WEDGES);
+            if (glyphs & (ARGAND_GLYPH_SET_EIGHTHS | ARGAND_GLYPH_SET_WEDGES)) nearest(&f, split, glyph_eighths, sizeof glyph_eighths / sizeof *glyph_eighths, 1);
+            if (glyphs & ARGAND_GLYPH_SET_SEXTANTS) vote(&f, split, 3, glyph_sextants);
+            if (glyphs & ARGAND_GLYPH_SET_OCTANTS) vote(&f, split, 4, glyph_octants);
+            if (glyphs & ARGAND_GLYPH_SET_WEDGES && !straight) nearest(&f, split, glyph_wedges, sizeof glyph_wedges / sizeof *glyph_wedges, NEAREST_WEDGES);
         }
     }
     /* A shape that takes away little of the difference is noise. */
@@ -288,7 +288,7 @@ bool argand_cell_glyph_share(uint32_t scalar, double *share)
         *share = bits(parts) / 6.0;
         return true;
     }
-    if (scalar == 0x25e2 || scalar == 0x25e3) { *share = .5; return true; }     /* A corner of ARGAND_CELL_GLYPHS_SHAPES. */
+    if (scalar == 0x25e2 || scalar == 0x25e3) { *share = .5; return true; }     /* A corner of ARGAND_GLYPH_SET_SHAPES. */
     if (scalar >= 0x1fb3c && scalar <= 0x1fb6f) { *share = bits(glyph_wedges[scalar - 0x1fb3c].mask) / (double)FINE; return true; }
     if (scalar < 0x1cd00 || scalar > 0x1fbef) return false;
     /* Octants stand in the order of their parts, but for those that had a character before. */

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandPythonSDK LANGUAGES C)
 
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS argand ${ARGAND_PYTHON_COMPONENTS}
+find_package(Argand 0.2 CONFIG REQUIRED COMPONENTS argand ${ARGAND_PYTHON_COMPONENTS}
              PATHS "${ARGAND_SDK_PREFIX}" NO_DEFAULT_PATH)
 get_target_property(includes Argand::argand INTERFACE_INCLUDE_DIRECTORIES)
 string(REPLACE ";" "\n" includes "${includes}")

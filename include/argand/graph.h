@@ -56,7 +56,7 @@ typedef struct ArgandGraphViewOptions {
     ArgandCellSize preferred;
     ArgandRgba node, pinned, edge, selected, background;
 } ArgandGraphViewOptions;
-typedef enum ArgandGraphHitKind { ARGAND_GRAPH_HIT_NONE, ARGAND_GRAPH_HIT_NODE, ARGAND_GRAPH_HIT_EDGE } ArgandGraphHitKind;
+/* ArgandGraphHitKind is in base.h: a graph view gives NONE, NODE or EDGE. */
 typedef struct ArgandGraphHit { ArgandGraphHitKind kind; ArgandGraphId id; } ArgandGraphHit;
 enum { ARGAND_INTENT_GRAPH_SELECTION = 0x4e470001 };
 

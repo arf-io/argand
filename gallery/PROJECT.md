@@ -195,7 +195,7 @@ it:
 The Workshop's Code tab generates the programs (`gallery/web/codegen.mjs`):
 
 - **C:** `main.c` and `CMakeLists.txt`.
-  - `find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial graph simulation)` loads the installed SDK. The scene registers the stock, spatial, graph and simulation vocabularies.
+  - `find_package(Argand 0.2 CONFIG REQUIRED COMPONENTS spatial graph simulation)` loads the installed SDK. The scene registers the stock, spatial, graph and simulation vocabularies.
   - The program feeds the compiled steps to `ArgandScene` and renders.
   - `--time MS` selects the render time. `--dump PATH` writes `x y scalar fg bg`
     per cell. A terminal receives styled ANSI, and redirected output uses plain text.

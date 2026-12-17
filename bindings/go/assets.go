@@ -41,12 +41,12 @@ type LayerCell struct {
 	Foreground, Background Color
 }
 
-func (cell LayerCell) native() C.ArgandLayerCell {
-	return C.ArgandLayerCell{scalar: C.uint32_t(cell.Scalar), foreground: cell.Foreground.native(),
+func (cell LayerCell) native() C.ArgandDrawnCell {
+	return C.ArgandDrawnCell{scalar: C.uint32_t(cell.Scalar), foreground: cell.Foreground.native(),
 		background: cell.Background.native()}
 }
 
-func layerCellFromNative(cell C.ArgandLayerCell) LayerCell {
+func layerCellFromNative(cell C.ArgandDrawnCell) LayerCell {
 	return LayerCell{Scalar: rune(cell.scalar), Foreground: colorFromNative(cell.foreground),
 		Background: colorFromNative(cell.background)}
 }
@@ -126,7 +126,7 @@ func (layer *CellLayer) Fill(cell LayerCell) error {
 }
 
 func (layer *CellLayer) Cell(at Point) (LayerCell, error) {
-	var out C.ArgandLayerCell
+	var out C.ArgandDrawnCell
 	err := layer.call(func(native *C.ArgandCellLayer) C.ArgandResult { return C.argand_cell_layer_get(native, at.native(), &out) })
 	return layerCellFromNative(out), err
 }
@@ -324,7 +324,7 @@ func (art *CellArt) Set(at Point, cell ArtCell) error {
 		return err
 	}
 	defer release()
-	return check(C.argand_cell_art_set(native, at.native(), C.ArgandArtCell{scalar: C.uint32_t(cell.Scalar),
+	return check(C.argand_cell_art_set(native, at.native(), C.ArgandDrawnCell{scalar: C.uint32_t(cell.Scalar),
 		foreground: cell.Foreground.native(), background: cell.Background.native()}))
 }
 

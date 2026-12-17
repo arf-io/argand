@@ -26,7 +26,10 @@ test("glyph, ramp, pattern, border and mark values follow the C constructors", a
   assert.equal(pattern.glyphs.length, 6);
   assert.equal(pattern.stepUs, 150000n);
   assert.equal(pattern.glyphs[5], "━");
-  assert.throws(() => sdk.glyphPattern("123456789"), { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" });
+  // Any number of glyphs, more than the eight a pattern once held.
+  assert.deepEqual(sdk.glyphPattern("123456789").glyphs, [..."123456789"]);
+  assert.throws(() => sdk.glyphPattern("a漢"), { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" });
+  assert.deepEqual(sdk.glyphPattern("").glyphs, []);
   assert.equal(sdk.borderGlyphs("rounded").topLeft, "╭");
   assert.equal(sdk.defaultControlMarks().checkboxOn, "[x] ");
 });
@@ -70,6 +73,15 @@ test("progress draws stock eighths, braille, ASCII, reversed, vertical and calle
     tree.setProgress(node, options);
     tree.publish({ columns: 4, rows: 1 });
     row(tree, 0, ["◆", "◆", "·", "·"]);
+    assert.deepEqual(tree.progress(node).ramp, ["·", "◆"]);
+    // Seventeen steps, more than the nine a ramp once held, resolve a sixteenth of a cell.
+    const seventeen = [..."abcdefghijklmnopq"];
+    tree.setProgress(node, { ...options, ramp: seventeen, value: 41 });
+    tree.publish({ columns: 2, rows: 1 });
+    row(tree, 0, ["q", "e"]);
+    assert.deepEqual(tree.progress(node).ramp, seventeen);
+    tree.setProgress(node, options);
+    tree.publish({ columns: 4, rows: 1 });
     assert.throws(() => tree.setProgress(node, { ...options, ramp: ["·"] }), { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" });
     assert.throws(() => tree.setProgress(node, { ...options, ramp: ["·", "漢"] }), { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" });
     tree.publish({ columns: 4, rows: 1 });
@@ -164,8 +176,12 @@ test("rule and panel draw travelling patterns, border presets and single strokes
     row(tree, 1, ["◆", "═", "═", "═", "═", "═", "═", "┐"]);
     assert.throws(() => tree.setPanel(panel, { ...frame, glyphs: { vertical: "漢" } }),
       { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" });
-    assert.throws(() => tree.setRule(rule, { pattern: { glyphs: "123456789" } }),
+    assert.throws(() => tree.setRule(rule, { pattern: { glyphs: ["-", "漢"] } }),
       { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" });
+    // Ten glyphs, more than the eight a pattern once held, repeat along the rule.
+    tree.setRule(rule, { style: ink, pattern: { glyphs: "0123456789" } });
+    tree.publish({ columns: 12, rows: 4 });
+    row(tree, 0, [..."012345678901"]);
   } finally {
     tree.close();
   }

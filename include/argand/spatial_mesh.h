@@ -163,7 +163,7 @@ ArgandCellSize argand_spatial_raster_size(const ArgandSpatialRaster *raster);
 ArgandResult argand_spatial_raster_sample(const ArgandSpatialRaster *raster, ArgandCellPoint position,
                                           ArgandSpatialRasterSample *out);
 /* Reduce 2 by 4 sample tiles into an ordinary owned terminal frame. */
-ArgandResult argand_spatial_raster_frame(const ArgandSpatialRaster *raster, ArgandSamplingMode mode,
+ArgandResult argand_spatial_raster_frame(const ArgandSpatialRaster *raster, ArgandGlyphStyle mode,
                                          const ArgandAllocator *allocator, ArgandFrame **out);
 ArgandResult argand_spatial_raster_frame_with(const ArgandSpatialRaster *raster, ArgandSampleOptions options,
                                               const ArgandAllocator *allocator, ArgandFrame **out);
@@ -181,7 +181,7 @@ ArgandResult argand_spatial_raster_cell_hit(const ArgandSpatialRaster *raster, A
                                             bool *found, ArgandSpatialCellHit *out);
 /* Paint at a component-local cell origin through the caller's clipped context. */
 ArgandResult argand_spatial_raster_paint(const ArgandSpatialRaster *raster, ArgandPaintContext *paint,
-                                         ArgandCellPoint origin, ArgandSamplingMode mode);
+                                         ArgandCellPoint origin, ArgandGlyphStyle mode);
 ArgandResult argand_spatial_raster_paint_with(const ArgandSpatialRaster *raster, ArgandPaintContext *paint,
                                               ArgandCellPoint origin, ArgandSampleOptions options);
 

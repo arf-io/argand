@@ -13,8 +13,8 @@ pub struct BoxLayout<'a> {
     pub padding: BoxInsets,
     /// Cells between adjacent row or column children.
     pub gap: u32,
-    pub horizontal: raw::ArgandBoxAlign,
-    pub vertical: raw::ArgandBoxAlign,
+    pub horizontal: raw::ArgandAlign,
+    pub vertical: raw::ArgandAlign,
     /// Applies after the last override.
     pub fallback: BoxItem,
     /// Overrides by direct-child insertion index.
@@ -29,8 +29,8 @@ impl Default for BoxLayout<'_> {
             kind: raw::ARGAND_BOX_LAYOUT_ROW,
             padding: BoxInsets::default(),
             gap: 0,
-            horizontal: raw::ARGAND_BOX_START,
-            vertical: raw::ARGAND_BOX_START,
+            horizontal: raw::ARGAND_ALIGN_START,
+            vertical: raw::ARGAND_ALIGN_START,
             fallback: BoxItem::default(),
             items: &[],
             offset: Point::default(),

@@ -30,7 +30,7 @@
 enum {
     ENTRIES = 2000, LINE = 240, TAIL = 512 << 10,       /* kept of a log: its newest lines, from its last half megabyte */
     GROUPS = 1024, SHOWN_GROUPS = 24, BUCKETS = 240, TEXT = 96 << 10, SPANS = 96 << 10, MAX_ACKS = 64,
-    LOOK_US = 200000, CARRY = 128 << 10, PLACES = 1024,
+    LOOK_US = ARGAND_FRAME_US, CARRY = 128 << 10, PLACES = 1024,
 };
 
 enum { DEBUG, LOG, INFO, WARN, ERROR, LEVELS };

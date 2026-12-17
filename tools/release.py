@@ -3,7 +3,7 @@
 
     python3 tools/release.py version            print the version
     python3 tools/release.py check              every place agrees, and none is missing from the list
-    python3 tools/release.py bump [patch|minor] raise the version everywhere it is written
+    python3 tools/release.py bump [patch|minor|major]  raise the version everywhere it is written
     python3 tools/release.py increased          fail unless the version is above the newest release tag
     python3 tools/release.py tags               print the two tags a release of this version gets
 
@@ -15,10 +15,14 @@ the version turns up in a file that is not listed, so a new place cannot be
 forgotten. A release of version V is the commit on main tagged Argand-vV;
 the Go module is tagged bindings/go/vV on the same commit.
 
-A patch is the default rise. A minor rise also moves the MAJOR.MINOR that
-`find_package(Argand ...)` names, because the CMake package accepts the
-same minor version only. A major rise from 1 on changes the Go module path and the
-ABI: that is a migration made by hand, and this tool refuses it.
+A patch is the default rise. Before 1.0 the CMake package accepts the same
+minor version only, so a minor rise also moves the MAJOR.MINOR that
+`find_package(Argand ...)` names; from 1.0 it accepts any later minor version
+of the same major (docs/COMPATIBILITY.md), and a minor rise leaves it. The rise
+from 0 to 1.0.0 moves it to 1.0 and changes nothing else: the Go module path
+gains a /vN only from 2, and the ABI stays. A major rise from 1 on changes the
+Go module path and the ABI: that is a migration made by hand, and this tool
+refuses it.
 """
 import argparse
 import os
@@ -72,6 +76,25 @@ HISTORY = [
     ('gallery/web/codegen-rust.mjs', 'version = "0.1.0"'),
     ('skills/argand-components/examples/pack/readouts.pack.json', '{"format": "argand.pack.v1", "name": "readouts", "title": "Readouts", "version": "0.1.0",'),
 ]
+
+# Numbers that are the versions of other things, by the files they are in and what comes before them on the line: a
+# pack's or a document format's own version, and the packages that tests and fixtures make for themselves. The SDK's
+# version in any other place is still found.
+OTHERS = [
+    (r'packs/[^/]+\.json', r'"version": "'),
+    (r'docs/PACKS\.md', r'"version": "|such as `"'),
+    (r'tools/packs/[^/]+\.py', r'VERSION = "|"version": "'),
+    (r'site/components\.mjs', r"version: '"),
+    (r'tests/consumer/[^/]+\.c', r'\\"version\\": ?\\"'),
+    (r'tests/consumer/binding_replay/verify\.zsh', r'^version = "'),
+    (r'tests/fixtures/import/traps\.py', r'"version": "'),
+]
+
+
+def other_thing(path, before):
+    """Whether the version found after before, on its line of path, is another thing's (OTHERS)."""
+    return any(re.fullmatch(files, path) and re.search('(?:' + leads + ')$', before) for files, leads in OTHERS)
+
 
 # Files that are built, generated or third-party: the version found in them is not a place to keep.
 # The design documents speak of versions past and to come; they are not part of a release.
@@ -141,7 +164,8 @@ def check():
     tracked = listing.split('\0')
     bare = re.compile(r'(?<![\d.])' + re.escape(version) + r'(?![\d.])')
     for path in tracked:
-        if not path or path.startswith(SKIPPED) or path == 'tools/release.py':
+        # The tool and its tests hold versions as data: whatever the version is, they hold it and others.
+        if not path or path.startswith(SKIPPED) or path in ('tools/release.py', 'tools/test_release.py'):
             continue
         try:
             text = read(path)
@@ -155,7 +179,7 @@ def check():
                 continue
             line_start = text.rfind('\n', 0, found.start()) + 1
             line = text[line_start:text.find('\n', found.start())]
-            if (path, line.strip()) in HISTORY:
+            if (path, line.strip()) in HISTORY or other_thing(path, text[line_start:found.start()]):
                 continue
             if path.endswith(('Cargo.lock', 'package-lock.json')):
                 continue        # another package that happens to share the number
@@ -166,12 +190,23 @@ def check():
     print(f'release: {version} in {len(listed)} files, nowhere else')
 
 
-def bump(kind):
-    old = current()
+def rise(old, kind):
+    """The version after old, and the MAJOR.MINOR that find_package names before and after, or None when it stays."""
     major, minor, patch = parts(old)
     if kind == 'major':
-        sys.exit('release: a major version changes the Go module path and the ABI; make that change by hand')
-    new = f'{major}.{minor + 1}.0' if kind == 'minor' else f'{major}.{minor}.{patch + 1}'
+        if major:
+            sys.exit('release: a major version from 1 on changes the Go module path and the ABI; make that change by hand')
+        return '1.0.0', f'0.{minor}', '1.0'
+    if kind == 'minor':
+        return f'{major}.{minor + 1}.0', *((f'0.{minor}', f'0.{minor + 1}') if not major else (None, None))
+    if kind == 'patch':
+        return f'{major}.{minor}.{patch + 1}', None, None
+    sys.exit(f'release: there is no rise called {kind}')
+
+
+def bump(kind):
+    old = current()
+    new, asked, asks = rise(old, kind)
     for path, _ in PLACES:
         text = read(path)
         for start, end in reversed(occurrences(path, text)):
@@ -179,16 +214,16 @@ def bump(kind):
         with open(os.path.join(ROOT, path), 'w', encoding='utf-8') as f:
             f.write(text)
     changed = len(PLACES)
-    if kind == 'minor':
-        # find_package(Argand MAJOR.MINOR ...) accepts that minor version only, and so does the
+    if asked:
+        # Before 1.0, find_package(Argand MAJOR.MINOR ...) accepts that minor version only, and so does the
         # find_dependency in a package file that asks for the SDK.
-        package = re.compile(r'(find_(?:package|dependency)\(Argand )' + re.escape(f'{major}.{minor}') + r'(?![\d.])')
-        for path in git('grep', '-l', '-I', '-e', f'find_package(Argand {major}.{minor}',
-                        '-e', f'find_dependency(Argand {major}.{minor}').split('\n'):
+        package = re.compile(r'(find_(?:package|dependency)\(Argand )' + re.escape(asked) + r'(?![\d.])')
+        for path in git('grep', '-l', '-I', '-e', f'find_package(Argand {asked}',
+                        '-e', f'find_dependency(Argand {asked}').split('\n'):
             if not path or path.startswith(SKIPPED):
                 continue
             text = read(path)
-            moved = package.sub(lambda m: m.group(1) + f'{major}.{minor + 1}', text)
+            moved = package.sub(lambda m: m.group(1) + asks, text)
             if moved != text:
                 with open(os.path.join(ROOT, path), 'w', encoding='utf-8') as f:
                     f.write(moved)

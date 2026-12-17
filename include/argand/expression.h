@@ -10,20 +10,28 @@ extern "C" {
 /* Typed values, the numeric and data expression languages and condition
  * trees of the Argand command contract, usable without a scene.
  *
- * A store holds values by absolute path ("/..." of at most 127 bytes) in
- * stable slots. A number is a finite double within +-1e12. Boolean, string
+ * A store holds values by absolute path ("/...", as long as the store's
+ * options allow: 1023 bytes when they say nothing) in stable slots. A number is a finite double within +-1e12. Boolean, string
  * and JSON values hold one JSON value of at most 4095 bytes, 128 tokens and
  * 8 levels whose root type matches the kind (JSON accepts any root). */
 typedef enum ArgandDataKind { ARGAND_DATA_NUMBER, ARGAND_DATA_BOOLEAN, ARGAND_DATA_STRING, ARGAND_DATA_JSON } ArgandDataKind;
 enum {
-    ARGAND_DATA_PATH_BYTES = 128, ARGAND_DATA_PAYLOAD_BYTES = 4095, ARGAND_DATA_PAYLOAD_TOKENS = 128,
+    ARGAND_DATA_PATH_BYTES = 1024, ARGAND_DATA_PAYLOAD_BYTES = 4095, ARGAND_DATA_PAYLOAD_TOKENS = 128,
     ARGAND_DATA_PAYLOAD_DEPTH = 8, ARGAND_EXPRESSION_NODES = 31, ARGAND_EXPRESSION_DEPTH = 8,
     ARGAND_EXPRESSION_CHILDREN = 16, ARGAND_CONDITION_NODES = 31, ARGAND_CONDITION_DEPTH = 8
 };
 #define ARGAND_DATA_NUMBER_LIMIT 1e12
 
 typedef struct ArgandStore ArgandStore;
+/* What a store may hold. Zero members are stock: a path of up to
+ * ARGAND_DATA_PATH_BYTES (1024) bytes, its end included. */
+typedef struct ArgandStoreOptions { size_t path_bytes; } ArgandStoreOptions;
 ArgandResult argand_store_create(const ArgandAllocator *allocator, ArgandStore **out);
+/* The same with options; NULL options are stock. A path_bytes of 1 holds no
+ * path and is INVALID_ARGUMENT. */
+ArgandResult argand_store_create_with(const ArgandAllocator *allocator, const ArgandStoreOptions *options, ArgandStore **out);
+/* The longest path the store takes, its end included. */
+size_t argand_store_path_bytes(const ArgandStore *store);
 void argand_store_destroy(ArgandStore *store);
 /* A deep copy that keeps every slot index. */
 ArgandResult argand_store_clone(const ArgandStore *store, ArgandStore **out);
@@ -34,6 +42,8 @@ ArgandResult argand_store_define(ArgandStore *store, const char *path, ArgandDat
 ArgandResult argand_store_remove(ArgandStore *store, uint32_t slot);
 /* The slot of a path, or ARGAND_JSON_NONE. */
 uint32_t argand_store_find(const ArgandStore *store, const char *path);
+/* The same for a path given as bytes, which need no end. */
+uint32_t argand_store_find_bytes(const ArgandStore *store, ArgandByteView path);
 /* One past the highest slot ever used; iterate and skip unused slots. */
 uint32_t argand_store_slots(const ArgandStore *store);
 bool argand_store_used(const ArgandStore *store, uint32_t slot);

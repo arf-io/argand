@@ -36,7 +36,7 @@ Studio starter after its group; a paragraph and a row in `docs/areas/`.
   checks the code against it, and the test checks a sample of the haze
   against it (`haze_level_at` in the test).
 - **Lists the names.** `argand_sky_count()`, `argand_sky_info(index, &info)`
-  (`ArgandSkyInfo` is `name` and `description`) and `argand_sky_find(name,
+  (`ArgandNameInfo` is `name` and `description`) and `argand_sky_find(name,
   &index)`, which returns `ARGAND_RESULT_INVALID_ARGUMENT` for an unknown name.
 - **Builds one by name.** `argand_sky_create(allocator, name, options, &sky)`,
   `argand_sky_destroy`, and `argand_sky_update(sky, options)`, which validates as
@@ -47,7 +47,7 @@ Studio starter after its group; a paragraph and a row in `docs/areas/`.
   comment above the record lists each member's stock value and range
   ("haze_depth 0.6, 0..1"); out of range or not finite is refused.
 
-In `src/sky.c` the names are one table, `fields[]` of `ArgandSkyInfo`, and the
+In `src/sky.c` the names are one table, `fields[]` of `ArgandNameInfo`, and the
 listing functions read it. `argand_sky_init_` does the validation in one
 place: unknown `set` bits (`set & ~0x3ffffu`) and enum values out of range
 are `ARGAND_RESULT_INVALID_ARGUMENT`; numbers outside their range or not

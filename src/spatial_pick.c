@@ -277,7 +277,7 @@ bool argand_spatial_nearest_candidate(const ArgandSpatialProjection *projection,
 {
     /* The screen bounds and this grid center use the same monotone rounding.
      * The exact ratio is still needed for triangle and depth predicates. */
-    const ArgandSpatialScreen rounded = {.x=screen.numerator.x/screen.denominator.x,
+    const ArgandPoint rounded = {.x=screen.numerator.x/screen.denominator.x,
                                       .y=screen.numerator.y/screen.denominator.y};
     bool found = false;
     /* Whatever is nearest by the estimate goes first, so the rest can be
@@ -314,7 +314,7 @@ bool argand_spatial_nearest_candidate(const ArgandSpatialProjection *projection,
     return found;
 }
 
-ArgandResult argand_spatial_pick(const ArgandSpatialProjection *projection, ArgandSpatialScreen screen,
+ArgandResult argand_spatial_pick(const ArgandSpatialProjection *projection, ArgandPoint screen,
                                  const ArgandSpatialPickTriangle *triangles, size_t count,
                                  bool *hit, ArgandSpatialHit *out)
 {

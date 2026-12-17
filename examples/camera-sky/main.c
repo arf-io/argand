@@ -133,7 +133,7 @@ static int sky(int argc, char **argv)
     o.size = (ArgandCellSize){160, 52};
     o.seed = 2030;
     o.background = 0x111018;
-    o.sampling = ARGAND_SAMPLE_HYBRID;
+    o.sampling = ARGAND_GLYPHS_HYBRID;
     o.star_far = 150;
     o.camera = (ArgandCameraPose){.position = {0, 10, 48}, .yaw = 0, .pitch = -8, .roll = 0};
     o.fov = 65;
@@ -177,7 +177,7 @@ static int sky(int argc, char **argv)
         else if (!strcmp(argv[i], "--stars")) o.stars = (unsigned)strtoul(next, NULL, 10);
         else if (!strcmp(argv[i], "--star-far")) o.star_far = atof(next);
         else if (!strcmp(argv[i], "--fov")) o.fov = atof(next);
-        else if (!strcmp(argv[i], "--sampling")) { if (argand_sampling_mode_parse(next, &o.sampling) != ARGAND_RESULT_OK) usage(); }
+        else if (!strcmp(argv[i], "--sampling")) { if (argand_glyph_style_parse(next, &o.sampling) != ARGAND_RESULT_OK) usage(); }
         else if (!strcmp(argv[i], "--camera")) {
             ArgandCameraPose *c = &o.camera;
             if (sscanf(next, "%lf,%lf,%lf,%lf,%lf,%lf", &c->position.x, &c->position.y, &c->position.z, &c->yaw,
@@ -213,11 +213,11 @@ static int sky(int argc, char **argv)
     if (ok && dump_path) ok = dump(frame, dump_path);
     else if (ok) {
         ArgandAnsiPresenter presenter = {
-            .capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .utf8 = true, .half_blocks = true, .braille = true,
+            .capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .utf8 = true, .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                              .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
             .matte = view.background, .write = file_write, .write_context = stdout};
         const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-        ok = argand_frame_present(&sink, frame, o.time_us) == ARGAND_RESULT_OK;
+        ok = argand_frame_present(&sink, frame, NULL, o.time_us) == ARGAND_RESULT_OK;
         fputs("\x1b[0m\n", stdout);
     }
     argand_frame_destroy(frame);

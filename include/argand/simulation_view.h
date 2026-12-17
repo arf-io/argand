@@ -229,7 +229,7 @@ typedef struct ArgandSimEmitter {
     double alpha;
     ArgandTimeUs birth_fade_us, death_fade_us, trail_us;
     ArgandRgba color;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     ArgandResult (*paint)(void *user, const ArgandSimParticleDraw *draw);
     ArgandResult (*paint_deposit)(void *user, const ArgandSimDepositDraw *draw);
     /* The particle program after the stock one (NULL: none). spawned
@@ -256,7 +256,7 @@ typedef struct ArgandSimFloor {
     bool enabled, visible;
     double height, restitution, friction, settle_speed, reentrain_speed, cell_size, alpha, evaporation, wetness_gain;
     ArgandDepositRules deposits;
-    ArgandSamplingMode sampling;   /* HYBRID: half blocks. */
+    ArgandGlyphStyle sampling;   /* HYBRID: half blocks. */
     ArgandRgba line_color, matte_color;
 } ArgandSimFloor;
 
@@ -370,7 +370,7 @@ typedef struct ArgandSimPainters {
  * 1 / quantum units clamped to +-limit (zero: 65536 and 32760). */
 typedef struct ArgandSimulationOptions {
     ArgandRgba background;
-    ArgandSamplingMode sampling, mesh_sampling;  /* The raster's unclaimed cells; the mesh (HYBRID: half blocks). */
+    ArgandGlyphStyle sampling, mesh_sampling;  /* The raster's unclaimed cells; the mesh (HYBRID: half blocks). */
     ArgandSimCamera camera;
     const ArgandBackdropLayer *environment;  /* NULL: a solid field of background. */
     size_t environment_count;

@@ -12,7 +12,7 @@ typedef struct SkyOptions {
     ArgandTimeUs time_us;
     uint32_t seed, background;
     int style;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     unsigned stars;
     double star_far;
     ArgandCameraPose camera, previous;

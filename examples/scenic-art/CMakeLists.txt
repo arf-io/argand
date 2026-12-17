@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandScenicArt LANGUAGES C)
 
-find_package(Argand 0.1 CONFIG REQUIRED)
+find_package(Argand 0.2 CONFIG REQUIRED)
 
 add_executable(scenic_art main.c sdk_raster.c source/scenic_art.c source/scenic_source_raster.c)
 target_link_libraries(scenic_art PRIVATE Argand::spatial)

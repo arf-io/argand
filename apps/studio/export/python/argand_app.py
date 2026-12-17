@@ -271,7 +271,7 @@ class App:
         # argparse formats the description with %: the title's own % is doubled, so it is shown as it is.
         parser = argparse.ArgumentParser(description=f"{self.title.replace('%', '%%')}, an Argand screen.")
         parser.add_argument("--seconds", type=float, help="run headless this long (default 4 with --dump)")
-        parser.add_argument("--fps", type=float, default=30.0, help="headless frames per second (default 30)")
+        parser.add_argument("--fps", type=float, default=60.0, help="headless frames per second (default 60)")
         parser.add_argument("--dump", metavar="PATH", help="headless: write the last frame as cells")
         args = parser.parse_args(argv)
         headless = args.dump is not None or args.seconds is not None

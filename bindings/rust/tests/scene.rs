@@ -105,7 +105,7 @@ fn flaky_op(calls: Rc<Cell<u32>>) -> SceneOp {
                     emoji: raw::ARGAND_WIDTH_TWO,
                 },
                 wrap: raw::ARGAND_WRAP_NONE,
-                align: raw::ARGAND_TEXT_ALIGN_START,
+                align: raw::ARGAND_ALIGN_START,
                 direction: raw::ARGAND_DIRECTION_AUTO,
                 tab_stop: 4,
                 ellipsis: false,
@@ -802,6 +802,22 @@ fn packs_made_from_another_and_limits() {
         ..Default::default()
     })
     .unwrap();
+    let mut short = Scene::new(SceneOptions {
+        store: raw::ArgandStoreOptions { path_bytes: 5 },
+        ..Default::default()
+    })
+    .unwrap();
+    short.register_stock().unwrap();
+    short.command(r#"{"op": "define", "path": "/abc", "value": 1}"#).unwrap();
+    assert!(short.command(r#"{"op": "define", "path": "/abcd", "value": 1}"#).is_err());
+    let mut ids = Scene::new(SceneOptions {
+        id_bytes: 4,
+        ..Default::default()
+    })
+    .unwrap();
+    ids.register_stock().unwrap();
+    ids.command(r#"{"op": "label", "id": "abc", "text": "x"}"#).unwrap();
+    assert!(ids.command(r#"{"op": "label", "id": "abcd", "text": "x"}"#).is_err());
     let refused = small.register_pack(PACK).unwrap_err();
     assert!(refused.message.contains("from 1 to 5"), "{}", refused.message);
     scene.pack_put("mine", r#"{"name": "quiet", "title": "Quiet", "description": "The word, low.", "base": {"pack": "binding-test", "component": "word"}, "params": {"text": {"default": "hush"}}}"#).unwrap();

@@ -23,7 +23,7 @@ func FrameFromCells(size Size, cells []ContentCell) (*OffscreenFrame, error) {
 	}
 	var arena RawArena
 	defer arena.close()
-	native, err := nativeSlice[C.ArgandContentCell](&arena, len(cells))
+	native, err := nativeSlice[C.ArgandPlacedGlyph](&arena, len(cells))
 	if err != nil {
 		return nil, err
 	}
@@ -32,7 +32,7 @@ func FrameFromCells(size Size, cells []ContentCell) (*OffscreenFrame, error) {
 		if err != nil {
 			return nil, err
 		}
-		native[index] = C.ArgandContentCell{position: cell.Position.native(), glyph: glyph, columns: C.uint8_t(cell.Columns),
+		native[index] = C.ArgandPlacedGlyph{position: cell.Position.native(), glyph: glyph, columns: C.uint8_t(cell.Columns),
 			style: cell.Style.native(), owner: C.ArgandOwnerToken(cell.Owner)}
 	}
 	state := &offscreenState{}
@@ -95,7 +95,7 @@ func (image ImageView) Sample(sampling ImageSampling, u, v float64) (Color, erro
 }
 
 // Rasterize samples the image into an owned frame with 2-by-4 sample tiles.
-func (image ImageView) Rasterize(sampling ImageSampling, extent Size, mode SamplingMode, owner uint64) (*OffscreenFrame, error) {
+func (image ImageView) Rasterize(sampling ImageSampling, extent Size, mode GlyphStyle, owner uint64) (*OffscreenFrame, error) {
 	if err := ensureABI(); err != nil {
 		return nil, err
 	}
@@ -106,7 +106,7 @@ func (image ImageView) Rasterize(sampling ImageSampling, extent Size, mode Sampl
 		return nil, err
 	}
 	state := &offscreenState{}
-	err = check(C.argand_image_rasterize(&native, sampling.native(), extent.native(), C.ArgandSamplingMode(mode),
+	err = check(C.argand_image_rasterize(&native, sampling.native(), extent.native(), C.ArgandGlyphStyle(mode),
 		C.ArgandOwnerToken(owner), nil, &state.native))
 	if err != nil {
 		return nil, err

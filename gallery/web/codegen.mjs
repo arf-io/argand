@@ -175,11 +175,11 @@ int main(int argc, char **argv)
         const bool terminal = isatty(STDOUT_FILENO) != 0;
 #endif
         ArgandAnsiPresenter presenter = {.capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = terminal, .utf8 = true,
-                                                      .half_blocks = true, .braille = true,
+                                                      .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                       .width = {ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}},
                                      .write = file_write, .write_context = stdout};
         const ArgandFrameSink sink = {&presenter, argand_ansi_present};
-        ok = argand_frame_present(&sink, frame, 0) == ARGAND_RESULT_OK;
+        ok = argand_frame_present(&sink, frame, NULL, 0) == ARGAND_RESULT_OK;
         if (ok && terminal) ok = fputc('\\n', stdout) != EOF;
     }
     argand_scene_destroy(scene);
@@ -190,7 +190,7 @@ int main(int argc, char **argv)
 project(${name} LANGUAGES C)
 
 # Against an installed Argand SDK: -DCMAKE_PREFIX_PATH=<install prefix>
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial graph simulation)
+find_package(Argand 0.2 CONFIG REQUIRED COMPONENTS spatial graph simulation)
 add_executable(${name} main.c)
 target_link_libraries(${name} PRIVATE Argand::argand Argand::spatial Argand::graph Argand::simulation)
 set_target_properties(${name} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)

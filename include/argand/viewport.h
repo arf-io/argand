@@ -36,7 +36,7 @@ ArgandResult argand_viewport_view(const ArgandTree *tree, ArgandNodeId node, Arg
  * Center rounds toward the leading edge. Oversized children may have a
  * negative origin. Errors leave out unchanged. */
 ArgandResult argand_anchor_rect(ArgandCellSize parent, ArgandCellSize child,
-                                ArgandBoxAlign horizontal, ArgandBoxAlign vertical,
+                                ArgandAlign horizontal, ArgandAlign vertical,
                                 ArgandCellPoint offset, ArgandCellRect *out);
 
 #ifdef __cplusplus

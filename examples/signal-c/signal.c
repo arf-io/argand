@@ -114,7 +114,7 @@ static ArgandResult mount_signal(ArgandTree *tree, Meter *meter, ArgandNodeId *o
     ArgandResult result = argand_box_layout_mount(tree, (ArgandNodeId){0}, passive, &box, &root);
     if (result != ARGAND_RESULT_OK) return result;
     const ArgandLabelOptions label = {.text = {"Signal level", 12}, .style = {
-        .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+        .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
         .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .color = ink
     }};
     ArgandNodeId title;

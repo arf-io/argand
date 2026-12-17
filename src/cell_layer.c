@@ -12,13 +12,13 @@
 struct ArgandCellLayer {
     ArgandAllocator allocator;
     ArgandCellSize size;
-    ArgandLayerCell *cells;
+    ArgandDrawnCell *cells;
     ArgandGlyphStyle glyphs;  /* The style of what was read into it, as of a frame. */
 };
 ARGAND_DECLARE_ALIGNMENT(ArgandCellLayer);
-ARGAND_DECLARE_ALIGNMENT(ArgandLayerCell);
+ARGAND_DECLARE_ALIGNMENT(ArgandDrawnCell);
 
-static const ArgandLayerCell empty_cell = {.scalar=32,.foreground={0,0,0,255},.background={0,0,0,255}};
+static const ArgandDrawnCell empty_cell = {.scalar=32,.foreground={0,0,0,255},.background={0,0,0,255}};
 
 static bool valid_scalar(uint32_t scalar)
 {
@@ -30,14 +30,14 @@ ArgandResult argand_cell_layer_create(const ArgandAllocator *provided, ArgandCel
     ArgandAllocator allocator;
     if (!out || !argand_allocator_get(provided,&allocator)) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (size.columns > INT32_MAX || size.rows > INT32_MAX ||
-        (size.rows && size.columns > SIZE_MAX/sizeof(ArgandLayerCell)/size.rows))
+        (size.rows && size.columns > SIZE_MAX/sizeof(ArgandDrawnCell)/size.rows))
         return ARGAND_RESULT_OUT_OF_RANGE;
     const size_t count = (size_t)size.columns*size.rows;
     ArgandCellLayer *layer = argand_allocate(&allocator,sizeof(*layer),ARGAND_ALIGNMENT(ArgandCellLayer));
     if (!layer) return ARGAND_RESULT_ALLOCATION_FAILED;
-    ArgandLayerCell *cells = NULL;
+    ArgandDrawnCell *cells = NULL;
     if (count) {
-        cells = argand_allocate(&allocator,count*sizeof(*cells),ARGAND_ALIGNMENT(ArgandLayerCell));
+        cells = argand_allocate(&allocator,count*sizeof(*cells),ARGAND_ALIGNMENT(ArgandDrawnCell));
         if (!cells) {
             argand_release(&allocator,layer,sizeof(*layer),ARGAND_ALIGNMENT(ArgandCellLayer));
             return ARGAND_RESULT_ALLOCATION_FAILED;
@@ -54,8 +54,8 @@ void argand_cell_layer_destroy(ArgandCellLayer *layer)
     if (!layer) return;
     const ArgandAllocator allocator = layer->allocator;
     if (layer->cells)
-        argand_release(&allocator,layer->cells,(size_t)layer->size.columns*layer->size.rows*sizeof(ArgandLayerCell),
-                       ARGAND_ALIGNMENT(ArgandLayerCell));
+        argand_release(&allocator,layer->cells,(size_t)layer->size.columns*layer->size.rows*sizeof(ArgandDrawnCell),
+                       ARGAND_ALIGNMENT(ArgandDrawnCell));
     argand_release(&allocator,layer,sizeof(*layer),ARGAND_ALIGNMENT(ArgandCellLayer));
 }
 
@@ -70,14 +70,14 @@ static ArgandRgba opaque(ArgandRgba color)
     return color;
 }
 
-static ArgandLayerCell normalized(ArgandLayerCell cell)
+static ArgandDrawnCell normalized(ArgandDrawnCell cell)
 {
     cell.foreground = opaque(cell.foreground);
     cell.background = opaque(cell.background);
     return cell;
 }
 
-ArgandResult argand_cell_layer_fill(ArgandCellLayer *layer, ArgandLayerCell cell)
+ArgandResult argand_cell_layer_fill(ArgandCellLayer *layer, ArgandDrawnCell cell)
 {
     if (!layer || !valid_scalar(cell.scalar)) return ARGAND_RESULT_INVALID_ARGUMENT;
     const size_t count = (size_t)layer->size.columns*layer->size.rows;
@@ -85,25 +85,25 @@ ArgandResult argand_cell_layer_fill(ArgandCellLayer *layer, ArgandLayerCell cell
     return ARGAND_RESULT_OK;
 }
 
-static ArgandLayerCell *at(const ArgandCellLayer *layer, int64_t x, int64_t y)
+static ArgandDrawnCell *at(const ArgandCellLayer *layer, int64_t x, int64_t y)
 {
     if (x < 0 || y < 0 || x >= layer->size.columns || y >= layer->size.rows) return NULL;
     return &layer->cells[(size_t)y*layer->size.columns+(size_t)x];
 }
 
-ArgandResult argand_cell_layer_get(const ArgandCellLayer *layer, ArgandCellPoint point, ArgandLayerCell *out)
+ArgandResult argand_cell_layer_get(const ArgandCellLayer *layer, ArgandCellPoint point, ArgandDrawnCell *out)
 {
     if (!layer || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
-    const ArgandLayerCell *cell = at(layer,point.x,point.y);
+    const ArgandDrawnCell *cell = at(layer,point.x,point.y);
     if (!cell) return ARGAND_RESULT_OUT_OF_RANGE;
     *out = *cell;
     return ARGAND_RESULT_OK;
 }
 
-ArgandResult argand_cell_layer_set(ArgandCellLayer *layer, ArgandCellPoint point, ArgandLayerCell value)
+ArgandResult argand_cell_layer_set(ArgandCellLayer *layer, ArgandCellPoint point, ArgandDrawnCell value)
 {
     if (!layer || !valid_scalar(value.scalar)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    ArgandLayerCell *cell = at(layer,point.x,point.y);
+    ArgandDrawnCell *cell = at(layer,point.x,point.y);
     if (!cell) return ARGAND_RESULT_OUT_OF_RANGE;
     *cell = normalized(value);
     return ARGAND_RESULT_OK;
@@ -153,7 +153,7 @@ static ArgandRgba mix(ArgandRgba a, ArgandRgba b, double t, const ArgandMixRules
     return opaque(argand_rgba_mix(a,b,t,rules));
 }
 
-static ArgandRgba flatten_cell(const ArgandLayerCell *cell, const ArgandMixRules *rules)
+static ArgandRgba flatten_cell(const ArgandDrawnCell *cell, const ArgandMixRules *rules)
 {
     char bytes[4];
     return argand_glyph_flatten((ArgandByteView){bytes,encode(cell->scalar,bytes)},
@@ -162,9 +162,9 @@ static ArgandRgba flatten_cell(const ArgandLayerCell *cell, const ArgandMixRules
 
 void argand_cell_layer_follow(ArgandCellLayer *layer, ArgandGlyphStyle style) { layer->glyphs = style; }
 
-ArgandLayerCell argand_cell_layer_sampled(const ArgandSampledCell *cell)
+ArgandDrawnCell argand_cell_layer_sampled(const ArgandSampledCell *cell)
 {
-    return (ArgandLayerCell){.scalar=decode((ArgandByteView){cell->glyph,cell->glyph_size}),.foreground=cell->style.foreground,.background=cell->style.background};
+    return (ArgandDrawnCell){.scalar=decode((ArgandByteView){cell->glyph,cell->glyph_size}),.foreground=cell->style.foreground,.background=cell->style.background};
 }
 
 ArgandResult argand_cell_layer_read_frame(ArgandCellLayer *layer, const ArgandFrame *frame)
@@ -179,7 +179,7 @@ ArgandResult argand_cell_layer_read_frame(ArgandCellLayer *layer, const ArgandFr
             const ArgandResult status = argand_frame_cell(frame,(ArgandCellPoint){(int32_t)x,(int32_t)y},&view);
             if (status != ARGAND_RESULT_OK) return status;
             const bool lead = view.lead.x == (int32_t)x && view.lead.y == (int32_t)y;
-            layer->cells[(size_t)y*size.columns+x] = normalized((ArgandLayerCell){
+            layer->cells[(size_t)y*size.columns+x] = normalized((ArgandDrawnCell){
                 .scalar=lead ? decode(view.glyph) : 32,.foreground=view.style.foreground,.background=view.style.background});
         }
     return ARGAND_RESULT_OK;
@@ -192,7 +192,7 @@ ArgandResult argand_cell_layer_write_frame(const ArgandCellLayer *layer, ArgandF
     if (size.columns != layer->size.columns || size.rows != layer->size.rows) return ARGAND_RESULT_INVALID_ARGUMENT;
     for (uint32_t y = 0; y < size.rows; ++y)
         for (uint32_t x = 0; x < size.columns; ++x) {
-            const ArgandLayerCell *cell = &layer->cells[(size_t)y*size.columns+x];
+            const ArgandDrawnCell *cell = &layer->cells[(size_t)y*size.columns+x];
             char bytes[4];
             const ArgandByteView glyph = {bytes,encode(cell->scalar,bytes)};
             const ArgandResult status = argand_frame_set_glyph(frame,(ArgandCellPoint){(int32_t)x,(int32_t)y},glyph,1,
@@ -207,7 +207,7 @@ static bool valid_unit(double alpha)
     return alpha == alpha;
 }
 
-static void stamp(ArgandLayerCell *cell, uint32_t scalar, ArgandRgba color, double alpha, const ArgandMixRules *rules)
+static void stamp(ArgandDrawnCell *cell, uint32_t scalar, ArgandRgba color, double alpha, const ArgandMixRules *rules)
 {
     const ArgandRgba under = flatten_cell(cell,rules);
     cell->scalar = scalar;
@@ -221,7 +221,7 @@ ArgandResult argand_cell_layer_glyph(ArgandCellLayer *layer, ArgandCellPoint poi
     if (!layer || !valid_scalar(scalar) || !argand_mix_rules_valid(&rules) || !valid_unit(alpha))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     rules = stocked(layer,rules);
-    ArgandLayerCell *cell = at(layer,point.x,point.y);
+    ArgandDrawnCell *cell = at(layer,point.x,point.y);
     if (cell) stamp(cell,scalar,color,alpha,&rules);
     return ARGAND_RESULT_OK;
 }
@@ -231,7 +231,7 @@ ArgandResult argand_cell_layer_tint(ArgandCellLayer *layer, ArgandCellPoint poin
 {
     if (!layer || !argand_mix_rules_valid(&rules) || !valid_unit(alpha)) return ARGAND_RESULT_INVALID_ARGUMENT;
     rules = stocked(layer,rules);
-    ArgandLayerCell *cell = at(layer,point.x,point.y);
+    ArgandDrawnCell *cell = at(layer,point.x,point.y);
     if (cell) cell->background = mix(flatten ? flatten_cell(cell,&rules) : cell->background,color,alpha,&rules);
     return ARGAND_RESULT_OK;
 }
@@ -240,7 +240,7 @@ static void dot(ArgandCellLayer *layer, int64_t x, int64_t y, ArgandRgba color, 
 {
     static const uint32_t bits[8] = {1,8,2,16,4,32,64,128};
     if (x < 0 || y < 0) return;
-    ArgandLayerCell *cell = at(layer,x/2,y/4);
+    ArgandDrawnCell *cell = at(layer,x/2,y/4);
     if (!cell) return;
     if (cell->scalar < 0x2800 || cell->scalar > 0x28ff) {
         cell->background = flatten_cell(cell,rules);
@@ -319,7 +319,7 @@ ArgandResult argand_cell_layer_composite(ArgandCellLayer *host, const ArgandCell
     const ArgandMixRules rules = stocked(host,options->rules);
     for (uint32_t y = 0; y < source->size.rows; ++y)
         for (uint32_t x = 0; x < source->size.columns; ++x) {
-            const ArgandLayerCell *cell = &source->cells[(size_t)y*source->size.columns+x];
+            const ArgandDrawnCell *cell = &source->cells[(size_t)y*source->size.columns+x];
             const bool background = !same_rgb(cell->background,options->key);
             const bool glyph = cell->scalar != 32 && !same_rgb(cell->foreground,options->key);
             if (!background && !glyph) continue;
@@ -337,7 +337,7 @@ ArgandResult argand_cell_layer_composite(ArgandCellLayer *host, const ArgandCell
                 tx = (int64_t)fx;
                 ty = (int64_t)fy;
             }
-            ArgandLayerCell *target = at(host,tx,ty);
+            ArgandDrawnCell *target = at(host,tx,ty);
             if (!target) continue;
             if (background)
                 target->background = mix(flatten_cell(target,&rules),cell->background,options->background_weight,&rules);
@@ -360,7 +360,7 @@ ArgandResult argand_cell_layer_shade(ArgandCellLayer *layer, ArgandCellRect boun
     if (y1 > layer->size.rows) y1 = layer->size.rows;
     for (int64_t y = y0; y < y1; ++y)
         for (int64_t x = x0; x < x1; ++x) {
-            ArgandLayerCell *cell = at(layer,x,y);
+            ArgandDrawnCell *cell = at(layer,x,y);
             char bytes[4];
             const ArgandShadeSample sample = {
                 .position={(int32_t)(x-bounds.origin.x),(int32_t)(y-bounds.origin.y)},.size=bounds.size,.now=now,.motion=motion,
@@ -378,7 +378,7 @@ ArgandResult argand_cell_layer_shade(ArgandCellLayer *layer, ArgandCellRect boun
                 if (!out.glyph.data || argand_utf8_decode(out.glyph,&offset,&scalar) != ARGAND_RESULT_OK || offset != out.glyph.count)
                     return ARGAND_RESULT_INVALID_ARGUMENT;
             }
-            *cell = normalized((ArgandLayerCell){.scalar=scalar,.foreground=out.style.foreground,.background=out.style.background});
+            *cell = normalized((ArgandDrawnCell){.scalar=scalar,.foreground=out.style.foreground,.background=out.style.background});
         }
     return ARGAND_RESULT_OK;
 }

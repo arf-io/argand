@@ -1,6 +1,6 @@
 import type { Color, Vec3 } from "./index.js";
 import type { RawArena } from "./raw.js";
-import { samplingModes } from "./native.js";
+import { glyphStyles } from "./native.js";
 export interface SimCamera {
     readonly position?: Vec3;
     readonly yaw?: number;
@@ -26,8 +26,8 @@ export interface SimTriangle {
  */
 export interface SimulationOptions {
     readonly background?: Color;
-    readonly sampling?: typeof samplingModes[number];
-    readonly meshSampling?: typeof samplingModes[number];
+    readonly sampling?: typeof glyphStyles[number];
+    readonly meshSampling?: typeof glyphStyles[number];
     readonly camera?: SimCamera;
     readonly triangles?: readonly SimTriangle[];
     readonly stepsPerSecond?: number;

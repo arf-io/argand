@@ -82,7 +82,7 @@ address. A tab that has connected can reload and reconnect without one.
 
 ```c
 ArgandWebHost *web = NULL;
-const ArgandWebHostOptions web_options = {.title = "My app", .mode = ARGAND_WEB_HOST_MIRROR};
+const ArgandWebHostOptions web_options = {.title = "My app", .mode = ARGAND_HOST_MODE_MIRROR};
 argand_web_host_open(tree, 0, NULL, &web_options, &web);
 printf("open %s\n", argand_web_host_url(web));   /* on the terminal, before the alternate screen */
 /* then open the POSIX host with report_focus = false, and each frame: */

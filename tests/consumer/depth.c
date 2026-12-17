@@ -117,8 +117,8 @@ static void coverage_and_average(void)
     CHECK(argand_canvas_fragment(canvas,&rule,(ArgandCanvasFragment){.sample={2,0},.depth=1,.ink={.color={10,0,0,255}},.opacity=0},NULL) == ARGAND_RESULT_OK);
     CHECK(argand_canvas_fragment(canvas,&rule,(ArgandCanvasFragment){.sample={3,0},.depth=1,.ink={.color={13,0,0,255}},.opacity=0},NULL) == ARGAND_RESULT_OK);
     ArgandSampledCell cell;
-    const ArgandCanvasRender geometric = {.sample={.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_SRGB_FLOOR},.coverage=ARGAND_COVERAGE_GEOMETRIC};
-    const ArgandCanvasRender contrast = {.sample={.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_SRGB_FLOOR},.coverage=ARGAND_COVERAGE_CONTRAST};
+    const ArgandCanvasRender geometric = {.sample={.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_SRGB_FLOOR},.coverage=ARGAND_COVERAGE_GEOMETRIC};
+    const ArgandCanvasRender contrast = {.sample={.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_SRGB_FLOOR},.coverage=ARGAND_COVERAGE_CONTRAST};
     CHECK(argand_canvas_cell(canvas,(ArgandCellPoint){0,0},geometric,&cell) == ARGAND_RESULT_OK);
     CHECK(!memcmp(cell.glyph,"\xe2\xa0\x89",3));                       /* dots 1 and 4 */
     CHECK(argand_canvas_cell(canvas,(ArgandCellPoint){0,0},contrast,&cell) == ARGAND_RESULT_OK);

@@ -3,6 +3,7 @@
  * recent glibc define strchr and others as C23 macros a C99 build refuses. */
 #define _XOPEN_SOURCE 700
 
+#include <argand/damage.h>
 #include <argand/web_host.h>
 
 #include <argand/json.h>
@@ -158,6 +159,7 @@ struct ArgandWebHost {
     size_t grid_capacity;
     ArgandCellSize grid_size;
     bool previous_valid;
+    uint64_t previous_generation, built_generation;   /* the tree generations of the previous and the new grid; 0 unknown */
     unsigned char *scratch;
     size_t scratch_capacity;
     char *text;
@@ -379,7 +381,7 @@ ArgandResult argand_web_host_open(ArgandTree *tree, ArgandTimeUs now, const Arga
     if (!tree || !options || !out || !argand_allocator_get(provided, &allocator)) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandWebHostOptions *o = options;
     ArgandCellSize min_size, max_size;
-    if ((o->mode != ARGAND_WEB_HOST_DRIVE && o->mode != ARGAND_WEB_HOST_MIRROR) ||
+    if ((o->mode != ARGAND_HOST_MODE_DRIVE && o->mode != ARGAND_HOST_MODE_MIRROR) ||
         (o->access != ARGAND_WEB_ACCESS_TOKEN && o->access != ARGAND_WEB_ACCESS_OPEN) ||
         (o->motion != ARGAND_MOTION_FULL && o->motion != ARGAND_MOTION_REDUCED) || o->max_clients > CLIENT_LIMIT ||
         o->port == 80 || !valid_size_limits(o, &min_size, &max_size) ||
@@ -518,7 +520,7 @@ static ArgandCellSize drive_size(const ArgandWebHost *host)
 
 static bool follows(const ArgandWebHost *host)
 {
-    return host->options.mode == ARGAND_WEB_HOST_DRIVE && !host->options.size.columns;
+    return host->options.mode == ARGAND_HOST_MODE_DRIVE && !host->options.size.columns;
 }
 
 static Client *lead(ArgandWebHost *host)
@@ -1528,7 +1530,7 @@ static Outcome client_message(ArgandWebHost *host, Client *c, const ArgandDispat
             outcome = EVENT_DONE;
             if (integer(json, "columns", 1, 65535, &columns) != 1 || integer(json, "rows", 1, 65535, &rows) != 1)
                 outcome = EVENT_DROP;
-            else if (host->options.mode == ARGAND_WEB_HOST_DRIVE && lead(host) == c) {
+            else if (host->options.mode == ARGAND_HOST_MODE_DRIVE && lead(host) == c) {
                 host->requested = (ArgandCellSize){(uint32_t)columns, (uint32_t)rows};
                 host->resize_requested = true;
             }
@@ -1622,7 +1624,7 @@ static void resolve_glyph(const ArgandWebHost *host, const ArgandCellView *view,
     cell->plain = !(glyph_class & ARGAND_ANSI_GLYPH_BASED);
 }
 
-static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, ArgandCellSize size)
+static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, ArgandCellSize size, const ArgandDamageView *damage)
 {
     const size_t cells = (size_t)size.columns * size.rows;
     if (cells > host->grid_capacity) {
@@ -1641,11 +1643,33 @@ static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, Ar
         host->previous_valid = false;
     }
     const bool reuse = host->previous_valid && host->grid_size.columns == size.columns && host->grid_size.rows == size.rows;
+    /* The tree's damage: a generation sent already is the previous grid, and the next one differs only in its rows. */
+    host->built_generation = damage ? damage->generation : 0;
+    if (damage && reuse && host->previous_generation && damage->generation == host->previous_generation) {
+        memcpy(host->grid, host->previous, cells * sizeof(Cell));
+#ifdef ARGAND_WEB_HOST_TESTING
+        COUNT(grids_copied);
+#endif
+        return ARGAND_RESULT_OK;
+    }
+    const bool keep = damage && reuse && host->previous_generation && damage->reason == ARGAND_DAMAGE_PARTIAL &&
+                      damage->generation == host->previous_generation + 1;
     /* Neighbouring cells mostly share a style; remember the last one's colours. */
     ArgandCellStyle cached_style;
     uint32_t cached_fg = 0, cached_bg = 0;
     bool cached = false;
-    for (uint32_t y = 0; y < size.rows; ++y)
+    for (uint32_t y = 0; y < size.rows; ++y) {
+        bool untouched = keep;
+        for (size_t r = 0; untouched && r < damage->count; ++r)
+            untouched = !((int64_t)y >= damage->rects[r].origin.y && damage->rects[r].size.columns &&
+                          (int64_t)y < (int64_t)damage->rects[r].origin.y + damage->rects[r].size.rows);
+        if (untouched) {
+            memcpy(&host->grid[(size_t)y * size.columns], &host->previous[(size_t)y * size.columns], size.columns * sizeof(Cell));
+#ifdef ARGAND_WEB_HOST_TESTING
+            COUNT(rows_kept);
+#endif
+            continue;
+        }
         for (uint32_t x = 0; x < size.columns; ++x) {
             const size_t i = (size_t)y * size.columns + x;
             Cell *cell = &host->grid[i];
@@ -1679,6 +1703,7 @@ static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, Ar
             }
             resolve_glyph(host, &view, cell, reuse ? &host->previous[i] : NULL);
         }
+    }
     return ARGAND_RESULT_OK;
 }
 
@@ -1811,7 +1836,9 @@ static ArgandResult broadcast(ArgandWebHost *host)
     if (!frame) return ARGAND_RESULT_OK;
     const ArgandCellSize size = fit(argand_frame_size(frame));
     if (!size.columns || !size.rows) return ARGAND_RESULT_OK;
-    ArgandResult result = build_grid(host, frame, size);
+    ArgandDamageView damage;
+    const bool known = argand_tree_damage(host->tree, &damage) == ARGAND_RESULT_OK && damage.generation;
+    ArgandResult result = build_grid(host, frame, size, known ? &damage : NULL);
     if (result == ARGAND_RESULT_OK) result = ensure_scratch(host, size);
     if (result != ARGAND_RESULT_OK) {
         mark_all_full(host);
@@ -1905,6 +1932,7 @@ static ArgandResult broadcast(ArgandWebHost *host)
     host->grid = swap;
     host->grid_size = size;
     host->previous_valid = true;
+    host->previous_generation = host->built_generation;
     if (sent) host->step->broadcast = true;
 #ifdef ARGAND_WEB_HOST_TESTING
     size_t queued = 0;
@@ -2050,7 +2078,7 @@ ArgandResult argand_web_host_step(ArgandWebHost *host, ArgandTimeUs now, const A
     for (size_t i = 0; i < PENDING_LIMIT; ++i)
         if (host->pending[i].used) read_pending(host, &host->pending[i]);
 
-    const bool drive = host->options.mode == ARGAND_WEB_HOST_DRIVE;
+    const bool drive = host->options.mode == ARGAND_HOST_MODE_DRIVE;
     ArgandResult result = ARGAND_RESULT_OK;
     if (drive) result = argand_tree_tick(host->tree, now, host->options.motion);
     if (drive && result == ARGAND_RESULT_OK) result = drive_resize(host);
@@ -2082,20 +2110,20 @@ ArgandResult argand_web_host_step(ArgandWebHost *host, ArgandTimeUs now, const A
     return result;
 }
 
-size_t argand_web_host_poll_fds(const ArgandWebHost *host, ArgandWebPollFd *fds, size_t capacity)
+size_t argand_web_host_poll_fds(const ArgandWebHost *host, ArgandPollFd *fds, size_t capacity)
 {
     if (!host || !host->open) return 0;
     size_t n = 0;
 #define ADD(record) do { if (n < capacity && fds) fds[n] = (record); ++n; } while (0)
-    ADD(((ArgandWebPollFd){host->listener, !host->accept_paused, false}));
+    ADD(((ArgandPollFd){host->listener, !host->accept_paused, false}));
     for (size_t i = 0; i < PENDING_LIMIT; ++i) {
         const Pending *p = &host->pending[i];
         if (p->used)
-            ADD(((ArgandWebPollFd){p->fd, p->phase != PENDING_RESPONDING, p->phase == PENDING_RESPONDING}));
+            ADD(((ArgandPollFd){p->fd, p->phase != PENDING_RESPONDING, p->phase == PENDING_RESPONDING}));
     }
     for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
         const Client *c = &host->clients[i];
-        if (c->used) ADD(((ArgandWebPollFd){c->fd, !c->stop_reading && !c->message_ready, c->count > 0}));
+        if (c->used) ADD(((ArgandPollFd){c->fd, !c->stop_reading && !c->message_ready, c->count > 0}));
     }
 #undef ADD
     return n;
@@ -2134,7 +2162,7 @@ bool argand_web_host_deadline(const ArgandWebHost *host, ArgandTimeUs *out)
         else CONSIDER(p->drain_at + DRAIN_TIME);
     }
     if (host->accept_paused) CONSIDER(host->time + SECOND / 10);
-    if (host->options.mode == ARGAND_WEB_HOST_DRIVE) {
+    if (host->options.mode == ARGAND_HOST_MODE_DRIVE) {
         if (argand_tree_pending(host->tree) != ARGAND_INVALIDATE_NONE || !host->sized) CONSIDER(host->time);
         const ArgandDeadline next = argand_tree_next_update(host->tree);
         if (next.scheduled) CONSIDER(next.at);
@@ -2171,7 +2199,7 @@ static ArgandResult close_host(ArgandWebHost *host)
     memset(host->sessions, 0, sizeof host->sessions);
     memset(host->session_live, 0, sizeof host->session_live);
     memset(host->url, 0, sizeof host->url);
-    if (host->options.mode != ARGAND_WEB_HOST_DRIVE) return ARGAND_RESULT_OK;
+    if (host->options.mode != ARGAND_HOST_MODE_DRIVE) return ARGAND_RESULT_OK;
     const ArgandEvent cancel = {.kind = ARGAND_EVENT_HOST_CANCEL, .at = host->time, .data.reason = ARGAND_CANCEL_HOST};
     ArgandDispatchResult ignored;
     return argand_tree_dispatch(host->tree, &cancel, (ArgandByteView){0}, NULL, &ignored);

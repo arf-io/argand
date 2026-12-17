@@ -36,12 +36,12 @@ const (
 
 // SampleOptions select the sampling mode and averaging rule.
 type SampleOptions struct {
-	Mode    SamplingMode
+	Mode    GlyphStyle
 	Average SampleAverage
 }
 
 func (options SampleOptions) native() C.ArgandSampleOptions {
-	return C.ArgandSampleOptions{mode: C.ArgandSamplingMode(options.Mode), average: C.ArgandSampleAverage(options.Average)}
+	return C.ArgandSampleOptions{mode: C.ArgandGlyphStyle(options.Mode), average: C.ArgandSampleAverage(options.Average)}
 }
 
 // CellRule is what cell sampling writes for a tile with geometric coverage.

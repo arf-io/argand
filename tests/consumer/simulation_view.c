@@ -64,25 +64,25 @@ static void pond(Scene *s, bool second_body)
     s->emitters[0] = (ArgandSimEmitter){.id=1,.seed=11,.count=60,.running_us=2000000,.life_min_us=1000000,.life_max_us=1000000,
                                         .position={0,3,0},.extent={6,0,6},.velocity={0,-8,0},.gravity={0,-9.81,0},.size_min=.05,
                                         .size_max=.08,.collision=true,.wets=true,.colliders=s->colliders,.collider_count=1,
-                                        .contact=ARGAND_SIM_CONTACT_SPLASH,.alpha=1,.trail_us=60000,.color=ink,.sampling=ARGAND_SAMPLE_BRAILLE};
+                                        .contact=ARGAND_SIM_CONTACT_SPLASH,.alpha=1,.trail_us=60000,.color=ink,.sampling=ARGAND_GLYPHS_BRAILLE};
     static const uint32_t collector[1] = {2};
     s->emitters[1] = (ArgandSimEmitter){.id=2,.seed=12,.count=20,.running_us=2000000,.life_min_us=4000000,.life_max_us=4000000,
                                         .position={7,6,0},.extent={3,0,4},.velocity={0,-6,0},.gravity={0,-2,0},.size_min=.3,
                                         .size_max=.5,.collision=true,.deposit=true,.colliders=collector,.collider_count=1,
                                         .contact=ARGAND_SIM_CONTACT_REST,.motion=ARGAND_SIM_FLUTTER,.flutter_hz=1.4,.flutter=.5,.alpha=.95,
-                                        .color=gold,.sampling=ARGAND_SAMPLE_BRAILLE};
+                                        .color=gold,.sampling=ARGAND_GLYPHS_BRAILLE};
     s->emitters[2] = (ArgandSimEmitter){.id=3,.seed=13,.rate=20,.running_us=3000000,.life_min_us=2000000,.life_max_us=2000000,
                                         .shape=ARGAND_SIM_SHAPE_ELLIPSOID,.position={-6,4,-4},.extent={2,1,2},.velocity={0,-3,0},
                                         .gravity={0,-6,0},.size_min=.2,.size_max=.3,.collision=true,.floor=true,.deposit=true,
-                                        .contact=ARGAND_SIM_CONTACT_REST,.alpha=1,.color=stone,.sampling=ARGAND_SAMPLE_HALF_BLOCK};
+                                        .contact=ARGAND_SIM_CONTACT_REST,.alpha=1,.color=stone,.sampling=ARGAND_GLYPHS_HALF_BLOCK};
     s->stage = (ArgandFlowStage){.transit_us=200000,.residence_us=400000};
     s->rates[0] = (ArgandSimRate){0,1};
     s->rates[1] = (ArgandSimRate){1000000,3};
     s->flow = (ArgandSimFlow){.id=1,.stages=&s->stage,.stage_count=1,.rates=s->rates,.rate_count=2,.method=ARGAND_FLOW_STEP_EXPONENTIAL};
-    s->o = (ArgandSimulationOptions){.background={8,19,34,255},.sampling=ARGAND_SAMPLE_BRAILLE,.mesh_sampling=ARGAND_SAMPLE_HALF_BLOCK,
+    s->o = (ArgandSimulationOptions){.background={8,19,34,255},.sampling=ARGAND_GLYPHS_BRAILLE,.mesh_sampling=ARGAND_GLYPHS_HALF_BLOCK,
         .camera={.position={0,10,16},.pitch=-30,.fov=60},
         .floor={.enabled=true,.visible=true,.restitution=.18,.friction=.65,.settle_speed=.6,.cell_size=3,.alpha=.15,
-                .deposits={.max_individual=8,.max_tiles=8,.overflow=ARGAND_DEPOSIT_MERGE_TO_TILE},.sampling=ARGAND_SAMPLE_HALF_BLOCK,
+                .deposits={.max_individual=8,.max_tiles=8,.overflow=ARGAND_DEPOSIT_MERGE_TO_TILE},.sampling=ARGAND_GLYPHS_HALF_BLOCK,
                 .line_color={84,123,119,255},.matte_color={55,66,56,255}},
         .triangles=s->triangles,.triangle_count=n,.surfaces=s->surfaces,.surface_count=2,.flows=&s->flow,.flow_count=1,
         .bodies=s->bodies,.body_count=second_body ? 2 : 1,.emitters=s->emitters,.emitter_count=3};
@@ -356,8 +356,8 @@ static void captures(void)
     OK(argand_deposits_count(deposits,0,&floor_held,&floor_tiles));
     CHECK(held == 4 && tiles > 0 && floor_held > 0);
     ArgandLayerRaster *ra, *rb;
-    OK(argand_layer_raster_create(NULL,&(ArgandLayerRasterOptions){.cells={40,16},.sampling=ARGAND_SAMPLE_BRAILLE},&ra));
-    OK(argand_layer_raster_create(NULL,&(ArgandLayerRasterOptions){.cells={40,16},.sampling=ARGAND_SAMPLE_BRAILLE},&rb));
+    OK(argand_layer_raster_create(NULL,&(ArgandLayerRasterOptions){.cells={40,16},.sampling=ARGAND_GLYPHS_BRAILLE},&ra));
+    OK(argand_layer_raster_create(NULL,&(ArgandLayerRasterOptions){.cells={40,16},.sampling=ARGAND_GLYPHS_BRAILLE},&rb));
     OK(argand_simulation_draw(a,ra,3500000));
     OK(argand_simulation_draw(b,rb,3500000));
     for (int32_t y = 0; y < 16; ++y)
@@ -920,6 +920,15 @@ static void full_pool(void)
     CHECK(n == 4);
     for (size_t i = 0; i < n; ++i) CHECK(p[i].emitter == 2 && p[i].id == i+5 && p[i].born_step == p[0].born_step);
     CHECK(p[0].born_step == 62);
+    /* The flow's state in the caller's storage; storage for no stage is refused. */
+    ArgandFlowPort ports[2];
+    double retained[1];
+    ArgandFlowSample state = {.ports=ports,.retained=retained,.capacity=1};
+    OK(argand_simulation_flow_state(sim,1,600000,&state));
+    CHECK(state.stage_count == 1 && ports[0].volume > 0 && ports[0].rate == 1);
+    ArgandFlowSample none = {.ports=ports,.retained=NULL,.capacity=0};
+    CHECK(argand_simulation_flow_state(sim,1,600000,&none) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_simulation_flow_state(sim,1,600000,NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
     argand_simulation_destroy(sim);
 }
 
@@ -1116,9 +1125,9 @@ static void document_environment(void)
     argand_scene_destroy(one);
     Sky sky = {30,200};
     const ArgandBackdropLayer layer = {.kind=ARGAND_BACKDROP_LAYER_FIELD,.field={.scalar=sky_scalar,.color=sky_color,.user=&sky,
-                                                                       .grid=ARGAND_BACKDROP_SAMPLES,.sampling=ARGAND_SAMPLE_BRAILLE}};
+                                                                       .grid=ARGAND_GLYPHS_SAMPLES,.sampling=ARGAND_GLYPHS_BRAILLE}};
     const ArgandSimTriangle t = {.vertices={{-3,0,-2},{-3,0,2},{3,0,-2}},.color={0xd9,0xaa,0x66,255},.alpha=1};
-    const ArgandSimulationViewOptions o = {.simulation={.background={8,0x13,0x22,255},.sampling=ARGAND_SAMPLE_BRAILLE,
+    const ArgandSimulationViewOptions o = {.simulation={.background={8,0x13,0x22,255},.sampling=ARGAND_GLYPHS_BRAILLE,
         .camera={.position={0,8,8},.pitch=-45,.span=12,.orthographic=true},.triangles=&t,.triangle_count=1,
         .environment=&layer,.environment_count=1},.resolve=plus_resolve};
     ArgandTree *tree;

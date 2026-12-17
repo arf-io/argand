@@ -21,7 +21,7 @@
 #pragma STDC FP_CONTRACT OFF
 #endif
 
-static const ArgandSkyInfo fields[] = {
+static const ArgandNameInfo fields[] = {
     {"solid", "The background, flat."},
     {"linear", "A slow sweep of the palette across the screen."},
     {"plasma", "Four drifting sines and rings interfering as plasma."},
@@ -102,7 +102,7 @@ static double source_unit(uint32_t seed, uint32_t index) { return argand_hash32(
 
 size_t argand_sky_count(void) { return FIELD_COUNT; }
 
-ArgandResult argand_sky_info(size_t index, ArgandSkyInfo *out)
+ArgandResult argand_sky_info(size_t index, ArgandNameInfo *out)
 {
     if (!out || index >= FIELD_COUNT) return ARGAND_RESULT_INVALID_ARGUMENT;
     *out = fields[index];
@@ -131,7 +131,7 @@ ArgandResult argand_sky_init_(void *memory, const char *name, const ArgandSkyOpt
     if ((set & ~0xfffffu) || (unsigned)o.stars > ARGAND_SKY_SOURCE_STARS || !argand_sampling_valid(o.sampling))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     if (!(set & ARGAND_SKY_SET_BACKGROUND)) o.background = rgb(0x111018);
-    if (!(set & ARGAND_SKY_SET_SAMPLING)) o.sampling = ARGAND_SAMPLE_HYBRID;
+    if (!(set & ARGAND_SKY_SET_SAMPLING)) o.sampling = ARGAND_GLYPHS_HYBRID;
     if (!(set & ARGAND_SKY_SET_SEED)) o.seed = 2030;
     if (!(set & ARGAND_SKY_SET_STAR_COUNT)) o.star_count = 150;
     if (!(set & ARGAND_SKY_SET_STAR_FAR)) o.star_far = 150;
@@ -218,10 +218,10 @@ ArgandResult argand_sky_layers(ArgandSky *sky, ArgandBackdropLayer layers[ARGAND
     memset(layers, 0, ARGAND_SKY_LAYERS * sizeof *layers);
     layers[0].kind = ARGAND_BACKDROP_LAYER_FIELD;
     layers[0].field = (ArgandBackdropField){.scalar = argand_sky_field_scalar, .color = argand_sky_field_color, .contrast = argand_sky_field_contrast,
-                                            .user = sky, .grid = ARGAND_BACKDROP_SAMPLES, .sampling = sky->o.sampling,
+                                            .user = sky, .grid = ARGAND_GLYPHS_SAMPLES, .sampling = sky->o.sampling,
                                             .average = ARGAND_AVERAGE_SRGB};
     const bool shapes = sky->o.set & ARGAND_SKY_SET_SAMPLING && argand_sampling_shaped(sky->o.sampling);
-    if (sky->style == HAZE && (shapes || !(sky->o.set & ARGAND_SKY_SET_SAMPLING))) layers[0].field.grid = ARGAND_BACKDROP_HALF;
+    if (sky->style == HAZE && (shapes || !(sky->o.set & ARGAND_SKY_SET_SAMPLING))) layers[0].field.grid = ARGAND_GLYPHS_HALF_BLOCK;
     *count = 1;
     if (sky->o.stars == ARGAND_SKY_STUDY_STARS) {
         layers[1].kind = ARGAND_BACKDROP_LAYER_STARS;
@@ -229,7 +229,7 @@ ArgandResult argand_sky_layers(ArgandSky *sky, ArgandBackdropLayer layers[ARGAND
                                             .per_cell = 1 + sky->o.star_count / 125, .max_extent = 8, .cull = ARGAND_STARS_CUBE,
                                             .output = ARGAND_STARS_DOTS, .star = argand_sky_study_star, .look = argand_sky_study_look,
                                             .project = argand_sky_study_project, .user = sky,
-                                            .tag = {.owner = 0x10000000u, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_SAMPLE_BRAILLE}};
+                                            .tag = {.owner = 0x10000000u, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_GLYPHS_BRAILLE}};
         *count = 2;
     } else if (sky->o.stars == ARGAND_SKY_SOURCE_STARS) {
         layers[1].kind = ARGAND_BACKDROP_LAYER_STARS;
@@ -399,11 +399,11 @@ ArgandResult argand_sky_study_star(void *user, const ArgandBackdropView *view, i
 }
 
 ArgandResult argand_sky_study_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance_ignored, double depth,
-                                   ArgandStarLook *out)
+                                   ArgandStarLook *out, ArgandStarMark *marks, size_t capacity)
 {
     (void)distance_ignored; (void)depth;
     const ArgandSky *s = user;
-    if (!s || !view || !star || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!s || !view || !star || !out || !marks || !capacity) return ARGAND_RESULT_INVALID_ARGUMENT;
     const double far = s->o.star_far;
     const ArgandVec3 d = {star->position.x - view->camera.position.x, star->position.y - view->camera.position.y,
                           star->position.z - view->camera.position.z};
@@ -414,8 +414,8 @@ ArgandResult argand_sky_study_look(void *user, const ArgandBackdropView *view, c
     exposure *= ease((far - distance) / (far * .2)) * ease((distance - .4) / 1.5);
     const double twinkle = .83 + .17 * argand_table_sin(view->time / 1e6 * 40 + star->phase * 360);
     out->color = rgb(oklch((int32_t)((.73 + star->luminance * .16) * 1e6), 20000, (int32_t)((40 + star->hue * 270) * 1000)));
-    out->marks[out->mark_count++] = (ArgandStarMark){.alpha = exposure * twinkle};
-    if (exposure > .7) out->marks[out->mark_count++] = (ArgandStarMark){.dx = 1, .alpha = exposure * .2};
+    marks[out->mark_count++] = (ArgandStarMark){.alpha = exposure * twinkle};
+    if (exposure > .7 && out->mark_count < capacity) marks[out->mark_count++] = (ArgandStarMark){.dx = 1, .alpha = exposure * .2};
     return ARGAND_RESULT_OK;
 }
 
@@ -458,11 +458,11 @@ ArgandResult argand_sky_source_star(void *user, const ArgandBackdropView *view, 
 }
 
 ArgandResult argand_sky_source_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance_ignored, double depth,
-                                    ArgandStarLook *out)
+                                    ArgandStarLook *out, ArgandStarMark *marks, size_t capacity)
 {
     (void)distance_ignored; (void)depth;
     const ArgandSky *a = user;
-    if (!a || !view || !star || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!a || !view || !star || !out || !marks || !capacity) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandVec3 c = view->camera.position;
     const double radius = a->o.radius;
     const double d = argand_hypot(argand_hypot(star->position.x - c.x, star->position.y - c.y), star->position.z - c.z);
@@ -472,7 +472,7 @@ ArgandResult argand_sky_source_look(void *user, const ArgandBackdropView *view, 
     const double alpha = (1 - argand_exp(-star->luminance * a->o.exposure / (16 + d * d))) * (u * u * (3 - 2 * u));
     if (alpha < .008) return ARGAND_RESULT_OK;
     out->color = a->wheel[(int)floor_of(star->hue + .5) % 360];
-    out->marks[out->mark_count++] = (ArgandStarMark){.alpha = alpha, .scalar = d < 18 ? 0x22c6 : d < 55 ? 0x2219 : 0xb7};
+    marks[out->mark_count++] = (ArgandStarMark){.alpha = alpha, .scalar = d < 18 ? 0x22c6 : d < 55 ? 0x2219 : 0xb7};
     out->trail_alpha = a->o.trail_ms > 0 ? alpha * .5 : 0;
     return ARGAND_RESULT_OK;
 }

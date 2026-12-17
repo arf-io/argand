@@ -16,7 +16,7 @@ struct ArgandShader {
     void *program;
     char *source;                       /* Kept, so that another painter can be given the same shader. */
     size_t source_count;
-    ArgandSubcellLayout layout;
+    ArgandGlyphStyle layout;
     double speed;
     bool paused;
     ArgandTimeUs still;
@@ -31,7 +31,7 @@ struct ArgandShader {
     Fitted *cells;
     size_t capacity, cell_capacity;
     uint32_t picture;                   /* counts pictures of one size and layout, from 1 */
-    ArgandSubcellLayout fitted_as;
+    ArgandGlyphStyle fitted_as;
     uint32_t columns, rows, scale, frame;
     ArgandTimeUs moment;
     bool current;

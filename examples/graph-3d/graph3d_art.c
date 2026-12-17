@@ -67,7 +67,9 @@ static void compact(const ArgandGraphSceneCardState *state, ArgandGraphSceneCard
     char *text = compact_labels[state->index];
     snprintf(text, sizeof compact_labels[0], "%s %.*s%s", state->selected ? "◆" : "◇", shown, label.data,
              shown < length ? "…" : "");
-    card->rows[0] = (ArgandGraphSceneRow){.text = TEXT(text), .color = RGB(0xe4dfd2u)};
+    static ArgandGraphSceneRow row;   /* The view reads it before the next call. */
+    row = (ArgandGraphSceneRow){.text = TEXT(text), .color = RGB(0xe4dfd2u)};
+    card->rows = &row;
     card->row_count = 1;
     card->padding = (ArgandBoxInsets){.left = 0, .top = 0, .right = 0, .bottom = 0};
     card->min_columns = card->max_columns = width;
@@ -117,7 +119,7 @@ static double smooth(double p)
 /* Brightness falls with distance and fades at both ends of the range; the
  * brightest stars get a glint one sample to the right. */
 static ArgandResult star_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance_ignored,
-                              double depth, ArgandStarLook *out)
+                              double depth, ArgandStarLook *out, ArgandStarMark *marks, size_t capacity)
 {
     (void)distance_ignored;
     (void)depth;
@@ -131,8 +133,8 @@ static ArgandResult star_look(void *user, const ArgandBackdropView *view, const 
     exposure *= smooth((s->far - distance) / (s->far * .2)) * smooth((distance - .4) / 1.5);
     const double twinkle = .83 + .17 * argand_table_sin(view->time / 1e6 * 40 + star->phase * 360);
     out->color = graph3d_oklch((int32_t)((.73 + star->luminance * .16) * 1e6), 20000, (int32_t)((40 + star->hue * 270) * 1000));
-    out->marks[out->mark_count++] = (ArgandStarMark){.alpha = exposure * twinkle};
-    if (exposure > .7) out->marks[out->mark_count++] = (ArgandStarMark){.dx = 1, .alpha = exposure * .2};
+    marks[out->mark_count++] = (ArgandStarMark){.alpha = exposure * twinkle};
+    if (exposure > .7 && out->mark_count < capacity) marks[out->mark_count++] = (ArgandStarMark){.dx = 1, .alpha = exposure * .2};
     return ARGAND_RESULT_OK;
 }
 
@@ -174,7 +176,7 @@ ArgandResult graph3d_draw_sky(void *user, ArgandLayerRaster *raster, const Argan
                                          .camera = {.position = eye, .yaw = 0, .pitch = 0, .roll = 0}, .fov_degrees = field_degrees,
                                          .near_depth = view->near_plane, .far_depth = view->far_plane, .math = &table_math,
                                          .target = raster,
-                                         .star_tag = {.owner = 0x10000000u, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_SAMPLE_BRAILLE}};
+                                         .star_tag = {.owner = 0x10000000u, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_GLYPHS_BRAILLE}};
     const ArgandBackdropLayer layer = {.kind = ARGAND_BACKDROP_LAYER_STARS, .stars = stars};
     return argand_backdrop_render(&layer, 1, &backdrop, NULL);
 }

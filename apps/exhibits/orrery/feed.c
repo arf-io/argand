@@ -50,7 +50,7 @@ static const double ZOOM_MIN = 0.5, ZOOM_MAX = 2.6, FIELD = 0.62;
 /* Painting the model costs milliseconds per frame (the raster is exact), so
  * the self-driven orbit is sent at this cadence; the user's own input is
  * always sent at once. */
-static const ArgandTimeUs ORBIT_STEP_US = 33000;
+static const ArgandTimeUs ORBIT_STEP_US = ARGAND_FRAME_US;
 
 static double clamp(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -333,17 +333,17 @@ static ArgandRgba star_tint(double hue)
     return tints[hue < 0.5 ? 0 : hue < 0.8 ? 1 : hue < 0.93 ? 2 : 3];
 }
 
-static ArgandResult star_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth, ArgandStarLook *out)
+static ArgandResult star_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth, ArgandStarLook *out, ArgandStarMark *marks, size_t capacity)
 {
     (void)user; (void)depth;
     const double breathe = 0.78 + 0.22 * sin((double)view->time / 1e6 * BREATH + star->phase * 2.0 * PI);
     const double alpha = clamp((1.0 - distance / REACH) * (0.3 + 0.7 * star->luminance) * breathe * 1.6, 0.0, 1.0);
     *out = (ArgandStarLook){.color = star_tint(star->hue), .mark_count = alpha > 0.02 ? 1 : 0};
-    out->marks[0] = (ArgandStarMark){.alpha = alpha};
-    if (star->luminance > 0.9 && out->mark_count) {
+    marks[0] = (ArgandStarMark){.alpha = alpha};
+    if (star->luminance > 0.9 && out->mark_count && capacity >= 3) {
         out->mark_count = 3;
-        out->marks[1] = (ArgandStarMark){.dx = -1, .alpha = alpha * 0.4};
-        out->marks[2] = (ArgandStarMark){.dx = 1, .alpha = alpha * 0.4};
+        marks[1] = (ArgandStarMark){.dx = -1, .alpha = alpha * 0.4};
+        marks[2] = (ArgandStarMark){.dx = 1, .alpha = alpha * 0.4};
     }
     return ARGAND_RESULT_OK;
 }

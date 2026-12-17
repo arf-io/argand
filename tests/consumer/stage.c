@@ -59,7 +59,7 @@ static ArgandNodeId screen(ArgandTree *tree, uint32_t w, uint32_t h)
 static ArgandNodeId text(ArgandTree *tree, ArgandNodeId parent, const char *bytes, ArgandRgba ink)
 {
     const ArgandLabelOptions options = {.text={bytes,strlen(bytes)},.style={.width={.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_ONE},.wrap=ARGAND_WRAP_CLUSTER,
-        .align=ARGAND_TEXT_ALIGN_START,.direction=ARGAND_DIRECTION_LTR,.tab_stop=4,.ellipsis=false,.color={.foreground=ink,.background={0}}}};
+        .align=ARGAND_ALIGN_START,.direction=ARGAND_DIRECTION_LTR,.tab_stop=4,.ellipsis=false,.color={.foreground=ink,.background={0}}}};
     ArgandNodeId node;
     CHECK(argand_label_mount(tree,parent,display,&options,&node) == ARGAND_RESULT_OK);
     return node;
@@ -166,9 +166,9 @@ static void newest_average(void)
     CHECK(argand_canvas_pixel(canvas,(ArgandCellPoint){1,3},&pixel) == ARGAND_RESULT_OK && pixel.stamp == 2);
     CHECK(argand_canvas_pixel(canvas,(ArgandCellPoint){1,0},&pixel) == ARGAND_RESULT_OK && !pixel.stamp);
     ArgandSampledCell newest, last;
-    CHECK(argand_canvas_cell(canvas,(ArgandCellPoint){0,0},(ArgandCanvasRender){.sample={.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_NEWEST}},
+    CHECK(argand_canvas_cell(canvas,(ArgandCellPoint){0,0},(ArgandCanvasRender){.sample={.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_NEWEST}},
                              &newest) == ARGAND_RESULT_OK);
-    CHECK(argand_canvas_cell(canvas,(ArgandCellPoint){0,0},(ArgandCanvasRender){.sample={.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_LAST}},
+    CHECK(argand_canvas_cell(canvas,(ArgandCellPoint){0,0},(ArgandCanvasRender){.sample={.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_LAST}},
                              &last) == ARGAND_RESULT_OK);
     CHECK(same(newest.style.foreground,blue) && same(last.style.foreground,green));
     CHECK(!strcmp(newest.glyph,"⢁"));
@@ -177,9 +177,9 @@ static void newest_average(void)
     CHECK(argand_canvas_point(canvas,(ArgandCellPoint){1,1},(ArgandCanvasInk){.color=red}) == ARGAND_RESULT_OK);
     CHECK(argand_canvas_pixel(canvas,(ArgandCellPoint){1,1},&pixel) == ARGAND_RESULT_OK && pixel.stamp == 1);
     const ArgandCellSamples unstamped = {.pixels={{.color=red,.covered=true},{.color=green,.covered=true}}};
-    CHECK(argand_cell_sample_with(&unstamped,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_NEWEST},&newest) ==
+    CHECK(argand_cell_sample_with(&unstamped,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_NEWEST},&newest) ==
           ARGAND_RESULT_OK && same(newest.style.foreground,green));
-    CHECK(argand_cell_sample_with(&unstamped,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=(ArgandSampleAverage)8},&newest) ==
+    CHECK(argand_cell_sample_with(&unstamped,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=(ArgandSampleAverage)8},&newest) ==
           ARGAND_RESULT_INVALID_ARGUMENT);
     argand_canvas_destroy(canvas);
     puts("newest average: write stamps, the latest stroke wins, clear resets, unstamped falls back");
@@ -238,7 +238,7 @@ static void placed_pie(void)
     const ArgandRgba a = {200,10,10,255}, b = {10,200,10,255};
     const ArgandPlotDatum data[] = {{.point={0,1},.color=a},{.point={1,1},.color=b}};
     Turn turn = {.25,0,false};
-    ArgandPlotOptions options = {.kind=ARGAND_PLOT_PIE,.data=data,.count=2,.sample_colors=true,.sampling=ARGAND_SAMPLE_BRAILLE,
+    ArgandPlotOptions options = {.kind=ARGAND_PLOT_PIE,.data=data,.count=2,.sample_colors=true,.sampling=ARGAND_GLYPHS_BRAILLE,
                                  .average=ARGAND_AVERAGE_LAST,.radius=1.2,.center={1.25,1.125},
                                  .turn=fixed_turn,.turn_user=&turn};
     ArgandNodeId pie;
@@ -436,7 +436,7 @@ static void natural_segments(void)
     ArgandNodeId holder, digits;
     CHECK(argand_box_layout_mount(tree,stage,display,&natural,&holder) == ARGAND_RESULT_OK);
     const ArgandDigitsOptions options = {.foreground={250,250,250,255},.face=ARGAND_DIGITS_SEGMENTS,.text={"12:34",5},
-                                         .sampling=ARGAND_SAMPLE_BRAILLE,.stroke=1};
+                                         .sampling=ARGAND_GLYPHS_BRAILLE,.stroke=1};
     CHECK(argand_digits_mount(tree,holder,display,&options,&digits) == ARGAND_RESULT_OK);
     CHECK(argand_tree_publish(tree,(ArgandCellSize){40,6}) == ARGAND_RESULT_OK);
     ArgandNodeGeometry geometry;
@@ -459,7 +459,9 @@ static void backward_pattern(void)
 {
     ArgandTree *tree;
     CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
-    ArgandGlyphPattern pattern = argand_glyph_pattern("abc",100);
+    ArgandGlyph abc[3];
+    ArgandGlyphPattern pattern;
+    CHECK(argand_glyph_pattern("abc",100,abc,3,&pattern) == ARGAND_RESULT_OK);
     pattern.backward = true;
     ArgandNodeId rule;
     const ArgandCellStyle ink = {.foreground={255,255,255,255},.background={0}};

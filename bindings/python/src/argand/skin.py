@@ -14,8 +14,6 @@ from ._values import cell_style
 from .raw import ffi, lib
 
 GLYPH_BYTES = int(lib.ARGAND_GLYPH_BYTES)
-RAMP_STEPS = int(lib.ARGAND_GLYPH_RAMP_STEPS)
-PATTERN_STEPS = int(lib.ARGAND_GLYPH_PATTERN_STEPS)
 MARK_BYTES = int(lib.ARGAND_MARK_BYTES)
 
 
@@ -62,19 +60,13 @@ def glyph_scalar(scalar):
     return glyph_text(glyph)
 
 
-def _steps(glyphs, limit, what):
-    glyphs = tuple(glyphs)
-    if len(glyphs) > limit:
-        raise ValueError(f"a {what} has at most {limit} glyphs")
-    return [glyph_native(glyph) for glyph in glyphs]
-
-
 @dataclass(frozen=True)
 class GlyphRamp:
     """Coverage steps for one cell, from untouched (first) to full (last).
 
     An empty ramp selects the component's stock ramp. A bar with a nine-step
-    ramp resolves an eighth of a cell; two steps give whole cells."""
+    ramp resolves an eighth of a cell; two steps give whole cells, and any
+    number more resolve finer. A progress bar copies the steps."""
 
     steps: tuple = ()
 
@@ -83,9 +75,12 @@ class GlyphRamp:
         native = lib.argand_glyph_ramp(RampKind(kind))
         return cls(tuple(glyph_text(native.steps[i]) for i in range(native.count)))
 
-    def _native(self):
-        steps = _steps(self.steps, RAMP_STEPS, "glyph ramp")
-        return {"steps": steps, "count": len(steps)}
+    def _native(self, keep):
+        """The native record; its steps live in keep for the call."""
+        steps = [glyph_native(glyph) for glyph in self.steps]
+        array = ffi.new("ArgandGlyph[]", steps) if steps else ffi.NULL
+        keep.append(array)
+        return {"steps": array, "count": len(steps)}
 
 
 @dataclass(frozen=True)
@@ -94,7 +89,8 @@ class GlyphPattern:
 
     Cell i shows glyphs[(i + offset + elapsed / step_us) mod count]; a
     nonzero step makes the pattern travel under full motion, and `backward`
-    makes it travel toward the start."""
+    makes it travel toward the start. Any number of glyphs; none selects the
+    component's stock glyph. A rule, a wait mark and a caret copy them."""
 
     glyphs: tuple = ()
     offset: int = 0
@@ -104,14 +100,21 @@ class GlyphPattern:
     @classmethod
     def of(cls, text, step_us=0):
         """One glyph per scalar of text, as argand_glyph_pattern reads it."""
-        native = lib.argand_glyph_pattern(text.encode("utf-8"), step_us)
-        if not native.count:
+        encoded = text.encode("utf-8")
+        # One glyph per scalar: the text's length in bytes is always enough.
+        glyphs = ffi.new("ArgandGlyph[]", max(len(encoded), 1))
+        native = ffi.new("ArgandGlyphPattern *")
+        result = lib.argand_glyph_pattern(encoded, step_us, glyphs, len(encoded), native)
+        if result != lib.ARGAND_RESULT_OK or not native.count:
             raise ValueError(f"not a glyph pattern: {text!r}")
         return cls(tuple(glyph_text(native.glyphs[i]) for i in range(native.count)), step_us=step_us)
 
-    def _native(self):
-        glyphs = _steps(self.glyphs, PATTERN_STEPS, "glyph pattern")
-        return {"glyphs": glyphs, "count": len(glyphs), "offset": self.offset,
+    def _native(self, keep):
+        """The native record; its glyphs live in keep for the call."""
+        glyphs = [glyph_native(glyph) for glyph in self.glyphs]
+        array = ffi.new("ArgandGlyph[]", glyphs) if glyphs else ffi.NULL
+        keep.append(array)
+        return {"glyphs": array, "count": len(glyphs), "offset": self.offset,
                 "step_us": self.step_us, "backward": self.backward}
 
 

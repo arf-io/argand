@@ -9,7 +9,7 @@ project(ArgandApps LANGUAGES C)
 # becomes NAME.wasm with the page as its host (kit/ak_web.c, site/).
 #   cmake -S apps -B build-site/apps -DCMAKE_TOOLCHAIN_FILE=tools/wasi/toolchain.cmake \
 #         -DCMAKE_PREFIX_PATH=build-gallery/install-wasi -DCMAKE_BUILD_TYPE=Release
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS graph spatial simulation)
+find_package(Argand 0.2 CONFIG REQUIRED COMPONENTS graph spatial simulation)
 set(AK_WEB_PAGE OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     set(AK_WEB_PAGE ON)

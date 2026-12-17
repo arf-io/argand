@@ -5,7 +5,7 @@
 //! cells: `--dump` writes a frame to compare.
 //!
 //!   argand-play-rust ID                         in a terminal
-//!   argand-play-rust ID --size 120x36 --fps 30 --seconds 2 --dump out.cells
+//!   argand-play-rust ID --size 120x36 --fps 60 --seconds 2 --dump out.cells
 //!   argand-play-rust --list
 //!
 //! Headless time is exact: frame k is fed, advanced and rendered at
@@ -50,7 +50,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args, String> {
             columns: 120,
             rows: 36,
         },
-        fps: 30.0,
+        fps: 60.0,
         seconds: None,
         dump: None,
         reduced: false,
@@ -79,7 +79,7 @@ fn parse(args: impl Iterator<Item = String>) -> Result<Args, String> {
                     .parse()
                     .map_err(|_| format!("--fps: not a number: {text}"))?;
                 // As the reference does, a nonsense rate is the default.
-                parsed.fps = if fps > 0.0 { fps } else { 30.0 };
+                parsed.fps = if fps > 0.0 { fps } else { 60.0 };
             }
             "--seconds" => {
                 let text = value("--seconds")?;

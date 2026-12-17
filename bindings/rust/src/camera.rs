@@ -290,10 +290,10 @@ pub type FieldThresholdFn = dyn FnMut(i32, i32, u32) -> Result<f64, NativeError>
 /// A field layer: a scalar and its color over the view, reduced to cells by
 /// a grid and a sampling rule.
 pub struct FieldLayer {
-    /// `raw::ARGAND_BACKDROP_SAMPLES`, `ARGAND_BACKDROP_HALF`, `ARGAND_BACKDROP_VERTICAL`,
-    /// `ARGAND_BACKDROP_CELL` or `ARGAND_BACKDROP_DITHER`.
-    pub grid: raw::ArgandBackdropGrid,
-    pub sampling: raw::ArgandSamplingMode,
+    /// `raw::ARGAND_GLYPHS_SAMPLES`, `ARGAND_GLYPHS_HALF_BLOCK`, `ARGAND_GLYPHS_HALF_COLUMNS`,
+    /// `ARGAND_GLYPHS_CELL` or `ARGAND_GLYPHS_DITHER`.
+    pub grid: raw::ArgandGlyphStyle,
+    pub sampling: raw::ArgandGlyphStyle,
     pub average: raw::ArgandSampleAverage,
     pub background: Rgba,
     scalar: Box<FieldScalarFn>,
@@ -307,8 +307,8 @@ impl FieldLayer {
         color: impl FnMut(&BackdropRawView, f64) -> Result<Rgba, NativeError> + 'static,
     ) -> Self {
         Self {
-            grid: raw::ARGAND_BACKDROP_SAMPLES,
-            sampling: raw::ARGAND_SAMPLE_CELL,
+            grid: raw::ARGAND_GLYPHS_SAMPLES,
+            sampling: raw::ARGAND_GLYPHS_CELL,
             average: raw::ARGAND_AVERAGE_LINEAR,
             background: Rgba::default(),
             scalar: Box::new(scalar),

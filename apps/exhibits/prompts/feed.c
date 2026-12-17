@@ -61,7 +61,7 @@ static void escape(char *out, size_t size, const char *text)
 
 static void show(Exhibit *exhibit, Room *room, int index, ArgandTimeUs now)
 {
-    ArgandPromptMaterialInfo info;
+    ArgandNameInfo info;
     ArgandPromptMaterial m;
     if (argand_prompt_material_info((size_t)index, &info) != ARGAND_RESULT_OK || argand_prompt_material_stock(info.name, &m) != ARGAND_RESULT_OK) return;
     room->shown = index;
@@ -74,7 +74,7 @@ static void show(Exhibit *exhibit, Room *room, int index, ArgandTimeUs now)
     const int stage_w = (int)exhibit->size.columns - 32, stage_h = (int)exhibit->size.rows - 9;
     if (layout == ARGAND_PROMPT_LAYOUT_CONTROLS && exhibit->size.columns && (stage_w < 64 || stage_h < 26))
         n += snprintf(record + n, sizeof record - (size_t)n, "\\n         needs 64x26,\\n         has %dx%d", stage_w, stage_h);
-    if (m.effect != ARGAND_PROMPT_MATERIAL_SOLID)
+    if (m.effect != ARGAND_PATTERN_SOLID)
         n += snprintf(record + n, sizeof record - (size_t)n, "\\nperiod   %.1f s\\nscale    %d cells", m.period_ms / 1000.0, (int)m.scale);
     if (m.stars)
         n += snprintf(record + n, sizeof record - (size_t)n, "\\nstars    %.1f%% %s\\ntwinkle  %.1f-%.1f s", m.star_density / 10.0,
@@ -179,7 +179,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
         char entries[2048];
         int n = 0;
         for (size_t i = 0; i < argand_prompt_material_count(); ++i) {
-            ArgandPromptMaterialInfo info;
+            ArgandNameInfo info;
             if (argand_prompt_material_info(i, &info) == ARGAND_RESULT_OK)
                 n += snprintf(entries + n, sizeof entries - (size_t)n, "%s{\"label\":\"%s\"}", n ? "," : "", info.name);
         }

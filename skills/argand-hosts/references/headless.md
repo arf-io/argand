@@ -77,7 +77,7 @@ Programs on the app kit (`apps/kit/ak_app.c`: the Gallery, the Studio, the
 front page and the C player) take the same flags:
 
 ```sh
-build-apps/gallery/argand-play signal --size 120x36 --fps 30 --seconds 2 --dump out.cells
+build-apps/gallery/argand-play signal --size 120x36 --fps 60 --seconds 2 --dump out.cells
 build-apps/gallery/argand-gallery --exhibit signal --inside --size 120x36 --script steps.txt
 build-apps/gallery/argand-play signal --reduced --seconds 1 --dump reduced.cells
 ```

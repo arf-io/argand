@@ -2,7 +2,7 @@
  {"op": "panel", "id": "screen", "fill": "#0a0e14"},
  {"op": "box", "id": "page", "parent": "screen", "kind": "column", "padding": {"left": 2, "top": 1, "right": 2, "bottom": 0}, "gap": 1, "items": [{"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}, {"rows": {"min": 9, "max": 9, "bounded": true}, "growColumns": true}, {"growColumns": true, "growRows": true}, {"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}]},
  {"op": "box", "id": "head", "parent": "page", "kind": "row", "gap": 2, "items": [{"columns": {"min": 16, "max": 16, "bounded": true}}, {"growColumns": true, "growRows": true}]},
- {"op": "text-effect", "id": "title", "parent": "head", "hitTestable": false, "text": "L O G B O O K", "foreground": "#f0f6fc", "transition": "weft-left", "startUs": 0, "frameUs": 33000},
+ {"op": "text-effect", "id": "title", "parent": "head", "hitTestable": false, "text": "L O G B O O K", "foreground": "#f0f6fc", "transition": "weft-left", "startUs": 0, "frameUs": 16666},
  {"op": "label", "id": "source", "parent": "head", "text": "", "foreground": "#6884a3"},
  {"op": "panel", "id": "chart-panel", "parent": "page", "title": {"text": " LINES OVER TIME ", "style": {"foreground": "#6884a3"}}, "framed": true, "glyphs": {"style": "rounded"}, "border": {"foreground": "#223042"}, "fill": "#0e141c", "padding": {"left": 1, "top": 0, "right": 1, "bottom": 0}},
  {"op": "plot", "id": "chart", "parent": "chart-panel", "kind": "bars", "sampling": "half-block", "foreground": "#6fa8dc", "domain": {"y": {"min": 0, "max": 4}}, "barGap": 1, "barFill": 1, "barSnap": true, "sampleColors": true, "data": [{"y": 0}]},

@@ -154,7 +154,7 @@ static ArgandResult mark_gap(void *user, ArgandPaintCell *cell, bool *keep)
 
 static ArgandResult place(ArgandTree *tree, ArgandNodeId parent, int32_t x, int32_t y, uint32_t columns, uint32_t rows, ArgandNodeId *out)
 {
-    const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                                     .offset = {x, y},
                                     .fallback = {.columns = {.min = columns, .max = columns, .bounded = true},
                                                  .rows = {.min = rows, .max = rows, .bounded = true}}};
@@ -200,10 +200,10 @@ static ArgandResult widget_realize(ArgandSceneContext *c, const ArgandSceneArgs 
     char inherited[16];
     catalog_text(catalog_record(c, "old.environment"), "sampling", inherited, sizeof inherited, "hybrid");
     const char *mode = argand_scene_present(sampling) && !text_is(sampling, "inherit") ? NULL : inherited;
-    if (mode ? !strcmp(mode, "cell") : text_is(sampling, "cell")) s->sampling = ARGAND_SAMPLE_CELL;
-    else if (mode ? !strcmp(mode, "half") : text_is(sampling, "half")) s->sampling = ARGAND_SAMPLE_HALF_BLOCK;
-    else if (mode ? !strcmp(mode, "braille") : text_is(sampling, "braille")) s->sampling = ARGAND_SAMPLE_BRAILLE;
-    else s->sampling = ARGAND_SAMPLE_HYBRID;
+    if (mode ? !strcmp(mode, "cell") : text_is(sampling, "cell")) s->sampling = ARGAND_GLYPHS_CELL;
+    else if (mode ? !strcmp(mode, "half") : text_is(sampling, "half")) s->sampling = ARGAND_GLYPHS_HALF_BLOCK;
+    else if (mode ? !strcmp(mode, "braille") : text_is(sampling, "braille")) s->sampling = ARGAND_GLYPHS_BRAILLE;
+    else s->sampling = ARGAND_GLYPHS_HYBRID;
     s->reveal = (ArgandPlotReveal){.start_us = (ArgandTimeUs)number(a, "old.atUs", 0), .duration_us = (ArgandTimeUs)(number(a, "revealMs", 0) * 1000),
                                    .easing = ARGAND_SMOOTH};
     uint32_t screen = 0x111018;
@@ -257,7 +257,7 @@ static ArgandResult widget_realize(ArgandSceneContext *c, const ArgandSceneArgs 
     switch (kind) {
     case KIND_TEXT: {
         const ArgandLabelOptions o = {.text = label_text, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE,
-                                      .align = ARGAND_TEXT_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false,
+                                      .align = ARGAND_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false,
                                       .color = {.foreground = s->ink, .background = s->fill}}};
         if (!(r = argand_label_mount(tree, s->body, plain, &o, &node))) r = argand_tree_set_paint_hook(tree, node, &text_hook);
         break;
@@ -269,10 +269,13 @@ static ArgandResult widget_realize(ArgandSceneContext *c, const ArgandSceneArgs 
         const int shift = (int)number(a, "mode", 0) % 6;
         w->rule[0] = 0;
         for (int k = 0; k < 6; k++) strcat(w->rule, glyphs[(k + shift) % 6]);
-        const ArgandRuleOptions rule = {.color = {.foreground = s->ink, .background = s->fill}, .pattern = argand_glyph_pattern(w->rule, 150000)};
+        ArgandGlyph strokes[6];  /* The rule copies them when it is mounted. */
+        ArgandRuleOptions rule = {.color = {.foreground = s->ink, .background = s->fill}};
         /* Each glyph is written over what is beneath it. */
-        const ArgandPaintHook hue = {.glyph = rule_glyph, .blend = text_blend, .user = w, .repaint_us = 20000};
-        if (!(r = argand_rule_mount(tree, s->body, plain, rule, &node))) r = argand_tree_set_paint_hook(tree, node, &hue);
+        const ArgandPaintHook hue = {.glyph = rule_glyph, .blend = text_blend, .user = w, .repaint_us = ARGAND_FRAME_US};
+        if (!(r = argand_glyph_pattern(w->rule, 150000, strokes, 6, &rule.pattern)) &&
+            !(r = argand_rule_mount(tree, s->body, plain, rule, &node)))
+            r = argand_tree_set_paint_hook(tree, node, &hue);
         break;
     }
     case KIND_BUTTON:

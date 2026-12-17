@@ -161,7 +161,7 @@ def build(el, component):
         out.append(component(
             name, title, description + " Flies a star sky on its own; dropped on a backdrop, a layer view or a model view, it flies that camera.",
             (60, 16),
-            [el("backdrop", "$id", frameUs=33000, layers=[{"kind": "field", "field": {"sky": "solid", "skyOptions": {"background": "$ink"}}},
+            [el("backdrop", "$id", frameUs=16666, layers=[{"kind": "field", "field": {"sky": "solid", "skyOptions": {"background": "$ink"}}},
                                                         {"kind": "stars", "stars": {"sky": "source"}}],
                 view={"background": "$ink", "fovDegrees": 70, "nearDepth": 0.1, "farDepth": 1000, "camera": camera})],
             params=params, targets={"backdrop": {"view": {"camera": camera}}, "layer-view": {"view": {"camera": {"flight": plan}}}, "model-view": orbit},

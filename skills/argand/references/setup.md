@@ -34,7 +34,7 @@ tree. A change that "has no effect" is usually a stale install.
 An application of your own is a separate CMake project:
 
 ```cmake
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial)
+find_package(Argand 0.2 CONFIG REQUIRED COMPONENTS spatial)
 target_link_libraries(my_app PRIVATE Argand::argand Argand::spatial)
 ```
 

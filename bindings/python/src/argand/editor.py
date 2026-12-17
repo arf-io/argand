@@ -13,13 +13,22 @@ from ._base import check, copy_view, counted, ensure_abi
 from .raw import ffi, lib
 
 
-class EditorMove(IntEnum):
-    PREVIOUS_CLUSTER = lib.ARGAND_EDITOR_PREVIOUS_CLUSTER
-    NEXT_CLUSTER = lib.ARGAND_EDITOR_NEXT_CLUSTER
-    LINE_START = lib.ARGAND_EDITOR_LINE_START
-    LINE_END = lib.ARGAND_EDITOR_LINE_END
-    DOCUMENT_START = lib.ARGAND_EDITOR_DOCUMENT_START
-    DOCUMENT_END = lib.ARGAND_EDITOR_DOCUMENT_END
+class TextMove(IntEnum):
+    """Where a caret goes. An editor takes PREVIOUS_CLUSTER to DOCUMENT_END; a modal editor takes them all."""
+
+    PREVIOUS_CLUSTER = lib.ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER
+    NEXT_CLUSTER = lib.ARGAND_TEXT_MOVE_NEXT_CLUSTER
+    LINE_START = lib.ARGAND_TEXT_MOVE_LINE_START
+    LINE_END = lib.ARGAND_TEXT_MOVE_LINE_END
+    DOCUMENT_START = lib.ARGAND_TEXT_MOVE_DOCUMENT_START
+    DOCUMENT_END = lib.ARGAND_TEXT_MOVE_DOCUMENT_END
+    ROW_UP = lib.ARGAND_TEXT_MOVE_ROW_UP
+    ROW_DOWN = lib.ARGAND_TEXT_MOVE_ROW_DOWN
+    LINE_FIRST = lib.ARGAND_TEXT_MOVE_LINE_FIRST
+    LINE_LAST = lib.ARGAND_TEXT_MOVE_LINE_LAST
+    WORD_NEXT = lib.ARGAND_TEXT_MOVE_WORD_NEXT
+    WORD_PREVIOUS = lib.ARGAND_TEXT_MOVE_WORD_PREVIOUS
+    WORD_END = lib.ARGAND_TEXT_MOVE_WORD_END
 
 
 class EditorAction(IntEnum):
@@ -42,7 +51,7 @@ class EditorBinding:
     key: int
     modifiers: int
     action: EditorAction
-    move: EditorMove
+    move: TextMove
     slot: int
     extend: bool
     repeat: bool
@@ -58,7 +67,7 @@ class EditorKeys:
     def bindings(self):
         keys = self._native
         return tuple(EditorBinding(int(b.chord.key), int(b.chord.modifiers), EditorAction(b.action),
-                                   EditorMove(b.move), int(b.slot), bool(b.extend), bool(b.repeat))
+                                   TextMove(b.move), int(b.slot), bool(b.extend), bool(b.repeat))
                      for b in (keys.bindings[i] for i in range(keys.count)))
 
     def __len__(self):

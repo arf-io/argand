@@ -38,7 +38,7 @@ int main(int count, char **words)
     if (result == ARGAND_RESULT_OK) result = argand_scene_register_stock(scene);
     if (result == ARGAND_RESULT_OK) result = argand_scene_command(scene, (ArgandByteView){screen, strlen(screen)});
     if (result == ARGAND_RESULT_OK) result = argand_scene_render(scene, (ArgandCellSize){72, 1}, &frame);
-    if (result == ARGAND_RESULT_OK) result = argand_ansi_present(&out, frame, 0);
+    if (result == ARGAND_RESULT_OK) result = argand_ansi_present(&out, frame, NULL, 0);
     if (result != ARGAND_RESULT_OK) fprintf(stderr, "argand_disk: %s\n", argand_result_name((int32_t)result));
     argand_scene_destroy(scene);
     return result != ARGAND_RESULT_OK;

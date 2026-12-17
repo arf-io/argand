@@ -5,6 +5,7 @@
  * under its part of the character. What is added is a cell that is clear in places, for a picture over something else, and two sets more: SHADES puts the shade blocks
  * U+2591 to U+2593 where no shape comes near, for a mix of the two colors, and SEXTANTS adds the sextants, whose rows are
  * thirds, to the octants. */
+#include "glyphs_internal.h"
 #include "cell_fit_internal.h"
 #include "color_internal.h"
 
@@ -132,7 +133,7 @@ static void consider_all(Choice *best, uint32_t split, bool clear, const GlyphSh
 
 static const GlyphShape halves[4] = {{"\xe2\x96\x84", 0xffff0000u}, {"\xe2\x96\x80", 0x0000ffffu}, {"\xe2\x96\x8c", 0x33333333u}, {"\xe2\x96\x90", 0xccccccccu}};
 
-ArgandResult argand_cell_shapes_marked(const ArgandRgba samples[32], const uint8_t marks[32], ArgandSubcellLayout layout, ArgandByteView *glyph, ArgandCellStyle *style)
+ArgandResult argand_cell_shapes_marked(const ArgandRgba samples[32], const uint8_t marks[32], ArgandGlyphStyle layout, ArgandByteView *glyph, ArgandCellStyle *style)
 {
     uint8_t low = marks[0], high = marks[0];
     for (unsigned i = 1; i < SAMPLES; ++i) {
@@ -145,21 +146,21 @@ ArgandResult argand_cell_shapes_marked(const ArgandRgba samples[32], const uint8
         for (unsigned i = 0; i < SAMPLES; ++i) split |= (uint32_t)(marks[i] > (low + high) / 2) << i;
         consider_all(&best, split, false, halves, 4, PLAIN);
         consider(&best, " ", 0, split, false, PARTS);
-        const bool all = layout >= ARGAND_SUBCELL_FINEST;
-        if (layout == ARGAND_SUBCELL_QUADRANTS || layout == ARGAND_SUBCELL_SEXTANTS || layout == ARGAND_SUBCELL_FINEST || layout == ARGAND_SUBCELL_SHAPES_SEXTANTS)
+        const bool all = layout >= ARGAND_GLYPHS_FINEST && layout <= ARGAND_GLYPHS_SHAPES_SEXTANTS;
+        if (layout == ARGAND_GLYPHS_QUADRANT || layout == ARGAND_GLYPHS_SEXTANT || layout == ARGAND_GLYPHS_FINEST || layout == ARGAND_GLYPHS_SHAPES_SEXTANTS)
             for (unsigned i = 1; i < 63; ++i) consider(&best, glyph_sextants[i], sextant_masks[i], split, false, SLANT);
-        if (all || layout == ARGAND_SUBCELL_OCTANTS) {
+        if (all || layout == ARGAND_GLYPHS_OCTANT) {
             unsigned parts = 0;
             uint32_t shape = 0;
             for (unsigned part = 0; part < 8; ++part)
                 if (ones(split & behind(part)) >= 2u) { parts |= 1u << part; shape |= behind(part); }
             consider(&best, glyph_octants[parts], shape, split, false, PARTS);
         }
-        if (all || layout == ARGAND_SUBCELL_WEDGES) {
+        if (all || layout == ARGAND_GLYPHS_WEDGE) {
             consider_all(&best, split, false, glyph_wedges, WEDGES, SLANT);
             consider_all(&best, split, false, corners, 2, SLANT);
         }
-        if (all || layout == ARGAND_SUBCELL_WEDGES) consider_all(&best, split, false, glyph_eighths, sizeof glyph_eighths / sizeof *glyph_eighths, EIGHTH);
+        if (all || layout == ARGAND_GLYPHS_WEDGE) consider_all(&best, split, false, glyph_eighths, sizeof glyph_eighths / sizeof *glyph_eighths, EIGHTH);
     }
     ArgandRgba ink, paper;
     under(samples, best.mask, &ink, &paper);

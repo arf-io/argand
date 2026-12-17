@@ -9,10 +9,17 @@
 
 #include <string.h>
 
-ArgandResult argand_frame_present(const ArgandFrameSink *sink, const ArgandFrame *frame, ArgandTimeUs now)
+bool argand_damage_view_valid(const ArgandDamageView *damage)
 {
-    if (!sink || !sink->present || !frame) return ARGAND_RESULT_INVALID_ARGUMENT;
-    return sink->present(sink->context, frame, now);
+    return !damage || ((unsigned)damage->reason <= ARGAND_DAMAGE_GAP && damage->count <= ARGAND_DAMAGE_RECTS &&
+                       (damage->rects || !damage->count));
+}
+
+ArgandResult argand_frame_present(const ArgandFrameSink *sink, const ArgandFrame *frame, const ArgandDamageView *damage,
+                                  ArgandTimeUs now)
+{
+    if (!sink || !sink->present || !frame || !argand_damage_view_valid(damage)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    return sink->present(sink->context, frame, damage, now);
 }
 
 #define LITERAL(text) ((ArgandByteView){text, sizeof(text) - 1})
@@ -47,8 +54,8 @@ static bool glyph_supported(ArgandByteView glyph, uint8_t columns, ArgandTermina
         uint32_t scalar;
         if (argand_utf8_decode(glyph, &offset, &scalar) != ARGAND_RESULT_OK || scalar < 0x20 ||
             (scalar >= 0x7f && scalar <= 0x9f) || (!caps.utf8 && scalar >= 0x80) ||
-            (!caps.half_blocks && (scalar == 0x2580 || scalar == 0x2584)) ||
-            (!caps.braille && scalar >= 0x2800 && scalar <= 0x28ff))
+            (!(caps.glyphs & ARGAND_GLYPH_SET_HALF_BLOCKS) && (scalar == 0x2580 || scalar == 0x2584)) ||
+            (!(caps.glyphs & ARGAND_GLYPH_SET_BRAILLE) && scalar >= 0x2800 && scalar <= 0x28ff))
             return false;
         if (scalar >= 0x1f1e6 && scalar <= 0x1f1ff) ++regional_indicators;
         if ((scalar >= 0x1100 && scalar <= 0x115e) || (scalar >= 0xa960 && scalar <= 0xa97c) ||
@@ -311,9 +318,10 @@ ArgandResult argand_ansi_encode_full(const ArgandAnsiPresenter *presenter, const
     return present_frame(presenter, frame, clear, buffer);
 }
 
-ArgandResult argand_ansi_present(void *context, const ArgandFrame *frame, ArgandTimeUs now)
+ArgandResult argand_ansi_present(void *context, const ArgandFrame *frame, const ArgandDamageView *damage, ArgandTimeUs now)
 {
     (void)now;
+    if (!argand_damage_view_valid(damage)) return ARGAND_RESULT_INVALID_ARGUMENT;
     return present_frame(context, frame, LITERAL("\x1b[0m\x1b[2J"), NULL);
 }
 

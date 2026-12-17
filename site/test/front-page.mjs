@@ -180,6 +180,25 @@ try {
     expect(!errorsOf(page).length, `no error is logged there either: ${errorsOf(page).slice(0, 3).join(' | ')}`);
     await page.close();
 
+    // The front hangs in a window of itself: the same program, beside the page, which goes from part to part by itself
+    // there, and which the arrows move once it is played.
+    page = await front({width: 1500});
+    there = await to(page, 'front');
+    expect(!!there?.beside && !there.failed, `the front runs in a window of itself, beside the page: ${JSON.stringify(there && {beside: there.beside, failed: there.failed})}`);
+    const inner = await screenOf(page);
+    if (pictures) await page.screenshot(join(pictures, 'front-in-itself.png'));
+    await wait(6500);
+    expect(await screenOf(page) !== inner, 'and goes on by itself');
+    if (pictures) await page.screenshot(join(pictures, 'front-in-itself-later.png'));
+    await click(page, there);
+    expect(await plays(page), 'a press plays it');
+    const keysBefore = (await page.evaluate(`${STAGE}.middle.running.told`)).key, scrolledBefore = await scrollOf(page);
+    await press(page, 'ArrowDown', 'ArrowDown', 40);
+    await wait(700);
+    expect((await page.evaluate(`${STAGE}.middle.running.told`)).key > keysBefore && await scrollOf(page) === scrolledBefore, 'and then the arrow keys are its own, not the page\'s');
+    expect(!errorsOf(page).length, `no error is logged: ${errorsOf(page).slice(0, 3).join(' | ')}`);
+    await page.close();
+
     // A finger: scrolling past the program opens nothing, a tap on it plays it.
     page = await front({touch: true});
     there = await to(page, 'orrery');

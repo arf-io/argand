@@ -174,7 +174,7 @@ static bool clear_bounds(const ArgandSpatialProjection *projection, const Argand
                          ArgandSpatialScreenBounds *out)
 {
     const double margin = 1e-9, widen = 1e-12;
-    ArgandSpatialScreen low = {.x=1,.y=1}, high = {.x=-1,.y=-1};
+    ArgandPoint low = {.x=1,.y=1}, high = {.x=-1,.y=-1};
     for (unsigned i = 0; i < 3; ++i) {
         const double depth = -view[i].z;
         if (!(depth > projection->near_depth*(1+margin)) || !(depth < projection->far_depth*(1-margin))) return false;
@@ -212,7 +212,7 @@ static ArgandResult face_bounds(const ArgandSpatialProjection *projection, const
     if (polygon.count) {
         bounds.minimum = bounds.maximum = polygon.vertices[0].projected.screen;
         for (size_t i = 1; i < polygon.count; ++i) {
-            const ArgandSpatialScreen point = polygon.vertices[i].projected.screen;
+            const ArgandPoint point = polygon.vertices[i].projected.screen;
             bounds.minimum.x = fmin(bounds.minimum.x,point.x);
             bounds.minimum.y = fmin(bounds.minimum.y,point.y);
             bounds.maximum.x = fmax(bounds.maximum.x,point.x);
@@ -553,7 +553,7 @@ static size_t certain_hits(const Build *build, const RasterScene *scene, ArgandS
                            const uint32_t *candidates, size_t count, Hit *hits, bool *complete)
 {
     const ArgandSpatialProjection *projection = &build->options->projection;
-    const ArgandSpatialScreen rounded = {.x=screen.numerator.x/screen.denominator.x,
+    const ArgandPoint rounded = {.x=screen.numerator.x/screen.denominator.x,
                                          .y=screen.numerator.y/screen.denominator.y};
     size_t found = 0;
     *complete = false;
@@ -981,7 +981,7 @@ static ArgandResult raster_cell(const ArgandSpatialRaster *raster, ArgandCellPoi
     return argand_spatial_end_projection(&saved,argand_cell_sample_with(&tile,mode,out));
 }
 
-ArgandResult argand_spatial_raster_frame(const ArgandSpatialRaster *raster, ArgandSamplingMode mode,
+ArgandResult argand_spatial_raster_frame(const ArgandSpatialRaster *raster, ArgandGlyphStyle mode,
                                          const ArgandAllocator *allocator, ArgandFrame **out)
 {
     return argand_spatial_raster_frame_with(raster,(ArgandSampleOptions){.mode=mode,.average=ARGAND_AVERAGE_LINEAR},allocator,out);
@@ -1009,7 +1009,7 @@ ArgandResult argand_spatial_raster_frame_with(const ArgandSpatialRaster *raster,
 }
 
 ArgandResult argand_spatial_raster_paint(const ArgandSpatialRaster *raster, ArgandPaintContext *paint,
-                                         ArgandCellPoint origin, ArgandSamplingMode mode)
+                                         ArgandCellPoint origin, ArgandGlyphStyle mode)
 {
     return argand_spatial_raster_paint_with(raster,paint,origin,(ArgandSampleOptions){.mode=mode,.average=ARGAND_AVERAGE_LINEAR});
 }

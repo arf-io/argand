@@ -20,6 +20,9 @@ const WAKE_MS = 3000;                               // how long one at the side 
 
 let made = 0;                                      // how many exhibits this page has begun
 
+// What a program that hangs on the front is started with: an exhibit's name, a screen of components' document, or nothing.
+export const argsOf = (id, scene) => id === 'studio' ? [] : id === 'front' ? ['--tour'] : scene ? ['/scene.json'] : [id];
+
 // One exhibit, running: its thread, its clock and the cells it last sent.
 class Running {
     // scene: {text, size}, a document of its own for the player, shown again and again if what is on it only arrives.
@@ -169,7 +172,7 @@ export class Front extends Stage {
     grid() {
         const pixel = window.devicePixelRatio || 1, box = this.el.getBoundingClientRect();
         const width = this.box?.width ?? Math.round(box.width * pixel), height = this.box?.height ?? Math.round(box.height * pixel);
-        const css = box.width < 600 ? 7 : box.width < 900 ? 8 : 9.6, cell = cellPixels(css, pixel);
+        const css = box.width < 600 ? 7 : box.width < 900 ? 7 : 7.2, cell = cellPixels(css, pixel);
         const columns = Math.max(8, Math.floor(width / cell)), rows = Math.max(4, Math.min(160, Math.floor(height / (cell * 2))));
         return {pixel, width, height, unit: cell, cell: cell / pixel, columns, rows, x: this.layers ? Math.floor((width - columns * cell) / 2) : 0, y: 0};
     }
@@ -322,10 +325,11 @@ export class Front extends Stage {
         const name = id.slice(6);
         return this.parts.get(columns < NARROW ? `${name}-narrow` : name) ?? null;
     }
-    // The program a name is in, asked for the first time it is wanted: null until it has come.
+    // The program a name is in, asked for the first time it is wanted: null until it has come. The front hangs in a window
+    // of itself too, as the same program, which goes from part to part by itself there (--tour).
     moduleOf(id) {
         this.modules ??= new Map();
-        const url = id === 'studio' ? this.urls.studio : this.urls.play;
+        const url = id === 'studio' ? this.urls.studio : id === 'front' ? this.urls.front : this.urls.play;
         if (!this.modules.has(url)) {
             this.modules.set(url, null);
             compile(url).then(module => this.modules.set(url, module), error => console.warn('argand:', error));
@@ -362,7 +366,7 @@ export class Front extends Stage {
                 const module = this.moduleOf(id);
                 if (!module) continue;
                 const rest = this.resting.findIndex(r => r.id === id && r.scene === (scene ?? null));
-                running = rest >= 0 ? this.resting.splice(rest, 1)[0] : new Running(id, module, this.layers ? new CellLayer(this.layers) : new CellSheet(this.el), id === 'studio' ? [] : scene ? ['/scene.json'] : [id], scene ?? null);
+                running = rest >= 0 ? this.resting.splice(rest, 1)[0] : new Running(id, module, this.layers ? new CellLayer(this.layers) : new CellSheet(this.el), argsOf(id, scene), scene ?? null);
                 if (id === 'studio') this.demonstrate(running);
                 this.slots.set(slot, running);
             }

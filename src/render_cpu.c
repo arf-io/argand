@@ -73,7 +73,7 @@ ArgandDamageReason argand_render_plan(const ArgandTree *tree, ArgandCellSize siz
     /* In paint order: the invalidated nodes; those that read a time that has since moved; and, where a stock component
      * named itself, those that may draw from what changed with it. */
     const bool later = tree->watermark != tree->published_at;
-    ArgandDamageReason reason = ARGAND_DAMAGE_NONE;
+    ArgandDamageReason reason = ARGAND_DAMAGE_PARTIAL;
     for (size_t i = 0; i < shown->count; ++i) {
         const uint32_t slot = shown->order[i].slot;
         const ArgandPlacement *place = &shown->placements[slot];

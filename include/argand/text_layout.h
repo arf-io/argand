@@ -12,13 +12,11 @@ typedef struct ArgandTextLayout ArgandTextLayout;
 typedef enum ArgandCaretAffinity { ARGAND_CARET_LEADING, ARGAND_CARET_TRAILING } ArgandCaretAffinity;
 typedef struct ArgandCaret { size_t offset; ArgandCaretAffinity affinity; } ArgandCaret;
 typedef enum ArgandWrapMode { ARGAND_WRAP_NONE, ARGAND_WRAP_WORD, ARGAND_WRAP_CLUSTER } ArgandWrapMode;
-typedef enum ArgandTextAlign { ARGAND_TEXT_ALIGN_START, ARGAND_TEXT_ALIGN_CENTER, ARGAND_TEXT_ALIGN_END } ArgandTextAlign;
-
 typedef struct ArgandTextLayoutOptions {
     ArgandWidthPolicy width;
     ArgandConstraints bounds;
     ArgandWrapMode wrap;
-    ArgandTextAlign align;
+    ArgandAlign align;
     ArgandDirection base_direction;
     uint32_t tab_stop;
     bool ellipsis;

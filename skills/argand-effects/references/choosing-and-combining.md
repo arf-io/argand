@@ -63,16 +63,17 @@ something different per op. Read the field's help; at this commit:
 | Field | Zero means |
 |---|---|
 | `text-effect.frameUs` | every 16 ms |
-| `backdrop.frameUs` | 30 times a second when the camera flies or a layer twinkles; otherwise only with the tree |
-| `layer-view.frameUs` | every 33 ms when its backdrop animates; otherwise not at all (`src/layer_view.c`) |
+| `backdrop.frameUs` | 60 times a second when the camera flies or a layer twinkles; otherwise only with the tree |
+| `layer-view.frameUs` | every frame at 60 a second when its backdrop animates; otherwise not at all (`src/layer_view.c`) |
 | `shade.repaintUs`, `panel-mesh.repaintUs` | only on change |
-| `material.repaintUs` | every 20 ms in C (`<argand/material.h>`); the scene help says "only on change", so set it |
+| `material.repaintUs` | every frame at 60 a second in C (`<argand/material.h>`); the scene help says "only on change", so set it |
 
-The starters use 16 ms for text transitions and 33 ms for backdrops,
-weathers and shades; the departures exhibit repaints its slow background
-material every 100 ms. Choose the slowest cadence that still reads as
-continuous: a field that turns once a minute does not need 30 frames a
-second.
+Everything Argand ships that moves, the starters, the samples and the
+exhibits, does so at 60 frames a second: 16666 microseconds, `ARGAND_FRAME_US`
+in C. Hold your own screens to the same: a cadence slower than that is seen
+to step. A tempo is another matter: a pattern's `stepUs`, a split-flap's
+flip, a caret's blink say how often something changes, not how often it is
+drawn.
 
 What costs most is area times cadence times work per cell. A full-screen
 field sampled in braille or hybrid evaluates eight samples a cell; a

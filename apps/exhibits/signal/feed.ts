@@ -3,7 +3,7 @@
 import { fixed, noise, type FeedMath, type FeedScene } from "../../players/typescript/src/kit.js";
 
 export const title = "SIGNAL DESK";
-export const line = "Invented traffic, charted about ten times a second.";
+export const line = "Invented traffic, charted sixty times a second.";
 
 interface State {
   math: FeedMath;
@@ -17,7 +17,7 @@ export function open(_scene: FeedScene, math: FeedMath): State {
 }
 
 export function feed(scene: FeedScene, now: bigint, state: State): void {
-  if (state.lastFeed && now - state.lastFeed < 90000n) return;
+  if (state.lastFeed && now - state.lastFeed < 16666n) return; // a frame at 60 a second
   state.lastFeed = now;
   const t = Number(now) / 1e6;
 

@@ -1,3 +1,4 @@
+#include "glyphs_internal.h"
 #include "shade_internal.h"
 
 #include "cell_fit_internal.h"
@@ -368,15 +369,6 @@ const char argand_braille_glyphs[256][4] = {
     "\xe2\xa3\xbf"
 };
 
-ArgandSubcellLayout argand_glyph_style_layout(ArgandGlyphStyle style, ArgandSubcellLayout stock)
-{
-    static const ArgandSubcellLayout layouts[] = {
-        [ARGAND_GLYPHS_CELL] = ARGAND_SUBCELL_CELL, [ARGAND_GLYPHS_HALF_BLOCK] = ARGAND_SUBCELL_UPPER_LOWER, [ARGAND_GLYPHS_QUADRANT] = ARGAND_SUBCELL_QUADRANTS,
-        [ARGAND_GLYPHS_SEXTANT] = ARGAND_SUBCELL_SEXTANTS, [ARGAND_GLYPHS_OCTANT] = ARGAND_SUBCELL_OCTANTS, [ARGAND_GLYPHS_WEDGE] = ARGAND_SUBCELL_WEDGES,
-        [ARGAND_GLYPHS_BRAILLE] = ARGAND_SUBCELL_BRAILLE, [ARGAND_GLYPHS_FINEST] = ARGAND_SUBCELL_FINEST, [ARGAND_GLYPHS_SHAPES] = ARGAND_SUBCELL_SHAPES,
-        [ARGAND_GLYPHS_GLOW] = ARGAND_SUBCELL_GLOW, [ARGAND_GLYPHS_SHADES] = ARGAND_SUBCELL_SHADES, [ARGAND_GLYPHS_SHAPES_SEXTANTS] = ARGAND_SUBCELL_SHAPES_SEXTANTS};
-    return style > ARGAND_GLYPHS_AS_DRAWN && style <= ARGAND_GLYPHS_SHAPES_SEXTANTS ? layouts[style] : stock;
-}
 
 /* Braille for a field that gives colors and no level to dot by: the brighter samples of a cell are its dots. */
 static ArgandResult contrast_dots(const ArgandSubcellPaint *paint, ArgandSubcellQuery query, ArgandPoint corner, ArgandShadeCell *out)
@@ -389,7 +381,7 @@ static ArgandResult contrast_dots(const ArgandSubcellPaint *paint, ArgandSubcell
         if (result != ARGAND_RESULT_OK) return result;
     }
     ArgandSampledCell cell;
-    const ArgandResult result = argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_LINEAR},&cell);
+    const ArgandResult result = argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_LINEAR},&cell);
     if (result != ARGAND_RESULT_OK) return result;
     const unsigned mask = cell.glyph_size == 3 ? ((unsigned char)cell.glyph[1]&3u)<<6|((unsigned char)cell.glyph[2]&63u) : 0;
     *out = (ArgandShadeCell){.glyph={mask ? argand_braille_glyphs[mask] : " ",mask ? 3 : 1},.columns=1,.style=cell.style};
@@ -414,24 +406,23 @@ static bool edged(const ArgandRgba *samples, size_t count)
 ArgandResult argand_shade_subcells(void *context, const ArgandShadeSample *sample, ArgandShadeCell *out, bool *keep)
 {
     const ArgandSubcellPaint *paint = context;
-    if (!paint || !sample || !out || !keep || !paint->sample || paint->layout < ARGAND_SUBCELL_CELL ||
-        paint->layout > ARGAND_SUBCELL_SHAPES_SEXTANTS) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!paint || !sample || !out || !keep || !paint->sample || !argand_glyphs_subcell(paint->layout)) return ARGAND_RESULT_INVALID_ARGUMENT;
     const double x = sample->position.x, y = sample->position.y;
     ArgandSubcellQuery query = {.position={x+.5,y+.5},.size=sample->size,.now=sample->now,.motion=sample->motion};
     ArgandRgba first, second;
     double level;
     ArgandResult result;
-    const ArgandSubcellLayout layout = argand_glyph_style_layout(sample->glyphs,paint->layout);
-    if (layout == ARGAND_SUBCELL_BRAILLE && paint->layout != ARGAND_SUBCELL_BRAILLE && !paint->threshold)
+    const ArgandGlyphStyle layout = argand_glyph_style_or(argand_glyph_style_or(sample->glyphs,paint->layout),ARGAND_GLYPHS_CELL);
+    if (layout == ARGAND_GLYPHS_BRAILLE && paint->layout != ARGAND_GLYPHS_BRAILLE && !paint->threshold)
         return contrast_dots(paint,query,(ArgandPoint){x,y},out);
     switch (layout) {
-    case ARGAND_SUBCELL_CELL:
+    case ARGAND_GLYPHS_CELL:
         result = paint->sample(paint->sample_context,&query,&first,&level);
         if (result == ARGAND_RESULT_OK) *out = (ArgandShadeCell){.glyph={" ",1},.columns=1,.style={.foreground=paint->ink,.background=first}};
         return result;
-    case ARGAND_SUBCELL_UPPER_LOWER:
-    case ARGAND_SUBCELL_LEFT_RIGHT: {
-        const bool upper = layout == ARGAND_SUBCELL_UPPER_LOWER;
+    case ARGAND_GLYPHS_HALF_BLOCK:
+    case ARGAND_GLYPHS_HALF_COLUMNS: {
+        const bool upper = layout == ARGAND_GLYPHS_HALF_BLOCK;
         query.position = upper ? (ArgandPoint){x+.5,y+.25} : (ArgandPoint){x+.25,y+.5};
         result = paint->sample(paint->sample_context,&query,&first,&level);
         if (result != ARGAND_RESULT_OK) return result;
@@ -441,18 +432,16 @@ ArgandResult argand_shade_subcells(void *context, const ArgandShadeSample *sampl
             *out = (ArgandShadeCell){.glyph={upper ? "\xe2\x96\x80" : "\xe2\x96\x8c",3},.columns=1,.style={.foreground=first,.background=second}};
         return result;
     }
-    case ARGAND_SUBCELL_QUADRANTS:
-    case ARGAND_SUBCELL_SEXTANTS:
-    case ARGAND_SUBCELL_OCTANTS:
-    case ARGAND_SUBCELL_WEDGES:
-    case ARGAND_SUBCELL_FINEST:
-    case ARGAND_SUBCELL_SHAPES:
-    case ARGAND_SUBCELL_GLOW:
-    case ARGAND_SUBCELL_SHADES:
-    case ARGAND_SUBCELL_SHAPES_SEXTANTS: {
-        static const uint32_t glyphs[] = {ARGAND_CELL_GLYPHS_QUADRANTS, ARGAND_CELL_GLYPHS_SEXTANTS, ARGAND_CELL_GLYPHS_OCTANTS, ARGAND_CELL_GLYPHS_WEDGES, ARGAND_CELL_GLYPHS_FINEST,
-                                          ARGAND_CELL_GLYPHS_SHAPES, ARGAND_CELL_GLYPHS_GLOW, ARGAND_CELL_GLYPHS_SHADES, ARGAND_CELL_GLYPHS_SHAPES_SEXTANTS};
-        const uint32_t rows = layout == ARGAND_SUBCELL_QUADRANTS ? 2 : layout == ARGAND_SUBCELL_SEXTANTS ? 3 : 4;
+    case ARGAND_GLYPHS_QUADRANT:
+    case ARGAND_GLYPHS_SEXTANT:
+    case ARGAND_GLYPHS_OCTANT:
+    case ARGAND_GLYPHS_WEDGE:
+    case ARGAND_GLYPHS_FINEST:
+    case ARGAND_GLYPHS_SHAPES:
+    case ARGAND_GLYPHS_GLOW:
+    case ARGAND_GLYPHS_SHADES:
+    case ARGAND_GLYPHS_SHAPES_SEXTANTS: {
+        const uint32_t rows = layout == ARGAND_GLYPHS_QUADRANT ? 2 : layout == ARGAND_GLYPHS_SEXTANT ? 3 : 4;
         ArgandRgba samples[8];
         for (uint32_t k = 0; k < rows * 2; ++k) {
             query.position = (ArgandPoint){x+(k%2+.5)/2,y+(k/2+.5)/rows};
@@ -460,8 +449,8 @@ ArgandResult argand_shade_subcells(void *context, const ArgandShadeSample *sampl
             if (result != ARGAND_RESULT_OK) return result;
         }
         *out = (ArgandShadeCell){.columns=1};
-        const uint32_t set = glyphs[layout - ARGAND_SUBCELL_QUADRANTS];
-        if (!(set & (ARGAND_CELL_GLYPHS_WEDGES | ARGAND_CELL_GLYPHS_SHAPES | ARGAND_CELL_GLYPHS_GLOW | ARGAND_CELL_GLYPHS_SHADES | ARGAND_CELL_GLYPHS_SHAPES_SEXTANTS)) || !edged(samples,8))
+        const uint32_t set = argand_glyphs_fit_set(layout);
+        if (!(set & (ARGAND_GLYPH_SET_WEDGES | ARGAND_GLYPH_SET_SHAPES | ARGAND_GLYPH_SET_GLOW | ARGAND_GLYPH_SET_SHADES | ARGAND_GLYPH_SET_SHAPES_SEXTANTS)) || !edged(samples,8))
             return argand_cell_fit_glyph(samples,(ArgandCellSize){2,rows},set,&out->glyph,&out->style);
         /* An edge goes through the cell: where it goes is seen at four times the points. */
         ArgandRgba fine[32];

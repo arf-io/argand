@@ -58,7 +58,7 @@ static ArgandResult row_layout(const ArgandGraphSceneCard *card, ArgandByteView 
 {
     const ArgandTextLayoutOptions options = {
         .width = width_policy(card), .bounds = {.columns={.min=0,.max=width ? width : UINT32_MAX,.bounded=width != 0},.rows={.min=0,.max=UINT32_MAX,.bounded=false}},
-        .wrap = width ? ARGAND_WRAP_CLUSTER : ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+        .wrap = width ? ARGAND_WRAP_CLUSTER : ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
         .base_direction = ARGAND_DIRECTION_LTR, .tab_stop = 1};
     return argand_text_layout_create_borrowed(NULL,text,&options,out);
 }
@@ -130,7 +130,7 @@ static bool valid_unit(double v) { return v >= 0 && v <= 1; }
 
 static bool valid_card(const ArgandGraphSceneCard *card)
 {
-    if (card->row_count > ARGAND_GRAPH_SCENE_MAX_ROWS || !valid_unit(card->fill_opacity) ||
+    if ((card->row_count && !card->rows) || !valid_unit(card->fill_opacity) ||
         !valid_unit(card->ink_opacity) || (card->max_columns && card->max_columns < card->min_columns) ||
         (card->max_rows && card->max_rows < card->min_rows) ||
         (card->width.ambiguous && card->width.ambiguous != ARGAND_WIDTH_ONE && card->width.ambiguous != ARGAND_WIDTH_TWO) ||
@@ -476,7 +476,7 @@ static ArgandResult update(void *value, ArgandUpdateInfo info, ArgandUpdateReply
 {
     const SceneView *v = value;
     if (info.motion != ARGAND_MOTION_FULL || !v->duration || info.now >= v->start+v->duration) return ARGAND_RESULT_OK;
-    reply->next = (ArgandDeadline){.scheduled=true,.at=info.now < v->start ? v->start : info.now+33000};
+    reply->next = (ArgandDeadline){.scheduled=true,.at=info.now < v->start ? v->start : info.now+ARGAND_FRAME_US};
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
     return ARGAND_RESULT_OK;
 }
@@ -571,7 +571,7 @@ static ArgandResult prepare(SceneView *v, const ArgandGraphSceneOptions *o, Arga
         release_state(&next,n,m);
         return status;
     }
-    memcpy(next.current,next.targets,n*sizeof(ArgandVec3));
+    if (n) memcpy(next.current,next.targets,n*sizeof(ArgandVec3));   /* A graph of no nodes has no storage. */
     *out = next;
     return ARGAND_RESULT_OK;
 }
@@ -740,17 +740,17 @@ static ArgandGraphSceneHit hit_at(const SceneView *v, ArgandCellPoint cell)
         if (!within(v->rects[k],cell.x,cell.y)) continue;
         const size_t index = v->rect_nodes[k];
         if (index < v->options.node_count)
-            return (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_SCENE_NODE,.id=v->options.nodes[index].node.id};
+            return (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_NODE,.id=v->options.nodes[index].node.id};
         const uint64_t link = hit_link(v,cell);
-        return link ? (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_SCENE_NODE,.id=link} :
-                      (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_SCENE_OVERLAY,.id=(uint64_t)(SIZE_MAX-index)+1};
+        return link ? (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_NODE,.id=link} :
+                      (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_OVERLAY,.id=(uint64_t)(SIZE_MAX-index)+1};
     }
     if (!v->raster) return (ArgandGraphSceneHit){0};
     ArgandSampledCell sampled;
     if (argand_layer_raster_cell(v->raster,cell,&sampled) != ARGAND_RESULT_OK) return (ArgandGraphSceneHit){0};
     const uint64_t base = v->options.edge_tag.owner;
     if (sampled.owner > base && sampled.owner-base <= v->options.edge_count)
-        return (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_SCENE_EDGE,.id=sampled.owner-base};
+        return (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_EDGE,.id=sampled.owner-base};
     return (ArgandGraphSceneHit){0};
 }
 
@@ -777,7 +777,7 @@ static ArgandResult event(void *value, ArgandEventContext *context, const Argand
     ArgandCellPoint local;
     if (!argand_event_local_position(context,&local)) return ARGAND_RESULT_OK;
     const ArgandGraphSceneHit hit = hit_at(v,local);
-    if (hit.kind != ARGAND_GRAPH_SCENE_NODE) return ARGAND_RESULT_OK;
+    if (hit.kind != ARGAND_GRAPH_HIT_NODE) return ARGAND_RESULT_OK;
     reply->consume = true;
     const ArgandResult status = select_node(v,hit.id,v->options.hovered,event->at);
     if (status != ARGAND_RESULT_OK) return status;
