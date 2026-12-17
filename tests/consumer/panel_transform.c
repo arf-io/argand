@@ -468,7 +468,7 @@ static void compositing_environment(void)
         OK(argand_frame_set_glyph(destination,P(0,y),BYTES("X"),1,white,9));
     }
     const uint8_t alpha[] = {128,43};
-    const ArgandSurfaceMask mask = {.kind=ARGAND_MASK_ALPHA,.bounds=RECT(0,0,1,2),
+    const ArgandSurfaceMask mask = {.kind=ARGAND_SHAPE_ALPHA,.bounds=RECT(0,0,1,2),
                                .alpha=alpha,.stride=1,.count=2};
     OK(argand_surface_child(&root,RECT(0,0,1,2),&mask,&child));
     ArgandPanelLayer projected = layer(source,RECT(0,0,1,2),RECT(0,0,1,2));
@@ -766,7 +766,7 @@ static void whole_glyph(void)
 
     projected.remap = NULL;
     const uint8_t opacity[] = {255,128,255,255};
-    const ArgandSurfaceMask mask = {.kind=ARGAND_MASK_ALPHA,.bounds=RECT(0,0,4,1),.alpha=opacity,.stride=4,.count=4};
+    const ArgandSurfaceMask mask = {.kind=ARGAND_SHAPE_ALPHA,.bounds=RECT(0,0,4,1),.alpha=opacity,.stride=4,.count=4};
     projected.mask = &mask;
     OK(argand_surface_project_panels(&root,&projected,1));
     glyph(destination,0,0,astronaut);

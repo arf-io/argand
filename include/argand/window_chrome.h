@@ -8,8 +8,8 @@
 extern "C" {
 #endif
 
-enum { ARGAND_WINDOW_CHROME_MAX_CONTROLS = 8 };
-/* A click on a control. The payload is one byte: the control's index. */
+/* A click on a control. The payload is the control's index, eight bytes,
+ * least significant first. */
 enum { ARGAND_INTENT_WINDOW_CHROME = 0x4e570001 };
 
 typedef enum ArgandWindowAction {
@@ -42,9 +42,10 @@ typedef struct ArgandWindowControl {
 
 /* Controls run from the chosen side in array order: the first control is
  * nearest the left edge on the left side, and the last is nearest the
- * right edge on the right side. */
+ * right edge on the right side. The controls are borrowed during each call;
+ * a count with no controls is refused. */
 typedef struct ArgandWindowChrome {
-    ArgandWindowControl controls[ARGAND_WINDOW_CHROME_MAX_CONTROLS];
+    const ArgandWindowControl *controls;
     size_t count;
     ArgandWindowChromeSide side;
     ArgandCellSize control;   /* Every control's size; both nonzero. */
@@ -52,16 +53,17 @@ typedef struct ArgandWindowChrome {
     ArgandWindowChromePlacement placement;
 } ArgandWindowChrome;
 
-/* Control rectangles within a chrome area of the given width. A row that
- * does not fit starts at the near edge's inset on the left side and at
- * column zero on the right. */
-ArgandResult argand_window_chrome_layout(const ArgandWindowChrome *chrome, uint32_t width,
-                                         ArgandCellRect out[ARGAND_WINDOW_CHROME_MAX_CONTROLS]);
+/* Control rectangles within a chrome area of the given width, one for each
+ * control, written to out. A row that does not fit starts at the near edge's
+ * inset on the left side and at column zero on the right. A capacity below
+ * the count is OUT_OF_RANGE and writes nothing. */
+ArgandResult argand_window_chrome_layout(const ArgandWindowChrome *chrome, uint32_t width, ArgandCellRect *out,
+                                         size_t capacity);
 /* *index is the control under the point, or count when none is. */
 ArgandResult argand_window_chrome_hit(const ArgandWindowChrome *chrome, uint32_t width, ArgandCellPoint point, size_t *index);
 /* A leaf that paints the chrome across its assigned width and emits
  * ARGAND_INTENT_WINDOW_CHROME when a press and release land on one control.
- * Labels are copied. */
+ * The controls and their labels are copied. */
 ArgandResult argand_window_chrome_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount,
                                         const ArgandWindowChrome *chrome, ArgandNodeId *out);
 ArgandResult argand_window_chrome_set(ArgandTree *tree, ArgandNodeId node, const ArgandWindowChrome *chrome);

@@ -43,17 +43,18 @@ WEDGES
 <!-- front/wedges/text -->
 A wedge cuts its cell along a slant, and a curve seen up close is a row of slants. Check the rim of the sun.
 
-<!-- front/glow/heading -->
-GLOW
+<!-- front/braille/heading -->
+BRAILLE
 
-<!-- front/glow/text -->
-ShadyTerm's signature style: eight braille dots a cell, lit by ordered dithering, over a dim, blurred copy of the picture. The blur is the glow.
+<!-- front/braille/text -->
+A braille character has eight dots, so one cell holds eight points of the picture. Each dot is lit by ordered dithering over a dim, blurred copy of the picture, which fills the space between the dots.
 
-<!-- front/shades/heading -->
-SHADES
+<!-- front/alpha-channels/heading -->
+ALPHA
+CHANNELS
 
-<!-- front/shades/text -->
-Where no shape fits the picture, Argand mixes the two colours of the cell with a shade block. There are three of those, at a quarter, a half and three quarters.
+<!-- front/alpha-channels/text -->
+Where no shape fits the picture, Argand mixes the cell's two colours with a shade block, at a quarter, a half or three quarters: an alpha channel drawn in characters.
 
 <!-- front/get-started-quick-with-the-included-exhibits/heading -->
 GET STARTED QUICK
@@ -189,6 +190,13 @@ AGENTS
 
 <!-- front/made-for-agents/text -->
 The repository has skills that a coding agent loads when it needs them: how to compose a screen, feed it live data and check the picture it made. skills/install.sh puts them where Claude, Codex and Gemini look.
+
+<!-- front/front/heading -->
+BUILT WITH
+ARGAND
+
+<!-- front/front/text -->
+This page is one terminal program, compiled to WebAssembly and drawn in cells on a canvas. The window beside this runs the same program again, at its own size, and goes from part to part by itself. Click it and the arrow keys move it.
 
 <!-- front/start-here/heading -->
 START
@@ -622,6 +630,12 @@ C ABI
 <!-- docs/abi/line -->
 For the author of a binding: version checks, ownership and the lifetime of callbacks.
 
+<!-- docs/abi-changes/title -->
+Changes since the first release
+
+<!-- docs/abi-changes/line -->
+Every identifier of the C interface that changed since Argand's first release, and what takes its place.
+
 <!-- docs/packages/title -->
 Package dependencies
 
@@ -706,7 +720,7 @@ Forty-eight palettes, each shown as swatches, a ramp, a field and a chart.
 SIGNAL DESK
 
 <!-- exhibits/signal/line -->
-Invented traffic, charted about ten times a second.
+Invented traffic, charted sixty times a second.
 
 <!-- exhibits/starwrite/title -->
 STARWRITE

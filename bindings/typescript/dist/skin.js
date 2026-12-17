@@ -1,4 +1,4 @@
-import { setNativeField, nativeField, toI32, toU64 } from "./native.js";
+import { pointerSlot, setNativeField, nativeField, sizeSlot, timeSlot, toI32, toU64 } from "./native.js";
 export const glyphRampKinds = ["solid", "eighthsRight", "eighthsUp", "brailleRight", "brailleUp", "shade",
     "squares", "line", "ascii"];
 export const borderStyles = ["square", "rounded", "double", "heavy", "ascii"];
@@ -70,16 +70,17 @@ export function writeRamp(arena, address, ramp) {
         arena.write(address, arena.read(made, arena.api.size(type)));
         return;
     }
-    const limit = Number(arena.api.constant("ARGAND_GLYPH_RAMP_STEPS"));
-    if (!Array.isArray(ramp) || ramp.length > limit)
+    if (!Array.isArray(ramp) || ramp.length > 0xffffffff)
         throw arena.error(1);
-    const steps = address + arena.api.field(type, "steps").offset, size = arena.api.size("ArgandGlyph");
+    // The steps live in the arena, which outlives the call that copies them.
+    const size = arena.api.size("ArgandGlyph"), steps = ramp.length ? arena.allocate(size * ramp.length) : 0;
     ramp.forEach((step, index) => writeInline(arena, steps + index * size, "ArgandGlyph", step));
+    setNativeField(arena, address, type, "steps", steps);
     setNativeField(arena, address, type, "count", ramp.length);
 }
 export function readRamp(arena, address) {
     const type = "ArgandGlyphRamp", count = nativeField(arena, address, type, "count");
-    const steps = address + arena.api.field(type, "steps").offset, size = arena.api.size("ArgandGlyph");
+    const steps = arena.pointer(address + arena.api.field(type, "steps").offset), size = arena.api.size("ArgandGlyph");
     return Array.from({ length: count }, (_, index) => readGlyph(arena, steps + index * size));
 }
 export function glyphRamp(arena, kind) {
@@ -92,11 +93,12 @@ export function writePattern(arena, address, pattern) {
         return;
     const type = "ArgandGlyphPattern";
     const glyphs = typeof pattern.glyphs === "string" ? [...pattern.glyphs] : pattern.glyphs;
-    const limit = Number(arena.api.constant("ARGAND_GLYPH_PATTERN_STEPS"));
-    if (!Array.isArray(glyphs) || glyphs.length > limit)
+    if (!Array.isArray(glyphs) || glyphs.length > 0xffffffff)
         throw arena.error(1);
-    const cells = address + arena.api.field(type, "glyphs").offset, size = arena.api.size("ArgandGlyph");
+    // The glyphs live in the arena, which outlives the call that copies them.
+    const size = arena.api.size("ArgandGlyph"), cells = glyphs.length ? arena.allocate(size * glyphs.length) : 0;
     glyphs.forEach((step, index) => writeInline(arena, cells + index * size, "ArgandGlyph", step));
+    setNativeField(arena, address, type, "glyphs", cells);
     setNativeField(arena, address, type, "count", glyphs.length);
     setNativeField(arena, address, type, "offset", BigInt.asUintN(32, BigInt(toI32(pattern.offset ?? 0))));
     setNativeField(arena, address, type, "step_us", toU64(pattern.stepUs ?? 0n));
@@ -104,7 +106,7 @@ export function writePattern(arena, address, pattern) {
 }
 export function readPattern(arena, address) {
     const type = "ArgandGlyphPattern", count = nativeField(arena, address, type, "count");
-    const cells = address + arena.api.field(type, "glyphs").offset, size = arena.api.size("ArgandGlyph");
+    const cells = arena.pointer(address + arena.api.field(type, "glyphs").offset), size = arena.api.size("ArgandGlyph");
     const { offset, size: wide } = arena.api.field(type, "step_us");
     return { glyphs: Array.from({ length: count }, (_, index) => readGlyph(arena, cells + index * size)),
         offset: nativeField(arena, address, type, "offset", true), stepUs: arena.unsigned(address + offset, wide),
@@ -112,9 +114,10 @@ export function readPattern(arena, address) {
 }
 /** The C pattern constructor: one glyph per scalar of text. */
 export function glyphPattern(arena, text, stepUs) {
-    const step = arena.value("ArgandTimeUs");
-    arena.setUnsigned(step, 8, toU64(stepUs));
-    const made = arena.call("argand_glyph_pattern", cString(arena, text), step);
+    // One glyph per scalar: the text's length in bytes is always enough.
+    const bytes = new TextEncoder().encode(text).length, size = arena.api.size("ArgandGlyph");
+    const cells = bytes ? arena.allocate(size * bytes) : 0, made = arena.value("ArgandGlyphPattern");
+    arena.result("argand_glyph_pattern", cString(arena, text), timeSlot(arena, stepUs), pointerSlot(arena, cells), sizeSlot(arena, bytes), pointerSlot(arena, made));
     if (text.length && !nativeField(arena, made, "ArgandGlyphPattern", "count"))
         throw arena.error(1);
     return readPattern(arena, made);

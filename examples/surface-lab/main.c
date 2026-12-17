@@ -111,7 +111,7 @@ static ArgandResult layout_track(const void *state, ArgandLayoutContext *context
 static ArgandPlotOptions plot_options(const ArgandPlotDatum *data, size_t count)
 {
     return (ArgandPlotOptions){.kind=ARGAND_PLOT_LINE,.data=data,.count=count,.domain={.x={.min=-1,.max=1},.y={.min=-.16,.max=.16}},
-        .ascii=true,.sampling=ARGAND_SAMPLE_CELL,.foreground=tide,.background=ink.background};
+        .ascii=true,.sampling=ARGAND_GLYPHS_CELL,.foreground=tide,.background=ink.background};
 }
 
 static ArgandPanelOptions panel_options(const char *title)
@@ -243,7 +243,7 @@ int main(int argc, char **argv)
         ArgandAnsiPresenter presenter = {.capabilities={.width={.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_TWO}},
             .matte=ink.background,.write=write_frame,.write_context=stdout};
         const ArgandFrameSink sink = {.context=&presenter,.present=argand_ansi_present};
-        status = argand_frame_present(&sink,argand_tree_frame(lab.tree),lab.time);
+        status = argand_frame_present(&sink,argand_tree_frame(lab.tree),NULL,lab.time);
         if (fflush(stdout)!=0) status = ARGAND_RESULT_TRANSPORT_FAILED;
     }
     argand_tree_destroy(lab.tree);

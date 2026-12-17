@@ -98,8 +98,8 @@ typedef struct ArgandCursorOptions {
     ArgandGlyph glyph;
 } ArgandCursorOptions;
 /* The wait frames default to a four-step braille spinner, or to the ASCII
- * bar when ascii is set. A pattern supplies any number of frames up to
- * ARGAND_GLYPH_PATTERN_STEPS, one per phase; its own offset and step are unused. */
+ * bar when ascii is set. A pattern supplies any number of frames, one per
+ * phase, copied at mount and set; its own offset and step are unused. */
 typedef struct ArgandWaitOptions {
     ArgandCellStyle style;
     ArgandTimeUs phase_us;

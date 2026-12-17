@@ -14,7 +14,7 @@
  * JSON number hold exactly. Absolute times are refused beyond it. */
 #define SCENE_LAST_US UINT64_C(9007199254740991)
 
-enum { SCENE_ID_BYTES = 64, SCENE_ERROR_BYTES = 384, SCENE_EVENT_BYTES = 128 };
+enum { SCENE_ERROR_BYTES = 384 };
 
 typedef struct ValueMeta {
     bool readonly;
@@ -32,7 +32,7 @@ typedef struct Trigger {
     double value;
     bool from_intent;
     uint64_t debounce_us, cooldown_us;
-    char event[SCENE_EVENT_BYTES];
+    char *event;                   /* the event path it waits for, or NULL; the C library's memory, as its documents are */
     bool last_truth, pending, pending_truth, has_fired;
     uint64_t pending_us, last_fire_us, pending_intent, last_intent;
     uint64_t fire_count;
@@ -51,7 +51,7 @@ typedef struct Intent {
     bool used;
     uint64_t id, at_us, message_sequence;
     double value, message_id, action_id;
-    char event[SCENE_EVENT_BYTES];
+    char *event;                   /* its path; the C library's memory */
     ArgandJson *payload;
 } Intent;
 
@@ -61,7 +61,8 @@ typedef struct StyleRule {
     ArgandJson *command;           /* Normalized arguments with op, for snapshots. */
     ArgandCondition *when;
     ArgandExpression *guard;
-    char op[96], element[SCENE_ID_BYTES + 1], role[64];
+    char op[96], role[64];
+    char *element;                 /* the id it selects, or NULL for any; on the scene's allocator */
     int selected, checked, focused, hovered, pressed; /* -1 matches either state. */
     ArgandJson *style;             /* Field name: literal, or a mapped number. */
 } StyleRule;
@@ -136,7 +137,7 @@ typedef struct Model {
     uint64_t step, next_intent, next_sequence, next_order;
     bool started;
     bool fresh_tree;               /* reset: realize into a new tree at commit. */
-    char focus[SCENE_ID_BYTES + 1]; /* A focus request, handed to the scene at commit. */
+    char *focus;                   /* A focus request, handed to the scene at commit; NULL for none. */
     SceneLook look;
 } Model;
 
@@ -191,7 +192,7 @@ struct ArgandScene {
                                       the tick's own time when the next one may, UINT64_MAX when no rule waits. */
     unsigned reads;                /* What the host leaves compiled last read: ARGAND_EXPRESSION_CLOCK, _MOTION. */
     int restore_slot;              /* Trigger slot a snapshot restore places, or -1. */
-    char focus[SCENE_ID_BYTES + 1]; /* Element to focus once the tree is next published. */
+    char *focus;                   /* Element to focus once the tree is next published; NULL for none. */
     ArgandColorMap *look_map;      /* The colors of the committed look, which the tree borrows. */
     int own_registration;          /* Inside argand_scene_register_stock. */
     bool foreign;                  /* An operation or callback from outside the stock set has been used, or the
@@ -200,7 +201,7 @@ struct ArgandScene {
     int own_depth;                 /* Inside the scene's own work on its tree. */
     uint64_t own_from, own_parts;  /* The tree's count of parts when that work began; the parts the scene made. */
     bool resettling;               /* Inside the second sync pass. */
-    struct HostName { ArgandNodeId node; char name[SCENE_ID_BYTES + 1]; } *host_names;
+    struct HostName { ArgandNodeId node; char *name; } *host_names;
     size_t host_name_count;
     struct ScenePack *packs;       /* Registered component packs (scene_pack.c). */
     size_t pack_count, pack_capacity;
@@ -244,6 +245,18 @@ void scene_note(char list[SCENE_ERROR_BYTES], const char *message);
 ArgandResult scene_run(ArgandScene *scene, Model *model, const ArgandJson *json, uint32_t token, const char *at, bool nested);
 ArgandResult scene_run_text(ArgandScene *scene, Model *model, ArgandByteView text, const char *at);
 Element *scene_element(const Model *model, const char *id);
+/* The element a JSON string token names, read in place: an id is as long as the scene allows. */
+Element *scene_element_at(const Model *model, const ArgandJson *j, uint32_t token);
+/* A string token as text of the scene's own (free it with scene_text_free): INVALID_ARGUMENT when the token is not a
+ * string, ALLOCATION_FAILED when there is no memory. */
+ArgandResult scene_text_copy(ArgandScene *s, const ArgandJson *j, uint32_t token, char **out);
+void scene_text_free(ArgandScene *s, char *text);
+/* text set in place of what *slot held (NULL: nothing); false when there is no memory, and *slot is as it was. */
+bool scene_text_set(ArgandScene *s, char **slot, const char *text);
+/* The value slot a JSON string token names, read in place; NONE when none does. */
+uint32_t scene_store_find_token(const ArgandStore *store, const ArgandJson *j, uint32_t token);
+/* Whether a JSON string token's text begins with /, read in place. */
+bool scene_json_text_absolute(const ArgandJson *j, uint32_t token);
 /* Whether a rule showed this part inside a page that is hidden. */
 bool scene_awaits(const Model *model, const char *id);
 ArgandResult scene_model_clone(ArgandScene *scene, const Model *source, Model **out);
@@ -260,8 +273,12 @@ ArgandResult scene_expression_compile(ArgandScene *scene, const ArgandStore *sto
  * table has none. */
 enum { SCENE_HELP_PATH = 256 };
 const char *scene_help_text(const char *op, const char *path, const char *parent, const char *name);
-bool scene_text_valid_id(const char *id);
+bool scene_text_valid_id(const ArgandScene *s, const char *id);
 bool scene_event_path(const char *path);
+/* A copy of text in the C library's memory (free()), for the members of triggers and intents; NULL without memory. */
+char *scene_event_dup(const char *text);
+/* A text made by a format, as long as it comes out, on the scene's allocator (scene_text_free); NULL without memory. */
+char *scene_built(ArgandScene *s, const char *format, ...);
 bool scene_value_in_use(ArgandScene *scene, const Model *model, uint32_t slot);
 ArgandResult scene_probe(ArgandScene *scene, Model *model, const ArgandJson *json, uint32_t token, const char *at);
 ArgandResult scene_resource_remove(ArgandScene *scene, Model *model, const char *id, const char *at);

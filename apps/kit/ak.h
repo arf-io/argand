@@ -171,7 +171,7 @@ typedef struct AkStrokes {
     int w, h;                   /* cells */
     ArgandRgba *points;         /* cell by cell, 32 each */
     uint8_t *drawn;             /* the cells with anything in them */
-    bool glow;                  /* drawn as ShadyTerm's glow: dots of braille, where the shapes are otherwise */
+    bool glow;                  /* drawn in lit braille dots (ARGAND_GLYPHS_GLOW), where the shapes are otherwise */
 } AkStrokes;
 enum { AK_POINTS_ACROSS = 4, AK_POINTS_DOWN = 8 };
 bool ak_strokes_init(AkStrokes *strokes, int w, int h);

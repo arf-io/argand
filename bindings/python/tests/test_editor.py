@@ -3,7 +3,7 @@
 import unittest
 
 from argand import Input, NativeError
-from argand.editor import Editor, EditorAction, EditorMove, stock_keys
+from argand.editor import Editor, EditorAction, TextMove, stock_keys
 from argand.raw import lib
 
 
@@ -14,14 +14,14 @@ class StockKeyTests(unittest.TestCase):
         self.assertEqual(keys._native, stock_keys()._native)
         backspace = [b for b in keys.bindings if b.key == lib.ARGAND_KEY_BACKSPACE and b.modifiers == 0]
         self.assertEqual([b.action for b in backspace], [EditorAction.DELETE_PREVIOUS])
-        self.assertTrue(any(b.action == EditorAction.MOVE and b.move == EditorMove.DOCUMENT_END for b in keys.bindings))
+        self.assertTrue(any(b.action == EditorAction.MOVE and b.move == TextMove.DOCUMENT_END for b in keys.bindings))
 
         def press(editor, key, modifiers=0, with_keys=keys):
             return editor.input(Input.key(key, modifiers=modifiers), with_keys)
 
         with Editor("ab\ncd") as editor:
             editor.set_undo_limit(8)
-            editor.move(EditorMove.DOCUMENT_END)
+            editor.move(TextMove.DOCUMENT_END)
             self.assertFalse(press(editor, lib.ARGAND_KEY_BACKSPACE, with_keys=None))
             self.assertEqual(editor.text, "ab\ncd")
             self.assertTrue(press(editor, lib.ARGAND_KEY_BACKSPACE))

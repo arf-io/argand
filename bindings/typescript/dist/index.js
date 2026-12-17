@@ -21,7 +21,7 @@ import { readInputEffect, writeModalOptions, writePromptLook } from "./prompt.js
 import { borderGlyphs, defaultControlMarks, glyph as checkedGlyph, glyphPattern, glyphRamp, readGlyph, readRamp, writeBorder, writeGlyph, writeMarks, writePattern, writeRamp } from "./skin.js";
 import { writeTint } from "./native.js";
 import { writeEvent } from "./native.js";
-import { boolSlot, cellPointSlot, colorAt, copyNativeValue, enumSlot, floatSlot, nativeBounds, nativeCellPoint, nativeField, nativeSize, packedColor, paintColorSlot, pointerSlot, readCellStyle, readPaintColor, readRGBA, rgbaSlot, samplingModes, setNativeField, sizeSlot, timeSlot, toI32, toI64, toU32, toU64, valueArray, writeCellPoint, writeCellStyle, writeNativeBounds, writeNativeSize, writePaintColor } from "./native.js";
+import { boolSlot, cellPointSlot, colorAt, copyNativeValue, enumSlot, floatSlot, nativeBounds, nativeCellPoint, nativeField, nativeSize, packedColor, paintColorSlot, pointerSlot, readCellStyle, readPaintColor, readRGBA, rgbaSlot, setNativeField, sizeSlot, timeSlot, toI32, toI64, toU32, toU64, valueArray, writeCellPoint, writeCellStyle, writeNativeBounds, writeNativeSize, writePaintColor } from "./native.js";
 import { spatialGeometry } from "./spatial.js";
 import { geometryArray, spatialMeshBindings, spatialShade, writeLight, writeSampleOptions as writeSpatialSampleOptions } from "./spatial_mesh.js";
 import { flowSimulation } from "./simulation_flow.js";
@@ -107,6 +107,10 @@ const choiceKinds = ["list", "radio", "select"];
 const choiceNone = 0xffffffff;
 const windowModes = ["normal", "minimized", "maximized"];
 const windowDocks = ["float", "left", "right", "top", "bottom"];
+/** Why a publish changed every cell, or "partial" when only its rectangles changed; by the number of their
+ * ARGAND_DAMAGE_ constant. */
+export const damageReasons = ["partial", "first", "resize", "layout", "unnamed", "explicit", "postProcess", "motion", "glyphs",
+    "colors", "hook", "overlap", "beneath", "many", "replan", "gap"];
 const plotKinds = ["bars", "pie", "donut", "scatter", "line", "edges"];
 const particleRecipes = ["burst", "nova", "glitter", "rain", "snow", "embers", "leaves", "sparks", "firework"];
 export const VisualBranchNoParent = 0xffffffff;
@@ -1655,7 +1659,7 @@ class OwnedEditor {
     }
     move(direction, extend = false) {
         this.#call((arena, editor) => {
-            const type = "ArgandEditorMove";
+            const type = "ArgandTextMove";
             const value = arena.value(type);
             arena.setUnsigned(value, arena.api.size(type), BigInt(toU32(editorMove[direction])));
             arena.result("argand_editor_move", editor, value, boolSlot(arena, extend));
@@ -1934,7 +1938,7 @@ class OwnedTimeline {
     }
 }
 function contentCells(runtime, arena, cells, count) {
-    const type = "ArgandContentCell", size = arena.api.size(type);
+    const type = "ArgandPlacedGlyph", size = arena.api.size(type);
     const native = valueArray(arena, type, count);
     for (let index = 0; index < count; index++) {
         const address = native + index * size;
@@ -2739,8 +2743,8 @@ function nativeSurfaceMask(arena, mask) {
     const type = "ArgandSurfaceMask";
     const out = arena.value(type);
     const kind = mask.kind;
-    const codes = { rectangle: 0, ellipse: 1, diamond: 2, roundedRectangle: 3, alpha: 4 };
-    setNativeField(arena, out, type, "kind", toU32(codes[kind]));
+    const names = { rectangle: "RECTANGLE", ellipse: "ELLIPSE", diamond: "DIAMOND", roundedRectangle: "ROUNDED", alpha: "ALPHA" };
+    setNativeField(arena, out, type, "kind", toU32(Number(arena.api.constant(`ARGAND_SHAPE_${names[kind]}`))));
     writeNativeBounds(arena, out + arena.api.field(type, "bounds").offset, mask.bounds);
     if (kind === "roundedRectangle") {
         arena.setFloat64(out + arena.api.field(type, "radius").offset, mask.radius);
@@ -3026,7 +3030,7 @@ function plotOptions(arena, plot, callbacks) {
     setNativeField(arena, options, type, "ascii", plot.ascii ? 1 : 0);
     setNativeField(arena, options, type, "equal_units", plot.equalUnits ? 1 : 0);
     setNativeField(arena, options, type, "sample_colors", plot.sampleColors ? 1 : 0);
-    setNativeField(arena, options, type, "sampling", toU32(samplingModes.indexOf(plot.sampling ?? "cell")));
+    setNativeField(arena, options, type, "sampling", toU32(glyphStyles.indexOf(plot.sampling ?? "cell")));
     setNativeField(arena, options, type, "foreground", packedColor(plot.foreground ?? defaultStyle.foreground));
     setNativeField(arena, options, type, "background", packedColor(plot.background ?? defaultStyle.background));
     if (plot.preferred)
@@ -3093,7 +3097,7 @@ function digitsOptions(arena, digits, callbacks) {
     writeGlyph(arena, glyphAt("low_glyph"), digits.lowGlyph);
     writeGlyph(arena, glyphAt("high_glyph"), digits.highGlyph);
     setNativeField(arena, address, type, "stroke", toU32(digits.stroke ?? 0));
-    setNativeField(arena, address, type, "sampling", toU32(samplingModes.indexOf(digits.sampling ?? "cell")));
+    setNativeField(arena, address, type, "sampling", toU32(glyphStyles.indexOf(digits.sampling ?? "cell")));
     setNativeField(arena, address, type, "average", averageCode(arena, digits.average));
     setNativeField(arena, address, type, "scale", toU32(digits.scale ?? 0));
     if (digits.text !== undefined)
@@ -3501,11 +3505,13 @@ function ansiOptions(runtime, arena, options) {
     const capsType = "ArgandTerminalCapabilities", caps = address + arena.api.field(type, "capabilities").offset;
     const settings = options.capabilities;
     setNativeField(arena, caps, capsType, "color", enumCode(runtime, terminalColors, settings.color ?? "mono"));
-    for (const [field, value] of [["interactive", settings.interactive], ["utf8", settings.utf8],
-        ["half_blocks", settings.halfBlocks], ["braille", settings.braille], ["pointer", settings.pointer],
+    for (const [field, value] of [["interactive", settings.interactive], ["utf8", settings.utf8], ["pointer", settings.pointer],
         ["bracketed_paste", settings.bracketedPaste]]) {
         setNativeField(arena, caps, capsType, field, value ? 1 : 0);
     }
+    const glyphBit = (name) => Number(arena.api.constant(name));
+    setNativeField(arena, caps, capsType, "glyphs", (settings.halfBlocks ? glyphBit("ARGAND_GLYPH_SET_HALF_BLOCKS") : 0) |
+        (settings.braille ? glyphBit("ARGAND_GLYPH_SET_BRAILLE") : 0));
     writeWidthPolicy(arena, caps + arena.api.field(capsType, "width").offset, settings.width);
     if (options.matte)
         setNativeField(arena, address, type, "matte", packedColor(options.matte));
@@ -3538,7 +3544,7 @@ function writeAnsi(runtime, frame, now, options, write) {
             setNativeField(arena, context, "ArgandAnsiPresenter", "write", handler.function("ArgandOutputWrite"));
             setNativeField(arena, context, "ArgandAnsiPresenter", "write_context", handler.context);
             try {
-                arena.result("argand_ansi_present", pointerSlot(arena, context), pointerSlot(arena, native), timeSlot(arena, now));
+                arena.result("argand_ansi_present", pointerSlot(arena, context), pointerSlot(arena, native), pointerSlot(arena, 0), timeSlot(arena, now));
             }
             catch (error) {
                 const failures = handler.takeErrors();
@@ -3676,11 +3682,11 @@ function graphHit(arena, address) {
     return { kind: graphHitKinds[nativeField(arena, address, "ArgandGraphHit", "kind")],
         id: unsignedNativeField(arena, address, "ArgandGraphHit", "id") };
 }
-function samplingModeSlot(runtime, arena, mode) {
-    const native = samplingModes.indexOf(mode);
+function glyphStyleSlot(runtime, arena, mode) {
+    const native = glyphStyles.indexOf(mode);
     if (native < 0)
         throw runtime.failure(1);
-    return enumSlot(arena, "ArgandSamplingMode", native);
+    return enumSlot(arena, "ArgandGlyphStyle", native);
 }
 function canvasInk(arena, ink) {
     const type = "ArgandCanvasInk", address = arena.value(type);
@@ -3698,7 +3704,7 @@ function canvasPixel(arena, address) {
 }
 function writeSampleOptions(runtime, arena, address, options) {
     const value = typeof options === "string" ? { mode: options } : options;
-    const mode = samplingModes.indexOf(value.mode);
+    const mode = glyphStyles.indexOf(value.mode);
     if (mode < 0)
         throw runtime.failure(1);
     setNativeField(arena, address, "ArgandSampleOptions", "mode", mode);
@@ -3737,7 +3743,7 @@ function reduceCellSamples(runtime, pixels, background, mode, cellRule) {
             arena.setUnsigned(backgroundStart + index * colorSize, colorSize, BigInt(packedColor(background[index])));
         }
         if (typeof mode === "string" && cellRule === undefined) {
-            arena.result("argand_cell_sample", pointerSlot(arena, input), samplingModeSlot(runtime, arena, mode), pointerSlot(arena, output));
+            arena.result("argand_cell_sample", pointerSlot(arena, input), glyphStyleSlot(runtime, arena, mode), pointerSlot(arena, output));
         }
         else {
             const options = arena.value("ArgandSampleOptions");
@@ -3782,7 +3788,7 @@ function ownedCanvas(runtime, handle) {
         render: mode => use((arena, canvas) => {
             const output = arena.value("pointer");
             if (typeof mode === "string") {
-                arena.result("argand_canvas_render", canvas, samplingModeSlot(runtime, arena, mode), pointerSlot(arena, 0), pointerSlot(arena, output));
+                arena.result("argand_canvas_render", canvas, glyphStyleSlot(runtime, arena, mode), pointerSlot(arena, 0), pointerSlot(arena, output));
             }
             else {
                 arena.result("argand_canvas_render_with", canvas, canvasRender(runtime, arena, mode), pointerSlot(arena, 0), pointerSlot(arena, output));
@@ -4753,8 +4759,8 @@ class OwnedTree {
             const shade = cellShade(this.hookHost, panel.background);
             keep(shade.registration);
             const background = arena.pointer(slot) + arena.api.field("ArgandPanelOptions", "background").offset;
-            setNativeField(arena, background, "ArgandPanelBackground", "shade", shade.function);
-            setNativeField(arena, background, "ArgandPanelBackground", "context", shade.context);
+            setNativeField(arena, background, "ArgandShadeHook", "shade", shade.function);
+            setNativeField(arena, background, "ArgandShadeHook", "context", shade.context);
         }
         return slot;
     }
@@ -5444,6 +5450,22 @@ class OwnedTree {
             const value = scope.arena.value(type);
             scope.arena.setUnsigned(value, scope.arena.api.size(type), BigInt(toU32(invalidationCode[reason])));
             scope.arena.result("argand_tree_invalidate", scope.handle(), scope.node(node), value);
+        });
+    }
+    damage() {
+        return this.withNative(scope => {
+            const arena = scope.arena, type = "ArgandDamageView", out = arena.value(type);
+            arena.result("argand_tree_damage", scope.handle(), pointerSlot(arena, out));
+            const generation = arena.unsigned(out + arena.api.field(type, "generation").offset, 8);
+            const reason = damageReasons[nativeField(arena, out, type, "reason")];
+            const count = nativeField(arena, out, type, "count");
+            const first = arena.pointer(out + arena.api.field(type, "rects").offset), step = arena.api.size("ArgandCellRect");
+            const rects = [];
+            for (let i = 0; first && i < count; ++i)
+                rects.push(nativeBounds(arena, first + i * step));
+            if (reason === undefined)
+                throw this.runtime.failure(1);
+            return { generation, reason, rects };
         });
     }
     geometry(node) {
@@ -6707,8 +6729,8 @@ export async function loadArgand(source) {
                 const available = arena.value("ArgandCellSize"), occupied = arena.value("ArgandCellSize");
                 writeNativeSize(arena, available, parent);
                 writeNativeSize(arena, occupied, child);
-                const x = arena.value("ArgandBoxAlign"), y = arena.value("ArgandBoxAlign");
-                const size = arena.api.size("ArgandBoxAlign");
+                const x = arena.value("ArgandAlign"), y = arena.value("ArgandAlign");
+                const size = arena.api.size("ArgandAlign");
                 arena.setUnsigned(x, size, BigInt(enumCode(runtime, textAlignCode, horizontal)));
                 arena.setUnsigned(y, size, BigInt(enumCode(runtime, textAlignCode, vertical)));
                 const out = arena.value("ArgandCellRect");
@@ -6749,8 +6771,8 @@ export async function loadArgand(source) {
                 return ownedCanvas(runtime, arena.pointer(output));
             });
         },
-        parseSamplingMode(name) {
-            return samplingModes[parseNativeName(runtime, name, "ArgandSamplingMode", "argand_sampling_mode_parse")];
+        parseGlyphStyle(name) {
+            return glyphStyles[parseNativeName(runtime, name, "ArgandGlyphStyle", "argand_glyph_style_parse")];
         },
         fitCell(samples, grid, glyphs = []) {
             return runtime.raw.withArena(arena => {
@@ -6796,11 +6818,11 @@ export async function loadArgand(source) {
             return runtime.raw.withArena(arena => {
                 const bounds = arena.value("ArgandCellSize"), out = arena.value("pointer");
                 writeNativeSize(arena, bounds, extent);
-                const mode = samplingModes.indexOf(options.sampling ?? "cell");
+                const mode = glyphStyles.indexOf(options.sampling ?? "cell");
                 if (mode < 0)
                     throw runtime.failure(1);
-                const nativeMode = arena.value("ArgandSamplingMode");
-                arena.setUnsigned(nativeMode, arena.api.size("ArgandSamplingMode"), BigInt(mode));
+                const nativeMode = arena.value("ArgandGlyphStyle");
+                arena.setUnsigned(nativeMode, arena.api.size("ArgandGlyphStyle"), BigInt(mode));
                 arena.result("argand_image_rasterize", imageView(arena, image), imageSampling(arena, options), bounds, nativeMode, ownerSlot(arena, options.owner ?? 0n), pointerSlot(arena, 0), pointerSlot(arena, out));
                 return new OwnedOffscreenFrame(runtime, arena.pointer(out));
             });

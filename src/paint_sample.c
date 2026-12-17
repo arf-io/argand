@@ -187,10 +187,10 @@ static void rotation_axes(const ArgandPaintField *field, ArgandTimeUs elapsed, d
     const double base = remquo(field->angle_degrees, 90.0, &base_quadrant);
     int quadrant = base_quadrant % 4;
     double residual = base;
-    if (field->rotation != ARGAND_PAINT_FIXED) {
+    if (field->rotation != ARGAND_PATTERN_TURN_FIXED) {
         const ArgandTimeUs period = field->rotation_period_us;
         RotationPhase phase = rotation_phase(elapsed, period, field->reverse_rotation);
-        if (field->rotation == ARGAND_PAINT_SPIN) {
+        if (field->rotation == ARGAND_PATTERN_TURN_SPIN) {
             quadrant += phase.quadrant;
             residual = spin_residual(base, phase, period);
             if (fabs(residual) > 45.0) {
@@ -249,8 +249,8 @@ ArgandResult argand_paint_coordinate(const ArgandPaintField *field, ArgandPaintS
 {
     if (!field || !out || !valid_sample(sample) ||
         field->pattern < ARGAND_PAINT_LINEAR || field->pattern > ARGAND_PAINT_UNIFORM ||
-        field->rotation < ARGAND_PAINT_FIXED || field->rotation > ARGAND_PAINT_SWING ||
-        (field->rotation != ARGAND_PAINT_FIXED && !field->rotation_period_us) ||
+        field->rotation < ARGAND_PATTERN_TURN_FIXED || field->rotation > ARGAND_PATTERN_TURN_SWING ||
+        (field->rotation != ARGAND_PATTERN_TURN_FIXED && !field->rotation_period_us) ||
         !isfinite(field->origin_x) || !isfinite(field->origin_y) ||
         !isfinite(field->scale_x) || field->scale_x <= 0.0 ||
         !isfinite(field->scale_y) || field->scale_y <= 0.0 ||
@@ -311,7 +311,7 @@ ArgandResult argand_paint_sample(const ArgandPaint *paint, ArgandPaintSample sam
 
 static bool focus_valid(const ArgandPaintFocus *f)
 {
-    return f->mode >= ARGAND_PAINT_FOCUS_NONE && f->mode <= ARGAND_PAINT_FOCUS_DIAGONAL && isfinite(f->center_x) && isfinite(f->center_y) &&
+    return f->mode >= ARGAND_PATTERN_FOCUS_NONE && f->mode <= ARGAND_PATTERN_FOCUS_DIAGONAL && isfinite(f->center_x) && isfinite(f->center_y) &&
            argand_unit_interval(f->speed_falloff) && argand_unit_interval(f->saturation_falloff) &&
            argand_unit_interval(f->brightness_falloff) && isfinite(f->reach) && f->reach >= 0;
 }
@@ -322,11 +322,11 @@ static double focus_distance(const ArgandPaintFocus *f, ArgandPaintSample sample
     const double dx = sample.x - f->center_x, dy = sample.y - f->center_y;
     double d = 0;
     switch (f->mode) {
-    case ARGAND_PAINT_FOCUS_ROW: d = fabs(dy); break;
-    case ARGAND_PAINT_FOCUS_COLUMN: d = fabs(dx); break;
-    case ARGAND_PAINT_FOCUS_RADIAL: d = sqrt(dx * dx + 4 * dy * dy); break;
-    case ARGAND_PAINT_FOCUS_DIAGONAL: d = fabs(dx + 2 * dy) / sqrt(2.0); break;
-    case ARGAND_PAINT_FOCUS_NONE: break;
+    case ARGAND_PATTERN_FOCUS_ROW: d = fabs(dy); break;
+    case ARGAND_PATTERN_FOCUS_COLUMN: d = fabs(dx); break;
+    case ARGAND_PATTERN_FOCUS_RADIAL: d = sqrt(dx * dx + 4 * dy * dy); break;
+    case ARGAND_PATTERN_FOCUS_DIAGONAL: d = fabs(dx + 2 * dy) / sqrt(2.0); break;
+    case ARGAND_PATTERN_FOCUS_NONE: break;
     }
     if (!isfinite(d)) return 0;
     return f->reach > 0 && d > f->reach ? f->reach : d;
@@ -338,7 +338,7 @@ ArgandResult argand_paint_sample_index(const ArgandPaint *paint, ArgandPaintSamp
         paint->kind < ARGAND_PAINT_SOLID || paint->kind > ARGAND_PAINT_SAMPLER || !focus_valid(&paint->focus))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandPaintFocus *focus = &paint->focus;
-    const bool focused = focus->mode != ARGAND_PAINT_FOCUS_NONE &&
+    const bool focused = focus->mode != ARGAND_PATTERN_FOCUS_NONE &&
                          (focus->speed_falloff > 0 || focus->saturation_falloff > 0 || focus->brightness_falloff > 0);
     const double distance = focused ? focus_distance(focus, sample) : 0;
     if (focused && focus->speed_falloff > 0)

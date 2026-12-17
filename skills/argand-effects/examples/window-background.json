@@ -2,7 +2,7 @@
  {"op": "panel", "id": "screen", "fill": "#101319"},
  {"op": "box", "id": "layers", "parent": "screen", "kind": "stack",
   "item": {"growColumns": true, "growRows": true}},
- {"op": "shade", "id": "field", "parent": "layers", "hitTestable": false, "repaintUs": 33000,
+ {"op": "shade", "id": "field", "parent": "layers", "hitTestable": false, "repaintUs": 16666,
   "background": "aurora",
   "backgroundOptions": {"sampling": "braille", "starDensity": 0.02,
     "palette": {"colors": ["#647795", "#af88bb", "#69a9a5", "#b89477", "#7f73ad"],

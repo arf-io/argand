@@ -15,7 +15,7 @@ from ._bridge import Call, Hooks, run
 from ._components import require
 from ._values import cell_point, cell_size, point2, rgba, rgba_tuple, vec3, vec3_tuple, write_rgba
 from .blend import Composite
-from .canvas import SampleOptions, SamplingMode
+from .canvas import SampleOptions, GlyphStyle
 from .raw import ffi, lib
 from .surface import OffscreenFrame
 
@@ -495,13 +495,13 @@ class Raster:
                                              found, out))
         return _cell_hit(out) if found[0] else None
 
-    def frame(self, options=SampleOptions(SamplingMode.BRAILLE)):
+    def frame(self, options=SampleOptions(GlyphStyle.BRAILLE)):
         """The 2 by 4 tiles reduced to an owned `OffscreenFrame`."""
         out = ffi.new("ArgandFrame **")
         check(lib.argand_spatial_raster_frame_with(self._handle(), options._native(), ffi.NULL, out))
         return OffscreenFrame._adopt(out[0])
 
-    def paint(self, paint, origin=(0, 0), options=SampleOptions(SamplingMode.BRAILLE)):
+    def paint(self, paint, origin=(0, 0), options=SampleOptions(GlyphStyle.BRAILLE)):
         """Paint at a component-local cell origin through a `Paint` context."""
         check(lib.argand_spatial_raster_paint_with(self._handle(), paint._handle(),
                                                ffi.new("ArgandCellPoint *", cell_point(origin))[0], options._native()))

@@ -42,7 +42,7 @@ static void budget_release(void *context, void *address, size_t bytes, size_t al
 
 static uint32_t rgb(ArgandRgba c) { return (uint32_t)c.red << 16 | (uint32_t)c.green << 8 | c.blue; }
 
-static ArgandArtCell at(const ArgandCellArt *art, uint32_t x, uint32_t y)
+static ArgandDrawnCell at(const ArgandCellArt *art, uint32_t x, uint32_t y)
 {
     const ArgandCellArtView v = argand_cell_art_view(art);
     return v.cells[(size_t)y * v.size.columns + x];
@@ -200,10 +200,10 @@ static void composition(void)
 {
     static const uint32_t under_scalars[] = {0x2580, 0x28d5, 0x2588, 'q'};
     const uint32_t under_fg = 0x42b8bc, under_bg = 0x101319, art_fg = 0xe2d9c9, art_bg = 0x7e2244;
-    ArgandArtCell under[4], over[4];
+    ArgandDrawnCell under[4], over[4];
     for (int i = 0; i < 4; ++i) {
-        under[i] = (ArgandArtCell){.scalar = under_scalars[i], .foreground = hex(under_fg), .background = hex(under_bg)};
-        over[i] = (ArgandArtCell){.scalar = i == 3 ? 0 : (uint32_t)('A' + i), .foreground = hex(art_fg), .background = hex(art_bg)};
+        under[i] = (ArgandDrawnCell){.scalar = under_scalars[i], .foreground = hex(under_fg), .background = hex(under_bg)};
+        over[i] = (ArgandDrawnCell){.scalar = i == 3 ? 0 : (uint32_t)('A' + i), .foreground = hex(art_fg), .background = hex(art_bg)};
     }
     const double opacities[] = {0, .25, .5, .7, 1};
     for (size_t k = 0; k < sizeof opacities / sizeof *opacities; ++k) {

@@ -11,12 +11,12 @@ ArgandResult argand_spatial_begin_projection(const ArgandSpatialProjection *p, f
     return argand_spatial_end_projection(saved, ARGAND_RESULT_INVALID_ARGUMENT);
 }
 
-bool argand_spatial_screen_finite(ArgandSpatialScreen screen)
+bool argand_spatial_screen_finite(ArgandPoint screen)
 {
     return isfinite(screen.x) && isfinite(screen.y);
 }
 
-bool argand_spatial_screen_inside(ArgandSpatialScreen screen)
+bool argand_spatial_screen_inside(ArgandPoint screen)
 {
     return fabs(screen.x) <= 1 && fabs(screen.y) <= 1;
 }
@@ -155,7 +155,7 @@ static double unproject_axis(double coordinate, double half, const ArgandSpatial
     return argand_spatial_exact_quotient(&product, one);
 }
 
-ArgandResult argand_spatial_unproject(const ArgandSpatialProjection *p, ArgandSpatialScreen screen,
+ArgandResult argand_spatial_unproject(const ArgandSpatialProjection *p, ArgandPoint screen,
                                       double depth, ArgandVec3 *out)
 {
     if (!out) return ARGAND_RESULT_INVALID_ARGUMENT;

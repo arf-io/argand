@@ -344,8 +344,7 @@ static ArgandRgba palette_colors[ARGAND_XTERM256_COLORS];
 static ArgandAnsiPresenter presenter_for(ArgandColorMode mode, int variant, Capture *sink)
 {
     const ArgandTerminalCapabilities caps = {
-        .color = mode, .interactive = true, .utf8 = variant != 1, .half_blocks = variant != 2,
-        .braille = variant != 2,
+        .color = mode, .interactive = true, .utf8 = variant != 1, .glyphs = variant != 2 ? ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE : 0,
         .width = variant == 2 ? (ArgandWidthPolicy){ARGAND_WIDTH_TWO, ARGAND_WIDTH_ONE} : (ArgandWidthPolicy){ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}};
     return (ArgandAnsiPresenter){.capabilities = caps, .matte = {10, 20, 30, 0},
                                  .palette = {palette_colors, ARGAND_XTERM256_COLORS}, .write = capture,
@@ -358,7 +357,7 @@ static void full_screen(const ArgandAnsiPresenter *presenter, const ArgandFrame 
     Capture sink = {0};
     ArgandAnsiPresenter full = *presenter;
     full.write_context = &sink;
-    CHECK(argand_ansi_present(&full, frame, 0) == ARGAND_RESULT_OK);
+    CHECK(argand_ansi_present(&full, frame, NULL, 0) == ARGAND_RESULT_OK);
     const ArgandCellSize size = argand_frame_size(frame);
     vt_init(out, size.columns, size.rows);
     out->frame = frame;
@@ -433,7 +432,7 @@ static void equivalence(ArgandColorMode mode, int variant, unsigned steps)
         const bool synchronized = rnd(2);
         const ArgandAnsiDiffStats before = argand_ansi_diff_stats(diff);
         reset(&sink);
-        CHECK(argand_ansi_diff_present(diff, &presenter, frame, synchronized) == ARGAND_RESULT_OK);
+        CHECK(argand_ansi_diff_present(diff, &presenter, frame, NULL, synchronized) == ARGAND_RESULT_OK);
         const ArgandAnsiDiffStats after = argand_ansi_diff_stats(diff);
         CHECK(sink.calls <= 1 && (sink.calls == 1) == (sink.count > 0));
         CHECK(!contains(&sink, "\x1b[2J", 4) && !contains(&sink, "\x1b[J", 3));
@@ -487,6 +486,102 @@ static void drift(ArgandFrame *frame, unsigned step)
         }
 }
 
+/* With the tree's damage the differ leaves the rows it does not touch; what it writes is what it writes without
+ * damage, byte for byte, frame after frame: with changes inside the rectangles, a whole frame changed, a generation
+ * missed, the same generation twice, wide glyphs, a tolerance, and after an invalidation. Damage that is not well
+ * formed is refused. */
+static void damaged(ArgandColorMode mode, uint8_t levels)
+{
+    enum { W = 40, H = 10 };
+    Capture sinks[2] = {{0}, {0}};
+    ArgandAnsiPresenter presenters[2] = {presenter_for(mode, 0, &sinks[0]), presenter_for(mode, 0, &sinks[1])};
+    ArgandAnsiDiff *diffs[2];
+    ArgandFrame *frame;
+    CHECK(argand_frame_create(NULL, (ArgandCellSize){W, H}, &frame) == ARGAND_RESULT_OK);
+    for (int i = 0; i < 2; ++i) {
+        CHECK(argand_ansi_diff_create(NULL, &diffs[i]) == ARGAND_RESULT_OK);
+        CHECK(argand_ansi_diff_set_tolerance(diffs[i], levels) == ARGAND_RESULT_OK);
+    }
+    static const char *const marks[] = {"a", "\xe2\x96\x80", " ", "\xe2\xa0\x81", "\xe4\xb8\x96", "#"};
+    uint32_t seed = 12345u + mode * 7u + levels;
+    uint64_t generation = 0;
+    uint64_t kept = 0;
+    for (unsigned step = 0; step < 300; ++step) {
+        ArgandCellRect rects[ARGAND_DAMAGE_RECTS];
+        ArgandDamageView damage = {.generation = ++generation, .reason = ARGAND_DAMAGE_PARTIAL, .rects = rects};
+        if (step == 0 || step % 50 == 25) damage.reason = step ? ARGAND_DAMAGE_LAYOUT : ARGAND_DAMAGE_FIRST;
+        if (step % 61 == 30) damage.generation = ++generation;           /* a generation missed */
+        if (step % 47 == 20) damage.generation = --generation;           /* the same one again */
+        if (step == 150) argand_ansi_diff_invalidate(diffs[0]);
+        if (damage.reason == ARGAND_DAMAGE_PARTIAL) {
+            seed = seed * 1103515245u + 12345u;
+            damage.count = (seed >> 16) % 4;
+            for (size_t r = 0; r < damage.count; ++r) {
+                seed = seed * 1103515245u + 12345u;
+                /* Rectangles of their own rows, so they do not overlap. */
+                const uint32_t y = (uint32_t)(r * 3 + (seed >> 20) % 2), x = (seed >> 8) % (W - 6), w = 2 + (seed >> 12) % 5;
+                rects[r] = (ArgandCellRect){{(int32_t)x, (int32_t)y}, {w, 1 + (seed >> 24) % 2}};
+            }
+        }
+        for (uint32_t y = 0; y < H; ++y)
+            for (uint32_t x = 0; x < W; ++x) {
+                bool inside = damage.reason != ARGAND_DAMAGE_PARTIAL;
+                for (size_t r = 0; r < damage.count; ++r)
+                    inside = inside || (x >= (uint32_t)rects[r].origin.x && x < rects[r].origin.x + rects[r].size.columns &&
+                                        y >= (uint32_t)rects[r].origin.y && y < rects[r].origin.y + rects[r].size.rows);
+                if (!inside) continue;
+                if (damage.reason == ARGAND_DAMAGE_PARTIAL) {
+                    /* A wide glyph stays as it is: either half of it may lie outside the rectangle. */
+                    ArgandCellView view;
+                    CHECK(argand_frame_cell(frame, (ArgandCellPoint){(int32_t)x, (int32_t)y}, &view) == ARGAND_RESULT_OK);
+                    if (view.glyph_columns == 2 || view.lead.x != (int32_t)x) continue;
+                }
+                seed = seed * 1103515245u + 12345u;
+                const unsigned pick = (seed >> 16) % 6;
+                const bool wide = pick == 4 && x + 1 < W && !(damage.reason == ARGAND_DAMAGE_PARTIAL);
+                const uint8_t r8 = (uint8_t)(seed >> 8), g8 = (uint8_t)(seed >> 3);
+                const ArgandCellStyle style = {{(uint8_t)(r8 | 128), g8, 200, 255}, {(uint8_t)(r8 / 4), (uint8_t)(g8 / 4), 40, 255}};
+                CHECK(put(frame, x, y, wide ? marks[4] : marks[pick == 4 ? 0 : pick], wide ? 2 : 1, style) == ARGAND_RESULT_OK);
+                if (wide) ++x;
+            }
+        for (int i = 0; i < 2; ++i) {
+            reset(&sinks[i]);
+            CHECK(argand_ansi_diff_present(diffs[i], &presenters[i], frame, i ? NULL : &damage, true) == ARGAND_RESULT_OK);
+        }
+        if (step == 150) {   /* the second differ forgets too, so both repaint */
+            reset(&sinks[1]);
+            argand_ansi_diff_invalidate(diffs[1]);
+            argand_ansi_diff_invalidate(diffs[0]);
+            for (int i = 0; i < 2; ++i) {
+                reset(&sinks[i]);
+                CHECK(argand_ansi_diff_present(diffs[i], &presenters[i], frame, i ? NULL : &damage, true) == ARGAND_RESULT_OK);
+            }
+            CHECK(argand_ansi_diff_stats(diffs[0]).last_rows_kept == 0);
+        }
+        if (sinks[0].count != sinks[1].count || memcmp(sinks[0].data, sinks[1].data, sinks[0].count)) {
+            fprintf(stderr, "damage step %u: %zu bytes with damage and %zu without\n", step, sinks[0].count, sinks[1].count);
+            exit(1);
+        }
+        CHECK(argand_ansi_diff_held(diffs[0]) == argand_ansi_diff_held(diffs[1]));
+        const ArgandAnsiDiffStats with = argand_ansi_diff_stats(diffs[0]);
+        if (damage.reason != ARGAND_DAMAGE_PARTIAL || step % 61 == 30 || step % 47 == 20) CHECK(with.last_rows_kept == 0);
+        kept += with.last_rows_kept;
+    }
+    CHECK(kept > 0 && argand_ansi_diff_stats(diffs[0]).rows_kept == kept && argand_ansi_diff_stats(diffs[1]).rows_kept == 0);
+    /* Damage that is not well formed. */
+    const ArgandDamageView bad[] = {{.generation = generation + 1, .reason = (ArgandDamageReason)(ARGAND_DAMAGE_GAP + 1)},
+                                    {.generation = generation + 1, .count = ARGAND_DAMAGE_RECTS + 1, .rects = NULL},
+                                    {.generation = generation + 1, .count = 1, .rects = NULL}};
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i)
+        CHECK(argand_ansi_diff_present(diffs[0], &presenters[0], frame, &bad[i], true) == ARGAND_RESULT_INVALID_ARGUMENT);
+    printf("damage mode %d, %u levels: %llu rows kept, output the same as without damage\n", mode, levels, (unsigned long long)kept);
+    for (int i = 0; i < 2; ++i) {
+        argand_ansi_diff_destroy(diffs[i]);
+        free(sinks[i].data);
+    }
+    argand_frame_destroy(frame);
+}
+
 /* Columns that do not show the frame's own colours. */
 static size_t columns_off(Vt *screen, Vt *full)
 {
@@ -520,7 +615,7 @@ static void tolerance(ArgandColorMode mode, uint8_t levels)
         full_screen(&presenters[0], frame, &full);
         for (int i = 0; i < 2; ++i) {
             reset(&sinks[i]);
-            CHECK(argand_ansi_diff_present(diffs[i], &presenters[i], frame, true) == ARGAND_RESULT_OK);
+            CHECK(argand_ansi_diff_present(diffs[i], &presenters[i], frame, NULL, true) == ARGAND_RESULT_OK);
             screens[i].frame = frame;
             vt_feed(&screens[i], sinks[i].data, sinks[i].count);
             screens[i].wrap = false;
@@ -541,13 +636,13 @@ static void tolerance(ArgandColorMode mode, uint8_t levels)
     const size_t held = argand_ansi_diff_held(diffs[1]);
     CHECK(argand_ansi_diff_set_tolerance(diffs[1], 0) == ARGAND_RESULT_OK);
     reset(&sinks[1]);
-    CHECK(argand_ansi_diff_present(diffs[1], &presenters[1], frame, true) == ARGAND_RESULT_OK);
+    CHECK(argand_ansi_diff_present(diffs[1], &presenters[1], frame, NULL, true) == ARGAND_RESULT_OK);
     CHECK((sinks[1].count > 0) == (held > 0) && argand_ansi_diff_stats(diffs[1]).last_cells_changed == held);
     vt_feed(&screens[1], sinks[1].data, sinks[1].count);
     full_screen(&presenters[0], frame, &full);
     CHECK(vt_equal(&full, &screens[1], "put right") && argand_ansi_diff_held(diffs[1]) == 0);
     reset(&sinks[1]);
-    CHECK(argand_ansi_diff_present(diffs[1], &presenters[1], frame, true) == ARGAND_RESULT_OK && sinks[1].count == 0);
+    CHECK(argand_ansi_diff_present(diffs[1], &presenters[1], frame, NULL, true) == ARGAND_RESULT_OK && sinks[1].count == 0);
     /* Only truecolor has levels to be near in. */
     if (mode == ARGAND_COLOR_TRUECOLOR) CHECK(most_held > 0 && bytes[1] * 10 < bytes[0] * 6);
     else CHECK(most_held == 0 && bytes[1] >= bytes[0]);
@@ -591,7 +686,7 @@ static void fixture(Fixture *f, ArgandColorMode mode, uint32_t columns, uint32_t
 static void step(Fixture *f)
 {
     reset(&f->sink);
-    CHECK(argand_ansi_diff_present(f->diff, &f->presenter, f->frame, false) == ARGAND_RESULT_OK);
+    CHECK(argand_ansi_diff_present(f->diff, &f->presenter, f->frame, NULL, false) == ARGAND_RESULT_OK);
     f->screen.frame = f->frame;
     vt_feed(&f->screen, f->sink.data, f->sink.count);
     f->screen.wrap = false;
@@ -712,7 +807,7 @@ static void mono_after_foreign_attributes(void)
     vt_feed(&f.screen, "\x1b[2;2H\x1b[1;7;38;5;9mQQ", 20);
     argand_ansi_diff_invalidate(f.diff);
     reset(&f.sink);
-    CHECK(argand_ansi_diff_present(f.diff, &f.presenter, f.frame, true) == ARGAND_RESULT_OK);
+    CHECK(argand_ansi_diff_present(f.diff, &f.presenter, f.frame, NULL, true) == ARGAND_RESULT_OK);
     CHECK(f.sink.count > 20 && !memcmp(f.sink.data, "\x1b[?2026h\x1b[1H\x1b[0m", 16));
     vt_feed(&f.screen, f.sink.data, f.sink.count);
     Vt full;
@@ -765,7 +860,7 @@ static void failures(void)
         const ArgandAnsiDiffStats before = argand_ansi_diff_stats(f.diff);
         budget.allow = allow;
         reset(&f.sink);
-        const ArgandResult result = argand_ansi_diff_present(f.diff, &f.presenter, f.frame, true);
+        const ArgandResult result = argand_ansi_diff_present(f.diff, &f.presenter, f.frame, NULL, true);
         budget.allow = -1;
         if (result != ARGAND_RESULT_OK) {
             ++failed;
@@ -796,7 +891,7 @@ static void failures(void)
     f.sink.fail = true;
     f.sink.partial = &f.screen;
     f.screen.frame = f.frame;
-    CHECK(argand_ansi_diff_present(f.diff, &f.presenter, f.frame, false) == ARGAND_RESULT_TRANSPORT_FAILED);
+    CHECK(argand_ansi_diff_present(f.diff, &f.presenter, f.frame, NULL, false) == ARGAND_RESULT_TRANSPORT_FAILED);
     const ArgandAnsiDiffStats after = argand_ansi_diff_stats(f.diff);
     CHECK(!memcmp(&before, &after, sizeof before));
     f.screen.wrap = false;
@@ -823,13 +918,13 @@ static void arguments_and_plain_rows(void)
     ArgandFrame *frame;
     CHECK(argand_frame_create(NULL, (ArgandCellSize){5, 2}, &frame) == ARGAND_RESULT_OK);
     mutate(frame, 6);
-    CHECK(argand_ansi_diff_present(NULL, &presenter, frame, false) == ARGAND_RESULT_INVALID_ARGUMENT);
-    CHECK(argand_ansi_diff_present(diff, NULL, frame, false) == ARGAND_RESULT_INVALID_ARGUMENT);
-    CHECK(argand_ansi_diff_present(diff, &presenter, NULL, false) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_ansi_diff_present(NULL, &presenter, frame, NULL, false) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_ansi_diff_present(diff, NULL, frame, NULL, false) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_ansi_diff_present(diff, &presenter, NULL, NULL, false) == ARGAND_RESULT_INVALID_ARGUMENT);
     ArgandAnsiPresenter bad = presenter;
     bad.capabilities.color = ARGAND_COLOR_INDEXED;
     bad.palette = (ArgandPaletteView){0};
-    CHECK(argand_ansi_diff_present(diff, &bad, frame, false) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_ansi_diff_present(diff, &bad, frame, NULL, false) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(sink.calls == 0 && argand_ansi_diff_stats(diff).frames == 0);
 
     /* Noninteractive: argand_ansi_present's plain rows, in one write, never bracketed. */
@@ -837,8 +932,8 @@ static void arguments_and_plain_rows(void)
     Capture expected = {0};
     ArgandAnsiPresenter reference = presenter;
     reference.write_context = &expected;
-    CHECK(argand_ansi_present(&reference, frame, 0) == ARGAND_RESULT_OK);
-    CHECK(argand_ansi_diff_present(diff, &presenter, frame, true) == ARGAND_RESULT_OK);
+    CHECK(argand_ansi_present(&reference, frame, NULL, 0) == ARGAND_RESULT_OK);
+    CHECK(argand_ansi_diff_present(diff, &presenter, frame, NULL, true) == ARGAND_RESULT_OK);
     CHECK(sink.calls == 1 && sink.count == expected.count && !memcmp(sink.data, expected.data, sink.count));
     CHECK(!contains(&sink, "\x1b", 1));
 
@@ -846,7 +941,7 @@ static void arguments_and_plain_rows(void)
     presenter.capabilities.interactive = true;
     CHECK(argand_frame_resize(frame, (ArgandCellSize){0, 3}) == ARGAND_RESULT_OK);
     reset(&sink);
-    CHECK(argand_ansi_diff_present(diff, &presenter, frame, true) == ARGAND_RESULT_OK && sink.calls == 0);
+    CHECK(argand_ansi_diff_present(diff, &presenter, frame, NULL, true) == ARGAND_RESULT_OK && sink.calls == 0);
     argand_frame_destroy(frame);
     argand_ansi_diff_destroy(diff);
     free(sink.data);
@@ -890,6 +985,10 @@ int main(void)
     tolerance(ARGAND_COLOR_TRUECOLOR, 1);
     tolerance(ARGAND_COLOR_TRUECOLOR, ARGAND_ANSI_TOLERANCE_LIMIT);
     tolerance(ARGAND_COLOR_INDEXED, ARGAND_ANSI_TOLERANCE_LIMIT);
+    damaged(ARGAND_COLOR_TRUECOLOR, 0);
+    damaged(ARGAND_COLOR_TRUECOLOR, 2);
+    damaged(ARGAND_COLOR_INDEXED, 0);
+    damaged(ARGAND_COLOR_MONO, 0);
     printf("present_diff: PASS\n");
     return 0;
 }

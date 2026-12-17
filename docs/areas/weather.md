@@ -64,7 +64,7 @@ In a scene document, a `layer-view` draw or paint item takes `weather` and
  "draws": [{"weather": "snowglobe", "weatherOptions": {"repeatUs": 6000000}}],
  "paints": [{"weather": "chrysanthemum", "weatherOptions": {"emitter": [0, 8, 0], "repeatUs": 3000000}},
             {"surfaceField": "silk-tide", "surfaceFieldOptions": {"x": 50, "y": 20}}],
- "frameUs": 33000}
+ "frameUs": 16666}
 ```
 
 The Studio's WEATHER group has six starters built this way.

@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::ffi::c_void;
 use std::rc::Rc;
 
-pub use raw::{ArgandMixRules as MixRules, ArgandSubcellLayout as SubcellLayout};
+pub use raw::{ArgandMixRules as MixRules, ArgandGlyphStyle as GlyphStyle};
 
 /// One drawn cell as a shade reads and writes it.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -198,7 +198,7 @@ impl Paint<'_> {
 /// A subcell sampling shade: it paints a field by sampling it at fixed points
 /// inside each cell and encoding the samples as glyph and colors.
 pub struct SubcellPaint {
-    pub layout: SubcellLayout,
+    pub layout: GlyphStyle,
     /// Ink of the cell layout.
     pub ink: raw::ArgandRgba,
     /// Paper beneath the braille layout.
@@ -215,7 +215,7 @@ pub type ThresholdFn = dyn FnMut(Point, u32) -> Result<f64, NativeError> + 'stat
 
 impl SubcellPaint {
     pub fn new(
-        layout: SubcellLayout,
+        layout: GlyphStyle,
         sample: impl FnMut(&raw::ArgandSubcellQuery) -> Result<(raw::ArgandRgba, f64), NativeError>
             + 'static,
     ) -> Self {

@@ -12,6 +12,13 @@ static ArgandResult fail(ArgandSceneContext *c, const char *at, const char *mess
 
 static Model *model_of(ArgandSceneContext *c) { return c->model; }
 
+/* A path among the arguments, as the bytes the scene holds: as long as the store allows, with no copy. */
+static ArgandByteView path_of(const ArgandSceneArgs *a, const char *name)
+{
+    return argand_scene_present(argand_scene_get(a, name)) ? argand_scene_text(argand_scene_get(a, name)) : (ArgandByteView){0};
+}
+static bool absolute(ArgandByteView path) { return path.count && path.data && path.data[0] == '/'; }
+
 static bool text_of(const ArgandSceneArgs *a, const char *name, char *out, size_t cap)
 {
     uint32_t token;
@@ -159,10 +166,10 @@ ArgandResult scene_values_tick(ArgandScene *s, Model *m)
         char at[48];
         const Intent *candidate = NULL;
         uint64_t event = 0;
-        if (t->event[0])
+        if (t->event)
             for (uint32_t k = 0; k < s->options.intents; k++) {
                 const Intent *q = &m->intents[k];
-                if (q->used && q->id > t->last_intent && !strcmp(q->event, t->event) && (!event || q->id < event)) {
+                if (q->used && q->event && q->id > t->last_intent && !strcmp(q->event, t->event) && (!event || q->id < event)) {
                     event = q->id;
                     candidate = q;
                 }
@@ -173,7 +180,7 @@ ArgandResult scene_values_tick(ArgandScene *s, Model *m)
         const uint64_t pending_intent = t->pending_intent;
         bool truth;
         if (t->guard) {
-            if (t->event[0] && !candidate) truth = false;
+            if (t->event && !candidate) truth = false;
             else {
                 if (!w && (r = argand_json_writer_create(argand_allocator_arg(&s->allocator), 0, &w))) break;
                 argand_json_writer_reset(w);
@@ -186,7 +193,7 @@ ArgandResult scene_values_tick(ArgandScene *s, Model *m)
                 if (argand_expression_moves(t->guard)) changed = true;
             }
         } else truth = argand_condition_evaluate(t->condition, before, intent);
-        if (t->event[0]) {
+        if (t->event) {
             truth = truth && event != 0;
             if (truth && (!t->pending || t->pending_intent != event)) {
                 t->pending = true;
@@ -247,7 +254,7 @@ ArgandResult scene_values_tick(ArgandScene *s, Model *m)
         t->fire_count++;
         t->last_fire_us = m->time;
         t->pending = false;
-        if (t->event[0]) { t->last_intent = t->pending_intent; t->pending_intent = 0; }
+        if (t->event) { t->last_intent = t->pending_intent; t->pending_intent = 0; }
         if (t->commands && (r = run_commands(s, m, t->commands, at))) break;
     }
     s->next_change = changed ? m->time : next;
@@ -333,13 +340,16 @@ ArgandResult scene_intent_raise(ArgandScene *s, Model *m, const char *event, dou
         return scene_fail(s, event, "Intent capacity reached; acknowledge consumed intentions");
     Intent *q = &m->intents[slot];
     memset(q, 0, sizeof *q);
-    if (payload && argand_json_parse(argand_allocator_arg(&s->allocator), argand_json_span(payload, token), NULL, &q->payload, NULL))
+    if (!(q->event = scene_event_dup(event))) return ARGAND_RESULT_ALLOCATION_FAILED;
+    if (payload && argand_json_parse(argand_allocator_arg(&s->allocator), argand_json_span(payload, token), NULL, &q->payload, NULL)) {
+        free(q->event);
+        q->event = NULL;
         return ARGAND_RESULT_ALLOCATION_FAILED;
+    }
     q->used = true;
     q->id = m->next_intent++;
     q->at_us = m->time;
     q->value = value;
-    memcpy(q->event, event, strlen(event) + 1);
     return scene_evaluate_values(s, m);
 }
 
@@ -356,6 +366,7 @@ ArgandResult scene_intent_emit(ArgandScene *s, Model *m, const char *event, doub
     }
     if (!room && oldest >= 0) {
         argand_json_destroy(m->intents[oldest].payload);
+        free(m->intents[oldest].event);
         memset(&m->intents[oldest], 0, sizeof m->intents[oldest]);
     }
     return scene_intent_raise(s, m, event, value, payload, token);
@@ -454,25 +465,40 @@ bool scene_value_in_use(ArgandScene *s, const Model *m, uint32_t slot)
 
 /* ---- ops ---- */
 
-static ArgandResult parse_binding(ArgandSceneContext *c, const ArgandJson *j, uint32_t token, char *element, char *field)
+/* *element is the id of the element the binding names, which the model holds. */
+static ArgandResult parse_binding(ArgandSceneContext *c, const ArgandJson *j, uint32_t token, const char **element, char *field)
 {
     const ArgandJsonToken *t = argand_json_token(j, token);
     const uint32_t e = argand_json_field(j, token, "element"), f = argand_json_field(j, token, "field");
-    if (!t || t->type != ARGAND_JSON_OBJECT || t->count != 2 || e == ARGAND_JSON_NONE || f == ARGAND_JSON_NONE ||
-        argand_json_string(j, e, element, SCENE_ID_BYTES + 1, NULL) || argand_json_string(j, f, field, 96, NULL) ||
-        !scene_element(model_of(c), element))
-        return fail(c, "binding", "Invalid value binding");
+    const Element *found = t && t->type == ARGAND_JSON_OBJECT && t->count == 2 && e != ARGAND_JSON_NONE ? scene_element_at(model_of(c), j, e) : NULL;
+    if (!found || f == ARGAND_JSON_NONE || argand_json_string(j, f, field, 96, NULL)) return fail(c, "binding", "Invalid value binding");
+    *element = found->id;
     return ARGAND_RESULT_OK;
 }
+
+static ArgandResult define_value(ArgandSceneContext *c, ArgandScene *s, Model *m, const ArgandSceneArgs *a, const char *path);
 
 static ArgandResult op_define(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
 {
     (void)user;
     ArgandScene *s = c->scene;
     Model *m = model_of(c);
-    char path[ARGAND_DATA_PATH_BYTES];
-    if (!text_of(a, "path", path, sizeof path) || path[0] != '/') return fail(c, "path", "Absolute value path required");
-    if (argand_store_find(m->store, path) != ARGAND_JSON_NONE) return fail(c, "path", "Duplicate value path");
+    const ArgandByteView given = path_of(a, "path");
+    if (!absolute(given) || given.count >= argand_store_path_bytes(m->store) || memchr(given.data, 0, given.count))
+        return fail(c, "path", "Absolute value path required, as long as the scene's store allows");
+    if (argand_store_find_bytes(m->store, given) != ARGAND_JSON_NONE) return fail(c, "path", "Duplicate value path");
+    char *path = (char *)argand_heap_alloc(&s->allocator, given.count + 1);
+    if (!path) return ARGAND_RESULT_ALLOCATION_FAILED;
+    memcpy(path, given.data, given.count);
+    path[given.count] = 0;
+    const ArgandResult defined = define_value(c, s, m, a, path);
+    argand_heap_free(&s->allocator, path);
+    return defined;
+}
+
+/* define, with the path checked and in memory of its own. */
+static ArgandResult define_value(ArgandSceneContext *c, ArgandScene *s, Model *m, const ArgandSceneArgs *a, const char *path)
+{
     if (value_count(m) >= s->options.values) return fail(c, NULL, "Value capacity");
     const ArgandJson *vj = NULL;
     uint32_t vt = 0;
@@ -497,8 +523,9 @@ static ArgandResult op_define(ArgandSceneContext *c, const ArgandSceneArgs *a, v
     const ArgandJson *bj;
     uint32_t bt;
     if (token_of(a, "binding", &bj, &bt)) {
-        char element[SCENE_ID_BYTES + 1], field[96];
-        if ((r = parse_binding(c, bj, bt, element, field)) ||
+        const char *element = NULL;
+        char field[96];
+        if ((r = parse_binding(c, bj, bt, &element, field)) ||
             (r = scene_validate_binding(s, m, element, field, slot, "$.binding"))) return r;
         m->meta[slot].bind_element = argand_heap_strndup(&s->allocator, element, strlen(element));
         m->meta[slot].bind_field = argand_heap_strndup(&s->allocator, field, strlen(field));
@@ -513,9 +540,9 @@ static ArgandResult op_bind(ArgandSceneContext *c, const ArgandSceneArgs *a, voi
     (void)user;
     ArgandScene *s = c->scene;
     Model *m = model_of(c);
-    char path[ARGAND_DATA_PATH_BYTES];
-    if (!text_of(a, "path", path, sizeof path) || path[0] != '/') return fail(c, "path", "Absolute value path required");
-    const uint32_t slot = argand_store_find(m->store, path);
+    const ArgandByteView path = path_of(a, "path");
+    if (!absolute(path)) return fail(c, "path", "Absolute value path required");
+    const uint32_t slot = argand_store_find_bytes(m->store, path);
     if (slot == ARGAND_JSON_NONE) return fail(c, "path", "Missing value path");
     ArgandResult r = meta_reserve(s, m, slot);
     if (r) return r;
@@ -528,8 +555,9 @@ static ArgandResult op_bind(ArgandSceneContext *c, const ArgandSceneArgs *a, voi
     argand_heap_free(&s->allocator, meta->bind_field);
     meta->bind_element = meta->bind_field = NULL;
     if (binding->type == ARGAND_JSON_NULL) return ARGAND_RESULT_OK;
-    char element[SCENE_ID_BYTES + 1], field[96];
-    if ((r = parse_binding(c, bj, bt, element, field)) || (r = scene_validate_binding(s, m, element, field, slot, "$.binding")))
+    const char *element = NULL;
+    char field[96];
+    if ((r = parse_binding(c, bj, bt, &element, field)) || (r = scene_validate_binding(s, m, element, field, slot, "$.binding")))
         return r;
     meta->bind_element = argand_heap_strndup(&s->allocator, element, strlen(element));
     meta->bind_field = argand_heap_strndup(&s->allocator, field, strlen(field));
@@ -542,9 +570,8 @@ static ArgandResult op_set(ArgandSceneContext *c, const ArgandSceneArgs *a, void
     (void)user;
     ArgandScene *s = c->scene;
     Model *m = model_of(c);
-    char path[ARGAND_DATA_PATH_BYTES] = "";
-    if (argand_scene_present(argand_scene_get(a, "path")) && !text_of(a, "path", path, sizeof path)) return fail(c, "path", "Value path");
-    const uint32_t slot = argand_store_find(m->store, path);
+    const ArgandByteView path = path_of(a, "path");
+    const uint32_t slot = argand_store_find_bytes(m->store, path);
     if (slot == ARGAND_JSON_NONE || (slot < m->meta_count && m->meta[slot].readonly)) return fail(c, "path", "Missing or readonly value");
     const ArgandJson *ej = NULL, *vj = NULL;
     uint32_t et = 0, vt = 0;
@@ -609,9 +636,9 @@ static ArgandResult op_remove_value(ArgandSceneContext *c, const ArgandSceneArgs
     (void)user;
     ArgandScene *s = c->scene;
     Model *m = model_of(c);
-    char path[ARGAND_DATA_PATH_BYTES];
-    if (!text_of(a, "path", path, sizeof path) || path[0] != '/') return fail(c, "path", "Absolute value path required");
-    const uint32_t slot = argand_store_find(m->store, path);
+    const ArgandByteView path = path_of(a, "path");
+    if (!absolute(path)) return fail(c, "path", "Absolute value path required");
+    const uint32_t slot = argand_store_find_bytes(m->store, path);
     if (slot == ARGAND_JSON_NONE) return ARGAND_RESULT_OK;
     if (scene_value_in_use(s, m, slot)) return fail(c, "path", "Value still referenced by trigger, element or scheduled command");
     if (slot < m->meta_count) {
@@ -630,12 +657,15 @@ void scene_trigger_clear(Trigger *t)
     argand_expression_destroy(t->guard);
     argand_expression_destroy(t->formula);
     argand_expression_destroy(t->data);
+    free(t->event);
     memset(t, 0, sizeof *t);
 }
 
 ArgandResult scene_trigger_clone(const Trigger *src, Trigger *out)
 {
     *out = *src;
+    out->event = NULL;
+    if (src->event && !(out->event = scene_event_dup(src->event))) { memset(out, 0, sizeof *out); return ARGAND_RESULT_ALLOCATION_FAILED; }
     out->command = out->commands = NULL;
     out->condition = NULL;
     out->guard = out->formula = out->data = NULL;
@@ -687,10 +717,10 @@ static ArgandResult register_trigger(ArgandSceneContext *c, const ArgandSceneArg
     t.used = true;
     t.id = id;
     t.source = t.target = -1;
-    char target[ARGAND_DATA_PATH_BYTES] = "", source[ARGAND_DATA_PATH_BYTES] = "";
+    const ArgandByteView target = path_of(a, "target");
+    ArgandByteView source = {0};
     const bool has_commands = argand_scene_present(argand_scene_get(a, "commands"));
-    if (argand_scene_present(argand_scene_get(a, "target")) && !text_of(a, "target", target, sizeof target)) return fail(c, "target", "Trigger target required");
-    if (!target[0] && !has_commands) return fail(c, "target", "Trigger target required");
+    if (!target.count && !has_commands) return fail(c, "target", "Trigger target required");
     const bool scalar_fields = argand_scene_present(argand_scene_get(a, "source")) || argand_scene_present(argand_scene_get(a, "comparison")) ||
                                argand_scene_present(argand_scene_get(a, "threshold")) || argand_scene_present(argand_scene_get(a, "hysteresis"));
     if (when && guard) return fail(c, NULL, "Choose condition tree OR typed guard expression");
@@ -705,13 +735,13 @@ static ArgandResult register_trigger(ArgandSceneContext *c, const ArgandSceneArg
             scene_trigger_clear(&t);
             return fail(c, "when", "Invalid condition tree, references, or capacity");
         }
-    } else if (!text_of(a, "source", source, sizeof source) || !source[0]) {
+    } else if (!(source = path_of(a, "source")).count) {
         scene_trigger_clear(&t);
         return fail(c, "source", "Trigger source or condition tree required");
     }
-    if (source[0]) { const uint32_t k = argand_store_find(m->store, source); t.source = k == ARGAND_JSON_NONE ? -1 : (int)k; }
-    if (target[0]) { const uint32_t k = argand_store_find(m->store, target); t.target = k == ARGAND_JSON_NONE ? -1 : (int)k; }
-    if ((!when && !guard && t.source < 0) || (target[0] && t.target < 0) ||
+    if (source.count) { const uint32_t k = argand_store_find_bytes(m->store, source); t.source = k == ARGAND_JSON_NONE ? -1 : (int)k; }
+    if (target.count) { const uint32_t k = argand_store_find_bytes(m->store, target); t.target = k == ARGAND_JSON_NONE ? -1 : (int)k; }
+    if ((!when && !guard && t.source < 0) || (target.count && t.target < 0) ||
         (t.target >= 0 && (uint32_t)t.target < m->meta_count && m->meta[t.target].readonly) ||
         (!when && !guard && argand_store_kind(m->store, (uint32_t)t.source) != ARGAND_DATA_NUMBER)) {
         scene_trigger_clear(&t);
@@ -726,17 +756,20 @@ static ArgandResult register_trigger(ArgandSceneContext *c, const ArgandSceneArg
         return r;
     }
     t.edge = (int)argand_scene_choice(argand_scene_get(a, "edge"));
-    if (argand_scene_present(argand_scene_get(a, "event")) && !text_of(a, "event", t.event, sizeof t.event)) {
-        scene_trigger_clear(&t);
-        return fail(c, "event", "Event path length");
+    if (argand_scene_present(argand_scene_get(a, "event"))) {
+        const ArgandByteView event = argand_scene_text(argand_scene_get(a, "event"));
+        if (!event.data || memchr(event.data, 0, event.count)) { scene_trigger_clear(&t); return fail(c, "event", "Event path required"); }
+        if (!(t.event = (char *)malloc(event.count + 1))) { scene_trigger_clear(&t); return ARGAND_RESULT_ALLOCATION_FAILED; }
+        memcpy(t.event, event.data, event.count);
+        t.event[event.count] = 0;
     }
-    if (t.event[0] && (!scene_event_path(t.event) || t.edge != 0)) {
+    if (t.event && (!scene_event_path(t.event) || t.edge != 0)) {
         scene_trigger_clear(&t);
         return fail(c, "event", "Event filters require a valid path and rising semantics");
     }
-    if (from && !t.event[0]) { scene_trigger_clear(&t); return fail(c, "valueFrom", "valueFrom intentValue requires an event path"); }
+    if (from && !t.event) { scene_trigger_clear(&t); return fail(c, "valueFrom", "valueFrom intentValue requires an event path"); }
     /* Reauthoring with the same event keeps the accepted notifications. */
-    if (old->used && forced_slot < 0 && t.event[0] && !strcmp(old->event, t.event)) {
+    if (old->used && forced_slot < 0 && t.event && old->event && !strcmp(old->event, t.event)) {
         t.last_intent = old->last_intent;
         t.last_fire_us = old->last_fire_us;
         t.fire_count = old->fire_count;
@@ -752,7 +785,7 @@ static ArgandResult register_trigger(ArgandSceneContext *c, const ArgandSceneArg
         return ARGAND_RESULT_ALLOCATION_FAILED;
     }
     t.from_intent = from;
-    if (t.guard && argand_expression_uses_intent(t.guard) && !t.event[0]) {
+    if (t.guard && argand_expression_uses_intent(t.guard) && !t.event) {
         scene_trigger_clear(&t);
         return fail(c, "whenExpression", "Intention guard requires an event path");
     }
@@ -762,7 +795,7 @@ static ArgandResult register_trigger(ArgandSceneContext *c, const ArgandSceneArg
             scene_trigger_clear(&t);
             return fail(c, "expression", "Invalid retained typed expression");
         }
-        if (argand_expression_uses_intent(t.data) && !t.event[0]) { scene_trigger_clear(&t); return fail(c, "expression", "Intention formula requires an event path"); }
+        if (argand_expression_uses_intent(t.data) && !t.event) { scene_trigger_clear(&t); return fail(c, "expression", "Intention formula requires an event path"); }
     } else if (expression) {
         if (scene_expression_compile(s, m->store, ARGAND_EXPRESSION_NUMERIC, xj, xt, &t.formula)) {
             t.formula = NULL;
@@ -771,7 +804,7 @@ static ArgandResult register_trigger(ArgandSceneContext *c, const ArgandSceneArg
                 return fail(c, "expression", "Invalid retained numeric or conditional expression");
             }
         }
-        if ((argand_expression_uses_intent(t.formula) || argand_expression_uses_intent(t.data)) && !t.event[0]) {
+        if ((argand_expression_uses_intent(t.formula) || argand_expression_uses_intent(t.data)) && !t.event) {
             scene_trigger_clear(&t);
             return fail(c, "expression", "Intention formula requires an event path");
         }
@@ -891,8 +924,16 @@ static ArgandResult op_batch(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
     uint32_t token;
     const ArgandJsonToken *list = token_of(a, "commands", &j, &token);
     if (!list || list->type != ARGAND_JSON_ARRAY || list->count > 64) return fail(c, "commands", "Batch requires at most 64 commands");
-    char unless[SCENE_ID_BYTES + 1];
-    if (text_of(a, "unless", unless, sizeof unless) && (scene_element(m, unless) || (s->in_trigger && scene_awaits(m, unless)))) return ARGAND_RESULT_OK;
+    if (argand_scene_present(argand_scene_get(a, "unless"))) {
+        uint32_t at;
+        const ArgandJson *uj = argand_scene_json(argand_scene_get(a, "unless"), &at);
+        char *unless = NULL;
+        const ArgandResult read = uj ? scene_text_copy(s, uj, at, &unless) : ARGAND_RESULT_INVALID_ARGUMENT;
+        if (read == ARGAND_RESULT_ALLOCATION_FAILED) return read;
+        const bool there = !read && (scene_element(m, unless) || (s->in_trigger && scene_awaits(m, unless)));
+        scene_text_free(s, unless);
+        if (there) return ARGAND_RESULT_OK;
+    }
     const bool deferred = s->deferred, dirty = s->dirty_values;
     s->deferred = true;
     s->dirty_values = false;
@@ -918,11 +959,24 @@ static ArgandResult op_batch(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
     return r;
 }
 
+static ArgandResult emit_event(ArgandSceneContext *c, const ArgandSceneArgs *a, const char *event);
+
 static ArgandResult op_emit(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
 {
     (void)user;
-    char event[SCENE_EVENT_BYTES];
-    if (!text_of(a, "event", event, sizeof event) || !scene_event_path(event)) return fail(c, "event", "Host event path required");
+    const ArgandByteView given = argand_scene_text(argand_scene_get(a, "event"));
+    if (!given.data || !given.count || memchr(given.data, 0, given.count)) return fail(c, "event", "Host event path required");
+    char *event = (char *)argand_heap_alloc(&c->scene->allocator, given.count + 1);
+    if (!event) return ARGAND_RESULT_ALLOCATION_FAILED;
+    memcpy(event, given.data, given.count);
+    event[given.count] = 0;
+    const ArgandResult raised = scene_event_path(event) ? emit_event(c, a, event) : fail(c, "event", "Host event path required");
+    argand_heap_free(&c->scene->allocator, event);
+    return raised;
+}
+
+static ArgandResult emit_event(ArgandSceneContext *c, const ArgandSceneArgs *a, const char *event)
+{
     const double value = argand_scene_number(argand_scene_get(a, "value"));
     const ArgandJson *pj = NULL;
     uint32_t pt = 0;
@@ -939,7 +993,7 @@ static ArgandResult op_ack(ArgandSceneContext *c, const ArgandSceneArgs *a, void
     if (!(id >= 1 && id == (double)(uint64_t)id)) return fail(c, "id", "Intent id required");
     for (uint32_t i = 0; i < c->scene->options.intents; i++) {
         Intent *q = &c->model->intents[i];
-        if (q->used && q->id == (uint64_t)id) { argand_json_destroy(q->payload); memset(q, 0, sizeof *q); }
+        if (q->used && q->id == (uint64_t)id) { argand_json_destroy(q->payload); free(q->event); memset(q, 0, sizeof *q); }
     }
     return ARGAND_RESULT_OK;
 }
@@ -950,10 +1004,11 @@ static ArgandResult op_ack(ArgandSceneContext *c, const ArgandSceneArgs *a, void
 static ArgandResult op_focus(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
 {
     (void)user;
-    char id[SCENE_ID_BYTES + 1];
-    if (!text_of(a, "id", id, sizeof id) || !scene_element(c->model, id)) return fail(c, "id", "Unknown element");
-    memcpy(c->model->focus, id, strlen(id) + 1);
-    return ARGAND_RESULT_OK;
+    uint32_t at;
+    const ArgandJson *ij = argand_scene_json(argand_scene_get(a, "id"), &at);
+    const Element *e = ij ? scene_element_at(c->model, ij, at) : NULL;
+    if (!e) return fail(c, "id", "Unknown element");
+    return scene_text_set(c->scene, &c->model->focus, e->id) ? ARGAND_RESULT_OK : ARGAND_RESULT_ALLOCATION_FAILED;
 }
 
 /* ---- how the whole scene is shown ---- */
@@ -1117,9 +1172,15 @@ static ArgandResult op_time(ArgandSceneContext *c, const ArgandSceneArgs *a, voi
 static ArgandResult op_remove(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
 {
     (void)user;
-    char id[SCENE_ID_BYTES + 1];
-    if (!text_of(a, "id", id, sizeof id) || !scene_element(c->model, id)) return fail(c, "id", "Unknown element");
-    return scene_element_remove(c->scene, c->model, id);
+    uint32_t at;
+    const ArgandJson *ij = argand_scene_json(argand_scene_get(a, "id"), &at);
+    Element *e = ij ? scene_element_at(c->model, ij, at) : NULL;
+    if (!e) return fail(c, "id", "Unknown element");
+    char *id = NULL;
+    if (!scene_text_set(c->scene, &id, e->id)) return ARGAND_RESULT_ALLOCATION_FAILED;   /* removing it frees e->id */
+    const ArgandResult r = scene_element_remove(c->scene, c->model, id);
+    scene_text_free(c->scene, id);
+    return r;
 }
 
 /* A full initial scene: every element, value,
@@ -1136,9 +1197,15 @@ static ArgandResult op_reset(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
 static ArgandResult op_remove_resource(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
 {
     (void)user;
-    char id[SCENE_ID_BYTES + 1];
-    if (!text_of(a, "id", id, sizeof id)) return fail(c, "id", "Resource id required");
-    return scene_resource_remove(c->scene, c->model, id, c->at);
+    uint32_t at;
+    const ArgandJson *ij = argand_scene_json(argand_scene_get(a, "id"), &at);
+    char *id = NULL;
+    const ArgandResult read = ij ? scene_text_copy(c->scene, ij, at, &id) : ARGAND_RESULT_INVALID_ARGUMENT;
+    if (read == ARGAND_RESULT_ALLOCATION_FAILED) return read;
+    if (read) return fail(c, "id", "Resource id required");
+    const ArgandResult r = scene_resource_remove(c->scene, c->model, id, c->at);
+    scene_text_free(c->scene, id);
+    return r;
 }
 
 /* ---- style rules ---- */
@@ -1149,6 +1216,7 @@ void scene_style_clear(StyleRule *r)
     argand_json_destroy(r->style);
     argand_condition_destroy(r->when);
     argand_expression_destroy(r->guard);
+    free(r->element);
     memset(r, 0, sizeof *r);
 }
 
@@ -1158,6 +1226,9 @@ ArgandResult scene_style_clone(const StyleRule *src, StyleRule *out)
     out->command = out->style = NULL;
     out->when = NULL;
     out->guard = NULL;
+    out->element = NULL;
+    if (src->element && !(out->element = (char *)malloc(strlen(src->element) + 1))) return ARGAND_RESULT_ALLOCATION_FAILED;
+    if (src->element) memcpy(out->element, src->element, strlen(src->element) + 1);
     ArgandResult r = argand_json_parse(NULL, argand_json_text(src->command), NULL, &out->command, NULL);
     if (!r) r = argand_json_parse(NULL, argand_json_text(src->style), NULL, &out->style, NULL);
     if (!r && src->when) r = argand_condition_clone(src->when, &out->when);
@@ -1225,10 +1296,9 @@ static ArgandResult op_style_rule(ArgandSceneContext *c, const ArgandSceneArgs *
     const ArgandSceneArg selector = argand_scene_get(a, "selector");
     const ArgandByteView op = argand_scene_text(argand_scene_member(selector, "op")), element = argand_scene_text(argand_scene_member(selector, "id")),
                      role = argand_scene_text(argand_scene_member(selector, "role"));
-    if (!op.count || op.count >= sizeof r.op || element.count >= sizeof r.element || role.count >= sizeof r.role)
+    if (!op.count || op.count >= sizeof r.op || element.count >= c->scene->options.id_bytes || role.count >= sizeof r.role)
         return fail(c, "selector", "Invalid selector op, identity or role");
     memcpy(r.op, op.data, op.count);
-    memcpy(r.element, element.data, element.count);
     memcpy(r.role, role.data, role.count);
     const ArgandSceneArg states = argand_scene_member(selector, "states");
     r.selected = tristate(states, "selected");
@@ -1249,10 +1319,9 @@ static ArgandResult op_style_rule(ArgandSceneContext *c, const ArgandSceneArgs *
         const uint32_t value = key + 1, path = argand_json_field(sj, value, "path");
         if (argand_json_token(sj, value)->type == ARGAND_JSON_OBJECT && path != ARGAND_JSON_NONE) {
             static const char *const keys[] = {"inputMin", "inputMax", "outputMin", "outputMax"};
-            char text[ARGAND_DATA_PATH_BYTES];
             double v[4];
-            if (!numeric || argand_json_token(sj, value)->count != 5 || argand_json_string(sj, path, text, sizeof text, NULL) ||
-                argand_store_find(m->store, text) == ARGAND_JSON_NONE || argand_store_kind(m->store, argand_store_find(m->store, text)) != ARGAND_DATA_NUMBER)
+            const uint32_t found = scene_store_find_token(m->store, sj, path);
+            if (!numeric || argand_json_token(sj, value)->count != 5 || found == ARGAND_JSON_NONE || argand_store_kind(m->store, found) != ARGAND_DATA_NUMBER)
                 return scene_fail(s, where, "Mapped style needs a number field and a number value");
             for (int k = 0; k < 4; k++) {
                 const ArgandJsonToken *t = argand_json_token(sj, argand_json_field(sj, value, keys[k]));
@@ -1290,6 +1359,11 @@ static ArgandResult op_style_rule(ArgandSceneContext *c, const ArgandSceneArgs *
         argand_json_writer_destroy(w);
     }
     if (!result) result = argand_json_parse(alloc, argand_json_span(sj, st), NULL, &r.style, NULL);
+    /* A style rule's members are the C library's, as its documents are (scene_style_clear). */
+    if (!result && element.count) {
+        if (!(r.element = (char *)malloc(element.count + 1))) result = ARGAND_RESULT_ALLOCATION_FAILED;
+        else { memcpy(r.element, element.data, element.count); r.element[element.count] = 0; }
+    }
     if (result) { scene_style_clear(&r); return result; }
     scene_style_clear(&m->styles[slot]);
     m->styles[slot] = r;
@@ -1427,7 +1501,7 @@ void scene_write_triggers(ArgandScene *s, const Model *m, ArgandJsonWriter *w)
         argand_json_write_key(w, "pending"); argand_json_write_bool(w, t->pending);
         argand_json_write_key(w, "fireCount"); argand_json_write_integer(w, (int64_t)t->fire_count);
         argand_json_write_key(w, "lastFireUs"); argand_json_write_integer(w, (int64_t)t->last_fire_us);
-        argand_json_write_key(w, "event"); argand_json_write_text(w, t->event);
+        argand_json_write_key(w, "event"); argand_json_write_text(w, t->event ? t->event : "");
         argand_json_write_key(w, "lastIntent"); argand_json_write_integer(w, (int64_t)t->last_intent);
         argand_json_write_key(w, "pendingIntent"); argand_json_write_integer(w, (int64_t)t->pending_intent);
         argand_json_write_key(w, "valueSource");
@@ -1447,29 +1521,29 @@ void scene_write_triggers(ArgandScene *s, const Model *m, ArgandJsonWriter *w)
 enum { R = ARGAND_SCENE_REQUIRED, B = ARGAND_SCENE_BOUNDED };
 
 static const ArgandSceneField define_fields[] = {
-    F("path", ARGAND_SCENE_PATH, R | B, 1, 127, NULL, "Absolute value identity beginning with /, at most 127 bytes; unique."),
+    F("path", ARGAND_SCENE_PATH, R, 0, 0, NULL, "Absolute value identity beginning with /, as long as the scene's store allows (1023 bytes when it says nothing); unique."),
     F("value", ARGAND_SCENE_JSON, 0, 0, 0, NULL, "Initial value. A number within +-1e12 (0 when absent); other kinds require one of their type."),
     F("type", ARGAND_SCENE_CHOICE, 0, 0, 0, "number boolean string json", "Value kind; inferred from value when absent, number without one."),
     F("readonly", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, "Reject set and trigger writes."),
     F("binding", ARGAND_SCENE_JSON, 0, 0, 0, NULL, "{\"element\":id,\"field\":name}: writes of the value set that element field."),
 };
 static const ArgandSceneField set_fields[] = {
-    F("path", ARGAND_SCENE_PATH, R | B, 1, 127, NULL, "An existing, writable value."),
+    F("path", ARGAND_SCENE_PATH, R, 0, 0, NULL, "An existing, writable value."),
     F("value", ARGAND_SCENE_JSON, 0, 0, 0, NULL, "A literal of the value's kind."),
     F("expression", ARGAND_SCENE_JSON, 0, 0, 0, NULL, "Numeric formula, or data expression, evaluated once now."),
     F("intentId", ARGAND_SCENE_NUMBER, 0, 0, 0, NULL, "A retained event the expression may read."),
 };
 static const ArgandSceneField bind_fields[] = {
-    F("path", ARGAND_SCENE_PATH, R | B, 1, 127, NULL, "An existing value."),
+    F("path", ARGAND_SCENE_PATH, R, 0, 0, NULL, "An existing value."),
     F("binding", ARGAND_SCENE_JSON, R, 0, 0, NULL, "{\"element\":id,\"field\":name} or null to unbind."),
 };
 static const ArgandSceneField path_fields[] = {
-    F("path", ARGAND_SCENE_PATH, R | B, 1, 127, NULL, "The value to remove; refused while referenced."),
+    F("path", ARGAND_SCENE_PATH, R, 0, 0, NULL, "The value to remove; refused while referenced."),
 };
 static const ArgandSceneField trigger_fields[] = {
     F("id", ARGAND_SCENE_INTEGER, R | B, 1, 65535, NULL, "Stable rule identity; reauthoring replaces the rule in its slot."),
-    F("source", ARGAND_SCENE_PATH, B, 1, 127, NULL, "Scalar form: the number value compared with threshold."),
-    F("target", ARGAND_SCENE_PATH, B, 1, 127, NULL, "The value written when the rule fires. Required unless commands are given."),
+    F("source", ARGAND_SCENE_PATH, 0, 0, 0, NULL, "Scalar form: the number value compared with threshold."),
+    F("target", ARGAND_SCENE_PATH, 0, 0, 0, NULL, "The value written when the rule fires. Required unless commands are given."),
     F("comparison", ARGAND_SCENE_CHOICE, 0, 0, 0, "above below equal", "Scalar form comparison (above when absent)."),
     F("threshold", ARGAND_SCENE_NUMBER, B, -1000000, 1000000, NULL, "Scalar form threshold."),
     F("hysteresis", ARGAND_SCENE_NUMBER, B, 0, 1000000, NULL, "Scalar form Schmitt band while true."),
@@ -1482,7 +1556,7 @@ static const ArgandSceneField trigger_fields[] = {
     F("when", ARGAND_SCENE_JSON, 0, 0, 0, NULL, "Condition tree instead of the scalar form."),
     F("whenExpression", ARGAND_SCENE_JSON, 0, 0, 0, NULL, "Boolean data expression instead of the scalar form."),
     F("edge", ARGAND_SCENE_CHOICE, 0, 0, 0, "rising falling change level", "When truth arms the rule (rising when absent)."),
-    F("event", ARGAND_SCENE_STRING, B, 0, 127, NULL, "Fire once per matching event path; requires rising."),
+    F("event", ARGAND_SCENE_STRING, 0, 0, 0, NULL, "Fire once per matching event path; requires rising."),
     {.name = "commands", .type = ARGAND_SCENE_COMMAND, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
      .help = "Commands run when the rule fires, after its write, without a nested tick.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 16, .property = 0},
 };
@@ -1499,10 +1573,10 @@ static const ArgandSceneField cancel_fields[] = {
 };
 static const ArgandSceneField batch_fields[] = {
     F("commands", ARGAND_SCENE_JSON, R, 0, 0, NULL, "At most 64 command objects, run with one value tick at the end."),
-    F("unless", ARGAND_SCENE_STRING, B, 1, 63, NULL, "An element id: nothing runs while the scene has that element."),
+    F("unless", ARGAND_SCENE_STRING, 0, 0, 0, NULL, "An element id: nothing runs while the scene has that element."),
 };
 static const ArgandSceneField emit_fields[] = {
-    F("event", ARGAND_SCENE_STRING, R | B, 1, 127, NULL, "Event path: /segment/... of A-Z a-z 0-9 _ - . ."),
+    F("event", ARGAND_SCENE_STRING, R, 0, 0, NULL, "Event path: /segment/... of A-Z a-z 0-9 _ - . ."),
     F("value", ARGAND_SCENE_NUMBER, B, -1000000, 1000000, NULL, "Numeric value (0 when absent)."),
     F("payload", ARGAND_SCENE_JSON, 0, 0, 0, NULL, "Bounded JSON payload: 4095 bytes, 128 tokens, 8 levels."),
 };
@@ -1518,7 +1592,7 @@ static const ArgandSceneField state_fields[] = {
 };
 static const ArgandSceneField selector_fields[] = {
     F("op", ARGAND_SCENE_STRING, R | B, 1, 95, NULL, "The element op the rule styles."),
-    F("id", ARGAND_SCENE_STRING, B, 0, 63, NULL, "One element."),
+    F("id", ARGAND_SCENE_STRING, 0, 0, 0, NULL, "One element."),
     F("role", ARGAND_SCENE_STRING, B, 0, 63, NULL, "Elements with this role."),
     {.name = "states", .type = ARGAND_SCENE_OBJECT, .flags = 0, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, .help = "Required states; absent ones match either.", .fields = state_fields, .field_count = 5, .min_items = 0, .max_items = 0, .property = 0},
 };

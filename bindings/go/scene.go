@@ -63,6 +63,10 @@ type SceneOptions struct {
 	Values, Triggers, Schedules, Intents, Elements uint32
 	StyleRules, AdvanceChunkSteps, Resources       uint32
 	Packs                                          PackLimits
+	// The longest value path, its end included; 1024 when zero.
+	StorePathBytes uint64
+	// The longest id of an element or a resource, its end included; 256 when zero.
+	IDBytes uint32
 }
 
 // PackLimits say what a component pack may be. Zero members are stock: a
@@ -130,7 +134,9 @@ func NewScene(options *SceneOptions) (*Scene, error) {
 			packs: C.ArgandPackLimits{document: C.ArgandJsonLimits{bytes: C.size_t(options.Packs.DocumentBytes),
 				tokens: C.size_t(options.Packs.DocumentTokens), depth: C.uint32_t(options.Packs.DocumentDepth)},
 				components: C.uint32_t(options.Packs.Components), size: C.uint32_t(options.Packs.Size), chain: C.uint32_t(options.Packs.Chain),
-				names: C.uint32_t(options.Packs.Names)}}
+				names: C.uint32_t(options.Packs.Names)},
+			store:    C.ArgandStoreOptions{path_bytes: C.size_t(options.StorePathBytes)},
+			id_bytes: C.uint32_t(options.IDBytes)}
 	}
 	scene := &Scene{tree: &treeState{borrowed: true}, ops: map[string]*lease{}, callbacks: map[string]*lease{}}
 	if err := check(C.argand_scene_create(nil, native, &scene.native)); err != nil {

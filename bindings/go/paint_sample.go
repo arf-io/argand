@@ -283,9 +283,9 @@ const (
 type PaintRotation uint32
 
 const (
-	PaintFixed PaintRotation = C.ARGAND_PAINT_FIXED
-	PaintSpin  PaintRotation = C.ARGAND_PAINT_SPIN
-	PaintSwing PaintRotation = C.ARGAND_PAINT_SWING
+	PaintFixed PaintRotation = C.ARGAND_PATTERN_TURN_FIXED
+	PaintSpin  PaintRotation = C.ARGAND_PATTERN_TURN_SPIN
+	PaintSwing PaintRotation = C.ARGAND_PATTERN_TURN_SWING
 )
 
 // PaintField defines the coordinate and clock of a procedural sampler.
@@ -307,7 +307,7 @@ func (field PaintField) native(arena *RawArena) (C.ArgandPaintField, error) {
 	result := C.ArgandPaintField{pattern: C.ArgandPaintPattern(field.Pattern),
 		origin_x: C.double(field.Origin.X), origin_y: C.double(field.Origin.Y),
 		scale_x: C.double(field.Scale.X), scale_y: C.double(field.Scale.Y),
-		angle_degrees: C.double(field.AngleDegrees), rotation: C.ArgandPaintRotation(field.Rotation),
+		angle_degrees: C.double(field.AngleDegrees), rotation: C.ArgandPatternTurn(field.Rotation),
 		rotation_period_us: C.ArgandTimeUs(field.RotationPeriodUs), swing_degrees: C.double(field.SwingDegrees),
 		reverse_rotation: C.bool(field.ReverseRotation), phase: C.double(field.Phase),
 		wave_amplitude: C.double(field.WaveAmplitude)}

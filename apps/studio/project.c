@@ -1698,6 +1698,59 @@ static bool load_members(const ArgandJson *j, Project *loaded, char *error, size
     return true;
 }
 
+/* Names of glyph styles that files of earlier Studios hold, in a layout, a window background's sampling or a grid, as
+ * the one list of glyph styles names them (base.h). */
+static const struct { const char *key, *was, *now; } earlier_glyphs[] = {
+    {"layout", "upper-lower", "half-block"}, {"layout", "left-right", "half-columns"}, {"layout", "quadrants", "quadrant"},
+    {"layout", "sextants", "sextant"}, {"layout", "octants", "octant"}, {"layout", "wedges", "wedge"},
+    {"sampling", "half", "half-block"}, {"sampling", "vertical", "half-columns"}, {"sampling", "quadrants", "quadrant"},
+    {"sampling", "sextants", "sextant"}, {"sampling", "octants", "octant"}, {"sampling", "wedges", "wedge"},
+    {"grid", "half", "half-block"}, {"grid", "vertical", "half-columns"}, {"grid", "cells", "cell"}, {"grid", "halves", "half-block"},
+    {"grid", "vertical-halves", "half-columns"},
+};
+
+/* text with every "key": "was" of earlier_glyphs as "key": "now"; malloc'd, or text itself when nothing was. */
+static char *glyphs_now(char *text)
+{
+    if (!text) return text;
+    SjBuffer out = {0};
+    bool any = false;
+    for (const char *at = text; *at;) {
+        size_t taken = 0;
+        for (size_t i = 0; i < sizeof earlier_glyphs / sizeof *earlier_glyphs && !taken; ++i) {
+            const size_t k = strlen(earlier_glyphs[i].key);
+            if (at[0] != '"' || strncmp(at + 1, earlier_glyphs[i].key, k) || at[1 + k] != '"') continue;
+            const char *p = at + 2 + k;
+            while (*p == ' ') ++p;
+            if (*p != ':') continue;
+            ++p;
+            while (*p == ' ') ++p;
+            const size_t w = strlen(earlier_glyphs[i].was);
+            if (*p != '"' || strncmp(p + 1, earlier_glyphs[i].was, w) || p[1 + w] != '"') continue;
+            sj_put(&out, at, (size_t)(p - at));
+            sj_printf(&out, "\"%s\"", earlier_glyphs[i].now);
+            taken = (size_t)(p - at) + w + 2;
+            any = true;
+        }
+        if (taken) at += taken;
+        else sj_put(&out, at++, 1);
+    }
+    if (!any) { free(sj_take(&out)); return text; }
+    char *now = sj_take(&out);
+    if (!now) return text;
+    free(text);
+    return now;
+}
+
+static void earlier_glyph_names(Project *p)
+{
+    for (int i = 0; i < p->count; ++i) {
+        Piece *piece = &p->pieces[i];
+        piece->fields = glyphs_now(piece->fields);
+        for (int k = 0; k < piece->part_count; ++k) piece->parts[k] = glyphs_now(piece->parts[k]);
+    }
+}
+
 bool project_load(Project *project, const char *json, char *error, size_t capacity)
 {
     ArgandJson *j = NULL;
@@ -1720,6 +1773,7 @@ bool project_load(Project *project, const char *json, char *error, size_t capaci
         project_clear(&loaded);
         return false;
     }
+    earlier_glyph_names(&loaded);
     if (!project_check(&loaded, error, capacity) || !project_meaning(&loaded, error, capacity)) {
         project_clear(&loaded);
         return false;

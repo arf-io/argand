@@ -49,11 +49,11 @@ static size_t utf8(uint32_t s, char *g)
 static ArgandFrame *texture(void)
 {
     static char glyphs[TW * TH][4];
-    ArgandContentCell cells[TW * TH];
+    ArgandPlacedGlyph cells[TW * TH];
     for (int i = 0; i < TW * TH; ++i) {
         const int x = i % TW, y = i / TW;
         const size_t n = utf8(texel_glyph(x, y), glyphs[i]);
-        cells[i] = (ArgandContentCell){.position = {x, y}, .glyph = {glyphs[i], n}, .columns = 1,
+        cells[i] = (ArgandPlacedGlyph){.position = {x, y}, .glyph = {glyphs[i], n}, .columns = 1,
                                        .style = {.foreground = rgb(texel_ink(x, y)), .background = rgb(texel_paper(x, y))}, .owner = 0};
     }
     ArgandFrame *f = NULL;
@@ -229,8 +229,8 @@ static void parameters(void)
     SHOWS("lamp-genie", (o.set = S(ANCHOR_Y), o.anchor_y = -1), .5);
     SHOWS("venetian", (o.folds = 3), .5);
     SHOWS("glass-dissolve", (o.set = S(ALPHA), o.alpha = .3), 1);
-    SHOWS("glass-dissolve", (o.shape = ARGAND_WINDOW_SHAPE_ELLIPSE), 1);
-    SHOWS("glass-dissolve", (o.shape = ARGAND_WINDOW_SHAPE_WAVE), 1);
+    SHOWS("glass-dissolve", (o.shape = ARGAND_SHAPE_ELLIPSE), 1);
+    SHOWS("glass-dissolve", (o.shape = ARGAND_SHAPE_WAVE), 1);
     SHOWS("glass-dissolve", (o.width = 40, o.height = 10), 1);
     SHOWS("glass-dissolve", (o.position = (ArgandVec3){5, -3, 2}), 1);
     SHOWS("glass-dissolve", (o.yaw = 30, o.pitch = -10, o.roll = 8), 1);
@@ -243,8 +243,8 @@ static void parameters(void)
     SHOWS("glass-dissolve", (o.camera = (ArgandWindowCamera){.fov_degrees = 60, .position = {0, 0, 40}, .screen = {60, 20}}), 1);
     TEXEL_SHOWS("glass-dissolve", (o.fade = .4, o.set = S(FADE)), 1);
     TEXEL_SHOWS("glass-dissolve", (o.body = .5, o.set = S(BODY), o.header_rows = 2), 1);
-    TEXEL_SHOWS("glass-dissolve", (o.shape = ARGAND_WINDOW_SHAPE_CLOUD), 1);
-    TEXEL_SHOWS("glass-dissolve", (o.shape = ARGAND_WINDOW_SHAPE_POLYGON, o.polygon = (const ArgandPoint[]){{.5, 0}, {1, 1}, {0, 1}}, o.polygon_count = 3), 1);
+    TEXEL_SHOWS("glass-dissolve", (o.shape = ARGAND_SHAPE_CLOUD), 1);
+    TEXEL_SHOWS("glass-dissolve", (o.shape = ARGAND_SHAPE_POLYGON, o.polygon = (const ArgandPoint[]){{.5, 0}, {1, 1}, {0, 1}}, o.polygon_count = 3), 1);
     TEXEL_SHOWS("glass-dissolve", (o.clip = (ArgandCellRect){{0, 0}, {40, 30}}), 1);
     TEXEL_SHOWS("lamp-genie", (o.anchored = true, o.anchor = (ArgandPoint){10, 28}), .4);
     TEXEL_SHOWS("glass-dissolve", (o.camera.exact = true, o.yaw = 20), 1);
@@ -342,7 +342,10 @@ static void hooks(void)
     CHECK(argand_window_transition_contains(t, .01, .01) && !argand_window_transition_contains(t, 1.2, .5));
     CHECK(argand_window_transition_splat(t, .5, tex, region, view, &sp) == ARGAND_RESULT_INVALID_ARGUMENT);
     argand_window_transition_destroy(t);
-    const ArgandWindowTransitionOptions ellipse = {.shape = ARGAND_WINDOW_SHAPE_ELLIPSE};
+    /* ALPHA is a surface mask's own; a window has no outline of it. */
+    const ArgandWindowTransitionOptions alpha = {.shape = ARGAND_SHAPE_ALPHA};
+    CHECK(argand_window_transition_create(NULL, "glass-dissolve", 1, &alpha, &t) == ARGAND_RESULT_INVALID_ARGUMENT);
+    const ArgandWindowTransitionOptions ellipse = {.shape = ARGAND_SHAPE_ELLIPSE};
     OK(argand_window_transition_create(NULL, "glass-dissolve", 1, &ellipse, &t));
     CHECK(argand_window_transition_contains(t, .5, .5) && !argand_window_transition_contains(t, .02, .02));
     argand_window_transition_destroy(t);
@@ -355,7 +358,7 @@ static void hooks(void)
     CHECK(!visible);
     CHECK(argand_window_transition_mesh(t, .5, tex, region, view, &m) == ARGAND_RESULT_INVALID_ARGUMENT);
     argand_window_transition_destroy(t);
-    texel.shape = ARGAND_WINDOW_SHAPE_POLYGON;
+    texel.shape = ARGAND_SHAPE_POLYGON;
     texel.polygon = (const ArgandPoint[]){{0, 0}, {1, 0}, {0, 1}};
     texel.polygon_count = 3;
     OK(argand_window_transition_create(NULL, "glass-dissolve", 1, &texel, &t));
@@ -397,12 +400,12 @@ static void refusals(void)
     REFUSED((o.height = INFINITY), ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED((o.header_rows = 5000), ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED((o.geometry = (ArgandWindowGeometry)3), ARGAND_RESULT_INVALID_ARGUMENT);
-    REFUSED((o.shape = ARGAND_WINDOW_SHAPE_CLOUD), ARGAND_RESULT_INVALID_ARGUMENT);
-    REFUSED((o.shape = (ArgandWindowShape)12, o.geometry = ARGAND_WINDOW_GEOMETRY_TEXEL), ARGAND_RESULT_INVALID_ARGUMENT);
-    REFUSED((o.shape = ARGAND_WINDOW_SHAPE_POLYGON, o.geometry = ARGAND_WINDOW_GEOMETRY_TEXEL, o.polygon_count = 2,
+    REFUSED((o.shape = ARGAND_SHAPE_CLOUD), ARGAND_RESULT_INVALID_ARGUMENT);
+    REFUSED((o.shape = (ArgandShape)12, o.geometry = ARGAND_WINDOW_GEOMETRY_TEXEL), ARGAND_RESULT_INVALID_ARGUMENT);
+    REFUSED((o.shape = ARGAND_SHAPE_POLYGON, o.geometry = ARGAND_WINDOW_GEOMETRY_TEXEL, o.polygon_count = 2,
              o.polygon = (const ArgandPoint[]){{0, 0}, {1, 1}}), ARGAND_RESULT_INVALID_ARGUMENT);
-    REFUSED((o.shape = ARGAND_WINDOW_SHAPE_POLYGON, o.geometry = ARGAND_WINDOW_GEOMETRY_TEXEL, o.polygon_count = 3), ARGAND_RESULT_INVALID_ARGUMENT);
-    REFUSED((o.shape = ARGAND_WINDOW_SHAPE_POLYGON, o.geometry = ARGAND_WINDOW_GEOMETRY_TEXEL, o.polygon_count = 3,
+    REFUSED((o.shape = ARGAND_SHAPE_POLYGON, o.geometry = ARGAND_WINDOW_GEOMETRY_TEXEL, o.polygon_count = 3), ARGAND_RESULT_INVALID_ARGUMENT);
+    REFUSED((o.shape = ARGAND_SHAPE_POLYGON, o.geometry = ARGAND_WINDOW_GEOMETRY_TEXEL, o.polygon_count = 3,
              o.polygon = (const ArgandPoint[]){{0, 0}, {1, NAN}, {0, 1}}), ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED((o.camera.projection = (ArgandWindowProjection)2), ARGAND_RESULT_INVALID_ARGUMENT);
     REFUSED((o.camera.fov_degrees = 180), ARGAND_RESULT_OUT_OF_RANGE);
@@ -516,7 +519,7 @@ static void scene_field(void)
         {"lamp-genie", "\"durationUs\":400000", 2030, 4e5, false, false, 0, {0}},
         {"lamp-genie", "\"visibility\":0.35", 2030, 1e6, false, true, .35, {0}},
         {"lamp-genie", "\"repeatUs\":600000", 2030, 1e6, false, false, -1, {0}},
-        {"glass-dissolve", "\"shape\":\"petal\"", 2030, 1e6, false, false, 0, {.shape = ARGAND_WINDOW_SHAPE_PETAL}},
+        {"glass-dissolve", "\"shape\":\"petal\"", 2030, 1e6, false, false, 0, {.shape = ARGAND_SHAPE_PETAL}},
         {"glass-dissolve", "\"width\":44,\"height\":9", 2030, 1e6, false, false, 0, {.width = 44, .height = 9}},
         {"elastic-pop", "\"overshoot\":1.2", 2030, 1e6, false, false, 0, {.set = S(OVERSHOOT), .overshoot = 1.2}},
         {"ribbon-genie", "\"bend\":-25", 2030, 1e6, false, false, 0, {.set = S(BEND), .bend = -25}},

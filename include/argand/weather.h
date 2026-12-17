@@ -223,10 +223,9 @@ typedef struct ArgandSurfaceField {
     const ArgandRgba *inks;
 } ArgandSurfaceField;
 
-typedef struct ArgandSurfaceFieldInfo { const char *name, *description; } ArgandSurfaceFieldInfo;
 
 size_t argand_surface_field_count(void);
-ArgandResult argand_surface_field_info(size_t index, ArgandSurfaceFieldInfo *out);
+ArgandResult argand_surface_field_info(size_t index, ArgandNameInfo *out);
 ArgandResult argand_surface_field_find(const char *name, size_t *index);
 /* The named field's stock in a mode, at (0, 0), born at zero, id 1:
  *   band    width 1.4, speed 8, strength 0.65, life 3 s
@@ -250,18 +249,20 @@ ArgandResult argand_surface_field_paint_layer(void *field, ArgandCellLayer *cell
 
 /* ---- Electrical arcs ----------------------------------------------------
  *
- * A tree of up to 32 world points (the root's parent -1, every other's an
+ * A tree of count world points (the root's parent -1, every other's an
  * earlier point) whose leader grows from the root at speed from start_us +
  * delay_us, every branch starting when the leader reaches its parent; it
  * holds for hold_us, fades over fade_us, and repeats every period_us when
  * nonzero. Each segment is redrawn 30 times a second as twelve steps
  * jittered across it by up to jitter world units, and the whole arc
  * flickers on the same clock; drawn as layer raster lines at alpha, tagged
- * with owner 0x70000000 | id, braille sampled. */
+ * with owner 0x70000000 | id, braille sampled. The points are borrowed while
+ * drawn; a count with no points is refused. Up to 64 points draw without
+ * work storage; more take it from the raster's allocator. */
 typedef struct ArgandWeatherArcPoint { ArgandVec3 position; int32_t parent; } ArgandWeatherArcPoint;
 typedef struct ArgandWeatherArc {
     uint32_t id, count;
-    ArgandWeatherArcPoint points[32];
+    const ArgandWeatherArcPoint *points;
     double speed, jitter, alpha, flicker;     /* speed > 0; jitter >= 0; alpha, flicker 0..1 */
     ArgandTimeUs delay_us, hold_us, fade_us, period_us, start_us;
     uint32_t seed;

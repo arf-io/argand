@@ -19,7 +19,7 @@ typedef struct ArgandWebHost ArgandWebHost;
  * terminal host) ticks and publishes; the web host only shows the frame
  * and delivers input. Zero is DRIVE; a caller that also runs a terminal
  * host must choose MIRROR. */
-typedef enum ArgandWebHostMode { ARGAND_WEB_HOST_DRIVE, ARGAND_WEB_HOST_MIRROR } ArgandWebHostMode;
+/* The mode is an ArgandHostMode (base.h). */
 
 /* TOKEN (zero): a browser needs the address argand_web_host_url returns. OPEN:
  * any local user or process on this machine can watch the screen and type
@@ -33,7 +33,7 @@ typedef struct ArgandWebHostOptions {
     const char *bind_address;   /* NULL: "127.0.0.1"; an IPv4 127.0.0.0/8 or IPv6 "::1" literal */
     uint16_t port;              /* 0: a free port; 80 is refused */
     const char *title;          /* the page title; NULL: empty */
-    ArgandWebHostMode mode;
+    ArgandHostMode mode;
     ArgandWebHostAccess access;
     bool view_only;             /* discard every browser's input except the lead's resize */
     /* DRIVE sizing. A zero size follows the first browser's window; zero
@@ -67,7 +67,6 @@ typedef struct ArgandWebStep {
 #define ARGAND_WEB_HOST_CLIENT_LIMIT 16
 #define ARGAND_WEB_HOST_MAX_POLL_FDS (1 + ARGAND_WEB_HOST_PENDING_LIMIT + ARGAND_WEB_HOST_CLIENT_LIMIT)
 
-typedef struct ArgandWebPollFd { int fd; bool want_read, want_write; } ArgandWebPollFd;
 
 /* Validate and copy the options, draw the key material and listen. The
  * caller lends the tree until close and serializes every call on it. */
@@ -94,7 +93,7 @@ const char *argand_web_host_url(ArgandWebHost *host);
 ArgandResult argand_web_host_step(ArgandWebHost *host, ArgandTimeUs now, const ArgandDispatchPolicy *policy, ArgandWebStep *out);
 
 /* Descriptors to wait on: fills at most capacity records, returns the total. */
-size_t argand_web_host_poll_fds(const ArgandWebHost *host, ArgandWebPollFd *fds, size_t capacity);
+size_t argand_web_host_poll_fds(const ArgandWebHost *host, ArgandPollFd *fds, size_t capacity);
 /* The time by which step should run next; false when nothing is due. */
 bool argand_web_host_deadline(const ArgandWebHost *host, ArgandTimeUs *out);
 

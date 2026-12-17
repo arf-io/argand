@@ -218,7 +218,7 @@ func (tree *Tree) MountBox(parent Node, options MountOptions, box Box) (Node, er
 func labelOptions(text string, palette Style) C.ArgandLabelOptions {
 	return C.ArgandLabelOptions{text: nativeBytes(text), style: C.ArgandLabelStyle{
 		width: C.ArgandWidthPolicy{ambiguous: C.ARGAND_WIDTH_ONE, emoji: C.ARGAND_WIDTH_TWO},
-		wrap:  C.ARGAND_WRAP_NONE, align: C.ARGAND_TEXT_ALIGN_START, direction: C.ARGAND_DIRECTION_AUTO,
+		wrap:  C.ARGAND_WRAP_NONE, align: C.ARGAND_ALIGN_START, direction: C.ARGAND_DIRECTION_AUTO,
 		tab_stop: 4, color: palette.native(),
 	}}
 }

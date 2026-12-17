@@ -38,7 +38,7 @@ Contracts: [window workspace](../CONTRACTS.md#window-workspace-and-panel-content
 ## Stock transitions
 
 ```c
-ArgandWindowTransitionOptions options = {.geometry = ARGAND_WINDOW_GEOMETRY_NATIVE, .shape = ARGAND_WINDOW_SHAPE_ROUNDED,
+ArgandWindowTransitionOptions options = {.geometry = ARGAND_WINDOW_GEOMETRY_NATIVE, .shape = ARGAND_SHAPE_ROUNDED,
                                      .camera = {.position = {0, 12, 48}, .pitch = -9, .fov_degrees = 60}};
 options.set = ARGAND_WINDOW_TRANSITION_SET_BEND;      /* replace the stock bend */
 options.bend = 14;
@@ -169,7 +169,7 @@ ArgandWindowPalette palette;
 const ArgandRgba stops[3] = {{0x64, 0x77, 0x95, 255}, {0xaf, 0x88, 0xbb, 255}, {0x69, 0xa9, 0xa5, 255}};
 ArgandWindowPaletteOptions colors = {.colors = stops, .color_count = 3, .hue_offset = 20};
 argand_window_palette_prepare(&colors, &palette);
-ArgandWindowBackgroundOptions options = {.sampling = ARGAND_WINDOW_BACKGROUND_BRAILLE, .palette = &palette};
+ArgandWindowBackgroundOptions options = {.sampling = ARGAND_GLYPHS_BRAILLE, .palette = &palette};
 ArgandWindowBackground *aurora;
 argand_window_background_create(NULL, "aurora", &options, &aurora);
 const ArgandPanelOptions panel = {.background = {.shade = argand_window_background_shade, .context = aurora}};
@@ -198,8 +198,8 @@ const ArgandPanelOptions panel = {.background = {.shade = argand_window_backgrou
   for the observatory variant, the observatory's stars, which leave a
   trail when its far end is in view and a braille dot otherwise.
 - **Glass.** `argand_window_glass_shade` tints what lies beneath toward a colour,
-  flattens it, and draws a line of ASCII text on each of its first four rows
-  in that row's ink, inside an indent.
+  flattens it, and draws a line of ASCII text on each of its first rows, as
+  many as it is given, in that row's ink, inside an indent.
 
 | Name | What it draws |
 |---|---|
@@ -233,7 +233,7 @@ background. The spatial `backdrop` op takes `windowBackground` and
 `windowBackgroundOptions` and draws the warp's two layers under its own.
 
 ```json
-{"op": "shade", "id": "workspace", "background": "aurora", "repaintUs": 33000,
+{"op": "shade", "id": "workspace", "background": "aurora", "repaintUs": 16666,
  "backgroundOptions": {"sampling": "braille", "palette": {"colors": ["#647795", "#af88bb", "#69a9a5"], "hueOffset": 20}}}
 ```
 

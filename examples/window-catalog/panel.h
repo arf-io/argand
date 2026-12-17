@@ -31,7 +31,7 @@ ArgandResult panel_draw(const UiTarget *target, const ReadablePanel *panel, Arga
                         double columns, double rows, double visibility);
 
 typedef struct PanelWindow {
-    ContentGeometry window;              /* Shape: any ArgandWindowShape. */
+    ContentGeometry window;              /* Shape: any ArgandShape. */
     const double (*polygon)[2];          /* The POLYGON shape's points. */
     size_t polygon_count;
     Vec3 position;

@@ -22,7 +22,7 @@ import sys
 from dataclasses import replace
 
 from argand import Tree
-from argand.canvas import CellRule, LineRule, SampleAverage, SampleOptions, SamplingMode
+from argand.canvas import CellRule, LineRule, SampleAverage, SampleOptions, GlyphStyle
 from argand.color import GamutPolicy, Quantize, RgbaConversion, oklch
 from argand.controls import PanelOptions, ProgressOptions, RuleOptions
 from argand.mix import rgba_mix
@@ -80,7 +80,7 @@ class Sheet:
         sample, and average mixed dots as integers. Each lit cell starts from the cell beneath; cell sampling
         draws a lit cell as a full block of its ink."""
         options = dict(
-            kind=kind, data=tuple(data), sampling=SamplingMode.BRAILLE, average=SampleAverage.SRGB,
+            kind=kind, data=tuple(data), sampling=GlyphStyle.BRAILLE, average=SampleAverage.SRGB,
             foreground=self.ink, background=self.fill, domain=((0, 1), (0, 1)), sample_centers=True,
             ground=PlotGround(PlotGroundKind.BENEATH, 0.0), cell_rule=CellRule.BLOCK, reveal=self.reveal,
             line_rule=LineRule.BRESENHAM)
@@ -120,7 +120,7 @@ def build(tree, sheet, kind, slot, columns):
 
         rule = tree.mount_rule(RuleOptions(color=(sheet.ink, sheet.fill), pattern=GlyphPattern.of("─·_‾-━", 150000)),
                                parent=slot)
-        tree.set_paint_hook(rule, PaintHook(glyph=hue, repaint_us=20000))
+        tree.set_paint_hook(rule, PaintHook(glyph=hue, repaint_us=16666))
     elif kind == "progress":
         # The progress meter is a chart: one bar across the top row of the box, extending from the left.
         value = .8 if active else .35
@@ -141,8 +141,8 @@ def build(tree, sheet, kind, slot, columns):
 
         tree.mount_digits(DigitsOptions(
             value=92 if active else 67, foreground=sheet.ink, background=sheet.fill, face=DigitsFace.SEGMENTS,
-            minimum_digits=2, sampling=SamplingMode.BRAILLE, average=SampleAverage.SRGB,
-            ink=DigitsInk(color=segment_hue, repaint_us=20000), reveal=sheet.reveal,
+            minimum_digits=2, sampling=GlyphStyle.BRAILLE, average=SampleAverage.SRGB,
+            ink=DigitsInk(color=segment_hue, repaint_us=16666), reveal=sheet.reveal,
             ground=PlotGround(PlotGroundKind.BENEATH, 0.0), cell_rule=CellRule.BLOCK), parent=slot)
     elif kind == "donut":
         # Slice hues step around OKLCH. The active state reverses the weights.

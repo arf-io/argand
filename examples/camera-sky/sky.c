@@ -21,9 +21,9 @@ struct Sky {
 
 static int application(const SkyOptions *o, Sky *sky)
 {
-    static const ArgandWindowBackgroundSampling samplings[] = {ARGAND_WINDOW_BACKGROUND_HALF, ARGAND_WINDOW_BACKGROUND_VERTICAL,
-                                                               ARGAND_WINDOW_BACKGROUND_BRAILLE, ARGAND_WINDOW_BACKGROUND_CELL};
-    ArgandWindowBackgroundInfo info;
+    static const ArgandGlyphStyle samplings[] = {ARGAND_GLYPHS_HALF_BLOCK, ARGAND_GLYPHS_HALF_COLUMNS,
+                                                               ARGAND_GLYPHS_BRAILLE, ARGAND_GLYPHS_CELL};
+    ArgandNameInfo info;
     const ArgandWindowPaletteOptions po = {.set = ARGAND_WINDOW_PALETTE_SET_BACKGROUND, .background = rgba(o->background)};
     ArgandWindowPalette palette;
     /* A blank cell's foreground is its own background, as the sky's cell grid draws it. */
@@ -56,7 +56,7 @@ int camera_sky_scene(const SkyOptions *o, ArgandBackdropView *view, Sky **out)
         *out = sky;
         return 1;
     }
-    ArgandSkyInfo info;
+    ArgandNameInfo info;
     ArgandSkyOptions so = {.set = ARGAND_SKY_SET_BACKGROUND | ARGAND_SKY_SET_SAMPLING | ARGAND_SKY_SET_SEED, .background = rgba(o->background),
                            .sampling = o->sampling, .seed = o->seed};
     if (o->kind == SKY_ENVIRONMENT && o->stars) {

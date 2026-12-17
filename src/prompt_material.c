@@ -175,7 +175,7 @@ static int32_t focus_of(const ArgandPromptMaterial *m, ArgandCellSize area)
 static uint32_t field_stock(const ArgandPromptMaterial *m, ArgandCellSize area, uint64_t ms, int32_t xq, int32_t yq)
 {
     const uint32_t base = argand_pm_of(m->base);
-    if (m->effect == ARGAND_PROMPT_MATERIAL_SOLID) return base;
+    if (m->effect == ARGAND_PATTERN_SOLID) return base;
     const int32_t row = yq / 1024, focus = focus_of(m, area), distance = row > focus ? row - focus : focus - row;
     const bool band = m->bands;
     const int32_t sat = band ? decay(m->saturation, m->row_saturation, (uint32_t)distance) : m->saturation;
@@ -186,14 +186,14 @@ static uint32_t field_stock(const ArgandPromptMaterial *m, ArgandCellSize area, 
     const int64_t y = (((int64_t)yq + (int64_t)m->origin_y * 1024) * m->aspect / 1000) / m->scale;
     int64_t field = 0;
     switch (m->effect) {
-        case ARGAND_PROMPT_MATERIAL_LINEAR: field = x + phase; break;
-        case ARGAND_PROMPT_MATERIAL_DIAGONAL: {
+        case ARGAND_PATTERN_LINEAR: field = x + phase; break;
+        case ARGAND_PATTERN_DIAGONAL: {
             const int32_t angle = m->angle * 1024 / 360;
             field = (x * argand_pm_sin(angle + 256) + y * argand_pm_sin(angle)) / 1000 + phase;
             break;
         }
-        case ARGAND_PROMPT_MATERIAL_WAVE: field = x + argand_pm_sin(y + phase) * m->wave_amplitude / 1300 + phase; break;
-        case ARGAND_PROMPT_MATERIAL_ROTATION: field = (x * argand_pm_sin(phase + 256) + y * argand_pm_sin(phase)) / 1000; break;
+        case ARGAND_PATTERN_WAVE: field = x + argand_pm_sin(y + phase) * m->wave_amplitude / 1300 + phase; break;
+        case ARGAND_PATTERN_ROTATING_LINEAR: field = (x * argand_pm_sin(phase + 256) + y * argand_pm_sin(phase)) / 1000; break;
         default: {
             const int64_t xx = x % 8192, yy = y % 8192, radius = (int64_t)isqrt((uint64_t)(xx * xx + yy * yy));
             const int32_t sum = argand_pm_sin(x + phase) + argand_pm_sin(y - phase) + argand_pm_sin((x + y) / 2 + phase * 2) +
@@ -202,8 +202,8 @@ static uint32_t field_stock(const ArgandPromptMaterial *m, ArgandCellSize area, 
             break;
         }
     }
-    const uint32_t hue = m->color == ARGAND_PROMPT_MATERIAL_HUE_WHEEL ? hsv(field * 360 / 1024 + m->base_hue, 1000, 800) :
-        m->color == ARGAND_PROMPT_MATERIAL_RGB_SINE ?
+    const uint32_t hue = m->color == ARGAND_PATTERN_COLOR_HUE_WHEEL ? hsv(field * 360 / 1024 + m->base_hue, 1000, 800) :
+        m->color == ARGAND_PATTERN_COLOR_RGB_SINE ?
             argand_pm_rgb((argand_pm_sin(field) + 1000) * 95 / 1000 + 30, (argand_pm_sin(field + 341) + 1000) * 95 / 1000 + 30,
                           (argand_pm_sin(field + 682) + 1000) * 95 / 1000 + 30) :
         palette_at(m, field);
@@ -464,11 +464,12 @@ typedef struct Stock {
     const char *name, *description, *text;
     Setting settings[12];
     int count;
-    uint32_t palette[ARGAND_PROMPT_MATERIAL_COLORS];
+    ArgandRgba palette[8];          /* The stock materials' own; a material points at them. */
     uint32_t palette_count;
-    uint32_t stars[ARGAND_PROMPT_MATERIAL_COLORS];
+    ArgandRgba stars[8];
     uint32_t star_count;
 } Stock;
+#define C(h) {(uint8_t)((h) >> 16), (uint8_t)((h) >> 8), (uint8_t)(h), 255}
 
 static const char WONDER[] = "leave room for wonder.";
 static const char *const CAPTIONS[ARGAND_PROMPT_MATERIAL_CAPTIONS] = {
@@ -492,75 +493,75 @@ static const char *const CAPTIONS[ARGAND_PROMPT_MATERIAL_CAPTIONS] = {
 };
 static const Stock STOCK[] = {
     {"black-creme", "Warm black under a sparse field of mixed glyph stars, behind a labelled prompt.", WONDER,
-     {{M_LAYOUT, 1}, {M_EFFECT, 0}, {M_STARS, 1}, {M_DENSITY, 165}}, 4, {0}, 0, {0}, 0},
+     {{M_LAYOUT, 1}, {M_EFFECT, 0}, {M_STARS, 1}, {M_DENSITY, 165}}, 4, {{0}}, 0, {{0}}, 0},
     {"lavender-hush", "Warm black under slow lavender braille stars.", WONDER,
      {{M_LAYOUT, 1}, {M_EFFECT, 0}, {M_STARS, 1}, {M_GLYPHS, 1}, {M_DENSITY, 280}, {M_STAR_PERIOD, 2800},
       {M_STAR_RANGE, 8200}, {M_STAR_DUTY, 660}}, 8,
-     {0}, 0, {0xb8a6c8, 0x969dba, 0xbcb0bf, 0x98a8ba}, 4},
+     {{0}}, 0, {C(0xb8a6c8), C(0x969dba), C(0xbcb0bf), C(0x98a8ba)}, 4},
     {"sage-embers", "Warm black with quick sage and ember punctuation sparks.", WONDER,
      {{M_LAYOUT, 1}, {M_EFFECT, 0}, {M_STARS, 1}, {M_GLYPHS, 2}, {M_DENSITY, 170}, {M_STAR_ATTACK, 190},
       {M_STAR_DUTY, 400}, {M_STAR_PERIOD, 1800}, {M_STAR_RANGE, 5800}}, 9,
-     {0}, 0, {0xa8b7a3, 0xc5b69e, 0xb5a092, 0xa3b7b1}, 4},
+     {{0}}, 0, {C(0xa8b7a3), C(0xc5b69e), C(0xb5a092), C(0xa3b7b1)}, 4},
     {"liquid-linen", "A teal and rose gradient sliding sideways, brightest on the prompt's row.", WONDER,
      {{M_LAYOUT, 1}, {M_EFFECT, 1}, {M_STARS, 0}, {M_PERIOD, 1800}, {M_BRIGHTNESS, 720}, {M_SCALE, 65}}, 6,
-     {0x416d78, 0x896273}, 2, {0}, 0},
+     {C(0x416d78), C(0x896273)}, 2, {{0}}, 0},
     {"diagonal-silk", "A diagonal gradient at 38 degrees in indigo, jade and plum.", WONDER,
      {{M_LAYOUT, 1}, {M_EFFECT, 2}, {M_STARS, 0}, {M_PERIOD, 2400}, {M_ANGLE, 38}, {M_BRIGHTNESS, 690},
       {M_SCALE, 45}}, 7,
-     {0x686a8f, 0x43827b, 0x906a7d}, 3, {0}, 0},
+     {C(0x686a8f), C(0x43827b), C(0x906a7d)}, 3, {{0}}, 0},
     {"tidepool", "A rippling wave gradient in blues, sea green and violet.", WONDER,
      {{M_LAYOUT, 1}, {M_EFFECT, 3}, {M_STARS, 0}, {M_PERIOD, 2200}, {M_BRIGHTNESS, 700}, {M_WAVE, 1100}}, 6,
-     {0x526c91, 0x497d73, 0x8a6489}, 3, {0}, 0},
+     {C(0x526c91), C(0x497d73), C(0x8a6489)}, 3, {{0}}, 0},
     {"iris", "A gradient turning once every 9.4 s, in upper half blocks across the whole area.", WONDER,
      {{M_LAYOUT, 0}, {M_EFFECT, 4}, {M_STARS, 0}, {M_PIXELS, 1}, {M_PERIOD, 9400}, {M_BRIGHTNESS, 770},
       {M_SATURATION, 850}, {M_SCALE, 70}}, 8,
-     {0x61639a, 0x488980, 0xaa7583, 0x94815b}, 4, {0}, 0},
+     {C(0x61639a), C(0x488980), C(0xaa7583), C(0x94815b)}, 4, {{0}}, 0},
     {"dusk-plasma", "A slow integer plasma in dusk violet, teal and gold, in upper half blocks.", WONDER,
      {{M_LAYOUT, 0}, {M_EFFECT, 5}, {M_STARS, 0}, {M_PIXELS, 1}, {M_PERIOD, 16000}, {M_BRIGHTNESS, 720},
       {M_SATURATION, 920}, {M_SCALE, 54}}, 8,
-     {0x775583, 0x426f76, 0x806579, 0x807247}, 4, {0}, 0},
+     {C(0x775583), C(0x426f76), C(0x806579), C(0x807247)}, 4, {{0}}, 0},
     {"nebula", "A dim plasma under dense stars, even across every row.", WONDER,
      {{M_LAYOUT, 1}, {M_EFFECT, 5}, {M_STARS, 1}, {M_DENSITY, 220}, {M_PIXELS, 0}, {M_PERIOD, 13000},
       {M_BRIGHTNESS, 490}, {M_ROW_BRIGHTNESS, 1000}, {M_ROW_SATURATION, 1000}, {M_ROW_SPEED, 1000}}, 10,
-     {0}, 0, {0}, 0},
+     {{0}}, 0, {{0}}, 0},
     {"chromatic-type", "Each typed character in the next hue, an orbiting braille cursor and a hue wave below.",
      "the world is your burrito.",
      {{M_LAYOUT, 3}, {M_EFFECT, 0}, {M_STARS, 1}, {M_DENSITY, 80}, {M_HUE_STEP, 27}, {M_HUE_SPEED, 24},
       {M_HUE_SATURATION, 470}, {M_CURSOR, 3}}, 8,
-     {0}, 0, {0}, 0},
+     {{0}}, 0, {{0}}, 0},
     {"quiet-machinery", "A framed playground: menu, live bars, a braille interference graph and an input row.", WONDER,
      {{M_LAYOUT, 2}, {M_EFFECT, 5}, {M_STARS, 1}, {M_DENSITY, 45}, {M_BRIGHTNESS, 160}, {M_PERIOD, 18000},
       {M_HUE_STEP, 8}, {M_HUE_SPEED, 12}}, 8,
-     {0}, 0, {0}, 0},
+     {{0}}, 0, {{0}}, 0},
     {"small-pocket", "The playground dimmed beneath a modal panel with a dotted bar and two buttons.", WONDER,
      {{M_LAYOUT, 2}, {M_EFFECT, 5}, {M_STARS, 1}, {M_DENSITY, 120}, {M_BRIGHTNESS, 330}, {M_PERIOD, 14000},
       {M_MODAL, 1}, {M_HUE_STEP, 10}, {M_HUE_SPEED, 20}}, 9,
-     {0}, 0, {0}, 0},
+     {{0}}, 0, {{0}}, 0},
     {"pearl-signal", "A field instrument: a framed braille interference graph and a live bar over a pale gradient.", WONDER,
      {{M_LAYOUT, 4}, {M_EFFECT, 1}, {M_STARS, 0}, {M_BRIGHTNESS, 140}, {M_PERIOD, 20000}, {M_HUE_STEP, 8},
       {M_HUE_SPEED, 15}}, 7,
-     {0}, 0, {0}, 0},
+     {{0}}, 0, {{0}}, 0},
     {"split-light", "A diagonal gradient in left half blocks, each cell split in two.", WONDER,
      {{M_LAYOUT, 0}, {M_EFFECT, 2}, {M_STARS, 0}, {M_PIXELS, 2}, {M_PERIOD, 7000}, {M_BRIGHTNESS, 730},
       {M_SCALE, 28}, {M_SATURATION, 950}}, 8,
-     {0x457987, 0x9a6786, 0x9a824b, 0x4e7e71}, 4, {0}, 0},
+     {C(0x457987), C(0x9a6786), C(0x9a824b), C(0x4e7e71)}, 4, {{0}}, 0},
     {"braille-field", "A plasma drawn as raised braille dots over the base.", WONDER,
      {{M_LAYOUT, 0}, {M_EFFECT, 5}, {M_STARS, 0}, {M_PIXELS, 4}, {M_PERIOD, 14000}, {M_BRIGHTNESS, 430},
       {M_SCALE, 38}}, 7,
-     {0}, 0, {0}, 0},
+     {{0}}, 0, {{0}}, 0},
     {"plasma-360", "A plasma colored by three phase-shifted sines, in upper half blocks.", WONDER,
      {{M_LAYOUT, 0}, {M_EFFECT, 5}, {M_COLOR, 2}, {M_STARS, 0}, {M_PIXELS, 1}, {M_PERIOD, 14000},
       {M_BRIGHTNESS, 570}, {M_SATURATION, 480}, {M_SCALE, 60}}, 9,
-     {0}, 0, {0}, 0},
+     {{0}}, 0, {{0}}, 0},
 };
 enum { STOCK_COUNT = sizeof(STOCK) / sizeof(*STOCK) };
 
 size_t argand_prompt_material_count(void) { return STOCK_COUNT; }
 
-ArgandResult argand_prompt_material_info(size_t index, ArgandPromptMaterialInfo *out)
+ArgandResult argand_prompt_material_info(size_t index, ArgandNameInfo *out)
 {
     if (!out || index >= STOCK_COUNT) return ARGAND_RESULT_INVALID_ARGUMENT;
-    *out = (ArgandPromptMaterialInfo){STOCK[index].name, STOCK[index].description};
+    *out = (ArgandNameInfo){STOCK[index].name, STOCK[index].description};
     return ARGAND_RESULT_OK;
 }
 
@@ -575,11 +576,11 @@ ArgandResult argand_prompt_material_find(const char *name, size_t *index)
 /* What every stock material starts from. */
 static ArgandPromptMaterial defaults(void)
 {
-    static const uint32_t palette[4] = {0x654f72, 0x356a6a, 0x735569, 0x817451};
-    static const uint32_t stars[6] = {0xb6a4c4, 0x9fb9b0, 0xc7bca7, 0x9cacca, 0xc6a0aa, 0xadbdbb};
+    static const ArgandRgba palette[4] = {C(0x654f72), C(0x356a6a), C(0x735569), C(0x817451)};
+    static const ArgandRgba stars[6] = {C(0xb6a4c4), C(0x9fb9b0), C(0xc7bca7), C(0x9cacca), C(0xc6a0aa), C(0xadbdbb)};
     ArgandPromptMaterial m;
     memset(&m, 0, sizeof m);
-    m.effect = ARGAND_PROMPT_MATERIAL_SOLID;
+    m.effect = ARGAND_PATTERN_SOLID;
     m.layout = ARGAND_PROMPT_LAYOUT_PROMPT;
     m.seed = 73419;
     m.period_ms = 3200;
@@ -591,7 +592,7 @@ static ArgandPromptMaterial defaults(void)
     m.saturation = 700;
     m.brightness = 500;
     m.grain = 12;
-    for (int i = 0; i < 4; i++) m.palette[i] = argand_pm_rgba(palette[i]);
+    m.palette = palette;
     m.palette_count = 4;
     m.focus_row = -1;
     m.row_speed = 500;
@@ -605,7 +606,7 @@ static ArgandPromptMaterial defaults(void)
     m.star_attack = 350;
     m.star_floor = 25;
     m.star_peak = 1000;
-    for (int i = 0; i < 6; i++) m.star_palette[i] = argand_pm_rgba(stars[i]);
+    m.star_palette = stars;
     m.star_palette_count = 6;
     m.foreground = argand_pm_rgba(0xd6ccbc);
     m.base = argand_pm_rgba(0x11100e);
@@ -625,7 +626,7 @@ static void apply(ArgandPromptMaterial *m, Setting s)
 {
     const int32_t v = s.value;
     switch (s.member) {
-        case M_EFFECT: m->effect = (ArgandPromptMaterialEffect)v; break;
+        case M_EFFECT: m->effect = (ArgandPattern)v; break;
         case M_LAYOUT: m->layout = (ArgandPromptMaterialLayout)v; break;
         case M_STARS: m->stars = v != 0; break;
         case M_DENSITY: m->star_density = v; break;
@@ -649,9 +650,11 @@ static void apply(ArgandPromptMaterial *m, Setting s)
         case M_PIXELS: m->pixels = (ArgandPromptMaterialPixels)v; break;
         case M_CURSOR: m->cursor = (ArgandPromptMaterialCursor)v; break;
         case M_MODAL: m->modal = v != 0; break;
-        case M_COLOR: m->color = (ArgandPromptMaterialColor)v; break;
+        case M_COLOR: m->color = (ArgandPatternColor)v; break;
     }
 }
+
+#undef C
 
 ArgandResult argand_prompt_material_stock(const char *name, ArgandPromptMaterial *out)
 {
@@ -661,13 +664,11 @@ ArgandResult argand_prompt_material_stock(const char *name, ArgandPromptMaterial
     ArgandPromptMaterial m = defaults();
     for (int i = 0; i < s->count; i++) apply(&m, s->settings[i]);
     if (s->palette_count) {
-        memset(m.palette, 0, sizeof m.palette);
-        for (uint32_t i = 0; i < s->palette_count; i++) m.palette[i] = argand_pm_rgba(s->palette[i]);
+        m.palette = s->palette;
         m.palette_count = s->palette_count;
     }
     if (s->star_count) {
-        memset(m.star_palette, 0, sizeof m.star_palette);
-        for (uint32_t i = 0; i < s->star_count; i++) m.star_palette[i] = argand_pm_rgba(s->stars[i]);
+        m.star_palette = s->stars;
         m.star_palette_count = s->star_count;
     }
     /* The materials drawn around a prompt fall off from its row. */
@@ -683,7 +684,7 @@ static bool within(int64_t v, int64_t lo, int64_t hi) { return v >= lo && v <= h
 bool argand_prompt_material_valid(const ArgandPromptMaterial *m)
 {
     if (!m) return false;
-    if ((unsigned)m->effect > ARGAND_PROMPT_MATERIAL_PLASMA || (unsigned)m->color > ARGAND_PROMPT_MATERIAL_RGB_SINE ||
+    if ((unsigned)m->effect > ARGAND_PATTERN_PLASMA || (unsigned)m->color > ARGAND_PATTERN_COLOR_RGB_SINE ||
         (unsigned)m->pixels > ARGAND_PROMPT_PIXELS_BRAILLE || (unsigned)m->layout > ARGAND_PROMPT_LAYOUT_SCOPE ||
         (unsigned)m->cursor > ARGAND_PROMPT_CURSOR_ORBIT || (unsigned)m->star_glyphs > ARGAND_PROMPT_STARS_CUSTOM)
         return false;
@@ -694,13 +695,13 @@ bool argand_prompt_material_valid(const ArgandPromptMaterial *m)
         !within(m->period_ms, 1, 86400000) || !within(m->phase, -360000, 360000) || !within(m->angle, -360000, 360000) ||
         !within(m->base_hue, -360000, 360000) || !within(m->scale, 1, 65536) || !within(m->aspect, 1, 100000) ||
         !within(m->wave_amplitude, 0, 100000) || !within(m->saturation, 0, 1000) || !within(m->brightness, 0, 1000) ||
-        !within(m->grain, 0, 1000) || !within(m->palette_count, 1, ARGAND_PROMPT_MATERIAL_COLORS) ||
+        !within(m->grain, 0, 1000) || !m->palette_count || !m->palette ||
         !within(m->focus_row, -1, 1000000) || !within(m->row_speed, 1, 1000000) || !within(m->row_saturation, 0, 1000) ||
         !within(m->row_brightness, 0, 1000) || !within(m->star_density, 0, 1000) ||
-        !within(m->glyph_count, 0, ARGAND_PROMPT_MATERIAL_GLYPHS) || !within(m->star_period_ms, 1, 1000000) ||
+        (m->glyph_count && !m->glyphs) || !within(m->star_period_ms, 1, 1000000) ||
         !within(m->star_period_range_ms, 0, 1000000) || !within(m->star_duty, 0, 1000) ||
         !within(m->star_attack, 0, 1000) || !within(m->star_floor, 0, 1000) || !within(m->star_peak, 0, 1000) ||
-        !within(m->star_palette_count, 1, ARGAND_PROMPT_MATERIAL_COLORS) || !within(m->hue_step, -360000, 360000) ||
+        !m->star_palette_count || !m->star_palette || !within(m->hue_step, -360000, 360000) ||
         !within(m->hue_speed, -360000, 360000) || !within(m->hue_saturation, 0, 1000) ||
         !within(m->hue_brightness, 0, 1000) || !within(m->text_scrim, 0, 1000) || !within(m->value, 0, 1000000))
         return false;

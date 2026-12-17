@@ -185,7 +185,7 @@ func TestSpatialLinesPointsLightAndShade(t *testing.T) {
 	if calls < 16 || rasterAt(t, raster, 0, 0).Color.Red != 9 || rasterAt(t, raster, 1, 0).Covered {
 		t.Fatalf("Go shade: %d calls, %+v %+v", calls, rasterAt(t, raster, 0, 0), rasterAt(t, raster, 1, 0))
 	}
-	frame, err := raster.FrameWith(SampleOptions{Mode: SampleBraille, Average: AverageLast})
+	frame, err := raster.FrameWith(SampleOptions{Mode: GlyphsBraille, Average: AverageLast})
 	mustOK(t, err)
 	frame.Close()
 }
@@ -259,7 +259,7 @@ func TestMountedModelView(t *testing.T) {
 	mustOK(t, tree.SetModelView(node, options))
 	mustOK(t, tree.Tick(0, MotionFull))
 	mustOK(t, tree.Publish(size))
-	if next, _ := tree.NextUpdate(); !next.Scheduled || next.At != 33000 {
+	if next, _ := tree.NextUpdate(); !next.Scheduled || next.At != 16666 {
 		t.Fatalf("turn cadence = %+v", next)
 	}
 	before, _, _ := tree.ModelViewHit(node, Point{12, 6})

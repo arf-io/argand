@@ -20,7 +20,7 @@ pub fn feed() -> Box<dyn Feed> {
 
 impl Feed for Signal {
     fn feed(&mut self, scene: &mut Scene, now: u64) -> Result<(), SceneError> {
-        if self.last_feed != 0 && now.wrapping_sub(self.last_feed) < 90000 {
+        if self.last_feed != 0 && now.wrapping_sub(self.last_feed) < 16666 { // a frame at 60 a second
             return Ok(());
         }
         self.last_feed = now;

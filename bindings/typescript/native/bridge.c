@@ -140,7 +140,7 @@ static ArgandRgba color(uint32_t value)
 static ArgandLabelOptions label_options(const char *data, uint32_t count, uint32_t foreground, uint32_t background)
 {
     return (ArgandLabelOptions){.text = {data, count}, .style = {
-        .width = {ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+        .width = {ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
         .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .color = {color(foreground), color(background)}
     }};
 }

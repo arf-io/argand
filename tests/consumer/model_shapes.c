@@ -79,7 +79,7 @@ static int drawn(const Shown *shown)
 static ArgandModelViewOptions shaped(const ArgandSpatialMesh *mesh)
 {
     ArgandModelViewOptions options = argand_model_view_options(mesh);
-    options.sample.mode = ARGAND_SAMPLE_SHAPES;
+    options.sample.mode = ARGAND_GLYPHS_SHAPES;
     return options;
 }
 

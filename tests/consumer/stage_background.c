@@ -127,7 +127,7 @@ static void names(void)
     static const char *const kinds[] = {"solid", "linear", "diagonal", "wave", "rotating-linear", "plasma", "concentric",
                                         "moire", "aurora", "interference", "chevrons", "diamond"};
     for (size_t i = 0; i < argand_stage_background_count(); ++i) {
-        ArgandStageBackgroundInfo info;
+        ArgandNameInfo info;
         size_t index = 99;
         OK(argand_stage_background_info(i, &info));
         CHECK(!strcmp(info.name, kinds[i]) && info.description && info.description[0]);
@@ -135,11 +135,11 @@ static void names(void)
         CHECK(index == i);
         ArgandStageBackground b;
         OK(argand_stage_background_stock(info.name, &b));
-        CHECK(argand_stage_background_valid(&b) && b.pattern.kind == (ArgandPatternKind)i && b.grid == ARGAND_STAGE_HALVES && b.stars);
+        CHECK(argand_stage_background_valid(&b) && b.pattern.kind == (ArgandPattern)i && b.grid == ARGAND_GLYPHS_HALF_BLOCK && b.stars);
         /* Every background moves: its pattern, or its stars over a solid. */
         CHECK(moved(&b, 0, 1300000) > 0);
     }
-    ArgandStageBackgroundInfo info;
+    ArgandNameInfo info;
     size_t index;
     CHECK(argand_stage_background_info(12, &info) == ARGAND_RESULT_OUT_OF_RANGE);
     CHECK(argand_stage_background_find("no-such", &index) == ARGAND_RESULT_INVALID_ARGUMENT);
@@ -168,9 +168,9 @@ static void parameters(void)
 {
     ArgandStageBackground stock, b;
     OK(argand_stage_background_stock("aurora", &stock));
-    b = stock; b.grid = ARGAND_STAGE_BRAILLE;
+    b = stock; b.grid = ARGAND_GLYPHS_BRAILLE;
     CHECK(changed(&stock, &b, 900000) > 100);
-    b = stock; b.grid = ARGAND_STAGE_CELLS; b.ink = (ArgandRgba){255, 0, 0, 255};
+    b = stock; b.grid = ARGAND_GLYPHS_CELL; b.ink = (ArgandRgba){255, 0, 0, 255};
     CHECK(changed(&stock, &b, 900000) > 100);
     b = stock; b.seed = 99;
     CHECK(changed(&stock, &b, 900000) > 0);
@@ -201,13 +201,17 @@ static void refusals(void)
     ArgandStageImpulse e = {.kind = ARGAND_STAGE_RIPPLE, .strength = 500};
 #define REFUSED(change) do { b = stock; change; CHECK(!argand_stage_background_valid(&b)); \
         ArgandStage *s = NULL; CHECK(argand_stage_create(NULL, &b, &s) == ARGAND_RESULT_INVALID_ARGUMENT && !s); } while (0)
-    REFUSED(b.grid = (ArgandStageGrid)4);
+    REFUSED(b.grid = (ArgandGlyphStyle)4);
     REFUSED(b.star_min_ms = 0);
     REFUSED(b.star_density = 1001);
     REFUSED(b.star_glyph_count = 0);
-    REFUSED(b.star_glyph_count = 33);
+    REFUSED(b.star_glyphs = NULL);
     REFUSED(b.star_color_count = 0);
-    REFUSED(b.nova_glyph_count = 17);
+    REFUSED(b.star_colors = NULL);
+    REFUSED(b.nova_glyph_count = 0);
+    REFUSED(b.nova_glyphs = NULL);
+    REFUSED(b.pattern.palette = NULL);
+    REFUSED(b.pattern.palette_count = 0);
     REFUSED(b.nova_cycle_ms = 0);
     REFUSED(b.ripple_width = 0);
     REFUSED(b.ripple_rings = 17);
@@ -226,7 +230,7 @@ static void refusals(void)
 static ArgandResult marked(void *user, const ArgandBackdropView *view, ArgandCellLayer *cells)
 {
     ArgandResult r = argand_stage_stars_paint(user, view, cells);
-    ArgandLayerCell cell;
+    ArgandDrawnCell cell;
     if (!r) r = argand_cell_layer_get(cells, (ArgandCellPoint){3, 3}, &cell);
     cell.scalar = 'X';
     return r ? r : argand_cell_layer_set(cells, (ArgandCellPoint){3, 3}, cell);
@@ -316,22 +320,23 @@ static void scene_fields(void)
                      "{\"x\":60.5,\"y\":15,\"atMs\":100,\"strength\":500,\"kind\":\"nova\",\"id\":9}]}}");
     OK(argand_stage_background_stock("concentric", &b));
     b.pattern.period_ms = 2500;
+    static const ArgandRgba palette[] = {{0x69, 0x39, 0xc7, 255}, {0xec, 0x50, 0x9d, 255}, {0xff, 0x99, 0x66, 255}};
+    static const uint32_t stars[] = {42, 43, 10022}, novas[] = {46, 111, 79};
+    static const ArgandRgba colors[] = {{255, 255, 255, 255}, {128, 128, 128, 255}};
     b.pattern.palette_count = 3;
-    b.pattern.palette[0] = (ArgandRgba){0x69, 0x39, 0xc7, 255};
-    b.pattern.palette[1] = (ArgandRgba){0xec, 0x50, 0x9d, 255};
-    b.pattern.palette[2] = (ArgandRgba){0xff, 0x99, 0x66, 255};
+    b.pattern.palette = palette;
     b.pattern.base = (ArgandRgba){0x10, 0x12, 0x1b, 255};
     b.pattern.focus = ARGAND_PATTERN_FOCUS_RADIAL;
     b.pattern.origin_x = 3;
     b.pattern.origin_y = -2;
     b.pattern.reverse = true;
-    b.grid = ARGAND_STAGE_BRAILLE;
+    b.grid = ARGAND_GLYPHS_BRAILLE;
     b.seed = 11;
     b.star_density = 200;
-    b.star_glyph_count = 3; b.star_glyphs[0] = 42; b.star_glyphs[1] = 43; b.star_glyphs[2] = 10022;
-    b.star_color_count = 2; b.star_colors[0] = (ArgandRgba){255, 255, 255, 255}; b.star_colors[1] = (ArgandRgba){128, 128, 128, 255};
+    b.star_glyph_count = 3; b.star_glyphs = stars;
+    b.star_color_count = 2; b.star_colors = colors;
     b.nova_chance = 900; b.nova_cycle_ms = 1200; b.nova_duration_ms = 900;
-    b.nova_glyph_count = 3; b.nova_glyphs[0] = 46; b.nova_glyphs[1] = 111; b.nova_glyphs[2] = 79;
+    b.nova_glyph_count = 3; b.nova_glyphs = novas;
     b.ripple_rings = 4; b.ripple_width = 600; b.ripple_speed = 5000;
     const ArgandStageImpulse impulses[] = {{.x = 5120, .y = 2560, .at_ms = 0, .strength = 1000, .kind = ARGAND_STAGE_RIPPLE, .id = 5},
                                            {.x = 15488, .y = 3840, .at_ms = 100, .strength = 500, .kind = ARGAND_STAGE_NOVA, .id = 9}};
@@ -377,7 +382,7 @@ static void scene_fields(void)
     if (choices) choices = strstr(choices, "\"solid\",\"linear\",\"diagonal\"");
     CHECK(choices != NULL);
     for (size_t i = 0; choices && i < argand_stage_background_count(); ++i) {
-        ArgandStageBackgroundInfo info;
+        ArgandNameInfo info;
         OK(argand_stage_background_info(i, &info));
         const size_t n = strlen(info.name);
         CHECK(choices[0] == '"' && !strncmp(choices + 1, info.name, n) && choices[n + 1] == '"');
@@ -389,9 +394,50 @@ static void scene_fields(void)
     argand_scene_destroy(scene);
 }
 
+/* More colors and glyphs than the 32, 32 and 16 a background once held: the
+ * stage keeps its own copy, and draws the stars past the old 32nd. */
+static void many(void)
+{
+    ArgandStageBackground b;
+    OK(argand_stage_background_stock("plasma", &b));
+    ArgandRgba palette[40], colors[40];
+    uint32_t stars[40], novas[20];
+    for (uint32_t i = 0; i < 40; ++i) {
+        palette[i] = (ArgandRgba){(uint8_t)(i * 6), 40, 200, 255};
+        colors[i] = (ArgandRgba){200, (uint8_t)(i * 6), 90, 255};
+        stars[i] = 0x2800 + 1 + i;
+    }
+    for (uint32_t i = 0; i < 20; ++i) novas[i] = 'a' + i;
+    b.pattern.palette = palette; b.pattern.palette_count = 40;
+    b.star_colors = colors; b.star_color_count = 40;
+    b.star_glyphs = stars; b.star_glyph_count = 40;
+    b.nova_glyphs = novas; b.nova_glyph_count = 20;
+    b.star_density = 1000; b.star_duty = 1000; b.star_attack = 0;
+    ArgandStage *stage;
+    OK(argand_stage_create(NULL, &b, &stage));
+    const ArgandStageBackground *kept = argand_stage_background(stage);
+    CHECK(kept->star_glyphs != stars && kept->star_colors != colors && kept->pattern.palette != palette && kept->nova_glyphs != novas);
+    stars[39] = 0; palette[39].red = 1; colors[39].green = 1; novas[19] = 0;
+    CHECK(kept->star_glyph_count == 40 && kept->star_glyphs[39] == 0x2800 + 40 && kept->pattern.palette[39].red == 234 &&
+          kept->star_colors[39].green == 234 && kept->nova_glyph_count == 20 && kept->nova_glyphs[19] == 'a' + 19);
+    argand_stage_destroy(stage);
+    stars[39] = 0x2800 + 40;
+    ArgandFrame *frame = stage_frame(&b, 2000000);
+    size_t late = 0;
+    ArgandCellView cell;
+    const ArgandCellSize size = frame ? argand_frame_size(frame) : (ArgandCellSize){0, 0};
+    for (int32_t y = 0; y < (int32_t)size.rows; ++y)
+        for (int32_t x = 0; x < (int32_t)size.columns; ++x)
+            if (!argand_frame_cell(frame, (ArgandCellPoint){x, y}, &cell) && scalar_of(cell.glyph) > 0x2800 + 32 &&
+                scalar_of(cell.glyph) <= 0x2800 + 40) late++;
+    CHECK(frame && late > 0);
+    argand_frame_destroy(frame);
+}
+
 int main(void)
 {
     names();
+    many();
     pinned();
     parameters();
     refusals();

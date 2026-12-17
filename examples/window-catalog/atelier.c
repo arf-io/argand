@@ -194,11 +194,12 @@ static ArgandResult build_texture(ArgandFrame *out, const AtelierWindow *a, Arga
     if (chrome->profile == 2) { glyphs[0] = 0x2014; glyphs[1] = 0x25a1; glyphs[2] = 0x25d0; }
     if (chrome->profile == 3) memcpy(glyphs, chrome->glyphs, sizeof(glyphs));
     const bool left = chrome->profile == 0 || (chrome->profile == 3 && chrome->left);
-    ArgandWindowChrome tools = {.count = 4, .side = left ? ARGAND_WINDOW_CHROME_LEFT : ARGAND_WINDOW_CHROME_RIGHT,
-                                .control = {chrome->tool_width, th}, .inset = 1, .placement = ARGAND_WINDOW_CHROME_TEXT_MIDDLE};
+    ArgandWindowControl controls[4];
+    const ArgandWindowChrome tools = {.controls = controls, .count = 4, .side = left ? ARGAND_WINDOW_CHROME_LEFT : ARGAND_WINDOW_CHROME_RIGHT,
+                                      .control = {chrome->tool_width, th}, .inset = 1, .placement = ARGAND_WINDOW_CHROME_TEXT_MIDDLE};
     for (int i = 0; i < 4; ++i) {
         const int act = chrome->profile == 3 ? chrome->order[i] : chrome->profile == 0 ? (i + 3) % 4 : i;
-        tools.controls[i] = (ArgandWindowControl){.action = actions[act], .glyph = argand_glyph_scalar(glyphs[act]),
+        controls[i] = (ArgandWindowControl){.action = actions[act], .glyph = argand_glyph_scalar(glyphs[act]),
                                                   .ink = {.foreground = RGB(colors[act]), .background = RGB(colors[act])}};
     }
     ArgandNodeId node;
@@ -234,7 +235,7 @@ static ArgandResult build_texture(ArgandFrame *out, const AtelierWindow *a, Arga
             r = argand_canvas_point(canvas, (ArgandCellPoint){x, y}, (ArgandCanvasInk){.color = RGB(palette_ink(palette, 170 + k * 2)), .owner = 0, .composite = NULL});
         }
         if (r == ARGAND_RESULT_OK)
-            r = argand_canvas_render_with(canvas, (ArgandCanvasRender){.sample = {.mode = ARGAND_SAMPLE_BRAILLE, .average = ARGAND_AVERAGE_LAST}, .coverage = ARGAND_COVERAGE_GEOMETRIC},
+            r = argand_canvas_render_with(canvas, (ArgandCanvasRender){.sample = {.mode = ARGAND_GLYPHS_BRAILLE, .average = ARGAND_AVERAGE_LAST}, .coverage = ARGAND_COVERAGE_GEOMETRIC},
                                           NULL, &dots);
         if (r == ARGAND_RESULT_OK) p.layers[p.count++] = (Layer){dots, {0, 0}, INK_DOT, .88};
         const char *footer = "PEARL / 60 Hz PRESENTATION";
@@ -286,7 +287,7 @@ ArgandResult atelier_draw_window(const UiTarget *target, const AtelierView *view
     const ArgandWindowTransitionOptions options = {
         .set = ARGAND_WINDOW_TRANSITION_SET_OVERSHOOT | ARGAND_WINDOW_TRANSITION_SET_BEND | ARGAND_WINDOW_TRANSITION_SET_SCATTER |
                ARGAND_WINDOW_TRANSITION_SET_ALPHA | ARGAND_WINDOW_TRANSITION_SET_FADE | ARGAND_WINDOW_TRANSITION_SET_BODY,
-        .geometry = ARGAND_WINDOW_GEOMETRY_TEXEL, .shape = (ArgandWindowShape)a->shape, .overshoot = a->overshoot, .bend = a->bend,
+        .geometry = ARGAND_WINDOW_GEOMETRY_TEXEL, .shape = (ArgandShape)a->shape, .overshoot = a->overshoot, .bend = a->bend,
         .scatter = a->scatter, .alpha = a->alpha, .position = {x, y, a->position.z * (1 - p)}, .yaw = a->yaw * (1 - p),
         .pitch = a->pitch * (1 - p), .roll = a->roll * (1 - p),
         .camera = {.position = {from->position.x, from->position.y, from->position.z}, .yaw = from->yaw, .pitch = from->pitch,

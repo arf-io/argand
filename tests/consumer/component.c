@@ -60,8 +60,8 @@ int main(int argc, char **argv)
     const ArgandCellPoint first = {1,0}, second = {2,0};
     ArgandNodeGeometry geometry;
     if (argc > 1 && !strcmp(argv[1], "stack")) {
-        const ArgandBoxLayout stack = {.kind=ARGAND_BOX_LAYOUT_STACK,.horizontal=ARGAND_BOX_CENTER,
-            .vertical=ARGAND_BOX_CENTER};
+        const ArgandBoxLayout stack = {.kind=ARGAND_BOX_LAYOUT_STACK,.horizontal=ARGAND_ALIGN_CENTER,
+            .vertical=ARGAND_ALIGN_CENTER};
         REQUIRE(argand_box_layout_mount(tree, (ArgandNodeId){0}, options, &stack, &root) == ARGAND_RESULT_OK);
     } else {
         REQUIRE(argand_tree_mount(tree, (ArgandNodeId){0}, &center, NULL, options, &root) == ARGAND_RESULT_OK);

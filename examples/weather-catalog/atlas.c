@@ -35,8 +35,8 @@ static ArgandVec3 leaf_vertex(const Leaf *l, double x, double y)
 static ArgandResult draw_leaf(ArgandLayerRaster *r, const ArgandLayerCamera *view, const Leaf *l, uint32_t color, double alpha,
                               uint32_t owner)
 {
-    const ArgandLayerTag outline = {.owner = owner, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_SAMPLE_BRAILLE};
-    const ArgandLayerTag blade = {.owner = owner, .role = ARGAND_LAYER_BLADE, .priority = 2, .sampling = ARGAND_SAMPLE_BRAILLE};
+    const ArgandLayerTag outline = {.owner = owner, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_GLYPHS_BRAILLE};
+    const ArgandLayerTag blade = {.owner = owner, .role = ARGAND_LAYER_BLADE, .priority = 2, .sampling = ARGAND_GLYPHS_BRAILLE};
     if (!l->on_floor && look_cos(l->roll) * look_cos(l->pitch) < 0) color = look_mix(color, 0xbcaa7c, .3);
     ArgandVec3 previous = {0, 0, 0};
     ArgandResult s = ARGAND_RESULT_OK;
@@ -71,10 +71,10 @@ static ArgandResult draw_leaf(ArgandLayerRaster *r, const ArgandLayerCamera *vie
  * translucent triangles at the floor's height, owner 1, in the floor's
  * sampling. In braille the grid lines own their dot detail below other
  * detail owners; the matte never does. */
-ArgandResult floor_draw(ArgandLayerRaster *r, const ArgandLayerCamera *view, double h, double alpha, ArgandSamplingMode sampling)
+ArgandResult floor_draw(ArgandLayerRaster *r, const ArgandLayerCamera *view, double h, double alpha, ArgandGlyphStyle sampling)
 {
     const ArgandLayerTag tag = {.owner = 1, .role = ARGAND_LAYER_FILL, .priority = 0, .sampling = sampling};
-    const ArgandLayerTag grid = sampling == ARGAND_SAMPLE_BRAILLE ? (ArgandLayerTag){.owner = 1, .role = ARGAND_LAYER_DETAIL, .priority = 1, .sampling = sampling} : tag;
+    const ArgandLayerTag grid = sampling == ARGAND_GLYPHS_BRAILLE ? (ArgandLayerTag){.owner = 1, .role = ARGAND_LAYER_DETAIL, .priority = 1, .sampling = sampling} : tag;
     ArgandResult s = ARGAND_RESULT_OK;
     for (int i = -10; i <= 10 && s == ARGAND_RESULT_OK; i++) {
         s = argand_layer_raster_line(r, view, (ArgandVec3){i * 5, h, -50}, (ArgandVec3){i * 5, h, 50}, (ArgandLayerInk){.color = rgb(0x547b77), .alpha = alpha, .tag = grid});
@@ -112,7 +112,7 @@ ArgandResult atlas_floor_samples(const Scene *scene, int profile)
 {
     (void)profile;
     const ArgandLayerCamera view = scene_layer_view(scene);
-    ArgandResult r = floor_draw(scene->raster, &view, 0, .14, ARGAND_SAMPLE_HALF_BLOCK);
+    ArgandResult r = floor_draw(scene->raster, &view, 0, .14, ARGAND_GLYPHS_HALF_BLOCK);
     /* Each emitter bears one leaf at the first step and holds it still. */
     const uint64_t step = ((scene->now + 1) * 120 - 1) / 1000000;
     if (step < 1) return r;
@@ -218,7 +218,7 @@ ArgandResult atlas_emitter_samples(const Scene *scene, int profile)
 {
     (void)profile;
     const ArgandLayerCamera view = scene_layer_view(scene);
-    ArgandResult r = floor_draw(scene->raster, &view, 0, .16, ARGAND_SAMPLE_HALF_BLOCK);
+    ArgandResult r = floor_draw(scene->raster, &view, 0, .16, ARGAND_GLYPHS_HALF_BLOCK);
     ArgandWeatherOptions o = scene_weather_options(scene, "snowglobe");
     o.set |= ARGAND_WEATHER_SET_COUNT | ARGAND_WEATHER_SET_RUNNING | ARGAND_WEATHER_SET_VELOCITY | ARGAND_WEATHER_SET_DRAG |
              ARGAND_WEATHER_SET_DEPOSITS | ARGAND_WEATHER_SET_SETTLE_INK | ARGAND_WEATHER_SET_SEED;

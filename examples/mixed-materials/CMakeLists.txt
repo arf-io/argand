@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandMixedMaterials LANGUAGES C)
 
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS argand spatial)
+find_package(Argand 0.2 CONFIG REQUIRED COMPONENTS argand spatial)
 
 # The environment is the SDK's wave sky and study starfield, composed as
 # camera-sky composes them.

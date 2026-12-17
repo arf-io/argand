@@ -188,7 +188,7 @@ func main() {
 
 go 1.23
 
-require github.com/arf-io/argand/bindings/go v0.1.0
+require github.com/arf-io/argand/bindings/go v0.2.0
 `;
     const readme = `# Argand Workshop scene for Go
 
@@ -198,7 +198,7 @@ verified offline proxy and set GOSUMDB=off to use that proxy without a
 network checksum lookup.
 
     go mod download github.com/arf-io/argand/bindings/go
-    go run github.com/arf-io/argand/bindings/go/cmd/argand-config@v0.1.0 \\
+    go run github.com/arf-io/argand/bindings/go/cmd/argand-config@v0.2.0 \\
       -prefix /path/to/argand -components graph,spatial,simulation > cgo.env
     . ./cgo.env
     go run -tags "$ARGAND_GO_TAGS" .

@@ -99,7 +99,7 @@ type App struct {
 func (app *App) Main(args []string) int {
 	flags := flag.NewFlagSet(app.Title, flag.ContinueOnError)
 	seconds := flags.Float64("seconds", -1, "run headless this long (default 4 with --dump)")
-	fps := flags.Float64("fps", 30, "headless frames per second")
+	fps := flags.Float64("fps", 60, "headless frames per second")
 	dump := flags.String("dump", "", "headless: write the last frame as cells to this path")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
 		return 2

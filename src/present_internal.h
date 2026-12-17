@@ -55,6 +55,10 @@ char *argand_ansi_buffer_reserve(ArgandAnsiBuffer *buffer, size_t extra);
 ArgandResult argand_ansi_buffer_append(ArgandAnsiBuffer *buffer, ArgandByteView bytes);
 void argand_ansi_buffer_release(ArgandAnsiBuffer *buffer);
 
+/* Damage a presenter may take: NULL, or a known reason with at most ARGAND_DAMAGE_RECTS rectangles, and
+ * rectangles wherever the count is not zero. */
+bool argand_damage_view_valid(const ArgandDamageView *damage);
+
 /* Encode a full presentation (clear and repaint, or plain rows) into a
  * buffer instead of writing per cell. `clear` is used when interactive. */
 ArgandResult argand_ansi_encode_full(const ArgandAnsiPresenter *presenter, const ArgandFrame *frame, ArgandByteView clear,

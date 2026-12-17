@@ -112,7 +112,7 @@ ArgandResult argand_go_present_ansi(const ArgandFrame *frame, uintptr_t handle, 
     ArgandAnsiPresenter ansi = {.capabilities = capabilities, .matte = matte, .palette = palette,
                                 .write = write_ansi, .write_context = (void *)handle};
     const ArgandFrameSink sink = {.context = &ansi, .present = argand_ansi_present};
-    return argand_frame_present(&sink, frame, now);
+    return argand_frame_present(&sink, frame, NULL, now);
 }
 
 ArgandKeyInput argand_go_event_key(const ArgandEvent *input)

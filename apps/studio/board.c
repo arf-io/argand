@@ -21,7 +21,7 @@ static const char BOARD_ID[] = "boardpiece";
 static int least(int a, int b) { return a < b ? a : b; }
 static int most(int a, int b) { return a > b ? a : b; }
 
-enum { TILES = 48, TRIED = 160, MODS = 220, SETTLED_US = 2600000, TILE_STEP_US = 33000 };
+enum { TILES = 48, TRIED = 160, MODS = 220, SETTLED_US = 2600000, TILE_STEP_US = ARGAND_FRAME_US };
 
 typedef struct Tile {
     char label[80];
@@ -676,7 +676,7 @@ static void tile_run(Tile *tile, ArgandTimeUs now, bool still)
     if (tile->failed || !tile->scene) return;
     /* What has come to rest begins again, so that an entrance can be seen. */
     if (tile->moved && !still && !tile->feed && !tile->saved && now - tile->changed > SETTLED_US && !tile_start(tile, tile->w, tile->h, now)) return;
-    if (tile->frame && now - tile->stepped < ((tile->feed || tile->saved) && tile != &board.base ? TILE_STEP_US * 3 : TILE_STEP_US)) return;
+    if (tile->frame && now - tile->stepped < TILE_STEP_US) return;
     tile->stepped = now;
     if (!tile_at(tile, now - tile->from)) { tile_stop(tile); tile->failed = true; }
 }

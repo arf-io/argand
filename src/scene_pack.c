@@ -12,6 +12,7 @@
 
 #include <argand/page_palette.h>
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -138,6 +139,20 @@ static char *name_part(ArgandScene *s, const char *text, size_t n)
 }
 static void name_free(ArgandScene *s, char *name) { argand_heap_free(&s->allocator, name); }
 
+/* A text made by a format, as long as it comes out, on the scene's allocator; NULL when there is no memory. */
+static char *built(ArgandScene *s, const char *format, ...)
+{
+    va_list list, again;
+    va_start(list, format);
+    va_copy(again, list);
+    const int n = vsnprintf(NULL, 0, format, list);
+    va_end(list);
+    char *out = n < 0 ? NULL : (char *)argand_heap_alloc(&s->allocator, (size_t)n + 1);
+    if (out) vsnprintf(out, (size_t)n + 1, format, again);
+    va_end(again);
+    return out;
+}
+
 static uint32_t component_named(const ArgandJson *j, const char *name)
 {
     const uint32_t list = argand_json_field(j, 0, "components");
@@ -259,7 +274,27 @@ static uint32_t command_with_id(const ArgandJson *j, uint32_t component, const c
     return ARGAND_JSON_NONE;
 }
 
-static bool part_id(const char *id) { return !strcmp(id, "$id") || !strncmp(id, "$id-", 4); }
+static bool part_id(const char *id) { return id && (!strcmp(id, "$id") || !strncmp(id, "$id-", 4)); }
+
+/* The command of a component whose id is the string token tok of document t, compared in place: an id is as long as it
+ * is. NONE when tok is NONE or no command has it. */
+static uint32_t command_with_id_tok(const ArgandJson *j, uint32_t component, const ArgandJson *t, uint32_t tok)
+{
+    if (tok == ARGAND_JSON_NONE || argand_json_token(t, tok)->type != ARGAND_JSON_STRING) return ARGAND_JSON_NONE;
+    const uint32_t list = argand_json_field(j, component, "commands");
+    for (uint32_t c = argand_json_first(j, list); c != ARGAND_JSON_NONE; c = argand_json_after(j, list, c)) {
+        const uint32_t id = argand_json_field(j, c, "id");
+        if (id != ARGAND_JSON_NONE && argand_json_equal(j, id, t, tok)) return c;
+    }
+    return ARGAND_JSON_NONE;
+}
+
+/* How many commands a component has: the longest chain of parents there can be. */
+static uint32_t commands_of(const ArgandJson *j, uint32_t component)
+{
+    const uint32_t list = argand_json_field(j, component, "commands");
+    return list == ARGAND_JSON_NONE ? 0 : argand_json_token(j, list)->count;
+}
 
 /* The same in a list of commands. */
 static uint32_t command_with_id_in(const ArgandJson *j, uint32_t list, const char *id)
@@ -323,37 +358,42 @@ static ArgandResult check_component(Check *k, uint32_t c)
         if (!is_type(j, commands, ARGAND_JSON_ARRAY) || !argand_json_token(j, commands)->count) r = check_fail(k, ".commands", "A list of commands required");
         size_t roots = 0, index = 0;
         for (uint32_t cmd = r ? ARGAND_JSON_NONE : argand_json_first(j, commands); cmd != ARGAND_JSON_NONE && !r; cmd = argand_json_after(j, commands, cmd), index++) {
-            char where[64], id[SCENE_ID_BYTES + 8], parent[SCENE_ID_BYTES + 8], op[64];
+            char where[64], op[64], *id = NULL, *parent = NULL;
             snprintf(where, sizeof where, ".commands[%zu]", index);
-            if (!is_type(j, cmd, ARGAND_JSON_OBJECT)) { r = check_fail(k, where, "Command object required"); break; }
-            if (!text_of(j, argand_json_field(j, cmd, "op"), op, sizeof op)) { r = check_fail(k, where, "op required"); break; }
-            if (!text_of(j, argand_json_field(j, cmd, "id"), id, sizeof id) || !part_id(id)) {
-                char at[96];
-                snprintf(at, sizeof at, "%s.id", where);
-                r = check_fail(k, at, "An id of $id or $id-... required");
-                break;
-            }
-            if (command_with_id(j, c, id) != cmd) {
-                char at[96];
-                snprintf(at, sizeof at, "%s.id", where);
-                r = check_fail(k, at, "Another command of the component has this id");
-                break;
-            }
-            const uint32_t parent_at = argand_json_field(j, cmd, "parent");
-            if (!strcmp(id, "$id")) {
-                ++roots;
-                if (parent_at != ARGAND_JSON_NONE) {
+            do {        /* a break leaves this, the texts are freed, and the loop ends on r */
+                if (!is_type(j, cmd, ARGAND_JSON_OBJECT)) { r = check_fail(k, where, "Command object required"); break; }
+                if (!text_of(j, argand_json_field(j, cmd, "op"), op, sizeof op)) { r = check_fail(k, where, "op required"); break; }
+                id = name_at(k->s, j, argand_json_field(j, cmd, "id"));
+                if (!part_id(id)) {
+                    char at[96];
+                    snprintf(at, sizeof at, "%s.id", where);
+                    r = check_fail(k, at, "An id of $id or $id-... required");
+                    break;
+                }
+                if (command_with_id(j, c, id) != cmd) {
+                    char at[96];
+                    snprintf(at, sizeof at, "%s.id", where);
+                    r = check_fail(k, at, "Another command of the component has this id");
+                    break;
+                }
+                const uint32_t parent_at = argand_json_field(j, cmd, "parent");
+                if (!strcmp(id, "$id")) {
+                    ++roots;
+                    if (parent_at != ARGAND_JSON_NONE) {
+                        char at[96];
+                        snprintf(at, sizeof at, "%s.parent", where);
+                        r = check_fail(k, at, "The root takes its parent from place");
+                    }
+                } else if (parent_at != ARGAND_JSON_NONE && (!(parent = name_at(k->s, j, parent_at)) || !part_id(parent) ||
+                                                             command_with_id(j, c, parent) == ARGAND_JSON_NONE)) {
                     char at[96];
                     snprintf(at, sizeof at, "%s.parent", where);
-                    r = check_fail(k, at, "The root takes its parent from place");
+                    r = check_fail(k, at, "A parent of the component ($id or one of its parts) required");
                 }
-            } else if (parent_at != ARGAND_JSON_NONE && (!text_of(j, parent_at, parent, sizeof parent) || !part_id(parent) ||
-                                                         command_with_id(j, c, parent) == ARGAND_JSON_NONE)) {
-                char at[96];
-                snprintf(at, sizeof at, "%s.parent", where);
-                r = check_fail(k, at, "A parent of the component ($id or one of its parts) required");
-            }
-            if (!r) r = check_tokens(k, cmd, where);
+                if (!r) r = check_tokens(k, cmd, where);
+            } while (0);
+            name_free(k->s, id);
+            name_free(k->s, parent);
         }
         if (!r && roots != 1) r = check_fail(k, ".commands", "Exactly one command with id $id (the root) required");
     }
@@ -372,10 +412,11 @@ static ArgandResult check_component(Check *k, uint32_t c)
         if (!is_type(j, hidden, ARGAND_JSON_ARRAY)) r = check_fail(k, ".hidden", "A list of part ids required");
         size_t index = 0;
         for (uint32_t h = r ? ARGAND_JSON_NONE : argand_json_first(j, hidden); h != ARGAND_JSON_NONE && !r; h = argand_json_after(j, hidden, h), index++) {
-            char id[SCENE_ID_BYTES + 8], where[64];
+            char where[64], *id = name_at(k->s, j, h);
             snprintf(where, sizeof where, ".hidden[%zu]", index);
-            if (!text_of(j, h, id, sizeof id) || strncmp(id, "$id-", 4) || command_with_id(j, c, id) == ARGAND_JSON_NONE)
+            if (!id || strncmp(id, "$id-", 4) || command_with_id(j, c, id) == ARGAND_JSON_NONE)
                 r = check_fail(k, where, "The id of one of the component's parts required");
+            name_free(k->s, id);
         }
     }
     const uint32_t rules = argand_json_field(j, c, "rules");
@@ -385,7 +426,7 @@ static ArgandResult check_component(Check *k, uint32_t c)
         size_t index = 0;
         for (uint32_t rule = r ? ARGAND_JSON_NONE : argand_json_first(j, rules); rule != ARGAND_JSON_NONE && !r; rule = argand_json_after(j, rules, rule), index++) {
             static const char *const rule_members[] = {"when", "source", "do", "target", "field", "value", "from"};
-            char where[64], text[SCENE_ID_BYTES + 8], at[96];
+            char where[64], text[96], at[96];
             snprintf(where, sizeof where, ".rules[%zu]", index);
             if (!is_type(j, rule, ARGAND_JSON_OBJECT)) { r = check_fail(k, where, "Rule object required"); break; }
             if ((r = check_members(k, rule, rule_members, sizeof rule_members / sizeof *rule_members, where))) break;
@@ -395,8 +436,10 @@ static ArgandResult check_component(Check *k, uint32_t c)
             for (int e = 0; e < 2 && !r; e++) {
                 const uint32_t end = argand_json_field(j, rule, ends[e]);
                 snprintf(at, sizeof at, "%s.%s", where, ends[e]);
-                if (end != ARGAND_JSON_NONE && (!text_of(j, end, text, sizeof text) || !part_id(text) || command_with_id(j, c, text) == ARGAND_JSON_NONE))
+                char *part = end == ARGAND_JSON_NONE ? NULL : name_at(k->s, j, end);
+                if (end != ARGAND_JSON_NONE && (!part_id(part) || command_with_id(j, c, part) == ARGAND_JSON_NONE))
                     r = check_fail(k, at, "An element of the component ($id or $id-...) required");
+                name_free(k->s, part);
             }
             if (r) break;
             snprintf(at, sizeof at, "%s.do", where);
@@ -502,10 +545,12 @@ static ArgandResult check_based(Check *k, uint32_t c)
     if (!r && parts != ARGAND_JSON_NONE) {
         if (!is_type(j, parts, ARGAND_JSON_OBJECT)) r = check_fail(k, ".parts", "An object of part ids required");
         for (uint32_t key = r ? ARGAND_JSON_NONE : argand_json_first(j, parts); key != ARGAND_JSON_NONE && !r; key = argand_json_after(j, parts, key)) {
-            char id[SCENE_ID_BYTES + 8], where[SCENE_ID_BYTES + 16];
-            const bool named = text_of(j, key, id, sizeof id);
-            snprintf(where, sizeof where, ".parts.%s", named ? id : "?");
-            if (!named || !part_id(id)) r = check_fail(k, where, "A part id ($id or $id-...) required");
+            char *id = name_at(k->s, j, key), where[160];
+            const bool named = id != NULL;
+            snprintf(where, sizeof where, ".parts.%.140s", named ? id : "?");
+            const bool part = part_id(id);
+            name_free(k->s, id);
+            if (!named || !part) r = check_fail(k, where, "A part id ($id or $id-...) required");
             else if (!is_type(j, key + 1, ARGAND_JSON_OBJECT)) r = check_fail(k, where, "The fields that differ, as an object, required");
             else if (argand_json_field(j, key + 1, "op") != ARGAND_JSON_NONE || argand_json_field(j, key + 1, "id") != ARGAND_JSON_NONE ||
                      argand_json_field(j, key + 1, "parent") != ARGAND_JSON_NONE)
@@ -517,10 +562,11 @@ static ArgandResult check_based(Check *k, uint32_t c)
         if (!is_type(j, without, ARGAND_JSON_ARRAY)) r = check_fail(k, ".without", "A list of part ids required");
         size_t index = 0;
         for (uint32_t at = r ? ARGAND_JSON_NONE : argand_json_first(j, without); at != ARGAND_JSON_NONE && !r; at = argand_json_after(j, without, at), index++) {
-            char id[SCENE_ID_BYTES + 8], where[64];
+            char where[64], *id = name_at(k->s, j, at);
             snprintf(where, sizeof where, ".without[%zu]", index);
-            if (!text_of(j, at, id, sizeof id) || !part_id(id)) r = check_fail(k, where, "A part id ($id-...) required");
+            if (!part_id(id)) r = check_fail(k, where, "A part id ($id-...) required");
             else if (!strcmp(id, "$id")) r = check_fail(k, where, "The root cannot be left out");
+            name_free(k->s, id);
         }
     }
     const uint32_t commands = argand_json_field(j, c, "commands");
@@ -528,12 +574,12 @@ static ArgandResult check_based(Check *k, uint32_t c)
         if (!is_type(j, commands, ARGAND_JSON_ARRAY)) r = check_fail(k, ".commands", "A list of commands required");
         size_t index = 0;
         for (uint32_t cmd = r ? ARGAND_JSON_NONE : argand_json_first(j, commands); cmd != ARGAND_JSON_NONE && !r; cmd = argand_json_after(j, commands, cmd), index++) {
-            char id[SCENE_ID_BYTES + 8], where[64];
+            char where[64], *id = is_type(j, cmd, ARGAND_JSON_OBJECT) ? name_at(k->s, j, argand_json_field(j, cmd, "id")) : NULL;
             snprintf(where, sizeof where, ".commands[%zu].id", index);
-            if (!is_type(j, cmd, ARGAND_JSON_OBJECT) || !text_of(j, argand_json_field(j, cmd, "id"), id, sizeof id) || !part_id(id))
-                r = check_fail(k, where, "A command with an id of $id-... required");
+            if (!part_id(id)) r = check_fail(k, where, "A command with an id of $id-... required");
             else if (!strcmp(id, "$id")) r = check_fail(k, where, "The root is the base's: name it under parts");
             else if (command_with_id(j, c, id) != cmd) r = check_fail(k, where, "Another command of the component has this id");
+            name_free(k->s, id);
         }
     }
     return r;
@@ -597,6 +643,7 @@ static const ArgandJson *source_of(const Resolver *r, const char *pack)
 }
 
 static bool command_within(const ArgandJson *j, uint32_t component, uint32_t command, const char *id);
+static bool command_within_tok(const ArgandJson *j, uint32_t component, uint32_t command, const ArgandJson *t, uint32_t tok);
 
 /* A location and what follows it, cut at the end of the room there is: a location is read by a person, and its end may
  * go. Pieces are joined by hand, so that no compiler takes a cut for a mistake. */
@@ -662,10 +709,8 @@ static void own_or_base(ArgandJsonWriter *w, const char *name, const ArgandJson 
 
 static bool left_out(const ArgandJson *bj, uint32_t bc, uint32_t command, const ArgandJson *j, uint32_t without)
 {
-    for (uint32_t at = argand_json_first(j, without); at != ARGAND_JSON_NONE; at = argand_json_after(j, without, at)) {
-        char id[SCENE_ID_BYTES + 8];
-        if (text_of(j, at, id, sizeof id) && command_within(bj, bc, command, id)) return true;
-    }
+    for (uint32_t at = argand_json_first(j, without); at != ARGAND_JSON_NONE; at = argand_json_after(j, without, at))
+        if (argand_json_token(j, at)->type == ARGAND_JSON_STRING && command_within_tok(bj, bc, command, j, at)) return true;
     return false;
 }
 
@@ -683,10 +728,9 @@ static ArgandResult without_their_items(ArgandScene *s, const Resolved *b, uint3
     size_t child = 0;
     for (uint32_t cmd = argand_json_first(b->j, commands); cmd != ARGAND_JSON_NONE && child < 256; cmd = argand_json_after(b->j, commands, cmd)) {
         if (!argand_json_equal(b->j, argand_json_field(b->j, cmd, "parent"), b->j, id)) continue;
-        char part[SCENE_ID_BYTES + 8];
-        text_of(b->j, argand_json_field(b->j, cmd, "id"), part, sizeof part);
-        for (uint32_t at = argand_json_first(j, without); at != ARGAND_JSON_NONE; at = argand_json_after(j, without, at))
-            if (argand_json_string_equal(j, at, part)) gone[child] = any = true;
+        const uint32_t part = argand_json_field(b->j, cmd, "id");
+        for (uint32_t at = argand_json_first(j, without); at != ARGAND_JSON_NONE && part != ARGAND_JSON_NONE; at = argand_json_after(j, without, at))
+            if (argand_json_equal(j, at, b->j, part)) gone[child] = any = true;
         child++;
     }
     if (!any) return ARGAND_RESULT_OK;
@@ -721,18 +765,16 @@ static Outcome merge_component(Resolver *r, const ArgandJson *j, uint32_t c, con
     const uint32_t parts = argand_json_field(j, c, "parts"), without = argand_json_field(j, c, "without"), added = argand_json_field(j, c, "commands");
     const uint32_t base_commands = argand_json_field(b->j, b->c, "commands"), params = argand_json_field(j, c, "params"), base_params = argand_json_field(b->j, b->c, "params");
     for (uint32_t key = argand_json_first(j, parts); key != ARGAND_JSON_NONE; key = argand_json_after(j, parts, key)) {
-        char id[SCENE_ID_BYTES + 8];
-        text_of(j, key, id, sizeof id);
-        if (command_with_id(b->j, b->c, id) == ARGAND_JSON_NONE) {
-            JOINED(at, where, ".parts.", id);
+        if (command_with_id_tok(b->j, b->c, j, key) == ARGAND_JSON_NONE) {
+            char *id = name_at(s, j, key);
+            JOINED(at, where, ".parts.", id ? id : "?");
+            name_free(s, id);
             return broken(r, at, r->placing ? "The component has no part of that id" : "The base has no part of that id");
         }
     }
     size_t index = 0;
     for (uint32_t item = argand_json_first(j, without); item != ARGAND_JSON_NONE; item = argand_json_after(j, without, item), index++) {
-        char id[SCENE_ID_BYTES + 8];
-        text_of(j, item, id, sizeof id);
-        if (command_with_id(b->j, b->c, id) == ARGAND_JSON_NONE) {
+        if (command_with_id_tok(b->j, b->c, j, item) == ARGAND_JSON_NONE) {
             char number[24];
             snprintf(number, sizeof number, "%zu", index);
             JOINED(at, where, ".without[", number, "]");
@@ -741,9 +783,7 @@ static Outcome merge_component(Resolver *r, const ArgandJson *j, uint32_t c, con
     }
     index = 0;
     for (uint32_t cmd = argand_json_first(j, added); cmd != ARGAND_JSON_NONE; cmd = argand_json_after(j, added, cmd), index++) {
-        char id[SCENE_ID_BYTES + 8];
-        text_of(j, argand_json_field(j, cmd, "id"), id, sizeof id);
-        if (command_with_id(b->j, b->c, id) != ARGAND_JSON_NONE) {
+        if (command_with_id_tok(b->j, b->c, j, argand_json_field(j, cmd, "id")) != ARGAND_JSON_NONE) {
             char number[24];
             snprintf(number, sizeof number, "%zu", index);
             JOINED(at, where, ".commands[", number, "].id");
@@ -781,9 +821,10 @@ static Outcome merge_component(Resolver *r, const ArgandJson *j, uint32_t c, con
         argand_json_write_begin(w, '[');
         for (uint32_t cmd = argand_json_first(b->j, base_commands); cmd != ARGAND_JSON_NONE && !result; cmd = argand_json_after(b->j, base_commands, cmd)) {
             if (left_out(b->j, b->c, cmd, j, without)) continue;
-            char id[SCENE_ID_BYTES + 8];
-            text_of(b->j, argand_json_field(b->j, cmd, "id"), id, sizeof id);
-            const uint32_t change = argand_json_field(j, parts, id);
+            uint32_t change = ARGAND_JSON_NONE;
+            const uint32_t own_id = argand_json_field(b->j, cmd, "id");
+            for (uint32_t key = argand_json_first(j, parts); key != ARGAND_JSON_NONE && own_id != ARGAND_JSON_NONE && change == ARGAND_JSON_NONE; key = argand_json_after(j, parts, key))
+                if (argand_json_equal(j, key, b->j, own_id)) change = key + 1;
             ArgandJson *fewer = NULL;
             result = without_their_items(s, b, cmd, j, without, &fewer);
             const ArgandJson *from = fewer ? fewer : b->j;
@@ -1325,9 +1366,11 @@ static ArgandResult write_string(Expansion *x, ArgandJsonWriter *w, const Argand
     case TOKEN_NONE: argand_json_write_raw(w, argand_json_span(j, token)); break;
     case TOKEN_DOLLAR: argand_json_write_text(w, t.rest); break;
     case TOKEN_ID: {
-        char id[SCENE_ID_BYTES * 2 + 8];
-        snprintf(id, sizeof id, "%s%s", x->id, t.rest);
+        char *id = (char *)argand_heap_alloc(&x->s->allocator, strlen(x->id) + strlen(t.rest) + 1);
+        if (!id) { r = ARGAND_RESULT_ALLOCATION_FAILED; break; }
+        sprintf(id, "%s%s", x->id, t.rest);
         argand_json_write_text(w, id);
+        name_free(x->s, id);
         break;
     }
     case TOKEN_ROLE: {
@@ -1441,14 +1484,12 @@ static bool palette_roles(const char *name, ArgandRgba roles[ARGAND_PAGE_ROLES])
 /* Whether the command (of the component) is hidden: listed, or inside a listed part. */
 static bool command_hidden(const ArgandJson *j, uint32_t component, uint32_t command)
 {
-    const uint32_t hidden = argand_json_field(j, component, "hidden");
-    for (int depth = 0; command != ARGAND_JSON_NONE && depth < 64; depth++) {
+    const uint32_t hidden = argand_json_field(j, component, "hidden"), most = commands_of(j, component);
+    for (uint32_t depth = 0; command != ARGAND_JSON_NONE && depth <= most; depth++) {
         const uint32_t id = argand_json_field(j, command, "id");
-        for (uint32_t h = argand_json_first(j, hidden); h != ARGAND_JSON_NONE; h = argand_json_after(j, hidden, h))
+        for (uint32_t h = argand_json_first(j, hidden); h != ARGAND_JSON_NONE && id != ARGAND_JSON_NONE; h = argand_json_after(j, hidden, h))
             if (argand_json_equal(j, h, j, id)) return true;
-        char parent[SCENE_ID_BYTES + 8];
-        if (!text_of(j, argand_json_field(j, command, "parent"), parent, sizeof parent)) return false;
-        command = command_with_id(j, component, parent);
+        command = command_with_id_tok(j, component, j, argand_json_field(j, command, "parent"));
     }
     return false;
 }
@@ -1456,11 +1497,22 @@ static bool command_hidden(const ArgandJson *j, uint32_t component, uint32_t com
 /* Whether a command lies inside (or is) the part with this id. */
 static bool command_within(const ArgandJson *j, uint32_t component, uint32_t command, const char *id)
 {
-    for (int depth = 0; command != ARGAND_JSON_NONE && depth < 64; depth++) {
+    const uint32_t most = commands_of(j, component);
+    for (uint32_t depth = 0; command != ARGAND_JSON_NONE && depth <= most; depth++) {
         if (argand_json_string_equal(j, argand_json_field(j, command, "id"), id)) return true;
-        char parent[SCENE_ID_BYTES + 8];
-        if (!text_of(j, argand_json_field(j, command, "parent"), parent, sizeof parent)) return false;
-        command = command_with_id(j, component, parent);
+        command = command_with_id_tok(j, component, j, argand_json_field(j, command, "parent"));
+    }
+    return false;
+}
+
+/* The same with the part named by a string token of document t. */
+static bool command_within_tok(const ArgandJson *j, uint32_t component, uint32_t command, const ArgandJson *t, uint32_t tok)
+{
+    const uint32_t most = commands_of(j, component);
+    for (uint32_t depth = 0; command != ARGAND_JSON_NONE && depth <= most; depth++) {
+        const uint32_t id = argand_json_field(j, command, "id");
+        if (id != ARGAND_JSON_NONE && argand_json_equal(j, id, t, tok)) return true;
+        command = command_with_id_tok(j, component, j, argand_json_field(j, command, "parent"));
     }
     return false;
 }
@@ -1489,10 +1541,11 @@ static ArgandResult with_parts(ArgandScene *s, Expansion *x, const char *pack, c
     snprintf(where, sizeof where, "%s.parts", at);
     if (!is_type(request, parts, ARGAND_JSON_OBJECT)) return scene_fail(s, where, "An object of part ids required");
     for (uint32_t key = argand_json_first(request, parts); key != ARGAND_JSON_NONE; key = argand_json_after(request, parts, key)) {
-        char id[SCENE_ID_BYTES + 8];
-        const bool named = text_of(request, key, id, sizeof id);
-        snprintf(where, sizeof where, "%s.parts.%s", at, named ? id : "?");
-        if (!named || !part_id(id)) return scene_fail(s, where, "A part id ($id or $id-...) required");
+        char *id = name_at(s, request, key);
+        const bool part = part_id(id);
+        snprintf(where, sizeof where, "%s.parts.%.200s", at, id ? id : "?");
+        name_free(s, id);
+        if (!part) return scene_fail(s, where, "A part id ($id or $id-...) required");
         if (!is_type(request, key + 1, ARGAND_JSON_OBJECT)) return scene_fail(s, where, "The fields that differ, as an object, required");
         if (argand_json_field(request, key + 1, "op") != ARGAND_JSON_NONE || argand_json_field(request, key + 1, "id") != ARGAND_JSON_NONE ||
             argand_json_field(request, key + 1, "parent") != ARGAND_JSON_NONE)
@@ -1693,13 +1746,16 @@ static ArgandResult write_origins(Expansion *x, ArgandJsonWriter *w, const char 
         argand_json_write_begin(w, '{');
         const uint32_t commands = argand_json_field(x->j, x->component, "commands");
         for (uint32_t cmd = argand_json_first(x->j, commands); cmd != ARGAND_JSON_NONE; cmd = argand_json_after(x->j, commands, cmd)) {
-            char id[SCENE_ID_BYTES + 8], real[SCENE_ID_BYTES * 2 + 8], path[256] = "";
-            text_of(x->j, argand_json_field(x->j, cmd, "id"), id, sizeof id);
-            snprintf(real, sizeof real, "%s%s", x->id, id + 3);
+            char path[256] = "", *id = name_at(s, x->j, argand_json_field(x->j, cmd, "id"));
+            char *real = id ? (char *)argand_heap_alloc(&s->allocator, strlen(x->id) + strlen(id) + 1) : NULL;
+            if (!real) { name_free(s, id); r = ARGAND_RESULT_ALLOCATION_FAILED; break; }
+            sprintf(real, "%s%s", x->id, id + 3);
             argand_json_write_key(w, real);
             argand_json_write_begin(w, '{');
             write_leaves(s, w, x->j, cmd, path, 0, sizeof path, levels, count, id);
             argand_json_write_end(w);
+            name_free(s, real);
+            name_free(s, id);
         }
         argand_json_write_end(w);
     }
@@ -1723,7 +1779,7 @@ ArgandResult argand_scene_expand(ArgandScene *scene, ArgandByteView request, Arg
     static const char *const members[] = {"op", "pack", "component", "id", "parent", "palette", "params", "parts", "origins", "targetOp"};
     Check k = {scene, q, ARGAND_JSON_NONE, "$"};
     ArgandResult r = is_type(q, 0, ARGAND_JSON_OBJECT) ? check_members(&k, 0, members, sizeof members / sizeof *members, "") : scene_fail(scene, "$", "Request object required");
-    char id[SCENE_ID_BYTES + 1] = "", parent[SCENE_ID_BYTES + 1] = "";
+    char *id = NULL, *parent = NULL;     /* as long as the request has them */
     char palette[32] = "", target_op[96] = "";
     const uint32_t op = argand_json_field(q, 0, "op");
     if (!r && op != ARGAND_JSON_NONE && !argand_json_string_equal(q, op, "place")) r = scene_fail(scene, "$.op", "place or nothing required");
@@ -1734,56 +1790,59 @@ ArgandResult argand_scene_expand(ArgandScene *scene, ArgandByteView request, Arg
     const uint32_t target_at = argand_json_field(q, 0, "targetOp");
     if (!r && target_at != ARGAND_JSON_NONE && !text_of(q, target_at, target_op, sizeof target_op)) r = scene_fail(scene, "$.targetOp", "An op name required");
     const uint32_t id_at = argand_json_field(q, 0, "id");
-    if (!r && ((id_at == ARGAND_JSON_NONE && !target_op[0]) || (id_at != ARGAND_JSON_NONE && (!text_of(q, id_at, id, sizeof id) || !scene_text_valid_id(id)))))
+    if (!r && id_at != ARGAND_JSON_NONE) id = name_at(scene, q, id_at);
+    if (!r && ((id_at == ARGAND_JSON_NONE && !target_op[0]) || (id_at != ARGAND_JSON_NONE && (!id || !scene_text_valid_id(scene, id)))))
         r = scene_fail(scene, "$.id", "An element id required");
     const uint32_t parent_at = argand_json_field(q, 0, "parent");
-    if (!r && parent_at != ARGAND_JSON_NONE && (!text_of(q, parent_at, parent, sizeof parent) || !scene_text_valid_id(parent)))
+    if (!r && parent_at != ARGAND_JSON_NONE && (!(parent = name_at(scene, q, parent_at)) || !scene_text_valid_id(scene, parent)))
         r = scene_fail(scene, "$.parent", "An element id required");
     const uint32_t palette_at = argand_json_field(q, 0, "palette");
     if (!r && palette_at != ARGAND_JSON_NONE && !text_of(q, palette_at, palette, sizeof palette)) r = scene_fail(scene, "$.palette", "A palette's name required");
     const uint32_t origins = argand_json_field(q, 0, "origins");
     if (!r && origins != ARGAND_JSON_NONE && !is_type(q, origins, ARGAND_JSON_TRUE) && !is_type(q, origins, ARGAND_JSON_FALSE)) r = scene_fail(scene, "$.origins", "true or false required");
     Expansion x = {0};
-    if (!r) r = expansion_begin(scene, &x, pack, component, palette, q, argand_json_field(q, 0, "params"), argand_json_field(q, 0, "parts"), id, "$");
+    if (!r) r = expansion_begin(scene, &x, pack, component, palette, q, argand_json_field(q, 0, "params"), argand_json_field(q, 0, "parts"), id ? id : "", "$");
     const ArgandJson *j = r ? NULL : x.j;
     const uint32_t targets = j ? argand_json_field(j, x.component, "targets") : ARGAND_JSON_NONE;
     const uint32_t fields = target_op[0] && j ? argand_json_field(j, targets, target_op) : ARGAND_JSON_NONE;
     if (!r && target_op[0] && fields == ARGAND_JSON_NONE) r = scene_fail(scene, "$.targetOp", "The component does not apply to an element of that kind");
-    if (r) { name_free(scene, pack); name_free(scene, component); argand_json_destroy(x.owned); argand_json_destroy(q); return r; }
+    if (r) { name_free(scene, pack); name_free(scene, component); name_free(scene, id); name_free(scene, parent); argand_json_destroy(x.owned); argand_json_destroy(q); return r; }
     argand_json_writer_reset(out);
     argand_json_write_begin(out, '{');
     argand_json_write_key(out, "pack"); argand_json_write_text(out, pack);
     argand_json_write_key(out, "component"); argand_json_write_text(out, component);
     argand_json_write_key(out, "root");
     const uint32_t commands = argand_json_field(j, x.component, "commands");
-    if (commands != ARGAND_JSON_NONE && id[0]) argand_json_write_text(out, id);
+    if (commands != ARGAND_JSON_NONE && id) argand_json_write_text(out, id);
     else argand_json_write_null(out);
     argand_json_write_key(out, "size"); argand_json_write_raw(out, argand_json_span(j, argand_json_field(j, x.component, "size")));
     argand_json_write_key(out, "commands");
     argand_json_write_begin(out, '[');
-    for (uint32_t c = id[0] ? argand_json_first(j, commands) : ARGAND_JSON_NONE; c != ARGAND_JSON_NONE && !r; c = argand_json_after(j, commands, c))
-        r = write_command(&x, out, c, parent[0] ? parent : NULL);
+    for (uint32_t c = id ? argand_json_first(j, commands) : ARGAND_JSON_NONE; c != ARGAND_JSON_NONE && !r; c = argand_json_after(j, commands, c))
+        r = write_command(&x, out, c, parent);
     argand_json_write_end(out);
     argand_json_write_key(out, "hidden");
     argand_json_write_begin(out, '[');
     const uint32_t hidden = argand_json_field(j, x.component, "hidden");
-    for (uint32_t h = id[0] ? argand_json_first(j, hidden) : ARGAND_JSON_NONE; h != ARGAND_JSON_NONE && !r; h = argand_json_after(j, hidden, h)) r = write_value(&x, out, j, h);
+    for (uint32_t h = id ? argand_json_first(j, hidden) : ARGAND_JSON_NONE; h != ARGAND_JSON_NONE && !r; h = argand_json_after(j, hidden, h)) r = write_value(&x, out, j, h);
     argand_json_write_end(out);
     argand_json_write_key(out, "rules");
     argand_json_write_begin(out, '[');
     const uint32_t rules = argand_json_field(j, x.component, "rules");
-    for (uint32_t rule = id[0] ? argand_json_first(j, rules) : ARGAND_JSON_NONE; rule != ARGAND_JSON_NONE && !r; rule = argand_json_after(j, rules, rule)) r = write_rule(&x, out, rule);
+    for (uint32_t rule = id ? argand_json_first(j, rules) : ARGAND_JSON_NONE; rule != ARGAND_JSON_NONE && !r; rule = argand_json_after(j, rules, rule)) r = write_rule(&x, out, rule);
     argand_json_write_end(out);
     if (fields != ARGAND_JSON_NONE) {
         argand_json_write_key(out, "fields");
         if (!r) r = write_value(&x, out, j, fields);
     }
-    if (!r && is_type(q, origins, ARGAND_JSON_TRUE) && id[0]) r = write_origins(&x, out, pack, component, q, argand_json_field(q, 0, "parts"));
+    if (!r && is_type(q, origins, ARGAND_JSON_TRUE) && id) r = write_origins(&x, out, pack, component, q, argand_json_field(q, 0, "parts"));
     argand_json_write_end(out);
     argand_json_destroy(x.owned);
     argand_json_destroy(q);
     name_free(scene, pack);
     name_free(scene, component);
+    name_free(scene, id);
+    name_free(scene, parent);
     if (!r) r = argand_json_writer_status(out);
     return r;
 }
@@ -1796,8 +1855,8 @@ static ArgandResult write_rule_value(Expansion *x, ArgandJsonWriter *w, void *us
 {
     const RuleValue *v = (const RuleValue *)user;
     if (v->live) {
-        char path[160];
-        snprintf(path, sizeof path, "/pack/%s/rule/%d", v->id, v->live);
+        char *path = built(x->s, "/pack/%s/rule/%d", v->id, v->live);
+        if (!path) return ARGAND_RESULT_ALLOCATION_FAILED;
         argand_json_write_begin(w, '{');
         argand_json_write_key(w, "expression");
         argand_json_write_begin(w, '{');
@@ -1805,6 +1864,7 @@ static ArgandResult write_rule_value(Expansion *x, ArgandJsonWriter *w, void *us
         argand_json_write_text(w, path);
         argand_json_write_end(w);
         argand_json_write_end(w);
+        name_free(x->s, path);
         return ARGAND_RESULT_OK;
     }
     return write_value(x, w, v->j, v->value);
@@ -1825,21 +1885,41 @@ static ArgandResult run_written(ArgandScene *s, Model *m, ArgandJsonWriter *w, c
 }
 
 /* A rule as a scene trigger: the event it waits for, and the commands it runs. */
+static ArgandResult place_rule_as(ArgandSceneContext *c, Expansion *x, uint32_t rule, int number, const char *at, const char *when,
+                                  const char *action, const char *field, const char *from, const char *target, const char *target_id,
+                                  const char *path, const char *on, const char *event);
+
 static ArgandResult place_rule(ArgandSceneContext *c, Expansion *x, uint32_t rule, int number, const char *at)
 {
     ArgandScene *s = c->scene;
     const ArgandJson *j = x->j;
-    char when[96], action[16], source[SCENE_ID_BYTES + 8] = "$id", target[SCENE_ID_BYTES + 8] = "$id", field[128] = "";
+    char when[96], action[16], field[128] = "";
     text_of(j, argand_json_field(j, rule, "when"), when, sizeof when);
     text_of(j, argand_json_field(j, rule, "do"), action, sizeof action);
-    if (argand_json_field(j, rule, "source") != ARGAND_JSON_NONE) text_of(j, argand_json_field(j, rule, "source"), source, sizeof source);
-    if (argand_json_field(j, rule, "target") != ARGAND_JSON_NONE) text_of(j, argand_json_field(j, rule, "target"), target, sizeof target);
     text_of(j, argand_json_field(j, rule, "field"), field, sizeof field);
     char from[16] = "";
     text_of(j, argand_json_field(j, rule, "from"), from, sizeof from);
-    char source_id[SCENE_ID_BYTES * 2], target_id[SCENE_ID_BYTES * 2];
-    snprintf(source_id, sizeof source_id, "%s%s", x->id, source + 3);
-    snprintf(target_id, sizeof target_id, "%s%s", x->id, target + 3);
+    /* The ends' ids and the paths are as long as the placed id makes them. */
+    const uint32_t source_at = argand_json_field(j, rule, "source"), target_at = argand_json_field(j, rule, "target");
+    char *source = source_at == ARGAND_JSON_NONE ? name_part(s, "$id", 3) : name_at(s, j, source_at);
+    char *target = target_at == ARGAND_JSON_NONE ? name_part(s, "$id", 3) : name_at(s, j, target_at);
+    char *source_id = source ? built(s, "%s%s", x->id, source + 3) : NULL, *target_id = target ? built(s, "%s%s", x->id, target + 3) : NULL;
+    char *path = built(s, "/pack/%s/rule/%d", x->id, number), *on = built(s, "/pack/%s/on", x->id);
+    char *event = source_id ? built(s, "/element/%s/%s", source_id, when) : NULL;
+    ArgandResult r = source && target && source_id && target_id && path && on && event ? ARGAND_RESULT_OK : ARGAND_RESULT_ALLOCATION_FAILED;
+    if (!r) r = place_rule_as(c, x, rule, number, at, when, action, field, from, target, target_id, path, on, event);
+    name_free(s, source); name_free(s, target); name_free(s, source_id); name_free(s, target_id);
+    name_free(s, path); name_free(s, on); name_free(s, event);
+    return r;
+}
+
+static ArgandResult place_rule_as(ArgandSceneContext *c, Expansion *x, uint32_t rule, int number, const char *at, const char *when,
+                                  const char *action, const char *field, const char *from, const char *target, const char *target_id,
+                                  const char *path, const char *on, const char *event)
+{
+    ArgandScene *s = c->scene;
+    const ArgandJson *j = x->j;
+    (void)when;
     /* The free trigger id nearest the top. */
     int trigger = PACK_RULE_ID_TOP;
     while (trigger > 0 && trigger_id_used(s, c->model, trigger)) trigger--;
@@ -1850,8 +1930,6 @@ static ArgandResult place_rule(ArgandSceneContext *c, Expansion *x, uint32_t rul
     const bool words = !strcmp(from, "event-text");
     const int live = words || !strcmp(from, "event-value") || !strcmp(from, "event-time") ? number : 0;
     if (live) {
-        char path[160];
-        snprintf(path, sizeof path, "/pack/%s/rule/%d", x->id, number);
         argand_json_write_begin(w, '{');
         argand_json_write_key(w, "op"); argand_json_write_text(w, "define");
         argand_json_write_key(w, "path"); argand_json_write_text(w, path);
@@ -1862,9 +1940,6 @@ static ArgandResult place_rule(ArgandSceneContext *c, Expansion *x, uint32_t rul
         r = run_written(s, c->model, w, at);
         argand_json_writer_reset(w);
     }
-    char on[160], event[SCENE_ID_BYTES * 2 + 128];
-    snprintf(on, sizeof on, "/pack/%s/on", x->id);
-    snprintf(event, sizeof event, "/element/%s/%s", source_id, when);
     argand_json_write_begin(w, '{');
     argand_json_write_key(w, "op"); argand_json_write_text(w, "trigger");
     argand_json_write_key(w, "id"); argand_json_write_integer(w, trigger);
@@ -1872,8 +1947,6 @@ static ArgandResult place_rule(ArgandSceneContext *c, Expansion *x, uint32_t rul
     argand_json_write_key(w, "threshold"); argand_json_write_integer(w, 0);
     argand_json_write_key(w, "event"); argand_json_write_text(w, event);
     if (live) {
-        char path[160];
-        snprintf(path, sizeof path, "/pack/%s/rule/%d", x->id, number);
         argand_json_write_key(w, "target"); argand_json_write_text(w, path);
         if (!strcmp(from, "event-value")) { argand_json_write_key(w, "valueFrom"); argand_json_write_text(w, "intentValue"); }
         else {
@@ -1938,14 +2011,17 @@ static ArgandResult op_place(ArgandSceneContext *c, const ArgandSceneArgs *args,
 {
     (void)user;
     ArgandScene *s = c->scene;
-    char id[SCENE_ID_BYTES + 1], parent[SCENE_ID_BYTES + 1], target[SCENE_ID_BYTES + 1], palette[32];
-    const ArgandByteView pack_text = argand_scene_text(argand_scene_get(args, "pack")), component_text = argand_scene_text(argand_scene_get(args, "component"));
-    char *pack = name_part(s, pack_text.data ? pack_text.data : "", pack_text.count);
-    char *component = name_part(s, component_text.data ? component_text.data : "", component_text.count);
-    if (!pack || !component) { name_free(s, pack); name_free(s, component); return ARGAND_RESULT_ALLOCATION_FAILED; }
-    arg_text(argand_scene_get(args, "id"), id, sizeof id);
-    arg_text(argand_scene_get(args, "parent"), parent, sizeof parent);
-    arg_text(argand_scene_get(args, "target"), target, sizeof target);
+    char palette[32];
+    /* Names and ids as long as they are: an id is bounded by the scene's id_bytes when it is checked. */
+    const char *const names[] = {"pack", "component", "id", "parent", "target"};
+    char *text[5] = {NULL};
+    bool held = true;
+    for (int i = 0; i < 5; i++) {
+        const ArgandByteView view = argand_scene_text(argand_scene_get(args, names[i]));
+        held = held && (text[i] = name_part(s, view.data ? view.data : "", view.count)) != NULL;
+    }
+    if (!held) { for (int i = 0; i < 5; i++) name_free(s, text[i]); return ARGAND_RESULT_ALLOCATION_FAILED; }
+    char *pack = text[0], *component = text[1], *id = text[2], *parent = text[3], *target = text[4];
     arg_text(argand_scene_get(args, "palette"), palette, sizeof palette);
     uint32_t params = ARGAND_JSON_NONE, parts = ARGAND_JSON_NONE;
     const ArgandJson *request = argand_scene_json(argand_scene_get(args, "params"), &params);
@@ -1956,8 +2032,7 @@ static ArgandResult op_place(ArgandSceneContext *c, const ArgandSceneArgs *args,
     if (!r && changes) r = with_parts(s, &x, pack, component, changes, parts, at);
     if (!r) r = place_expanded(c, &x, pack, component, id, parent, target, at);
     argand_json_destroy(x.owned);
-    name_free(s, pack);
-    name_free(s, component);
+    for (int i = 0; i < 5; i++) name_free(s, text[i]);
     return r;
 }
 
@@ -1998,7 +2073,7 @@ static ArgandResult place_expanded(ArgandSceneContext *c, Expansion *ex, const c
     const uint32_t commands = argand_json_field(j, x.component, "commands");
     snprintf(where, sizeof where, "%s.id", at);
     if (!id[0]) r = scene_fail(s, where, "An id for the component required");
-    else if (!scene_text_valid_id(id)) r = scene_fail(s, where, "1 to 63 of A-Z a-z 0-9 _ - . required");
+    else if (!scene_text_valid_id(s, id)) r = scene_fail(s, where, "A-Z a-z 0-9 _ - ., as long as the scene allows (id_bytes), required");
     else if (scene_element(c->model, id)) r = scene_fail(s, where, "An element has this id");
     for (size_t i = 0; !r && i < c->model->resource_count; i++)
         if (!strcmp(c->model->resources[i].id, id)) r = scene_fail(s, where, "A resource has this id");
@@ -2021,8 +2096,8 @@ static ArgandResult place_expanded(ArgandSceneContext *c, Expansion *ex, const c
     const uint32_t rules = argand_json_field(j, x.component, "rules");
     if (!r && rules != ARGAND_JSON_NONE && argand_json_token(j, rules)->count) {
         /* Event rules ride on a value that always holds. */
-        char on[160];
-        snprintf(on, sizeof on, "/pack/%s/on", id);
+        char *on = built(s, "/pack/%s/on", id);
+        if (!on) { argand_json_writer_destroy(w); return ARGAND_RESULT_ALLOCATION_FAILED; }
         argand_json_writer_reset(w);
         argand_json_write_begin(w, '{');
         argand_json_write_key(w, "op"); argand_json_write_text(w, "define");
@@ -2031,6 +2106,7 @@ static ArgandResult place_expanded(ArgandSceneContext *c, Expansion *ex, const c
         argand_json_write_key(w, "readonly"); argand_json_write_bool(w, true);
         argand_json_write_end(w);
         r = run_written(s, c->model, w, at);
+        name_free(s, on);
         int number = 1;
         for (uint32_t rule = r ? ARGAND_JSON_NONE : argand_json_first(j, rules); rule != ARGAND_JSON_NONE && !r; rule = argand_json_after(j, rules, rule), number++) {
             snprintf(where, sizeof where, "%s (%s/%s rules[%d])", at, pack, component, number - 1);
@@ -2044,7 +2120,7 @@ static ArgandResult place_expanded(ArgandSceneContext *c, Expansion *ex, const c
 static const ArgandSceneField place_fields[] = {
     {"pack", ARGAND_SCENE_STRING, ARGAND_SCENE_REQUIRED, 0, 0, NULL, NULL, "The registered pack's name (argand_scene_register_pack).", NULL, 0, 0, 0, 0},
     {"component", ARGAND_SCENE_STRING, ARGAND_SCENE_REQUIRED, 0, 0, NULL, NULL, "The component's name within the pack.", NULL, 0, 0, 0, 0},
-    {"id", ARGAND_SCENE_STRING, ARGAND_SCENE_BOUNDED, 1, 63, NULL, NULL,
+    {"id", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL,
      "The id of the component's root element; every other part's id begins with it and -. Required unless target is given.", NULL, 0, 0, 0, 0},
     {"parent", ARGAND_SCENE_ELEMENT, 0, 0, 0, NULL, NULL, "The element the root goes in; absent, it mounts at the tree root.", NULL, 0, 0, 0, 0},
     {"target", ARGAND_SCENE_ELEMENT, 0, 0, 0, NULL, NULL,
@@ -2349,9 +2425,11 @@ ArgandResult argand_scene_make_component(ArgandScene *scene, ArgandByteView requ
             argand_json_write_key(w, "op"); argand_json_write_text(w, res->op);
             argand_json_write_key(w, "id");
             ArgandJson *idj = NULL;
-            char quoted[SCENE_ID_BYTES * 2 + 8];
-            snprintf(quoted, sizeof quoted, "\"%s\"", res->id);
-            if (!argand_json_parse(argand_allocator_arg(&s->allocator), (ArgandByteView){quoted, strlen(quoted)}, NULL, &idj, NULL)) { r = write_tokens(&making, w, idj, 0); argand_json_destroy(idj); }
+            /* An id is A-Z a-z 0-9 _ - ., so it is a JSON string as it is. */
+            char *quoted = built(s, "\"%s\"", res->id);
+            if (!quoted) r = ARGAND_RESULT_ALLOCATION_FAILED;
+            else if (!argand_json_parse(argand_allocator_arg(&s->allocator), (ArgandByteView){quoted, strlen(quoted)}, NULL, &idj, NULL)) { r = write_tokens(&making, w, idj, 0); argand_json_destroy(idj); }
+            name_free(s, quoted);
             for (uint32_t key = argand_json_first(res->args, 0); key != ARGAND_JSON_NONE && !r; key = argand_json_after(res->args, 0, key)) {
                 if (argand_json_string_equal(res->args, key, "id") || argand_json_string_equal(res->args, key, "op")) continue;
                 char *name = decoded(s, res->args, key);

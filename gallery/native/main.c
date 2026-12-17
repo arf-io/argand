@@ -799,7 +799,7 @@ static void begin_edit(App *app)
     const char *v = strcmp(row->value, "-") ? row->value : "";
     argand_editor_replace(app->value_text, (ArgandByteSpan){0, argand_text_bytes(argand_editor_text(app->value_text)).count}, TEXT(v),
                           (ArgandEditorSelection){0});
-    argand_editor_move(app->value_text, ARGAND_EDITOR_DOCUMENT_END, false);
+    argand_editor_move(app->value_text, ARGAND_TEXT_MOVE_DOCUMENT_END, false);
     argand_tree_invalidate(app->tree, app->value, ARGAND_INVALIDATE_PAINT);
     app->editing = true;
     focus(app, app->value);
@@ -1234,7 +1234,12 @@ static int run_terminal(App *app)
     caps.interactive = true;
     caps.pointer = true;
     caps.bracketed_paste = true;
+    /* A terminal of 256 colours (TERM=xterm-256color without COLORTERM) is written in the reference xterm palette;
+     * the host refuses indexed colour without one. It is borrowed until the host closes, below. */
+    ArgandRgba indexed[ARGAND_XTERM256_COLORS];
+    argand_xterm256_palette(indexed, ARGAND_XTERM256_COLORS);
     const ArgandPosixHostOptions options = {.input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = caps,
+                                            .palette = {indexed, ARGAND_XTERM256_COLORS},
                                             .matte = RGB(SCREEN), .motion = app->motion, .output_timeout_ms = 200,
                                             .alternate_screen = true, .hide_cursor = true, .report_focus = true, .catch_signals = true,
                                             .reserved_key = reserved, .reserved_context = app, .after_input = after_input, .input_context = app};

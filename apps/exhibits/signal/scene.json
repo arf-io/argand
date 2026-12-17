@@ -1,7 +1,7 @@
 {"size": [120, 36], "timeUs": 2000000, "steps": [
  {"op": "paint", "id": "haze", "kind": "palette", "field": {"pattern": "aurora", "scaleX": 90, "scaleY": 30, "rotation": "swing", "rotationPeriodUs": 24000000, "swingDegrees": 20},
   "palette": {"colors": ["#120a13", "#141a2a", "#1a1730", "#120a13"], "address": "reflect"}},
- {"op": "material", "id": "haze-mat", "fill": "haze", "repaintUs": 66000},
+ {"op": "material", "id": "haze-mat", "fill": "haze", "repaintUs": 16666},
  {"op": "panel", "id": "screen", "fill": "#120a13", "material": "haze-mat"},
  {"op": "box", "id": "page", "parent": "screen", "kind": "column", "padding": {"left": 3, "top": 1, "right": 3, "bottom": 1}, "gap": 1,
   "item": {"growColumns": true}, "items": [{"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}, {"growColumns": true, "growRows": true}, {"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}]},

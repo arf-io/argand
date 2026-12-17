@@ -496,7 +496,7 @@ fn the_mounted_model_view_draws_modes_hits_and_turns() {
     tree.set_model_view(&node, view).unwrap();
     tree.tick(0, raw::ARGAND_MOTION_FULL).unwrap();
     tree.publish(size).unwrap();
-    assert_eq!(tree.next_update(), Some(33_000));
+    assert_eq!(tree.next_update(), Some(16_666));
     let before = tree
         .model_view_hit(&node, Point { x: 12, y: 6 })
         .unwrap()
@@ -603,7 +603,7 @@ impl argand::Component for RasterPaint {
             &self.0,
             Point { x: 0, y: 0 },
             argand::SampleOptions {
-                mode: raw::ARGAND_SAMPLE_BRAILLE,
+                mode: raw::ARGAND_GLYPHS_BRAILLE,
                 average: raw::ARGAND_AVERAGE_LINEAR,
             },
         )
@@ -616,7 +616,7 @@ fn a_component_paints_a_raster_snapshot_and_the_snapshot_reduces_to_a_frame() {
     let raster = rasterize(view(4), &[instance(&mesh, 1, Rgba::opaque(200, 0, 0))]).unwrap();
     let frame = raster
         .frame(argand::SampleOptions {
-            mode: raw::ARGAND_SAMPLE_BRAILLE,
+            mode: raw::ARGAND_GLYPHS_BRAILLE,
             average: raw::ARGAND_AVERAGE_LINEAR,
         })
         .unwrap();

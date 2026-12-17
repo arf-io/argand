@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from ._base import check
 from ._components import require
 from ._values import rgba, vec3
-from .canvas import SamplingMode
+from .canvas import GlyphStyle
 from .deposit import Deposits, DepositRules
 from .raw import ffi, lib
 
@@ -190,7 +190,7 @@ class SimEmitter:
     alpha: float = 0.0
     trail_us: int = 0
     color: tuple = (255, 255, 255, 255)
-    sampling: int = SamplingMode.CELL
+    sampling: int = GlyphStyle.CELL
 
     def _record(self, keep):
         colliders = ffi.new("uint32_t[]", list(self.colliders)) if self.colliders else ffi.NULL
@@ -223,7 +223,7 @@ class SimFloor:
     evaporation: float = 0.0
     wetness_gain: float = 0.0
     deposits: DepositRules = field(default_factory=DepositRules)
-    sampling: int = SamplingMode.CELL
+    sampling: int = GlyphStyle.CELL
     line_color: tuple = (0, 0, 0, 0)
     matte_color: tuple = (0, 0, 0, 0)
 
@@ -263,8 +263,8 @@ class SimulationOptions:
     """Everything of a scene as data. `steps_per_second` and the capacities are fixed at creation."""
 
     background: tuple = (0, 0, 0, 255)
-    sampling: int = SamplingMode.CELL
-    mesh_sampling: int = SamplingMode.CELL
+    sampling: int = GlyphStyle.CELL
+    mesh_sampling: int = GlyphStyle.CELL
     camera: SimCamera = field(default_factory=SimCamera)
     floor: SimFloor = field(default_factory=SimFloor)
     triangles: tuple = ()

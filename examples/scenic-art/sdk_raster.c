@@ -168,7 +168,7 @@ int scenic_sdk_render(const NrScenicArtConfig *config, uint64_t time_ms, ArgandS
     ok = ok && argand_spatial_rasterize(NULL, &options, &instance, 1, &raster) == ARGAND_RESULT_OK;
     argand_frame_destroy(*frame);
     *frame = NULL;
-    ok = ok && argand_spatial_raster_frame_with(raster, (ArgandSampleOptions){.mode = ARGAND_SAMPLE_BRAILLE, .average = average}, NULL, frame) == ARGAND_RESULT_OK;
+    ok = ok && argand_spatial_raster_frame_with(raster, (ArgandSampleOptions){.mode = ARGAND_GLYPHS_BRAILLE, .average = average}, NULL, frame) == ARGAND_RESULT_OK;
     argand_spatial_raster_destroy(raster);
     argand_spatial_mesh_destroy(mesh);
     free(positions);

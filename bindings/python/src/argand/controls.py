@@ -36,13 +36,14 @@ class ProgressOptions:
     ascii: bool = False
     ramp: GlyphRamp = field(default_factory=GlyphRamp)
 
-    def _native(self):
+    def _native(self, keep):
         return {"value": self.value, "maximum": self.maximum, "filled": cell_style(*self.filled),
                 "remaining": cell_style(*self.remaining), "vertical": self.vertical,
-                "reversed": self.reversed, "ascii": self.ascii, "ramp": self.ramp._native()}
+                "reversed": self.reversed, "ascii": self.ascii, "ramp": self.ramp._native(keep)}
 
     @classmethod
     def _read(cls, native):
+        # The bar's own steps, copied out before anything sets it again.
         steps = tuple(glyph_text(native.ramp.steps[i]) for i in range(native.ramp.count))
         return cls(native.value, native.maximum, style_tuple(native.filled), style_tuple(native.remaining),
                    bool(native.vertical), bool(native.reversed), bool(native.ascii), GlyphRamp(steps))
@@ -115,7 +116,7 @@ class WaitOptions:
         owner, view = counted(self.sequence)
         keep.append(owner)
         return {"style": cell_style(*self.style), "phase_us": self.phase_us, "ascii": self.ascii,
-                "frames": self.frames._native(), "sequence": view, "ink": rgba(self.ink),
+                "frames": self.frames._native(keep), "sequence": view, "ink": rgba(self.ink),
                 "ink_alpha": self.ink_alpha}
 
 
@@ -129,9 +130,9 @@ class RuleOptions:
     color: tuple = CLEAR
     pattern: GlyphPattern = field(default_factory=GlyphPattern)
 
-    def _native(self):
+    def _native(self, keep):
         return {"vertical": self.vertical, "ascii": self.ascii, "color": cell_style(*self.color),
-                "pattern": self.pattern._native()}
+                "pattern": self.pattern._native(keep)}
 
 
 @dataclass(frozen=True)
@@ -162,7 +163,7 @@ class PanelOptions:
             "framed": self.framed, "ascii": self.ascii, "border": cell_style(*self.border),
             "title": {"text": title_view, "style": {
                 "width": {"ambiguous": lib.ARGAND_WIDTH_ONE, "emoji": lib.ARGAND_WIDTH_TWO},
-                "wrap": lib.ARGAND_WRAP_NONE, "align": lib.ARGAND_TEXT_ALIGN_START,
+                "wrap": lib.ARGAND_WRAP_NONE, "align": lib.ARGAND_ALIGN_START,
                 "direction": lib.ARGAND_DIRECTION_AUTO, "tab_stop": 4, "color": cell_style(*self.title_style)}},
             "glyphs": self.glyphs._native(), "title_inset": self.title_inset,
         }
@@ -196,11 +197,13 @@ class ControlsMixin:
     # Indicators.
 
     def mount_progress(self, options, *, parent=None, enabled=True, focusable=False, hit_testable=False):
+        keep = []
         return self._mount_stock(lib.argand_progress_mount, parent, (enabled, focusable, hit_testable),
-                                 ffi.new("ArgandProgressOptions *", options._native())[0])
+                                 ffi.new("ArgandProgressOptions *", options._native(keep))[0])
 
     def set_progress(self, node, options):
-        self._update_stock(lib.argand_progress_set, node, ffi.new("ArgandProgressOptions *", options._native())[0])
+        keep = []
+        self._update_stock(lib.argand_progress_set, node, ffi.new("ArgandProgressOptions *", options._native(keep))[0])
 
     def progress(self, node):
         return ProgressOptions._read(self._read_stock(lib.argand_progress_get, node, ffi.new("ArgandProgressOptions *")))
@@ -235,11 +238,13 @@ class ControlsMixin:
     # Containers.
 
     def mount_rule(self, options, *, parent=None, enabled=True, focusable=False, hit_testable=False):
+        keep = []
         return self._mount_stock(lib.argand_rule_mount, parent, (enabled, focusable, hit_testable),
-                                 ffi.new("ArgandRuleOptions *", options._native())[0])
+                                 ffi.new("ArgandRuleOptions *", options._native(keep))[0])
 
     def set_rule(self, node, options):
-        self._update_stock(lib.argand_rule_set, node, ffi.new("ArgandRuleOptions *", options._native())[0])
+        keep = []
+        self._update_stock(lib.argand_rule_set, node, ffi.new("ArgandRuleOptions *", options._native(keep))[0])
 
     def mount_panel(self, options, *, parent=None, enabled=True, focusable=False, hit_testable=False):
         keep = []

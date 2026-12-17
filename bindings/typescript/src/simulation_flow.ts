@@ -120,7 +120,7 @@ function flowPointer(arena: RawArena, flow: Flow, failure: Failure): number {
 function readFlow(arena: RawArena, address: number): FlowSample {
   const type = "ArgandFlowSample", port = "ArgandFlowPort";
   const count = Number(readUInt(arena, address, type, "stage_count"));
-  const ports = field(arena, address, type, "ports"), retained = field(arena, address, type, "retained");
+  const ports = arena.pointer(field(arena, address, type, "ports")), retained = arena.pointer(field(arena, address, type, "retained"));
   const portStride = arena.api.size(port), scalarStride = arena.api.size("double");
   return {
     ports: Array.from({ length: count + 1 }, (_, i) => {
@@ -177,7 +177,10 @@ function batchPointer(arena: RawArena, batch: SprayBatch, failure: Failure): num
 export function flowSimulation(raw: RawAPI, failure: Failure): FlowSimulation {
   return {
     sampleFlow: (flow, timeUs) => raw.withArena(arena => {
-      const out = arena.value("ArgandFlowSample");
+      const type = "ArgandFlowSample", out = arena.value(type), stages = flow.stages.length;
+      arena.setPointer(field(arena, out, type, "ports"), arena.allocate(arena.api.size("ArgandFlowPort") * (stages + 1)));
+      arena.setPointer(field(arena, out, type, "retained"), stages ? arena.allocate(arena.api.size("double") * stages) : 0);
+      writeUInt(arena, out, type, "capacity", BigInt(stages));
       arena.result("argand_flow_sample", flowPointer(arena, flow, failure), timeSlot(arena, timeUs), pointer(arena, out));
       return readFlow(arena, out);
     }),

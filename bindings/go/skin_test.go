@@ -2,6 +2,7 @@ package argand
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 )
 
@@ -48,15 +49,19 @@ func TestGlyphSkinValues(t *testing.T) {
 	if GlyphOf(0x110000) != "" {
 		t.Fatal("out-of-range scalar accepted")
 	}
-	if StockRamp(RampEighthsRight).Count != 9 || StockRamp(RampBrailleRight).Count != 3 ||
-		StockRamp(RampASCII).Count != 2 || StockRamp(GlyphRampKind(99)).Count != 0 {
+	if len(StockRamp(RampEighthsRight).Steps) != 9 || len(StockRamp(RampBrailleRight).Steps) != 3 ||
+		len(StockRamp(RampASCII).Steps) != 2 || len(StockRamp(GlyphRampKind(99)).Steps) != 0 {
 		t.Fatal("stock ramp sizes")
 	}
 	pattern := NewGlyphPattern("─·_‾-━", 150000)
-	if pattern.Count != 6 || pattern.StepUs != 150000 || pattern.Glyphs[5] != "━" {
+	if len(pattern.Glyphs) != 6 || pattern.StepUs != 150000 || pattern.Glyphs[5] != "━" {
 		t.Fatalf("pattern = %+v", pattern)
 	}
-	if NewGlyphPattern("123456789", 0).Count != 0 || NewGlyphPattern("a漢", 0).Count != 0 {
+	// Any number of glyphs, more than the eight a pattern once held.
+	if nine := NewGlyphPattern("123456789", 0); len(nine.Glyphs) != 9 || nine.Glyphs[8] != "9" {
+		t.Fatalf("nine glyphs = %+v", nine)
+	}
+	if len(NewGlyphPattern("a漢", 0).Glyphs) != 0 || len(NewGlyphPattern("", 0).Glyphs) != 0 {
 		t.Fatal("invalid pattern accepted")
 	}
 	if StockBorder(BorderRounded).TopLeft != "╭" || StockBorder(BorderStyle(99)).Horizontal != "" {
@@ -64,6 +69,11 @@ func TestGlyphSkinValues(t *testing.T) {
 	}
 	if _, err := NewGlyphRamp("·"); err != OutOfRange {
 		t.Fatalf("one-step ramp = %v", err)
+	}
+	// Any number of steps, more than the nine a ramp once held.
+	if ramp, err := NewGlyphRamp("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q"); err != nil ||
+		len(ramp.Steps) != 17 {
+		t.Fatalf("seventeen-step ramp = %+v, %v", ramp, err)
 	}
 	if DefaultControlMarks().CheckboxOn != "[x] " {
 		t.Fatalf("stock marks = %+v", DefaultControlMarks())
@@ -89,7 +99,7 @@ func TestProgressSkins(t *testing.T) {
 	mustOK(t, tree.SetProgress(node, options))
 	mustOK(t, tree.Publish(Size{8, 1}))
 	expectRow(t, tree, 0, "⣿", "⣿", "⡇", " ", " ", " ", " ", " ")
-	if got, err := tree.Progress(node); err != nil || got != options {
+	if got, err := tree.Progress(node); err != nil || !reflect.DeepEqual(got, options) {
 		t.Fatalf("progress round trip = %+v", got)
 	}
 
@@ -119,11 +129,25 @@ func TestProgressSkins(t *testing.T) {
 	mustOK(t, tree.Publish(Size{4, 1}))
 	expectRow(t, tree, 0, "◆", "◆", "·", "·")
 
-	options.Ramp.Count = 1
+	// Seventeen steps resolve a sixteenth of a cell: 41 of 64 over two cells.
+	fine := options
+	fine.Ramp, err = NewGlyphRamp("a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q")
+	mustOK(t, err)
+	fine.Value = 41
+	mustOK(t, tree.SetProgress(node, fine))
+	mustOK(t, tree.Publish(Size{2, 1}))
+	expectRow(t, tree, 0, "q", "e")
+	if got, err := tree.Progress(node); err != nil || !reflect.DeepEqual(got.Ramp, fine.Ramp) {
+		t.Fatalf("seventeen-step round trip = %+v", got.Ramp)
+	}
+	mustOK(t, tree.SetProgress(node, options))
+	mustOK(t, tree.Publish(Size{4, 1}))
+
+	options.Ramp = GlyphRamp{Steps: []Glyph{"·"}}
 	if err := tree.SetProgress(node, options); err != InvalidArgument {
 		t.Fatalf("one-step ramp = %v", err)
 	}
-	options.Ramp.Count, options.Ramp.Steps[1] = 2, "漢"
+	options.Ramp = GlyphRamp{Steps: []Glyph{"·", "漢"}}
 	if err := tree.SetProgress(node, options); err != InvalidArgument {
 		t.Fatalf("wide ramp step = %v", err)
 	}
@@ -226,10 +250,15 @@ func TestRulePatternAndBorderGlyphs(t *testing.T) {
 	if err := tree.SetPanel(panel, frame); err != InvalidArgument {
 		t.Fatalf("wide stroke = %v", err)
 	}
-	options.Pattern.Count = GlyphPatternSteps + 1
+	options.Pattern = GlyphPattern{Glyphs: []Glyph{"-", "漢"}}
 	if err := tree.SetRule(rule, options); err != InvalidArgument {
-		t.Fatalf("oversized pattern = %v", err)
+		t.Fatalf("wide pattern glyph = %v", err)
 	}
+	// Ten glyphs, more than the eight a pattern once held, repeat along the rule.
+	options.Pattern = NewGlyphPattern("0123456789", 0)
+	mustOK(t, tree.SetRule(rule, options))
+	mustOK(t, tree.Publish(Size{12, 4}))
+	expectRow(t, tree, 0, "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "1")
 }
 
 func TestControlMarks(t *testing.T) {

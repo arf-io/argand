@@ -100,13 +100,13 @@ static ArgandFrame *backdrop(const char *path, ArgandCellSize size, uint32_t bac
     FILE *in = fopen(path, "r");
     if (!in) { perror(path); return NULL; }
     const size_t total = (size_t)size.columns * size.rows;
-    ArgandContentCell *cells = calloc(total, sizeof(*cells));
+    ArgandPlacedGlyph *cells = calloc(total, sizeof(*cells));
     Glyph *glyphs = calloc(total, sizeof(*glyphs));
     size_t count = 0;
     int x, y; unsigned g, f, b;
     while (cells && glyphs && count < total && fscanf(in, "%d %d %u %u %u", &x, &y, &g, &f, &b) == 5) {
         glyphs[count] = tt_encode(g);
-        cells[count] = (ArgandContentCell){.position = {x, y}, .glyph = {glyphs[count].bytes, glyphs[count].count}, .columns = 1, .style = {.foreground = RGB(f), .background = RGB(b)}, .owner = 0};
+        cells[count] = (ArgandPlacedGlyph){.position = {x, y}, .glyph = {glyphs[count].bytes, glyphs[count].count}, .columns = 1, .style = {.foreground = RGB(f), .background = RGB(b)}, .owner = 0};
         ++count;
     }
     fclose(in);
@@ -231,11 +231,11 @@ int main(int argc, char **argv)
         if (out && fclose(out)) ok = 0;
     } else {
         ArgandAnsiPresenter presenter = {.capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = false,
-                                                          .utf8 = true, .half_blocks = true, .braille = true,
+                                                          .utf8 = true, .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                           .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
                                          .matte = RGB(background), .write = file_write, .write_context = stdout};
         const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-        ok = argand_frame_present(&sink, frame, 0) == ARGAND_RESULT_OK;
+        ok = argand_frame_present(&sink, frame, NULL, 0) == ARGAND_RESULT_OK;
     }
     argand_frame_destroy(frame);
     return ok ? 0 : 1;

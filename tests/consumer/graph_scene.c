@@ -1,5 +1,7 @@
 #include <argand/backdrop.h>
 #include <argand/graph_spatial.h>
+#include <argand/scene.h>
+#include <argand/scene_spatial.h>
 
 #include <math.h>
 #include <stddef.h>
@@ -27,18 +29,19 @@ static bool glyph_is(const ArgandFrame *frame, int32_t x, int32_t y, const char 
 
 static void cards(void)
 {
-    ArgandGraphSceneCard card = {.rows = {{.text=TEXT("node"),.color={220,220,220,255},.indent=0,.width=0,.gap=0,.link=0}}, .row_count = 1, .bordered = true};
+    ArgandGraphSceneRow row = {.text=TEXT("node"),.color={220,220,220,255},.indent=0,.width=0,.gap=0,.link=0};
+    ArgandGraphSceneCard card = {.rows = &row, .row_count = 1, .bordered = true};
     ArgandCellSize size;
     OK(argand_graph_scene_card_size(&card,&size));
     CHECK(size.columns == 6 && size.rows == 3);
     /* A wide cluster takes two columns; a combining mark stays on its base. */
-    card.rows[0].text = TEXT("\xe6\xbc\xa2" "e\xcc\x81");
+    row.text = TEXT("\xe6\xbc\xa2" "e\xcc\x81");
     OK(argand_graph_scene_card_size(&card,&size));
     CHECK(size.columns == 5);
-    card.rows[0].text = TEXT("abcdef");
+    row.text = TEXT("abcdef");
     card.max_columns = 5;
     card.padding = (ArgandBoxInsets){.left=1,.top=0,.right=0,.bottom=0};
-    card.rows[0].gap = 2;
+    row.gap = 2;
     card.min_rows = 9;
     OK(argand_graph_scene_card_size(&card,&size));
     CHECK(size.columns == 5 && size.rows == 9);
@@ -51,8 +54,14 @@ static void cards(void)
     card.min_rows = 5;
     CHECK(argand_graph_scene_card_size(&card,&size) == ARGAND_RESULT_INVALID_ARGUMENT);
     card.min_rows = card.max_rows = 0;
-    card.row_count = ARGAND_GRAPH_SCENE_MAX_ROWS+1;
+    card.rows = NULL;   /* A count with no rows. */
     CHECK(argand_graph_scene_card_size(&card,&size) == ARGAND_RESULT_INVALID_ARGUMENT);
+    /* 100 rows, more than the 48 the record once held: one line each. */
+    ArgandGraphSceneRow hundred[100];
+    for (int i = 0; i < 100; ++i) hundred[i] = (ArgandGraphSceneRow){.text=TEXT("r"),.color={220,220,220,255}};
+    const ArgandGraphSceneCard tall = {.rows = hundred, .row_count = 100, .bordered = true};
+    OK(argand_graph_scene_card_size(&tall,&size));
+    CHECK(size.rows == 102 && size.columns == 3);
 }
 
 /* ---- stars drawn into the graph's layer raster (a backdrop target) ---- */
@@ -66,10 +75,12 @@ static ArgandResult one_star(void *user, const ArgandBackdropView *view, int32_t
 }
 
 static ArgandResult one_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth,
-                             ArgandStarLook *out)
+                             ArgandStarLook *out, ArgandStarMark *marks, size_t capacity)
 {
-    (void)user; (void)view; (void)star; (void)distance; (void)depth;
-    *out = (ArgandStarLook){.color = {200,100,50,255}, .mark_count = 2, .marks = {{.dx=0,.dy=0,.alpha=1,.scalar=0,.dot=false,.when=0},{.dx=1,.dy=0,.alpha=.5,.scalar=0,.dot=false,.when=0}}};
+    (void)user; (void)view; (void)star; (void)distance; (void)depth; (void)capacity;
+    *out = (ArgandStarLook){.color = {200,100,50,255}, .mark_count = 2};
+    marks[0] = (ArgandStarMark){.dx=0,.dy=0,.alpha=1,.scalar=0,.dot=false,.when=0};
+    marks[1] = (ArgandStarMark){.dx=1,.dy=0,.alpha=.5,.scalar=0,.dot=false,.when=0};
     return ARGAND_RESULT_OK;
 }
 
@@ -87,12 +98,12 @@ static ArgandResult at_sample(void *user, const ArgandBackdropView *view, const 
 static void star_fragments(void)
 {
     ArgandLayerRaster *raster;
-    OK(argand_layer_raster_create(NULL,&(ArgandLayerRasterOptions){.cells = {2,1}, .sampling = ARGAND_SAMPLE_BRAILLE},&raster));
+    OK(argand_layer_raster_create(NULL,&(ArgandLayerRasterOptions){.cells = {2,1}, .sampling = ARGAND_GLYPHS_BRAILLE},&raster));
     OK(argand_layer_raster_clear(raster,ground));
     const ArgandStarfield stars = {.source = ARGAND_STARS_LIST, .count = 1, .output = ARGAND_STARS_DOTS, .star = one_star,
                                    .look = one_look, .project = at_sample};
     const ArgandBackdropView view = {.size = {2,1}, .camera = {.position={0,0,0},.yaw=0,.pitch=0,.roll=0}, .target = raster,
-                                     .star_tag = {.owner=7,.role=ARGAND_LAYER_DETAIL,.priority=1,.sampling=ARGAND_SAMPLE_BRAILLE}};
+                                     .star_tag = {.owner=7,.role=ARGAND_LAYER_DETAIL,.priority=1,.sampling=ARGAND_GLYPHS_BRAILLE}};
     const ArgandBackdropLayer layer = {.kind = ARGAND_BACKDROP_LAYER_STARS, .stars = stars};
     OK(argand_backdrop_render(&layer,1,&view,NULL));
     ArgandSampledCell cell;
@@ -121,7 +132,9 @@ static ArgandResult restyle(void *user, const ArgandGraphSceneCardState *state, 
  * depth 20 (focal 20), the view axis at sample (40, 40) of 80 x 80. */
 static ArgandGraphSceneOptions scene(ArgandGraphSceneNode *nodes, ArgandGraphSceneEdge *edges)
 {
-    const ArgandGraphSceneCard card = {.rows = {{.text=TEXT("node"),.color={220,220,220,255},.indent=0,.width=0,.gap=0,.link=0}}, .row_count = 1,
+    /* A brace initializer: a compound literal is not a constant to every compiler (MSVC refuses it). */
+    static const ArgandGraphSceneRow row = {.text={"node",4},.color={220,220,220,255},.indent=0,.width=0,.gap=0,.link=0};
+    const ArgandGraphSceneCard card = {.rows = &row, .row_count = 1,
                                        .bordered = true, .border_color = {120,200,200,255}, .fill = {20,32,42,255}};
     nodes[0] = (ArgandGraphSceneNode){.node={.id=1,.pinned=false,.position={-8,0,-20},.width=0,.height=0},.from={-8,0,-20},.card=card};
     nodes[1] = (ArgandGraphSceneNode){.node={.id=2,.pinned=false,.position={8,0,-20},.width=0,.height=0},.from={-8,0,-20},.card=card};
@@ -130,8 +143,8 @@ static ArgandGraphSceneOptions scene(ArgandGraphSceneNode *nodes, ArgandGraphSce
     return (ArgandGraphSceneOptions){.nodes = nodes, .node_count = 3, .edges = edges, .edge_count = 1, .fixed = true,
         .transition_start = 0, .transition_us = 1000000, .easing = ARGAND_LINEAR,
         .view = {.position={0,0,0},.right={1,0,0},.up={0,1,0},.forward={0,0,-1},.center={40,40},.focal=20,.scale=1,.near_plane=1,.far_plane=100,.orthographic=false},
-        .raster = {.sampling = ARGAND_SAMPLE_HYBRID}, .background = ground,
-        .edge_tag = {.owner=100,.role=ARGAND_LAYER_DETAIL,.priority=2,.sampling=ARGAND_SAMPLE_BRAILLE}, .tip_size = .1,
+        .raster = {.sampling = ARGAND_GLYPHS_HYBRID}, .background = ground,
+        .edge_tag = {.owner=100,.role=ARGAND_LAYER_DETAIL,.priority=2,.sampling=ARGAND_GLYPHS_BRAILLE}, .tip_size = .1,
         .card = restyle, .user = &calls, .preferred = {40,20}};
 }
 
@@ -166,11 +179,11 @@ static void view(void)
     CHECK(glyph_is(frame,21,9,"\xe2\x95\xad") && glyph_is(frame,22,10,"n"));
     ArgandGraphSceneHit hit;
     OK(argand_graph_scene_hit(tree,node,(ArgandCellPoint){23,10},&hit));
-    CHECK(hit.kind == ARGAND_GRAPH_SCENE_NODE && hit.id == 2);
+    CHECK(hit.kind == ARGAND_GRAPH_HIT_NODE && hit.id == 2);
     OK(argand_graph_scene_hit(tree,node,(ArgandCellPoint){20,10},&hit));
-    CHECK(hit.kind == ARGAND_GRAPH_SCENE_EDGE && hit.id == 1);
+    CHECK(hit.kind == ARGAND_GRAPH_HIT_EDGE && hit.id == 1);
     OK(argand_graph_scene_hit(tree,node,(ArgandCellPoint){20,7},&hit));
-    CHECK(hit.kind == ARGAND_GRAPH_SCENE_NONE);
+    CHECK(hit.kind == ARGAND_GRAPH_HIT_NONE);
     ArgandCellView cell;
     OK(argand_frame_cell(frame,(ArgandCellPoint){20,10},&cell));
     const ArgandRgba dim = cell.style.foreground;
@@ -301,8 +314,9 @@ static void overlays(void)
     ArgandGraphSceneNode nodes[3];
     ArgandGraphSceneEdge edges[1];
     ArgandGraphSceneOptions options = scene(nodes,edges);
-    const ArgandGraphSceneCard panel = {.rows = {{.text=TEXT("TITLE"),.color={200,200,200,255},.indent=0,.width=0,.gap=1,.link=0},
-                                                 {.text=TEXT("\xe6\xbc\xa2" "go"),.color={100,200,200,255},.indent=1,.width=0,.gap=0,.link=3}},
+    const ArgandGraphSceneRow panel_rows[2] = {{.text=TEXT("TITLE"),.color={200,200,200,255},.indent=0,.width=0,.gap=1,.link=0},
+                                               {.text=TEXT("\xe6\xbc\xa2" "go"),.color={100,200,200,255},.indent=1,.width=0,.gap=0,.link=3}};
+    const ArgandGraphSceneCard panel = {.rows = panel_rows,
                                         .row_count = 2, .padding = {.left=1,.top=0,.right=1,.bottom=0}, .bordered = true,
                                         .fill = {10,10,30,255}, .placed = true, .origin = {20,8}};
     options.overlays = &panel;
@@ -322,13 +336,15 @@ static void overlays(void)
     CHECK(wide.glyph_columns == 2);
     ArgandGraphSceneHit hit;
     OK(argand_graph_scene_hit(tree,node,(ArgandCellPoint){25,11},&hit));
-    CHECK(hit.kind == ARGAND_GRAPH_SCENE_NODE && hit.id == 3);
+    CHECK(hit.kind == ARGAND_GRAPH_HIT_NODE && hit.id == 3);
     OK(argand_graph_scene_hit(tree,node,(ArgandCellPoint){22,9},&hit));
-    CHECK(hit.kind == ARGAND_GRAPH_SCENE_OVERLAY && hit.id == 1);
+    CHECK(hit.kind == ARGAND_GRAPH_HIT_OVERLAY && hit.id == 1);
     /* Scrolled two lines under a fixed title: the linked row moves up to
      * the clip's first line, its gap row is gone, and the title stays. */
     ArgandGraphSceneCard scrolled = panel;
-    scrolled.rows[0].gap = 2;
+    ArgandGraphSceneRow scrolled_rows[2] = {panel_rows[0], panel_rows[1]};
+    scrolled_rows[0].gap = 2;
+    scrolled.rows = scrolled_rows;
     scrolled.fixed_rows = 1;
     scrolled.scroll = 2;
     options.overlays = &scrolled;
@@ -337,20 +353,48 @@ static void overlays(void)
     frame = argand_tree_frame(tree);
     CHECK(glyph_is(frame,22,9,"T") && glyph_is(frame,25,10,"g"));
     OK(argand_graph_scene_hit(tree,node,(ArgandCellPoint){25,10},&hit));
-    CHECK(hit.kind == ARGAND_GRAPH_SCENE_NODE && hit.id == 3);
+    CHECK(hit.kind == ARGAND_GRAPH_HIT_NODE && hit.id == 3);
     scrolled.scroll = 3;
     OK(argand_graph_scene_set(tree,node,&options));
     OK(publish(tree,2200000));
     frame = argand_tree_frame(tree);
     CHECK(!glyph_is(frame,25,9,"g") && glyph_is(frame,22,9,"T"));
     OK(argand_graph_scene_hit(tree,node,(ArgandCellPoint){25,9},&hit));
-    CHECK(hit.kind == ARGAND_GRAPH_SCENE_OVERLAY);
+    CHECK(hit.kind == ARGAND_GRAPH_HIT_OVERLAY);
     argand_tree_destroy(tree);
+}
+
+/* A scene document's overlay card with 60 rows, more than the 48 the record
+ * once held: each row draws its own letter on its own line. */
+static void scene_rows(void)
+{
+    enum { ROWS = 60 };
+    char doc[8192];
+    int at = snprintf(doc,sizeof doc,"{\"op\":\"graph-scene\",\"id\":\"v\",\"fixed\":true,\"overlays\":[{\"placed\":true,\"rows\":[");
+    for (int i = 0; i < ROWS; ++i)
+        at += snprintf(doc + at,sizeof doc - (size_t)at,"%s{\"text\":\"%c\",\"color\":\"#ffffff\"}",i ? "," : "",'a' + i % 26);
+    snprintf(doc + at,sizeof doc - (size_t)at,"]}]}");
+    ArgandScene *scene;
+    OK(argand_scene_create(NULL,NULL,&scene));
+    OK(argand_scene_register_stock(scene));
+    OK(argand_scene_register_spatial(scene));
+    const ArgandResult accepted = argand_scene_command(scene,(ArgandByteView){doc,strlen(doc)});
+    if (accepted != ARGAND_RESULT_OK) fprintf(stderr,"scene refused: %s\n",argand_scene_error(scene));
+    CHECK(accepted == ARGAND_RESULT_OK);
+    const ArgandFrame *frame;
+    OK(argand_scene_advance(scene,0,ARGAND_MOTION_FULL));
+    OK(argand_scene_render(scene,(ArgandCellSize){8,ROWS + 4},&frame));
+    for (int i = 0; i < ROWS; ++i) {
+        const char want[2] = {(char)('a' + i % 26),0};
+        CHECK(glyph_is(frame,0,i,want));
+    }
+    argand_scene_destroy(scene);
 }
 
 int main(void)
 {
     cards();
+    scene_rows();
     star_fragments();
     view();
     padding();

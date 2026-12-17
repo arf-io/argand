@@ -26,7 +26,7 @@ static ArgandResult make(void *user, const ArgandSceneArgs *element, const Argan
     o.kind = SKY_ENVIRONMENT;
     o.seed = 2030;
     o.background = 0x111018;
-    o.sampling = ARGAND_SAMPLE_HYBRID;
+    o.sampling = ARGAND_GLYPHS_HYBRID;
     o.star_far = 150;
     o.fov = 65;
     double v;

@@ -285,8 +285,9 @@ test('a callout nested in a quote or a list item is still a callout', () => {
     assert.match(html('- item\n\n  > **Tip** in a list'), /<blockquote class="callout callout-tip">/);
 });
 
-test('the program in the README is examples/disk.c, which is built and run', () => {
+test('the programs in the README are files the tests build and run: examples/disk.c and the Python Signal meter', () => {
     const at = path => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
-    const blocks = [...at('README.md').matchAll(/^```c\n([\s\S]*?)^```$/gm)].map(m => m[1]);
-    assert.deepEqual(blocks, [at('examples/disk.c')]);
+    const blocks = language => [...at('README.md').matchAll(new RegExp('^```' + language + '\\n([\\s\\S]*?)^```$', 'gm'))].map(m => m[1]);
+    assert.deepEqual(blocks('c'), [at('examples/disk.c')]);
+    assert.deepEqual(blocks('python'), [at('bindings/python/examples/signal_meter.py')]);
 });

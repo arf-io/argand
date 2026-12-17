@@ -208,8 +208,8 @@ static ArgandResult options_of(ArgandSceneContext *c, const ArgandSceneArgs *a, 
     memset(v, 0, sizeof *v);
     ArgandSimulationOptions *o = &v->simulation;
     o->background = argand_scene_color(argand_scene_get(a, "background"));
-    o->sampling = (ArgandSamplingMode)argand_scene_choice(argand_scene_get(a, "sampling"));
-    o->mesh_sampling = (ArgandSamplingMode)argand_scene_choice(argand_scene_get(a, "meshSampling"));
+    o->sampling = argand_scene_glyph_style(argand_scene_get(a, "sampling"));
+    o->mesh_sampling = argand_scene_glyph_style(argand_scene_get(a, "meshSampling"));
     const ArgandSceneArg cam = argand_scene_get(a, "camera");
     o->camera = (ArgandSimCamera){.position = vec(cam, "position"), .yaw = num(cam, "yaw"), .pitch = num(cam, "pitch"),
                                   .roll = num(cam, "roll"), .fov = num(cam, "fov"), .span = num(cam, "span"),
@@ -220,7 +220,7 @@ static ArgandResult options_of(ArgandSceneContext *c, const ArgandSceneArgs *a, 
                                 .restitution = num(f, "restitution"), .friction = num(f, "friction"), .settle_speed = num(f, "settleSpeed"),
                                 .reentrain_speed = num(f, "reentrainSpeed"), .cell_size = num(f, "cellSize"), .alpha = num(f, "alpha"),
                                 .evaporation = num(f, "evaporation"), .wetness_gain = num(f, "wetnessGain"),
-                                .deposits = rules_of(argand_scene_member(f, "deposits")), .sampling = (ArgandSamplingMode)choice(f, "sampling"),
+                                .deposits = rules_of(argand_scene_member(f, "deposits")), .sampling = argand_scene_glyph_style(argand_scene_member(f, "sampling")),
                                 .line_color = color(f, "lineColor"), .matte_color = color(f, "matteColor")};
     const ArgandSceneArg tris = argand_scene_get(a, "triangles");
     ArgandSimTriangle *t;
@@ -378,7 +378,7 @@ static ArgandResult options_of(ArgandSceneContext *c, const ArgandSceneArgs *a, 
             .spray_flow = (uint32_t)integer(x, "sprayFlow"), .spray_fraction = num(x, "sprayFraction"),
             .particle_volume = num(x, "particleVolume"), .spray_us = (ArgandTimeUs)integer(x, "sprayUs"), .alpha = num(x, "alpha"),
             .birth_fade_us = (ArgandTimeUs)integer(x, "birthFadeUs"), .death_fade_us = (ArgandTimeUs)integer(x, "deathFadeUs"),
-            .trail_us = (ArgandTimeUs)integer(x, "trailUs"), .color = color(x, "color"), .sampling = (ArgandSamplingMode)choice(x, "sampling")};
+            .trail_us = (ArgandTimeUs)integer(x, "trailUs"), .color = color(x, "color"), .sampling = argand_scene_glyph_style(argand_scene_member(x, "sampling"))};
         const ArgandResult r = provide(c, argand_scene_member(x, "painter"), e);
         if (r) return r;
     }
@@ -397,7 +397,7 @@ static ArgandResult options_of(ArgandSceneContext *c, const ArgandSceneArgs *a, 
     const ArgandSceneArg ro = argand_scene_get(a, "raster"), pr = argand_scene_get(a, "preferred");
     v->raster = (ArgandLayerRasterOptions){.layers = (uint32_t)integer(ro, "layers"), .kept_layers = (uint32_t)integer(ro, "keptLayers"),
                                            .depth_scale = num(ro, "depthScale"), .merge_depth = (uint32_t)integer(ro, "mergeDepth"),
-                                           .sampling = (ArgandSamplingMode)choice(ro, "sampling")};
+                                           .sampling = argand_scene_glyph_style(argand_scene_member(ro, "sampling"))};
     v->preferred = (ArgandCellSize){(uint32_t)integer(pr, "columns"), (uint32_t)integer(pr, "rows")};
     ArgandBackdropLayer *layers = NULL;
     r = scene_backdrop_layers(c, argand_scene_get(a, "environment"), &layers, &o->environment_count);

@@ -88,7 +88,7 @@ impl Sheet {
     fn plot(&self, kind: raw::ArgandPlotKind, data: Vec<PlotDatum>) -> PlotOptions {
         let mut plot = PlotOptions::new(kind, data);
         let o = &mut plot.options;
-        o.sampling = raw::ARGAND_SAMPLE_BRAILLE;
+        o.sampling = raw::ARGAND_GLYPHS_BRAILLE;
         o.average = raw::ARGAND_AVERAGE_SRGB;
         o.foreground = self.ink;
         o.background = self.fill;
@@ -144,7 +144,7 @@ fn rule(tree: &mut Tree, slot: &Node, sheet: &Sheet) -> Result<(), Box<dyn std::
     let node = tree.mount_rule(
         Some(slot),
         PLAIN,
-        RuleOptions {
+        &RuleOptions {
             color: sheet.style(),
             pattern: GlyphPattern::new("─·_‾-━", 150_000).ok_or("pattern")?,
             ..Default::default()
@@ -189,7 +189,7 @@ fn ramp(tree: &mut Tree, slot: &Node, sheet: &Sheet) -> Result<(), Box<dyn std::
     tree.mount_progress(
         Some(&row),
         PLAIN,
-        ProgressOptions {
+        &ProgressOptions {
             value: if sheet.active { 80 } else { 35 },
             maximum: 100,
             filled: sheet.style(),
@@ -220,7 +220,7 @@ fn digits(tree: &mut Tree, slot: &Node, sheet: &Sheet) -> Result<(), Box<dyn std
     o.background = sheet.fill;
     o.face = raw::ARGAND_DIGITS_SEGMENTS;
     o.minimum_digits = 2;
-    o.sampling = raw::ARGAND_SAMPLE_BRAILLE;
+    o.sampling = raw::ARGAND_GLYPHS_BRAILLE;
     o.average = raw::ARGAND_AVERAGE_SRGB;
     o.reveal.easing = raw::ARGAND_SMOOTH;
     o.ground.kind = raw::ARGAND_PLOT_GROUND_BENEATH;
@@ -229,7 +229,7 @@ fn digits(tree: &mut Tree, slot: &Node, sheet: &Sheet) -> Result<(), Box<dyn std
         x: f64::from(ORIGIN.x),
         y: f64::from(ORIGIN.y),
     };
-    o.sample_paint.repaint_us = 20_000;
+    o.sample_paint.repaint_us = 16_666;
     tree.mount_digits(Some(slot), PLAIN, digits)?;
     Ok(())
 }

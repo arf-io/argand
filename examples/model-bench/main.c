@@ -27,7 +27,7 @@ typedef struct Bench {
     ArgandSpatialMesh *mesh;
     ArgandNodeId slots[SLOT_COUNT], desired_focus, last_focus;
     ArgandControlStyle style;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     ViewFrame current, next;
     unsigned orbit;
     uint64_t object, face;
@@ -211,15 +211,15 @@ static ArgandResult build(Bench *app)
     const ArgandMountOptions passive = {.enabled=true,.focusable=false,.hit_testable=false}, interactive = {.enabled=true,.focusable=true,.hit_testable=true};
     const ArgandEditorOptions options = {.lines=ARGAND_EDITOR_MULTILINE,.read_only=false};
     const ArgandEditorBinding bindings[] = {
-        {.chord={.key=ARGAND_KEY_LEFT,.modifiers=0},.action=ARGAND_EDITOR_ACTION_MOVE,.move=ARGAND_EDITOR_PREVIOUS_CLUSTER,.slot=0,.extend=false,.repeat=true},
-        {.chord={.key=ARGAND_KEY_RIGHT,.modifiers=0},.action=ARGAND_EDITOR_ACTION_MOVE,.move=ARGAND_EDITOR_NEXT_CLUSTER,.slot=0,.extend=false,.repeat=true},
+        {.chord={.key=ARGAND_KEY_LEFT,.modifiers=0},.action=ARGAND_EDITOR_ACTION_MOVE,.move=ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER,.slot=0,.extend=false,.repeat=true},
+        {.chord={.key=ARGAND_KEY_RIGHT,.modifiers=0},.action=ARGAND_EDITOR_ACTION_MOVE,.move=ARGAND_TEXT_MOVE_NEXT_CLUSTER,.slot=0,.extend=false,.repeat=true},
         {.chord={.key=ARGAND_KEY_BACKSPACE,.modifiers=0},.action=ARGAND_EDITOR_ACTION_DELETE_PREVIOUS,.move=0,.slot=0,.extend=false,.repeat=true}
     };
     const ArgandEditorKeyMap keys = {.bindings=bindings,.count=sizeof(bindings)/sizeof(bindings[0]),.registers=NULL};
     ArgandResult status = argand_tree_create(NULL,&app->tree);
     if (status == ARGAND_RESULT_OK) status = make_mesh(&app->mesh);
     if (status == ARGAND_RESULT_OK) status = argand_editor_create(NULL,bytes("Material: clay\n"),&options,&app->editor);
-    if (status == ARGAND_RESULT_OK) status = argand_editor_move(app->editor,ARGAND_EDITOR_DOCUMENT_END,false);
+    if (status == ARGAND_RESULT_OK) status = argand_editor_move(app->editor,ARGAND_TEXT_MOVE_DOCUMENT_END,false);
     ArgandNodeId layout;
     if (status == ARGAND_RESULT_OK)
         status = argand_tree_mount(app->tree,(ArgandNodeId){0},&layout_ops,app,passive,&layout);
@@ -427,10 +427,10 @@ int main(void)
         fprintf(stderr,"model_bench requires a terminal on stdin and stdout\n");
         return EXIT_FAILURE;
     }
-    const ArgandSamplingMode sampling = terminal.capabilities.braille ? ARGAND_SAMPLE_BRAILLE :
-                                     terminal.capabilities.half_blocks ? ARGAND_SAMPLE_HALF_BLOCK : ARGAND_SAMPLE_CELL;
+    const ArgandGlyphStyle sampling = terminal.capabilities.glyphs & ARGAND_GLYPH_SET_BRAILLE ? ARGAND_GLYPHS_BRAILLE :
+                                     terminal.capabilities.glyphs & ARGAND_GLYPH_SET_HALF_BLOCKS ? ARGAND_GLYPHS_HALF_BLOCK : ARGAND_GLYPHS_CELL;
     Bench app = {.style=argand_control_style_default(),.sampling=sampling,
-                 .ascii_mesh=sampling == ARGAND_SAMPLE_CELL && terminal.capabilities.color == ARGAND_COLOR_MONO};
+                 .ascii_mesh=sampling == ARGAND_GLYPHS_CELL && terminal.capabilities.color == ARGAND_COLOR_MONO};
     app.style.width = terminal.capabilities.width;
     status = build(&app);
     int signal = 0;

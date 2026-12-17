@@ -260,7 +260,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
         s->changed = false;
         show_settings(exhibit, s);
     }
-    if (!s->last_sky || now - s->last_sky >= ak_app_step(33000)) {
+    if (!s->last_sky || now - s->last_sky >= ak_app_step(ARGAND_FRAME_US)) {
         s->last_sky = now;
         send_sky(exhibit, s, now);
     }

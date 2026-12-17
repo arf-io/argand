@@ -62,7 +62,7 @@ static bool layout_unicode(void)
     const ArgandByteView mixed = {"e\xcc\x81\xe4\xb8\xad\n\xd7\x90\xd7\x91", 11};
     const ArgandTextLayoutOptions options = {
         .width = {ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_WORD,
-        .align = ARGAND_TEXT_ALIGN_START, .base_direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4
+        .align = ARGAND_ALIGN_START, .base_direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4
     };
     ArgandTextLayout *layout;
     if (argand_text_layout_create_borrowed(NULL, mixed, &options, &layout) != ARGAND_RESULT_OK)
@@ -146,7 +146,7 @@ static bool draw_subcells(void)
     ArgandCellView cell;
     const bool ok = argand_canvas_create(NULL, (ArgandCellSize){2, 4}, &canvas) == ARGAND_RESULT_OK &&
         argand_canvas_line(canvas, (ArgandCellPoint){0, 0}, (ArgandCellPoint){1, 3}, ink) == ARGAND_RESULT_OK &&
-        argand_canvas_render(canvas, ARGAND_SAMPLE_BRAILLE, NULL, &frame) == ARGAND_RESULT_OK &&
+        argand_canvas_render(canvas, ARGAND_GLYPHS_BRAILLE, NULL, &frame) == ARGAND_RESULT_OK &&
         argand_frame_cell(frame, (ArgandCellPoint){0, 0}, &cell) == ARGAND_RESULT_OK &&
         cell.glyph.count == 3 && (unsigned char)cell.glyph.data[0] == 0xe2 &&
         (unsigned char)cell.glyph.data[1] == 0xa2 && (unsigned char)cell.glyph.data[2] == 0xa3 &&

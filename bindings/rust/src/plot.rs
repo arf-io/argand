@@ -43,7 +43,7 @@ impl SamplePaint {
             paint,
             origin: raw::ArgandPoint::default(),
             index: 0.,
-            repaint_us: 20_000,
+            repaint_us: 16_666,
         }
     }
 

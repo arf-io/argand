@@ -174,10 +174,14 @@ class SceneOptions:
     advance_chunk_steps: int = 0
     resources: int = 0
     packs: PackLimits = PackLimits()
+    store_path_bytes: int = 0       # the longest value path, its end included; 1024 when 0
+    id_bytes: int = 0               # the longest id of an element or resource, its end included; 256 when 0
 
     def _native(self):
-        return ffi.new("ArgandSceneOptions *", {name: getattr(self, name)._native() if name == "packs" else getattr(self, name)
-                                                for name in self.__dataclass_fields__})
+        fields = {name: getattr(self, name)._native() if name == "packs" else getattr(self, name)
+                  for name in self.__dataclass_fields__ if name != "store_path_bytes"}
+        fields["store"] = {"path_bytes": self.store_path_bytes}
+        return ffi.new("ArgandSceneOptions *", fields)
 
 
 class _Expiring:

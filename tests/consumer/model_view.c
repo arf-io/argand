@@ -279,7 +279,7 @@ static void mounted_view(void)
     OK(argand_tree_tick(tree,0,ARGAND_MOTION_FULL));
     OK(argand_tree_publish(tree,size));
     const ArgandDeadline next = argand_tree_next_update(tree);
-    CHECK(next.scheduled && next.at == 33000);
+    CHECK(next.scheduled && next.at == ARGAND_FRAME_US);
     OK(argand_model_view_hit(tree,node,(ArgandCellPoint){12,6},&found,&hit));
     const double before = hit.sample.depth;
     OK(argand_tree_tick(tree,700000,ARGAND_MOTION_FULL));

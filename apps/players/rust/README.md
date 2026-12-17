@@ -37,12 +37,12 @@ P=apps/players/rust/target/release/argand-play-rust
 $P --list                              # the exhibits in ORDER, and which have a Rust feed
 $P signal                              # in a terminal; Ctrl+Q or Ctrl+C quits
 $P signal --exhibits apps/exhibits     # the exhibits directory (default: apps/exhibits, relative to the current directory)
-$P signal --size 120x36 --fps 30 --seconds 2 --dump out.cells    # headless
+$P signal --size 120x36 --fps 60 --seconds 2 --dump out.cells    # headless
 ```
 
 `--size CxR` is the first frame's size in headless mode (default 120x36; in a
 terminal the terminal's own size wins after the first frame). `--fps N`
-(default 30) and `--seconds S` (default 4) only matter headless. Giving
+(default 60) and `--seconds S` (default 4) only matter headless. Giving
 `--dump` or `--seconds` selects headless mode. `--reduced` asks for reduced
 motion. `AK_TRACE=1` prints commands the scene refuses.
 
@@ -61,8 +61,8 @@ of a wide glyph.
 The Rust player matches the C player byte for byte:
 
 ```sh
-build-apps/gallery/argand-play signal --size 120x36 --fps 30 --seconds 2 --dump c.cells
-$P signal --size 120x36 --fps 30 --seconds 2 --dump rust.cells
+build-apps/gallery/argand-play signal --size 120x36 --fps 60 --seconds 2 --dump c.cells
+$P signal --size 120x36 --fps 60 --seconds 2 --dump rust.cells
 cmp c.cells rust.cells && echo identical
 ```
 

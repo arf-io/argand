@@ -55,11 +55,12 @@ static ArgandCellRect frame_bounds(const ArgandFrame *frame)
 
 static ArgandResult mask_valid(const ArgandSurfaceMask *mask)
 {
-    if (mask->kind < ARGAND_MASK_RECTANGLE || mask->kind > ARGAND_MASK_ALPHA)
+    if (mask->kind != ARGAND_SHAPE_RECTANGLE && mask->kind != ARGAND_SHAPE_ROUNDED && mask->kind != ARGAND_SHAPE_ELLIPSE &&
+        mask->kind != ARGAND_SHAPE_DIAMOND && mask->kind != ARGAND_SHAPE_ALPHA)
         return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (mask->kind == ARGAND_MASK_ROUNDED_RECTANGLE && (!isfinite(mask->radius) || mask->radius < 0.0))
+    if (mask->kind == ARGAND_SHAPE_ROUNDED && (!isfinite(mask->radius) || mask->radius < 0.0))
         return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (mask->kind == ARGAND_MASK_ALPHA && mask->bounds.size.columns && mask->bounds.size.rows) {
+    if (mask->kind == ARGAND_SHAPE_ALPHA && mask->bounds.size.columns && mask->bounds.size.rows) {
         const size_t columns = mask->bounds.size.columns, rows = mask->bounds.size.rows;
         if (!mask->alpha || mask->stride < columns) return ARGAND_RESULT_INVALID_ARGUMENT;
         if (rows - 1 > (SIZE_MAX - columns) / mask->stride) return ARGAND_RESULT_OUT_OF_RANGE;
@@ -72,11 +73,11 @@ static uint8_t mask_alpha(const ArgandSurfaceMask *mask, int64_t x, int64_t y)
 {
     const ArgandCellRect bounds = mask->bounds;
     if (!rect_contains(bounds, x, y)) return 0;
-    if (mask->kind == ARGAND_MASK_RECTANGLE) return 255;
+    if (mask->kind == ARGAND_SHAPE_RECTANGLE) return 255;
     const size_t col = (size_t)(x - bounds.origin.x), row = (size_t)(y - bounds.origin.y);
-    if (mask->kind == ARGAND_MASK_ALPHA) return mask->alpha[row * mask->stride + col];
+    if (mask->kind == ARGAND_SHAPE_ALPHA) return mask->alpha[row * mask->stride + col];
 
-    if (mask->kind == ARGAND_MASK_DIAMOND) {
+    if (mask->kind == ARGAND_SHAPE_DIAMOND) {
         const uint64_t width = bounds.size.columns, height = bounds.size.rows;
         const uint64_t px = 2 * (uint64_t)col + 1, py = 2 * (uint64_t)row + 1;
         const uint64_t dx = px > width ? px - width : width - px;
@@ -86,7 +87,7 @@ static uint8_t mask_alpha(const ArgandSurfaceMask *mask, int64_t x, int64_t y)
     const double half_width = bounds.size.columns * 0.5, half_height = bounds.size.rows * 0.5;
     const double dx = fabs((double)col + 0.5 - half_width);
     const double dy = fabs((double)row + 0.5 - half_height);
-    if (mask->kind == ARGAND_MASK_ROUNDED_RECTANGLE) {
+    if (mask->kind == ARGAND_SHAPE_ROUNDED) {
         const double radius = fmin(mask->radius, fmin(half_width, half_height));
         const double edge_x = fmax(0.0, dx - (half_width - radius));
         const double edge_y = fmax(0.0, dy - (half_height - radius));
@@ -641,7 +642,7 @@ ArgandResult argand_surface_write_glyph(const ArgandSurfaceView *view, ArgandCel
         const ArgandSurfaceTap *tap = view->tap;
         if (tap->origin.x == INT32_MIN || tap->origin.y == INT32_MIN) return ARGAND_RESULT_OUT_OF_RANGE;
         const ArgandCellPoint away = {-tap->origin.x, -tap->origin.y};
-        ArgandSurfaceGlyph cell = {.position = position, .glyph = glyph, .columns = columns, .style = style, .owner = owner};
+        ArgandPlacedGlyph cell = {.position = position, .glyph = glyph, .columns = columns, .style = style, .owner = owner};
         bool keep = true;
         if (!translate(position, away, &cell.position)) return ARGAND_RESULT_OUT_OF_RANGE;
         result = tap->glyph(tap->user, &cell, &keep);

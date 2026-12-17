@@ -149,14 +149,14 @@ static double pick_depth(const Scene *s, const ArgandCameraPose *camera, double 
     if (depth < near) depth = sqrt(to.x * to.x + to.y * to.y + to.z * to.z);
     if (depth < near) depth = 40;
     ArgandLayerRaster *raster = NULL;
-    const ArgandLayerRasterOptions options = {.cells = {s->screen_columns, s->screen_rows}, .sampling = ARGAND_SAMPLE_BRAILLE};
+    const ArgandLayerRasterOptions options = {.cells = {s->screen_columns, s->screen_rows}, .sampling = ARGAND_GLYPHS_BRAILLE};
     if (!s->mesh_count || argand_layer_raster_create(NULL, &options, &raster) != ARGAND_RESULT_OK) return depth;
     ArgandVec3 tr, tu, tf;
     argand_camera_pose_basis(camera, &look_table_math, &tr, &tu, &tf);
     const ArgandLayerCamera view = {.position = camera->position, .right = tr, .up = tu, .forward = tf, .center = {s->view_columns, s->view_rows * 2.0},
                               .focal = s->view_rows * 2 * look_cos(fov * .5) / look_sin(fov * .5), .scale = 0, .near_plane = near, .far_plane = 500, .orthographic = false};
     for (size_t i = 0; i < s->mesh_count; ++i)
-        argand_layer_raster_triangle(raster, &view, s->mesh[i], (ArgandLayerInk){.color = {255, 255, 255, 255}, .alpha = 1, .tag = {.owner = 2, .role = ARGAND_LAYER_FILL, .priority = 0, .sampling = ARGAND_SAMPLE_HALF_BLOCK}});
+        argand_layer_raster_triangle(raster, &view, s->mesh[i], (ArgandLayerInk){.color = {255, 255, 255, 255}, .alpha = 1, .tag = {.owner = 2, .role = ARGAND_LAYER_FILL, .priority = 0, .sampling = ARGAND_GLYPHS_HALF_BLOCK}});
     double nearest = 1e300;
     for (int yy = 0; yy < 4; ++yy) for (int xx = 0; xx < 2; ++xx) {
         bool found = false;

@@ -7,7 +7,7 @@
  *
  *   argand-play ID                         in a terminal
  *   argand-play ID --serve [PORT]          and in a browser
- *   argand-play ID --size 120x36 --fps 30 --seconds 2 --dump out.cells
+ *   argand-play ID --size 120x36 --fps 60 --seconds 2 --dump out.cells
  *   argand-play --list
  *   argand-play build-argand-now           a build that was recorded, on the
  *                                          screen that command shows it on

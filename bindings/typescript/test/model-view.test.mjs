@@ -208,7 +208,7 @@ test("a mounted model view draws faces, wire and points, hits, turns and keeps i
     tree.setModelView(node, { mesh, turnPerSecond: 1 });
     tree.tick(0n);
     tree.publish(size);
-    assert.equal(tree.nextUpdate, 33000n);
+    assert.equal(tree.nextUpdate, 16666n);
     const before = tree.modelViewHit(node, { x: 12, y: 6 }).sample.depth;
     tree.tick(700000n);
     tree.publish(size);

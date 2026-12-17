@@ -85,7 +85,7 @@ static void nested_clip_preserves_cluster_footprint(void)
         CHECK(argand_frame_set_glyph(source, POINT(x, 0), BYTES(wide), 2, tile,
                                      (ArgandOwnerToken)(30 + x)) == ARGAND_RESULT_OK);
     const uint8_t alpha[] = {255,255,255,0,255,255, 255,255,255,255,255,255};
-    const ArgandSurfaceMask mask = {.kind = ARGAND_MASK_ALPHA, .bounds = {{0,0},{6,2}}, .radius = 0, .alpha = alpha, .stride = 6, .count = COUNT(alpha)};
+    const ArgandSurfaceMask mask = {.kind = ARGAND_SHAPE_ALPHA, .bounds = {{0,0},{6,2}}, .radius = 0, .alpha = alpha, .stride = 6, .count = COUNT(alpha)};
     ArgandSurfaceLayer paint = layer(source, RECT(0, 0, 6, 2), POINT(-1, 0));
     paint.mask = &mask;
     CHECK(argand_surface_compose(&viewport, &paint, 1) == ARGAND_RESULT_OK);
@@ -121,24 +121,24 @@ static void shape_masks_and_resize(void)
     ArgandFrame *frame = make_frame(NULL, 5, 5);
     ArgandSurfaceView root, shape, inner;
     CHECK(argand_surface_root(frame, &root) == ARGAND_RESULT_OK);
-    ArgandSurfaceMask mask = {.kind = ARGAND_MASK_ELLIPSE, .bounds = RECT(0, 0, 5, 5)};
+    ArgandSurfaceMask mask = {.kind = ARGAND_SHAPE_ELLIPSE, .bounds = RECT(0, 0, 5, 5)};
     CHECK(argand_surface_child(&root, RECT(0, 0, 5, 5), &mask, &shape) == ARGAND_RESULT_OK);
     CHECK(argand_surface_fill(&shape, RECT(0, 0, 5, 5), red, 2) == ARGAND_RESULT_OK);
     CHECK(background(frame, 0, 0).color.alpha == 0 && background(frame, 2, 0).owner == 2);
-    mask.kind = ARGAND_MASK_DIAMOND;
+    mask.kind = ARGAND_SHAPE_DIAMOND;
     mask.bounds = RECT(0, 0, 4, 4);
     CHECK(argand_surface_child(&root, RECT(0, 0, 5, 5), &mask, &shape) == ARGAND_RESULT_OK);
     double coverage;
     CHECK(argand_surface_coverage(&shape, POINT(1, 0), &coverage) == ARGAND_RESULT_OK && coverage == 1);
     CHECK(argand_surface_coverage(&shape, POINT(0, 0), &coverage) == ARGAND_RESULT_OK && coverage == 0);
-    mask = (ArgandSurfaceMask){.kind = ARGAND_MASK_ROUNDED_RECTANGLE, .bounds = RECT(0, 0, 5, 5),
+    mask = (ArgandSurfaceMask){.kind = ARGAND_SHAPE_ROUNDED, .bounds = RECT(0, 0, 5, 5),
                                .radius = 2};
     CHECK(argand_surface_child(&root, RECT(0, 0, 5, 5), &mask, &shape) == ARGAND_RESULT_OK);
     CHECK(argand_surface_coverage(&shape, POINT(0, 0), &coverage) == ARGAND_RESULT_OK && coverage == 0);
     CHECK(argand_surface_coverage(&shape, POINT(1, 0), &coverage) == ARGAND_RESULT_OK && coverage == 1);
 
     const uint8_t samples[] = {128, 255, 0, 0, 128, 128};
-    mask = (ArgandSurfaceMask){.kind = ARGAND_MASK_ALPHA, .bounds = {{0,0},{2,2}}, .radius = 0, .alpha = samples, .stride = 4, .count = COUNT(samples)};
+    mask = (ArgandSurfaceMask){.kind = ARGAND_SHAPE_ALPHA, .bounds = {{0,0},{2,2}}, .radius = 0, .alpha = samples, .stride = 4, .count = COUNT(samples)};
     CHECK(argand_surface_child(&root, RECT(1, 1, 2, 2), &mask, &shape) == ARGAND_RESULT_OK);
     CHECK(argand_surface_child(&shape, RECT(0, 0, 2, 2), &mask, &inner) == ARGAND_RESULT_OK);
     CHECK(argand_surface_coverage(&inner, POINT(0, 1), &coverage) == ARGAND_RESULT_OK &&
@@ -155,6 +155,12 @@ static void shape_masks_and_resize(void)
 
     mask.count = 5;
     CHECK(argand_surface_child(&root, RECT(0, 0, 2, 2), &mask, &inner) == ARGAND_RESULT_INSUFFICIENT_BUFFER);
+    /* A mask draws five of the shapes; the others are a window's, and one past the list is none. */
+    static const ArgandShape not_masks[] = {ARGAND_SHAPE_HEXAGON, ARGAND_SHAPE_CAPSULE, ARGAND_SHAPE_POLYGON, (ArgandShape)(ARGAND_SHAPE_ALPHA + 1)};
+    for (size_t i = 0; i < COUNT(not_masks); ++i) {
+        const ArgandSurfaceMask other = {.kind = not_masks[i], .bounds = RECT(0, 0, 2, 2)};
+        CHECK(argand_surface_child(&root, RECT(0, 0, 2, 2), &other, &inner) == ARGAND_RESULT_INVALID_ARGUMENT);
+    }
     CHECK(argand_surface_child(&root, RECT(0, 0, 1, 1), NULL, &root) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_surface_child(&root, RECT(INT32_MAX, 0, UINT32_MAX, 1), NULL, &shape) == ARGAND_RESULT_OK);
     CHECK(argand_surface_child(&shape, RECT(1, 0, 1, 1), NULL, &inner) == ARGAND_RESULT_OUT_OF_RANGE);
@@ -353,8 +359,8 @@ static void glyphs_held_in_their_cells(void)
 static void exact_alpha_boundaries(void)
 {
     const uint8_t outer_byte = 85, inner_byte = 5;
-    const ArgandSurfaceMask outer = {.kind = ARGAND_MASK_ALPHA, .bounds = {{0,0},{1,1}}, .radius = 0, .alpha = &outer_byte, .stride = 1, .count = 1};
-    const ArgandSurfaceMask inner = {.kind = ARGAND_MASK_ALPHA, .bounds = {{0,0},{1,1}}, .radius = 0, .alpha = &inner_byte, .stride = 1, .count = 1};
+    const ArgandSurfaceMask outer = {.kind = ARGAND_SHAPE_ALPHA, .bounds = {{0,0},{1,1}}, .radius = 0, .alpha = &outer_byte, .stride = 1, .count = 1};
+    const ArgandSurfaceMask inner = {.kind = ARGAND_SHAPE_ALPHA, .bounds = {{0,0},{1,1}}, .radius = 0, .alpha = &inner_byte, .stride = 1, .count = 1};
     const double opacities[] = {nextafter(.5, 0), .5, nextafter(.5, 1)};
     ArgandFrame *source = make_frame(NULL, 1, 1);
     const ArgandRgba sample = {70, 50, 30, 153};
@@ -391,7 +397,7 @@ static void exact_alpha_boundaries(void)
                                      (ArgandCellStyle){.foreground = ink_color, .background = ink_color}, 7) == ARGAND_RESULT_OK);
         CHECK(argand_surface_root(frame, &root) == ARGAND_RESULT_OK);
         ArgandSurfaceLayer paint = layer(source, RECT(0, 0, 1, 1), POINT(0, 0));
-        const ArgandSurfaceMask mask = {.kind = ARGAND_MASK_ALPHA, .bounds = {{0,0},{1,1}}, .radius = 0, .alpha = &mask_bytes[i], .stride = 1, .count = 1};
+        const ArgandSurfaceMask mask = {.kind = ARGAND_SHAPE_ALPHA, .bounds = {{0,0},{1,1}}, .radius = 0, .alpha = &mask_bytes[i], .stride = 1, .count = 1};
         paint.mask = &mask;
         paint.opacity = .5;
         CHECK(argand_surface_compose(&root, &paint, 1) == ARGAND_RESULT_OK);
@@ -408,7 +414,7 @@ static void positive_mask_underflow(void)
     ArgandFrame *frame = make_frame(NULL, 2, 1);
     ArgandSurfaceView chain[141];
     const uint8_t alpha[] = {255, 1};
-    const ArgandSurfaceMask mask = {.kind = ARGAND_MASK_ALPHA, .bounds = {{0,0},{2,1}}, .radius = 0, .alpha = alpha, .stride = 2, .count = 2};
+    const ArgandSurfaceMask mask = {.kind = ARGAND_SHAPE_ALPHA, .bounds = {{0,0},{2,1}}, .radius = 0, .alpha = alpha, .stride = 2, .count = 2};
     CHECK(argand_surface_root(frame, &chain[0]) == ARGAND_RESULT_OK);
     for (unsigned i = 1; i < COUNT(chain); ++i)
         CHECK(argand_surface_child(&chain[i-1], RECT(0, 0, 2, 1), &mask, &chain[i]) == ARGAND_RESULT_OK);

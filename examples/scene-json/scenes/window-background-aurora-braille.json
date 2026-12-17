@@ -9,7 +9,7 @@
    "op": "shade",
    "id": "background",
    "background": "aurora",
-   "repaintUs": 33000,
+   "repaintUs": 16666,
    "backgroundOptions": {
     "sampling": "braille"
    }

@@ -9,12 +9,12 @@ too. The rules they share are in [ABI.md](ABI.md) and
 ## Versions, and moving from version 1
 
 The CMake package, the Rust crate `argand`, the Python distribution `argand`
-and the npm package `@arf-io/argand` use version `0.1.0`. The names in code are
+and the npm package `@arf-io/argand` use version `0.2.0`. The names in code are
 the ones they had before: a Rust program says `use argand::...`, a Python
 program `import argand`. The packages were called `argand`, `argand` and
 `@arf-io/argand` before: change the name where a project lists what it
 depends on, and in TypeScript where it imports. Go applications
-require `github.com/arf-io/argand/bindings/go` at `v0.1.0`.
+require `github.com/arf-io/argand/bindings/go` at `v0.2.0`.
 Append `/v3` to the module portion of import paths, including the
 `cmd/argand-config` tool. Rebuild native consumers against an ABI 3 SDK
 prefix. Select matching complete or minimal profiles for the native SDK
@@ -59,7 +59,7 @@ line-oriented demonstration.
 | Glyph width, standalone terminal text layout and byte caret mapping | Public text and layout APIs | Installed declarations via `raw` | Installed declarations via `argand.raw` | `MeasureGlyph` and owned `TextLayout` | `sdk.measureGlyph`, `sdk.layoutText` and `sdk.createTextLayout` |
 | Color conversion, interpolation and caller-timed paint sampling | Public color and paint sample APIs | `Color::to_rgba`, `PaintHandle` sampling, and `ColorEffect` with `apply_effects`, `color_effects_valid` and `parse_color_effect`. Interpolation via `raw` | `argand.color` (conversion, palette lookup, `ColorEffect` with `apply_effects`, `color_effects_valid` and `parse_color_effect`) and `argand.material` paint sampling. Interpolation and tracks via `argand.raw` | `PaintColor`, `Palette`, `Gradient`, `PaletteRamp`, `PaintField` and `PaintSource`; `ColorEffect` with `ApplyEffects`, `ColorEffectsValid` and `ParseColorEffect` | Typed color, palette, gradient, field and paint samplers on `sdk`, `channels` paints and `samplePaintIndexRGBA`; `sdk.applyColorEffects`, `colorEffectsValid` and `parseColorEffect` |
 | Blend modes and Porter–Duff compositing | Public blend API | Installed declarations via `raw` | `argand.blend` (`parse_blend_mode`, `Composite`, `composite_rgba`) | `ParseBlendMode`, `ParseCompositeOperator`, `CompositeColor` and `CompositeRGBA` | `sdk.parseBlendMode`, `parseCompositeOperator`, `compositeColor` and `compositeRGBA` |
-| Clipped subcell canvas, compositing ink and cell reducers | Public canvas API | Owned `Canvas` with depth, fragments and render options, `sample_cell` and `parse_sampling_mode` | Owned `Canvas`, `cell_sample` and `parse_sampling_mode` in `argand.canvas` | Owned `Canvas`, `ReduceCellSamples` and `ParseSamplingMode` | `sdk.createCanvas`, `sdk.reduceCellSamples` and `sdk.parseSamplingMode` |
+| Clipped subcell canvas, compositing ink and cell reducers | Public canvas API | Owned `Canvas` with depth, fragments and render options, `sample_cell` and `parse_glyph_style` | Owned `Canvas`, `cell_sample` and `parse_glyph_style` in `argand.canvas` | Owned `Canvas`, `ReduceCellSamples` and `ParseGlyphStyle` | `sdk.createCanvas`, `sdk.reduceCellSamples` and `sdk.parseGlyphStyle` |
 | Optical falloff, ripple and analytic wave fields with mounted backgrounds | Public field API | Installed declarations via `raw` | Installed declarations via `argand.raw` | `OpticalFalloff.Sample`, `Field.Sample`, `Field.Color`, `Field.Deadline` and `Paint.DrawField` | `sdk.opticalFalloff`, `sampleField`, `fieldColor`, `fieldDeadline` and `paint.drawField` |
 | Text span paint with sampled foreground and background | Public text paint APIs | Installed declarations via `raw` | Installed declarations via `argand.raw` | `Surface.PaintText` and `Paint.PaintText` | `surface.paintText` and `paint.paintText` |
 | Animated text effects, pose transforms and trails | Public text effect API | `TextEffectView` with pose and schedule closures, and `pose_motion` and `pose_noise` | `argand.text_effect.paint` with `TextEffect`, poses and trails | `Surface.PaintTextEffect`, `Paint.PaintTextEffect` and typed pose helpers | `surface.paintTextEffect`, `paint.paintTextEffect` and typed pose helpers |

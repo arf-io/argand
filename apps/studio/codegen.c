@@ -215,7 +215,7 @@ static char *generate_cmake(const Project *project)
     SjBuffer out = {0};
     sj_printf(&out, "cmake_minimum_required(VERSION 3.20)\nproject(%s LANGUAGES C)\n\n", name);
     sj_printf(&out, "# cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/argand-install && cmake --build build\n"
-                    "find_package(Argand 0.1 CONFIG REQUIRED%s%s%s%s)\n\n", graph || spatial || simulation ? " COMPONENTS" : "",
+                    "find_package(Argand 0.2 CONFIG REQUIRED%s%s%s%s)\n\n", graph || spatial || simulation ? " COMPONENTS" : "",
               graph ? " graph" : "", spatial || simulation ? " spatial" : "", simulation ? " simulation" : "");
     sj_printf(&out, "add_executable(%s main.c)\ntarget_link_libraries(%s PRIVATE Argand::posix_host%s%s%s)\n", name, name,
               graph ? " Argand::graph" : "", spatial || simulation ? " Argand::spatial" : "", simulation ? " Argand::simulation" : "");
@@ -545,8 +545,8 @@ static char *cargo_toml(const char *name)
     sj_printf(&out, "[package]\nname = \"%s\"\nversion = \"0.1.0\"\nedition = \"2021\"\nrust-version = \"1.82\"\npublish = false\n\n"
                     "[[bin]]\nname = \"%s\"\npath = \"src/main.rs\"\n\n"
                     "[dependencies]\n# The Argand Rust binding: bindings/rust of the SDK, or an unpacked\n"
-                    "# argand-0.1.0.crate, at this path (see README.md).\n"
-                    "argand = { version = \"=0.1.0\", path = \"argand-0.1.0\", features = [\"graph\", \"spatial\", \"simulation\", \"posix-host\"] }\n",
+                    "# argand-0.2.0.crate, at this path (see README.md).\n"
+                    "argand = { version = \"=0.2.0\", path = \"argand-0.2.0\", features = [\"graph\", \"spatial\", \"simulation\", \"posix-host\"] }\n",
               name, name);
     return sj_take(&out);
 }
@@ -554,7 +554,7 @@ static char *cargo_toml(const char *name)
 static char *go_mod(const char *name)
 {
     SjBuffer out = {0};
-    sj_printf(&out, "module %s\n\ngo 1.23\n\nrequire github.com/arf-io/argand/bindings/go v0.1.0\n", name);
+    sj_printf(&out, "module %s\n\ngo 1.23\n\nrequire github.com/arf-io/argand/bindings/go v0.2.0\n", name);
     return sj_take(&out);
 }
 
@@ -562,7 +562,7 @@ static char *pyproject(const char *name)
 {
     SjBuffer out = {0};
     sj_printf(&out, "[project]\nname = \"%s\"\nversion = \"0.1.0\"\nrequires-python = \">=3.10\"\n"
-                    "dependencies = [\"argand==0.1.0\"]\n\n[tool.setuptools]\npy-modules = [\"main\", \"argand_app\"]\n", name);
+                    "dependencies = [\"argand==0.2.0\"]\n\n[tool.setuptools]\npy-modules = [\"main\", \"argand_app\"]\n", name);
     return sj_take(&out);
 }
 
@@ -571,7 +571,7 @@ static char *package_json(const char *name)
     SjBuffer out = {0};
     sj_printf(&out, "{\n  \"name\": \"%s\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"type\": \"module\",\n"
                     "  \"engines\": { \"node\": \">=24\" },\n  \"scripts\": { \"start\": \"node main.ts\" },\n"
-                    "  \"dependencies\": { \"@arf-io/argand\": \"0.1.0\" }\n}\n", name);
+                    "  \"dependencies\": { \"@arf-io/argand\": \"0.2.0\" }\n}\n", name);
     return sj_take(&out);
 }
 
@@ -695,9 +695,9 @@ static char *readme_for(const Project *project, const char *name)
                   "POSIX host components); `/path/to/argand-install` below is where it is, and\n"
                   "`/path/to/argand` the SDK's source tree, for the bindings.\n\n");
     sj_printf(&out, "## C\n\n```sh\ncmake -S c -B c/build -DCMAKE_PREFIX_PATH=/path/to/argand-install\ncmake --build c/build\n./c/build/%s\n```\n\n", name);
-    sj_printf(&out, "## Rust\n\n`Cargo.toml` finds the binding at `rust/argand-0.1.0`: link or copy the SDK's\n"
-                    "`bindings/rust` there (or unpack `argand-0.1.0.crate`). It builds against the\n"
-                    "installed C SDK and needs libclang.\n\n```sh\nln -s /path/to/argand/bindings/rust rust/argand-0.1.0\n"
+    sj_printf(&out, "## Rust\n\n`Cargo.toml` finds the binding at `rust/argand-0.2.0`: link or copy the SDK's\n"
+                    "`bindings/rust` there (or unpack `argand-0.2.0.crate`). It builds against the\n"
+                    "installed C SDK and needs libclang.\n\n```sh\nln -s /path/to/argand/bindings/rust rust/argand-0.2.0\n"
                     "ARGAND_SDK_PREFIX=/path/to/argand-install cargo run --release --manifest-path rust/Cargo.toml\n```\n\n");
     sj_printf(&out, "## Go\n\nThe binding uses cgo; `argand-config` prints the flags and build tags for the\ninstalled SDK.\n\n"
                     "```sh\ncd go\ngo mod edit -replace=github.com/arf-io/argand/bindings/go=/path/to/argand/bindings/go\n"

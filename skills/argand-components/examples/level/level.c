@@ -139,7 +139,7 @@ static ArgandResult level_paint(const void *state, ArgandPaintContext *paint, Ar
     const uint32_t rows = size.rows - caption_rows(level, size.rows);
     const double samples = (double)rows * 4.0;
     const uint32_t filled = (uint32_t)(level->shown * samples + 0.5);
-    const ArgandSampleOptions sampling = {ARGAND_SAMPLE_HALF_BLOCK, ARGAND_AVERAGE_LINEAR};
+    const ArgandSampleOptions sampling = {ARGAND_GLYPHS_HALF_BLOCK, ARGAND_AVERAGE_LINEAR};
     for (uint32_t y = 0; y < rows; ++y)
         for (uint32_t x = 0; x < size.columns; ++x) {
             ArgandCellSamples tile;
