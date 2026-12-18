@@ -1,8 +1,9 @@
 # GTK host
 
-The GTK host shows a tree in a GTK 4 window and takes the window's
-keyboard, pointer, wheel, focus, resize and close input back, from the
-same process. It draws the frame as the terminal presenter colours it:
+A program written for a terminal can have a window of its own as well, without a
+change to what it draws. The GTK host shows a tree in a GTK 4 window and takes
+the window's keyboard, pointer, wheel, focus, resize and close input back, from
+the same process. It draws the frame as the terminal presenter colours it:
 Braille, block elements, sextants and box drawing as cell geometry, other
 glyphs from the font you name, at whole device pixels per cell. It can
 drive the tree alone (DRIVE) or show what a terminal host or a web host
@@ -65,7 +66,7 @@ GTK compositing the picture and the X server taking it, which a software
 X server makes slow. GTK's `ngl` renderer under the same server gave 20
 frames per second at 200x56 as well. The probe reports the same numbers: `python3 -I tests/consumer/gtk_host.py PROBE speed --speed 5 -- --scene flow --size 200x56`.
 
-On the session's own display (Wayland or X, GTK's default renderer), for one window opened for the measurement and closed: `python3 -I tests/consumer/gtk_host.py PROBE speed --session --speed 5`. It prints the same `SPEED` line. The test suite never runs it. In an optimised build the speed test also asserts the host's own cost per frame (processor time of copying and painting, from the host's counters) stays under 33 ms at 200x56.
+On the session's own display (Wayland or X, GTK's default renderer), for one window opened for the measurement and closed: `python3 -I tests/consumer/gtk_host.py PROBE speed --session --speed 5`. It prints the same `SPEED` line. The test suite never runs it. In an optimised build the speed test also asserts the host's own cost per frame (processor time of copying and painting, from the host's counters) stays under 16.7 ms, one frame at 60 a second, at 200x56.
 
 ## Example
 
@@ -94,7 +95,7 @@ read back with `XGetImage`.
 | `gtk_host_resize` | DRIVE publishes whole cells; scale and cell options |
 | `gtk_host_mirror` | A window beside a terminal host on a pseudoterminal shows the terminal's cells; focus does not fight |
 | `gtk_host_lifetime` | A slow application does not starve painting (in a poll loop and in a GLib loop); the release of a cancelled press is dropped; close and destroy from the window's own handler do not touch freed memory |
-| `gtk_host_speed` | Observes the frame rate of a changing window; asserts that it paints repeatedly and, in an optimised build that is not sanitised, that the host's own cost per painted frame (processor time spent copying the frame and inside the window's draw) is under 33 ms. That bounds the host's own work, not the frame rate. The CI job `gtk-speed` builds Release and sets `ARGAND_GTK_REQUIRE_OPTIMIZED`, so the group fails if its build is not optimised |
+| `gtk_host_speed` | Observes the frame rate of a changing window; asserts that it paints repeatedly and, in an optimised build that is not sanitised, that the host's own cost per painted frame (processor time spent copying the frame and inside the window's draw) is under 16.7 ms, one frame at 60 a second. That bounds the host's own work, not the frame rate. The CI job `gtk-speed` builds Release and sets `ARGAND_GTK_REQUIRE_OPTIMIZED`, so the group fails if its build is not optimised |
 | `gtk_host_queue` | A held button or key whose release arrives with the queue full is released; a focus loss with the queue full cancels |
 | `gtk_host_idle` | A far-off deadline leaves the frame clock and the loop idle |
 | `gtk_host_text` | A dead key, a compose sequence and a Latin shortcut on another layout; paste from the clipboard and the primary selection, the chords and the limit |

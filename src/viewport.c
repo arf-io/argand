@@ -24,20 +24,20 @@ ArgandCellSize argand_scroll_resolve(ArgandViewportOptions options, ArgandCellSi
     };
 }
 
-static int64_t anchored_axis(uint32_t parent, uint32_t child, ArgandBoxAlign align)
+static int64_t anchored_axis(uint32_t parent, uint32_t child, ArgandAlign align)
 {
     const int64_t spare = (int64_t)parent - child;
-    if (align == ARGAND_BOX_END) return spare;
-    if (align == ARGAND_BOX_CENTER) return spare / 2 - (spare % 2 < 0);
+    if (align == ARGAND_ALIGN_END) return spare;
+    if (align == ARGAND_ALIGN_CENTER) return spare / 2 - (spare % 2 < 0);
     return 0;
 }
 
 ArgandResult argand_anchor_rect(ArgandCellSize parent, ArgandCellSize child,
-                                ArgandBoxAlign horizontal, ArgandBoxAlign vertical,
+                                ArgandAlign horizontal, ArgandAlign vertical,
                                 ArgandCellPoint offset, ArgandCellRect *out)
 {
-    if (!out || horizontal < ARGAND_BOX_START || horizontal > ARGAND_BOX_END ||
-        vertical < ARGAND_BOX_START || vertical > ARGAND_BOX_END) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!out || horizontal < ARGAND_ALIGN_START || horizontal > ARGAND_ALIGN_END ||
+        vertical < ARGAND_ALIGN_START || vertical > ARGAND_ALIGN_END) return ARGAND_RESULT_INVALID_ARGUMENT;
     const int64_t x = anchored_axis(parent.columns, child.columns, horizontal) + offset.x;
     const int64_t y = anchored_axis(parent.rows, child.rows, vertical) + offset.y;
     if (x < INT32_MIN || x > INT32_MAX || y < INT32_MIN || y > INT32_MAX)

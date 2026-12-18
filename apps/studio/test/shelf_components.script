@@ -1,0 +1,34 @@
+# size 200x56
+# The shelf by what things are. Its groups and components, each with how
+# many looks it has; at its end the whole screens and the person's own that
+# stand under nothing. Pointed at, Progress bar shows its looks, the
+# person's two gauges made from one of them last; one of those is placed
+# and follows its component. The Label component's row places its first
+# look, and the filter still places what it placed before.
+wait 300
+click 4 4
+wait 300
+dump shelf-0.cells
+wheel 10 30 40
+wait 300
+dump shelf-2.cells
+wheel 10 30 -40
+wait 300
+move 10 27
+wait 4000
+dump shelf-1.cells
+click 140 21
+wait 500
+click 4 4
+wait 300
+click 10 8
+wait 500
+key /
+text Progress
+key enter
+wait 300
+key s ctrl
+wait 300
+key enter
+wait 400
+dump shelf-3.cells

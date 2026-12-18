@@ -1,5 +1,8 @@
 # Weather, particles and fields
 
+Ask for `snowglobe` and it snows. The SDK has 28 weathers that you call by name,
+and underneath them is everything you need to make the twenty-ninth.
+
 Particle emitters run either analytically (a particle's state is a
 function of time) or as a fixed-step simulation with birth, spawn and
 integrate callbacks. Settled particles become deposits, and deposits can
@@ -64,10 +67,15 @@ In a scene document, a `layer-view` draw or paint item takes `weather` and
  "draws": [{"weather": "snowglobe", "weatherOptions": {"repeatUs": 6000000}}],
  "paints": [{"weather": "chrysanthemum", "weatherOptions": {"emitter": [0, 8, 0], "repeatUs": 3000000}},
             {"surfaceField": "silk-tide", "surfaceFieldOptions": {"x": 50, "y": 20}}],
- "frameUs": 33000}
+ "frameUs": 16666}
 ```
 
-The Studio's WEATHER group has six starters built this way.
+A painted weather goes in `paints` and a stepped one in `draws`. In the other
+list the command is accepted and the weather draws nothing, so look there first
+when the sky stays empty. Most weathers come from one place in the world, so
+give them an `emitter` and a `camera` that looks at it.
+
+Argand Stage's WEATHER group has six starters built this way.
 
 ## Options
 

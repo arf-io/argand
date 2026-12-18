@@ -1,7 +1,8 @@
 # Simulation view
 
-The simulation view is one stock component that holds a whole surface
-simulation as data: a mesh of surfaces, flows, volumes, sinks, sprays,
+A waterfall, a pool for it to fill and a float that bobs on it can all be one
+part of your screen. The simulation view is a stock component that holds a whole
+surface simulation as data: a mesh of surfaces, flows, volumes, sinks, sprays,
 floating bodies, weather emitters with colliders and endings, a floor, a
 deposit store and a camera. It steps at a fixed rate on the tree's clock
 and draws through a layer raster. It can be redefined while it runs,

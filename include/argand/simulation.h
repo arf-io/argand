@@ -9,6 +9,10 @@
 extern "C" {
 #endif
 
+/* ARGAND_FLOW_MAX_STAGES bounds a flow's stages, which size its records. The
+ * others are stock values for the simulation view's settings (ArgandSimLimits)
+ * and the scene's: the functions here take as many waves, inputs and
+ * droplets as the caller gives, each costing its share of the time. */
 enum { ARGAND_WATER_MAX_WAVES = 32, ARGAND_FLOW_MAX_STAGES = 8,
        ARGAND_FLOW_MAX_INPUTS = 64, ARGAND_SPRAY_MAX_DROPLETS = 4096 };
 
@@ -76,10 +80,18 @@ typedef struct ArgandFlowPort {
     double volume, rate;
 } ArgandFlowPort;
 
+/* A sample in the caller's storage. The caller sets ports, retained and
+ * capacity; a sample writes stage_count, the inlet and each stage's outlet
+ * to ports[0..stage_count], and each stage's transit plus reservoir volume
+ * to retained[0..stage_count - 1]. ports holds capacity + 1 ports and
+ * retained capacity values (it may be NULL when capacity is zero). A
+ * capacity below the flow's stage count is OUT_OF_RANGE and writes
+ * nothing. */
 typedef struct ArgandFlowSample {
     size_t stage_count;
-    ArgandFlowPort ports[ARGAND_FLOW_MAX_STAGES + 1]; /* Inlet, then successive outlets. */
-    double retained[ARGAND_FLOW_MAX_STAGES];  /* Transit plus reservoir per stage. */
+    ArgandFlowPort *ports;          /* Inlet, then successive outlets. */
+    double *retained;               /* Transit plus reservoir per stage. */
+    size_t capacity;                /* Stages the storage holds. */
 } ArgandFlowSample;
 
 ArgandResult argand_flow_sample(const ArgandFlow *flow, ArgandTimeUs time, ArgandFlowSample *out);

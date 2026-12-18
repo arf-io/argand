@@ -270,8 +270,8 @@ type Progress struct {
 	Ramp              GlyphRamp
 }
 
-func (progress Progress) native() (C.ArgandProgressOptions, error) {
-	ramp, err := progress.Ramp.native()
+func (progress Progress) native(arena *RawArena) (C.ArgandProgressOptions, error) {
+	ramp, err := progress.Ramp.native(arena)
 	return C.ArgandProgressOptions{value: C.uint32_t(progress.Value), maximum: C.uint32_t(progress.Maximum),
 		filled: progress.Filled.native(), remaining: progress.Remaining.native(), vertical: C.bool(progress.Vertical),
 		reversed: C.bool(progress.Reversed), ascii: C.bool(progress.ASCII), ramp: ramp}, err
@@ -287,7 +287,9 @@ func nativeStatus(err error) C.ArgandResult {
 
 func (tree *Tree) MountProgress(parent Node, options MountOptions, progress Progress) (Node, error) {
 	return tree.mountNative(parent, func(tree *C.ArgandTree, parent C.ArgandNodeId, out *C.ArgandNodeId) C.ArgandResult {
-		native, err := progress.native()
+		var arena RawArena
+		defer arena.close()
+		native, err := progress.native(&arena)
 		if err != nil {
 			return nativeStatus(err)
 		}
@@ -297,7 +299,9 @@ func (tree *Tree) MountProgress(parent Node, options MountOptions, progress Prog
 
 func (tree *Tree) SetProgress(node Node, progress Progress) error {
 	return tree.callNode(node, func(native *C.ArgandTree, id C.ArgandNodeId) C.ArgandResult {
-		options, err := progress.native()
+		var arena RawArena
+		defer arena.close()
+		options, err := progress.native(&arena)
 		if err != nil {
 			return nativeStatus(err)
 		}
@@ -364,8 +368,8 @@ type WaitOptions struct {
 	InkAlpha float64
 }
 
-func (wait WaitOptions) native() (C.ArgandWaitOptions, error) {
-	frames, err := wait.Frames.native()
+func (wait WaitOptions) native(arena *RawArena) (C.ArgandWaitOptions, error) {
+	frames, err := wait.Frames.native(arena)
 	return C.ArgandWaitOptions{style: wait.Style.native(), phase_us: C.ArgandTimeUs(wait.PhaseUs), ascii: C.bool(wait.ASCII),
 		frames: frames, sequence: nativeBytes(wait.Sequence), ink: wait.Ink.native(),
 		ink_alpha: C.double(wait.InkAlpha)}, err
@@ -373,7 +377,9 @@ func (wait WaitOptions) native() (C.ArgandWaitOptions, error) {
 
 func (tree *Tree) MountWait(parent Node, options MountOptions, wait WaitOptions) (Node, error) {
 	return tree.mountNative(parent, func(tree *C.ArgandTree, parent C.ArgandNodeId, out *C.ArgandNodeId) C.ArgandResult {
-		native, err := wait.native()
+		var arena RawArena
+		defer arena.close()
+		native, err := wait.native(&arena)
 		if err != nil {
 			return nativeStatus(err)
 		}
@@ -385,7 +391,9 @@ func (tree *Tree) MountWait(parent Node, options MountOptions, wait WaitOptions)
 
 func (tree *Tree) SetWait(node Node, wait WaitOptions) error {
 	return tree.callNode(node, func(tree *C.ArgandTree, id C.ArgandNodeId) C.ArgandResult {
-		native, err := wait.native()
+		var arena RawArena
+		defer arena.close()
+		native, err := wait.native(&arena)
 		if err != nil {
 			return nativeStatus(err)
 		}

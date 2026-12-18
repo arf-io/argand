@@ -18,7 +18,6 @@ ArgandResult argand_spray_emit(const ArgandSprayOptions *options, double availab
                       uint64_t first_id, ArgandTimeUs birth, ArgandSprayBatch *out)
 {
     if (!options || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (capacity > ARGAND_SPRAY_MAX_DROPLETS) return ARGAND_RESULT_OUT_OF_RANGE;
     fenv_t saved;
     if (!argand_begin_standard_fp(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
     if (!valid_spray(options) || !isfinite(available) || available < 0 || available > ARGAND_SPRAY_VOLUME_LIMIT)
@@ -54,8 +53,7 @@ ArgandResult argand_spray_sample(const ArgandSprayBatch *batch, size_t index, Ar
                                  bool *active, ArgandSpraySample *out)
 {
     if (!batch || !active || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (batch->count > ARGAND_SPRAY_MAX_DROPLETS ||
-        (batch->count && (uint64_t)(batch->count-1) > UINT64_MAX-batch->first_id) ||
+    if ((batch->count && (uint64_t)(batch->count-1) > UINT64_MAX-batch->first_id) ||
         index >= batch->count) return ARGAND_RESULT_OUT_OF_RANGE;
     fenv_t saved;
     if (!argand_begin_standard_fp(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;

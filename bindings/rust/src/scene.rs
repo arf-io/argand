@@ -1004,7 +1004,7 @@ impl Scene {
     /// Read the scene commands in the source of a program in C, Rust, Go,
     /// Python or TypeScript (chosen by the extension of `name`) without
     /// running it, as JSON: the commands with their lines, live data, packs,
-    /// a Studio project carried in comments, and each part the import could
+    /// an Argand Stage project carried in comments, and each part the import could
     /// not read or took a value for, by line. A refusal's message says why.
     pub fn import(&mut self, name: &str, source: &[u8]) -> Result<String, SceneError> {
         let scene = self.raw();

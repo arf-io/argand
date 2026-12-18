@@ -1,4 +1,4 @@
-/* The Gallery's screens as Studio examples. See examples.h. */
+/* The Gallery's screens as Argand Stage examples. See examples.h. */
 #include "examples.h"
 
 #include "exhibit.h"
@@ -74,16 +74,42 @@ bool example_project(int index, Project *out, char *why, size_t capacity)
 {
     const ExhibitSpec *spec = index >= 0 ? exhibit_spec((size_t)index) : NULL;
     if (!spec) { snprintf(why, capacity, "no such example"); return false; }
-    char *columns = sj_get(spec->document, "size.0"), *rows = sj_get(spec->document, "size.1");
+    if (!document_project(spec->id, spec->title, spec->line, spec->document, spec->story, out, why, capacity)) return false;
+    snprintf(out->feed, sizeof out->feed, "%s", spec->id);
+    return true;
+}
+
+/* A set of a value one of the project's define commands makes: that define starts with the value set. */
+static bool value_set(Project *project, const char *set)
+{
+    char path[1024], defined[1024];
+    char *value = sj_get(set, "value");
+    bool done = false;
+    if (value && text_of(set, "path", path, sizeof path))
+        for (int k = project->command_count - 1; k >= 0 && !done; --k) {
+            char op[32];
+            if (!text_of(project->commands[k], "op", op, sizeof op) || strcmp(op, "define") || !text_of(project->commands[k], "path", defined, sizeof defined) || strcmp(path, defined)) continue;
+            char *changed = sj_set(project->commands[k], "value", value);
+            done = changed && project_command_put(project, k, changed);
+            free(changed);
+            if (!done) break;
+        }
+    free(value);
+    return done;
+}
+
+bool document_project(const char *id, const char *title, const char *line, const char *document, int story, Project *out,
+                      char *why, size_t capacity)
+{
+    char *columns = sj_get(document, "size.0"), *rows = sj_get(document, "size.1");
     double w = 120, h = 36;
     if (columns) sj_number(columns, &w);
     if (rows) sj_number(rows, &h);
     free(columns);
     free(rows);
-    project_init(out, spec->title ? spec->title : spec->id, (int)w, (int)h, spec->story);
-    snprintf(out->feed, sizeof out->feed, "%s", spec->id);
-    if (spec->line) out->note = sj_dup(spec->line);
-    char *steps = sj_get(spec->document, "steps");
+    project_init(out, title ? title : id, (int)w, (int)h, story);
+    if (line && line[0]) out->note = sj_dup(line);
+    char *steps = sj_get(document, "steps");
     char **commands = NULL;
     const int n = steps ? flatten(steps, &commands) : 0;
     free(steps);
@@ -96,7 +122,7 @@ bool example_project(int index, Project *out, char *why, size_t capacity)
         if (entry && entry->element && !text_of(commands[k], "parent", parent, sizeof parent)) root = k;
     }
     bool ok = root >= 0;
-    if (!ok) snprintf(why, capacity, "the document of %s has no root element", spec->id);
+    if (!ok) snprintf(why, capacity, "the document of %s has no root element", id);
     Piece *piece = NULL;
     if (ok) {
         char op[32], id[64];
@@ -108,20 +134,45 @@ bool example_project(int index, Project *out, char *why, size_t capacity)
         free(b);
         ok = piece != NULL;
         if (piece) snprintf(piece->id, sizeof piece->id, "%s", id);
-        if (piece) piece_call(piece, spec->title);
+        if (piece) piece_call(piece, title ? title : id);
     }
-    SjBuffer parts = {0};
+    SjBuffer parts = {0}, script = {0};
     sj_puts(&parts, "[");
     char focus[64] = "";
     bool comma = false;
+    int scripted = 0;
     for (int k = 0; ok && k < n; ++k) {
         if (k == root) continue;
-        char op[32];
+        char op[32] = "";
         text_of(commands[k], "op", op, sizeof op);
+        /* A step that is not a command (time, a frame, typing) goes to the screen's script, in order. A command after
+         * one stays a piece of the screen, made before the script plays. */
+        if (!op[0]) {
+            ArgandJson *step = NULL;
+            char what[160];
+            snprintf(what, sizeof what, "a step of the document of %s", id);
+            ok = argand_json_parse(NULL, (ArgandByteView){commands[k], strlen(commands[k])}, &sj_limits, &step, NULL) == ARGAND_RESULT_OK &&
+                 project_script_step(step, 0, what, why, capacity);
+            argand_json_destroy(step);
+            if (!ok) break;
+            sj_puts(&script, scripted++ ? "," : "[");
+            sj_puts(&script, commands[k]);
+            continue;
+        }
         const Op *entry = vocab_op(op);
         if (!strcmp(op, "focus")) { text_of(commands[k], "id", focus, sizeof focus); continue; }
+        /* A value is one of the screen's own commands; a set of one the document defined is what it starts as. */
+        if (!strcmp(op, "define")) {
+            if (!project_screen_value(commands[k])) { snprintf(why, capacity, "the document of %s defines a value under /studio/, which Argand Stage keeps for its rules", id); ok = false; }
+            else if (!project_command_put(out, out->command_count, commands[k])) { snprintf(why, capacity, "%s has more values than a project holds", id); ok = false; }
+            continue;
+        }
+        if (!strcmp(op, "set")) {
+            if (!value_set(out, commands[k])) { snprintf(why, capacity, "the document of %s sets a value it does not define", id); ok = false; }
+            continue;
+        }
         if (!entry || (!entry->element && !entry->resource)) {
-            snprintf(why, capacity, "the document of %s has a %s command, which a project holds no place for", spec->id, op);
+            snprintf(why, capacity, "the document of %s has a %s command, which a project holds no place for", id, op);
             ok = false;
             break;
         }
@@ -130,8 +181,12 @@ bool example_project(int index, Project *out, char *why, size_t capacity)
         comma = true;
     }
     sj_puts(&parts, "]");
+    if (scripted) {
+        sj_puts(&script, "]");
+        out->script = sj_take(&script);
+    } else free(script.text);
     char *array = sj_take(&parts);
-    if (ok && array && !piece_set_parts(piece, array)) { snprintf(why, capacity, "%s has more parts than a piece holds", spec->id); ok = false; }
+    if (ok && array && !piece_set_parts(piece, array)) { snprintf(why, capacity, "%s has more parts than a piece holds", id); ok = false; }
     free(array);
     if (ok && focus[0]) {
         SjBuffer data = {0};

@@ -230,7 +230,7 @@ int main(int argc, char **argv)
      * stock one-owner-per-cell rule into cells. */
     ArgandLayerRaster *raster = NULL;
     ArgandCellLayer *screen = NULL;
-    ArgandResult status = argand_layer_raster_create(NULL,&(ArgandLayerRasterOptions){.cells=scene.size,.sampling=ARGAND_SAMPLE_HYBRID},
+    ArgandResult status = argand_layer_raster_create(NULL,&(ArgandLayerRasterOptions){.cells=scene.size,.sampling=ARGAND_GLYPHS_HYBRID},
                                                      &raster);
     ArgandWeather *weather = NULL;
     if (status == ARGAND_RESULT_OK && identity->source == WEATHER) status = weather_make(&scene,identity,&weather);
@@ -247,7 +247,7 @@ int main(int argc, char **argv)
             const ArgandByteView glyph = {cell.glyph,cell.glyph_size};
             if (status == ARGAND_RESULT_OK)
                 status = argand_cell_layer_set(screen,(ArgandCellPoint){x,y},
-                                               (ArgandLayerCell){.scalar=decode(glyph),.foreground=cell.style.foreground,.background=cell.style.background});
+                                               (ArgandDrawnCell){.scalar=decode(glyph),.foreground=cell.style.foreground,.background=cell.style.background});
         }
     /* Cells: the weather's painters, then the chrome above everything. */
     const ArgandLayerViewFrame at = scene_frame(&scene);
@@ -265,11 +265,11 @@ int main(int argc, char **argv)
     if (dump_path) ok = dump(frame,dump_path);
     else {
         ArgandAnsiPresenter presenter = {.capabilities={.color=ARGAND_COLOR_TRUECOLOR,.interactive=false,.utf8=true,
-                                                        .half_blocks=true,.braille=true,
+                                                        .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                         .width={.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_TWO}},
                                          .matte=rgb(0x111018),.write=file_write,.write_context=stdout};
         const ArgandFrameSink sink = {.context=&presenter,.present=argand_ansi_present};
-        ok = argand_frame_present(&sink,frame,0) == ARGAND_RESULT_OK;
+        ok = argand_frame_present(&sink,frame,NULL,0) == ARGAND_RESULT_OK;
     }
     argand_tree_destroy(tree);
     argand_editor_destroy(editor);

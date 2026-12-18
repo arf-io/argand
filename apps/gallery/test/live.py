@@ -5,7 +5,10 @@ A script draws on one thread and at times it is given. In a terminal the
 pieces beside the one in front are drawn on a second thread (side.c), so
 this test walks along the wall, steps in and out, types, clicks and
 quits, while pieces are away on that thread. The program must keep sending
-pictures, show every title it walks to, and end by itself with status 0."""
+pictures, show every title it walks to, and end by itself with status 0.
+
+In tmux its pictures are not marked as synchronized: at the end of one that
+is, tmux paints the whole pane again, however little changed."""
 import argparse
 import fcntl
 import os
@@ -31,11 +34,14 @@ def patient(seconds):
 
 
 class Terminal:
-    def __init__(self, program, arguments, columns, rows, home):
+    def __init__(self, program, arguments, columns, rows, home, tmux=False):
         self.sent, self.status = b'', None
         self.pid, self.fd = pty.fork()
         if not self.pid:
             os.environ.update(TERM='xterm-256color', COLORTERM='truecolor', HOME=home, XDG_DATA_HOME=home, AK_TRACE='1')
+            os.environ.pop('TMUX', None)
+            if tmux:
+                os.environ['TMUX'] = '/nowhere,1,0'
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack('HHHH', rows, columns, 0, 0))
             os.execv(program, [program, *arguments])
 
@@ -119,6 +125,18 @@ def main():
             status = hall.end()
             if status not in (0, 130) or b'Sanitizer' in hall.sent:
                 hall.fail(f'ended after {5 + wait} pictures, with status {status}')
+        hall = Terminal(program, ['--exhibit', 'signal'], 120, 36, home, tmux=True)
+        limit = time.monotonic() + patient(60)
+        # The first picture is every cell; the changes of some more come after it.
+        while len(hall.sent) < 60000:
+            if not hall.read(.1) or time.monotonic() > limit:
+                hall.fail(f'{len(hall.sent)} bytes came in tmux')
+        os.write(hall.fd, b'\x03')
+        status = hall.end()
+        if status not in (0, 130):
+            hall.fail(f'ended in tmux with status {status}')
+        if b'\x1b[?2026' in hall.sent:
+            hall.fail('a picture is marked as synchronized in tmux')
     print('gallery live ok')
 
 

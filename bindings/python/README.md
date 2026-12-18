@@ -1,16 +1,17 @@
 # Argand for Python
 
-Use Argand from Python. You build the wheel yourself, once, and it carries
-the C library inside it. Beside it your programs need only `cffi`, which
-`pip` installs.
+Python is a lovely language for trying things out, and a screen of moving parts is
+a lovely thing to try. You build the wheel yourself, once, and it carries the C
+library inside it. Beside it your programs need only `cffi`, which `pip`
+installs.
 
-Build the 0.1.0 wheel with an installed Argand 0.1 C SDK, CMake and a C compiler.
+Build the 0.3.0 wheel with an installed Argand 0.2 C SDK, CMake and a C compiler.
 `ARGAND_SDK_PREFIX` says where that SDK is, and
 `ARGAND_PYTHON_COMPONENTS` which optional parts to take along: any of
 `posix_host`, `gpu`, `graph`, `spatial` and `simulation`, with commas between them.
 Empty means the core only, and simulation brings spatial with it. The
 declarations are generated from the SDK's own headers (ABI version 3). On
-Windows, build from an x64 Visual Studio developer
+Windows, build from an x64 Visual Argand Stage developer
 shell with the Windows SDK available and use a C SDK built for the same
 toolchain. Select `graph,spatial,simulation` for the portable optional
 modules.

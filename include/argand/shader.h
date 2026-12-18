@@ -24,7 +24,7 @@ extern "C" {
  * This header draws none of it. A shader painter does: the GPU's, from
  * <argand/gpu.h>, the browser's, or one of your own. Where there is none,
  * or it cannot, the fallback is shown. What the painter drew is sampled into
- * characters and colors as every other field is (ArgandSubcellLayout), so the
+ * characters and colors as every other field is (ArgandGlyphStyle), so the
  * glyph style of a tree applies. */
 
 /* The values of one uniform, in order: the components of a vector after one
@@ -87,6 +87,7 @@ typedef struct ArgandShaderPainter {
     void (*release_model)(void *context, void *model);
 } ArgandShaderPainter;
 
+/* The stock limits, which a zero in the options' max_ members selects. */
 enum {
     ARGAND_SHADER_WHY_BYTES = 512,
     ARGAND_SHADER_SOURCE_LIMIT = 262144,  /* bytes */
@@ -105,6 +106,9 @@ typedef struct ArgandShaderOptions {
     ArgandCellShade fallback;     /* Shown where it cannot be drawn; absent, the cells stay as they are. */
     void *fallback_context;       /* Borrowed. */
     const ArgandAllocator *allocator;
+    /* Limits, each zero for its stock value: the source's bytes, the names
+     * with values, and the numbers to a name. A set past one is OUT_OF_RANGE. */
+    uint32_t max_source_bytes, max_values, max_components;
 } ArgandShaderOptions;
 
 typedef struct ArgandShader ArgandShader;

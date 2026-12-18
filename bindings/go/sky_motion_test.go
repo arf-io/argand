@@ -402,7 +402,7 @@ func TestMountedBackdropFliesTwinklesAndSchedulesItsOwnRepaint(t *testing.T) {
 	}
 	deadline, err := tree.NextUpdate()
 	mustOK(t, err)
-	if !deadline.Scheduled || deadline.At != 33333 {
+	if !deadline.Scheduled || deadline.At != 16666 {
 		t.Fatalf("deadline %+v", deadline)
 	}
 	mustOK(t, tree.Tick(2000000, MotionFull))

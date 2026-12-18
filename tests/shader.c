@@ -143,7 +143,6 @@ static void refusals(void)
     WITH(o.source.count = 0);
     WITH(o.source.data = NULL);
     WITH(o.source = ((ArgandByteView){"a\0b", 3}));
-    WITH(o.source.count = ARGAND_SHADER_SOURCE_LIMIT + 1);
     WITH(o.speed = -1);
     WITH(o.speed = 1001);
     WITH(o.speed = INFINITY);
@@ -335,7 +334,7 @@ static void values(void)
     REFUSED(argand_shader_set(NULL, TEXT("level"), &level, 1));
     REFUSED(argand_shader_set(shader, TEXT("level"), NULL, 1));
     REFUSED(argand_shader_set(shader, TEXT("level"), &level, 0));
-    REFUSED(argand_shader_set(shader, TEXT("level"), many, ARGAND_SHADER_COMPONENT_LIMIT + 1));
+    CHECK(argand_shader_set(shader, TEXT("level"), many, ARGAND_SHADER_COMPONENT_LIMIT + 1) == ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED(argand_shader_set(shader, TEXT("level"), &wrong, 1));
     static const char *const names[] = {"", "2d", "a b", ".a", "a.", "a..b", "a.2", "a;", "caf\xc3\xa9"};
     for (size_t i = 0; i < sizeof names / sizeof *names; ++i) REFUSED(argand_shader_set(shader, (ArgandByteView){names[i], strlen(names[i])}, &level, 1));
@@ -346,6 +345,38 @@ static void values(void)
     }
     CHECK(argand_shader_set(shader, TEXT("onemore"), &level, 1) == ARGAND_RESULT_OUT_OF_RANGE);
     OK(argand_shader_set(shader, TEXT("v5"), &louder, 1));
+    OK(cell(shader, 0, 0, 0, ARGAND_GLYPHS_AS_DRAWN, ARGAND_MOTION_FULL, &out, &keep));
+    CHECK(painter.last.value_count == ARGAND_SHADER_VALUE_LIMIT);
+    argand_shader_destroy(shader);
+
+    /* The limits are the options': more names, longer lists and a longer source when raised, fewer when lowered. */
+    Painter raised_painter = {0};
+    shader = make(&raised_painter, (ArgandShaderOptions){.max_values = 100, .max_components = ARGAND_SHADER_COMPONENT_LIMIT + 1});
+    OK(argand_shader_set(shader, TEXT("level"), many, ARGAND_SHADER_COMPONENT_LIMIT + 1));
+    for (int i = 1; i < 100; ++i) {
+        char name[8];
+        (void)snprintf(name, sizeof name, "v%d", i);
+        OK(argand_shader_set(shader, (ArgandByteView){name, strlen(name)}, &level, 1));
+    }
+    CHECK(argand_shader_set(shader, TEXT("onemore"), &level, 1) == ARGAND_RESULT_OUT_OF_RANGE);
+    OK(cell(shader, 0, 0, 0, ARGAND_GLYPHS_AS_DRAWN, ARGAND_MOTION_FULL, &out, &keep));
+    CHECK(raised_painter.last.value_count == 100 && raised_painter.last.values[0].count == ARGAND_SHADER_COMPONENT_LIMIT + 1);
+    argand_shader_destroy(shader);
+    Painter lowered_painter = {0};
+    shader = make(&lowered_painter, (ArgandShaderOptions){.max_values = 1, .max_components = 1});
+    CHECK(argand_shader_set(shader, TEXT("level"), pair, 2) == ARGAND_RESULT_OUT_OF_RANGE);
+    OK(argand_shader_set(shader, TEXT("level"), &level, 1));
+    CHECK(argand_shader_set(shader, TEXT("other"), &level, 1) == ARGAND_RESULT_OUT_OF_RANGE);
+    argand_shader_destroy(shader);
+
+    static char source[ARGAND_SHADER_SOURCE_LIMIT + 2];
+    memset(source, 'a', sizeof source - 1);
+    const ArgandShaderPainter whole = {&lowered_painter, compile, paint, let_go};
+    ArgandShaderOptions longer = {.painter = whole, .source = {source, ARGAND_SHADER_SOURCE_LIMIT + 1}};
+    char why[ARGAND_SHADER_WHY_BYTES];
+    CHECK(argand_shader_create(&longer, why, &shader) == ARGAND_RESULT_OUT_OF_RANGE);
+    longer.max_source_bytes = ARGAND_SHADER_SOURCE_LIMIT + 1;
+    OK(argand_shader_create(&longer, why, &shader));
     argand_shader_destroy(shader);
 }
 

@@ -10,8 +10,8 @@
  * (bool), scene (axis, posed or pair) and window (moving or still). The
  * time comes from the element's clock field, in microseconds, as the
  * example takes it from its command line.
- * "window-glass" is a cell shade. Params: color, alpha, lines (up to four
- * strings), ink (one colour per line) and indent.
+ * "window-glass" is a cell shade. Params: color, alpha, lines (any number of
+ * strings, one a row), ink (one colour per line) and indent.
  * "window-glass-content" is a panel-content provider (the content op): the
  * dock tab glass of the example, over what lies beneath.
  *
@@ -120,30 +120,55 @@ static void release_transition(void *user, void *instance)
     free(t);
 }
 
-/* The SDK's glass (argand_window_glass_shade) with the lines it borrows. */
-typedef struct GlassPanel { ArgandWindowGlass glass; char lines[4][128]; } GlassPanel;
+/* The SDK's glass (argand_window_glass_shade) with the lines and inks it
+ * borrows, and the lines' text, in one block. */
+typedef struct GlassPanel { ArgandWindowGlass glass; ArgandByteView *lines; ArgandRgba *ink; char *text; } GlassPanel;
+
+static size_t list_count(const ArgandJson *params, uint32_t list)
+{
+    size_t n = 0;
+    for (uint32_t i = list != ARGAND_JSON_NONE ? argand_json_first(params, list) : ARGAND_JSON_NONE; i != ARGAND_JSON_NONE;
+         i = argand_json_after(params, list, i)) n++;
+    return n;
+}
 
 static ArgandResult make_glass(void *user, const ArgandSceneArgs *element, const ArgandJson *params, uint32_t at, void **instance)
 {
     (void)user; (void)element;
     if (!params) return ARGAND_RESULT_INVALID_ARGUMENT;
-    GlassPanel *g = calloc(1, sizeof *g);
+    const uint32_t lines = argand_json_field(params, at, "lines"), ink = argand_json_field(params, at, "ink");
+    const size_t count = list_count(params, lines);
+    size_t text = 0;
+    for (uint32_t i = lines != ARGAND_JSON_NONE ? argand_json_first(params, lines) : ARGAND_JSON_NONE; i != ARGAND_JSON_NONE;
+         i = argand_json_after(params, lines, i)) {
+        const ArgandJsonToken *token = argand_json_token(params, i);
+        text += token->end - token->start + 1; /* Decoding never lengthens a string. */
+    }
+    GlassPanel *g = calloc(1, sizeof *g + count * (sizeof(ArgandByteView) + sizeof(ArgandRgba)) + text);
     if (!g) return ARGAND_RESULT_ALLOCATION_FAILED;
+    g->lines = (ArgandByteView *)(g + 1);
+    g->ink = (ArgandRgba *)(g->lines + count);
+    g->text = (char *)(g->ink + count);
     double v;
     if (param_number(params, at, "color", &v)) g->glass.color = RGB((uint32_t)v);
     if (param_number(params, at, "alpha", &v)) g->glass.alpha = v;
     if (param_number(params, at, "indent", &v)) g->glass.indent = (int32_t)v;
-    const uint32_t lines = argand_json_field(params, at, "lines"), ink = argand_json_field(params, at, "ink");
-    int k = 0;
-    for (uint32_t i = lines != ARGAND_JSON_NONE ? argand_json_first(params, lines) : ARGAND_JSON_NONE; i != ARGAND_JSON_NONE && k < 4;
+    size_t k = 0;
+    char *out = g->text;
+    for (uint32_t i = lines != ARGAND_JSON_NONE ? argand_json_first(params, lines) : ARGAND_JSON_NONE; i != ARGAND_JSON_NONE;
          i = argand_json_after(params, lines, i), k++) {
-        argand_json_string(params, i, g->lines[k], sizeof g->lines[k], NULL);
-        g->glass.lines[k] = (ArgandByteView){g->lines[k], strlen(g->lines[k])};
+        size_t length = 0;
+        if (argand_json_string(params, i, out, g->text + text - out, &length) != ARGAND_RESULT_OK) length = 0;
+        g->lines[k] = (ArgandByteView){out, length};
+        out += length + 1;
     }
     k = 0;
-    for (uint32_t i = ink != ARGAND_JSON_NONE ? argand_json_first(params, ink) : ARGAND_JSON_NONE; i != ARGAND_JSON_NONE && k < 4;
+    for (uint32_t i = ink != ARGAND_JSON_NONE ? argand_json_first(params, ink) : ARGAND_JSON_NONE; i != ARGAND_JSON_NONE && k < count;
          i = argand_json_after(params, ink, i), k++)
-        g->glass.ink[k] = RGB((uint32_t)argand_json_token(params, i)->number);
+        g->ink[k] = RGB((uint32_t)argand_json_token(params, i)->number);
+    g->glass.lines = g->lines;
+    g->glass.ink = g->ink;
+    g->glass.line_count = count;
     *instance = g;
     return ARGAND_RESULT_OK;
 }
@@ -151,8 +176,10 @@ static ArgandResult make_glass(void *user, const ArgandSceneArgs *element, const
 static void release(void *user, void *instance) { (void)user; free(instance); }
 
 /* The catalogue's dock tab glass, as caller-drawn content. */
-static const ArgandWindowGlass dock_glass = {.color = RGB(0x1b2830u), .alpha = .95, .lines = {{"", 0}, {"F6: full reader", 15}},
-                                             .ink = {RGB(0xbad9cdu), RGB(0x8ba5b0u)}, .indent = 1};
+static const ArgandByteView dock_lines[] = {{"", 0}, {"F6: full reader", 15}};
+static const ArgandRgba dock_ink[] = {RGB(0xbad9cdu), RGB(0x8ba5b0u)};
+static const ArgandWindowGlass dock_glass = {.color = RGB(0x1b2830u), .alpha = .95, .lines = dock_lines, .ink = dock_ink,
+                                             .line_count = 2, .indent = 1};
 
 static ArgandResult paint_glass_content(const void *context, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
@@ -488,7 +515,7 @@ static ArgandResult make_scene(void *user, const ArgandSceneArgs *element, const
         static const char *const samplings[4] = {"half", "vertical", "braille", "cell"};
         ArgandWindowBackgroundOptions b = {.stars = ARGAND_WINDOW_BACKGROUND_NO_STARS, .palette = &s->app_palette};
         param_text(params, app, "sampling", sampling, sizeof sampling);
-        for (int m = 0; m < 4; m++) if (!strcmp(sampling, samplings[m])) b.sampling = (ArgandWindowBackgroundSampling)m;
+        for (int m = 0; m < 4; m++) if (!strcmp(sampling, samplings[m])) b.sampling = (ArgandGlyphStyle)m;
 #define READ(name, bit, member, stock) \
         if (argand_json_field(params, app, name) != ARGAND_JSON_NONE) { b.member = json_number(params, app, name, stock); b.set |= bit; }
         READ("gradientScreens", ARGAND_WINDOW_BACKGROUND_SET_SCREENS, gradient_screens, .75)

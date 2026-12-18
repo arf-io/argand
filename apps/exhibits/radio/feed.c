@@ -224,7 +224,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
     if (r->asked) { choose(exhibit, r, r->track + r->asked, now); r->asked = 0; }
     if (r->playing) { r->position += dt; r->held = false; }
     if (r->position >= pieces[r->track].seconds) choose(exhibit, r, r->track + 1, now);
-    if (r->last_sent && now - r->last_sent < ak_app_step(33000)) return;
+    if (r->last_sent && now - r->last_sent < ak_app_step(ARGAND_FRAME_US)) return;
     if (r->held && r->last_sent && r->sent_track == r->track && r->sent_volume == r->volume) return;
     r->last_sent = now;
     r->sent_track = r->track;
@@ -247,7 +247,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
 
 const ExhibitSpec exhibit_radio = {
     .id = "radio", .title = "NIGHT RADIO",
-    .line = "Eight tunes, written as they play. You see the notes; there is no sound.",
+    .line = "Eight tunes that a small sequencer writes while it plays them. You see every note and hear none, so the neighbours sleep well.",
     .medium = "backdrop (stage backgrounds) \xc2\xb7 text-effect (transitions) \xc2\xb7 plot (bar-ink) \xc2\xb7 digits (segment-hue) \xc2\xb7 rule (rule-hue) \xc2\xb7 button \xc2\xb7 choice \xc2\xb7 shade (glass)",
     .story = AK_STORY_COPPER, .document = doc_radio, .open = open, .feed = feed, .close = close_radio, .input = input,
     .code = EXHIBIT_SOURCES_radio,

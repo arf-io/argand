@@ -1,6 +1,6 @@
 /* The example board: a thing that can be put on a screen, running, and round it the same thing in other looks.
  *
- * Everything the Studio places is one piece: an element with its fields, the parts it brings and what it does. So one
+ * Everything Argand Stage places is one piece: an element with its fields, the parts it brings and what it does. So one
  * board shows them all: a component of the shelf, a component of a pack, a sky, weather, a stage. The other looks are
  * found, not listed by hand: each choice the SDK's own description of the element has, in other colours, the shelf's and
  * the packs' other components of the same kind, and some mixed by lot. One the scene refuses, one that draws nothing and
@@ -21,11 +21,12 @@ static const char BOARD_ID[] = "boardpiece";
 static int least(int a, int b) { return a < b ? a : b; }
 static int most(int a, int b) { return a > b ? a : b; }
 
-enum { TILES = 48, TRIED = 160, MODS = 220, SETTLED_US = 2600000, TILE_STEP_US = 33000 };
+enum { TILES = 48, TRIED = 160, MODS = 220, SETTLED_US = 2600000, TILE_STEP_US = ARGAND_FRAME_US };
 
 typedef struct Tile {
     char label[80];
     int pack;                   /* a component of a pack, expanded when its turn comes; -1: made already */
+    int starter;                /* the shelf's starter it was made from, as it is; -1: none, or changed */
     Made made;
     char *saved;                /* a whole screen of many pieces, as a project's file, in place of a made piece */
     ArgandScene *scene;
@@ -310,7 +311,7 @@ static Tile *pile_add(Pile *pile, const Made *from, const char *format, const ch
     }
     Tile *tile = &pile->item[pile->count];
     memset(tile, 0, sizeof *tile);
-    tile->pack = -1;
+    tile->pack = tile->starter = -1;
     memcpy(tile->label, label, sizeof label);
     if (from && from->fields && !made_copy(&tile->made, from)) { made_free(&tile->made); return NULL; }
     if (from && board.base.saved && !(tile->saved = sj_dup(board.base.saved))) return NULL;
@@ -496,10 +497,26 @@ static void find_looks(void)
         }
     }
     /* The other components that are this one in another look: the shelf's, then the packs', of the same pack first. One made
-     * of several elements is the same as another of its pack made of the same kinds. */
+     * of several elements is the same as another of its pack made of the same kinds. A component of the shelf has its looks
+     * for these, as they are, in the list's order, and the person's own made from them after them. */
     const uint64_t shape = shape_of(base);
     board.composite = shape != 0;
-    for (int i = 0; i < starter_count() && !group && !example; ++i) {
+    const bool component = board.kind == BOARD_COMPONENT;
+    if (component) {
+        enum { LOOKS_MOST = TRIED };
+        static CatalogLook looks[LOOKS_MOST];
+        const int n = catalog_looks(board.index, looks, LOOKS_MOST);
+        for (int k = 1; k < n && k < LOOKS_MOST; ++k) {
+            Made made = {0};
+            if (looks[k].starter >= 0 && !made_of_starter(starter_at(looks[k].starter), board.story, &made)) continue;
+            Tile *tile = pile_add(&piles[SAME], looks[k].starter >= 0 ? &made : NULL, looks[k].own ? "%s, of your own" : "%s", looks[k].name, "");
+            made_free(&made);
+            if (!tile) continue;
+            tile->pack = looks[k].starter >= 0 ? -1 : looks[k].pack;
+            tile->starter = looks[k].starter;
+        }
+    }
+    for (int i = 0; i < starter_count() && !group && !example && !component; ++i) {
         const Starter *starter = starter_at(i);
         if (strcmp(starter->op, base->op) || (board.kind == BOARD_STARTER && i == board.index)) continue;
         Made made;
@@ -508,7 +525,7 @@ static void find_looks(void)
         made_free(&made);
     }
     const PackItem *of = board.kind == BOARD_PACK || group ? pack_item(board.index) : NULL;
-    for (int pass = 0; pass < 2 && !example; ++pass)
+    for (int pass = 0; pass < 2 && !example && !component; ++pass)
         for (int i = 0; i < pack_item_count(); ++i) {
             const PackItem *item = pack_item(i);
             const bool near = of && !strcmp(item->pack, of->pack);
@@ -547,6 +564,8 @@ static void find_looks(void)
     for (int k = 0; k < SORTS; ++k) total += piles[k].count;
     board.waiting = total ? calloc((size_t)(total < TRIED ? total : TRIED), sizeof *board.waiting) : NULL;
     board.waiting_count = board.waiting_at = 0;
+    for (; component && board.waiting && at[SAME] < piles[SAME].count && board.waiting_count < TRIED; ++at[SAME])
+        board.waiting[board.waiting_count++] = piles[SAME].item[at[SAME]];
     for (size_t r = board.seed % 3; board.waiting && board.waiting_count < TRIED && board.waiting_count < total; ++r) {
         /* Its turn, or where that sort has no more, the next that has. */
         int sort = example ? (r % 2 ? COLORS : CHOICES) : round[r % (sizeof round / sizeof round[0])];
@@ -676,7 +695,7 @@ static void tile_run(Tile *tile, ArgandTimeUs now, bool still)
     if (tile->failed || !tile->scene) return;
     /* What has come to rest begins again, so that an entrance can be seen. */
     if (tile->moved && !still && !tile->feed && !tile->saved && now - tile->changed > SETTLED_US && !tile_start(tile, tile->w, tile->h, now)) return;
-    if (tile->frame && now - tile->stepped < ((tile->feed || tile->saved) && tile != &board.base ? TILE_STEP_US * 3 : TILE_STEP_US)) return;
+    if (tile->frame && now - tile->stepped < TILE_STEP_US) return;
     tile->stepped = now;
     if (!tile_at(tile, now - tile->from)) { tile_stop(tile); tile->failed = true; }
 }
@@ -688,12 +707,14 @@ static void try_more(ArgandTimeUs now)
         Tile *tile = &board.waiting[board.waiting_at++];
         char why[200] = "";
         if (tile->pack >= 0 && !made_of_pack(pack_item(tile->pack), board.story, &tile->made, why, sizeof why)) { tile_free(tile); continue; }
-        if (tile->pack >= 0 && board.kind != BOARD_GROUP) speak_alike(&tile->made, &board.base.made);
-        /* A pack's components are each their own size. */
-        if (board.kind == BOARD_GROUP) { board.tw = most(tile->made.w, 1); board.th = most(tile->made.h, 1); }
+        /* A component's looks are each a thing to place as it is, even where two look alike at this moment. */
+        const bool listed = board.kind == BOARD_COMPONENT && (tile->pack >= 0 || tile->starter >= 0);
+        if (tile->pack >= 0 && board.kind != BOARD_GROUP && !listed) speak_alike(&tile->made, &board.base.made);
+        /* A pack's components, and a component's looks, are each their own size. */
+        if (board.kind == BOARD_GROUP || board.kind == BOARD_COMPONENT) { board.tw = most(tile->made.w, 1); board.th = most(tile->made.h, 1); }
         const uint64_t look = tile_start(tile, board.tw, board.th, now) ? tile_look(tile) : 0;
         bool seen = !look;
-        for (int k = 0; k < board.looks && !seen; ++k) seen = board.look[k] == look;
+        for (int k = 0; k < board.looks && !seen && !listed; ++k) seen = board.look[k] == look;
         if (seen) { tile_free(tile); continue; }
         board.look[board.looks++] = look;
         tile->from = now - 1200000;
@@ -750,13 +771,20 @@ static void open_it(ArgandTimeUs now)
         char id[48];
         ok = made_of_example(board.index, &board.base.made, &board.story, board.background, sizeof board.background, why, sizeof why);
         (void)example_info(board.index, id, sizeof id, board.title, sizeof board.title, board.about, sizeof board.about);
+    } else if (board.kind == BOARD_COMPONENT) {
+        CatalogLook first;
+        if (catalog_looks(board.index, &first, 1) >= 1)
+            ok = first.starter >= 0 ? made_of_starter(starter_at(first.starter), board.story, &board.base.made)
+                                    : made_of_pack(pack_item(first.pack), board.story, &board.base.made, why, sizeof why);
+        snprintf(board.title, sizeof board.title, "%s", catalog_name(board.index));
+        snprintf(board.about, sizeof board.about, "%s", catalog_what(board.index));
     } else if (board.kind == BOARD_PACK || board.kind == BOARD_GROUP) {
         const PackItem *item = pack_item(board.index);
         ok = item && made_of_pack(item, board.story, &board.base.made, why, sizeof why);
         if (item && board.kind == BOARD_GROUP) { snprintf(board.title, sizeof board.title, "%s", item->pack_title); snprintf(board.about, sizeof board.about, "every component of the pack; click one to place it"); }
         else if (item) { snprintf(board.title, sizeof board.title, "%s", item->title); snprintf(board.about, sizeof board.about, "%s", item->description); }
     }
-    board.base.pack = -1;
+    board.base.pack = board.base.starter = -1;
     if (!ok) { board.base.failed = true; if (why[0]) snprintf(board.about, sizeof board.about, "%s", why); return; }
     find_looks();
 }
@@ -846,7 +874,7 @@ void board_paint(const AkInk *ink, int x, int y, int w, int h, AkHits *hits, int
     /* A thing larger than its tile is drawn whole and shown small; a picture is drawn at the tile's size. */
     const bool shrink = screen || (!picture && (nw > tw || nh > th * 3 / 2));
     const int dw = shrink ? nw : picture ? (nh > 1 ? most(tw, least(nw, 60)) : tw) : least(nw, tw), dh = shrink ? nh : picture ? most(th, least(nh, 18)) : least(nh, th);
-    if (board.kind == BOARD_GROUP) board.tw = board.th = 0;
+    if (board.kind == BOARD_GROUP || board.kind == BOARD_COMPONENT) board.tw = board.th = 0;
     else if (board.tw != dw || board.th != dh) {
         board.tw = dw; board.th = dh;
         for (int k = 0; k < board.count; ++k) (void)tile_start(&board.tile[k], dw, dh, ink->now);
@@ -905,6 +933,9 @@ bool board_key(uint32_t key)
     board.focus = to < -1 ? -1 : to >= board.count ? board.count - 1 : to;
     return true;
 }
+
+int board_tile_pack(int tile) { return board_on() && tile >= 0 && tile < board.count ? board.tile[tile].pack : -1; }
+int board_tile_starter(int tile) { return board_on() && tile >= 0 && tile < board.count ? board.tile[tile].starter : -1; }
 
 const Made *board_made(int tile, char *label, size_t capacity)
 {

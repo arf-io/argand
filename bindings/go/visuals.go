@@ -91,24 +91,6 @@ type PlotDatum struct {
 	Color Color
 }
 
-type SamplingMode uint32
-
-const (
-	SampleCell           SamplingMode = C.ARGAND_SAMPLE_CELL
-	SampleHalfBlock      SamplingMode = C.ARGAND_SAMPLE_HALF_BLOCK
-	SampleBraille        SamplingMode = C.ARGAND_SAMPLE_BRAILLE
-	SampleHybrid         SamplingMode = C.ARGAND_SAMPLE_HYBRID
-	SampleQuadrant       SamplingMode = C.ARGAND_SAMPLE_QUADRANT
-	SampleSextant        SamplingMode = C.ARGAND_SAMPLE_SEXTANT
-	SampleOctant         SamplingMode = C.ARGAND_SAMPLE_OCTANT
-	SampleWedge          SamplingMode = C.ARGAND_SAMPLE_WEDGE
-	SampleFinest         SamplingMode = C.ARGAND_SAMPLE_FINEST
-	SampleShapes         SamplingMode = C.ARGAND_SAMPLE_SHAPES
-	SampleGlow           SamplingMode = C.ARGAND_SAMPLE_GLOW
-	SampleShades         SamplingMode = C.ARGAND_SAMPLE_SHADES
-	SampleShapesSextants SamplingMode = C.ARGAND_SAMPLE_SHAPES_SEXTANTS
-)
-
 type PlotDomain struct{ Min, Max float64 }
 type PlotBounds struct{ X, Y PlotDomain }
 
@@ -252,7 +234,7 @@ type PlotTurn func(offset PlotPoint) (float64, error)
 type PlotOptions struct {
 	DataLimit, SampleStride uint
 	AutoX, AutoY            bool
-	Sampling                SamplingMode
+	Sampling                GlyphStyle
 	Reveal                  PlotReveal
 	Kind                    PlotKind
 	Data                    []PlotDatum
@@ -299,7 +281,7 @@ func (plot PlotOptions) native(state *treeState, held *lease) (C.ArgandPlotOptio
 		auto_x: C.bool(plot.Domain == nil || plot.AutoX), auto_y: C.bool(plot.Domain == nil || plot.AutoY),
 		baseline: C.double(plot.Baseline), hole_ratio: C.double(plot.HoleRatio), cell_aspect: C.double(plot.CellAspect),
 		ascii: C.bool(plot.ASCII), equal_units: C.bool(plot.EqualUnits), sample_colors: C.bool(plot.SampleColors),
-		sampling: C.ArgandSamplingMode(plot.Sampling), preferred: plot.Preferred.native(),
+		sampling: C.ArgandGlyphStyle(plot.Sampling), preferred: plot.Preferred.native(),
 		foreground: plot.Foreground.native(), background: plot.Background.native(),
 		reveal: plot.Reveal.native(), bar_fill: C.double(plot.BarFill), bar_gap: C.uint32_t(plot.BarGap),
 		bar_snap: C.bool(plot.BarSnap), bar_horizontal: C.bool(plot.BarHorizontal),
@@ -429,7 +411,7 @@ type DigitsOptions struct {
 	MinimumDigits       uint8
 	Glyph               Glyph
 	Stroke              uint32
-	Sampling            SamplingMode
+	Sampling            GlyphStyle
 	Average             SampleAverage
 	Ink                 DigitsInk
 	InkRepaintUs        uint64
@@ -464,7 +446,7 @@ func (digits DigitsOptions) native(state *treeState, held *lease) (C.ArgandDigit
 	options := C.ArgandDigitsOptions{value: C.int64_t(digits.Value), fractional_digits: C.uint8_t(digits.FractionalDigits),
 		ascii: C.bool(digits.ASCII), foreground: digits.Foreground.native(), background: digits.Background.native(),
 		face: C.ArgandDigitsFace(digits.Face), minimum_digits: C.uint8_t(digits.MinimumDigits), glyph: glyph,
-		stroke: C.uint32_t(digits.Stroke), sampling: C.ArgandSamplingMode(digits.Sampling),
+		stroke: C.uint32_t(digits.Stroke), sampling: C.ArgandGlyphStyle(digits.Sampling),
 		average: C.ArgandSampleAverage(digits.Average), text: text, scale: C.uint32_t(digits.Scale),
 		low_glyph: low, high_glyph: high, reveal: digits.Reveal.native(), ground: digits.Ground.native(),
 		cell_rule: C.ArgandCellRule(digits.CellRule)}

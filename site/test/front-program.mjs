@@ -81,6 +81,32 @@ const places = [];
     check('the arrows step through every stop, one after another', places.length === story.stops.length, `${places.length} of ${story.stops.length}, in ${app.scrollLength.toFixed(1)} windows`);
     check('and the page is long enough for the last', places.at(-1) < app.scrollLength);
 }
+// The front in a window of itself (--tour): no page scrolls it there, so it goes from one stop to the next by itself, five
+// seconds at each, and the keys take it on from where they take it. Without --tour, nobody scrolling, it stays.
+{
+    const says = (app, t, stop) => {
+        app.x.aw_every_frame(1);
+        const cells = app.frame(t, 144, 62).cells, read = Array.from({length: 62}, (_, y) => line(cells, 144, y)).join(' ').replace(/\s+/g, ' ');
+        app.x.aw_every_frame(0);
+        let from = 0;
+        for (const word of story.stops[stop].text.split(' ')) { from = read.indexOf(word, from); if (from < 0) return false; }
+        return true;
+    };
+    const run = async (args, until, keys = {}) => {
+        const app = await start('front', args);
+        for (let t = 0; t <= until; t += 5e4) { keys[t]?.(app); app.change(t, 144, 62); }
+        return app;
+    };
+    const last = story.stops.length - 1;
+    check('a touring front is at the top for five seconds', !says(await run(['--tour'], 4e6), 4e6, 1));
+    check('then at the next stop, by itself', says(await run(['--tour'], 8e6), 8e6, 1));
+    check('a front that nobody scrolls, without --tour, stays at the top', !says(await run([], 8e6), 8e6, 1));
+    check('a touring front goes where the arrows take it', says(await run(['--tour'], 1.1e7, {[8e6]: app => app.key(KEY.ArrowDown)}), 1.1e7, 2));
+    const end = await run(['--tour'], 4e6, {[1e6]: app => app.key(KEY.End)});
+    check('and to the last stop with End', says(end, 4e6, last));
+    for (let t = 4e6; t <= 9e6; t += 5e4) end.change(t, 144, 62);
+    check('from which it goes to the top again', !says(end, 9e6, last) && !says(end, 9e6, last - 1));
+}
 // The front somewhere on the page, once it has settled there.
 const at = async (place, columns, rows, {reduced = false, from = place} = {}) => {
     const app = await start('front');
@@ -150,10 +176,11 @@ for (const [columns, rows] of [[144, 62], [256, 88], [55, 62]]) {
     check('V goes through the ways to draw', told.size >= 8, `${told.size} of them`);
 }
 
-// The Orrery's model is cells too: drawn in parts of them, and a drag turns it.
+// A model is cells too: drawn in parts of them, and a drag turns it. It is late, so the first frame has only the stars.
 {
     const app = await start('play', ['orrery']), glyphs = t => { const {cells} = app.frame(t * 1e6, 154, 43); return Array.from({length: 154 * 43}, (_, k) => cells[k * 4]); };
-    const before = glyphs(3), drawn = before.filter(part).length;
+    const empty = glyphs(0).filter(part).length, before = glyphs(3), drawn = before.filter(part).length;
+    check('orrery: the model is not there at first', empty < drawn / 2, `${empty} cells, the stars'`);
     check('orrery: the model is drawn in parts of cells', drawn > 200, `${drawn} cells`);
     app.pointer(0, 77, 20); app.pointer(1, 77, 20, 1, 1);
     for (let i = 1; i <= 10; i++) app.pointer(0, 77 + i * 3, 20, 0, 1);
@@ -193,7 +220,7 @@ for (const id of EXHIBITS) {
 for (const columns of [45, 48, 55, 90, 144]) {
     const app = await start('front'), {cells} = app.frame(2e6, columns, 62);
     const row = line(cells, columns, 1);
-    check(`${columns} columns: the name and the four doors are on the top line`, /A ?R ?G ?A ?N ?D.*gallery.*studio.*docs.*source/.test(row), row.trim());
+    check(`${columns} columns: the name and the four doors are on the top line`, /A ?R ?G ?A ?N ?D.*gallery.*stage.*docs.*source/.test(row), row.trim());
 }
 
 // What a picture of each exhibit costs at the size it hangs, at its own pace and at the display's.

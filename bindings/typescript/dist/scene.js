@@ -168,12 +168,14 @@ export function createScene(runtime, options = {}) {
         set("style_rules", options.styleRules);
         set("advance_chunk_steps", options.advanceChunkSteps);
         set("resources", options.resources);
+        set("id_bytes", options.idBytes);
         const packs = native + arena.api.field(type, "packs").offset, document = packs + arena.api.field("ArgandPackLimits", "document").offset;
         const limits = options.packs ?? {};
         for (const [name, value] of [["components", limits.components], ["size", limits.size], ["chain", limits.chain], ["names", limits.names]])
             setNativeField(arena, packs, "ArgandPackLimits", name, toU32(value ?? 0));
         for (const [name, value] of [["bytes", limits.documentBytes], ["tokens", limits.documentTokens], ["depth", limits.documentDepth]])
             setNativeField(arena, document, "ArgandJsonLimits", name, toU32(value ?? 0));
+        setNativeField(arena, native + arena.api.field(type, "store").offset, "ArgandStoreOptions", "path_bytes", toU32(options.storePathBytes ?? 0));
         const out = arena.value("pointer");
         arena.result("argand_scene_create", pointerSlot(arena, 0), pointerSlot(arena, native), pointerSlot(arena, out));
         handle = arena.pointer(out);

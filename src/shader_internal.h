@@ -16,22 +16,23 @@ struct ArgandShader {
     void *program;
     char *source;                       /* Kept, so that another painter can be given the same shader. */
     size_t source_count;
-    ArgandSubcellLayout layout;
+    ArgandGlyphStyle layout;
     double speed;
     bool paused;
     ArgandTimeUs still;
     ArgandCellShade fallback;
     void *fallback_context;
-    ShaderValue values[ARGAND_SHADER_VALUE_LIMIT];
-    ArgandShaderValue views[ARGAND_SHADER_VALUE_LIMIT];
-    size_t value_count;
+    ShaderValue *values;                /* value_count of value_capacity each, from the allocator. */
+    ArgandShaderValue *views;
+    size_t value_count, value_capacity;
+    uint32_t max_values, max_components; /* As given; zero is the stock value. */
     /* The picture that was drawn last, what it was drawn for, and the one before it. A cell whose points are as they were
      * keeps the character it had: most of a picture stands still in most shaders, and the fit is what takes the time. */
     ArgandRgba *pixels, *before;
     Fitted *cells;
     size_t capacity, cell_capacity;
     uint32_t picture;                   /* counts pictures of one size and layout, from 1 */
-    ArgandSubcellLayout fitted_as;
+    ArgandGlyphStyle fitted_as;
     uint32_t columns, rows, scale, frame;
     ArgandTimeUs moment;
     bool current;

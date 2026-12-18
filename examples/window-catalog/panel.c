@@ -88,10 +88,12 @@ ArgandResult panel_draw(const UiTarget *target, const ReadablePanel *panel, Arga
     const ArgandLabelOptions body_label = {.text = {panel->text, strlen(panel->text)}, .style = label(0xe0dcd0)};
     const uint32_t tool_colors[3] = {0xddbf88, 0xa0d2b2, 0xeb989a}, tool_glyphs[3] = {'-', '+', 'x'};
     const ArgandWindowAction actions[3] = {ARGAND_WINDOW_ACTION_MINIMIZE, ARGAND_WINDOW_ACTION_MAXIMIZE, ARGAND_WINDOW_ACTION_CLOSE};
-    ArgandWindowChrome chrome = {.count = 3, .side = ARGAND_WINDOW_CHROME_RIGHT, .control = {(uint32_t)panel->tool_columns, 1}, .inset = 1,
-                                 .gap = 1, .placement = ARGAND_WINDOW_CHROME_TEXT_CENTERED};
+    ArgandWindowControl controls[3];
+    const ArgandWindowChrome chrome = {.controls = controls, .count = 3, .side = ARGAND_WINDOW_CHROME_RIGHT,
+                                       .control = {(uint32_t)panel->tool_columns, 1}, .inset = 1, .gap = 1,
+                                       .placement = ARGAND_WINDOW_CHROME_TEXT_CENTERED};
     for (int i = 0; i < 3; ++i)
-        chrome.controls[i] = (ArgandWindowControl){.action = actions[i], .glyph = argand_glyph_scalar(tool_glyphs[i]),
+        controls[i] = (ArgandWindowControl){.action = actions[i], .glyph = argand_glyph_scalar(tool_glyphs[i]),
                                                    .ink = {.foreground = RGB(tool_colors[i]), .background = RGB(tool_colors[i])}};
     const ArgandMountOptions plain = {.enabled = true, .focusable = false, .hit_testable = false};
     r = argand_tree_create(NULL, &panel_tree);
@@ -212,11 +214,11 @@ ArgandResult panel_draw_window(const UiTarget *target, const ContentView *view, 
     const double columns = width * scale / 2, rows = height * scale / 4;
 
     const int shape = window->window.shape;
-    const bool own = shape > ARGAND_WINDOW_SHAPE_WAVE;
+    const bool own = shape > ARGAND_SHAPE_WAVE;
     const ArgandWindowTransitionOptions options = {
         .set = ARGAND_WINDOW_TRANSITION_SET_OVERSHOOT | ARGAND_WINDOW_TRANSITION_SET_BEND | ARGAND_WINDOW_TRANSITION_SET_SCATTER |
                ARGAND_WINDOW_TRANSITION_SET_ANCHOR_X | ARGAND_WINDOW_TRANSITION_SET_ANCHOR_Y,
-        .shape = own ? ARGAND_WINDOW_SHAPE_RECTANGLE : (ArgandWindowShape)shape, .width = width, .height = height,
+        .shape = own ? ARGAND_SHAPE_RECTANGLE : (ArgandShape)shape, .width = width, .height = height,
         .overshoot = window->window.overshoot, .bend = window->window.bend, .scatter = window->window.scatter,
         .anchor_x = window->window.anchor_x, .anchor_y = window->window.anchor_y, .folds = (uint32_t)window->window.folds};
     ArgandWindowTransition *transition = NULL, *outline = NULL;
@@ -225,8 +227,8 @@ ArgandResult panel_draw_window(const UiTarget *target, const ContentView *view, 
     ArgandResult r = argand_window_transition_create(NULL, window->window.effect, window->window.seed, &options, &transition);
     if (!r && own) {
         ArgandPoint points[ARGAND_WINDOW_POLYGON_MAX];
-        ArgandWindowTransitionOptions o = {.geometry = ARGAND_WINDOW_GEOMETRY_TEXEL, .shape = (ArgandWindowShape)shape};
-        if (shape == ARGAND_WINDOW_SHAPE_POLYGON) {
+        ArgandWindowTransitionOptions o = {.geometry = ARGAND_WINDOW_GEOMETRY_TEXEL, .shape = (ArgandShape)shape};
+        if (shape == ARGAND_SHAPE_POLYGON) {
             for (size_t i = 0; i < window->polygon_count && i < ARGAND_WINDOW_POLYGON_MAX; i++)
                 points[i] = (ArgandPoint){window->polygon[i][0], window->polygon[i][1]};
             o.polygon = points;

@@ -76,7 +76,6 @@ ArgandResult argand_water_wave_sample(const ArgandWaterWave *waves, size_t count
                                double seconds, ArgandWaterWaveSample *out)
 {
     if (!out || (count && !waves)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (count > ARGAND_WATER_MAX_WAVES) return ARGAND_RESULT_OUT_OF_RANGE;
     fenv_t saved;
     if (!argand_begin_standard_fp(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
     if (!argand_simulation_bounded(xz.x) || !argand_simulation_bounded(xz.y) ||

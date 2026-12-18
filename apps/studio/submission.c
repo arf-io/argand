@@ -1,10 +1,10 @@
 /* A screen offered to the public Gallery, checked before anyone sees it.
  *
- *   argand-studio --check-submission FILE [--preview DIR]
+ *   argand-stage --check-submission FILE [--preview DIR]
  *
  * FILE comes from a stranger and is about to run in other people's
  * browsers, so it is read as such: its size is bounded before it is read,
- * the Studio's own loader decides what a project may hold (data only: every
+ * Argand Stage's own loader decides what a project may hold (data only: every
  * formula is one the SDK has, and live data is made by the scene itself,
  * never read from a file or an address), the scene has to take it, and it
  * has to draw something, in a bounded time.
@@ -16,7 +16,7 @@
  *
  * What is published is what this writes, never the file that was sent:
  *
- *   DIR/project.json      the project as the Studio saves it
+ *   DIR/project.json      the project as Argand Stage saves it
  *   DIR/scene.json        the scene document it compiles to
  *   DIR/preview-N.cells   its frame at N seconds (0, 2 and 4)
  *
@@ -76,7 +76,7 @@ static char *read_bounded(const char *path, Verdict *verdict)
     if (failed) { cannot(verdict, "The file cannot be read.", NULL); free(text); return NULL; }
     text[count] = 0;
     if (count > SUBMISSION_BYTES) refuse(verdict, "The screen is larger than 2 MB. Use smaller images, or fewer of them.", NULL);
-    else if (memchr(text, 0, count)) refuse(verdict, "This is not a Studio project: it holds a zero byte.", NULL);
+    else if (memchr(text, 0, count)) refuse(verdict, "This is not an Argand Stage project: it holds a zero byte.", NULL);
     else return text;
     free(text);
     return NULL;
@@ -158,7 +158,7 @@ static bool checked(Studio *studio, const char *path, const char *preview, Verdi
     if (!text) return false;
     const bool loaded = project_load(project, text, error, sizeof error);
     free(text);
-    if (!loaded) return refuse(verdict, "This is not a project the Studio can open: %s", error);
+    if (!loaded) return refuse(verdict, "This is not a project Argand Stage can open: %s", error);
     if (project->columns > SUBMISSION_COLUMNS || project->rows > SUBMISSION_ROWS) {
         char size[40];
         snprintf(size, sizeof size, "%d by %d", project->columns, project->rows);

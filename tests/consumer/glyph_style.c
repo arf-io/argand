@@ -299,7 +299,7 @@ static void over_a_picture(void)
     ArgandTree *tree = NULL;
     OK(argand_tree_create(NULL, &tree));
     ArgandNodeId node;
-    const ArgandShadeViewOptions options = {.subcells = {.layout = ARGAND_SUBCELL_UPPER_LOWER, .sample = edge, .ink = light, .paper = dark}, .region = {{0, 0}, size}, .preferred = size};
+    const ArgandShadeViewOptions options = {.subcells = {.layout = ARGAND_GLYPHS_HALF_BLOCK, .sample = edge, .ink = light, .paper = dark}, .region = {{0, 0}, size}, .preferred = size};
     OK(argand_shade_view_mount(tree, (ArgandNodeId){0}, (ArgandMountOptions){0}, &options, &node));
     for (int s = 0; s < STYLES; ++s) {
         OK(argand_tree_set_glyph_style(tree, (ArgandGlyphStyle)s));
@@ -346,7 +346,7 @@ static void over_a_picture(void)
 static void one_raster(void)
 {
     ArgandLayerRaster *raster = NULL;
-    ArgandLayerRasterOptions options = {.cells = {2, 1}, .sampling = ARGAND_SAMPLE_BRAILLE, .glyphs = (ArgandGlyphStyle)STYLES};
+    ArgandLayerRasterOptions options = {.cells = {2, 1}, .sampling = ARGAND_GLYPHS_BRAILLE, .glyphs = (ArgandGlyphStyle)STYLES};
     CHECK(argand_layer_raster_create(NULL, &options, &raster) == ARGAND_RESULT_INVALID_ARGUMENT);
     options.glyphs = (ArgandGlyphStyle)-1;
     CHECK(argand_layer_raster_create(NULL, &options, &raster) == ARGAND_RESULT_INVALID_ARGUMENT);
@@ -361,28 +361,22 @@ static void one_raster(void)
 
 static void names(void)
 {
-    static const ArgandSamplingMode modes[STYLES] = {ARGAND_SAMPLE_HYBRID, ARGAND_SAMPLE_CELL, ARGAND_SAMPLE_HALF_BLOCK, ARGAND_SAMPLE_QUADRANT, ARGAND_SAMPLE_SEXTANT, ARGAND_SAMPLE_OCTANT,
-                                                     ARGAND_SAMPLE_WEDGE, ARGAND_SAMPLE_BRAILLE, ARGAND_SAMPLE_FINEST, ARGAND_SAMPLE_SHAPES, ARGAND_SAMPLE_GLOW, ARGAND_SAMPLE_SHADES, ARGAND_SAMPLE_SHAPES_SEXTANTS};
-    static const ArgandSubcellLayout layouts[STYLES] = {ARGAND_SUBCELL_LEFT_RIGHT, ARGAND_SUBCELL_CELL, ARGAND_SUBCELL_UPPER_LOWER, ARGAND_SUBCELL_QUADRANTS, ARGAND_SUBCELL_SEXTANTS,
-                                                        ARGAND_SUBCELL_OCTANTS, ARGAND_SUBCELL_WEDGES, ARGAND_SUBCELL_BRAILLE, ARGAND_SUBCELL_FINEST, ARGAND_SUBCELL_SHAPES, ARGAND_SUBCELL_GLOW, ARGAND_SUBCELL_SHADES,
-                                                        ARGAND_SUBCELL_SHAPES_SEXTANTS};
-    for (int s = 0; s < STYLES; ++s) {
+    /* Every style has a name that reads back, and AS_DRAWN gives way to the stock it is asked with. */
+    for (int s = ARGAND_GLYPHS_AS_DRAWN; s <= ARGAND_GLYPHS_DITHER; ++s) {
         ArgandGlyphStyle back = (ArgandGlyphStyle)-1;
         CHECK(argand_glyph_style_name((ArgandGlyphStyle)s));
         OK(argand_glyph_style_parse(argand_glyph_style_name((ArgandGlyphStyle)s), &back));
         CHECK(back == (ArgandGlyphStyle)s);
-        CHECK(argand_glyph_style_sampling((ArgandGlyphStyle)s, ARGAND_SAMPLE_HYBRID) == modes[s]);
-        CHECK(argand_glyph_style_layout((ArgandGlyphStyle)s, ARGAND_SUBCELL_LEFT_RIGHT) == layouts[s]);
-        /* The name of a style is the name of its sampling mode. */
-        ArgandSamplingMode mode;
-        if (s) { OK(argand_sampling_mode_parse(argand_glyph_style_name((ArgandGlyphStyle)s), &mode)); CHECK(mode == modes[s]); }
+        CHECK(argand_glyph_style_or((ArgandGlyphStyle)s, ARGAND_GLYPHS_HYBRID) == (s ? (ArgandGlyphStyle)s : ARGAND_GLYPHS_HYBRID));
     }
+    static const char *const spelled[] = {"as-drawn", "cell", "half-block", "quadrant", "sextant", "octant", "wedge", "braille", "finest", "shapes", "glow",
+                                          "shades", "shapes-sextants", "hybrid", "half-columns", "samples", "dither"};
+    for (int s = 0; s <= ARGAND_GLYPHS_DITHER; ++s) CHECK(!strcmp(argand_glyph_style_name((ArgandGlyphStyle)s), spelled[s]));
     ArgandGlyphStyle kept = ARGAND_GLYPHS_WEDGE;
     CHECK(argand_glyph_style_parse("sextants", &kept) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY && kept == ARGAND_GLYPHS_WEDGE);
+    CHECK(argand_glyph_style_parse("upper-lower", &kept) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY && kept == ARGAND_GLYPHS_WEDGE);
     CHECK(argand_glyph_style_parse(NULL, &kept) == ARGAND_RESULT_INVALID_ARGUMENT && argand_glyph_style_parse("cell", NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
-    CHECK(!argand_glyph_style_name((ArgandGlyphStyle)STYLES) && !argand_glyph_style_name((ArgandGlyphStyle)-1));
-    CHECK(argand_glyph_style_sampling((ArgandGlyphStyle)STYLES, ARGAND_SAMPLE_BRAILLE) == ARGAND_SAMPLE_BRAILLE);
-    CHECK(argand_glyph_style_layout((ArgandGlyphStyle)-1, ARGAND_SUBCELL_BRAILLE) == ARGAND_SUBCELL_BRAILLE);
+    CHECK(!argand_glyph_style_name((ArgandGlyphStyle)(ARGAND_GLYPHS_DITHER + 1)) && !argand_glyph_style_name((ArgandGlyphStyle)-1));
     CHECK(argand_paint_glyph_style(NULL) == ARGAND_GLYPHS_AS_DRAWN && argand_tree_glyph_style(NULL) == ARGAND_GLYPHS_AS_DRAWN);
 }
 

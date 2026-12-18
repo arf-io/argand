@@ -10,8 +10,8 @@ extern "C" {
 /* Live data for a scene, described as data. A list names, for each live
  * value, the element and option it writes and where the value comes from;
  * argand_scene_feeds_run turns the list into scene commands before each
- * advance. The Studio's preview runs it, and so does every program a
- * Studio screen exports, in any language, so all of them show the same
+ * advance. Argand Stage's preview runs it, and so does every program an
+ * Argand Stage screen exports, in any language, so all of them show the same
  * values at the same scene times.
  *
  *   [{"op": "progress", "id": "cpu", "field": "value", "source": "walk",

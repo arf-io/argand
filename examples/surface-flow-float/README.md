@@ -1,8 +1,9 @@
 # Surface, flow and float
 
-Water to look at: a float on waves, a waterfall, rain that collects on leaves
-and a channel that fills a pool, with smaller scenes for one thing each, such
-as foam in a current or snow that settles. Each scene is one set of options for
+This is the one to open when you need a minute by the water. There are a float on
+waves, a waterfall, rain that collects on leaves and a channel that fills a pool,
+with smaller scenes for one thing each, such as foam in a current or snow that
+settles. Each scene is one set of options for
 the SDK's simulation view (`<argand/simulation_view.h>`), placed on a screen
 like any other part.
 

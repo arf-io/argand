@@ -11,7 +11,7 @@
   "paints": [{"weather": "rain-threads", "weatherOptions": {
     "intensity": {"expression": {"path": "/queue/load"}}, "repeatUs": 1500000,
     "camera": {"position": [0, 8, 40], "yaw": 0, "pitch": 0}, "emitter": [0, 14, 0]}}],
-  "frameUs": 33000},
+  "frameUs": 16666},
  {"advance": 1500000},
  {"op": "set", "path": "/queue/load", "value": 3}
 ]}

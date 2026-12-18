@@ -12,9 +12,7 @@ export interface PagePalette {
     readonly subtitle?: string;
     readonly roles: Readonly<Record<PageRole, Color>>;
 }
-/** By the number of their ARGAND_GLYPHS_ constant. */
-export declare const glyphStyles: readonly ["asDrawn", "cell", "halfBlock", "quadrant", "sextant", "octant", "wedge", "braille", "finest", "shapes", "glow", "shades", "shapesSextants"];
-export type GlyphStyle = typeof glyphStyles[number];
+export { glyphStyles, type GlyphStyle } from "./native.js";
 /** A map from colors to colors. A pair's own color goes exactly to its partner and every other follows the pairs around
  * it, so gradients and shaded pictures keep their shape. */
 export interface ColorMap {
@@ -49,4 +47,3 @@ export declare function colorMapHandle(map: ColorMap, failure: Failure): LentMap
 /** An owned ArgandPagePalette with the roles alone, which is what a picture is drawn with. */
 export declare function pagePaletteRecord(arena: RawArena, palette: PagePalette): number;
 export declare function paletteBindings(raw: RawAPI, failure: Failure): Palettes;
-export {};

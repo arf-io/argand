@@ -120,7 +120,7 @@ def backgrounds():
         settings = {"Plasma": [("Field alone", "Plasma sky")], "Caustic": [("Field alone", "Caustic sky")]}.get(n, [])
         looks.append(L(f"{n} sky", f"sky/{entry}", same=same, settings=settings, fills="the whole screen", words=f"background sky field {n.lower()}"))
     return C("Background", "Backgrounds",
-             "Something that fills a window, or the whole screen behind everything: the stock window backgrounds, stage backgrounds and sky fields.",
+             "Something to fill a window, or the whole screen behind everything: plasma, aurora, moire, skies and more.",
              "background backdrop field pattern behind fill wallpaper stage sky window", looks)
 
 
@@ -155,11 +155,11 @@ PIECES = {
     "exhibit-oblique/piece-knob-values": ("Label", "Oblique knob values"),
     "exhibit-oblique/piece-title": ("Title", "Oblique title"),
     "exhibit-oblique/piece-readout": ("Label", "Oblique readout"),
-    "exhibit-orrery/piece-title": ("Title", "Orrery title"),
-    "exhibit-orrery/piece-source-line": ("Label", "Orrery source line"),
-    "exhibit-orrery/piece-readout-names": ("Label", "Orrery readout names"),
-    "exhibit-orrery/piece-scale-rule": ("Rule", "Orrery scale rule"),
-    "exhibit-orrery/piece-readout-values": ("Label", "Orrery readout values"),
+    "exhibit-orrery/piece-title": ("Title", "Fashionably Late title"),
+    "exhibit-orrery/piece-source-line": ("Label", "Fashionably Late source line"),
+    "exhibit-orrery/piece-readout-names": ("Label", "Fashionably Late readout names"),
+    "exhibit-orrery/piece-scale-rule": ("Rule", "Fashionably Late scale rule"),
+    "exhibit-orrery/piece-readout-values": ("Label", "Fashionably Late readout values"),
     "exhibit-palettes/piece-title": ("Title", "Palettes title"),
     "exhibit-palettes/piece-palette-list": ("Choice", "Palette list"),
     "exhibit-palettes/piece-sample-title": ("Title", "Palettes sample title"),
@@ -226,11 +226,11 @@ def components():
     comps = []
     add = comps.append
 
-    add(C("Label", "Text", "One line of text.", "text line caption label",
+    add(C("Label", "Text", "One line of text, in your colours, that always says the latest thing you told it.", "text line caption label",
           [L("Plain", "Label", words="plain text")]))
-    add(C("Title", "Text", "A heading: larger or brighter than the text under it.", "title heading header",
+    add(C("Title", "Text", "A heading that stands out from the text under it, and can make an entrance.", "title heading header",
           [L("Plain", "Title", words="heading")]))
-    add(C("Paragraph", "Text", "Text that wraps to a width.", "paragraph body wrap text reader",
+    add(C("Paragraph", "Text", "Text that wraps to the width it is given, emoji and double-width letters included.", "paragraph body wrap text reader",
           [L("Plain", "Paragraph"), L("Reader", "writing/reader", words="document scroll read"),
            L("Notes", "writing/notes", words="editor write notes")]))
     reveal = [L("Ink in", "Ink-in text", same=["writing/ink-in-title"], words="ink entrance letters"),
@@ -245,7 +245,7 @@ def components():
     reveal += [L("Slide in", "motion/slide-in", words="slide arrive left"), L("Drop in", "motion/drop-in", words="drop bounce fall"),
                L("Staggered lines", "motion/staggered-lines", words="stagger arrive one after another"),
                L("Type weights", "exhibit-palettes/piece-type-weights", words="weights light bold")]
-    add(C("Text reveal", "Text", "Text that arrives: letters appear, dissolve, scramble or fall into place.", "reveal transition entrance effect text arrive animation", reveal))
+    add(C("Text reveal", "Text", "Text that arrives in style: its letters appear, dissolve, unscramble or fall into place.", "reveal transition entrance effect text arrive animation", reveal))
 
     inks = [L("OKLCH hue", "OKLCH hue ink", words="hue cycle rainbow even brightness"), L("OKLab swing", "OKLab swing ink", words="hue swing back and forth"),
             L("HSL hue", "HSL hue ink", words="hue cycle rainbow"), L("HSV hue, backward", "HSV backward hue ink", words="hue cycle rainbow reverse"),
@@ -260,122 +260,122 @@ def components():
         inks.append(L(f"{n} field", f"{n} pattern field", words=f"pattern field {n.lower()} text"))
     inks += [L("Stage text, HSV", "HSV stage text", words="stage hsv"), L("Stage text, OKLCH", "OKLCH stage text", words="stage oklch"),
              L("Stage text, palette", "Palette stage text", words="stage palette")]
-    add(C("Coloured text", "Text", "Text whose colour comes from a material: a hue that cycles, a pattern field or a palette.", "colour color ink material text gradient hue rainbow", inks))
+    add(C("Coloured text", "Text", "Text that wears a material: a hue that cycles, a moving pattern or the colours of a palette.", "colour color ink material text gradient hue rainbow", inks))
 
-    add(C("Glass", "Effects", "A pane, frame, caption or shade mixed over what lies beneath it.", "glass translucent frost blur shade pane frame",
+    add(C("Glass", "Effects", "A pane, frame, caption or shade of tinted glass, with what lies beneath it showing through.", "glass translucent frost blur shade pane frame",
           [L("Caption", "Glass text", same=["writing/glass-caption"], words="caption text"), L("Frame", "Glass frame", same=["windows/glass-frame"]),
            L("Pane", "Glass pane", same=["windows/glass-pane"]), L("Shade", "Shade", words="dim region")]))
 
-    add(C("Digits", "Numbers", "A large number made of segments, braille or blocks.", "digits number clock counter segment",
+    add(C("Digits", "Numbers", "A large number made of strokes, segments or blocks, for the one reading that everybody should see.", "digits number clock counter segment",
           [L("Segments", "Digits", same=["exhibit-palettes/piece-sample-digits"], words="segment display"),
            L("Hue segments", "Segment hue digits", same=["operations/hue-counter"], words="hue colour"),
            L("Counter", "operations/counter", words="count up"), L("Count up", "motion/count-up", words="count eased once"),
            L("Uptime", "operations/uptime", words="seconds clock"), L("Stage digits", "Stage digits", words="stage"),
            L("Block meter", "operations/block-meter", words="percent blocks")]))
-    add(C("Metric tile", "Numbers", "A framed tile: a caption, a number and a gauge under it.", "metric tile kpi card number gauge",
+    add(C("Metric tile", "Numbers", "A framed tile with a caption, a number and a gauge under it. Four of them make a dashboard.", "metric tile kpi card number gauge",
           [L("Plain", "operations/metric-tile"), L("Service board", "operations/service-board", words="services states good warn bad")]))
 
-    add(C("Line chart", "Charts", "A line over time.", "line chart plot graph series sparkline",
+    add(C("Line chart", "Charts", "A line over time, drawn in braille dots or in blocks, that moves as your data does.", "line chart plot graph series sparkline",
           [L("Line", "Line chart"), L("Sparkline", "operations/sparkline", words="braille small")]))
-    add(C("Bar chart", "Charts", "Bars side by side.", "bars chart equalizer columns histogram",
+    add(C("Bar chart", "Charts", "Bars side by side that grow by fractions of a character, so small changes show.", "bars chart equalizer columns histogram",
           [L("Bars", "Bars"), L("Equalizer", "operations/equalizer", words="upright moving"), L("Live bars", "operations/live-bars", words="wave accents"),
            L("Rising bars", "Brightening bars", same=["operations/rising-bars"], words="brighten rise")]))
-    add(C("Donut chart", "Charts", "Shares of a whole as a ring.", "donut ring share chart", [L("Donut", "Donut", same=["operations/share-donut"])]))
-    add(C("Pie chart", "Charts", "Shares of a whole as a pie.", "pie share chart", [L("Pie", "operations/share-pie")]))
-    add(C("Scatter plot", "Charts", "Points placed by two values.", "scatter points plot dots",
+    add(C("Donut chart", "Charts", "Shares of a whole as a ring, with room in the middle for a number.", "donut ring share chart", [L("Donut", "Donut", same=["operations/share-donut"])]))
+    add(C("Pie chart", "Charts", "Shares of a whole as a pie, each slice in a colour of its own.", "pie share chart", [L("Pie", "operations/share-pie")]))
+    add(C("Scatter plot", "Charts", "Points placed by two values, for looking at a crowd and seeing its shape.", "scatter points plot dots",
           [L("Scatter", "Scatter", settings=[("Drifting", "operations/scatter")])]))
-    add(C("Graph", "Charts", "Nodes and edges, laid out.", "graph nodes edges network", [L("Graph", "Graph")]))
+    add(C("Graph", "Charts", "Nodes and edges that are laid out for you, in layers, in rings or by force.", "graph nodes edges network", [L("Graph", "Graph")]))
 
     gauges = [("Smooth", "gauge-eighths-right"), ("Braille", "gauge-braille-right"), ("Shaded", "gauge-shade"), ("Squares", "gauge-squares"),
               ("Line", "gauge-line"), ("Solid", "gauge-solid")]
     progress = [L("Plain", "Progress", same=["exhibit-palettes/piece-sample-bar"])]
     progress += [L(f"{n} gauge", f"operations/{e}", words=f"gauge bar {n.lower()}") for n, e in gauges]
     progress.append(L("Pulse fill", "Pulse fill", words="pulse plate"))
-    add(C("Progress bar", "Controls", "A bar filled to a value.", "progress bar gauge meter fill level", progress))
-    add(C("Moving bar", "Controls", "A bar that moves by itself, each with a feel of its own: a bounce, a step, a slow start.", "easing ease curve motion move bar feel",
+    add(C("Progress bar", "Controls", "A bar filled to a value, in eighths of a character if you like, with a ramp of your own.", "progress bar gauge meter fill level", progress))
+    add(C("Moving bar", "Controls", "A bar that moves by itself, each with a feel of its own: a bounce, a step or a slow start.", "easing ease curve motion move bar feel",
           [L(EASING_NAMES[e], f"motion/ease-{e}", words=f"easing {e.replace('-', ' ')}") for e in EASINGS] +
           [L("Breathing", "motion/breathing-bar", words="breathe sine"), L("Ping-pong", "motion/ping-pong", words="back and forth")]))
 
-    add(C("Button", "Controls", "A pressable label.", "button press action",
+    add(C("Button", "Controls", "A label to press, with the keyboard or the pointer, that tells your program when it was.", "button press action",
           [L("Plain", "Button"), L("Arm", "interaction/arm-button", words="arm state"), L("Launch sequence", "interaction/launch-sequence", words="launch counter"),
            L("Search", "interaction/search-box", words="search focus"), L("Notify", "interaction/notify-button", words="notification"),
            L("Reveal details", "interaction/reveal-details", words="more less details"), L("Transport", "interaction/transport", words="start pause stop")]))
-    add(C("Checkbox", "Controls", "A checkable label.", "checkbox check toggle",
+    add(C("Checkbox", "Controls", "A label to tick, with the marks for yes and no that you choose.", "checkbox check toggle",
           [L("Plain", "Checkbox"), L("With a meter", "interaction/checkbox-meter", words="meter"), L("Settings list", "interaction/settings-list", words="switch dots")]))
-    add(C("Choice", "Controls", "A list, radio group or select to choose from.", "choice list radio select menu tabs item",
+    add(C("Choice", "Controls", "Several things of which to choose one, as a list, as radio buttons or as a select.", "choice list radio select menu tabs item",
           [L("List", "Choice list", settings=[("With a readout", "interaction/list-readout")]),
            L("Radio group", "Radio group", settings=[("With a readout", "interaction/radio-readout")]),
            L("Select", "Select", settings=[("With a readout", "interaction/select-readout")]),
            L("Item", "Item", words="selectable label"), L("Item menu", "interaction/item-menu", words="menu"), L("Tabs", "interaction/tabs", words="pages")]))
-    add(C("Colour picker", "Controls", "A colour to choose: typed, dragged, or taken from a palette or from what goes with another.", "colour color picker chooser oklch rgb hsl palette",
+    add(C("Colour picker", "Controls", "Choose a colour by typing it, dragging it, or taking it from a palette or from what goes with another.", "colour color picker chooser oklch rgb hsl palette",
           [L("Sheet", "Colour picker", same=["color-picker/sheet"], words="whole"), L("Wheel", "color-picker/wheel", words="round hue"), L("Column", "color-picker/column", words="side"),
            L("Strip", "Colour strip", same=["color-picker/strip"], words="rows small"), L("Web colours", "color-picker/web-colours", words="rgb hex css"),
            L("Field and tracks", "color-picker/field-and-tracks", words="pieces"), L("Wheel and tracks", "color-picker/wheel-and-tracks", words="pieces"),
            L("Palettes", "color-picker/palette-chooser", words="chooser recolour"), L("Colour story", "color-picker/colour-story", words="ground ink accent"),
            L("Swatch", "color-picker/swatch-with-picker", words="button opens dialog")]))
-    add(C("Colour field", "Controls", "Two channels of a colour over a field.", "colour color field saturation", [L("Plain", "Colour field")]))
-    add(C("Colour wheel", "Controls", "Hue round a wheel, and chroma to its edge.", "colour color wheel hue", [L("Plain", "Colour wheel")]))
-    add(C("Colour track", "Controls", "One channel of a colour.", "colour color track slider channel", [L("Plain", "Colour track")]))
-    add(C("Swatches", "Controls", "The colours of a palette, to take one.", "colour color swatch palette", [L("Plain", "Swatches")]))
-    add(C("Spinner", "Controls", "Shows that something is going on.", "spinner wait busy working", [L("Spinner", "Spinner"), L("Working", "operations/working", words="waiting for")]))
-    add(C("Caret", "Controls", "A blinking caret cell.", "caret cursor blink", [L("Blinking", "Caret"), L("Pulsing", "Pulsing caret", words="pulse")]))
-    add(C("Editor", "Controls", "An editable text document.", "editor text input write", [L("Plain", "Editor")]))
-    add(C("Scrollbar", "Controls", "A scroll position indicator.", "scrollbar scroll", [L("Plain", "Scrollbar")]))
-    add(C("Scroll view", "Controls", "A clipped view that scrolls.", "scroll view viewport clip", [L("Plain", "Scroll view")]))
+    add(C("Colour field", "Controls", "Two channels of a colour spread out over a field, to walk about in with the pointer.", "colour color field saturation", [L("Plain", "Colour field")]))
+    add(C("Colour wheel", "Controls", "Every hue around a wheel, with the colours growing stronger towards its edge.", "colour color wheel hue", [L("Plain", "Colour wheel")]))
+    add(C("Colour track", "Controls", "One channel of a colour as a track to slide along, drawn in the colours you would get.", "colour color track slider channel", [L("Plain", "Colour track")]))
+    add(C("Swatches", "Controls", "The colours of a palette, each there for the taking.", "colour color swatch palette", [L("Plain", "Swatches")]))
+    add(C("Spinner", "Controls", "A small thing that moves, so that people know something is going on.", "spinner wait busy working", [L("Spinner", "Spinner"), L("Working", "operations/working", words="waiting for")]))
+    add(C("Caret", "Controls", "The cell that blinks where you type, in the shape and the rhythm you give it.", "caret cursor blink", [L("Blinking", "Caret"), L("Pulsing", "Pulsing caret", words="pulse")]))
+    add(C("Editor", "Controls", "Text to write in, with selection, undo, pasting and, if you like, a key map of your own.", "editor text input write", [L("Plain", "Editor")]))
+    add(C("Scrollbar", "Controls", "How far along you are, and a handle to go somewhere else.", "scrollbar scroll", [L("Plain", "Scrollbar")]))
+    add(C("Scroll view", "Controls", "A window onto something larger than itself, to scroll about in.", "scroll view viewport clip", [L("Plain", "Scroll view")]))
     prompt = prompts() + [L("Command", "Prompt", same=["writing/command-prompt"], words="command"),
                           L("Starlit", "Starlit prompt", same=["writing/starlit-prompt"], words="stars"),
                           L("Typing sparks", "interaction/typing-sparks", words="sparks keystroke")]
-    add(C("Prompt", "Writing", "A line you type into, over a look: a material and sometimes stars.", "prompt input write look material chat command", prompt))
+    add(C("Prompt", "Writing", "A line to type into that can have silk, a tidepool or a field of stars behind your words.", "prompt input write look material chat command", prompt))
 
-    add(C("Panel", "Layout", "A fill, optionally framed and titled, around content.", "panel plate card frame",
+    add(C("Panel", "Layout", "A place for other things to stand, with a fill and, if you like, a frame and a title.", "panel plate card frame",
           [L("Panel", "Panel"), L("Plate", "Plate"), L("Screened plate", "Screened plate", settings=[("With a caption", "windows/screened-plate")], words="screen blend")]))
-    add(C("Rule", "Layout", "A line of glyphs.", "rule line divider",
+    add(C("Rule", "Layout", "A line across the screen made of any glyphs, still or with a pattern travelling along it.", "rule line divider",
           [L("Plain", "Rule"), L("Travelling", "Travelling rule", same=["motion/marquee-rule"], words="marquee travelling"),
            L("Hue", "Hue rule", settings=[("Divider", "operations/hue-divider")], words="hue colour")]))
-    add(C("Row", "Layout", "A row, column or stack that lays children out.", "row column stack layout box", [L("Plain", "Row")]))
-    add(C("Cell art", "Layout", "Cells drawn as art.", "art cells ansi", [L("Plain", "Cell art")]))
-    add(C("Colour reduction", "Effects", "Every colour on screen reduced to a small set.", "colour color reduction vga 16 256 green",
+    add(C("Row", "Layout", "A row, a column or a stack that shares its room out among what you put in it.", "row column stack layout box", [L("Plain", "Row")]))
+    add(C("Cell art", "Layout", "Pictures made of cells, from ANSI art to the great lettering of TheDraw fonts.", "art cells ansi", [L("Plain", "Cell art")]))
+    add(C("Colour reduction", "Effects", "Every colour on the screen taken down to a small set, for the look of an older machine.", "colour color reduction vga 16 256 green",
           [L("16 colours", "16-colour reduction"), L("256 colours", "256-colour reduction"), L("Four greens", "Four-green reduction")]))
 
-    add(C("Notification", "Messages", "A card with a title, a message and actions.", "notification card toast message", [L("Plain", "Notification"), L("Notice card", "operations/notice-card")]))
-    add(C("Status line", "Messages", "Messages posted with their own motion and lifetime.", "status line message queue",
+    add(C("Notification", "Messages", "A card with a title, a message and things to press, that goes away when it is done.", "notification card toast message", [L("Plain", "Notification"), L("Notice card", "operations/notice-card")]))
+    add(C("Status line", "Messages", "A line for passing messages, each with its own way to arrive and its own time to stay.", "status line message queue",
           [L("Plain", "Status line", same=["operations/status-line"]), L("Queue", "operations/status-queue")]))
-    add(C("Alert", "Messages", "A status message that arrives with a text effect.", "alert message ticker board",
+    add(C("Alert", "Messages", "A message that arrives with a text effect, so it is hard to miss.", "alert message ticker board",
           [L("Board", "operations/alert-departure-board"), L("Cipher", "operations/alert-cipher-resolve"), L("Static", "operations/alert-static-resolve"),
            L("Station", "operations/alert-station-board"), L("Ticker", "operations/alert-ticker-type")]))
-    add(C("Modal", "Messages", "A layer over the content holding a card.", "modal dialog confirm layer",
+    add(C("Modal", "Messages", "A card on a layer above everything else, for the question that has to be answered first.", "modal dialog confirm layer",
           [L("Card", "Modal", same=["windows/modal-card"]), L("Confirm dialog", "interaction/confirm-dialog", words="confirm cancel delete")]))
-    add(C("Window", "Windows", "A window and its controls.", "window workspace titlebar dock",
+    add(C("Window", "Windows", "A window to move, dock and close, with whatever you like inside it.", "window workspace titlebar dock",
           [L("Workspace", "Workspace", same=["windows/workspace"]), L("Titled window", "windows/titled-window"), L("Window controls", "Window controls"), L("Sky window", "windows/sky-window", words="sky glass haze")]))
-    add(C("Window opening", "Windows", "How a window arrives.", "window opening transition arrive genie portal", windows_opening()))
-    add(C("Departures board", "Layout", "Rows of a departures board that flip in.", "departures board flip rows", []))
+    add(C("Window opening", "Windows", "The way a window arrives: out of a lamp, as a petal, through a portal, or in pieces.", "window opening transition arrive genie portal", windows_opening()))
+    add(C("Departures board", "Layout", "Rows like those of a station board, whose letters flip over until they say where to go.", "departures board flip rows", []))
 
     add(backgrounds())
-    add(C("Stars", "Sky", "Twinkling stars under a camera that flies.", "stars starfield sky night",
+    add(C("Stars", "Sky", "Twinkling stars, and a camera to fly among them.", "stars starfield sky night",
           [L("Starfield", "Starfield", same=["sky/cruise-stars"]), L("Night sky", "Night sky", same=["sky/night-sky"]), L("Study stars", "sky/study-stars"),
            L("Source stars", "Source stars", same=["sky/source-stars"]),
-           L("Oblique sky", "exhibit-oblique/piece-sky-backdrop"), L("Orrery stars", "exhibit-orrery/piece-star-backdrop"),
+           L("Oblique sky", "exhibit-oblique/piece-sky-backdrop"), L("Fashionably Late stars", "exhibit-orrery/piece-star-backdrop"),
            L("Starwrite sky", "exhibit-starwrite/piece-sky-backdrop"), L("Radio room", "exhibit-radio/piece-room-backdrop")]))
-    add(C("Weather", "Sky", "A weather or a firework on a layer view.", "weather fireworks rain snow", weather()))
-    add(C("Surface", "Sky", "A surface field that ripples without end.", "surface field water ripple tide",
+    add(C("Weather", "Sky", "Rain, embers, snow that settles, leaves or a firework, in front of your screen or behind it.", "weather fireworks rain snow", weather()))
+    add(C("Surface", "Sky", "A surface that ripples without end, calm enough to put words on.", "surface field water ripple tide",
           [L("Silk tide", "sky/surface-silk-tide"), L("Satin rings", "sky/surface-satin-rings"), L("Opal fronts", "sky/surface-opal-fronts"),
            L("Interference tide", "sky/surface-interference-tide", settings=[("Band", "Tide band")]), L("Layer field", "Layer field")]))
-    add(C("Particles", "Sky", "Sparks and drifting specks.", "particles embers sparks drift",
+    add(C("Particles", "Sky", "Sparks and drifting specks, for a screen that could do with a little life.", "particles embers sparks drift",
           [L("Embers", "Embers", same=["sky/embers"]), L("Drift", "Drift", same=["sky/drift"]), L("Starwrite embers", "exhibit-starwrite/piece-embers"),
            L("Starwrite ember", "exhibit-starwrite/piece-ember")]))
-    add(C("Haze", "Sky", "A slow field of colour behind everything.", "haze aurora ground slow colour",
+    add(C("Haze", "Sky", "A slow field of colour that drifts behind everything.", "haze aurora ground slow colour",
           [L("Haze plate", "Haze", same=["sky/haze-plate"], settings=[("Aurora ground", "exhibit-signal/piece-aurora-ground"), ("Haze ground", "exhibit-tidewatch/piece-haze-ground"),
                                                                        ("Pearl haze", "exhibit-departures/piece-pearl-haze")])]))
-    add(C("Model", "Space", "A three-dimensional model turning in view.", "model mesh 3d", [L("Model", "Model"), L("Turning knot", "exhibit-orrery/piece-turning-model")]))
-    add(C("Graph in space", "Space", "A graph laid out and drawn in space.", "graph space 3d nodes", [L("Plain", "Graph in space")]))
-    add(C("Hung panel", "Space", "A panel hung in space.", "panel space 3d hung", [L("Plain", "Hung panel")]))
-    add(C("Water", "Space", "A surface simulation: a sheet of water down a slope.", "water simulation", [L("Plain", "Water")]))
-    add(C("Drawn content", "Space", "Content drawn by your own code.", "content custom draw", [L("Plain", "Drawn content")]))
+    add(C("Model", "Space", "A 3D model turning in view, solid, in wire or in points. Bring an OBJ file of your own.", "model mesh 3d", [L("Model", "Model"), L("Turning knot", "exhibit-orrery/piece-turning-model")]))
+    add(C("Graph in space", "Space", "A graph laid out and drawn in three dimensions, to fly around.", "graph space 3d nodes", [L("Plain", "Graph in space")]))
+    add(C("Hung panel", "Space", "A panel that hangs in space like a picture, and can be looked at from an angle.", "panel space 3d hung", [L("Plain", "Hung panel")]))
+    add(C("Water", "Space", "Water that runs down a slope, simulated step by step.", "water simulation", [L("Plain", "Water")]))
+    add(C("Drawn content", "Space", "A place where your own code draws whatever it likes.", "content custom draw", [L("Plain", "Drawn content")]))
 
     flights = [L(n, f"motion/{e}", words=f"camera flight {n.lower()}") for n, e in
                [("Cruise", "flight-cruise"), ("Banked turn", "flight-banked-turn"), ("Orbit", "flight-orbit"), ("Climb and dive", "flight-climb-dive"),
                 ("Fly-by", "flight-fly-by"), ("Slow pan", "flight-slow-pan"), ("Roam", "flight-roam")]]
-    add(C("Camera flight", "Camera", "A camera that flies by itself over a sky, a layer view or a model.", "camera flight fly orbit dolly crane pan cruise", flights))
+    add(C("Camera flight", "Camera", "A camera that flies by itself, over a sky, through the weather or around a model.", "camera flight fly orbit dolly crane pan cruise", flights))
     return comps
 
 

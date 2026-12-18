@@ -1,7 +1,8 @@
 # Graph 3D
 
-A graph of work in three dimensions: cards joined by lines among stars, and an
-inspector for the one you select. `argand_graph_spatial_layout` places the nodes. `argand_graph_scene_mount` draws
+A plan of work looks a good deal better when it hangs among the stars. This is a
+graph in three dimensions, with cards joined by lines, and an inspector for the
+one you select. `argand_graph_spatial_layout` places the nodes. `argand_graph_scene_mount` draws
 the scene: edges as layered fragments, environment stars in the same
 raster, node cards over them, and an inspector overlay while a node is
 selected. Header bar, compact prompt and status line are the stock

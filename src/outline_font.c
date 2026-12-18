@@ -765,7 +765,7 @@ static ArgandResult run_text(const ArgandOutlineFont *font, ArgandCanvas *canvas
             argand_release(&font->allocator, edges.items, edges.capacity * sizeof *edges.items, ARGAND_ALIGNMENT(Edge));
             if (result != ARGAND_RESULT_OK) return result;
         }
-        int32_t width;
+        int32_t width = 0;
         argand_outline_font_advance(font, glyph, &width);
         pen += width * sx + o->tracking;
         previous = glyph;

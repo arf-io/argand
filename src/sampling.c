@@ -7,46 +7,25 @@
 #include <string.h>
 #include "argand_math.h"
 
-static const struct { const char *name; ArgandSamplingMode mode; } styles[] = {
-    {"as-drawn", ARGAND_SAMPLE_CELL}, {"cell", ARGAND_SAMPLE_CELL}, {"half-block", ARGAND_SAMPLE_HALF_BLOCK}, {"quadrant", ARGAND_SAMPLE_QUADRANT},
-    {"sextant", ARGAND_SAMPLE_SEXTANT}, {"octant", ARGAND_SAMPLE_OCTANT}, {"wedge", ARGAND_SAMPLE_WEDGE}, {"braille", ARGAND_SAMPLE_BRAILLE},
-    {"finest", ARGAND_SAMPLE_FINEST}, {"shapes", ARGAND_SAMPLE_SHAPES}, {"glow", ARGAND_SAMPLE_GLOW},
-    {"shades", ARGAND_SAMPLE_SHADES}, {"shapes-sextants", ARGAND_SAMPLE_SHAPES_SEXTANTS}};
+/* In the order of ArgandGlyphStyle. */
+static const char *const style_names[] = {"as-drawn", "cell", "half-block", "quadrant", "sextant", "octant", "wedge", "braille", "finest",
+                                          "shapes", "glow", "shades", "shapes-sextants", "hybrid", "half-columns", "samples", "dither"};
 
-ArgandSamplingMode argand_glyph_style_sampling(ArgandGlyphStyle style, ArgandSamplingMode stock)
-{
-    return style > ARGAND_GLYPHS_AS_DRAWN && style <= ARGAND_GLYPHS_SHAPES_SEXTANTS ? styles[style].mode : stock;
-}
+ArgandGlyphStyle argand_glyph_style_or(ArgandGlyphStyle style, ArgandGlyphStyle stock) { return style == ARGAND_GLYPHS_AS_DRAWN ? stock : style; }
 
 const char *argand_glyph_style_name(ArgandGlyphStyle style)
 {
-    return style >= ARGAND_GLYPHS_AS_DRAWN && style <= ARGAND_GLYPHS_SHAPES_SEXTANTS ? styles[style].name : NULL;
+    return style >= ARGAND_GLYPHS_AS_DRAWN && style <= ARGAND_GLYPHS_DITHER ? style_names[style] : NULL;
 }
 
 ArgandResult argand_glyph_style_parse(const char *name, ArgandGlyphStyle *out)
 {
     if (!name || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
-    for (unsigned i = 0; i < sizeof styles / sizeof *styles; ++i)
-        if (!strcmp(name, styles[i].name)) {
+    for (unsigned i = 0; i < sizeof style_names / sizeof *style_names; ++i)
+        if (!strcmp(name, style_names[i])) {
             *out = (ArgandGlyphStyle)i;
             return ARGAND_RESULT_OK;
         }
-    return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
-}
-
-ArgandResult argand_sampling_mode_parse(const char *name, ArgandSamplingMode *out)
-{
-    if (!name || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
-    const size_t length = strlen(name);
-    unsigned index = 0;
-    for (const char *at = ARGAND_SAMPLING_NAMES; at; ++index) {
-        const char *const end = strchr(at, ' ');
-        if (length == (end ? (size_t)(end - at) : strlen(at)) && !memcmp(name, at, length)) {
-            *out = (ArgandSamplingMode)index;
-            return ARGAND_RESULT_OK;
-        }
-        at = end ? end + 1 : NULL;
-    }
     return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
 }
 
@@ -192,7 +171,7 @@ static void set_glyph(ArgandSampledCell *cell, uint32_t scalar)
 ArgandResult argand_cell_sample_rule(const ArgandCellSamples *samples, ArgandSampleOptions options, ArgandCellRule rule_cell,
                                      ArgandSampledCell *out)
 {
-    const ArgandSamplingMode mode = options.mode;
+    const ArgandGlyphStyle mode = options.mode;
     const ArgandSampleAverage rule = options.average;
     if (!samples || !out || !argand_sampling_valid(mode) || rule < ARGAND_AVERAGE_LINEAR || rule > ARGAND_AVERAGE_NEWEST ||
         rule_cell < ARGAND_CELL_RULE_MEAN || rule_cell > ARGAND_CELL_RULE_BLOCK)
@@ -217,7 +196,7 @@ ArgandResult argand_cell_sample_rule(const ArgandCellSamples *samples, ArgandSam
         return ARGAND_RESULT_OK;
     }
     unsigned dots = 0;
-    if (mode == ARGAND_SAMPLE_BRAILLE || mode == ARGAND_SAMPLE_HYBRID)
+    if (mode == ARGAND_GLYPHS_BRAILLE || mode == ARGAND_GLYPHS_HYBRID)
         dots = geometry ? geometry : contrast_mask(pixels);
     if (dots) {
         static const unsigned braille_bits[] = {1, 8, 2, 16, 4, 32, 64, 128};
@@ -229,7 +208,7 @@ ArgandResult argand_cell_sample_rule(const ArgandCellSamples *samples, ArgandSam
         cell.style.foreground = rule == ARGAND_AVERAGE_NEWEST ? newest(samples, dots) : average(pixels, dots, rule);
         cell.style.background = geometry ? average(samples->background, 255, rule) :
                                            average(pixels, 255 ^ dots, rule);
-    } else if (mode == ARGAND_SAMPLE_HALF_BLOCK || mode == ARGAND_SAMPLE_HYBRID) {
+    } else if (mode == ARGAND_GLYPHS_HALF_BLOCK || mode == ARGAND_GLYPHS_HYBRID) {
         set_glyph(&cell, UINT32_C(0x2580));
         cell.style.foreground = average(pixels, 15, rule);
         cell.style.background = average(pixels, 240, rule);
@@ -238,7 +217,7 @@ ArgandResult argand_cell_sample_rule(const ArgandCellSamples *samples, ArgandSam
             set_glyph(&cell, UINT32_C(0x2584));
             cell.style = (ArgandCellStyle){.foreground = cell.style.background};
         }
-    } else if (mode == ARGAND_SAMPLE_CELL && rule_cell == ARGAND_CELL_RULE_BLOCK && geometry) {
+    } else if (mode == ARGAND_GLYPHS_CELL && rule_cell == ARGAND_CELL_RULE_BLOCK && geometry) {
         set_glyph(&cell, UINT32_C(0x2588));
         cell.style.foreground = rule == ARGAND_AVERAGE_NEWEST ? newest(samples, geometry) : average(pixels, geometry, rule);
         cell.style.background = average(samples->background, 255, rule);
@@ -255,7 +234,7 @@ ArgandResult argand_cell_sample_with(const ArgandCellSamples *samples, ArgandSam
     return argand_cell_sample_rule(samples, options, ARGAND_CELL_RULE_MEAN, out);
 }
 
-ArgandResult argand_cell_sample(const ArgandCellSamples *samples, ArgandSamplingMode mode, ArgandSampledCell *out)
+ArgandResult argand_cell_sample(const ArgandCellSamples *samples, ArgandGlyphStyle mode, ArgandSampledCell *out)
 {
     return argand_cell_sample_with(samples, (ArgandSampleOptions){.mode = mode, .average = ARGAND_AVERAGE_LINEAR}, out);
 }
@@ -268,7 +247,7 @@ ArgandResult argand_frame_write_sampled_cell(ArgandFrame *frame, ArgandCellPoint
 }
 
 ArgandResult argand_frame_write_samples(ArgandFrame *frame, ArgandCellPoint position, const ArgandCellSamples *samples,
-                                 ArgandSamplingMode mode)
+                                 ArgandGlyphStyle mode)
 {
     ArgandSampledCell cell;
     const ArgandResult result = argand_cell_sample(samples, mode, &cell);

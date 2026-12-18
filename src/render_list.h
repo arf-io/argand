@@ -2,6 +2,7 @@
 #define ARGAND_INTERNAL_RENDER_LIST_H
 
 #include <argand/base.h>
+#include <argand/damage.h>
 
 enum { ARGAND_RENDER_LIST_VERSION = 1, ARGAND_LIST_HEADER = 40, ARGAND_LIST_PAINT_NODE = 0x8001,
        ARGAND_LIST_NODE_BYTES = 16 };
@@ -18,29 +19,12 @@ typedef struct ArgandRenderList {
     size_t length;
 } ArgandRenderList;
 
-/* Why a publish painted every placed node. ARGAND_DAMAGE_NONE: it did not, and painted the invalidated nodes alone. */
-typedef enum ArgandDamageReason {
-    ARGAND_DAMAGE_NONE,
-    ARGAND_DAMAGE_FIRST,         /* No frame was shown yet. */
-    ARGAND_DAMAGE_RESIZE,        /* The frame size changed. */
-    ARGAND_DAMAGE_LAYOUT,        /* A layout invalidation: mount, removal, move, options, or a component's request. */
-    ARGAND_DAMAGE_UNNAMED,       /* A paint invalidation that named no node. */
-    ARGAND_DAMAGE_EXPLICIT,      /* Nothing was invalidated: the caller asked for the tree to be painted. */
-    ARGAND_DAMAGE_POST_PROCESS,  /* A frame post-process is installed; it may rewrite any cell. */
-    ARGAND_DAMAGE_MOTION,        /* The motion policy changed. */
-    ARGAND_DAMAGE_GLYPHS,        /* The glyph style changed. */
-    ARGAND_DAMAGE_COLORS,        /* The color map changed. */
-    ARGAND_DAMAGE_HOOK,          /* An invalidated node has a paint hook. */
-    ARGAND_DAMAGE_OVERLAP,       /* A node painted later lies over an invalidated node, or reads the frame. */
-    ARGAND_DAMAGE_BENEATH,       /* What lies beneath an invalidated node is not in the frame any more. */
-    ARGAND_DAMAGE_MANY,          /* More nodes were invalidated than a damage record holds. */
-    ARGAND_DAMAGE_REPLAN,        /* A node painted alone did what cannot be followed; the tree was painted instead. */
-    ARGAND_DAMAGE_REASONS
-} ArgandDamageReason;
+/* Why a publish painted every placed node: ArgandDamageReason (damage.h). ARGAND_DAMAGE_PARTIAL: it did not, and
+ * painted the invalidated nodes alone. */
+enum { ARGAND_DAMAGE_REASONS = ARGAND_DAMAGE_GAP };   /* the reasons a tree gives: GAP is a presenter's */
 
 /* What a publish changed. With a reason, any cell may differ from the generation before. Without one, the cells
  * outside the rectangles (disjoint, in frame coordinates) are the generation before's, cell for cell. */
-enum { ARGAND_DAMAGE_RECTS = 8 };
 typedef struct ArgandTreeDamage {
     uint64_t generation;
     ArgandDamageReason reason;

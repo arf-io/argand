@@ -178,14 +178,15 @@ static void finer(void)
 {
     size_t shaped[5] = {0}, pictures = 0;
     for (size_t i = 0; i < 15; ++i) {
-        ArgandWindowBackgroundInfo info;
+        ArgandNameInfo info;
         OK(argand_window_background_info(i, &info));
         ArgandWindowBackgroundOptions o = {.stars = ARGAND_WINDOW_BACKGROUND_NO_STARS};
         ArgandFrame *half = shaded(info.name, &o, 2500000);
         double a[3], b[3];
         mean_of(half, a);
+        static const ArgandGlyphStyle fitted[] = {ARGAND_GLYPHS_QUADRANT, ARGAND_GLYPHS_SEXTANT, ARGAND_GLYPHS_OCTANT, ARGAND_GLYPHS_WEDGE, ARGAND_GLYPHS_FINEST};
         for (int s = 0; s < 5; ++s) {
-            o.sampling = (ArgandWindowBackgroundSampling)(ARGAND_WINDOW_BACKGROUND_QUADRANTS + s);
+            o.sampling = fitted[s];
             ArgandFrame *f = shaded(info.name, &o, 2500000);
             mean_of(f, b);
             const bool alike = fabs(a[0] - b[0]) < 3 && fabs(a[1] - b[1]) < 3 && fabs(a[2] - b[2]) < 3;
@@ -215,20 +216,20 @@ static void backgrounds(void)
     CHECK(argand_window_background_count() == 15);
     size_t index;
     for (size_t i = 0; i < argand_window_background_count(); ++i) {
-        ArgandWindowBackgroundInfo info;
+        ArgandNameInfo info;
         OK(argand_window_background_info(i, &info));
         CHECK(info.name && info.description && strlen(info.description) > 10);
         CHECK(argand_window_background_find(info.name, &index) == ARGAND_RESULT_OK && index == i);
     }
     CHECK(argand_window_background_find("no-such", &index) == ARGAND_RESULT_INVALID_ARGUMENT);
-    CHECK(argand_window_background_info(15, &(ArgandWindowBackgroundInfo){0}) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_window_background_info(15, &(ArgandNameInfo){0}) == ARGAND_RESULT_INVALID_ARGUMENT);
     /* Every style animates in every sampling; stars are hashed cells that differ from a starless frame. */
     size_t animated = 0, twinkled = 0;
     for (size_t i = 0; i < 15; ++i) {
-        ArgandWindowBackgroundInfo info;
+        ArgandNameInfo info;
         OK(argand_window_background_info(i, &info));
         for (int s = 0; s < 9; ++s) {
-            const ArgandWindowBackgroundOptions o = {.sampling = (ArgandWindowBackgroundSampling)s};
+            const ArgandWindowBackgroundOptions o = {.sampling = (ArgandGlyphStyle)s};
             ArgandFrame *a = shaded(info.name, &o, 0), *b = shaded(info.name, &o, 3000000);
             if (differ(a, b) > 0 && differ(a, b) != SIZE_MAX) ++animated;
             else { ++failures; fprintf(stderr, "%s sampling %d does not move\n", info.name, s); }
@@ -265,7 +266,7 @@ static void backgrounds(void)
     SHOWS("double-axis", (o.set = ARGAND_WINDOW_BACKGROUND_SET_SECOND_AXIS, o.second_axis_speed = 30));
     SHOWS("tunnel", (o.set = ARGAND_WINDOW_BACKGROUND_SET_STAR_DENSITY, o.star_density = 0));
     SHOWS("tunnel", (o.palette = &other));
-    SHOWS("woven", (o.sampling = ARGAND_WINDOW_BACKGROUND_BRAILLE));
+    SHOWS("woven", (o.sampling = ARGAND_GLYPHS_BRAILLE));
 #undef SHOWS
     CHECK(shown == cases);
     /* The field alone, and the palette the background draws with. */
@@ -285,7 +286,7 @@ static void backgrounds(void)
     REFUSED("plasma", (o.set = ARGAND_WINDOW_BACKGROUND_SET_SCREENS, o.gradient_screens = 0), ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED("plasma", (o.set = ARGAND_WINDOW_BACKGROUND_SET_STAR_DENSITY, o.star_density = 1.5), ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED("plasma", (o.set = ARGAND_WINDOW_BACKGROUND_SET_ANGLE, o.gradient_angle = NAN), ARGAND_RESULT_OUT_OF_RANGE);
-    REFUSED("plasma", (o.sampling = (ArgandWindowBackgroundSampling)9), ARGAND_RESULT_INVALID_ARGUMENT);
+    REFUSED("plasma", (o.sampling = (ArgandGlyphStyle)9), ARGAND_RESULT_INVALID_ARGUMENT);
     REFUSED("plasma", (o.stars = (ArgandWindowBackgroundStars)2), ARGAND_RESULT_INVALID_ARGUMENT);
     REFUSED("plasma", (o.set = 1u << 10), ARGAND_RESULT_INVALID_ARGUMENT);
 #undef REFUSED
@@ -302,8 +303,9 @@ static void glass(void)
     OK(argand_frame_create(NULL, (ArgandCellSize){20, 3}, &f));
     OK(argand_surface_root(f, &root));
     OK(argand_surface_fill(&root, (ArgandCellRect){{0, 0}, {20, 3}}, (ArgandRgba){200, 0, 0, 255}, 0));
-    const ArgandWindowGlass g = {.color = {0, 0, 200, 255}, .alpha = .5, .lines = {{"TOP", 3}, {"", 0}, {"a long line of text", 19}},
-                                 .ink = {{255, 255, 0, 255}, {0, 0, 0, 0}, {0, 255, 0, 255}}, .indent = 2};
+    const ArgandByteView lines[] = {{"TOP", 3}, {"", 0}, {"a long line of text", 19}};
+    const ArgandRgba inks[] = {{255, 255, 0, 255}, {0, 0, 0, 0}, {0, 255, 0, 255}};
+    const ArgandWindowGlass g = {.color = {0, 0, 200, 255}, .alpha = .5, .lines = lines, .ink = inks, .line_count = 3, .indent = 2};
     OK(argand_surface_shade(&root, (ArgandCellRect){{0, 0}, {20, 3}}, 0, ARGAND_MOTION_FULL, argand_window_glass_shade, (void *)&g, 0));
     ArgandCellView c;
     OK(argand_frame_cell(f, (ArgandCellPoint){2, 0}, &c));
@@ -317,8 +319,27 @@ static void glass(void)
     CHECK(c.glyph.data[0] == 't');
     const ArgandWindowGlass bad = {.alpha = 1.5};
     CHECK(argand_surface_shade(&root, (ArgandCellRect){{0, 0}, {20, 3}}, 0, ARGAND_MOTION_FULL, argand_window_glass_shade, (void *)&bad, 0) != ARGAND_RESULT_OK);
+    /* A count with no lines, or with no inks, is refused. */
+    const ArgandWindowGlass no_lines = {.alpha = .5, .ink = inks, .line_count = 1}, no_ink = {.alpha = .5, .lines = lines, .line_count = 1};
+    CHECK(argand_surface_shade(&root, (ArgandCellRect){{0, 0}, {20, 3}}, 0, ARGAND_MOTION_FULL, argand_window_glass_shade, (void *)&no_lines, 0) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_surface_shade(&root, (ArgandCellRect){{0, 0}, {20, 3}}, 0, ARGAND_MOTION_FULL, argand_window_glass_shade, (void *)&no_ink, 0) == ARGAND_RESULT_INVALID_ARGUMENT);
     argand_frame_destroy(f);
-    printf("window glass: the pane tints, the lines draw in their inks inside the indent, and an alpha out of range is refused\n");
+    /* More lines than the four the record once held: each row draws its own. */
+    OK(argand_frame_create(NULL, (ArgandCellSize){4, 7}, &f));
+    OK(argand_surface_root(f, &root));
+    const ArgandByteView six[] = {{"a", 1}, {"b", 1}, {"c", 1}, {"d", 1}, {"e", 1}, {"f", 1}};
+    ArgandRgba six_ink[6];
+    for (int i = 0; i < 6; i++) six_ink[i] = (ArgandRgba){(uint8_t)(40 * i), 255, 0, 255};
+    const ArgandWindowGlass tall = {.color = {0, 0, 200, 255}, .alpha = .5, .lines = six, .ink = six_ink, .line_count = 6};
+    OK(argand_surface_shade(&root, (ArgandCellRect){{0, 0}, {4, 7}}, 0, ARGAND_MOTION_FULL, argand_window_glass_shade, (void *)&tall, 0));
+    for (int row = 0; row < 6; row++) {
+        OK(argand_frame_cell(f, (ArgandCellPoint){0, row}, &c));
+        CHECK(c.glyph.count == 1 && c.glyph.data[0] == 'a' + row && c.style.foreground.red == 40 * row);
+    }
+    OK(argand_frame_cell(f, (ArgandCellPoint){0, 6}, &c));  /* Below the last line: blank. */
+    CHECK(c.glyph.data[0] == ' ');
+    argand_frame_destroy(f);
+    printf("window glass: the pane tints, the lines draw in their inks inside the indent, six lines draw on six rows, and an alpha out of range or a count without lines or inks is refused\n");
 }
 
 /* ---- the warp ---- */
@@ -362,7 +383,7 @@ static void seamless(void)
     for (size_t i = 0; i < argand_window_background_count(); ++i)
         for (size_t k = 0; k < sizeof screens / sizeof *screens; ++k)
             for (int variant = 0; variant < 2; ++variant) {
-                ArgandWindowBackgroundInfo info;
+                ArgandNameInfo info;
                 ArgandWindowBackground *b;
                 const ArgandWindowBackgroundOptions o = {.set = ARGAND_WINDOW_BACKGROUND_SET_SCREENS | ARGAND_WINDOW_BACKGROUND_SET_ANGLE | ARGAND_WINDOW_BACKGROUND_SET_ROTATION |
                                                             ARGAND_WINDOW_BACKGROUND_SET_AXIS_PITCH | ARGAND_WINDOW_BACKGROUND_SET_SECOND_AXIS,
@@ -444,9 +465,9 @@ static void scene_fields(void)
     OK(argand_window_palette_prepare(&po, &custom));
     static const struct { const char *name, *json; ArgandWindowBackgroundOptions c; } cases[] = {
         {"aurora", "", {0}},
-        {"plasma", "\"sampling\":\"braille\"", {.sampling = ARGAND_WINDOW_BACKGROUND_BRAILLE}},
-        {"plasma", "\"sampling\":\"vertical\",\"stars\":\"none\"", {.sampling = ARGAND_WINDOW_BACKGROUND_VERTICAL, .stars = ARGAND_WINDOW_BACKGROUND_NO_STARS}},
-        {"woven", "\"sampling\":\"cell\",\"gradientScreens\":2", {.sampling = ARGAND_WINDOW_BACKGROUND_CELL, .set = ARGAND_WINDOW_BACKGROUND_SET_SCREENS, .gradient_screens = 2}},
+        {"plasma", "\"sampling\":\"braille\"", {.sampling = ARGAND_GLYPHS_BRAILLE}},
+        {"plasma", "\"sampling\":\"half-columns\",\"stars\":\"none\"", {.sampling = ARGAND_GLYPHS_HALF_COLUMNS, .stars = ARGAND_WINDOW_BACKGROUND_NO_STARS}},
+        {"woven", "\"sampling\":\"cell\",\"gradientScreens\":2", {.sampling = ARGAND_GLYPHS_CELL, .set = ARGAND_WINDOW_BACKGROUND_SET_SCREENS, .gradient_screens = 2}},
         {"linear", "\"gradientAngle\":45", {.set = ARGAND_WINDOW_BACKGROUND_SET_ANGLE, .gradient_angle = 45}},
         {"plasma", "\"gradientSpeed\":0.5,\"gradientPhase\":0.25", {.set = ARGAND_WINDOW_BACKGROUND_SET_SPEED, .gradient_speed = .5, .gradient_phase = .25}},
         {"vortex", "\"pivotX\":0.3,\"pivotY\":0.7", {.set = ARGAND_WINDOW_BACKGROUND_SET_PIVOT_X | ARGAND_WINDOW_BACKGROUND_SET_PIVOT_Y, .pivot_x = .3, .pivot_y = .7}},
@@ -481,13 +502,31 @@ static void scene_fields(void)
     /* Glass over a filled panel. */
     ArgandScene *scene = scene_of("[{\"op\":\"shade\",\"id\":\"g\",\"glass\":{\"color\":\"#1b2830\",\"alpha\":0.95,\"lines\":[\"\",\"F6: full reader\"],"
                                   "\"ink\":[\"#bad9cd\",\"#8ba5b0\"],\"indent\":1}}]");
-    const ArgandWindowGlass g = {.color = {0x1b, 0x28, 0x30, 255}, .alpha = .95, .lines = {{"", 0}, {"F6: full reader", 15}},
-                                 .ink = {{0xba, 0xd9, 0xcd, 255}, {0x8b, 0xa5, 0xb0, 255}}, .indent = 1};
+    const ArgandByteView glass_lines[] = {{"", 0}, {"F6: full reader", 15}};
+    const ArgandRgba glass_ink[] = {{0xba, 0xd9, 0xcd, 255}, {0x8b, 0xa5, 0xb0, 255}};
+    const ArgandWindowGlass g = {.color = {0x1b, 0x28, 0x30, 255}, .alpha = .95, .lines = glass_lines, .ink = glass_ink,
+                                 .line_count = 2, .indent = 1};
     const ArgandShadeViewOptions glass_view = {.shade = argand_window_glass_shade, .context = (void *)&g};
     ArgandFrame *c = tree_frame(&glass_view, NULL, 0, (ArgandCellSize){18, 2});
     const size_t glass_off = scene ? scene_differs(scene, 0, c, (ArgandCellSize){18, 2}) : SIZE_MAX;
     CHECK(glass_off == 0);
     frames += !glass_off;
+    argand_frame_destroy(c);
+    argand_scene_destroy(scene);
+    /* Six lines in a document, more than the four the record once held, and inks for only the first. */
+    scene = scene_of("[{\"op\":\"shade\",\"id\":\"g\",\"glass\":{\"color\":\"#1b2830\",\"alpha\":0.5,"
+                     "\"lines\":[\"one\",\"two\",\"three\",\"four\",\"five\",\"six\"],\"ink\":[\"#bad9cd\"]}}]");
+    const ArgandByteView tall_lines[] = {{"one", 3}, {"two", 3}, {"three", 5}, {"four", 4}, {"five", 4}, {"six", 3}};
+    const ArgandRgba tall_ink[6] = {{0xba, 0xd9, 0xcd, 255}};
+    const ArgandWindowGlass tall = {.color = {0x1b, 0x28, 0x30, 255}, .alpha = .5, .lines = tall_lines, .ink = tall_ink, .line_count = 6};
+    const ArgandShadeViewOptions tall_view = {.shade = argand_window_glass_shade, .context = (void *)&tall};
+    c = tree_frame(&tall_view, NULL, 0, (ArgandCellSize){8, 7});
+    const size_t tall_off = scene ? scene_differs(scene, 0, c, (ArgandCellSize){8, 7}) : SIZE_MAX;
+    CHECK(tall_off == 0);
+    frames += !tall_off;
+    ArgandCellView six;
+    OK(argand_frame_cell(c, (ArgandCellPoint){0, 5}, &six));
+    CHECK(six.glyph.count == 1 && six.glyph.data[0] == 's');
     argand_frame_destroy(c);
     argand_scene_destroy(scene);
     /* The warp on the backdrop op. */
@@ -496,7 +535,7 @@ static void scene_fields(void)
                      "\"fovDegrees\":65,\"nearDepth\":0.15,\"farDepth\":500}}");
     ArgandWindowBackground *b;
     ArgandBackdropLayer layers[ARGAND_WINDOW_WARP_LAYERS];
-    const ArgandWindowBackgroundOptions braille = {.sampling = ARGAND_WINDOW_BACKGROUND_BRAILLE};
+    const ArgandWindowBackgroundOptions braille = {.sampling = ARGAND_GLYPHS_BRAILLE};
     OK(argand_window_background_create(NULL, "warp", &braille, &b));
     OK(argand_window_background_warp(b, layers));
     ArgandBackdropOptions bo = {.layers = layers, .count = ARGAND_WINDOW_WARP_LAYERS, .view = warp_view};
@@ -510,9 +549,9 @@ static void scene_fields(void)
     }
     argand_window_background_destroy(b);
     argand_scene_destroy(scene);
-    CHECK(frames == count * 3 + 1 + 3);
+    CHECK(frames == count * 3 + 2 + 3);
     /* "none" draws no star: neither the ones in the background's cells nor the ones that fly past. */
-    scene = scene_of("{\"op\":\"backdrop\",\"id\":\"sky\",\"windowBackground\":\"aurora\",\"windowBackgroundOptions\":{\"sampling\":\"half\",\"stars\":\"none\"}}");
+    scene = scene_of("{\"op\":\"backdrop\",\"id\":\"sky\",\"windowBackground\":\"aurora\",\"windowBackgroundOptions\":{\"sampling\":\"half-block\",\"stars\":\"none\"}}");
     for (ArgandTimeUs t = 1; scene && t < 4000000; t += 400000) {
         const ArgandFrame *f = NULL;
         OK(argand_scene_advance(scene, t, ARGAND_MOTION_FULL));
@@ -541,7 +580,7 @@ static void scene_fields(void)
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i)
         if (command(scene, bad[i]) == ARGAND_RESULT_OK) { ++failures; fprintf(stderr, "scene accepted %s\n", bad[i]); }
     /* A cell layer over a window background is taken and drawn. */
-    OK(command(scene, "{\"op\":\"backdrop\",\"id\":\"over\",\"windowBackground\":\"warp\",\"layers\":[{\"kind\":\"field\",\"field\":{\"grid\":\"half\"}}]}"));
+    OK(command(scene, "{\"op\":\"backdrop\",\"id\":\"over\",\"windowBackground\":\"warp\",\"layers\":[{\"kind\":\"field\",\"field\":{\"grid\":\"half-block\"}}]}"));
     {
         const ArgandFrame *drawn;
         OK(argand_scene_render(scene, screen, &drawn));
@@ -576,7 +615,7 @@ static void scene_fields(void)
     const char *choices = strstr(text, "\"linear\",\"double-axis\"");
     CHECK(choices != NULL);
     for (size_t i = 0; choices && i < argand_window_background_count(); ++i) {
-        ArgandWindowBackgroundInfo info;
+        ArgandNameInfo info;
         OK(argand_window_background_info(i, &info));
         const size_t n = strlen(info.name);
         CHECK(choices[0] == '"' && !strncmp(choices + 1, info.name, n) && choices[n + 1] == '"');
@@ -586,7 +625,7 @@ static void scene_fields(void)
     argand_json_writer_destroy(writer);
     argand_scene_destroy(scene);
     printf("window background: the shade op's background and glass and the backdrop op's windowBackground draw the C calls' frames "
-           "(%zu of %zu), refuse bad input, keep a failed update's old frame, and help lists all 15 names in order\n", frames, count * 3 + 4);
+           "(%zu of %zu), refuse bad input, keep a failed update's old frame, and help lists all 15 names in order\n", frames, count * 3 + 5);
 }
 
 int main(void)

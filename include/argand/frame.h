@@ -10,6 +10,23 @@ extern "C" {
 typedef struct ArgandFrame ArgandFrame;
 typedef uint64_t ArgandOwnerToken;
 typedef struct ArgandCellStyle { ArgandRgba foreground, background; } ArgandCellStyle;
+
+/* A glyph placed in a frame: a cell given to argand_content_frame
+ * (content.h), a write offered to a surface's tap (surface.h). */
+typedef struct ArgandPlacedGlyph {
+    ArgandCellPoint position;
+    ArgandByteView glyph;          /* For a tap: replacement bytes must outlive the callback. */
+    uint8_t columns;
+    ArgandCellStyle style;
+    ArgandOwnerToken owner;
+} ArgandPlacedGlyph;
+
+/* One scalar in a cell with its colours: cell art (cell_art.h), a cell
+ * layer (cell_layer.h). Each header says which scalars it takes. */
+typedef struct ArgandDrawnCell {
+    uint32_t scalar;
+    ArgandRgba foreground, background;
+} ArgandDrawnCell;
 typedef struct ArgandCellBackground { ArgandRgba color; ArgandOwnerToken owner; } ArgandCellBackground;
 
 typedef struct ArgandCellView {

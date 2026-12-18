@@ -24,7 +24,7 @@ export const KEY = {
 const MOD = {SHIFT: 1, ALT: 2, CONTROL: 4, SUPER: 8};
 
 // The directories of its files that a program keeps in this browser, by its name and its stage's data attributes:
-// the Studio's library (and the models dropped on its page), and the Gallery's journal.
+// Argand Stage's library (and the models dropped on its page), and the Gallery's journal.
 export function keptDirectories(app, data = {}) {
     if (app === 'studio') return ['/library', '/tdfiglet', ...(data.models ? ['/models'] : [])];
     if (app === 'gallery') return ['/journal', '/gallery'];

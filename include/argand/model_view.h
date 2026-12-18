@@ -35,7 +35,7 @@ typedef enum ArgandModelDraw {
  *   field_of_view  vertical, in radians; zero selects 0.7.
  *   orthographic   fitted orthographic projection instead of perspective.
  *   turn_per_second  adds to the azimuth over time under full motion.
- *   frame_us       repaint cadence while turning; zero selects 33 ms.
+ *   frame_us       repaint cadence while turning; zero selects a frame (ARGAND_FRAME_US).
  *   light          flat light; a zero direction leaves colors unlit.
  *   wire           edge and point color for the wire and point modes;
  *                  zero alpha selects the mesh's vertex colors, or the

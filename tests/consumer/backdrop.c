@@ -1,6 +1,7 @@
 #include <argand/backdrop.h>
 
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -70,31 +71,31 @@ static int fields(void)
     ArgandBackdropLayer layer = {0};
     layer.kind = ARGAND_BACKDROP_LAYER_FIELD;
     layer.field = (ArgandBackdropField){.scalar = column_scalar, .color = split_color, .threshold = half_threshold,
-                                        .grid = ARGAND_BACKDROP_SAMPLES, .sampling = ARGAND_SAMPLE_HALF_BLOCK,
+                                        .grid = ARGAND_GLYPHS_SAMPLES, .sampling = ARGAND_GLYPHS_HALF_BLOCK,
                                         .average = ARGAND_AVERAGE_SRGB, .background = black};
     ArgandCellStyle style;
     /* Samples, half-block reduction: each half averages one red and one blue column. */
     OK(argand_backdrop_render(&layer, 1, &view, frame));
     CHECK(scalar_at(frame, 2, 1, &style) == 0x2580 && same(style.foreground, (ArgandRgba){100, 0, 100, 255}));
     /* A contrast rule splits the cell into braille over the remaining samples. */
-    layer.field.sampling = ARGAND_SAMPLE_BRAILLE;
+    layer.field.sampling = ARGAND_GLYPHS_BRAILLE;
     layer.field.contrast = left_dots;
     OK(argand_backdrop_render(&layer, 1, &view, frame));
     CHECK(scalar_at(frame, 0, 0, &style) == 0x2800 + 1 + 2 + 4 + 64 && same(style.foreground, red) &&
           same(style.background, blue));
     layer.field.contrast = NULL;
     /* Direct encodings. */
-    layer.field.grid = ARGAND_BACKDROP_VERTICAL;
+    layer.field.grid = ARGAND_GLYPHS_HALF_COLUMNS;
     OK(argand_backdrop_render(&layer, 1, &view, frame));
     CHECK(scalar_at(frame, 1, 0, &style) == 0x258c && same(style.foreground, red) && same(style.background, blue));
-    layer.field.grid = ARGAND_BACKDROP_HALF;
+    layer.field.grid = ARGAND_GLYPHS_HALF_BLOCK;
     OK(argand_backdrop_render(&layer, 1, &view, frame));
     CHECK(scalar_at(frame, 3, 1, &style) == 0x2580 && same(style.foreground, blue) && same(style.background, blue));
-    layer.field.grid = ARGAND_BACKDROP_CELL;
+    layer.field.grid = ARGAND_GLYPHS_CELL;
     OK(argand_backdrop_render(&layer, 1, &view, frame));
     CHECK(scalar_at(frame, 0, 0, &style) == ' ' && same(style.background, blue));
     /* Dither: the right samples' scalars have fraction .75 > .5, the left .25. */
-    layer.field.grid = ARGAND_BACKDROP_DITHER;
+    layer.field.grid = ARGAND_GLYPHS_DITHER;
     OK(argand_backdrop_render(&layer, 1, &view, frame));
     CHECK(scalar_at(frame, 2, 0, &style) == 0x2800 + 8 + 16 + 32 + 128 && same(style.background, black));
     layer.field.threshold = NULL;
@@ -113,11 +114,12 @@ static ArgandResult ahead(void *user, const ArgandBackdropView *view, int32_t cx
     *out = (ArgandStar){.position = {0, 0, -(i ? c->depth * 2 : c->depth)}, .luminance = 1, .seed = i};
     return ARGAND_RESULT_OK;
 }
-static ArgandResult bright(void *user, const ArgandBackdropView *view, const ArgandStar *star, double d, double z, ArgandStarLook *out)
+static ArgandResult bright(void *user, const ArgandBackdropView *view, const ArgandStar *star, double d, double z, ArgandStarLook *out,
+                           ArgandStarMark *marks, size_t capacity)
 {
-    (void)user; (void)view; (void)d; (void)z;
+    (void)user; (void)view; (void)d; (void)z; (void)capacity;
     *out = (ArgandStarLook){.color = star->seed ? blue : red, .mark_count = 1, .trail_alpha = 1};
-    out->marks[0] = (ArgandStarMark){.alpha = 1, .scalar = '+'};
+    marks[0] = (ArgandStarMark){.alpha = 1, .scalar = '+'};
     return ARGAND_RESULT_OK;
 }
 static ArgandResult lattice_star(void *user, const ArgandBackdropView *view, int32_t cx, int32_t cy, int32_t cz, uint32_t i, ArgandStar *out)
@@ -129,6 +131,77 @@ static ArgandResult failing(void *user, const ArgandBackdropView *view, ArgandCe
 {
     (void)user; (void)view; (void)cells;
     return ARGAND_RESULT_INVALID_ARGUMENT;
+}
+
+/* A row of n marks from one star straight ahead; the capacity the draw
+ * handed the look is kept. */
+typedef struct Row { size_t n, capacity; } Row;
+static ArgandResult straight(void *user, const ArgandBackdropView *view, int32_t cx, int32_t cy, int32_t cz, uint32_t i, ArgandStar *out)
+{
+    (void)user; (void)view; (void)cx; (void)cy; (void)cz; (void)i;
+    *out = (ArgandStar){.position = {0, 0, -10}, .luminance = 1};
+    return ARGAND_RESULT_OK;
+}
+static ArgandResult row_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double d, double z, ArgandStarLook *out,
+                             ArgandStarMark *marks, size_t capacity)
+{
+    (void)view; (void)star; (void)d; (void)z;
+    Row *row = user;
+    row->capacity = capacity;
+    *out = (ArgandStarLook){.color = {255, 255, 255, 255}, .mark_count = row->n};
+    for (size_t i = 0; i < row->n && i < capacity; ++i) marks[i] = (ArgandStarMark){.dx = (int32_t)i, .alpha = 1, .scalar = 'a' + (uint32_t)i};
+    return ARGAND_RESULT_OK;
+}
+
+static void *refuse_bytes(void *context, size_t bytes, size_t alignment)
+{
+    (void)context; (void)bytes; (void)alignment;
+    return NULL;
+}
+static void release_bytes(void *context, void *address, size_t bytes, size_t alignment)
+{
+    (void)context; (void)address; (void)bytes; (void)alignment;
+}
+
+static int mark_storage(void)
+{
+    ArgandFrame *frame;
+    OK(argand_frame_create(NULL, (ArgandCellSize){20, 10}, &frame));
+    ArgandBackdropView view = view_of((ArgandCellSize){20, 10});
+    Row row = {4, 0};
+    ArgandBackdropLayer layer = {0};
+    layer.kind = ARGAND_BACKDROP_LAYER_STARS;
+    layer.stars = (ArgandStarfield){.source = ARGAND_STARS_LIST, .count = 1, .star = straight, .look = row_look, .user = &row};
+    /* A zero capacity is four marks. */
+    OK(argand_backdrop_render(&layer, 1, &view, frame));
+    CHECK(row.capacity == 4 && scalar_at(frame, 10, 5, NULL) == 'a' && scalar_at(frame, 13, 5, NULL) == 'd');
+    /* More marks than the capacity fail the draw. */
+    row.n = 5;
+    CHECK(argand_backdrop_render(&layer, 1, &view, frame) == ARGAND_RESULT_CALLBACK_FAILED);
+    /* Eight marks with a capacity of eight, more than the four once fixed. */
+    row.n = 8;
+    layer.stars.mark_capacity = 8;
+    OK(argand_backdrop_render(&layer, 1, &view, frame));
+    CHECK(row.capacity == 8 && scalar_at(frame, 10, 5, NULL) == 'a' && scalar_at(frame, 17, 5, NULL) == 'h');
+    /* One mark with a capacity of one. */
+    row.n = 1;
+    layer.stars.mark_capacity = 1;
+    OK(argand_backdrop_render(&layer, 1, &view, frame));
+    CHECK(row.capacity == 1);
+    /* A capacity no memory holds is refused before any look runs, as is one
+     * the view's allocator refuses, and an allocator with no release. */
+    row.capacity = 0;
+    layer.stars.mark_capacity = SIZE_MAX;
+    CHECK(argand_backdrop_render(&layer, 1, &view, frame) == ARGAND_RESULT_ALLOCATION_FAILED && row.capacity == 0);
+    layer.stars.mark_capacity = 8;
+    const ArgandAllocator refusing = {.allocate = refuse_bytes, .release = release_bytes, .context = NULL};
+    view.allocator = &refusing;
+    CHECK(argand_backdrop_render(&layer, 1, &view, frame) == ARGAND_RESULT_ALLOCATION_FAILED && row.capacity == 0);
+    const ArgandAllocator half = {.allocate = refuse_bytes, .release = NULL, .context = NULL};
+    view.allocator = &half;
+    CHECK(argand_backdrop_render(&layer, 1, &view, frame) == ARGAND_RESULT_INVALID_ARGUMENT && row.capacity == 0);
+    argand_frame_destroy(frame);
+    return 0;
 }
 
 static int stars(void)
@@ -265,7 +338,7 @@ static int over(void)
     layer.kind = ARGAND_BACKDROP_LAYER_STARS;
     layer.stars = (ArgandStarfield){.source = ARGAND_STARS_LIST, .count = 1, .output = ARGAND_STARS_DOTS, .star = ahead,
                                     .look = bright, .visible = behind_wall, .user = &user};
-    const ArgandCanvasRender encode = {.sample = {.mode = ARGAND_SAMPLE_BRAILLE, .average = ARGAND_AVERAGE_SRGB_FLOOR}, .coverage = ARGAND_COVERAGE_CONTRAST};
+    const ArgandCanvasRender encode = {.sample = {.mode = ARGAND_GLYPHS_BRAILLE, .average = ARGAND_AVERAGE_SRGB_FLOOR}, .coverage = ARGAND_COVERAGE_CONTRAST};
     ArgandCellStyle style;
     /* Straight ahead, right of the wall: the star owns its cell. */
     OK(argand_backdrop_render_over(&layer, 1, &view, user.scene, encode, frame));
@@ -318,15 +391,15 @@ static ArgandResult first_fragment(void *user, const ArgandLayerResolveCell *cel
 static int raster(void)
 {
     ArgandLayerRaster *r = NULL;
-    CHECK(argand_layer_raster_create(NULL, &(ArgandLayerRasterOptions){.cells = {3, 2}, .sampling = ARGAND_SAMPLE_HYBRID}, &r) == ARGAND_RESULT_OK);
+    CHECK(argand_layer_raster_create(NULL, &(ArgandLayerRasterOptions){.cells = {3, 2}, .sampling = ARGAND_GLYPHS_HYBRID}, &r) == ARGAND_RESULT_OK);
     ArgandBackdropLayer layers[2] = {{0}, {0}};
     layers[0].kind = ARGAND_BACKDROP_LAYER_FIELD;
-    layers[0].field = (ArgandBackdropField){.color = plain_color, .grid = ARGAND_BACKDROP_SAMPLES, .sampling = ARGAND_SAMPLE_HYBRID};
+    layers[0].field = (ArgandBackdropField){.color = plain_color, .grid = ARGAND_GLYPHS_SAMPLES, .sampling = ARGAND_GLYPHS_HYBRID};
     layers[1].kind = ARGAND_BACKDROP_LAYER_STARS;
     layers[1].stars = (ArgandStarfield){.source = ARGAND_STARS_LIST, .count = 1, .output = ARGAND_STARS_DOTS, .star = one_star,
                                         .project = star_at};
     ArgandBackdropView view = {.size = {3, 2}, .target = r,
-                               .star_tag = {.owner = 77, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_SAMPLE_BRAILLE}};
+                               .star_tag = {.owner = 77, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_GLYPHS_BRAILLE}};
     CHECK(argand_backdrop_render(layers, 2, &view, NULL) == ARGAND_RESULT_OK);
     uint32_t owner = 0;
     ArgandSampledCell cell;
@@ -372,14 +445,14 @@ static ArgandResult each_cell(void *user, const ArgandBackdropView *view, int32_
                         .has_previous = false, .luminance = 1, .hue = 0, .phase = 0, .seed = 0};
     return ARGAND_RESULT_OK;
 }
-static ArgandResult white_mark(void *user, const ArgandBackdropView *view, const ArgandStar *star, double d, double z, ArgandStarLook *out)
+static ArgandResult white_mark(void *user, const ArgandBackdropView *view, const ArgandStar *star, double d, double z, ArgandStarLook *out,
+                               ArgandStarMark *marks, size_t capacity)
 {
-    (void)view; (void)star; (void)d; (void)z;
+    (void)view; (void)star; (void)d; (void)z; (void)capacity;
     memset(out, 0, sizeof *out);
     out->color = (ArgandRgba){255, 255, 255, 255};
     out->mark_count = 1;
-    out->marks[0].alpha = user ? *(const double *)user : 1;
-    out->marks[0].scalar = '*';
+    marks[0] = (ArgandStarMark){.alpha = user ? *(const double *)user : 1, .scalar = '*'};
     return ARGAND_RESULT_OK;
 }
 
@@ -391,9 +464,9 @@ static int pictures(void)
     OK(argand_frame_create(NULL, size, &frame));
     Dusk asked = {0};
     ArgandBackdropLayer layers[2] = {{.kind = ARGAND_BACKDROP_LAYER_FIELD}, {.kind = ARGAND_BACKDROP_LAYER_STARS}};
-    layers[0].field = (ArgandBackdropField){.scalar = dusk, .color = dusk_color, .user = &asked, .grid = ARGAND_BACKDROP_HALF, .sampling = ARGAND_SAMPLE_SHAPES};
+    layers[0].field = (ArgandBackdropField){.scalar = dusk, .color = dusk_color, .user = &asked, .grid = ARGAND_GLYPHS_HALF_BLOCK, .sampling = ARGAND_GLYPHS_SHAPES};
     layers[1].stars = (ArgandStarfield){.source = ARGAND_STARS_LIST, .count = 1, .output = ARGAND_STARS_GLYPHS, .star = each_cell, .look = white_mark,
-                                        .project = in_rows, .tag = {.sampling = ARGAND_SAMPLE_SHAPES}};
+                                        .project = in_rows, .tag = {.sampling = ARGAND_GLYPHS_SHAPES}};
 
     /* The field is asked for half cells alone, and the star is one part of an octant on the field's own color. */
     OK(argand_backdrop_render(layers, 2, &view, frame));
@@ -413,8 +486,8 @@ static int pictures(void)
     /* A style of the view asks for the same picture, whatever the layers do. */
     ArgandFrame *styled;
     OK(argand_frame_create(NULL, size, &styled));
-    layers[0].field.sampling = ARGAND_SAMPLE_CELL;
-    layers[1].stars.tag.sampling = ARGAND_SAMPLE_CELL;
+    layers[0].field.sampling = ARGAND_GLYPHS_CELL;
+    layers[1].stars.tag.sampling = ARGAND_GLYPHS_CELL;
     view.raster.glyphs = ARGAND_GLYPHS_SHAPES;
     OK(argand_backdrop_render(layers, 2, &view, styled));
     for (int32_t y = 0; y < (int32_t)size.rows; ++y) for (int32_t x = 0; x < (int32_t)size.columns; ++x) {
@@ -425,10 +498,10 @@ static int pictures(void)
 
     /* One layer alone does not change the others, and another style is stronger than what the layers ask for. */
     view.raster.glyphs = ARGAND_GLYPHS_AS_DRAWN;
-    layers[0].field.sampling = ARGAND_SAMPLE_SHAPES;
+    layers[0].field.sampling = ARGAND_GLYPHS_SHAPES;
     OK(argand_backdrop_render(layers, 2, &view, frame));
     CHECK(scalar_at(frame, 0, 0, NULL) == '*' && scalar_at(frame, 3, 3, NULL) == 0x2580);
-    layers[1].stars.tag.sampling = ARGAND_SAMPLE_SHAPES;
+    layers[1].stars.tag.sampling = ARGAND_GLYPHS_SHAPES;
     view.raster.glyphs = ARGAND_GLYPHS_HALF_BLOCK;
     OK(argand_backdrop_render(layers, 2, &view, frame));
     CHECK(scalar_at(frame, 0, 0, NULL) == '*');
@@ -456,7 +529,7 @@ static int pictures(void)
 
 int main(void)
 {
-    if (fields() || stars() || zero() || over() || raster() || pictures()) return 1;
+    if (fields() || stars() || mark_storage() || zero() || over() || raster() || pictures()) return 1;
     puts("backdrop: ok");
     return 0;
 }

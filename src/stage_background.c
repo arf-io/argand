@@ -43,11 +43,11 @@ static const char *const descriptions[] = {
 
 size_t argand_stage_background_count(void) { return sizeof names / sizeof *names; }
 
-ArgandResult argand_stage_background_info(size_t index, ArgandStageBackgroundInfo *out)
+ArgandResult argand_stage_background_info(size_t index, ArgandNameInfo *out)
 {
     if (!out) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (index >= argand_stage_background_count()) return ARGAND_RESULT_OUT_OF_RANGE;
-    *out = (ArgandStageBackgroundInfo){names[index], descriptions[index]};
+    *out = (ArgandNameInfo){names[index], descriptions[index]};
     return ARGAND_RESULT_OK;
 }
 
@@ -68,25 +68,26 @@ ArgandResult argand_stage_background_stock(const char *name, ArgandStageBackgrou
     if (!out) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandResult r = argand_stage_background_find(name, &index);
     if (r) return r;
-    static const uint32_t stars[] = {0xb6a4c4, 0x9fb9b0, 0xc7bca7, 0x9cacca, 0xc6a0aa, 0xadbdbb};
+    static const ArgandRgba stars[] = {{0xb6, 0xa4, 0xc4, 255}, {0x9f, 0xb9, 0xb0, 255}, {0xc7, 0xbc, 0xa7, 255},
+                                       {0x9c, 0xac, 0xca, 255}, {0xc6, 0xa0, 0xaa, 255}, {0xad, 0xbd, 0xbb, 255}};
     static const uint32_t glyphs[] = {'.', 0xb7, 0x2219, 0x22c5, 0x2801, 0x2802, 0x2804, 0x2840, 0x2808, 0x2810, 0x2820, 0x2880};
     static const uint32_t novas[] = {0xb7, 0x2219, '*', 0x2726, 0x2727};
     ArgandStageBackground b;
     memset(&b, 0, sizeof b);
     b.pattern = argand_pattern_material_defaults();
-    b.pattern.kind = (ArgandPatternKind)index;
-    b.grid = ARGAND_STAGE_HALVES;
+    b.pattern.kind = (ArgandPattern)index;
+    b.grid = ARGAND_GLYPHS_HALF_BLOCK;
     b.ink = rgba_of(0xe2d9c9);
     b.stars = true;
     b.seed = 7319;
     b.star_density = 38; b.star_min_ms = 4400; b.star_range_ms = 8200; b.star_duty = 540; b.star_peak = 730;
     b.star_attack = 340;
-    memcpy(b.star_glyphs, glyphs, sizeof glyphs);
+    b.star_glyphs = glyphs;
     b.star_glyph_count = 12;
-    for (size_t i = 0; i < 6; ++i) b.star_colors[i] = rgba_of(stars[i]);
+    b.star_colors = stars;
     b.star_color_count = 6;
     b.nova_chance = 30; b.nova_cycle_ms = 45000; b.nova_duration_ms = 3600;
-    memcpy(b.nova_glyphs, novas, sizeof novas);
+    b.nova_glyphs = novas;
     b.nova_glyph_count = 5;
     b.ripple_speed = 2560; b.ripple_width = 384; b.ripple_life_ms = 3200; b.ripple_opacity = 280; b.ripple_rings = 2;
     *out = b;
@@ -97,14 +98,16 @@ static bool within(int64_t v, int64_t lo, int64_t hi) { return v >= lo && v <= h
 
 bool argand_stage_background_valid(const ArgandStageBackground *b)
 {
-    if (!b || !argand_pattern_material_valid(&b->pattern) || (unsigned)b->grid > ARGAND_STAGE_BRAILLE) return false;
+    const ArgandGlyphStyle grid = b ? argand_glyph_style_or(b->grid, ARGAND_GLYPHS_CELL) : ARGAND_GLYPHS_AS_DRAWN;
+    if (!b || !argand_pattern_material_valid(&b->pattern) ||
+        (grid != ARGAND_GLYPHS_CELL && grid != ARGAND_GLYPHS_HALF_BLOCK && grid != ARGAND_GLYPHS_HALF_COLUMNS && grid != ARGAND_GLYPHS_BRAILLE)) return false;
     const int64_t day = 86400000;
     if (!within(b->star_density, 0, 1000) || !within(b->star_duty, 0, 1000) || !within(b->star_peak, 0, 1000) ||
         !within(b->star_attack, 0, 1000) || !within(b->nova_chance, 0, 1000) || !within(b->ripple_opacity, 0, 1000) ||
         !within(b->star_min_ms, 1, day) || !within(b->star_range_ms, 0, day) || !within(b->nova_cycle_ms, 1, day) ||
         !within(b->nova_duration_ms, 1, day) || !within(b->ripple_life_ms, 1, day) ||
-        !within(b->star_glyph_count, 1, ARGAND_STAGE_STAR_GLYPHS) || !within(b->star_color_count, 1, ARGAND_STAGE_STAR_COLORS) ||
-        !within(b->nova_glyph_count, 1, ARGAND_STAGE_NOVA_GLYPHS) || !within(b->ripple_speed, 0, 1000000) ||
+        !b->star_glyph_count || !b->star_glyphs || !b->star_color_count || !b->star_colors ||
+        !b->nova_glyph_count || !b->nova_glyphs || !within(b->ripple_speed, 0, 1000000) ||
         !within(b->ripple_width, 1, 1048576) || !within(b->ripple_rings, 0, 16) || b->impulse_count > ARGAND_STAGE_IMPULSES ||
         (b->impulse_count && !b->impulses))
         return false;
@@ -117,23 +120,63 @@ bool argand_stage_background_valid(const ArgandStageBackground *b)
     return true;
 }
 
-size_t argand_stage_size_(void) { return sizeof(ArgandStage); }
+/* The stage, then its copies of the palette, the star colors, the star
+ * glyphs and the nova glyphs, each from a multiple of eight bytes. */
+static size_t rounded(size_t n) { return (n + 7) & ~(size_t)7; }
+typedef struct StageTail { size_t palette, star_colors, star_glyphs, nova_glyphs, bytes; } StageTail;
+
+static bool stage_tail(const ArgandStageBackground *b, StageTail *out)
+{
+    const size_t most = (SIZE_MAX - 64) / 4 / 4;
+    if (b->pattern.palette_count > most || b->star_color_count > most || b->star_glyph_count > most ||
+        b->nova_glyph_count > most || sizeof(ArgandRgba) != 4) return false;
+    out->palette = rounded(sizeof(ArgandStage));
+    out->star_colors = out->palette + rounded(b->pattern.palette_count * sizeof(ArgandRgba));
+    out->star_glyphs = out->star_colors + rounded(b->star_color_count * sizeof(ArgandRgba));
+    out->nova_glyphs = out->star_glyphs + rounded(b->star_glyph_count * sizeof(uint32_t));
+    out->bytes = out->nova_glyphs + rounded(b->nova_glyph_count * sizeof(uint32_t));
+    return true;
+}
+
+static const ArgandStageBackground *or_stock(const ArgandStageBackground *background, ArgandStageBackground *stock)
+{
+    if (background) return background;
+    argand_stage_background_stock("plasma", stock);
+    return stock;
+}
+
+size_t argand_stage_size_(const ArgandStageBackground *background)
+{
+    ArgandStageBackground stock;
+    StageTail tail;
+    background = or_stock(background, &stock);
+    return argand_stage_background_valid(background) && stage_tail(background, &tail) ? tail.bytes : 0;
+}
 
 ArgandResult argand_stage_init_(void *memory, const ArgandStageBackground *background)
 {
     ArgandStageBackground stock;
+    StageTail tail;
     if (!memory) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (!background) {
-        argand_stage_background_stock("plasma", &stock);
-        background = &stock;
-    }
-    if (!argand_stage_background_valid(background)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    background = or_stock(background, &stock);
+    if (!argand_stage_background_valid(background) || !stage_tail(background, &tail)) return ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandStage *stage = memory;
+    unsigned char *bytes = memory;
     memset(stage, 0, sizeof *stage);
     stage->o = *background;
     if (background->impulse_count)
         memcpy(stage->impulses, background->impulses, background->impulse_count * sizeof *stage->impulses);
     stage->o.impulses = stage->impulses;
+    ArgandRgba *palette = (ArgandRgba *)(void *)(bytes + tail.palette), *colors = (ArgandRgba *)(void *)(bytes + tail.star_colors);
+    uint32_t *stars = (uint32_t *)(void *)(bytes + tail.star_glyphs), *novas = (uint32_t *)(void *)(bytes + tail.nova_glyphs);
+    memcpy(palette, background->pattern.palette, background->pattern.palette_count * sizeof *palette);
+    memcpy(colors, background->star_colors, background->star_color_count * sizeof *colors);
+    memcpy(stars, background->star_glyphs, background->star_glyph_count * sizeof *stars);
+    memcpy(novas, background->nova_glyphs, background->nova_glyph_count * sizeof *novas);
+    stage->o.pattern.palette = palette;
+    stage->o.star_colors = colors;
+    stage->o.star_glyphs = stars;
+    stage->o.nova_glyphs = novas;
     return ARGAND_RESULT_OK;
 }
 
@@ -141,12 +184,14 @@ ArgandResult argand_stage_create(const ArgandAllocator *allocator, const ArgandS
 {
     ArgandAllocator a;
     if (!out || !argand_allocator_get(allocator, &a)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    ArgandStage *stage = argand_allocate(&a, sizeof *stage, 8);
+    const size_t bytes = argand_stage_size_(background);
+    if (!bytes) return ARGAND_RESULT_INVALID_ARGUMENT;
+    ArgandStage *stage = argand_allocate(&a, bytes, 8);
     if (!stage) return ARGAND_RESULT_ALLOCATION_FAILED;
     const ArgandResult r = argand_stage_init_(stage, background);
-    if (r) { argand_release(&a, stage, sizeof *stage, 8); return r; }
+    if (r) { argand_release(&a, stage, bytes, 8); return r; }
     stage->allocator = a;
-    stage->bytes = sizeof *stage;
+    stage->bytes = bytes;
     *out = stage;
     return ARGAND_RESULT_OK;
 }
@@ -316,8 +361,8 @@ ArgandResult argand_stage_field_scalar(void *user, const ArgandBackdropView *vie
     active_impulses(stage, t, view->size);
     const int32_t cx = (int32_t)floor(sample.x), cy = (int32_t)floor(sample.y);
     int32_t x = cx * 256, y = cy * 256;
-    if (stage->o.grid == ARGAND_STAGE_HALVES) y += sample.y > cy ? 64 : -64;
-    if (stage->o.grid == ARGAND_STAGE_VERTICAL_HALVES) x += sample.x > cx ? 64 : -64;
+    if (argand_glyph_style_or(stage->o.grid, ARGAND_GLYPHS_CELL) == ARGAND_GLYPHS_HALF_BLOCK) y += sample.y > cy ? 64 : -64;
+    if (argand_glyph_style_or(stage->o.grid, ARGAND_GLYPHS_CELL) == ARGAND_GLYPHS_HALF_COLUMNS) x += sample.x > cx ? 64 : -64;
     uint32_t color;
     const ArgandResult result = field_sample(stage, t, x, y, &color);
     if (result == ARGAND_RESULT_OK) *out = (double)color;
@@ -333,7 +378,7 @@ ArgandResult argand_stage_field_color(void *user, const ArgandBackdropView *view
     return ARGAND_RESULT_OK;
 }
 
-static uint32_t flattened(const ArgandLayerCell *cell)
+static uint32_t flattened(const ArgandDrawnCell *cell)
 {
     const uint32_t g = cell->scalar;
     return g == 0x2580 || g == 0x2584 || g == 0x258c || g == 0x2590 ?
@@ -355,11 +400,11 @@ ArgandResult argand_stage_stars_paint(void *user, const ArgandBackdropView *view
     const ArgandRgba base = {o->pattern.base.red, o->pattern.base.green, o->pattern.base.blue, 255};
     for (int y = 0; y < (int)size.rows; ++y)
         for (int x = 0; x < (int)size.columns; ++x) {
-            ArgandLayerCell cell;
+            ArgandDrawnCell cell;
             ArgandResult result = argand_cell_layer_get(cells, (ArgandCellPoint){x, y}, &cell);
             if (result != ARGAND_RESULT_OK) return result;
-            if (o->grid == ARGAND_STAGE_CELLS) cell.foreground = ink;
-            if (o->grid == ARGAND_STAGE_BRAILLE) {
+            if (argand_glyph_style_or(o->grid, ARGAND_GLYPHS_CELL) == ARGAND_GLYPHS_CELL) cell.foreground = ink;
+            if (argand_glyph_style_or(o->grid, ARGAND_GLYPHS_CELL) == ARGAND_GLYPHS_BRAILLE) {
                 uint32_t mask = 0;
                 for (int k = 0; k < 8; ++k) {
                     uint32_t v;
@@ -416,11 +461,12 @@ ArgandResult argand_stage_stars_paint(void *user, const ArgandBackdropView *view
 ArgandResult argand_stage_layers(ArgandStage *stage, ArgandBackdropLayer layers[ARGAND_STAGE_LAYERS])
 {
     if (!stage || !layers) return ARGAND_RESULT_INVALID_ARGUMENT;
-    static const ArgandBackdropGrid grids[4] = {ARGAND_BACKDROP_CELL, ARGAND_BACKDROP_HALF, ARGAND_BACKDROP_VERTICAL, ARGAND_BACKDROP_CELL};
+    /* Braille is drawn over whole cells. */
+    const ArgandGlyphStyle grid = argand_glyph_style_or(stage->o.grid, ARGAND_GLYPHS_CELL);
     memset(layers, 0, ARGAND_STAGE_LAYERS * sizeof *layers);
     layers[0].kind = ARGAND_BACKDROP_LAYER_FIELD;
     layers[0].field = (ArgandBackdropField){.scalar = argand_stage_field_scalar, .color = argand_stage_field_color, .user = stage,
-                                            .grid = grids[stage->o.grid]};
+                                            .grid = grid == ARGAND_GLYPHS_BRAILLE ? ARGAND_GLYPHS_CELL : grid};
     layers[1].kind = ARGAND_BACKDROP_LAYER_PAINT;
     layers[1].paint = (ArgandBackdropPaint){.paint = argand_stage_stars_paint, .user = stage};
     stage->active_valid = false;

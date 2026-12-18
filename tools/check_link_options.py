@@ -6,7 +6,7 @@ Argand::argand. A binding that links the archives itself has to repeat
 it, or the link fails on the runtime's symbols. For the prefix given, this
 reads the published options and checks that the Go configuration tool and the
 Python build script pass every one on. (The Rust build script is exercised by
-the Studio's Rust export tests.) An SDK with no link options passes trivially.
+Argand Stage's Rust export tests.) An SDK with no link options passes trivially.
 
 The Python build script imports cffi, so run this with an interpreter that has it.
 

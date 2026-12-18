@@ -11,10 +11,10 @@
 
 #include <string.h>
 
-ARGAND_DECLARE_ALIGNMENT(ArgandArtCell);
+ARGAND_DECLARE_ALIGNMENT(ArgandDrawnCell);
 ARGAND_DECLARE_ALIGNMENT(ArgandCellArt);
 
-bool argand_art_cell_valid(ArgandArtCell cell)
+bool argand_art_cell_valid(ArgandDrawnCell cell)
 {
     const uint32_t s = cell.scalar;
     return s == 0 || (s >= 32 && s <= 0x10ffffu && !(s >= 0xd800u && s <= 0xdfffu));
@@ -25,11 +25,11 @@ ArgandResult argand_cell_art_allocate(const ArgandAllocator *allocator, ArgandCe
     ArgandAllocator chosen;
     if (!out || !argand_allocator_get(allocator, &chosen) || !size.columns || !size.rows)
         return ARGAND_RESULT_INVALID_ARGUMENT;
-    if ((uint64_t)size.columns * size.rows > SIZE_MAX / sizeof(ArgandArtCell)) return ARGAND_RESULT_OUT_OF_RANGE;
+    if ((uint64_t)size.columns * size.rows > SIZE_MAX / sizeof(ArgandDrawnCell)) return ARGAND_RESULT_OUT_OF_RANGE;
     const size_t count = (size_t)size.columns * size.rows;
     ArgandCellArt *art = argand_allocate(&chosen, sizeof *art, ARGAND_ALIGNMENT(ArgandCellArt));
     if (!art) return ARGAND_RESULT_ALLOCATION_FAILED;
-    ArgandArtCell *cells = argand_allocate(&chosen, count * sizeof *cells, ARGAND_ALIGNMENT(ArgandArtCell));
+    ArgandDrawnCell *cells = argand_allocate(&chosen, count * sizeof *cells, ARGAND_ALIGNMENT(ArgandDrawnCell));
     if (!cells) {
         argand_release(&chosen, art, sizeof *art, ARGAND_ALIGNMENT(ArgandCellArt));
         return ARGAND_RESULT_ALLOCATION_FAILED;
@@ -44,7 +44,7 @@ ArgandResult argand_cell_art_create(const ArgandAllocator *allocator, ArgandCell
     ArgandCellArt *art;
     const ArgandResult result = argand_cell_art_allocate(allocator, size, &art);
     if (result != ARGAND_RESULT_OK) return result;
-    for (size_t i = 0; i < art->count; ++i) art->cells[i] = (ArgandArtCell){0};
+    for (size_t i = 0; i < art->count; ++i) art->cells[i] = (ArgandDrawnCell){0};
     *out = art;
     return ARGAND_RESULT_OK;
 }
@@ -53,7 +53,7 @@ void argand_cell_art_destroy(ArgandCellArt *art)
 {
     if (!art) return;
     const ArgandAllocator allocator = art->allocator;
-    argand_release(&allocator, art->cells, art->count * sizeof *art->cells, ARGAND_ALIGNMENT(ArgandArtCell));
+    argand_release(&allocator, art->cells, art->count * sizeof *art->cells, ARGAND_ALIGNMENT(ArgandDrawnCell));
     argand_release(&allocator, art, sizeof *art, ARGAND_ALIGNMENT(ArgandCellArt));
 }
 
@@ -62,7 +62,7 @@ ArgandCellArtView argand_cell_art_view(const ArgandCellArt *art)
     return art ? (ArgandCellArtView){.cells = art->cells, .size = art->size} : (ArgandCellArtView){0};
 }
 
-ArgandResult argand_cell_art_set(ArgandCellArt *art, ArgandCellPoint at, ArgandArtCell cell)
+ArgandResult argand_cell_art_set(ArgandCellArt *art, ArgandCellPoint at, ArgandDrawnCell cell)
 {
     if (!art || !argand_art_cell_valid(cell)) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (at.x < 0 || at.y < 0 || (uint32_t)at.x >= art->size.columns || (uint32_t)at.y >= art->size.rows)
@@ -83,14 +83,14 @@ ArgandResult argand_cell_art_from_words(const uint32_t *words, size_t count, Arg
     const uint64_t cells = (uint64_t)size.columns * size.rows;
     if (cells > SIZE_MAX / 3 || count != (size_t)cells * 3) return ARGAND_RESULT_INVALID_ARGUMENT;
     for (size_t i = 0; i < count; i += 3)
-        if (!argand_art_cell_valid((ArgandArtCell){.scalar = words[i], .foreground = {0}, .background = {0}}) ||
+        if (!argand_art_cell_valid((ArgandDrawnCell){.scalar = words[i], .foreground = {0}, .background = {0}}) ||
             words[i + 1] > 0xffffffu || words[i + 2] > 0xffffffu)
             return ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandCellArt *art;
     const ArgandResult result = argand_cell_art_allocate(allocator, size, &art);
     if (result != ARGAND_RESULT_OK) return result;
     for (size_t i = 0; i < art->count; ++i)
-        art->cells[i] = (ArgandArtCell){.scalar = words[3 * i], .foreground = rgb24(words[3 * i + 1]), .background = rgb24(words[3 * i + 2])};
+        art->cells[i] = (ArgandDrawnCell){.scalar = words[3 * i], .foreground = rgb24(words[3 * i + 1]), .background = rgb24(words[3 * i + 2])};
     *out = art;
     return ARGAND_RESULT_OK;
 }
@@ -98,7 +98,7 @@ ArgandResult argand_cell_art_from_words(const uint32_t *words, size_t count, Arg
 static bool view_valid(ArgandCellArtView art)
 {
     if (!art.size.columns || !art.size.rows || !art.cells) return false;
-    if ((uint64_t)art.size.columns * art.size.rows > SIZE_MAX / sizeof(ArgandArtCell)) return false;
+    if ((uint64_t)art.size.columns * art.size.rows > SIZE_MAX / sizeof(ArgandDrawnCell)) return false;
     const size_t count = (size_t)art.size.columns * art.size.rows;
     for (size_t i = 0; i < count; ++i)
         if (!argand_art_cell_valid(art.cells[i])) return false;
@@ -145,7 +145,7 @@ static ArgandResult draw(const ArgandSurfaceView *view, ArgandCellPoint at, cons
     const ArgandCellSize extent = argand_frame_size(view->frame);
     for (uint32_t row = 0; row < art.size.rows; ++row) {
         for (uint32_t column = 0; column < art.size.columns; ++column) {
-            const ArgandArtCell cell = art.cells[(size_t)row * art.size.columns + column];
+            const ArgandDrawnCell cell = art.cells[(size_t)row * art.size.columns + column];
             if (!cell.scalar) continue;
             const int64_t lx = (int64_t)at.x + column, ly = (int64_t)at.y + row;
             const int64_t fx = view->bounds.origin.x + lx, fy = view->bounds.origin.y + ly;
@@ -208,7 +208,7 @@ ArgandResult argand_paint_cell_art(ArgandPaintContext *paint, ArgandCellPoint at
 typedef struct ArtState {
     ArgandAllocator allocator;
     ArgandCellArtOptions options;
-    ArgandArtCell *cells;
+    ArgandDrawnCell *cells;
     size_t count;
 } ArtState;
 ARGAND_DECLARE_ALIGNMENT(ArtState);
@@ -217,7 +217,7 @@ static void dispose_art(void *value)
 {
     ArtState *state = value;
     const ArgandAllocator allocator = state->allocator;
-    argand_release(&allocator, state->cells, state->count * sizeof *state->cells, ARGAND_ALIGNMENT(ArgandArtCell));
+    argand_release(&allocator, state->cells, state->count * sizeof *state->cells, ARGAND_ALIGNMENT(ArgandDrawnCell));
     argand_release(&allocator, state, sizeof *state, ARGAND_ALIGNMENT(ArtState));
 }
 
@@ -227,7 +227,7 @@ static ArgandResult copy_art(const ArgandAllocator *allocator, const ArgandCellA
     const size_t count = (size_t)options->art.size.columns * options->art.size.rows;
     ArtState *state = argand_allocate(allocator, sizeof *state, ARGAND_ALIGNMENT(ArtState));
     if (!state) return ARGAND_RESULT_ALLOCATION_FAILED;
-    ArgandArtCell *cells = argand_allocate(allocator, count * sizeof *cells, ARGAND_ALIGNMENT(ArgandArtCell));
+    ArgandDrawnCell *cells = argand_allocate(allocator, count * sizeof *cells, ARGAND_ALIGNMENT(ArgandDrawnCell));
     if (!cells) {
         argand_release(allocator, state, sizeof *state, ARGAND_ALIGNMENT(ArtState));
         return ARGAND_RESULT_ALLOCATION_FAILED;

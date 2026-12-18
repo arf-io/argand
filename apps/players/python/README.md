@@ -1,7 +1,7 @@
 # The Python player
 
-`argand_play.py` plays one exhibit of `apps/exhibits` with the SDK's Python
-binding. It loads the exhibit's `scene.json`, runs its `feed.py` and shows the
+The Gallery, with Python at the controls. `argand_play.py` plays one exhibit of
+`apps/exhibits` with the SDK's Python binding. It loads the exhibit's `scene.json`, runs its `feed.py` and shows the
 result in a terminal, or writes a frame as cells so it can be compared with the
 reference player ([apps/players/c](../c/main.c)) cell for cell.
 
@@ -54,7 +54,7 @@ commands.
 Headless, giving any of `--dump`, `--seconds`:
 
 ```sh
-"$VENV/bin/python" apps/players/python/argand_play.py signal --size 120x36 --fps 30 --seconds 2 --dump out.cells
+"$VENV/bin/python" apps/players/python/argand_play.py signal --size 120x36 --fps 60 --seconds 2 --dump out.cells
 ```
 
 Frame k is fed, advanced and rendered at exactly `k * 1000000 / fps` microseconds
@@ -63,7 +63,7 @@ one line per cell: `x y scalar foreground background lead`. Compare it with the
 reference player's (`cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH=$PWD/install && cmake --build build-apps`):
 
 ```sh
-build-apps/gallery/argand-play signal --size 120x36 --fps 30 --seconds 2 --dump ref.cells
+build-apps/gallery/argand-play signal --size 120x36 --fps 60 --seconds 2 --dump ref.cells
 cmp out.cells ref.cells
 ```
 

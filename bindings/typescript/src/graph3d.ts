@@ -30,6 +30,9 @@ export interface SpatialGraphLayoutOptions {
   readonly flat?: boolean;
   readonly seed?: number;
   readonly math?: MathSource;
+  /** The most nodes and edges it takes; absent or zero: 512 and 4096. */
+  readonly maxNodes?: number;
+  readonly maxEdges?: number;
 }
 
 export interface SpatialGraphPlacement {
@@ -96,6 +99,8 @@ export function spatialGraphs(raw: RawAPI, failure: Failure): SpatialGraphs {
         setNativeField(arena, settings, type, "mode", choice(["layered", "force", "radial"], options.mode, failure));
         setNativeField(arena, settings, type, "axis", choice(["down", "across"], options.axis, failure));
         setNativeField(arena, settings, type, "flat", options.flat ? 1 : 0);
+        setNativeField(arena, settings, type, "max_nodes", options.maxNodes ?? 0);
+        setNativeField(arena, settings, type, "max_edges", options.maxEdges ?? 0);
         if (options.seed !== undefined) {
           setNativeField(arena, field(arena, settings, type, "packed"), "ArgandGraphSpatialPacked", "seed", options.seed);
           setNativeField(arena, field(arena, settings, type, "grid"), "ArgandGraphSpatialGrid", "seed", options.seed);

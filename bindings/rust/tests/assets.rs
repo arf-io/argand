@@ -541,7 +541,7 @@ fn a_material_colors_a_mounted_node_from_paint_samples() {
         .mount_rule(
             None,
             DISPLAY,
-            argand::RuleOptions {
+            &argand::RuleOptions {
                 color: INK,
                 ..Default::default()
             },
@@ -852,7 +852,7 @@ fn a_sampler_material_recolors_glyphs_by_absolute_cell_and_a_failing_one_fails_t
         .mount_rule(
             Some(&root),
             DISPLAY,
-            argand::RuleOptions {
+            &argand::RuleOptions {
                 color: argand::CellStyle {
                     foreground: Rgba::opaque(255, 255, 255),
                     background: Rgba::opaque(0, 0, 0),

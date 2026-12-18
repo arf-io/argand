@@ -144,11 +144,13 @@ def fade(rules, at_us, now):
 
 
 class Deposits:
-    """An owned store. Zero capacities select 512 deposits and 256 tiles, at most `MAX` each."""
+    """An owned store. Zero capacities select 512 deposits and 256 tiles, at most `max_capacity` each
+    (zero: `MAX`)."""
 
-    def __init__(self, capacity=0, tile_capacity=0):
+    def __init__(self, capacity=0, tile_capacity=0, max_capacity=0):
         ensure_abi()
-        options = ffi.new("ArgandDepositsOptions *", {"capacity": capacity, "tile_capacity": tile_capacity})
+        options = ffi.new("ArgandDepositsOptions *", {"capacity": capacity, "tile_capacity": tile_capacity,
+                                                      "max_capacity": max_capacity})
         out = ffi.new("ArgandDeposits **")
         check(lib.argand_deposits_create(ffi.NULL, options, out))
         self._native = ffi.gc(out[0], lib.argand_deposits_destroy)

@@ -41,9 +41,9 @@ if (want('gallery-orrery')) await shot('gallery-orrery', 'gallery/#orrery', {set
 // Each exhibit added after the first four, opened at its own address.
 for (const id of ['prompts', 'oblique', 'palettes', 'ramps', 'radio', 'writing', 'tidewatch'])
     if (want(`gallery-${id}`)) await shot(`gallery-${id}`, `gallery/#${id}`, {settle: 6000});
-if (want('studio')) await shot('studio', 'studio/');
-// The component packs, opened with p over the web Studio: the sheet lists them and previews the first.
-if (want('studio-packs')) await shot('studio-packs', 'studio/', {act: async page => {
+if (want('studio')) await shot('studio', 'stage/');
+// The component packs, opened with p over the web Argand Stage: the sheet lists them and previews the first.
+if (want('studio-packs')) await shot('studio-packs', 'stage/', {act: async page => {
     await page.mouse('mousePressed', 700, 450);
     await page.mouse('mouseReleased', 700, 450);
     await wait(300);

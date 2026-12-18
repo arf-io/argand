@@ -113,6 +113,7 @@ export function depositBindings(raw, failure, callError) {
                     const type = "ArgandDepositsOptions", settings = arena.value(type), out = arena.value("pointer");
                     setNativeField(arena, settings, type, "capacity", toU32(options.capacity ?? 0));
                     setNativeField(arena, settings, type, "tile_capacity", toU32(options.tileCapacity ?? 0));
+                    setNativeField(arena, settings, type, "max_capacity", toU32(options.maxCapacity ?? 0));
                     if (hook) {
                         setNativeField(arena, settings, type, "expired", hook.function("ArgandDepositsOptions.expired"));
                         setNativeField(arena, settings, type, "user", hook.context);

@@ -1,10 +1,13 @@
 # Build a terminal program with Argand
 
 Here you build Field Log, a small C program for keeping notes while you
-work, and then see how it is put together. You type a note, press Enter to
-save it, and go back through the ones you saved, with a guide to read beside
-them. The notes are gone when you quit: it keeps them in memory only. The
-pulse in the header is a component written for this program.
+work, and then open it up to see how it is put together. You type a note, press
+Enter to save it, and go back through the ones you saved, with a guide to read
+beside them. It has an input line, a list, a page that scrolls and, in the
+header, a pulse that was written for this program, and those are most of the
+things that an application of your own will need. The notes are gone when you
+quit, because it keeps them in memory only. Teaching it to remember them makes
+a good first change.
 [Field Log source](../examples/field-log/main.c)
 
 If something does not install, look at
@@ -29,7 +32,7 @@ If you have a complete release archive instead, unpack it: the SDK and the
 example are both in it. The name here is the one for macOS on arm64.
 
 ```sh
-archive=argand-sdk-0.1.0-darwin-arm64-complete
+archive=argand-sdk-0.3.0-darwin-arm64-complete
 tar -xzf "$archive.tar.gz"
 sdk="$PWD/$archive"
 example="$sdk/share/argand/examples/field-log"
@@ -67,7 +70,7 @@ python3 ./field-log-app/verify_terminal.py ./field-log-build/field_log
 
 ## Build your own
 
-1. Use `find_package(Argand 0.1 CONFIG REQUIRED)` and link
+1. Use `find_package(Argand 0.3 CONFIG REQUIRED)` and link
    `Argand::posix_host` for the POSIX adapter. Windows applications
    can use [the Windows console host](WINDOWS-HOST.md). Link
    `Argand::argand` for the portable core with a host of your own.

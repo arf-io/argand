@@ -6,9 +6,7 @@ import { packedColor, pointerSlot, readCString, readRGBA, rgbaSlot, sizeSlot, va
  * good, warn and bad. */
 export const pageRoles = ["ink", "deep", "raised", "line", "faint", "dim", "text", "bright", "a", "b", "c", "d", "e",
     "good", "warn", "bad"];
-/** By the number of their ARGAND_GLYPHS_ constant. */
-export const glyphStyles = ["asDrawn", "cell", "halfBlock", "quadrant", "sextant", "octant", "wedge", "braille",
-    "finest", "shapes", "glow", "shades", "shapesSextants"];
+export { glyphStyles } from "./native.js";
 const maps = new WeakMap();
 export function colorMapHandle(map, failure) {
     const lend = maps.get(map);

@@ -22,8 +22,7 @@ extern "C" {
  *   WEDGES     an edge at an angle, U+1FB3C to U+1FB6F (Unicode 13), and
  *              the EIGHTHS, for an edge that is level or upright.
  *   FINEST     all of these but OCTANTS.
- *   SHAPES     a way of its own, not to be combined: that of ShadyTerm
- *              (https://github.com/arf-io/shadyterm). It is made for
+ *   SHAPES     a way of its own, not to be combined. It is made for
  *              moving pictures, several times as fast as the others: the
  *              samples are parted at the middle of the channel that varies
  *              most, each color is the mean in linear light, and the
@@ -33,24 +32,14 @@ extern "C" {
  *              shape comes near the samples: a mix of the two colors.
  *   SHAPES_SEXTANTS  SHAPES, with the sextants among its shapes too, for
  *              edges that lie at a third of a cell.
- *   GLOW       ShadyTerm's glow, which Pup Hedon suggested: braille dots,
+ *   GLOW       braille dots, which Pup Hedon suggested,
  *              lit by ordered dithering, on a dim copy of the cell. Drawn
  *              a whole picture at once (a shader, a sky, a model view) the
  *              dots are sharpened against what is around them and the
  *              copy is blurred across the cells.
  * Each of the last three is a way of its own too, not to be combined. */
-typedef enum ArgandCellGlyphs {
-    ARGAND_CELL_GLYPHS_QUADRANTS = 1,
-    ARGAND_CELL_GLYPHS_SEXTANTS = 2,
-    ARGAND_CELL_GLYPHS_OCTANTS = 4,
-    ARGAND_CELL_GLYPHS_EIGHTHS = 8,
-    ARGAND_CELL_GLYPHS_WEDGES = 16,
-    ARGAND_CELL_GLYPHS_FINEST = 27,
-    ARGAND_CELL_GLYPHS_SHAPES = 32,
-    ARGAND_CELL_GLYPHS_SHADES = 64,
-    ARGAND_CELL_GLYPHS_SHAPES_SEXTANTS = 128,
-    ARGAND_CELL_GLYPHS_GLOW = 256
-} ArgandCellGlyphs;
+/* The sets are the ARGAND_GLYPH_SET_ bits of ArgandGlyphSet (base.h); a fit
+ * refuses HALF_BLOCKS and BRAILLE, which name what a terminal shows. */
 
 /* Fit a cell to `samples`, row by row from the upper left, taken at the
  * centers of a grid of 2 x 2, 2 x 3, 2 x 4 or 4 x 8 equal parts. `glyphs`

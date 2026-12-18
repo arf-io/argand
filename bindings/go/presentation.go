@@ -38,6 +38,8 @@ static void go_text_view_transform(ArgandTextEffectViewOptions *options, uintptr
 */
 import "C"
 
+import "unsafe"
+
 // TextEffectViewOptions mount a leaf that draws text through a text effect,
 // laid out at paint and placed at Position. The effect's clock is the tree
 // time minus StartUs; under full motion the node repaints every FrameUs
@@ -211,6 +213,14 @@ func (tree *Tree) DismissModal(stack Node, force bool) (bool, error) {
 }
 
 // ModalDepth counts pushed layers; ModalTop is the top one or a zero node.
+// SetModalMaxLayers sets the most layers the stack takes; zero restores the
+// stock limit of 8.
+func (tree *Tree) SetModalMaxLayers(stack Node, most uint32) error {
+	return tree.callNode(stack, func(native *C.ArgandTree, id C.ArgandNodeId) C.ArgandResult {
+		return C.argand_modal_stack_set_max_layers(native, id, C.uint32_t(most))
+	})
+}
+
 func (tree *Tree) ModalDepth(stack Node) (uint, error) {
 	var out C.size_t
 	err := tree.callNode(stack, func(native *C.ArgandTree, id C.ArgandNodeId) C.ArgandResult {
@@ -228,7 +238,8 @@ func (tree *Tree) ModalTop(stack Node) (Node, error) {
 }
 
 // WindowChromeIntent is emitted when a press and release land on one
-// control; the payload byte is the control's index.
+// control; the payload is the control's index, eight bytes, least
+// significant first.
 const WindowChromeIntent uint32 = C.ARGAND_INTENT_WINDOW_CHROME
 
 type WindowAction uint32
@@ -266,7 +277,7 @@ type WindowControl struct {
 	Border BorderGlyphs
 }
 
-// WindowChrome lays out up to eight controls from one side of a title bar.
+// WindowChrome lays out a row of controls from one side of a title bar.
 type WindowChrome struct {
 	Controls        []WindowControl
 	Side            WindowChromeSide
@@ -275,15 +286,15 @@ type WindowChrome struct {
 	Placement       WindowChromePlacement
 }
 
-const WindowChromeMaxControls = C.ARGAND_WINDOW_CHROME_MAX_CONTROLS
-
 func (chrome WindowChrome) native(arena *RawArena) (C.ArgandWindowChrome, error) {
 	out := C.ArgandWindowChrome{count: C.size_t(len(chrome.Controls)), side: C.ArgandWindowChromeSide(chrome.Side),
 		control: chrome.Control.native(), inset: C.uint32_t(chrome.Inset), gap: C.uint32_t(chrome.Gap),
 		top: C.uint32_t(chrome.Top), placement: C.ArgandWindowChromePlacement(chrome.Placement)}
-	if len(chrome.Controls) > WindowChromeMaxControls {
-		return out, OutOfRange
+	controls, err := nativeSlice[C.ArgandWindowControl](arena, len(chrome.Controls))
+	if err != nil {
+		return out, err
 	}
+	out.controls = unsafe.SliceData(controls)
 	for i, control := range chrome.Controls {
 		glyph, err := control.Glyph.native()
 		if err != nil {
@@ -297,7 +308,7 @@ func (chrome WindowChrome) native(arena *RawArena) (C.ArgandWindowChrome, error)
 		if err != nil {
 			return out, err
 		}
-		out.controls[i] = C.ArgandWindowControl{action: C.ArgandWindowAction(control.Action), glyph: glyph, label: label,
+		controls[i] = C.ArgandWindowControl{action: C.ArgandWindowAction(control.Action), glyph: glyph, label: label,
 			ink: control.Ink.native(), framed: C.bool(control.Framed), border: border}
 	}
 	return out, nil
@@ -311,8 +322,8 @@ func (chrome WindowChrome) Layout(width uint32) ([]Rect, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out [WindowChromeMaxControls]C.ArgandCellRect
-	if err := check(C.argand_window_chrome_layout(&native, C.uint32_t(width), &out[0])); err != nil {
+	out := make([]C.ArgandCellRect, len(chrome.Controls))
+	if err := check(C.argand_window_chrome_layout(&native, C.uint32_t(width), unsafe.SliceData(out), C.size_t(len(out)))); err != nil {
 		return nil, err
 	}
 	rects := make([]Rect, len(chrome.Controls))

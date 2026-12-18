@@ -238,16 +238,16 @@ name = "${name}"
 path = "main.rs"
 
 [dependencies]
-argand = { version = "=0.1.0", path = "argand-0.1.0", features = ["graph", "spatial", "simulation"] }
+argand = { version = "=0.3.0", path = "argand-0.3.0", features = ["graph", "spatial", "simulation"] }
 `;
     const readme = `# Argand Workshop scene for Rust
 
 Use an installed complete Argand 3 SDK with CMake and libclang. Put the
 Argand 3 Rust crate beside this project by unpacking the release's
-argand-0.1.0.crate. Cargo also needs the binding's build dependencies
+argand-0.3.0.crate. Cargo also needs the binding's build dependencies
 available in its local cache or vendor directory for an offline build.
 
-    tar -xzf /path/to/argand-0.1.0.crate
+    tar -xzf /path/to/argand-0.3.0.crate
     ${''}export ARGAND_SDK_PREFIX=/path/to/argand
     cargo run --offline
     cargo run --offline -- --time 500 --dump cells.tsv

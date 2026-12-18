@@ -1,5 +1,5 @@
 # size 80x24
-# What the Studio says to a command line it cannot take, and to --help, is
+# What Argand Stage says to a command line it cannot take, and to --help, is
 # asked in sessions of its own (check_command_line).
 wait 100
 dump line.cells

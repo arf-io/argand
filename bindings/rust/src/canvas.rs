@@ -55,12 +55,13 @@ pub fn fit_cell(samples: &[Rgba], grid: Size, glyphs: u32) -> Result<SampledCell
     Ok(out)
 }
 
-/// Parse a sampling mode name such as `"braille"`.
-pub fn parse_sampling_mode(name: &str) -> Result<raw::ArgandSamplingMode, NativeError> {
+/// The glyph style of a name such as `"braille"`: as-drawn, cell, half-block, quadrant, sextant, octant, wedge,
+/// braille, finest, shapes, glow, shades, shapes-sextants, hybrid, half-columns, samples or dither.
+pub fn parse_glyph_style(name: &str) -> Result<raw::ArgandGlyphStyle, NativeError> {
     let name = std::ffi::CString::new(name)
         .map_err(|_| crate::native_error(raw::ARGAND_RESULT_INVALID_ARGUMENT))?;
     let mut out = 0;
-    status(unsafe { raw::argand_sampling_mode_parse(name.as_ptr(), &mut out) })?;
+    status(unsafe { raw::argand_glyph_style_parse(name.as_ptr(), &mut out) })?;
     Ok(out)
 }
 
@@ -260,7 +261,7 @@ impl Canvas {
     }
 
     /// Render into a frame by sampling mode, with the stock average.
-    pub fn render(&self, mode: raw::ArgandSamplingMode) -> Result<OffscreenFrame, NativeError> {
+    pub fn render(&self, mode: raw::ArgandGlyphStyle) -> Result<OffscreenFrame, NativeError> {
         let mut out = ptr::null_mut();
         status(unsafe { raw::argand_canvas_render(self.raw(), mode, ptr::null(), &mut out) })?;
         Ok(OffscreenFrame::from_native(out))

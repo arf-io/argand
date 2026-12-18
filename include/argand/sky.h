@@ -81,9 +81,9 @@ extern "C" {
  * argand_hash32(i 73856093 ^ j 19349663 ^ k 83492791) over 65535, mixed
  * between the eight corners around the point by smoothstep weights (x, y
  * bilinear, then z linear). The scalar is floor(hue 3600) + level 0.999.
- * The haze is drawn in upper half blocks (ARGAND_BACKDROP_HALF) unless
+ * The haze is drawn in upper half blocks (ARGAND_GLYPHS_HALF_BLOCK) unless
  * `sampling` is set, which draws it on the sample grid in that sampling;
- * with ARGAND_SAMPLE_SHAPES it stays on half cells and runs smoothly between them.
+ * with ARGAND_GLYPHS_SHAPES it stays on half cells and runs smoothly between them.
  * Braille dot stars (the study starfield) draw in the sample stage, which
  * argand_backdrop_render takes before any cell layer: under them, set
  * `sampling` so the haze is on the sample grid too.
@@ -108,7 +108,7 @@ typedef enum ArgandSkySet {
 /* A zero record is the field alone, stock. Stock values and ranges (out of
  * range or not finite is refused):
  *   background      #111018 (read without its alpha)
- *   sampling        hybrid; any ArgandSamplingMode
+ *   sampling        hybrid; any ArgandGlyphStyle
  *   stars           none, study or source
  *   seed            2030; any
  * The study starfield:
@@ -140,7 +140,7 @@ typedef enum ArgandSkySet {
 typedef struct ArgandSkyOptions {
     uint32_t set;                   /* ArgandSkySet bits. */
     ArgandRgba background;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     ArgandSkyStars stars;
     uint32_t seed;
     uint32_t star_count;
@@ -152,10 +152,9 @@ typedef struct ArgandSkyOptions {
     double haze_hue, haze_range;
 } ArgandSkyOptions;
 
-typedef struct ArgandSkyInfo { const char *name, *description; } ArgandSkyInfo;
 
 size_t argand_sky_count(void);
-ArgandResult argand_sky_info(size_t index, ArgandSkyInfo *out);
+ArgandResult argand_sky_info(size_t index, ArgandNameInfo *out);
 /* The index of a field by name; unknown names are INVALID_ARGUMENT. */
 ArgandResult argand_sky_find(const char *name, size_t *index);
 
@@ -184,13 +183,13 @@ ArgandResult argand_sky_field_contrast(void *user, const ArgandRgba pixels[8], u
 ArgandResult argand_sky_study_star(void *user, const ArgandBackdropView *view, int32_t cell_x, int32_t cell_y, int32_t cell_z,
                                    uint32_t index, ArgandStar *out);
 ArgandResult argand_sky_study_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth,
-                                   ArgandStarLook *out);
+                                   ArgandStarLook *out, ArgandStarMark *marks, size_t capacity);
 ArgandResult argand_sky_study_project(void *user, const ArgandBackdropView *view, const ArgandCameraPose *camera, ArgandVec3 world,
                                       bool *visible, double *x, double *y, double *depth);
 ArgandResult argand_sky_source_star(void *user, const ArgandBackdropView *view, int32_t cell_x, int32_t cell_y, int32_t cell_z,
                                     uint32_t index, ArgandStar *out);
 ArgandResult argand_sky_source_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth,
-                                    ArgandStarLook *out);
+                                    ArgandStarLook *out, ArgandStarMark *marks, size_t capacity);
 
 #ifdef __cplusplus
 }

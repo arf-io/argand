@@ -49,8 +49,8 @@ ArgandResult argand_simulation_paint_floor(const ArgandSimFloorDraw *d)
 {
     if (!d || !d->raster || !d->camera || !d->floor) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandSimFloor *f = d->floor;
-    const ArgandSamplingMode sampling = sim_dictated(f->sampling,ARGAND_SAMPLE_HALF_BLOCK);
-    const ArgandLayerTag lines = {.owner=1,.role=sampling == ARGAND_SAMPLE_BRAILLE ? ARGAND_LAYER_DETAIL : ARGAND_LAYER_FILL,.priority=0,
+    const ArgandGlyphStyle sampling = sim_dictated(f->sampling,ARGAND_GLYPHS_HALF_BLOCK);
+    const ArgandLayerTag lines = {.owner=1,.role=sampling == ARGAND_GLYPHS_BRAILLE ? ARGAND_LAYER_DETAIL : ARGAND_LAYER_FILL,.priority=0,
                                   .sampling=sampling};
     const ArgandLayerTag matte = {.owner=1,.role=ARGAND_LAYER_FILL,.priority=0,.sampling=sampling};
     const double h = f->height;
@@ -167,7 +167,7 @@ static ArgandResult environment(const ArgandSimulation *s, ArgandCellSize cells,
 {
     const ArgandSimulationOptions *o = &s->def.o;
     const ArgandSimCamera *c = &o->camera;
-    const ArgandBackdropLayer stock = {.kind=ARGAND_BACKDROP_LAYER_FIELD,.field={.color=solid,.grid=ARGAND_BACKDROP_SAMPLES,.sampling=o->sampling}};
+    const ArgandBackdropLayer stock = {.kind=ARGAND_BACKDROP_LAYER_FIELD,.field={.color=solid,.grid=ARGAND_GLYPHS_SAMPLES,.sampling=o->sampling}};
     const ArgandBackdropView view = {.size=cells,.time=now,.background=opaque(o->background),
                                      .camera={.position=c->position,.yaw=c->yaw,.pitch=c->pitch,.roll=c->roll},
                                      .fov_degrees=c->fov ? c->fov : 60,.near_depth=c->near_plane ? c->near_plane : .15,
@@ -179,7 +179,7 @@ static ArgandResult environment(const ArgandSimulation *s, ArgandCellSize cells,
 static ArgandResult draw_mesh(const ArgandSimulation *s, ArgandLayerRaster *r, const ArgandLayerCamera *view, ArgandTimeUs now)
 {
     const ArgandSimulationOptions *o = &s->def.o;
-    const ArgandSamplingMode sampling = sim_dictated(o->mesh_sampling,ARGAND_SAMPLE_HALF_BLOCK);
+    const ArgandGlyphStyle sampling = sim_dictated(o->mesh_sampling,ARGAND_GLYPHS_HALF_BLOCK);
     double alpha[ARGAND_SIM_MAX_SURFACES+1], wet[ARGAND_SIM_MAX_SURFACES+1];
     for (uint32_t id = 0; id <= ARGAND_SIM_MAX_SURFACES; ++id) {
         alpha[id] = 1;
@@ -187,7 +187,7 @@ static ArgandResult draw_mesh(const ArgandSimulation *s, ArgandLayerRaster *r, c
         const ArgandSimSurface *q = sim_surface(s,id);
         if (!q) continue;
         if (q->flow) {
-            ArgandFlowSample flow;
+            FlowSampleFixed flow;
             TRY(sim_flow_at(sim_flow(s,q->flow),now,&flow));
             const double a = flow.ports[q->flow_stage+1].rate/q->reference_flux;
             alpha[id] = a < 0 ? 0 : a > 1 ? 1 : a;
@@ -235,7 +235,7 @@ static ArgandResult draw_bodies(const ArgandSimulation *s, ArgandLayerRaster *r,
         const ArgandSimBodyDraw d = {.raster=r,.camera=view,.simulation=s,.body=&b->def,.state=b->state,
                                      .hull_vertices=b->def.hull ? vertices : NULL,
                                      .tag={.owner=0x41000000u|b->id,.role=ARGAND_LAYER_FILL,.priority=0,
-                                           .sampling=sim_dictated(o->mesh_sampling,ARGAND_SAMPLE_HALF_BLOCK)}};
+                                           .sampling=sim_dictated(o->mesh_sampling,ARGAND_GLYPHS_HALF_BLOCK)}};
         TRY(o->painters.body ? o->painters.body(o->painters.user,&d) : argand_simulation_paint_body(&d));
     }
     return ARGAND_RESULT_OK;
@@ -268,7 +268,7 @@ static ArgandResult draw_particles(const ArgandSimulation *s, ArgandLayerRaster 
         const ArgandSimParticleDraw d = {.raster=r,.camera=view,.simulation=s,.emitter=e,.particle=&particle,.step=s->step,.now=now,
                                          .age=age,.life=life,.fade=fade,.ending=slot->stopping,
                                          .tag={.owner=0x20000000u|(p->slot+1),.role=ARGAND_LAYER_DETAIL,.priority=2,
-                                               .sampling=sim_dictated(e->sampling,ARGAND_SAMPLE_BRAILLE)},
+                                               .sampling=sim_dictated(e->sampling,ARGAND_GLYPHS_BRAILLE)},
                                          .stop_us=slot->stopping ? slot->stop_us : 0};
         result = e->paint ? e->paint(e->user,&d) : argand_simulation_paint_particle(&d);
     }
@@ -297,7 +297,7 @@ static ArgandResult draw_deposits(const ArgandSimulation *s, ArgandLayerRaster *
         const ArgandSimDepositDraw draw = {.raster=r,.camera=view,.simulation=s,.emitter=e,.particle=&particle,.deposit=&d,.slot=i,
                                            .now=now,.fade=.7*fade,
                                            .tag={.owner=0x30000000u|(uint32_t)(i+1),.role=ARGAND_LAYER_DETAIL,.priority=2,
-                                                 .sampling=sim_dictated(e ? e->sampling : ARGAND_SAMPLE_HYBRID,ARGAND_SAMPLE_BRAILLE)}};
+                                                 .sampling=sim_dictated(e ? e->sampling : ARGAND_GLYPHS_HYBRID,ARGAND_GLYPHS_BRAILLE)}};
         TRY(e && e->paint_deposit ? e->paint_deposit(e->user,&draw) : argand_simulation_paint_deposit(&draw));
     }
     for (size_t i = 0; i < tiles; ++i) {
@@ -312,9 +312,9 @@ static ArgandResult draw_deposits(const ArgandSimulation *s, ArgandLayerRaster *
         const SimEmitter *slot = emitter_of(s,t.first.user);
         const ArgandSimParticle particle = sim_particle_of(s,&t.first.particle);
         const ArgandLayerTag tag = t.surface ? (ArgandLayerTag){.owner=0x40010000u|(uint32_t)(i+1),.role=ARGAND_LAYER_FILL,.priority=0,
-                                                                .sampling=sim_dictated(o->mesh_sampling,ARGAND_SAMPLE_HALF_BLOCK)}
+                                                                .sampling=sim_dictated(o->mesh_sampling,ARGAND_GLYPHS_HALF_BLOCK)}
                                          : (ArgandLayerTag){.owner=3,.role=ARGAND_LAYER_FILL,.priority=0,
-                                                            .sampling=sim_dictated(o->floor.sampling,ARGAND_SAMPLE_HALF_BLOCK)};
+                                                            .sampling=sim_dictated(o->floor.sampling,ARGAND_GLYPHS_HALF_BLOCK)};
         const ArgandSimDepositDraw draw = {.raster=r,.camera=view,.simulation=s,.emitter=slot ? &slot->def : NULL,.particle=&particle,
                                            .tile=&t,.slot=i,
                                            .now=now,.fade=fade,.tag=tag};

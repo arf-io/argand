@@ -71,6 +71,20 @@ test("mesh face and vertex colors multiply the tint; OBJ vertex colors decode", 
   const bent = "v 0 0 0\nv 1 0 0\nv 1 1 0.5\nv 0 1 0\nf 1 2 3 4\n";
   spatial.decodeOBJ(bent).close();
   assert.throws(() => spatial.decodeOBJ(bent, { strictPolygons: true }), { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" });
+  // The longest number is a setting: 1.25 is four bytes.
+  const triangle = "v 1.25 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+  assert.throws(() => spatial.decodeOBJ(triangle, { maxNumberBytes: 3 }), { nativeName: "ARGAND_RESULT_OUT_OF_RANGE" });
+  spatial.decodeOBJ(triangle, { maxNumberBytes: 4 }).close();
+  // So is the most corners of a face: a square traced by 300 points along its edges.
+  const around = Array.from({ length: 300 }, (_, i) => {
+    const t = (i % 75) / 75;
+    return [[t, 0], [1, t], [1 - t, 1], [0, 1 - t]][Math.floor(i / 75)];
+  });
+  const square = around.map(([x, y]) => `v ${x} ${y} 0\n`).join("") + "f " + around.map((_, i) => i + 1).join(" ") + "\n";
+  assert.throws(() => spatial.decodeOBJ(square), { nativeName: "ARGAND_RESULT_OUT_OF_RANGE" });
+  const many = spatial.decodeOBJ(square, { maxFaceVertices: 300 });
+  assert.equal(many.data().faces.length, 298);
+  many.close();
 });
 
 test("translucent layers mix back to front over the nearest opaque fragment", spatialOnly, async () => {
@@ -208,7 +222,7 @@ test("a mounted model view draws faces, wire and points, hits, turns and keeps i
     tree.setModelView(node, { mesh, turnPerSecond: 1 });
     tree.tick(0n);
     tree.publish(size);
-    assert.equal(tree.nextUpdate, 33000n);
+    assert.equal(tree.nextUpdate, 16666n);
     const before = tree.modelViewHit(node, { x: 12, y: 6 }).sample.depth;
     tree.tick(700000n);
     tree.publish(size);

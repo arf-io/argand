@@ -97,7 +97,7 @@ def compact_prompt(paste='each', intensity=.65, w=80, h=24):
              'minRows': 1, 'maxRows': 8 if 8 < h - 5 else h - 5,
              'labels': [{'text': '>', 'anchor': 'top-left', 'offset': {'x': 0, 'y': 0}, 'maxColumns': 1,
                          'ink': {'color': '#bbd7c5', 'alpha': 1}, 'above': True, 'source': 'text'}],
-             'repaintUs': 20000, 'effects': {'enabled': True, 'paste': paste, 'intensity': intensity}},
+             'repaintUs': 16666, 'effects': {'enabled': True, 'paste': paste, 'intensity': intensity}},
             {'op': 'focus', 'id': 'prompt'}]
 
 TYPING = [(0, False, 'N'), (80000, False, 'o'), (160000, False, 'c'), (240000, False, 't'),
@@ -285,7 +285,7 @@ def graph_scene(source=False):
               'selection': {'color': '#43637f', 'alpha': .8},
               'caret': {'shape': 'tint', 'color': '#aaa0a2', 'style': 'graph3d-breathe'}, 'minRows': 1, 'maxRows': 1,
               'labels': [{'text': '>', 'anchor': 'top-left', 'maxColumns': 1, 'ink': {'color': '#bbd7c5', 'alpha': 1}, 'above': True}],
-              'repaintUs': 20000},
+              'repaintUs': 16666},
              place_box('status-slot', 'root', 1, 51, 158, 1),
              {'op': 'status-area', 'id': 'status', 'parent': 'status-slot', 'focusable': True, 'hitTestable': True,
               'text': {'color': '#71c2bc', 'alpha': 1}, 'fillMix': {'ink': 'tinted'}, 'layout': 'ordered', 'speedX': 8,
@@ -424,7 +424,7 @@ def window_background(style, sampling=None):
                   'view': {'background': 0x101319, 'camera': {'pose': {'position': [0, 10, 48], 'pitch': -8}},
                            'fovDegrees': 65, 'nearDepth': .15, 'farDepth': 500}}]
     else:
-        element = {'op': 'shade', 'id': 'background', 'background': style, 'repaintUs': 33000}
+        element = {'op': 'shade', 'id': 'background', 'background': style, 'repaintUs': 16666}
         if sampling: element['backgroundOptions'] = {'sampling': sampling}
         steps = [element]
     write(f'window-background-{style}{"-" + sampling if sampling else ""}.json', {'size': [100, 40], 'timeUs': 1200000, 'steps': steps})
@@ -503,7 +503,7 @@ def sky_application(style, sampling, scene):
     element = ({'op': 'backdrop', 'id': 'sky', 'windowBackground': style, 'windowBackgroundOptions': options,
                 'view': {'background': '#101319', 'camera': {'pose': {'position': [0, 0, 62]}}, 'fovDegrees': 67,
                          'nearDepth': .1, 'farDepth': 100000}} if style == 'warp' else
-               {'op': 'shade', 'id': 'sky', 'background': style, 'backgroundOptions': options, 'repaintUs': 33000})
+               {'op': 'shade', 'id': 'sky', 'background': style, 'backgroundOptions': options, 'repaintUs': 16666})
     write(f'sky-app-{style}-{sampling}-{scene}.json', {'size': [160, 52], 'timeUs': 1200000, 'steps': [element]})
 
 
@@ -576,7 +576,7 @@ def weather(name, identity, emitter, camera, w=100, h=40, stock=False):
               'caret': {'shape': 'tint', 'color': '#aaa0a2', 'style': 'weather-breathe'},
               'minRows': 1, 'maxRows': 8 if 8 < h - 5 else h - 5,
               'labels': [{'text': '>', 'anchor': 'top-left', 'maxColumns': 1, 'ink': {'color': '#bbd7c5', 'alpha': 1}, 'above': True}],
-              'repaintUs': 20000},
+              'repaintUs': 16666},
              {'op': 'focus', 'id': 'prompt'}, {'advance': 0}, {'render': True},
              stack('header', 'layers', (w, w), (1, 1)),
              dict(stack('header-bar', 'header', (w, w), (1, 1)),
@@ -618,7 +618,7 @@ def float_scene(scene='float', w=160, h=52):
                    'minRows': 1, 'maxRows': 8 if 8 < h - 5 else h - 5,
                    'labels': [{'text': '>', 'anchor': 'top-left', 'maxColumns': 1,
                                'ink': {'color': '#bbd7c5', 'alpha': 1}, 'above': True}],
-                   'repaintUs': 20000},
+                   'repaintUs': 16666},
                   {'op': 'focus', 'id': 'prompt'}]
     if 'status' in chrome:
         area = status_area('status', 1, h - 1, w - 2, 1, none=True, alpha=0, ink=chrome['statusColor'], padding=0)

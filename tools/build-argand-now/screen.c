@@ -193,7 +193,7 @@ ArgandResult screen_refresh(Screen *screen, double now)
     time_text(text, sizeof text, floor((screen->over > 0.0 ? screen->over : now) - screen->began));
     say(screen, slot++, "clock", -1, text, "#9d6d90");
     const bool narrow = screen->size.columns < 90;
-    const char *keys = screen->stays ? "" : screen->asks ? narrow ? "D differences  Enter build  Q leave" : "D  show what differs    Enter  build it as it is    Q  leave" : screen->finished ? narrow ? "Enter Gallery  S Studio  Q leave" : "Enter  open the Gallery    S  open the Studio    Q  leave" :
+    const char *keys = screen->stays ? "" : screen->asks ? narrow ? "D differences  Enter build  Q leave" : "D  show what differs    Enter  build it as it is    Q  leave" : screen->finished ? narrow ? "Enter Gallery  S Argand Stage  Q leave" : "Enter  open the Gallery    S  open Argand Stage    Q  leave" :
                        run->failed ? narrow ? "R try again  Q leave" : "R  try again    Q  leave" : narrow ? "Q stop" : "Q  stop";
     if (screen->finished) say(screen, slot++, "state", -1, "Argand is built.", "#8fd8a4");
     else if (run->failed) {

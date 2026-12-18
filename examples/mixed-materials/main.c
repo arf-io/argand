@@ -95,7 +95,7 @@ static ArgandResult environment(Screen *s, ArgandTimeUs now)
     o.seed = 2030;
     o.background = 0x111018;
     o.style = camera_sky_style("wave");
-    o.sampling = ARGAND_SAMPLE_HYBRID;
+    o.sampling = ARGAND_GLYPHS_HYBRID;
     o.stars = 75;
     o.star_far = 150;
     o.camera = o.previous = (ArgandCameraPose){.position = {0, 10, 48}, .yaw = 0, .pitch = -8, .roll = 0};
@@ -105,7 +105,7 @@ static ArgandResult environment(Screen *s, ArgandTimeUs now)
     if (!camera_sky_scene(&o, &s->view, &s->sky)) return ARGAND_RESULT_CALLBACK_FAILED;
     ArgandResult r = argand_frame_create(NULL, s->size, &s->backdrop);
     static ArgandShadeViewOptions field;
-    field = (ArgandShadeViewOptions){.shade = backdrop_cell, .context = s, .repaint_us = 20000};
+    field = (ArgandShadeViewOptions){.shade = backdrop_cell, .context = s, .repaint_us = ARGAND_FRAME_US};
     ArgandNodeId node;
     if (r == ARGAND_RESULT_OK) r = argand_shade_view_mount(s->tree, s->layers, plain, &field, &node);
     return r;
@@ -117,7 +117,7 @@ static ArgandResult environment(Screen *s, ArgandTimeUs now)
 static ArgandResult place(Screen *s, int32_t x, int32_t y, uint32_t w, uint32_t h, ArgandNodeId *out)
 {
     const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = (uint32_t)x, .top = (uint32_t)y, .right = 0, .bottom = 0},
-                                    .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+                                    .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                                     .fallback = {.columns = {.min = w, .max = w, .bounded = true}, .rows = {.min = h, .max = h, .bounded = true}, .grow_columns = false, .grow_rows = false}};
     return argand_box_layout_mount(s->tree, s->layers, plain, &layout, out);
 }
@@ -144,7 +144,7 @@ static ArgandResult oklch(double lightness, double chroma, double hue, ArgandRgb
 /* The charts: a unit domain with both ends on a sample, integer
  * averaging, Bresenham-stepped lines, each lit cell on the flattened cell beneath, a lit cell in
  * cell sampling a full block, revealed by smoothstep. */
-static ArgandPlotOptions chart(ArgandPlotKind kind, const ArgandPlotDatum *data, size_t count, ArgandSamplingMode sampling)
+static ArgandPlotOptions chart(ArgandPlotKind kind, const ArgandPlotDatum *data, size_t count, ArgandGlyphStyle sampling)
 {
     ArgandPlotOptions o = {0};
     o.kind = kind;
@@ -164,7 +164,7 @@ static ArgandPlotOptions chart(ArgandPlotKind kind, const ArgandPlotDatum *data,
 
 /* A donut of weights 5, 2 and 3, slices from three o'clock in
  * stepped OKLCH hues, inner radius 0.74, revealing over 1.6 s. */
-static ArgandResult donut(Screen *s, int32_t x, ArgandSamplingMode sampling)
+static ArgandResult donut(Screen *s, int32_t x, ArgandGlyphStyle sampling)
 {
     static ArgandPlotDatum data[3];
     const double weights[] = {5, 2, 3};
@@ -202,13 +202,13 @@ static ArgandResult progress(Screen *s)
     static const ArgandPaintHook fill = {.after = fill_paint};
     const double value = .67;
     datum = (ArgandPlotDatum){.point = {0, value}, .color = argand_rgba_mix(rgb(INK), rgb(0xe4e8bf), value * .3, NULL)};
-    ArgandPlotOptions o = chart(ARGAND_PLOT_BARS, &datum, 1, ARGAND_SAMPLE_CELL);
+    ArgandPlotOptions o = chart(ARGAND_PLOT_BARS, &datum, 1, ARGAND_GLYPHS_CELL);
     o.sample_colors = true;
     o.bar_fill = 1;
     o.bar_snap = true;
     o.bar_horizontal = true;
     o.reveal.style = ARGAND_PLOT_REVEAL_GROW;
-    const ArgandBoxLayout row = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout row = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                                  .fallback = {.columns = {.min = 70, .max = 70, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = false, .grow_rows = false}};
     ArgandNodeId slot, box, node;
     ArgandResult r = place(s, 6, 33, 70, 3, &slot);
@@ -241,7 +241,7 @@ static ArgandResult line(Screen *s)
     enum { COUNT = sizeof(wave) / sizeof(*wave) };
     static ArgandPlotDatum data[COUNT];
     for (size_t i = 0; i < COUNT; ++i) data[i] = (ArgandPlotDatum){.point = {(double)i / (COUNT - 1), wave[i]}, .color = rgb(INK)};
-    const ArgandPlotOptions o = chart(ARGAND_PLOT_LINE, data, COUNT, ARGAND_SAMPLE_BRAILLE);
+    const ArgandPlotOptions o = chart(ARGAND_PLOT_LINE, data, COUNT, ARGAND_GLYPHS_BRAILLE);
     ArgandNodeId slot, node;
     ArgandResult r = place(s, 84, 32, 62, 7, &slot);
     if (r == ARGAND_RESULT_OK) r = argand_plot_mount(s->tree, slot, plain, &o, &node);
@@ -269,7 +269,7 @@ static ArgandResult header(Screen *s)
     hook = (ArgandPaintHook){.after = header_paint, .user = s};
     ArgandNodeId slot, bar;
     const uint32_t w = s->size.columns;
-    const ArgandBoxLayout row = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout row = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                                  .fallback = {.columns = {.min = w, .max = w, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = false, .grow_rows = false}};
     ArgandResult r = place(s, 0, 0, w, 1, &slot);
     if (r == ARGAND_RESULT_OK) r = argand_box_layout_mount(s->tree, slot, plain, &row, &bar);
@@ -292,13 +292,16 @@ static ArgandResult prompt(Screen *s, ArgandEditor *editor)
     o.caret = (ArgandCaretOptions){.shape = ARGAND_CARET_TINT, .color = rgb(0xaaa0a2), .style = argand_caret_breathe};
     o.min_rows = 1;
     o.max_rows = 8 < s->size.rows - 5 ? 8 : s->size.rows - 5;
-    o.labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT(">"), .anchor = ARGAND_PROMPT_TOP_LEFT,
-                                                    .max_columns = 1, .ink = {.color = rgb(0xbbd7c5), .alpha = 1}, .above = true};
-    o.repaint_us = 20000;
+    static ArgandPromptLabel chevron;   /* The prompt copies it; set_prompt may read it again. */
+    chevron = (ArgandPromptLabel){.text = TEXT(">"), .anchor = ARGAND_PROMPT_TOP_LEFT,
+                                  .max_columns = 1, .ink = {.color = rgb(0xbbd7c5), .alpha = 1}, .above = true};
+    o.labels = &chevron;
+    o.label_count = 1;
+    o.repaint_us = ARGAND_FRAME_US;
     ArgandNodeId slot, node;
     const uint32_t w = s->size.columns;
-    const ArgandBoxLayout band = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 0, .top = 0, .right = 0, .bottom = 2}, .horizontal = ARGAND_BOX_START,
-                                  .vertical = ARGAND_BOX_END, .fallback = {.columns = {.min = w, .max = w, .bounded = true}, .rows = {.min = 0, .max = 0, .bounded = false}, .grow_columns = false, .grow_rows = false}};
+    const ArgandBoxLayout band = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 0, .top = 0, .right = 0, .bottom = 2}, .horizontal = ARGAND_ALIGN_START,
+                                  .vertical = ARGAND_ALIGN_END, .fallback = {.columns = {.min = w, .max = w, .bounded = true}, .rows = {.min = 0, .max = 0, .bounded = false}, .grow_columns = false, .grow_rows = false}};
     ArgandResult r = argand_box_layout_mount(s->tree, s->layers, plain, &band, &slot);
     if (r == ARGAND_RESULT_OK) r = argand_prompt_mount(s->tree, slot, focusable, &o, &node);
     if (r == ARGAND_RESULT_OK) r = argand_tree_tick(s->tree, 0, ARGAND_MOTION_FULL);
@@ -383,7 +386,7 @@ int main(int argc, char **argv)
     ArgandEditor *editor = NULL;
     ArgandNodeId root;
     const ArgandPanelOptions screen = {.fill = rgb(0x111018)};
-    const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                                    .fallback = {.columns = {.min = 160, .max = 160, .bounded = true}, .rows = {.min = 52, .max = 52, .bounded = true}, .grow_columns = false, .grow_rows = false}};
     if (check(argand_tree_create(NULL, &s.tree), "tree") ||
         check(argand_editor_create(NULL, (ArgandByteView){0}, NULL, &editor), "editor") ||
@@ -391,11 +394,11 @@ int main(int argc, char **argv)
         check(argand_box_layout_mount(s.tree, root, plain, &stack, &s.layers), "layers") ||
         check(environment(&s, now), "environment") ||
         check(text(&s, 6, 4, 140, 2, "MIXED MATERIALS / a renderer may not silently restyle its neighbours"), "title") ||
-        check(donut(&s, 6, ARGAND_SAMPLE_CELL), "cell donut") ||
+        check(donut(&s, 6, ARGAND_GLYPHS_CELL), "cell donut") ||
         check(text(&s, 6, 6, 42, 2, "CELL / independently selected"), "cell label") ||
-        check(donut(&s, 56, ARGAND_SAMPLE_HALF_BLOCK), "half donut") ||
+        check(donut(&s, 56, ARGAND_GLYPHS_HALF_BLOCK), "half donut") ||
         check(text(&s, 56, 6, 42, 2, "HALF / independently selected"), "half label") ||
-        check(donut(&s, 106, ARGAND_SAMPLE_BRAILLE), "braille donut") ||
+        check(donut(&s, 106, ARGAND_GLYPHS_BRAILLE), "braille donut") ||
         check(text(&s, 106, 6, 42, 2, "BRAILLE / independently selected"), "braille label") ||
         check(progress(&s), "progress") ||
         check(line(&s), "line") ||
@@ -410,11 +413,11 @@ int main(int argc, char **argv)
     if (path) ok = dump(frame, s.size, path);
     else {
         ArgandAnsiPresenter presenter = {.capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = false,
-                                                          .utf8 = true, .half_blocks = true, .braille = true,
+                                                          .utf8 = true, .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                           .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
                                          .matte = rgb(0x111018), .write = file_write, .write_context = stdout};
         const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-        ok = argand_frame_present(&sink, frame, now) == ARGAND_RESULT_OK;
+        ok = argand_frame_present(&sink, frame, NULL, now) == ARGAND_RESULT_OK;
         fputs("\x1b[0m\n", stdout);
     }
     argand_tree_destroy(s.tree);

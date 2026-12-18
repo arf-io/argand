@@ -85,11 +85,11 @@ static int emit(const ArgandFrame *frame, const char *dump)
         return ok ? 0 : 1;
     }
     ArgandAnsiPresenter presenter = {.capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = false, .utf8 = true,
-                                                      .half_blocks = true, .braille = true,
+                                                      .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                       .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
                                      .matte = RGB(0x0b1528), .write = file_write, .write_context = stdout};
     const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-    const int ok = argand_frame_present(&sink, frame, 0) == ARGAND_RESULT_OK;
+    const int ok = argand_frame_present(&sink, frame, NULL, 0) == ARGAND_RESULT_OK;
     fputs("\n", stdout);
     return ok ? 0 : 1;
 }
@@ -153,16 +153,16 @@ static uint32_t scalar_of(const char *utf8)
     return *utf8 ? decode((ArgandByteView){utf8, strlen(utf8)}) : 0;
 }
 
-static void art_cells(const ArtSpec rows[2], ArgandArtCell cells[12])
+static void art_cells(const ArtSpec rows[2], ArgandDrawnCell cells[12])
 {
     for (int r = 0; r < 2; ++r)
         for (int c = 0; c < 6; ++c)
-            cells[r * 6 + c] = (ArgandArtCell){.scalar = scalar_of(rows[r].glyphs[c]), .foreground = RGB(rows[r].fg[c]), .background = RGB(rows[r].bg[c])};
+            cells[r * 6 + c] = (ArgandDrawnCell){.scalar = scalar_of(rows[r].glyphs[c]), .foreground = RGB(rows[r].fg[c]), .background = RGB(rows[r].bg[c])};
 }
 
 static int scene_cell_art(double opacity, const char *dump)
 {
-    ArgandArtCell under[12], over[12];
+    ArgandDrawnCell under[12], over[12];
     art_cells(under_rows, under);
     art_cells(over_rows, over);
     Screen s;
@@ -176,7 +176,7 @@ static int scene_cell_art(double opacity, const char *dump)
     return screen_finish(&s, 0, dump);
 }
 
-static void print_art_command(int id, const ArgandArtCell *cells, ArgandCellSize size, int x, int y, double alpha, bool first,
+static void print_art_command(int id, const ArgandDrawnCell *cells, ArgandCellSize size, int x, int y, double alpha, bool first,
                               const char *layer)
 {
     printf("%s{\"op\": \"cell-art\", \"id\": %d, \"width\": %u, \"height\": %u, \"x\": %d, \"y\": %d, "
@@ -193,7 +193,7 @@ static void print_art_command(int id, const ArgandArtCell *cells, ArgandCellSize
  * 0x142029 and its label, over a 0x101319 screen. */
 static int scene_art_widget(bool overlay, const char *dump)
 {
-    ArgandArtCell under[12];
+    ArgandDrawnCell under[12];
     art_cells(under_rows, under);
     Screen s;
     ArgandNodeId a, place, sized, slot, node;
@@ -201,7 +201,7 @@ static int scene_art_widget(bool overlay, const char *dump)
     const ArgandPanelOptions panel = {.fill = {0x14, 0x20, 0x29, 77}};
     const ArgandBoxLayout box = {.kind = ARGAND_BOX_LAYOUT_STACK,
                          .fallback = {.columns = {.min = 60, .max = 60, .bounded = true}, .rows = {.min = 3, .max = 3, .bounded = true}, .grow_columns = false, .grow_rows = false}};
-    const ArgandLabelOptions label = {.text = TEXT("Text"), .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+    const ArgandLabelOptions label = {.text = TEXT("Text"), .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
                                                  .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = RGB(0x71c2bc), .background = {0, 0, 0, 0}}}};
     if (check(screen_open(&s, (ArgandCellSize){80, 24}, RGB(0x101319)), "screen")) return 1;
     if (!overlay && (check(layer(&s, 9, 5, &a), "layer") || check(argand_cell_art_mount(s.tree, a, plain, &art, &node), "art")))
@@ -239,7 +239,7 @@ static ArgandResult chrome_header(Screen *s)
 {
     static const ArgandPaintHook fill = {.before = header_fill};
     const ArgandLabelOptions text = {.text = TEXT("ARGAND | F1 Help | F6 Reader"),
-                                     .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+                                     .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
                                   .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = RGB(0xbcc3bbu), .background = {0, 0, 0, 0}}}};
     const ArgandBoxLayout band = {.kind = ARGAND_BOX_LAYOUT_STACK,
                           .fallback = {.columns = {.min = s->size.columns, .max = s->size.columns, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = false, .grow_rows = false}};
@@ -267,11 +267,14 @@ static ArgandResult chrome_prompt(Screen *s, ArgandEditor *editor, ArgandPromptO
     o->caret = (ArgandCaretOptions){.shape = ARGAND_CARET_TINT, .color = RGB(0xaaa0a2u), .style = argand_caret_breathe};
     o->min_rows = 1;
     o->max_rows = 8;
-    o->labels[o->label_count++] = (ArgandPromptLabel){.text = TEXT(">"), .anchor = ARGAND_PROMPT_TOP_LEFT, .max_columns = 1,
-                                                      .ink = {.color = RGB(0xbbd7c5u), .alpha = 1}, .above = true};
-    o->repaint_us = 20000;
+    static ArgandPromptLabel chevron;   /* The prompt copies it; set_prompt may read it again. */
+    chevron = (ArgandPromptLabel){.text = TEXT(">"), .anchor = ARGAND_PROMPT_TOP_LEFT, .max_columns = 1,
+                                  .ink = {.color = RGB(0xbbd7c5u), .alpha = 1}, .above = true};
+    o->labels = &chevron;
+    o->label_count = 1;
+    o->repaint_us = ARGAND_FRAME_US;
     const ArgandBoxLayout bottom = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 0, .top = 0, .right = 0, .bottom = 2},
-                            .vertical = ARGAND_BOX_END,
+                            .vertical = ARGAND_ALIGN_END,
                             .fallback = {.columns = {.min = s->size.columns, .max = s->size.columns, .bounded = true}, .rows = {.min = 0, .max = 0, .bounded = false}, .grow_columns = false, .grow_rows = false}};
     ArgandNodeId slot, prompt;
     ArgandResult r = argand_box_layout_mount(s->tree, s->stack, plain, &bottom, &slot);
@@ -297,7 +300,7 @@ static int scene_art_screen(bool overlay, ArgandTimeUs now, const char *dump)
 {
     ArgandCellArt *letters = NULL;
     if (tdf_art("ARGAND", &letters)) return 1;
-    ArgandArtCell block[12];
+    ArgandDrawnCell block[12];
     art_cells(under_rows, block);
     const ArtScreen at = art_screen_at(now);
     Screen s;
@@ -316,7 +319,7 @@ static int scene_art_screen(bool overlay, ArgandTimeUs now, const char *dump)
     const ArgandBoxLayout box = {.kind = ARGAND_BOX_LAYOUT_STACK,
                          .fallback = {.columns = {.min = 40, .max = 40, .bounded = true}, .rows = {.min = 5, .max = 5, .bounded = true}, .grow_columns = false, .grow_rows = false}};
     const ArgandLabelOptions label = {.text = TEXT("Text over art"), .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE,
-                                      .align = ARGAND_TEXT_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = RGB(0x71c2bc), .background = {0, 0, 0, 0}}}};
+                                      .align = ARGAND_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = RGB(0x71c2bc), .background = {0, 0, 0, 0}}}};
     int status = 1;
     if (check(screen_open(&s, (ArgandCellSize){80, 24}, RGB(0x111018)), "screen") ||
         check(argand_editor_create(NULL, (ArgandByteView){0}, NULL, &editor), "editor")) goto done;
@@ -469,7 +472,7 @@ static const char widget_screen[] =
  * smoothstep ramp in encoded sRGB. Returns false for the other kinds. */
 static bool pattern_as_data(const ArgandPatternMaterial *c, ArgandPaint *paint, ArgandTween *phase, ArgandRgba colors[32])
 {
-    static const ArgandPatternKind kinds[] = {ARGAND_PATTERN_LINEAR, ARGAND_PATTERN_CONCENTRIC, ARGAND_PATTERN_DIAMOND, ARGAND_PATTERN_CHEVRONS};
+    static const ArgandPattern kinds[] = {ARGAND_PATTERN_LINEAR, ARGAND_PATTERN_CONCENTRIC, ARGAND_PATTERN_DIAMOND, ARGAND_PATTERN_CHEVRONS};
     static const ArgandPaintPattern fields[] = {ARGAND_PAINT_LINEAR, ARGAND_PAINT_RADIAL, ARGAND_PAINT_DIAMOND, ARGAND_PAINT_CHEVRONS};
     if (c->kind == ARGAND_PATTERN_SOLID) {
         *paint = (ArgandPaint){.kind = ARGAND_PAINT_SOLID, .opacity = 1};
@@ -486,7 +489,7 @@ static bool pattern_as_data(const ArgandPatternMaterial *c, ArgandPaint *paint, 
     *paint = (ArgandPaint){.kind = ARGAND_PAINT_PALETTE, .opacity = 1};
     paint->field = (ArgandPaintField){.pattern = fields[k], .origin_x = focused ? c->focus_x / 256.0 : -c->origin_x,
                                       .origin_y = focused ? c->focus_y / 256.0 : -c->origin_y, .scale_x = cells, .scale_y = cells / aspect,
-                                      .angle_degrees = 0, .rotation = ARGAND_PAINT_FIXED, .rotation_period_us = 0, .swing_degrees = 0, .reverse_rotation = false, .phase = c->phase / 1024.0, .wave_amplitude = 0, .phase_track = phase};
+                                      .angle_degrees = 0, .rotation = ARGAND_PATTERN_TURN_FIXED, .rotation_period_us = 0, .swing_degrees = 0, .reverse_rotation = false, .phase = c->phase / 1024.0, .wave_amplitude = 0, .phase_track = phase};
     paint->content.palette = (ArgandPaletteRamp){.palette = {.colors = colors, .count = c->palette_count}, .filter = ARGAND_PALETTE_LINEAR, .address = ARGAND_PAINT_REPEAT,
         .interpolation = {.space = ARGAND_COLOR_SRGB, .gamut = ARGAND_GAMUT_CLIP, .hue = ARGAND_HUE_SHORTER, .alpha = ARGAND_ALPHA_STRAIGHT}, .easing = ARGAND_SMOOTH};
     return true;
@@ -519,13 +522,15 @@ static int scene_material(const char *name, bool rule, bool data, ArgandTimeUs n
         check(argand_panel_mount(s.tree, sized, plain, &panel, &slot), "slot")) return 1;
     const ArgandPaintHook paint_hook = argand_material_stock_hook(&material);
     if (rule) {
-        const ArgandRuleOptions options = {.color = {.foreground = ink, .background = fill}, .pattern = argand_glyph_pattern("─·_‾-━", 150000)};
-        if (check(argand_rule_mount(s.tree, slot, plain, options, &node), "rule") ||
+        ArgandGlyph strokes[6];  /* The rule copies them when it is mounted. */
+        ArgandRuleOptions options = {.color = {.foreground = ink, .background = fill}};
+        if (check(argand_glyph_pattern("─·_‾-━", 150000, strokes, 6, &options.pattern), "pattern") ||
+            check(argand_rule_mount(s.tree, slot, plain, options, &node), "rule") ||
             check(argand_tree_set_paint_hook(s.tree, node, &paint_hook), "hook")) return 1;
     } else {
         /* The hook recolors the label's text as the tree paints it, on the
          * hook's repaint cadence: the label carries no color of its own. */
-        const ArgandLabelOptions label = {.text = TEXT("Text"), .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+        const ArgandLabelOptions label = {.text = TEXT("Text"), .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
                                                      .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = ink, .background = fill}}};
         if (check(argand_label_mount(s.tree, slot, plain, &label, &node), "label") ||
             check(argand_tree_set_paint_hook(s.tree, node, &paint_hook), "hook")) return 1;
@@ -575,7 +580,7 @@ static int ttf_art(const char *text, ArgandCanvas **keep, ArgandCellArt **out)
         check(argand_canvas_create(NULL, (ArgandCellSize){(uint32_t)width + 4, 40}, &canvas), "canvas") == ARGAND_RESULT_OK &&
         check(argand_canvas_clear(canvas, RGB(0x0b1528)), "clear") == ARGAND_RESULT_OK &&
         check(argand_outline_text_draw(font, canvas, (ArgandByteView){text, strlen(text)}, &o, NULL), "draw") == ARGAND_RESULT_OK &&
-        check(argand_canvas_render(canvas, ARGAND_SAMPLE_BRAILLE, NULL, &frame), "render") == ARGAND_RESULT_OK) {
+        check(argand_canvas_render(canvas, ARGAND_GLYPHS_BRAILLE, NULL, &frame), "render") == ARGAND_RESULT_OK) {
         const ArgandCellSize size = argand_frame_size(frame);
         ArgandCellArt *art;
         if (check(argand_cell_art_create(NULL, size, &art), "art") == ARGAND_RESULT_OK) {
@@ -587,7 +592,7 @@ static int ttf_art(const char *text, ArgandCanvas **keep, ArgandCellArt **out)
                     const uint32_t scalar = cell.glyph.count ? decode(cell.glyph) : ' ';
                     ArgandRgba fg = cell.style.foreground, bg = cell.style.background;
                     fg.alpha = bg.alpha = 255;
-                    if (!status) status = argand_cell_art_set(art, (ArgandCellPoint){x, y}, (ArgandArtCell){.scalar = scalar, .foreground = fg, .background = bg}) != ARGAND_RESULT_OK;
+                    if (!status) status = argand_cell_art_set(art, (ArgandCellPoint){x, y}, (ArgandDrawnCell){.scalar = scalar, .foreground = fg, .background = bg}) != ARGAND_RESULT_OK;
                 }
             if (status) argand_cell_art_destroy(art); else *out = art;
         }
@@ -634,7 +639,7 @@ static int scene_palettes(const char *path, const char *dump)
         ArgandNamedPalette p;
         argand_palette_set_entry(set, i, &p);
         ArgandNodeId place, node;
-        const ArgandLabelOptions name = {.text = p.id, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+        const ArgandLabelOptions name = {.text = p.id, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
                                             .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = p.ink, .background = p.background}}};
         if (check(layer(&s, 1, (int32_t)i + 1, &place), "layer") || check(argand_label_mount(s.tree, place, plain, &name, &node), "name"))
             return 1;
@@ -659,7 +664,7 @@ static int scene_palettes(const char *path, const char *dump)
 static int print_old(int argc, char **argv)
 {
     if (argc >= 4 && !strcmp(argv[2], "cell-art")) {
-        ArgandArtCell under[12], over[12];
+        ArgandDrawnCell under[12], over[12];
         art_cells(under_rows, under);
         art_cells(over_rows, over);
         printf("[{\"op\": \"resize\", \"width\": 40, \"height\": 12}, "
@@ -674,7 +679,7 @@ static int print_old(int argc, char **argv)
         const ArtScreen at = art_screen_at((ArgandTimeUs)strtoull(argv[4], NULL, 10));
         ArgandCellArt *letters = NULL;
         if (tdf_art("ARGAND", &letters)) return 1;
-        ArgandArtCell block[12];
+        ArgandDrawnCell block[12];
         art_cells(under_rows, block);
         const ArgandCellArtView v = argand_cell_art_view(letters);
         const char *where = overlay ? "overlay" : "background";
@@ -688,7 +693,7 @@ static int print_old(int argc, char **argv)
         return 0;
     }
     if (argc >= 4 && !strcmp(argv[2], "art-widget")) {
-        ArgandArtCell under[12];
+        ArgandDrawnCell under[12];
         art_cells(under_rows, under);
         const bool overlay = !strcmp(argv[3], "overlay");
         printf("[%s, ", widget_screen);

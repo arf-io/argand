@@ -24,6 +24,8 @@ typedef struct Indicator {
     char *sequence;            /* Owned copy of options.wait.sequence. */
     size_t sequence_bytes;
     unsigned sequence_frames;
+    ArgandGlyph *glyphs;       /* Owned copy of a bar's ramp steps or a wait mark's frames. */
+    size_t glyph_count;
 } Indicator;
 
 typedef struct ScrollbarPaint {
@@ -34,6 +36,7 @@ typedef struct ScrollbarPaint {
 
 ARGAND_DECLARE_ALIGNMENT(Indicator);
 ARGAND_DECLARE_ALIGNMENT(ScrollbarPaint);
+ARGAND_DECLARE_ALIGNMENT(ArgandGlyph);
 
 static uint32_t scroll_limit(ArgandScrollBarOptions options)
 {
@@ -165,8 +168,10 @@ static ArgandResult paint_progress(const ArgandProgressOptions *progress, Argand
     const uint32_t length = progress->vertical ? size.rows : size.columns;
     const uint64_t steps = ramp.count - 1u;
     /* Whole ramp steps covered along the bar, rounded down so that only a
-     * finished bar draws its last cell full. */
-    const uint64_t covered = (uint64_t)length * steps * progress->value / progress->maximum;
+     * finished bar draws its last cell full: length * steps * value /
+     * maximum, split so that no product passes 64 bits (value <= maximum). */
+    const uint64_t span = (uint64_t)length * steps, maximum = progress->maximum, value = progress->value;
+    const uint64_t covered = span / maximum * value + span % maximum * value / maximum;
     const ArgandCellRect clip = argand_paint_clip(paint);
     const int64_t right = (int64_t)clip.origin.x + clip.size.columns;
     const int64_t bottom = (int64_t)clip.origin.y + clip.size.rows;
@@ -318,6 +323,7 @@ static void dispose_indicator(void *value)
     Indicator *state = value;
     const ArgandAllocator allocator = state->allocator;
     if (state->sequence) argand_release(&allocator,state->sequence,state->sequence_bytes,1);
+    if (state->glyphs) argand_release(&allocator,state->glyphs,state->glyph_count * sizeof(*state->glyphs),ARGAND_ALIGNMENT(ArgandGlyph));
     argand_release(&allocator,state,sizeof(*state),ARGAND_ALIGNMENT(Indicator));
 }
 
@@ -367,6 +373,37 @@ static const ArgandPropertyDescriptor scrollbar_property = {
     .read = read_indicator_value, .prepare = prepare_indicator_value, .finish = finish_indicator_value
 };
 
+/* How many glyphs a kind's options borrow: a bar's ramp steps, a wait mark's frames. */
+static size_t borrowed_count(IndicatorKind kind, const IndicatorOptions *options)
+{
+    return kind == PROGRESS ? options->progress.ramp.count : kind == WAIT ? options->wait.frames.count : 0;
+}
+
+/* Copy the glyphs the options borrow and point the options at the copy.
+ * The previous copy is the caller's to release once nothing can fail. */
+static ArgandResult own_glyphs(Indicator *state, IndicatorKind kind, IndicatorOptions *options, ArgandGlyph **out)
+{
+    const size_t count = borrowed_count(kind,options);
+    *out = NULL;
+    if (!count) return ARGAND_RESULT_OK;
+    const ArgandGlyph *glyphs = kind == PROGRESS ? options->progress.ramp.steps : options->wait.frames.glyphs;
+    if (count > SIZE_MAX / sizeof(*glyphs)) return ARGAND_RESULT_ALLOCATION_FAILED;
+    ArgandGlyph *copy = argand_allocate(&state->allocator,count * sizeof(*copy),ARGAND_ALIGNMENT(ArgandGlyph));
+    if (!copy) return ARGAND_RESULT_ALLOCATION_FAILED;
+    memcpy(copy,glyphs,count * sizeof(*copy));
+    if (kind == PROGRESS) options->progress.ramp.steps = copy;
+    else options->wait.frames.glyphs = copy;
+    *out = copy;
+    return ARGAND_RESULT_OK;
+}
+
+static void keep_glyphs(Indicator *state, ArgandGlyph *copy, size_t count)
+{
+    if (state->glyphs) argand_release(&state->allocator,state->glyphs,state->glyph_count * sizeof(*state->glyphs),ARGAND_ALIGNMENT(ArgandGlyph));
+    state->glyphs = copy;
+    state->glyph_count = copy ? count : 0;
+}
+
 /* Give the state an owned copy of a wait sequence and point its options at it. */
 static ArgandResult own_sequence(Indicator *state, IndicatorKind kind, IndicatorOptions *options)
 {
@@ -394,7 +431,12 @@ static ArgandResult mount_indicator(ArgandTree *tree, ArgandNodeId parent, Argan
     tree->busy = false;
     if (!state) return ARGAND_RESULT_ALLOCATION_FAILED;
     *state = (Indicator){.allocator=tree->allocator,.kind=kind};
-    result = own_sequence(state,kind,&options);
+    ArgandGlyph *glyphs;
+    result = own_glyphs(state,kind,&options,&glyphs);
+    if (result == ARGAND_RESULT_OK) {
+        keep_glyphs(state,glyphs,borrowed_count(kind,&options));
+        result = own_sequence(state,kind,&options);
+    }
     if (result != ARGAND_RESULT_OK) {
         dispose_indicator(state);
         return result;
@@ -435,7 +477,8 @@ static bool same_bar(IndicatorKind kind, const IndicatorOptions *now, const Indi
         const ArgandProgressOptions *a = &now->progress, *b = &next->progress;
         return a->value == b->value && a->maximum == b->maximum && argand_cell_style_same(a->filled,b->filled) &&
             argand_cell_style_same(a->remaining,b->remaining) && a->vertical == b->vertical && a->reversed == b->reversed &&
-            a->ascii == b->ascii && !memcmp(&a->ramp,&b->ramp,sizeof(a->ramp));
+            a->ascii == b->ascii && a->ramp.count == b->ramp.count &&
+            (!a->ramp.count || !memcmp(a->ramp.steps,b->ramp.steps,a->ramp.count * sizeof(*a->ramp.steps)));
     }
     if (kind != SCROLLBAR) return false;
     const ArgandScrollBarOptions *a = &now->scrollbar, *b = &next->scrollbar;
@@ -459,8 +502,15 @@ static ArgandResult set_indicator(ArgandTree *tree, ArgandNodeId node, Indicator
     if (same_bar(kind,&state->options,&options)) return ARGAND_RESULT_OK;
     const bool rotates = kind == PROGRESS ? state->options.progress.vertical != options.progress.vertical :
         kind == SCROLLBAR && state->options.scrollbar.vertical != options.scrollbar.vertical;
-    result = own_sequence(state,kind,&options);
+    ArgandGlyph *glyphs;
+    result = own_glyphs(state,kind,&options,&glyphs);
     if (result != ARGAND_RESULT_OK) return result;
+    result = own_sequence(state,kind,&options);
+    if (result != ARGAND_RESULT_OK) {
+        if (glyphs) argand_release(&state->allocator,glyphs,borrowed_count(kind,&options) * sizeof(*glyphs),ARGAND_ALIGNMENT(ArgandGlyph));
+        return result;
+    }
+    keep_glyphs(state,glyphs,borrowed_count(kind,&options));
     if (kind == WAIT && !options.wait.sequence.count && state->sequence) {
         argand_release(&state->allocator,state->sequence,state->sequence_bytes,1);
         state->sequence = NULL;

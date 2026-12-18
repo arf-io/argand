@@ -4,7 +4,7 @@ import unittest
 from dataclasses import replace
 
 from argand import CallError, NativeError, Tree
-from argand.canvas import SamplingMode
+from argand.canvas import GlyphStyle
 from argand.plot import (DigitsCellFace, DigitsFace, DigitsInk, DigitsOptions, PlotDatum, PlotInk, PlotKind,
                            PlotMarker, PlotOptions, PlotReveal, PlotRevealStyle)
 from argand.raw import lib
@@ -19,7 +19,7 @@ UNIT = ((0, 1), (0, 1))
 class BarTests(unittest.TestCase):
     def test_slots_grow_and_wipe(self):
         data = (PlotDatum(0, 1, RED), PlotDatum(1, .5, BLUE))
-        options = PlotOptions(kind=PlotKind.BARS, data=data, domain=UNIT, sampling=SamplingMode.BRAILLE,
+        options = PlotOptions(kind=PlotKind.BARS, data=data, domain=UNIT, sampling=GlyphStyle.BRAILLE,
                               sample_colors=True, foreground=RED, background=CLEAR_INK)
         with Tree() as tree:
             node = tree.mount_plot(options)
@@ -55,7 +55,7 @@ class BarTests(unittest.TestCase):
             return BLUE if at.index else None
 
         options = PlotOptions(kind=PlotKind.BARS, data=((0, 1, RED), (1, .5, RED)), domain=UNIT,
-                              sampling=SamplingMode.BRAILLE, sample_colors=True, foreground=RED,
+                              sampling=GlyphStyle.BRAILLE, sample_colors=True, foreground=RED,
                               background=CLEAR_INK, ink=PlotInk(color=ink))
         with Tree() as tree:
             node = tree.mount_plot(options)
@@ -75,7 +75,7 @@ class BarTests(unittest.TestCase):
 
 class PieAndScatterTests(unittest.TestCase):
     def test_pie_start_sweep_and_rim(self):
-        pie = PlotOptions(kind=PlotKind.PIE, data=((0, 1, RED), (1, 1, BLUE)), sampling=SamplingMode.BRAILLE,
+        pie = PlotOptions(kind=PlotKind.PIE, data=((0, 1, RED), (1, 1, BLUE)), sampling=GlyphStyle.BRAILLE,
                           sample_colors=True, background=CLEAR_INK)
         with Tree() as tree:
             node = tree.mount_plot(pie)
@@ -107,10 +107,10 @@ class PieAndScatterTests(unittest.TestCase):
             offsets.append(offset)
             return 0.25
 
-        pie = PlotOptions(kind=PlotKind.PIE, data=((0, 1, RED), (1, 1, BLUE)), sampling=SamplingMode.BRAILLE,
+        pie = PlotOptions(kind=PlotKind.PIE, data=((0, 1, RED), (1, 1, BLUE)), sampling=GlyphStyle.BRAILLE,
                           sample_colors=True, turn=turn)
         scatter = PlotOptions(kind=PlotKind.SCATTER, data=((.9, 1, RED),), domain=UNIT,
-                              sampling=SamplingMode.BRAILLE, foreground=RED, background=CLEAR_INK)
+                              sampling=GlyphStyle.BRAILLE, foreground=RED, background=CLEAR_INK)
         with Tree() as tree:
             tree.mount_plot(pie)
             publish(tree, 8, 4)
@@ -141,7 +141,7 @@ class DigitsTests(unittest.TestCase):
             return (color[0], 200 if segment.now >= 100 else 0, color[2], 255)
 
         number = DigitsOptions(value=7, foreground=RED, background=CLEAR_INK, face=DigitsFace.SEGMENTS,
-                               minimum_digits=2, sampling=SamplingMode.BRAILLE,
+                               minimum_digits=2, sampling=GlyphStyle.BRAILLE,
                                ink=DigitsInk(color=hue_by_slot, repaint_us=100))
         with Tree() as tree:
             node = tree.mount_digits(number)

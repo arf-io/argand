@@ -1,6 +1,6 @@
 /* argand_app.h: run a scene document as a terminal application.
  *
- * One header on the plain SDK, with no other code behind it. The Studio's C
+ * One header on the plain SDK, with no other code behind it. Argand Stage's C
  * export includes it; so can anything else that has a document and wants a
  * window for it.
  *
@@ -15,7 +15,7 @@
  * and Ctrl+C leave. LIVE_JSON (or NULL) is the screen's live data, run
  * by <argand/scene_feed.h> before the feed on every frame.
  *
- * Headless, as every Studio export in every language runs:
+ * Headless, as every Argand Stage export in every language runs:
  *
  *   program --seconds S [--fps N] [--dump PATH]
  *
@@ -23,8 +23,8 @@
  * while that is within S, the live data's clock showing midnight, 1 January
  * 1970, plus the scene's time, and the last frame is
  * written to PATH, one line per cell: x y scalar fg bg lead, colours
- * flattened over black. The Studio writes the same cells for the same
- * screen (argand-studio FILE --scene-dump PATH --scene-seconds S).
+ * flattened over black. Argand Stage writes the same cells for the same
+ * screen (argand-stage FILE --scene-dump PATH --scene-seconds S).
  *
  * ARGAND_APP_CHECK=SECONDS in the environment runs the program without a
  * terminal instead: the feed and the clock for that long at 30 frames a
@@ -293,7 +293,7 @@ int argand_app_main(int argc, char **argv, const char *title, const char *steps,
                                            .paint = argand_app_paint, .event = argand_app_event};
     ArgandApp app = {.design = {columns, rows}, .feed = feed, .user = user};
     const char *dump = NULL;
-    double seconds = -1.0, fps = 30.0;
+    double seconds = -1.0, fps = 60.0;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--dump") && i + 1 < argc) dump = argv[++i];
         else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atof(argv[++i]);
@@ -341,7 +341,7 @@ int argand_app_main(int argc, char **argv, const char *title, const char *steps,
             goto done;
         }
     }
-    /* The document, then the scene at time zero, drawn once: as the Studio's stage opens it. */
+    /* The document, then the scene at time zero, drawn once: as Argand Stage opens it. */
     if (argand_scene_command(app.scene, (ArgandByteView){steps, strlen(steps)}) != ARGAND_RESULT_OK ||
         argand_scene_advance(app.scene, 0, ARGAND_MOTION_FULL) != ARGAND_RESULT_OK ||
         argand_scene_render(app.scene, app.design, &app.frame) != ARGAND_RESULT_OK) {
@@ -371,6 +371,9 @@ int argand_app_main(int argc, char **argv, const char *title, const char *steps,
         .alternate_screen = true, .hide_cursor = true, .report_focus = true, .catch_signals = true,
     };
     if (argand_posix_host_open(tree, 0, NULL, &options, &host) != ARGAND_RESULT_OK) goto done;
+    /* At the end of a synchronized frame tmux paints its whole pane again: it gets the changes alone. */
+    const ArgandPosixHostTuning tuning = {.unsynchronized = getenv("TMUX") != NULL};
+    (void)argand_posix_host_tune(host, &tuning);
     /* Placed and focused before any input is read: what is typed before the first picture reaches the screen. */
     if (argand_tree_publish(tree, app.design) == ARGAND_RESULT_OK) (void)argand_tree_set_focus(tree, stage);
     const ArgandDispatchPolicy policy = {.traverse_focus = false};

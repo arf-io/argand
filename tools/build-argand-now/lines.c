@@ -148,7 +148,7 @@ Step run_step(StepName name, const char *const words[STEP_WORDS])
         {.title = "Build the SDK", .doing = "Compiling the library and the hosts that go with it.", .share = 12},
         {.title = "Install the SDK", .doing = "Copying the library and its headers to where programs find them.", .share = 1},
         {.title = "Set up the applications", .doing = "Finding the SDK that was just installed.", .share = 3},
-        {.title = "Build the applications", .doing = "Compiling the Gallery, its exhibits and the Studio.", .share = 60},
+        {.title = "Build the applications", .doing = "Compiling the Gallery, its exhibits and Argand Stage.", .share = 60},
         {.title = "Check the source", .doing = "Comparing every file with the latest release.", .share = 2},
     };
     Step step = steps[name];

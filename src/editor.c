@@ -208,13 +208,13 @@ static bool line_break_at(const ArgandText *text, size_t index)
            argand_text_hard_break(scalar);
 }
 
-ArgandResult argand_editor_move(ArgandEditor *editor, ArgandEditorMove move, bool extend)
+ArgandResult argand_editor_move(ArgandEditor *editor, ArgandTextMove move, bool extend)
 {
-    if (!editor || move < ARGAND_EDITOR_PREVIOUS_CLUSTER || move > ARGAND_EDITOR_DOCUMENT_END)
+    if (!editor || move < ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER || move > ARGAND_TEXT_MOVE_DOCUMENT_END)
         return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandEditorSelection selection = editor->selection;
-    const bool previous = move == ARGAND_EDITOR_PREVIOUS_CLUSTER;
-    const bool next = move == ARGAND_EDITOR_NEXT_CLUSTER;
+    const bool previous = move == ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER;
+    const bool next = move == ARGAND_TEXT_MOVE_NEXT_CLUSTER;
     if (!extend && (previous || next) && selection.anchor.offset != selection.active.offset) {
         const bool active_is_earlier = selection.active.offset < selection.anchor.offset;
         place_caret(editor, previous == active_is_earlier ? selection.active : selection.anchor, false);
@@ -226,22 +226,23 @@ ArgandResult argand_editor_move(ArgandEditor *editor, ArgandEditorMove move, boo
     const size_t current = boundary_at_or_after(text, selection.active.offset);
     size_t index = current;
     switch (move) {
-        case ARGAND_EDITOR_PREVIOUS_CLUSTER:
+        case ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER:
             if (index > 0) --index;
             break;
-        case ARGAND_EDITOR_NEXT_CLUSTER:
+        case ARGAND_TEXT_MOVE_NEXT_CLUSTER:
             if (index < count) ++index;
             break;
-        case ARGAND_EDITOR_LINE_START:
+        case ARGAND_TEXT_MOVE_LINE_START:
             while (index > 0 && !line_break_at(text, index - 1)) --index;
             break;
-        case ARGAND_EDITOR_LINE_END:
+        case ARGAND_TEXT_MOVE_LINE_END:
             while (index < count && !line_break_at(text, index)) ++index;
             break;
-        case ARGAND_EDITOR_DOCUMENT_START: index = 0; break;
-        case ARGAND_EDITOR_DOCUMENT_END: index = count; break;
+        case ARGAND_TEXT_MOVE_DOCUMENT_START: index = 0; break;
+        case ARGAND_TEXT_MOVE_DOCUMENT_END: index = count; break;
+        default: return ARGAND_RESULT_INVALID_ARGUMENT;   /* refused above: a modal editor's own moves */
     }
-    const bool leading = previous || move == ARGAND_EDITOR_LINE_START || move == ARGAND_EDITOR_DOCUMENT_START;
+    const bool leading = previous || move == ARGAND_TEXT_MOVE_LINE_START || move == ARGAND_TEXT_MOVE_DOCUMENT_START;
     const ArgandCaret caret = (previous || next) && index == current ? selection.active :
         (ArgandCaret){.offset = boundary_offset(text, index), .affinity = leading ? ARGAND_CARET_LEADING : ARGAND_CARET_TRAILING};
     place_caret(editor, caret, extend);

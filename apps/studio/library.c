@@ -2,7 +2,7 @@
  *
  * Screens are saved as <library>/<name>.argand.json, listed in
  * <library>/index.json. In a terminal the library is a Git repository: the
- * Studio initialises it on the first save and commits every save, running
+ * Argand Stage initialises it on the first save and commits every save, running
  * the git program directly (no shell), always with -C <library> and only
  * once <library>/.git exists, so it never commits into a repository the
  * library happens to sit inside. It never adds a remote and never pushes by
@@ -19,7 +19,7 @@
  * Whether the public Gallery may show a screen is asked in the Save sheet
  * (save.c) and kept in the screen. With a yes, Share writes a submission
  * under <library>/shared/<name>/ (terminal) or opens a new-issue page to
- * attach the downloaded files to (page). Nothing is sent by the Studio. */
+ * attach the downloaded files to (page). Nothing is sent by Argand Stage. */
 #include "studio.h"
 
 #ifndef AK_WEB_PAGE
@@ -225,7 +225,7 @@ static int commit(const char *message, const char *const *files, char *out, size
     int status = git(out, capacity, add);
     if (status) return status;
     const char *with_name[] = {"-c", "commit.gpgsign=false", "commit", "-q", "-m", message, NULL};
-    const char *without_name[] = {"-c", "commit.gpgsign=false", "-c", "user.name=Argand Studio", "-c", "user.email=studio@localhost",
+    const char *without_name[] = {"-c", "commit.gpgsign=false", "-c", "user.name=Argand Stage", "-c", "user.email=studio@localhost",
                                   "commit", "-q", "-m", message, NULL};
     status = git(out, capacity, name[0] ? with_name : without_name);
     /* Nothing changed since the last save: not a failure. */
@@ -746,7 +746,7 @@ void library_share(Studio *studio)
     if (held) write_whole(path, held);
     free(held);
     snprintf(url, sizeof url, "https://github.com/arf-io/argand/issues/new?title=Gallery%%20submission%%3A%%20%s&body="
-                              "Attach%%20%s%%2C%%20which%%20the%%20Studio%%20offers%%20at%%20its%%20bottom%%20right.%%20"
+                              "Attach%%20%s%%2C%%20which%%20the%%20Argand Stage%%20offers%%20at%%20its%%20bottom%%20right.%%20"
                               "I%%20agree%%20that%%20this%%20screen%%20may%%20be%%20shown%%20in%%20the%%20public%%20Gallery%%20(answered%%20%s).",
              slug, file, studio->project.share_date);
     ak_app_open(url);
@@ -766,10 +766,10 @@ void library_share(Studio *studio)
     SjBuffer note = {0};
     sj_puts(&note, "# ");
     md_safe(&note, studio->project.name);
-    sj_puts(&note, "\n\nA screen made in Argand Studio, offered for the public Gallery.\n\n- Author: ");
+    sj_puts(&note, "\n\nA screen made in Argand Stage, offered for the public Gallery.\n\n- Author: ");
     md_safe(&note, author);
-    sj_printf(&note, "\n- Consent to show it: %s (answered in the Studio)\n- Prepared: %s\n\n"
-                     "| File | What |\n|---|---|\n| `scene.json` | The scene document. |\n| `project.json` | The Studio project. |\n"
+    sj_printf(&note, "\n- Consent to show it: %s (answered in Argand Stage)\n- Prepared: %s\n\n"
+                     "| File | What |\n|---|---|\n| `scene.json` | The scene document. |\n| `project.json` | Argand Stage project. |\n"
                      "| `preview.cells` | A frame of it (render with tools/render/cells2png.py). |\n\n"
                      "To send it, open a new issue at https://github.com/arf-io/argand/issues/new and attach this directory as a zip.\n",
               studio->project.share_date, when);

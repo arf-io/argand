@@ -268,7 +268,7 @@ int main(void)
     paint_options.passes = 2;
     CHECK(argand_particle_emitter_paint(emitter,10,layer,&paint_options) == ARGAND_RESULT_OK);
     CHECK(calls.shared == 1 && calls.painted[0] == 1 && calls.painted[1] == 1);
-    ArgandLayerCell cell;
+    ArgandDrawnCell cell;
     for (int32_t x = 0; x < 8; ++x) {
         CHECK(argand_cell_layer_get(layer,(ArgandCellPoint){x,1},&cell) == ARGAND_RESULT_OK);
         const bool live = x%2 == 0 && x < 6;

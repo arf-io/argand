@@ -64,7 +64,19 @@ static int flow(void)
     const ArgandFlowStage stages[] = {{.transit_us=US(2),.residence_us=0},{.transit_us=US(1),.residence_us=US(1)},{.transit_us=0,.residence_us=US(1)}};
     const ArgandFlowInput inputs[] = {{.begin_us=US(1),.end_us=US(4),.rate=6},{.begin_us=US(5),.end_us=US(6),.rate=2}};
     const ArgandFlow channel = {.stages=stages,.stage_count=3,.inputs=inputs,.input_count=2};
-    ArgandFlowSample sample;
+    ArgandFlowPort ports[4];
+    double retained[3];
+    ArgandFlowSample sample = {.ports=ports,.retained=retained,.capacity=3};
+    /* Storage for fewer stages than the flow has is refused and left as it was; so is no storage. */
+    ArgandFlowSample short_sample = {.ports=ports,.retained=retained,.capacity=2};
+    ports[0].volume = -1;
+    CHECK(argand_flow_sample(&channel,US(3),&short_sample)==ARGAND_RESULT_OUT_OF_RANGE && ports[0].volume==-1 && !short_sample.stage_count);
+    CHECK(argand_flow_sample(&channel,US(3),&(ArgandFlowSample){.ports=NULL,.retained=retained,.capacity=3})==ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_flow_sample(&channel,US(3),&(ArgandFlowSample){.ports=ports,.retained=NULL,.capacity=3})==ARGAND_RESULT_INVALID_ARGUMENT);
+    /* A flow with no stages needs only the inlet. */
+    ArgandFlowSample inlet = {.ports=ports,.retained=NULL,.capacity=0};
+    OK(argand_flow_sample(&(ArgandFlow){.stages=NULL,.stage_count=0,.inputs=inputs,.input_count=2},US(3),&inlet));
+    CHECK(inlet.stage_count==0 && ports[0].volume==12);
     OK(argand_flow_sample(&channel,US(3),&sample));
     CHECK(sample.stage_count==3 && sample.ports[0].volume==12 && sample.ports[0].rate==6);
     CHECK(sample.ports[1].volume==0 && sample.ports[1].rate==6 && sample.retained[0]==12);
@@ -149,7 +161,9 @@ static int fp_environment(void)
     CHECK(fegetenv(&saved)==0 && fesetround(FE_DOWNWARD)==0 &&
           feclearexcept(FE_ALL_EXCEPT)==0 && feraiseexcept(FE_DIVBYZERO)==0);
     const int before = fetestexcept(FE_ALL_EXCEPT);
-    ArgandFlowSample sample;
+    ArgandFlowPort ports[2];
+    double retained[1];
+    ArgandFlowSample sample = {.ports=ports,.retained=retained,.capacity=1};
     const ArgandFlowStage stage = {.transit_us=0,.residence_us=123456};
     const ArgandFlowInput input = {.begin_us=0,.end_us=US(1),.rate=.13};
     OK(argand_flow_sample(&(ArgandFlow){.stages=&stage,.stage_count=1,.inputs=&input,.input_count=1},321123,&sample));

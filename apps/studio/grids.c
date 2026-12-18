@@ -1,6 +1,6 @@
 /* A resource that holds columns by rows of something: an image its pixels, a
  * frame or a drawing its cells. The scene takes it only when its list has exactly that
- * many, so the Studio changes the two together, in one step: a smaller size
+ * many, so Argand Stage changes the two together, in one step: a smaller size
  * cuts what is outside it, a larger one is filled with what is at its edge. */
 #include "studio.h"
 

@@ -46,7 +46,7 @@ func TestPromptPaintsItsFieldSelectionAndInkWithStarsBeneathTheText(t *testing.T
 	mustOK(t, tree.Publish(size))
 	deadline, err := tree.NextUpdate()
 	mustOK(t, err)
-	if !deadline.Scheduled || deadline.At != 33333 {
+	if !deadline.Scheduled || deadline.At != 16666 {
 		t.Fatalf("a prompt with a material asks for %+v", deadline)
 	}
 	cell := func(x, y int32) Cell {

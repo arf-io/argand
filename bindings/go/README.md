@@ -1,6 +1,7 @@
 # Argand for Go
 
-Use Argand from Go. The module calls the C library through cgo, so you need
+Charts, windows, weather and the rest of Argand, from Go. The module calls the C
+library through cgo, so you need
 Go 1.23 or newer, a C11 compiler, CMake 3.20 or newer and an installed
 Argand C SDK. The `argand-config` command finds the libraries in that
 SDK and writes the build settings Go needs, with a hash of the SDK in them,
@@ -22,9 +23,9 @@ go run -tags "$ARGAND_GO_TAGS" ./examples/signal
 
 Enter `+` or `-` to change the Signal meter level and `q` to quit.
 The example accepts line-oriented input and leaves terminal control with
-its host. Go 0.1.0 uses the module path
+its host. Go 0.3.0 uses the module path
 `github.com/arf-io/argand/bindings/go`. Use that path in imports and
-when running `go run github.com/arf-io/argand/bindings/go/cmd/argand-config@v0.1.0`
+when running `go run github.com/arf-io/argand/bindings/go/cmd/argand-config@v0.3.0`
 from a consumer.
 
 The configuration command selects the core by default. Use

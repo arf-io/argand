@@ -314,11 +314,12 @@ static void drift_never_runs_out(void)
 }
 
 /* A custom look: one bright hash mark per star. The style's twinkle scales it. */
-static ArgandResult hashes(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth, ArgandStarLook *out)
+static ArgandResult hashes(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth, ArgandStarLook *out,
+                           ArgandStarMark *marks, size_t capacity)
 {
-    (void)user; (void)view; (void)star; (void)distance; (void)depth;
+    (void)user; (void)view; (void)star; (void)distance; (void)depth; (void)capacity;
     *out = (ArgandStarLook){.color = {255, 255, 255, 255}, .mark_count = 1};
-    out->marks[0] = (ArgandStarMark){.alpha = 1, .scalar = '#'};
+    marks[0] = (ArgandStarMark){.alpha = 1, .scalar = '#'};
     return ARGAND_RESULT_OK;
 }
 
@@ -538,7 +539,7 @@ static void mounted(void)
     OK(argand_tree_publish(tree, SIZE));
     CHECK(tree_matches(tree, layers, 2, options.view, 0));
     /* No cadence was given: a sky that moves asks for 30 frames a second. */
-    CHECK(argand_tree_next_update(tree).scheduled && argand_tree_next_update(tree).at == 33333);
+    CHECK(argand_tree_next_update(tree).scheduled && argand_tree_next_update(tree).at == ARGAND_FRAME_US);
     ArgandFrame *first;
     OK(argand_frame_create(NULL, SIZE, &first));
     for (int32_t y = 0; y < H; ++y) for (int32_t x = 0; x < W; ++x) {

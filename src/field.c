@@ -86,7 +86,7 @@ static ArgandResult validate_field(const ArgandField *field, ArgandMotionPolicy 
         !finite_point(r->origin) || !finite_point(r->aspect) || r->aspect.x <= 0 || r->aspect.y <= 0 ||
         !(r->first_radius >= 0 && isfinite(r->first_radius) && r->last_radius >= 0 && isfinite(r->last_radius) &&
           r->width > 0 && isfinite(r->width) && r->peak >= 0 && r->peak <= 1)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    return r->rings <= ARGAND_FIELD_MAX_RINGS ? ARGAND_RESULT_OK : ARGAND_RESULT_OUT_OF_RANGE;
+    return r->rings <= (r->max_rings ? r->max_rings : ARGAND_FIELD_MAX_RINGS) ? ARGAND_RESULT_OK : ARGAND_RESULT_OUT_OF_RANGE;
 }
 
 static bool ring_birth(const ArgandRippleField *r, uint32_t index, ArgandTimeUs *birth)

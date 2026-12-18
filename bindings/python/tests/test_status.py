@@ -67,8 +67,12 @@ class StatusAreaTests(unittest.TestCase):
             tree.dismiss_status(area, first)
             self.assertEqual(tree.status_record(area, first).state, StatusState.DISMISSED)
             self.assertIsNone(tree.peek_status_event())
-            with self.assertRaises(ValueError):
+            # Past the area's limit of actions (4 unless raised) the library refuses.
+            with self.assertRaises(NativeError) as refused:
                 tree.post_status(area, StatusMessage("x", actions=(StatusAction(1, "a"),) * 5))
+            self.assertEqual(refused.exception.code, lib.ARGAND_RESULT_OUT_OF_RANGE)
+            tree.set_status_area(area, StatusAreaOptions(text=WHITE, ink=ink, max_actions=5))
+            tree.post_status(area, StatusMessage("x", actions=tuple(StatusAction(i + 1, "a") for i in range(5))))
 
             def explode(message, cluster, cell, now, tint):
                 raise ValueError("ink failed")

@@ -143,6 +143,10 @@ export interface SceneOptions {
     readonly resources?: number;
     /** What a component pack may be; each absent or zero member is stock. */
     readonly packs?: PackLimits;
+    /** The longest value path, its end included; 1024 when absent. */
+    readonly storePathBytes?: number;
+    /** The longest id of an element or a resource, its end included; 256 when absent. */
+    readonly idBytes?: number;
     /** Register the stock vocabulary of every linked library; true when omitted. */
     readonly stock?: boolean;
 }
@@ -181,7 +185,7 @@ export interface Scene {
     /** A component made from an element of the scene and what is inside it (docs/PACKS.md), ready for packPut. */
     makeComponent(request: string | object): unknown;
     /** The scene commands in the source of a program in C, Rust, Go, Python or TypeScript (chosen by the extension of
-     * name), read without running it: the commands with their lines, live data, packs, a Studio project carried in
+     * name), read without running it: the commands with their lines, live data, packs, an Argand Stage project carried in
      * comments, and each part not read or given a value, by line. A refusal throws a SceneError saying why. */
     importSource(name: string, source: string | Uint8Array): unknown;
     registerOp(op: SceneOp): void;

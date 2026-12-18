@@ -24,28 +24,40 @@ static unsigned beats_for(ArgandTimeUs took)
     return beats > AK_PACE_MOST ? AK_PACE_MOST : (unsigned)beats;
 }
 
+/* How many beats leave it a quarter of their time to spare. */
+static unsigned roomy_for(ArgandTimeUs took) { return beats_for(took + took / 3); }
+
 void ak_pace_done(AkPace *pace, ArgandTimeUs began, ArgandTimeUs done)
 {
     if (done < began) done = began;
-    if (!pace->every) *pace = (AkPace){.from = began, .every = 1};
+    if (!pace->every) *pace = (AkPace){.from = began, .every = 1, .wait = AK_PACE_SPARE};
     const unsigned needs = beats_for(done - began);
     if (needs > pace->every) {
         pace->late += AK_PACE_LATE;
-        if (needs > pace->need) pace->need = needs;
+        if (!pace->need || needs < pace->need) pace->need = needs;
     } else if (pace->late && !--pace->late) {
         pace->need = 0;
     }
     if (pace->late >= AK_PACE_TURN) {
         pace->every = pace->need;
-        pace->late = pace->need = pace->spare = 0;
+        pace->late = pace->need = pace->spare = pace->fit = 0;
+        const bool lasted = !pace->quicker || done - pace->quicker >= (ArgandTimeUs)AK_PACE_LASTED * 1000000 / AK_PACE_SECOND;
+        pace->wait = lasted ? AK_PACE_SPARE : pace->wait * 2 < AK_PACE_SPARE_MOST ? pace->wait * 2 : AK_PACE_SPARE_MOST;
     }
     /* Quicker only where nearly every picture would have a quarter of its time to spare there: a beat that changes back
      * and forth is the thing to avoid. */
-    if (pace->every > 1 && (done - began) * 4 < (ArgandTimeUs)(pace->every - 1) * 3 * 1000000 / AK_PACE_SECOND) ++pace->spare;
-    else pace->spare -= pace->spare < 2 * AK_PACE_LATE ? pace->spare : 2 * AK_PACE_LATE;
-    if (pace->spare >= AK_PACE_SPARE / pace->every) {
-        --pace->every;
-        pace->late = pace->need = pace->spare = 0;
+    const unsigned roomy = roomy_for(done - began);
+    if (roomy < pace->every) {
+        ++pace->spare;
+        if (roomy > pace->fit) pace->fit = roomy;
+    } else {
+        pace->spare -= pace->spare < 2 * AK_PACE_LATE ? pace->spare : 2 * AK_PACE_LATE;
+    }
+    if (!pace->spare) pace->fit = 0;
+    if (pace->fit && pace->spare >= pace->wait / pace->every) {
+        pace->every = pace->fit;
+        pace->late = pace->need = pace->spare = pace->fit = 0;
+        pace->quicker = done;
     }
     /* Between beats, after a key on a picture that stood still, the beat that was next stays next. */
     if (began >= ak_pace_due(pace)) pace->beat += pace->every;

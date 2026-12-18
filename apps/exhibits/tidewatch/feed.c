@@ -37,7 +37,7 @@
 #define NET_SLOTS 60
 #define AREA_BARS 180       /* bars in a filled chart: about one per column of braille */
 #define SAMPLE_SECONDS 0.5
-#define FEED_US 90000
+#define FEED_US ARGAND_FRAME_US
 
 /* The Tidal Glass story. */
 #define FAINT "#2d505e"
@@ -687,7 +687,7 @@ static void tidewatch_close(Exhibit *exhibit)
 
 const ExhibitSpec exhibit_tidewatch = {
     .id = "tidewatch", .title = "TIDEWATCH",
-    .line = "Processors, memory, load, network and disk, updated twice a second.",
+    .line = "Processors, memory, load, network and disk of the computer it runs on, twice a second. In a browser it makes the numbers up.",
     .medium = "panel \xc2\xb7 text-effect \xc2\xb7 digits \xc2\xb7 plot (braille line) \xc2\xb7 progress \xc2\xb7 label \xc2\xb7 paint",
     .story = AK_STORY_TIDAL, .document = doc_tidewatch, .open = tidewatch_open, .feed = feed, .close = tidewatch_close, .input = tidewatch_input,
     .code = EXHIBIT_SOURCES_tidewatch,

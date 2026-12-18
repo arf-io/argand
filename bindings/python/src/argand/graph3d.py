@@ -104,6 +104,8 @@ class LayoutOptions:
     packed: PackedControls = field(default_factory=PackedControls)
     grid: GridControls = field(default_factory=GridControls)
     math: Math | None = None
+    max_nodes: int = 0  # The most nodes it takes; zero is MAX_NODES.
+    max_edges: int = 0  # The most edges it takes; zero is MAX_EDGES.
 
 
 @dataclass(frozen=True)
@@ -127,7 +129,7 @@ class LayoutSummary:
 
 def layout(nodes, edges=(), options=LayoutOptions()):
     """Place a graph. Returns (placements in input order, summary)."""
-    if len(nodes) > MAX_NODES or len(edges) > MAX_EDGES:
+    if len(nodes) > (options.max_nodes or MAX_NODES) or len(edges) > (options.max_edges or MAX_EDGES):
         raise ValueError("graph exceeds the layout's node or edge limit")
     call, keep = Call(), []
     node_records = ffi.new("ArgandGraphSpatialNode[]", [
@@ -142,7 +144,7 @@ def layout(nodes, edges=(), options=LayoutOptions()):
     grid["origin"] = vec3(options.grid.origin)
     native = ffi.new("ArgandGraphSpatialLayoutOptions *", {
         "kind": options.kind, "mode": options.mode, "axis": options.axis, "flat": options.flat,
-        "packed": packed, "grid": grid})
+        "packed": packed, "grid": grid, "max_nodes": options.max_nodes, "max_edges": options.max_edges})
     if options.math is not None:
         native.math = options.math._native(call, keep)[0]
     placed = ffi.new("ArgandGraphSpatialPlacement[]", max(len(nodes), 1))

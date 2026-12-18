@@ -18,7 +18,7 @@ Contents
 | Ownership, operations and their errors, per family | `docs/component-contracts.json` (indexed by `docs/COMPONENTS.md`) |
 | The basic controls in one table, and how to change their look | `docs/CONTROL-REFERENCE.md` |
 | An area's headers, options, example program and tests | `docs/areas/README.md` and its pages |
-| A working fragment of every component and effect, with fields | `apps/studio/starters.json` (137 entries, grouped) |
+| A working fragment of every component and effect, with fields | `apps/studio/starters.json` (143 entries, grouped) |
 | Ready compositions with motion, palettes and rules | `packs/*.json`, listed under `"packs"` in help when registered ([packs.md](packs.md)) |
 | A complete screen that combines them | `apps/exhibits/*/scene.json` |
 
@@ -45,7 +45,13 @@ python3 -c "
 import json; d = json.load(open('help.json'))
 op = next(o for o in d['operations'] if o['op'] == 'choice')
 for f in op['fields']: print(f['name'], f['type'], f.get('choices', ''), '-', f.get('help', ''))"
-# the Studio's working fragments for one op
+# every component a person would name, by group, with its looks (packs/components.json:
+# Argand Stage's shelf, and what a look is drawn by: a starter or a pack entry)
+python3 -c "
+import json
+for c in json.load(open('packs/components.json'))['components']:
+    print(c['group'], '/', c['name'], ':', ', '.join(l['name'] for l in c['looks']))"
+# Argand Stage's working fragments for one op
 python3 -c "
 import json
 for s in json.load(open('apps/studio/starters.json')):

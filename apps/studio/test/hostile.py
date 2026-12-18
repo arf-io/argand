@@ -1,4 +1,4 @@
-"""Text from a file, written into what the Studio generates: every site checked by its structure.
+"""Text from a file, written into what Argand Stage generates: every site checked by its structure.
 
 Each hostile string goes into a project as its name, its note, a label's text, a source's label, a live data
 format, a piece id and a resource id, and into the name of an imported file. The export is then read, never run:
@@ -189,7 +189,7 @@ def check_program(path, lang, name, text_value, format_value):
         opening = text.index('"""')
         need('\\' not in head and text.index('"""', opening + 3) == text.index('comes in."""') + len('comes in.'), f'{path}: the docstring ends early')
     else:
-        need(lines[first + 1].strip() in ('//', '//!', '*', '* Made in Argand Studio. The scene is data: change it here, or reopen'),
+        need(lines[first + 1].strip() in ('//', '//!', '*', '* Made in Argand Stage. The scene is data: change it here, or reopen'),
              f'{path}: line {first + 2} is not the comment going on: {lines[first + 1][:40]!r}')
     (title_anchor, title_after), (scene_anchor, scene_after), (live_anchor, live_after) = ANCHORS[lang]
     need(literal_at(text, title_anchor, lang, title_after) == name, f'{path}: the title literal does not hold the name')
@@ -327,7 +327,7 @@ def run_hostile(studio, work, env, prefix, fixtures, benign_fences):
             cc = subprocess.run(['cc', '-fsyntax-only', '-std=c99', '-Werror=trigraphs', '-Wall', *['-D' + d for d in C_DEFINITIONS],
                                  '-I', include, '-I', os.path.join(out, 'c'), source], capture_output=True, text=True, timeout=300)
             need(cc.returncode == 0, f'{tag}: {source} does not pass -fsyntax-only: {cc.stderr[-600:]}')
-        # A name the Studio refuses: opening a project with it is refused, with the reason.
+        # A name Argand Stage refuses: opening a project with it is refused, with the reason.
         if refused_name:
             bad = os.path.join(work, f'h{k}-named.argand.json')
             with open(bad, 'w', encoding='utf-8') as f:

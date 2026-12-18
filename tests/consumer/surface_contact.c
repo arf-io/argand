@@ -29,13 +29,15 @@ static void stage_response(void)
                                      0x1.764ab19704dbcp+1};
     static const double rate[4] = {0x1.8000000000000p+1,0x1.7be73979b4b90p+1,0x1.74ac12b1be7fbp+1,
                                    0x1.40ce805cb2750p+1};
-    ArgandFlowSample s;
+    ArgandFlowPort s_ports[4], u_ports[4];
+    double s_retained[3], u_retained[3];
+    ArgandFlowSample s = {.ports=s_ports,.retained=s_retained,.capacity=3};
     OK(argand_flow_sample(&flow,3000000,&s));
     for (int k = 0; k < 4; ++k) CHECK(s.ports[k].volume == volume[k] && s.ports[k].rate == rate[k]);
     /* The stock method agrees to rounding. */
     ArgandFlow stock = flow;
     stock.method = ARGAND_FLOW_UNIFORMIZED;
-    ArgandFlowSample u;
+    ArgandFlowSample u = {.ports=u_ports,.retained=u_retained,.capacity=3};
     OK(argand_flow_sample(&stock,3000000,&u));
     for (int k = 0; k < 4; ++k) CHECK(near(u.ports[k].volume,volume[k],1e-12) && near(u.ports[k].rate,rate[k],1e-12));
     ArgandFlow bad = flow;
@@ -91,7 +93,9 @@ static void prism(void)
     const ArgandFlowStage stage = {.transit_us=0,.residence_us=250000};
     const ArgandFlowInput input = {.begin_us=0,.end_us=UINT64_MAX,.rate=1.3};
     const ArgandFlow flow = {.stages=&stage,.stage_count=1,.inputs=&input,.input_count=1,.method=ARGAND_FLOW_STEP_EXPONENTIAL,.series_terms=0,.scaling_norm=0};
-    ArgandFlowSample s;
+    ArgandFlowPort ports[2];
+    double retained[1];
+    ArgandFlowSample s = {.ports=ports,.retained=retained,.capacity=1};
     OK(argand_flow_sample(&flow,700000,&s));
     const ArgandFlowSection section = {.width=1.7,.speed=1.3,.maximum_depth=.9,.arithmetic=ARGAND_FLOW_SECTION_BINARY64};
     ArgandFlowSectionSample depth;

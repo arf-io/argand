@@ -22,12 +22,12 @@ typedef struct ArgandSpatialWeights {
 } ArgandSpatialWeights;
 
 typedef struct ArgandSpatialScreenBounds {
-    ArgandSpatialScreen minimum, maximum;
+    ArgandPoint minimum, maximum;
     bool empty;
 } ArgandSpatialScreenBounds;
 
 typedef struct ArgandSpatialScreenRatio {
-    ArgandSpatialScreen numerator, denominator;
+    ArgandPoint numerator, denominator;
 } ArgandSpatialScreenRatio;
 
 /* What plain doubles, with a bound on their error, can say of a triangle under a ray. Where neither miss nor hit is set,
@@ -42,8 +42,8 @@ static inline ArgandResult argand_spatial_end_projection(const fenv_t *saved, Ar
 {
     return argand_finish_standard_fp(saved) ? status : ARGAND_RESULT_OUT_OF_RANGE;
 }
-bool argand_spatial_screen_finite(ArgandSpatialScreen screen);
-bool argand_spatial_screen_inside(ArgandSpatialScreen screen);
+bool argand_spatial_screen_finite(ArgandPoint screen);
+bool argand_spatial_screen_inside(ArgandPoint screen);
 void argand_spatial_plane_score(const ArgandSpatialProjection *projection, ArgandSpatialPlane plane, ArgandVec3 view,
                              ArgandSpatialExact *out);
 bool argand_spatial_intersect_weights(const ArgandSpatialExact first[3], const ArgandSpatialExact second[3],
@@ -72,7 +72,7 @@ bool argand_spatial_quick_weights(const ArgandSpatialProjection *projection, Arg
  * written, when the error bound leaves more than one double possible. */
 bool argand_spatial_quick_mean(const ArgandSpatialQuick *quick, double a, double b, double c, double *out);
 /* Whether a screen position lies outside a triangle's bounds. */
-static inline bool argand_spatial_outside(const ArgandSpatialScreenBounds *bounds, ArgandSpatialScreen at)
+static inline bool argand_spatial_outside(const ArgandSpatialScreenBounds *bounds, ArgandPoint at)
 {
     return bounds->empty || at.x < bounds->minimum.x || at.x > bounds->maximum.x ||
            at.y < bounds->minimum.y || at.y > bounds->maximum.y;

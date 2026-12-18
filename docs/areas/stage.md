@@ -1,6 +1,8 @@
 # Stage components
 
-A stage is a screen described as a list of positioned nodes: text, boxes,
+Some screens are drawn more like a poster than like a form, with every piece
+exactly where you want it and a pattern moving slowly behind them. A stage is
+such a screen, described as a list of positioned nodes: text, boxes,
 rules, buttons, items, cursors, progress bars, bar charts, pies, donuts,
 scatter plots, lines, digits and edges, together with status areas,
 materials, a patterned scene background and an optional colour reduction.
@@ -95,7 +97,7 @@ list); its own `layers` then draw on cells over it. A `color-reduction`
 element (`reduction`: `ansi16` or `xterm256`, or `colors`) reduces every
 frame while it exists. A `paint` resource takes `stageInk` (one of the four
 inks) and `stageInkOptions`; as a material's ink with `indexStep` 1 it walks
-along a label's glyphs. A `digits` element takes `"face": "stage"`. The Studio's STAGE group has five stage backgrounds,
+along a label's glyphs. A `digits` element takes `"face": "stage"`. Argand Stage's STAGE group has five stage backgrounds,
 three reductions, three inked texts, a pulsing caret and stage digits.
 
 ## Headers involved

@@ -64,7 +64,7 @@ static void exact_undo_after_grapheme_join(void)
     equal_selection(editor, after);
     ArgandTextCluster old_mark, new_mark;
     CHECK(argand_text_cluster(argand_editor_text(editor), 1, &old_mark) == ARGAND_RESULT_OK);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_DOCUMENT_END, true) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_DOCUMENT_END, true) == ARGAND_RESULT_OK);
     replay(editor, true, true);
     equal_selection(editor, before);
     equal_document(editor, BYTES(RI_B "!"));
@@ -340,7 +340,7 @@ static void opt_in_key_map_and_registers(void)
         {.chord={.key='p',.modifiers=ARGAND_MOD_CONTROL},.action=ARGAND_EDITOR_ACTION_REGISTER_PASTE,.slot=1},
         {.chord={.key=ARGAND_KEY_ENTER,.modifiers=0},.action=ARGAND_EDITOR_ACTION_NEWLINE},
         {.chord={.key=ARGAND_KEY_LEFT,.modifiers=ARGAND_MOD_SHIFT},.action=ARGAND_EDITOR_ACTION_MOVE,
-         .move=ARGAND_EDITOR_PREVIOUS_CLUSTER,.extend=true},
+         .move=ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER,.extend=true},
         {.chord={.key='z',.modifiers=ARGAND_MOD_CONTROL},.action=ARGAND_EDITOR_ACTION_UNDO},
         {.chord={.key='y',.modifiers=ARGAND_MOD_CONTROL},.action=ARGAND_EDITOR_ACTION_REDO},
         {.chord={.key=ARGAND_KEY_UP,.modifiers=0},.action=ARGAND_EDITOR_ACTION_HISTORY_OLDER},
@@ -366,7 +366,7 @@ static void opt_in_key_map_and_registers(void)
     CHECK(argand_editor_register_read(registers, 0, &value) == ARGAND_RESULT_OK && value.occupied);
     equal_bytes(value.text, BYTES("xb"));
     equal_selection(consumer.editor, selected);
-    CHECK(argand_editor_move(consumer.editor, ARGAND_EDITOR_DOCUMENT_END, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(consumer.editor, ARGAND_TEXT_MOVE_DOCUMENT_END, false) == ARGAND_RESULT_OK);
     ArgandEvent paste = {.kind=ARGAND_EVENT_KEY,.data.key={.key='v',.modifiers=ARGAND_MOD_CONTROL,.state=ARGAND_KEY_REPEAT}};
     CHECK(argand_editor_input(consumer.editor, &paste, &map, &handled) == ARGAND_RESULT_OK && handled);
     equal_document(consumer.editor, BYTES("xbxb"));
@@ -425,7 +425,7 @@ static void stock_keys(void)
     CHECK(keys && keys->count && keys->bindings && !keys->registers && keys == argand_editor_stock_keys());
     ArgandEditor *editor = create(NULL, BYTES("ab\ncd"), NULL);
     CHECK(argand_editor_set_undo_limit(editor, 8) == ARGAND_RESULT_OK);
-    CHECK(argand_editor_move(editor, ARGAND_EDITOR_DOCUMENT_END, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_DOCUMENT_END, false) == ARGAND_RESULT_OK);
     CHECK(!stock_key(editor, ARGAND_KEY_BACKSPACE, 0, NULL));
     equal_document(editor, BYTES("ab\ncd"));
     CHECK(stock_key(editor, ARGAND_KEY_BACKSPACE, 0, keys));

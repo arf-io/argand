@@ -6,7 +6,7 @@
 typedef struct NoticeAction { ArgandText *label; uint64_t id; bool disabled; } NoticeAction;
 typedef struct NoticeContent {
     ArgandText *title, *message, *dismiss_label;
-    NoticeAction actions[ARGAND_NOTIFICATION_MAX_ACTIONS];
+    NoticeAction *actions;            /* action_count of them, from the allocator. */
     size_t action_count;
     uint64_t id;
     ArgandTimeUs expires;
@@ -28,6 +28,7 @@ typedef struct Notice {
 typedef struct NoticePaint { ArgandAllocator allocator; uint64_t revision; } NoticePaint;
 
 ARGAND_DECLARE_ALIGNMENT(NoticeContent);
+ARGAND_DECLARE_ALIGNMENT(NoticeAction);
 ARGAND_DECLARE_ALIGNMENT(Notice);
 ARGAND_DECLARE_ALIGNMENT(NoticePaint);
 
@@ -45,7 +46,9 @@ static void release_content(const ArgandAllocator *allocator, NoticeContent *con
     argand_text_destroy(content->title);
     argand_text_destroy(content->message);
     argand_text_destroy(content->dismiss_label);
-    for (size_t i = 0; i < content->action_count; ++i) argand_text_destroy(content->actions[i].label);
+    for (size_t i = 0; content->actions && i < content->action_count; ++i) argand_text_destroy(content->actions[i].label);
+    if (content->actions)
+        argand_release(allocator,content->actions,content->action_count*sizeof(*content->actions),ARGAND_ALIGNMENT(NoticeAction));
     argand_release(allocator,content,sizeof(*content),ARGAND_ALIGNMENT(NoticeContent));
 }
 
@@ -58,8 +61,9 @@ static ArgandResult make_content(const ArgandAllocator *allocator, const ArgandN
 {
     if (!options || !options->id || !argand_control_style_valid(options->style) ||
         (options->action_count && !options->actions)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (options->action_count > ARGAND_NOTIFICATION_MAX_ACTIONS ||
-        options->message_rows > ARGAND_NOTIFICATION_MAX_MESSAGE_ROWS || options->columns > INT32_MAX)
+    if (options->action_count > (options->max_actions ? options->max_actions : ARGAND_NOTIFICATION_MAX_ACTIONS) ||
+        options->action_count > SIZE_MAX / sizeof(NoticeAction) || options->message_rows > INT32_MAX ||
+        options->columns > INT32_MAX)
         return ARGAND_RESULT_OUT_OF_RANGE;
     if ((options->message.count && !options->message_rows) ||
         (options->dismissible && !options->dismiss_label.count)) return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -77,6 +81,14 @@ static ArgandResult make_content(const ArgandAllocator *allocator, const ArgandN
         .columns=options->columns,.message_rows=options->message.count ? options->message_rows : 0,
         .style=options->style,.dismissible=options->dismissible,.dismiss_on_action=options->dismiss_on_action
     };
+    if (content->action_count) {
+        content->actions = argand_allocate(allocator,content->action_count*sizeof(*content->actions),ARGAND_ALIGNMENT(NoticeAction));
+        if (!content->actions) {
+            argand_release(allocator,content,sizeof(*content),ARGAND_ALIGNMENT(NoticeContent));
+            return ARGAND_RESULT_ALLOCATION_FAILED;
+        }
+        for (size_t i = 0; i < content->action_count; ++i) content->actions[i] = (NoticeAction){0};
+    }
     ArgandResult result = copy_text(allocator,options->title,&content->title);
     if (result == ARGAND_RESULT_OK) result = copy_text(allocator,options->message,&content->message);
     if (result == ARGAND_RESULT_OK && options->dismissible)
@@ -254,20 +266,28 @@ static bool row_visible(const ArgandPlacement *place, uint32_t local)
     return false;
 }
 
+/* An action a key can reach: enabled, on a row that shows. */
+static bool shown_action(const NoticeContent *content, const ArgandPlacement *place, size_t i)
+{
+    return !content->actions[i].disabled && row_visible(place,action_start(content)+(uint32_t)i);
+}
+
 static size_t key_action(const Notice *notice, const ArgandPlacement *place, bool reverse, bool advance)
 {
     const NoticeContent *content = notice->content;
-    size_t shown[ARGAND_NOTIFICATION_MAX_ACTIONS], count = 0, selected = NO_ACTION;
+    size_t count = 0, selected = NO_ACTION;
     for (size_t i = 0; i < content->action_count; ++i) {
-        const NoticeAction action = content->actions[i];
-        if (action.disabled || !row_visible(place,action_start(content)+(uint32_t)i)) continue;
-        if (action.id == notice->selected) selected = count;
-        shown[count++] = i;
+        if (!shown_action(content,place,i)) continue;
+        if (content->actions[i].id == notice->selected) selected = count;
+        ++count;
     }
     if (!count) return NO_ACTION;
-    if (selected == NO_ACTION) return shown[reverse ? count-1 : 0];
-    if (!advance) return shown[selected];
-    return shown[reverse ? (selected+count-1)%count : (selected+1)%count];
+    /* Which of the shown actions, counting from zero, then its index among all of them. */
+    size_t want = selected == NO_ACTION ? (reverse ? count-1 : 0) : !advance ? selected
+                : reverse ? (selected+count-1)%count : (selected+1)%count;
+    for (size_t i = 0; i < content->action_count; ++i)
+        if (shown_action(content,place,i) && !want--) return i;
+    return NO_ACTION;
 }
 
 static ArgandResult activate(Notice *notice, ArgandEventContext *context, size_t action, ArgandEventReply *reply)

@@ -137,6 +137,51 @@ static void tell_dropped(Studio *studio, const char *error, double from)
     if (fresh[0]) stage_tell(studio, fresh, from, studio->playhead, false);
 }
 
+/* The screen's script, after its commands, as the Gallery's player plays it, from step *next up to until: an advance goes
+ * to its time (one past until waits there), a render draws a frame, and text and paste go to what has the focus, after
+ * a frame. The scene's clock runs only forward, so a playhead put back builds the scene again and the script with it. */
+static ArgandResult script_play(const Project *project, ArgandScene *scene, ArgandTimeUs until, int *next)
+{
+    if (!project->script) return ARGAND_RESULT_OK;
+    ArgandJson *j = NULL;
+    if (argand_json_parse(NULL, (ArgandByteView){project->script, strlen(project->script)}, &sj_limits, &j, NULL) != ARGAND_RESULT_OK)
+        return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandCellSize size = {(uint32_t)project->columns, (uint32_t)project->rows};
+    ArgandResult r = ARGAND_RESULT_OK;
+    int index = 0;
+    for (uint32_t step = argand_json_first(j, 0); step != ARGAND_JSON_NONE && !r; step = argand_json_after(j, 0, step), ++index) {
+        if (index < *next) continue;
+        const uint32_t member = argand_json_first(j, step);
+        if (member == ARGAND_JSON_NONE) { r = ARGAND_RESULT_INVALID_ARGUMENT; break; }
+        char name[16] = "";
+        (void)argand_json_string(j, member, name, sizeof name, NULL);
+        const ArgandJsonToken *value = argand_json_token(j, member + 1);
+        if (!strcmp(name, "advance")) {
+            if (value->number > (double)until) break;
+            r = argand_scene_advance(scene, (ArgandTimeUs)value->number, ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL);
+        } else {
+            const ArgandFrame *frame;
+            r = ak_scene_render(scene, size, &frame);
+            if (!r && strcmp(name, "render")) {
+                const size_t room = (size_t)(value->end - value->start) + 1;
+                char *text = malloc(room);
+                size_t n = 0;
+                if (!text || argand_json_string(j, member + 1, text, room, &n) != ARGAND_RESULT_OK) r = ARGAND_RESULT_INVALID_ARGUMENT;
+                else {
+                    const ArgandEvent event = {.kind = name[0] == 't' ? ARGAND_EVENT_TEXT : ARGAND_EVENT_PASTE, .at = argand_scene_time(scene),
+                                               .data = {.text = {text, n}}};
+                    ArgandDispatchResult routed;
+                    r = argand_scene_dispatch(scene, &event, (ArgandByteView){0}, NULL, &routed);
+                }
+                free(text);
+            }
+        }
+        if (!r) *next = index + 1;
+    }
+    argand_json_destroy(j);
+    return r;
+}
+
 /* Build the scene from nothing. On failure the previous scene stays on the stage. */
 void stage_rebuild(Studio *studio)
 {
@@ -149,6 +194,11 @@ void stage_rebuild(Studio *studio)
     const uint64_t design = steps ? number_for(steps) : 0;
     free(steps);
     char dropped[sizeof studio->dropped] = "";
+    int script_next = 0;
+    if (ok && script_play(&studio->project, scene, playhead_us(studio), &script_next) != ARGAND_RESULT_OK) {
+        ok = false;
+        snprintf(studio->scene_error, sizeof studio->scene_error, "its script: %s", argand_scene_error(scene));
+    }
     if (ok) {
         const ArgandTimeUs at = playhead_us(studio);
         ok = argand_scene_advance(scene, at, ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) == ARGAND_RESULT_OK;
@@ -171,6 +221,7 @@ void stage_rebuild(Studio *studio)
     studio->example = feed;
     if (studio->scene) argand_scene_destroy(studio->scene);
     studio->scene = scene;
+    studio->script_next = script_next;
     if (design != studio->scene_design) studio->dropped_told[0] = 0;
     studio->scene_design = design;
     studio->scene_stuck = false;
@@ -204,6 +255,8 @@ bool stage_accepts(const Project *project, double seconds, char *why, size_t cap
     ArgandScene *scene = stage_scene(project, NULL);
     char *steps = project_steps(project);
     bool ok = scene && steps && argand_scene_command(scene, (ArgandByteView){steps, strlen(steps)}) == ARGAND_RESULT_OK;
+    int script_next = 0;
+    ok = ok && script_play(project, scene, (ArgandTimeUs)(seconds * 1e6), &script_next) == ARGAND_RESULT_OK;
     ok = ok && argand_scene_advance(scene, (ArgandTimeUs)(seconds * 1e6), ARGAND_MOTION_FULL) == ARGAND_RESULT_OK;
     const ArgandFrame *frame;
     ArgandResult drawn = ARGAND_RESULT_OK;
@@ -274,7 +327,7 @@ void edits_back(Studio *studio, const char *mark)
 
 void scene_words(const char *error, const char *what, char *out, size_t capacity)
 {
-    /* Where it was: "$[3].foreground: " is the third command's foreground. The number is the Studio's own business. */
+    /* Where it was: "$[3].foreground: " is the third command's foreground. The number is Argand Stage's own business. */
     char where[96] = "";
     const char *says = error;
     if (error[0] == '$') {
@@ -368,6 +421,8 @@ void stage_update(Studio *studio, ArgandTimeUs now)
     if (studio->playhead + 1e-9 < studio->scene_seconds) studio->rebuild = true;
     if (studio->rebuild || !studio->scene) stage_rebuild(studio);
     if (!studio->scene) return;
+    /* A screen just opened: what changed in its components since it was saved reaches what was placed from them. */
+    if (studio->follow_due) { studio->follow_due = false; (void)pack_follow(studio); }
     if (studio->example) {
         example_feed_run(studio->example, playhead_us(studio));
         if (example_feed_error(studio->example)[0] && !studio->feeds_failed) {
@@ -380,6 +435,12 @@ void stage_update(Studio *studio, ArgandTimeUs now)
         studio_status(studio, true, "live data was refused: %s", argand_scene_feeds_error(studio->feeds));
     }
     const double from = studio->scene_seconds;
+    /* The script's steps the playhead has reached. */
+    if (studio->project.script && script_play(&studio->project, studio->scene, playhead_us(studio), &studio->script_next) != ARGAND_RESULT_OK &&
+        !studio->feeds_failed) {
+        studio->feeds_failed = true;
+        studio_status(studio, true, "the screen's script was refused: %s", argand_scene_error(studio->scene));
+    }
     /* A moment it could not go to, with the time set there by hand, is not tried again at every frame. */
     if (studio->scene_stuck && !studio->playing && studio->playhead == studio->stuck_at) {
         /* the scene stands at the last moment it could reach */

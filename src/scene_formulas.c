@@ -47,7 +47,7 @@ static ArgandResult weave_update(void *context, ArgandUpdateInfo info, ArgandUpd
 {
     (void)context;
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
-    reply->next = (ArgandDeadline){true, info.now + 50000};
+    reply->next = (ArgandDeadline){true, info.now + ARGAND_FRAME_US};
     return ARGAND_RESULT_OK;
 }
 

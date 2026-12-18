@@ -260,7 +260,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
         s->changed = false;
         show_settings(exhibit, s);
     }
-    if (!s->last_sky || now - s->last_sky >= ak_app_step(33000)) {
+    if (!s->last_sky || now - s->last_sky >= ak_app_step(ARGAND_FRAME_US)) {
         s->last_sky = now;
         send_sky(exhibit, s, now);
     }
@@ -268,7 +268,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
 
 const ExhibitSpec exhibit_oblique = {
     .id = "oblique", .title = "OBLIQUE SKY",
-    .line = "Stars at a slant, with nine settings you can change as they pass.",
+    .line = "Stars stream past at a slant and leave their trails behind them. Nine settings change their speed, their haze and their twinkle.",
     .medium = "backdrop (haze sky field, lattice stars: drift, twinkle, brighter glyphs, streaks) \xc2\xb7 choice \xc2\xb7 progress \xc2\xb7 text-effect",
     .story = AK_STORY_DESERT, .document = doc_oblique, .open = open, .feed = feed, .close = close_sky, .input = input,
     .code = EXHIBIT_SOURCES_oblique,

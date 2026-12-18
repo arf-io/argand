@@ -1,7 +1,7 @@
 # Stage Sheet
 
-Describe a screen in a text file, one part to a line, as `key=value`
-fields, and this draws it. There are 14 kinds of part (text, box, rule,
+Write a screen the way you would write a shopping list, one part to a line, as
+`key=value` fields in a text file, and this draws it. There are 14 kinds of part (text, box, rule,
 button, item, cursor, progress, bars, pie, donut, scatter, line, digits, edge)
 and areas to lay them out in, all made from the SDK's label, panel, rule, item,
 cursor, wait, progress, plot and digits. It draws one frame, at the time you

@@ -29,9 +29,12 @@ typedef enum RowKind { ROW_SECTION, ROW_GROUP, ROW_VALUE, ROW_PART, ROW_LIST, RO
  *   DELETE   remove the selected resource
  *   SPACE, CHANNEL, ALPHA, GAMUT  the parts of a colour (color_path)
  *   OBJ      a Model's mesh from a Wavefront OBJ file: the path to read
- *   TDF      a font resource from the tdfiglet collection: a searchable list of its files */
+ *   TDF      a font resource from the tdfiglet collection: a searchable list of its files
+ *   KEEP     keep a placed component as a new component of one's own
+ *   BASE     change the component a placed one follows (packs.c) */
 typedef enum RowSpecial { SPECIAL_NONE, SPECIAL_RENAME, SPECIAL_FILE, SPECIAL_PENDING, SPECIAL_NEW, SPECIAL_DELETE,
-                          SPECIAL_SPACE, SPECIAL_CHANNEL, SPECIAL_ALPHA, SPECIAL_GAMUT, SPECIAL_OBJ, SPECIAL_TDF } RowSpecial;
+                          SPECIAL_SPACE, SPECIAL_CHANNEL, SPECIAL_ALPHA, SPECIAL_GAMUT, SPECIAL_OBJ, SPECIAL_TDF,
+                          SPECIAL_KEEP, SPECIAL_BASE } RowSpecial;
 
 typedef struct Row {
     RowKind kind;
@@ -49,6 +52,10 @@ typedef struct Row {
     /* A position of a tuple that is absent is set by writing the whole tuple. */
     char tuple_path[112];
     const Field *tuple;
+    /* Of a piece that follows its component: who set the value (packs.c), and the title of the level of its chain
+     * that gives one there. */
+    int origin;
+    char who[48];
 } Row;
 
 /* A row as drawn: segments of text on visual lines. Painting draws exactly
@@ -102,7 +109,8 @@ typedef struct ColorSheet {
 } ColorSheet;
 
 /* What the example board shows (board.c). */
-typedef enum BoardKind { BOARD_NOTHING, BOARD_STARTER, BOARD_PACK, BOARD_GROUP, BOARD_SAMPLE, BOARD_EXAMPLE } BoardKind;   /* GROUP: a whole pack, by its first component */
+typedef enum BoardKind { BOARD_NOTHING, BOARD_STARTER, BOARD_PACK, BOARD_GROUP, BOARD_SAMPLE, BOARD_EXAMPLE, BOARD_COMPONENT } BoardKind;
+/* GROUP: a whole pack, by its first component. COMPONENT: one of the shelf's components (catalog.c), with its looks. */
 
 /* A number's track (slider.c): over its limits when they are near enough to show (ranged), otherwise on from the
  * value it has, the middle of the track, by `cell` for each cell. key is what one press of an arrow adds. */
@@ -173,6 +181,7 @@ typedef struct Studio {
     ExampleFeed *example;       /* a Gallery screen's own feed, on the stage's scene */
     const ArgandFrame *frame;
     bool rebuild;
+    bool follow_due;            /* a screen just opened: its placed components take what changed in their components */
     char scene_error[220];
     char dropped[400];          /* what the scene dropped while it was built: timed commands refused when they fell due */
     char dropped_told[1600];    /* those told already, a line each, until the design changes */
@@ -180,6 +189,7 @@ typedef struct Studio {
     bool scene_stuck;           /* the scene's time could not go on to stuck_at, which was told */
     double stuck_at;
     double playhead, scene_seconds;
+    int script_next;            /* the screen's script: the next step to play in the scene on the stage */
     bool playing, interact;
     bool key_used;   /* the screen being tried out used the last key itself */
     bool escape_taken;          /* and that key was Escape: the next one comes back to the design */
@@ -256,7 +266,7 @@ typedef struct Studio {
     int length_x, length_w;     /* the track of its length, as last painted (no width: there was no room) */
     double natural;
 
-    /* Modal layers over the Studio: the options sheet and the pickers. They
+    /* Modal layers over Argand Stage: the options sheet and the pickers. They
      * are pushed and removed between frames (the tree is busy during input). */
     ArgandNodeId stack, options_layer, options_node, picker_layer, picker_node, samples_layer, samples_node;
     ArgandNodeId library_layer, library_node, packs_layer, packs_node;
@@ -298,8 +308,8 @@ typedef struct Studio {
     /* The menu: every function of the top bar, for a window too narrow to show them all there. */
     ArgandNodeId menu_layer, menu_node;
     bool want_menu, close_menu;
-    /* A request that would put the open screen away, or leave the Studio, while the screen has changes that are
-     * not saved: held here while the Studio asks what to do with them. */
+    /* A request that would put the open screen away, or leave Argand Stage, while the screen has changes that are
+     * not saved: held here while Argand Stage asks what to do with them. */
     ArgandNodeId leave_layer, leave_node;
     bool want_leave, close_leave, leave_from_sheet;
     int leave_kind, leave_index, leave_focus;
@@ -638,7 +648,7 @@ void form_text(Studio *studio, const char *bytes, size_t count);
 /* Keeps what is being typed in a row, as Enter does. */
 void form_keep(Studio *studio);
 void form_scrub(Studio *studio, int x);
-/* studio.c: gives the screen a story, the Studio with it and the pieces placed from then on, and says so. */
+/* studio.c: gives the screen a story, Argand Stage with it and the pieces placed from then on, and says so. */
 void studio_take_story(Studio *studio, int story);
 /* A drag along a number's track; x is the window column. */
 void form_slide(Studio *studio, int x);
@@ -662,7 +672,7 @@ Form *form_of(Studio *studio, int data);
 /* Which layer of the options sheet a field belongs to, and a line saying what it is. */
 int field_layer(const Field *field);
 void field_describe(const Field *field, char *out, size_t capacity);
-/* Whether the Studio has an editor for a field (and everything inside it). */
+/* Whether Argand Stage has an editor for a field (and everything inside it). */
 bool field_editable(const Field *field, char *why, size_t capacity);
 /* What a picker offers for a row: count, and the i-th value (as shown, and as JSON). */
 int picker_count(Studio *studio, const Row *row);
@@ -696,7 +706,7 @@ void status_lines(const AkInk *ink, const char *text, ArgandRgba color);
 /* Text at the end of a line being typed: whole characters, nothing that is not one; and the last one taken back. */
 void line_add(char *line, size_t capacity, const char *text, size_t count);
 void line_back(char *line);
-/* Whether a path names a Studio design (.json), which import opens as it is. */
+/* Whether a path names an Argand Stage design (.json), which import opens as it is. */
 bool studio_design_path(const char *path);
 /* Does it at once when the person has changed nothing since the screen was opened, imported or saved.
  * Otherwise asks first: save and go on, go on without saving, or stay; nothing is put away until the answer. `index` is the sample's, `path` the library file or
@@ -767,9 +777,26 @@ typedef struct PackItem {
     bool standalone, own;       /* placed on its own; from the person's own pack */
 } PackItem;
 bool packs_load(void);
+/* A piece placed from a component follows it (packs.c): tie it to the component as it is now; read what it
+ * follows; take every placed piece whose component has changed again, keeping what the person changed on it (one
+ * step of undo; how many changed); and take the selected one apart into ordinary pieces. */
+void pack_tie(Piece *piece, const char *pack, const char *component);
+bool pack_tied(const Piece *piece, char *pack, size_t pack_capacity, char *component, size_t component_capacity);
+int pack_follow(Studio *studio);
+/* Who set a value of a piece that follows its component: HERE the person, on this piece (it differs from what the
+ * component gives); BASE a level of the component's chain; STOCK nobody, so the op's own; NONE the piece follows no
+ * component. part is the part's id (the piece's own for its fields), path a field in it, value what the piece has
+ * there (JSON, or NULL). who receives the title of the level of the chain that gives a value there, "" where none
+ * does; given (optional) that value, malloc'd JSON, or NULL. */
+typedef enum PackOrigin { PACK_ORIGIN_NONE, PACK_ORIGIN_HERE, PACK_ORIGIN_BASE, PACK_ORIGIN_STOCK } PackOrigin;
+PackOrigin pack_origin(const Studio *studio, const Piece *piece, const char *part, const char *path, const char *value,
+                       char *who, size_t capacity, char **given);
+/* The title of the component a piece follows, and of the one that is made from ("" when it has no base). */
+bool pack_made_from(const Studio *studio, const Piece *piece, char *title, size_t title_capacity, char *base, size_t base_capacity);
+bool pack_take_apart(Studio *studio, char *message, size_t capacity);
 /* What of the packs could not be taken, in words, or NULL. */
 const char *packs_trouble(void);
-/* Every pack the Studio has (shipped and the person's own), registered in a scene. */
+/* Every pack Argand Stage has (shipped and the person's own), registered in a scene. */
 void packs_register(ArgandScene *scene);
 void packs_free(void);
 int pack_item_count(void);
@@ -778,6 +805,27 @@ int pack_find(const char *pack, const char *component);
 /* The packs in order: how many, and one's first component (its pack and title) with its count. */
 int pack_group_count(void);
 const PackItem *pack_group(int group, int *components);
+/* A number that changes whenever the packs are indexed again. Where the chain of one of the person's own components
+ * ends: the pack that ships and its component that the last base names; false for one with no base, or a chain that
+ * stays among the person's own. */
+int pack_generation(void);
+bool pack_chain_end(int index, char *pack, size_t pack_capacity, char *component, size_t component_capacity);
+
+/* The shelf by what things are (catalog.c): packs/components.json's groups and components, each with its looks (a
+ * starter or a pack's component; the settings of each are looks too) and then the person's own components whose chain
+ * ends at one of them; the packs of whole screens; where each pack item stands. A look has a starter or a pack item,
+ * the other -1. */
+typedef struct CatalogLook { char name[120]; int starter, pack; bool own; } CatalogLook;
+int catalog_group_count(void);
+const char *catalog_group(int group);
+int catalog_count(void);
+int catalog_group_of(int component);
+const char *catalog_name(int component);
+const char *catalog_what(int component);
+int catalog_looks(int component, CatalogLook *out, int capacity);
+int catalog_of_item(int item);
+bool catalog_screens(const char *pack);
+bool catalog_lists(const char *pack);
 /* The document of a registered pack, or NULL. */
 const char *pack_document(const char *pack);
 /* argand_scene_expand for a component: id NULL with target_op for the fields it merges; malloc'd or NULL with why. */
@@ -790,6 +838,15 @@ char *pack_apply_fields(const char *fields, const char *expanded);
 /* Place a component at the centre of the view, or apply it to the selected piece. */
 bool pack_place(Studio *studio, int index, bool apply);
 bool pack_save_selection(Studio *studio, char *message, size_t capacity);
+/* The desk's buttons of a placed component: keep it as a new component of the person's own, made from the one it
+ * follows, never in place of one they have; or change the one it follows, theirs only (a shipped one stays as it is),
+ * so every piece placed from it takes the change. That is one step of undo, which puts the component back too. */
+bool pack_keep_selection(Studio *studio, char *message, size_t capacity);
+bool pack_change_base(Studio *studio, char *message, size_t capacity);
+/* Whether a piece follows a component of the person's own pack. */
+bool pack_own(const Piece *piece);
+/* Undo has left a state, or redo reached one: a component changed from the desk there goes back, or again. */
+void packs_history(Studio *studio, const char *state, bool redo);
 /* The name of the palette a colour story is; the kind of element the root of an expansion is, where its id is this. */
 const char *pack_palette(int story);
 bool pack_root_op(const char *expanded, const char *id, char *op, size_t capacity);
@@ -822,6 +879,9 @@ void board_shuffle(ArgandTimeUs now);
 void board_paint(const AkInk *ink, int x, int y, int w, int h, AkHits *hits, int hit_tile, int hit_shuffle);
 void board_focus(int tile);
 int board_focused(void);
+/* The pack item, or the starter, a tile of the board shows as it is; -1 for none. */
+int board_tile_pack(int tile);
+int board_tile_starter(int tile);
 int board_count(void);
 bool board_busy(void);          /* still looking for other looks */
 void board_scroll(int lines);
@@ -838,7 +898,7 @@ void board_choose(int tile);
 bool board_chosen(BoardKind kind, int index, Project *project);
 /* layers.c: text in lines of at most room cells; how many. */
 int words_in_lines(const char *text, int room, char lines[][240], int capacity);
-/* studio.c: the saved project of one of the Studio's own samples, malloc'd, or NULL; and how many there are. */
+/* studio.c: the saved project of one of Argand Stage's own samples, malloc'd, or NULL; and how many there are. */
 char *studio_sample_json(int index);
 int json_sample_count(void);
 
@@ -918,5 +978,7 @@ void studio_opened(Studio *studio);
 void studio_press(Studio *studio, ArgandCellPoint at);
 bool studio_press_again(const Studio *studio, ArgandCellPoint at);
 bool studio_open_sample(Studio *studio, int index);
+/* A scene document of the Gallery's (a catalogue entry) as a new screen: one piece holding the whole document. */
+bool studio_open_document(Studio *studio, const char *id, const char *title, const char *line, const char *document);
 
 #endif

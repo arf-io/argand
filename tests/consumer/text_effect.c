@@ -18,7 +18,7 @@ static const char astronaut[] = "👩‍🚀";
 
 static ArgandTextLayout *layout(const char *content, ArgandDirection direction)
 {
-    const ArgandTextLayoutOptions options = {.width={.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_TWO},.align=ARGAND_TEXT_ALIGN_START,
+    const ArgandTextLayoutOptions options = {.width={.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_TWO},.align=ARGAND_ALIGN_START,
                                              .base_direction=direction,.tab_stop=4};
     ArgandTextLayout *out;
     CHECK(argand_text_layout_create_borrowed(NULL,(ArgandByteView){content,strlen(content)},&options,&out) == ARGAND_RESULT_OK);

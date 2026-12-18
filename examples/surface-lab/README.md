@@ -1,7 +1,7 @@
 # Surface Lab
 
-A float on a small patch of waves, one step at a time. It draws the
-waterline, and beside it a rail on which `B` marks how high the float is. The
+One float, one small patch of waves, and all the numbers behind them, one step at
+a time. It draws the waterline, and beside it a rail on which `B` marks how high the float is. The
 panel gives the time, the volume of water pushed aside and the heave. It uses
 the simulation library, the ordinary panel and line plot, and a small
 component of its own.

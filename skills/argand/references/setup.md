@@ -18,7 +18,7 @@ cmake --install build --prefix "$PWD/install"
 cmake -S examples/scene-json -B build-scene -DCMAKE_PREFIX_PATH="$PWD/install"
 cmake --build build-scene
 
-# 3b. The Gallery, the Studio and the players
+# 3b. The Gallery, Argand Stage and the players
 cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH="$PWD/install"
 cmake --build build-apps -j
 ctest --test-dir build-apps --output-on-failure
@@ -34,7 +34,7 @@ tree. A change that "has no effect" is usually a stale install.
 An application of your own is a separate CMake project:
 
 ```cmake
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial)
+find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial)
 target_link_libraries(my_app PRIVATE Argand::argand Argand::spatial)
 ```
 

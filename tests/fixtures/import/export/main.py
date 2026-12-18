@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Small _cran
 
-Made in Argand Studio. The scene is data: change it here, or reopen
-project.json in the Studio. feed() is where your own data comes in."""
+Made in Argand Stage. The scene is data: change it here, or reopen
+project.json in Argand Stage. feed() is where your own data comes in."""
 
 import sys
 from pathlib import Path
@@ -38,8 +38,8 @@ def feed(scene, now):
 if __name__ == "__main__":
     sys.exit(App("Small \u00e9cran", SCENE, LIVE, 40, 12, feed).main(sys.argv[1:]))
 
-# The Studio project this program was made from, as base64, so that
-# argand-studio --import opens the program as the project it was made
+# Argand Stage project this program was made from, as base64, so that
+# argand-stage --import opens the program as the project it was made
 # from. The program does not read it. If the scene above is changed, the
 # import reads the scene's commands instead.
 # nocturne-project-base64 begin

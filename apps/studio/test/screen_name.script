@@ -1,5 +1,5 @@
 # size 120x36
-# The screen's name. The Studio opens on the screen's own tab, the name its
+# The screen's name. Argand Stage opens on the screen's own tab, the name its
 # first row. A click on the name at the top edits it there, the old one
 # selected: Escape leaves it, an empty or a too long one is refused with the
 # reason, Enter keeps it, a click elsewhere keeps it too, and Ctrl+S keeps it

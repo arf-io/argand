@@ -2,7 +2,7 @@
  {"op": "panel", "id": "screen", "fill": "#100c16"},
  {"op": "box", "id": "layers", "parent": "screen", "kind": "stack",
   "item": {"growColumns": true, "growRows": true}},
- {"op": "backdrop", "id": "stage", "parent": "layers", "hitTestable": false, "frameUs": 33000,
+ {"op": "backdrop", "id": "stage", "parent": "layers", "hitTestable": false, "frameUs": 16666,
   "stage": "concentric",
   "stageOptions": {"pattern": {"palette": ["#8f6fc2", "#d07fa8", "#f0a98a", "#6fa3c9"],
                                "base": "#100c16", "brightness": 260},

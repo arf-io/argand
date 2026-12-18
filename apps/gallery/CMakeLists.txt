@@ -71,7 +71,7 @@ target_sources(argand_exhibits PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/exhibit_list
 # and `hang`: every exhibit in ORDER opens at 72x22, 120x36 and 240x70 with
 # no command refused.
 if(NOT AK_WEB_PAGE AND Python3_Interpreter_FOUND)
-    set(gallery_tests hang options prompts oblique palettes palette_hall palette_swatches ramps radio writing tidewatch logbook logbook_open typed_once starwrite starwrite_first
+    set(gallery_tests hang options late late_own prompts oblique palettes palette_hall palette_swatches ramps radio writing tidewatch logbook logbook_open typed_once starwrite starwrite_first
         look look_glow look_hall look_kept look_unread)
     foreach(test ${gallery_tests})
         add_test(NAME gallery_${test}

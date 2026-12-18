@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def patient(seconds):
     """A time limit chosen for a free machine, stretched by how overcommitted this one is now: load over
     processors, at least 1 and at most 10 (the same rule as tools/gallery/chrome.mjs). On a runner with 142
-    ready to run on 32 processors, the Studio's check of every choice ran past its 600 seconds with nothing
+    ready to run on 32 processors, Argand Stage's check of every choice ran past its 600 seconds with nothing
     wrong in it. Limits only, never a measurement. Where the load cannot be read, the limit is as written."""
     try:
         return seconds * min(max(os.getloadavg()[0] / (os.cpu_count() or 1), 1), 10)
@@ -154,9 +154,24 @@ def check_oblique(work, out):
     expect(not find(hidden, 'THE SKY'), 'h did not hide the panel')
     shown = dump(work, 'oblique-7')
     expect(find(shown, 'THE SKY'), 'a second h did not bring the panel back')
-    before, after = dump(work, 'oblique-8'), dump(work, 'oblique-9')
+    after = dump(work, 'oblique-9')
     expect(find(after, '\u276f speed') and find(after, '10.0'), 'right three times did not raise the speed to 10')
-    places = [at for at, (scalar, _, _) in before.items() if dots(scalar) and at[0] < 60]
+    # The same script with the speed left as it was, at the same moment: a key step is the key and then 50 ms, so each
+    # key is a wait of 50. Stars move between any two frames; a change of speed must not move them more than that.
+    steady = os.path.join(work, 'steady')
+    os.makedirs(steady, exist_ok=True)
+    with open(os.path.join(HERE, 'oblique.script')) as f:
+        script = f.read()
+    at = script.index('dump oblique-8.cells')
+    script = script[:at] + script[at:].replace('key right\n', 'wait 50\n').replace('dump oblique-9.cells', 'dump oblique-steady.cells')
+    with open(os.path.join(steady, 'oblique.script'), 'w') as f:
+        f.write(script)
+    run = subprocess.run([a_gallery(), '--exhibit', 'oblique', '--inside', '--size', '120x36', '--script', 'oblique.script'], cwd=steady,
+                         env=dict(os.environ, AK_TRACE='1', AK_ANONYMOUS='1', HOME=steady), capture_output=True, text=True, timeout=patient(600))
+    expect(run.returncode == 0, f'the Gallery exited with {run.returncode}:\n{run.stdout}{run.stderr}')
+    unchanged = dump(steady, 'oblique-steady')
+    expect(find(unchanged, '\u276f speed') and not find(unchanged, '10.0'), 'the run without the keys raised the speed too')
+    places = [at for at, (scalar, _, _) in unchanged.items() if dots(scalar) and at[0] < 60]
     there = {at for at, (scalar, _, _) in after.items() if dots(scalar)}
     kept = sum(any((x + i, y + j) in there for i in (-1, 0, 1) for j in (-1, 0, 1)) for x, y in places)
     expect(len(places) > 10 and kept > len(places) * .8, f'a change of speed moved the sky: {kept} of {len(places)} stars kept their places')
@@ -212,6 +227,83 @@ def check_ramps(work, out):
         expect(find(grids[0], p['id']), f'{p["id"]} is not in the list of every palette')
         if len(p['colors']) <= 9:
             expect({int(c[1:], 16) for c in p['colors']} <= everything, f'{p["id"]} does not show all its colours')
+
+
+LATE = (('trefoil knot', 'on time, to everybody'), ('top hat', 'held up by a rabbit'), ('sunglasses', 'could not find the door'), ('pocket watch', 'thought that it was early'),
+        ('red shoe', 'the other one is still on the stairs'), ('mirror ball', 'went around one more time'), ('diamond ring', 'stopped to say yes'),
+        ('umbrella', 'waited for the rain to begin'), ('bow tie', 'took four attempts'), ('cocktail', 'came by way of the bar'), ('string of pearls', 'had to be untangled'),
+        ('paper fan', 'unfolded at the last minute'))
+
+
+def model_cells(grid):
+    """The cells of the floor that a model is drawn in: shapes, blocks and filled cells, below the words and above the
+    keys. The stars are braille and single dots, and there are few of them."""
+    return {at for at, (c, _, bg) in grid.items() if 9 < at[1] < 34 and (bg != 0x110c0a or 0x2580 <= c <= 0x259f or 0x25e2 <= c <= 0x25e5 or 0x1fb00 <= c <= 0x1fbff)}
+
+
+def late_shows(work, name, index, count=12, first=0):
+    """The dump `name` shows model `index` of LATE, with its excuse, in its place and large."""
+    grid = dump(work, name)
+    said, excuse = LATE[index]
+    expect(find(grid, said) and find(grid, excuse) and find(grid, f'{index + 1 + first} / {count}'), f'{name}: the {said} is not here, or has no excuse:\n' + screen(grid))
+    expect(len(model_cells(grid)) > 180, f'{name}: the {said} is drawn in {len(model_cells(grid))} cells')
+    return grid
+
+
+def check_late(work, out):
+    shown = [late_shows(work, f'late-{i}', i % 12) for i in range(13)]
+    expect(find(shown[3], 'F A S H I O N A B L Y   L A T E'), 'the title is not there:\n' + screen(shown[3]))
+    places = [frozenset(model_cells(grid)) for grid in shown[:12]]
+    expect(len(set(places)) == 12, 'two of the twelve look the same')
+    back = late_shows(work, 'late-back', 11)
+    for name in ('wire', 'points'):
+        grid = dump(work, f'late-{name}')
+        expect(find(grid, name) and model_cells(grid) and {at: cell[0] for at, cell in grid.items() if 9 < at[1] < 34} != {at: cell[0] for at, cell in back.items() if 9 < at[1] < 34}, f'{name} is drawn like the rest')
+    # Between two there is nobody on the floor, and no name.
+    empty = dump(work, 'late-between')
+    expect(len(model_cells(empty)) < 30 and not any(find(empty, said) for said, _ in LATE), f'there is somebody on the floor between two: {len(model_cells(empty))} cells\n' + screen(empty))
+    late_shows(work, 'late-three', 2)            # three presses in a row: the third one after the twelfth comes, and the two between do not
+    late_shows(work, 'late-press', 3)
+    late_shows(work, 'late-drag', 3)
+    late_shows(work, 'late-used', 3)
+    late_shows(work, 'late-reset', 3)
+    late_shows(work, 'late-show', 4)
+
+
+def check_late_own(work, out):
+    own = dump(work, 'own-0')
+    expect(find(own, 'own.obj') and find(own, 'came with you') and find(own, '1 / 13') and len(model_cells(own)) > 100, 'the model of one\'s own is not the first, or did not stay:\n' + screen(own))
+    late_shows(work, 'own-1', 0, 13, 1)
+    late_shows(work, 'own-2', 11, 13, 1)
+    # What is no model is refused with the reason, and the twelve come without it.
+    gallery = os.path.abspath(sys.argv[sys.argv.index('--gallery') + 1])
+
+    def session(name, text=None, *options, obj=True):
+        path, env = os.path.join(work, f'{name}.obj'), dict(os.environ, AK_ANONYMOUS='1', HOME=work)
+        env.pop('ARGAND_OBJ', None)
+        if text is not None:
+            with open(path, 'w') as f:
+                f.write(text)
+        if obj:
+            env['ARGAND_OBJ'] = path
+        script = os.path.join(work, f'{name}.script')
+        with open(script, 'w') as f:
+            f.write(f'wait 5000\ndump {name}-0.cells\nwait 12000\ndump {name}-1.cells\nkey n\nwait 100\ndump {name}-2.cells\n')
+        # 17 seconds of script; an instrumented Gallery has taken over 120 to play them on a busy runner.
+        run = subprocess.run([gallery, '--exhibit', 'orrery', '--inside', '--size', '120x36', *options, '--script', script], cwd=work, env=env, capture_output=True, text=True, timeout=patient(600))
+        expect(run.returncode == 0, f'{name}: the Gallery exited with {run.returncode}: {run.stdout}{run.stderr}')
+        return [dump(work, f'{name}-{i}') for i in range(3)]
+
+    for name, text, reason in (('missing', None, 'cannot open it'), ('empty', '', 'it is empty'), ('words', 'a letter home\n', 'words.obj has no vertices'),
+                               ('faceless', 'v 0 0 0\nv 1 0 0\nv 0 1 0\n', 'faceless.obj has no faces'), ('astray', 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\n', 'a face names a vertex')):
+        grid = session(name, text)[0]
+        expect(find(grid, 'ARGAND_OBJ: ') and find(grid, reason) and find(grid, '1 / 12') and len(model_cells(grid)) > 180, f'{name}: it is not refused with "{reason}":\n' + screen(grid))
+    # With less motion nobody makes an entrance: the first stands there, and the next is there at once.
+    stands, later, following = session('still', None, '--reduced', obj=False)
+    floor = lambda grid: {at: cell for at, cell in grid.items() if at[1] > 2}
+    expect(find(stands, LATE[0][0]) and len(model_cells(stands)) > 180, 'with less motion the first model is not there:\n' + screen(stands))
+    expect(floor(stands) == floor(later), 'with less motion something still moves')
+    expect(find(following, LATE[1][0]) and len(model_cells(following)) > 180, 'with less motion the next one is not there at once:\n' + screen(following))
 
 
 def check_palette_hall(work, out):
@@ -623,11 +715,11 @@ def check_look(work, out):
 def check_look_glow(work, out):
     """A small window: the sheet leaves the piece its nine rows, and the ways to draw go past below DRAWN WITH."""
     first, glow, last, top, kept = (dump(work, f'look-glow-{i}') for i in range(5))
-    expect(find(first, '1 of 13') and find(first, '\u00b7 as made') and not find(first, 'glow'), 'the sheet does not begin at the first way to draw:\n' + screen(first))
-    expect(find(glow, '11 of 13') and find(glow, '\u276f glow'), 'glow did not come in sight:\n' + screen(glow))
+    expect(find(first, '1 of 13') and find(first, '\u00b7 as made') and not find(first, 'lit braille'), 'the sheet does not begin at the first way to draw:\n' + screen(first))
+    expect(find(glow, '11 of 13') and find(glow, '\u276f lit braille'), 'lit braille did not come in sight:\n' + screen(glow))
     above = {at: cell for at, cell in glow.items() if at[1] < 9}
     expect(pieces(above, 0x2801, 0x28ff) > 20 and pieces(above, 0x1fb00, 0x1fbff) == 0, 'the piece above the sheet is not drawn in glow:\n' + screen(glow))
-    expect(find(last, '13 of 13') and find(last, '\u276f sextant mix') and find(last, 'shade mix'), 'End did not go to the last way to draw:\n' + screen(last))
+    expect(find(last, '13 of 13') and find(last, '\u276f sextant mix') and find(last, 'alpha   '), 'End did not go to the last way to draw:\n' + screen(last))
     expect(find(top, '1 of 13') and find(top, '\u276f as made'), 'Home did not go back to the first:\n' + screen(top))
     expect(not find(kept, 'L O O K') and looks(work)['exhibits'] == [{'exhibit': 'signal', 'style': 'shapes-sextants', 'colors': ''}], f'the way chosen was not kept: {looks(work)}')
 
@@ -721,6 +813,11 @@ def main():
         seed_looks(work, a.test)
     if a.test == 'logbook_open':
         env['ARGAND_LOG'] = seed_logs(work, source)
+    env.pop('ARGAND_OBJ', None)
+    if a.test == 'late_own':
+        env['ARGAND_OBJ'] = os.path.join(work, 'own.obj')
+        with open(env['ARGAND_OBJ'], 'w') as f:
+            f.write('v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\nv 0 0 1 1 1 0\nf 1 2 3\nf 1 2 4\nf 2 3 4\nf 1 3 4\n')
     runs = []
     if a.test == 'hang':
         for ident in order(source):

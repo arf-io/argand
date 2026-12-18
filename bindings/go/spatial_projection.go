@@ -57,8 +57,8 @@ func (projection SpatialProjection) native() C.ArgandSpatialProjection {
 		near_depth: C.double(projection.NearDepth), far_depth: C.double(projection.FarDepth)}
 }
 
-func (screen SpatialScreen) native() C.ArgandSpatialScreen {
-	return C.ArgandSpatialScreen{x: C.double(screen.X), y: C.double(screen.Y)}
+func (screen SpatialScreen) native() C.ArgandPoint {
+	return C.ArgandPoint{x: C.double(screen.X), y: C.double(screen.Y)}
 }
 
 func spatialProjectedFromNative(projected C.ArgandSpatialProjected) SpatialProjected {

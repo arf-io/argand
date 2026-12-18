@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""--serve and --web-only on the app kit, with the real Gallery and Studio.
+"""--serve and --web-only on the app kit, with the real Gallery and Argand Stage.
 
     python3 -I serve.py GALLERY STUDIO
 

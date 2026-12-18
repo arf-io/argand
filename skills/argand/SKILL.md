@@ -97,6 +97,13 @@ you there, not before.
   expect.
 - **Give back what you had to build.** An effect, a component or a
   correction that a second application would want belongs in the SDK.
+- **Raise a limit before you work around it.** Where the SDK has a size
+  limit it is a setting: a member of the area's options record
+  (`ArgandSceneOptions.id_bytes`), a call
+  (`argand_window_workspace_set_max_windows`) or a scene field
+  (`maxWindows`), zero for its stock value. Past it is
+  `ARGAND_RESULT_OUT_OF_RANGE`, never a silent cut. `docs/CONTRACTS.md`
+  gives each stock value, and `docs/SCENE.md` a scene's own.
 
 ## In this skill
 

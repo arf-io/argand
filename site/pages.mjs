@@ -19,86 +19,87 @@ const SHELF = JSON.parse(readFileSync(new URL('../packs/components.json', import
     .map(({name, group, what}) => ({slug: slugOf(name), title: name, line: what, component: true, part: group}));
 export const DOCS = [
     {name: 'Start', pages: [
-        {slug: 'overview', source: 'README.md', title: 'Overview', line: 'What the library contains, how to build it, and a complete program in one page.'},
-        {slug: 'quickstart', source: 'docs/QUICKSTART.md', title: 'Quickstart', line: 'Build Field Log, a note-keeping program in C, and read how it is put together.'},
-        {slug: 'install', source: 'docs/COMPATIBILITY.md', title: 'Install and compatibility', line: 'Install the SDK, choose the optional parts, check your platform, and fix a setup that fails.'},
-        {slug: 'releases', source: 'docs/RELEASES.md', title: 'Release builds', line: 'What each release archive holds, and how to build one.'},
+        {slug: 'overview', source: 'README.md', title: 'Overview', line: 'What is in the library, how to build it, and a useful program that fits on one page.'},
+        {slug: 'quickstart', source: 'docs/QUICKSTART.md', title: 'Quickstart', line: 'Build Field Log, a small program for keeping notes, then open it up and see how it works.'},
+        {slug: 'install', source: 'docs/COMPATIBILITY.md', title: 'Install and compatibility', line: 'Install the SDK, choose the parts you want, check your platform, and mend a setup that fails.'},
+        {slug: 'releases', source: 'docs/RELEASES.md', title: 'Release builds', line: 'What is in a release archive, and how to build one yourself.'},
     ]},
     {name: 'Components', pages: [
-        {slug: 'components', title: 'All components', line: 'Every component, running, with the code that draws it.', all: true},
-        {slug: 'run', source: 'docs/RUN-A-SCREEN.md', title: 'Run the code', line: 'Take the code from a component\'s page and run it: as a JSON file, or as a program in C, Rust, Go, Python or TypeScript.'},
+        {slug: 'components', title: 'All components', line: 'Every component, running, beside the code that draws it. Bring some time.', all: true},
+        {slug: 'run', source: 'docs/RUN-A-SCREEN.md', title: 'Run the code', line: 'Take the code from a component\'s page and run it in your terminal, as JSON, C, Rust, Go, Python or TypeScript.'},
         ...SHELF,
     ]},
     {name: 'Build', pages: [
-        {slug: 'modules', source: 'docs/COMPONENTS.md', title: 'Module catalog', line: 'Every module in one table, with its headers, its contract and a program that uses it.'},
-        {slug: 'custom-component', source: 'docs/CUSTOM-COMPONENT.md', title: 'A custom component', line: 'Write a component with state, a paint callback and a timer, using the pulse in Field Log.'},
-        {slug: 'scene', source: 'docs/SCENE.md', title: 'Scene documents', line: 'Describe a screen in JSON commands, then change it by sending more.'},
-        {slug: 'packs', source: 'docs/PACKS.md', title: 'Component packs', line: 'Place finished gauges, prompts and titles by name, and write packs of your own.'},
-        {slug: 'controls', source: 'docs/CONTROL-REFERENCE.md', title: 'Control reference', line: 'The functions that mount and change each control, and the keys it answers to.'},
-        {slug: 'text-recipes', source: 'docs/TEXT-RECIPES.md', title: 'Text effect recipes', line: 'Effects for a line of text, from a fade per character to the 36 named transitions.'},
-        {slug: 'panel-recipes', source: 'docs/PANEL-RECIPES.md', title: 'Panel transition recipes', line: 'Poses and masks that open, move and close a panel.'},
+        {slug: 'modules', source: 'docs/COMPONENTS.md', title: 'Module catalog', line: 'The whole cupboard in one table, with the header of every piece and a program that uses it.'},
+        {slug: 'custom-component', source: 'docs/CUSTOM-COMPONENT.md', title: 'A custom component', line: 'Make a part that nobody has made yet, starting from a small pulse with a timer.'},
+        {slug: 'scene', source: 'docs/SCENE.md', title: 'Scene documents', line: 'Build a whole screen by sending it JSON commands, then bring it to life by sending more.'},
+        {slug: 'packs', source: 'docs/PACKS.md', title: 'Component packs', line: 'Finished gauges, prompts and titles to place by name, and how to write packs of your own.'},
+        {slug: 'controls', source: 'docs/CONTROL-REFERENCE.md', title: 'Control reference', line: 'Buttons, choices, editors and the rest of the parts that answer back, with their keys.'},
+        {slug: 'text-recipes', source: 'docs/TEXT-RECIPES.md', title: 'Text effect recipes', line: 'Ways for a line of text to arrive, from a fade for each letter to the 36 named transitions.'},
+        {slug: 'panel-recipes', source: 'docs/PANEL-RECIPES.md', title: 'Panel transition recipes', line: 'Slide a panel in, open it like an aperture, or take it apart and let the pieces go their own way.'},
     ]},
     {name: 'Languages', pages: [
-        {slug: 'bindings', source: 'docs/BINDINGS.md', title: 'Language bindings', line: 'What each binding covers, and how to install it. All of them run the same C library.'},
-        {slug: 'go', source: 'bindings/go/README.md', title: 'Go', line: 'Install the module and call Argand through cgo.'},
-        {slug: 'rust', source: 'bindings/rust/README.md', title: 'Rust', line: 'Build the crate against an installed SDK. Functions it does not wrap are in its raw module.'},
+        {slug: 'bindings', source: 'docs/BINDINGS.md', title: 'Language bindings', line: 'Use Argand in the language you enjoy. What each binding covers, and how to install it.'},
+        {slug: 'go', source: 'bindings/go/README.md', title: 'Go', line: 'Charts, windows and weather from Go, through cgo.'},
+        {slug: 'rust', source: 'bindings/rust/README.md', title: 'Rust', line: 'Owned types for the common things, and every function of the C headers in a raw module.'},
         {slug: 'typescript', source: 'bindings/typescript/README.md', title: 'TypeScript', line: 'One package for Node and the browser, with the library inside it as WebAssembly.'},
-        {slug: 'python', source: 'bindings/python/README.md', title: 'Python', line: 'Build a wheel that carries the C library, then import it.'},
+        {slug: 'python', source: 'bindings/python/README.md', title: 'Python', line: 'Build a wheel that carries the C library, import it, and start trying things out.'},
     ]},
     {name: 'Applications', pages: [
-        {slug: 'exhibits', source: 'apps/exhibits/README.md', title: 'Writing an exhibit', line: 'Make a Gallery screen from one JSON document and the code that feeds it.'},
-        {slug: 'catalogue', source: 'gallery/README.md', title: 'Catalogue and Workshop', line: 'How the Catalogue and the Workshop are built, each into a single HTML file that works offline.'},
+        {slug: 'exhibits', source: 'apps/exhibits/README.md', title: 'Writing an exhibit', line: 'Hang a screen of your own in the Gallery, from one JSON document and the code that feeds it.'},
+        {slug: 'catalogue', source: 'gallery/README.md', title: 'Catalogue and Workshop', line: 'Two web pages that hold every component and effect, each in a single file that works offline.'},
         {slug: 'workshop-projects', source: 'gallery/PROJECT.md', title: 'Workshop projects', line: 'The JSON file that the Workshop saves, loads and exports from.'},
-        {slug: 'catalog-vocabulary', source: 'catalog/README.md', title: 'Catalog command vocabulary', line: 'The command vocabulary the catalogue screens are written in, and how it runs over a scene.'},
-        {slug: 'player-go', source: 'apps/players/go/README.md', title: 'Go player', line: 'Run a Gallery exhibit from Go and compare its cells with the C player.'},
-        {slug: 'player-rust', source: 'apps/players/rust/README.md', title: 'Rust player', line: 'Run a Gallery exhibit from Rust and compare its cells with the C player.'},
-        {slug: 'player-python', source: 'apps/players/python/README.md', title: 'Python player', line: 'Run a Gallery exhibit from Python and compare its cells with the C player.'},
+        {slug: 'catalog-vocabulary', source: 'catalog/README.md', title: 'Catalog command vocabulary', line: 'The short commands that the catalogue\'s screens are written in, and how they run over a scene.'},
+        {slug: 'player-go', source: 'apps/players/go/README.md', title: 'Go player', line: 'Play a Gallery exhibit from Go, and find its cells the same as the C player\'s.'},
+        {slug: 'player-rust', source: 'apps/players/rust/README.md', title: 'Rust player', line: 'Play a Gallery exhibit from Rust, and find its cells the same as the C player\'s.'},
+        {slug: 'player-python', source: 'apps/players/python/README.md', title: 'Python player', line: 'Play a Gallery exhibit from Python, and find its cells the same as the C player\'s.'},
     ]},
     {name: 'Examples', pages: [
-        {slug: 'example-widget-sheet', source: 'examples/widget-sheet/README.md', title: 'Widget sheet', line: 'Nineteen kinds of widget, one at a time, with the options that restyle them.'},
-        {slug: 'example-stage-sheet', source: 'examples/stage-sheet/README.md', title: 'Stage sheet', line: 'Describe a screen in a text file, one part to a line, and draw it at any moment.'},
-        {slug: 'example-mixed-materials', source: 'examples/mixed-materials/README.md', title: 'Mixed materials', line: 'One donut in whole cells, half blocks and braille, over moving waves.'},
-        {slug: 'example-scenic-art', source: 'examples/scenic-art/README.md', title: 'Scenic art', line: 'Five landscapes made of triangles, lines and points, drawn in braille.'},
-        {slug: 'example-model-view', source: 'examples/model-view/README.md', title: 'Model view', line: 'Load an OBJ file and show it lit, in three calls.'},
-        {slug: 'example-model-bench', source: 'examples/model-bench/README.md', title: 'Model bench', line: 'Type notes beside a textured 3D mesh that you can turn and click.'},
-        {slug: 'example-camera-sky', source: 'examples/camera-sky/README.md', title: 'Camera and sky', line: 'Fly a camera through seven skies, by hand or by flight plan.'},
-        {slug: 'example-graph-3d', source: 'examples/graph-3d/README.md', title: 'Graph in space', line: 'A work graph in three dimensions, with an inspector for the card you select.'},
+        {slug: 'example-widget-sheet', source: 'examples/widget-sheet/README.md', title: 'Widget sheet', line: 'A fitting room for nineteen kinds of widget, with the options that change how they look.'},
+        {slug: 'example-stage-sheet', source: 'examples/stage-sheet/README.md', title: 'Stage sheet', line: 'Write a screen like a shopping list, one part to a line, and draw it at any moment.'},
+        {slug: 'example-mixed-materials', source: 'examples/mixed-materials/README.md', title: 'Mixed materials', line: 'One donut baked three times, in whole cells, half blocks and braille, over moving waves.'},
+        {slug: 'example-scenic-art', source: 'examples/scenic-art/README.md', title: 'Scenic art', line: 'Five landscapes to look out on, made of triangles, lines and points and drawn in braille.'},
+        {slug: 'example-model-view', source: 'examples/model-view/README.md', title: 'Model view', line: 'Bring an OBJ file and have it in your terminal, lit, in three calls.'},
+        {slug: 'example-model-bench', source: 'examples/model-bench/README.md', title: 'Model bench', line: 'A workbench for a textured 3D mesh that you turn and click while you type notes beside it.'},
+        {slug: 'example-camera-sky', source: 'examples/camera-sky/README.md', title: 'Camera and sky', line: 'Fly a camera through seven skies, by hand or by flight plan. Barrel rolls are encouraged.'},
+        {slug: 'example-graph-3d', source: 'examples/graph-3d/README.md', title: 'Graph in space', line: 'A plan of work that hangs among the stars, with an inspector for the card you select.'},
         {slug: 'example-surface-flow-float', source: 'examples/surface-flow-float/README.md', title: 'Surface, flow and float', line: 'A float on waves, a waterfall, rain on leaves and a channel that fills a pool.'},
-        {slug: 'example-surface-lab', source: 'examples/surface-lab/README.md', title: 'Surface lab', line: 'One float on a small patch of waves, with the numbers behind each step.'},
-        {slug: 'example-scene-gallery', source: 'examples/scene-gallery/README.md', title: 'Scene gallery', line: 'Flight Deck, Tidal Console, Orbital Review and Signal Desk, in one program.'},
+        {slug: 'example-surface-lab', source: 'examples/surface-lab/README.md', title: 'Surface lab', line: 'One float on one small patch of waves, with all the numbers behind each step.'},
+        {slug: 'example-scene-gallery', source: 'examples/scene-gallery/README.md', title: 'Scene gallery', line: 'Flight Deck, Tidal Console, Orbital Review and Signal Desk, four screens to pull apart.'},
     ]},
     {name: 'By area', pages: [
         {slug: 'areas', source: 'docs/areas/README.md', title: 'Reference by area', line: 'One page for each part of the library, with its headers, options, example and tests.'},
-        {slug: 'text-transitions', source: 'docs/areas/text-transitions.md', title: 'Text transitions', line: 'Reveal, hide and move text one character at a time, by 36 named transitions or your own.'},
-        {slug: 'windows', source: 'docs/areas/windows.md', title: 'Windows', line: 'Windows that float, dock and stack, with 43 ways to open and close them.'},
-        {slug: 'widgets-and-prompts', source: 'docs/areas/widgets-and-prompts.md', title: 'Widgets and prompts', line: 'The stock widgets, the skins that restyle them, the prompt and the status area.'},
-        {slug: 'plots', source: 'docs/areas/plots.md', title: 'Plots', line: 'Bars, pies, donuts, scatter plots, lines and large digits, in whole cells, half blocks or braille.'},
-        {slug: 'graphs', source: 'docs/areas/graphs.md', title: 'Graphs', line: 'Lay out nodes and edges in layers, in rings or by force, flat or in 3D.'},
-        {slug: 'spatial', source: 'docs/areas/spatial.md', title: 'Spatial and 3D', line: 'Cameras, meshes, projection, picking and the rasterizer that writes 3D into cells.'},
-        {slug: 'camera', source: 'docs/areas/camera.md', title: 'Camera and backdrops', line: 'Camera rigs, flight plans, seven skies and two starfields.'},
-        {slug: 'stage', source: 'docs/areas/stage.md', title: 'Stage components', line: 'Put text, plots and controls at exact positions over a patterned background.'},
-        {slug: 'weather-and-particles', source: 'docs/areas/weather.md', title: 'Weather and particles', line: 'Particles, 28 named weathers, and deposits that settle and can be thrown up again.'},
-        {slug: 'simulation', source: 'docs/areas/simulation.md', title: 'Simulation', line: 'Waves, channel flow, spray, foam, heat and floating bodies, stepped by your program.'},
-        {slug: 'simulation-view', source: 'docs/areas/simulation-view.md', title: 'Simulation view', line: 'A whole surface simulation as one component, which can be saved and restored while it runs.'},
-        {slug: 'assets', source: 'docs/areas/assets.md', title: 'Assets', line: 'Read TheDraw and TrueType fonts, ANSI art and palettes, and paint with 24 materials.'},
+        {slug: 'text-transitions', source: 'docs/areas/text-transitions.md', title: 'Text transitions', line: 'Text that rains down, clatters like a station board or weaves itself together, in 36 named ways.'},
+        {slug: 'windows', source: 'docs/areas/windows.md', title: 'Windows', line: 'Windows that float, dock and stack, and 43 ways to open and close them, origami among them.'},
+        {slug: 'widgets-and-prompts', source: 'docs/areas/widgets-and-prompts.md', title: 'Widgets and prompts', line: 'The stock widgets and prompts, and the skins, carets and typing effects to dress them in.'},
+        {slug: 'plots', source: 'docs/areas/plots.md', title: 'Plots', line: 'Bars, pies, donuts, lines, scatter plots and very large digits, smoother than you would expect.'},
+        {slug: 'graphs', source: 'docs/areas/graphs.md', title: 'Graphs', line: 'Bring the nodes and the edges, and have them laid out in layers, in rings or by force, flat or in 3D.'},
+        {slug: 'spatial', source: 'docs/areas/spatial.md', title: 'Spatial and 3D', line: 'Cameras, meshes, projection and picking, and the rasterizer that turns 3D into characters.'},
+        {slug: 'camera', source: 'docs/areas/camera.md', title: 'Camera and backdrops', line: 'Fly through a starfield by hand or by flight plan, with seven skies and two starfields to choose from.'},
+        {slug: 'stage', source: 'docs/areas/stage.md', title: 'Stage components', line: 'Screens drawn like a poster, with every piece at an exact place over a slowly moving pattern.'},
+        {slug: 'weather-and-particles', source: 'docs/areas/weather.md', title: 'Weather and particles', line: 'Ask for rain, embers or a snow globe by name. There are 28 weathers, and the parts to make more.'},
+        {slug: 'simulation', source: 'docs/areas/simulation.md', title: 'Simulation', line: 'Waves, channel flow, spray, foam, heat and things that float, stepped by your program.'},
+        {slug: 'simulation-view', source: 'docs/areas/simulation-view.md', title: 'Simulation view', line: 'A waterfall, its pool and a float that bobs on it, as one component that can be saved while it runs.'},
+        {slug: 'assets', source: 'docs/areas/assets.md', title: 'Assets', line: 'TheDraw and TrueType lettering, ANSI art, named palettes and 24 materials to paint with.'},
         {slug: 'scenes', source: 'docs/areas/scenes.md', title: 'Declarative scenes', line: 'JSON commands, values, expressions, triggers and snapshots, with the headers behind them.'},
-        {slug: 'catalogue-screens', source: 'docs/areas/catalogue-screens.md', title: 'Catalogue screens', line: 'The flat command language of the catalogue, and the screens written in it.'},
+        {slug: 'catalogue-screens', source: 'docs/areas/catalogue-screens.md', title: 'Catalogue screens', line: 'The flat command language of the catalogue, and the screens that are written in it.'},
     ]},
     {name: 'Contribute', pages: [
-        {slug: 'contributing', source: 'CONTRIBUTING.md', title: 'Contributing', line: 'What a pull request needs before it can be merged.'},
-        {slug: 'llms', source: 'LLMs.md', title: 'For language models', line: 'A guide for a model that has been asked to make a screen, a component or an effect.'},
-        {slug: 'agents', source: 'AGENTS.md', title: 'For agents', line: 'How to build, test and report when an agent changes this repository.'},
-        {slug: 'claude', source: 'CLAUDE.md', title: 'For Claude', line: 'Instructions that apply to Claude, on top of the ones for agents.'},
-        {slug: 'gemini', source: 'GEMINI.md', title: 'For Gemini', line: 'Instructions that apply to Gemini, on top of the ones for agents.'},
+        {slug: 'contributing', source: 'CONTRIBUTING.md', title: 'Contributing', line: 'Come and join in. What a pull request needs before it can be merged.'},
+        {slug: 'llms', source: 'LLMs.md', title: 'For language models', line: 'The whole SDK on one page, for a model that has been asked to make something with it.'},
+        {slug: 'agents', source: 'AGENTS.md', title: 'For agents', line: 'How an agent builds, tests and reports when it changes this repository.'},
+        {slug: 'claude', source: 'CLAUDE.md', title: 'For Claude', line: 'A few things more for Claude, on top of the instructions for agents.'},
+        {slug: 'gemini', source: 'GEMINI.md', title: 'For Gemini', line: 'A few things more for Gemini, on top of the instructions for agents.'},
         {slug: 'license', source: 'LICENSE.md', title: 'Licence', line: 'Apache License 2.0, in full.'},
     ]},
     {name: 'Underneath', pages: [
         {slug: 'contracts', source: 'docs/CONTRACTS.md', title: 'Public contracts', line: 'What each function promises about ownership, time and errors.'},
         {slug: 'component-protocol', source: 'docs/COMPONENT-PROTOCOL.md', title: 'Component and host contracts', line: 'The order of events between a component, the tree and its host, and what happens on failure.'},
         {slug: 'abi', source: 'docs/ABI.md', title: 'C ABI', line: 'For the author of a binding: version checks, ownership and the lifetime of callbacks.'},
+        {slug: 'abi-changes', source: 'docs/ABI-3-CHANGES.md', title: 'Changes since the first release', line: 'Every identifier of the C interface that changed since Argand\'s first release, and what takes its place.'},
         {slug: 'packages', source: 'docs/PACKAGE-DEPENDENCIES.md', title: 'Package dependencies', line: 'Which part of the SDK uses which, and the CMake target each one is in.'},
         {slug: 'windows-host', source: 'docs/WINDOWS-HOST.md', title: 'Windows console host', line: 'Run a C program in a Windows console that it owns.'},
-        {slug: 'binding-replay', source: 'tests/consumer/binding_replay/README.md', title: 'Binding replay test', line: 'The same component tree replayed in five languages, with the cells compared.'},
+        {slug: 'binding-replay', source: 'tests/consumer/binding_replay/README.md', title: 'Binding replay test', line: 'One component tree, replayed in five languages, with every cell compared.'},
         {slug: 'windows-console-test', source: 'tests/consumer/windows_attached_console/README.md', title: 'Windows console test', line: 'A check, run by hand, that a live Windows console takes input and is restored afterwards.'},
         {slug: 'site', source: 'site/README.md', title: 'This site', line: 'How the website and its WebAssembly programs are built, tested and published.'},
     ]},
@@ -118,12 +119,12 @@ export function setAssetVersions({script = '', css = '', docsCss = '', docsScrip
 // connect names the hosts a page may reach besides the site itself: none, except where a page asks.
 // docs: the documentation's extra stylesheet, the theme script that runs before the first paint
 // (a file, not inline: the policy has no inline script) and the docs script.
-function shell({title, description, root, path, body, bodyClass = '', script = true, connect = '', docs = false, live = false, ahead = false}) {
+function shell({title, description, root, path, body, bodyClass = '', script = true, connect = '', docs = false, live = false, ahead = false, refresh = ''}) {
     return `<!doctype html>
 <html lang="en"${docs ? ` class="dx" data-root="${root}"` : ''}>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">${refresh ? `\n<meta http-equiv="refresh" content="0; url=${refresh}">` : ''}
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'${connect ? ` ${connect}` : ''}; base-uri 'self'; form-action 'none'">
 ${docs ? `<meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
@@ -155,7 +156,7 @@ ${docs ? `<script type="module" src="${root}js/docs.mjs${ASSET.docsScript}"></sc
 `;
 }
 
-const NAV = [['gallery/', 'Gallery'], ['studio/', 'Studio'], ['docs/', 'Docs'], ['catalogue/', 'Catalogue'], ['workshop/', 'Workshop']];
+const NAV = [['gallery/', 'Gallery'], ['stage/', 'Stage'], ['docs/', 'Docs'], ['catalogue/', 'Catalogue'], ['workshop/', 'Workshop']];
 function topbar(root, where, current, {lead = '', extra = ''} = {}) {
     return `<header class="topbar"><div class="inner">
 ${lead}<a class="mark" href="${root}">ARGAND</a><span class="where">${e(where)}</span>
@@ -168,8 +169,9 @@ const whose = (year = new Date().getUTCFullYear()) => `&copy; 2026${year > 2026 
 
 function footer(root) {
     return `<footer class="site">
+<p class="built">Argand is built with Argand</p>
 <p><a href="${SOURCE}/releases/tag/Argand-v${VERSION}">Argand SDK ${VERSION}</a> &middot; Apache License 2.0 &middot; ${whose()} &middot; Headings in <a href="${root}licences/alfa-slab-one.txt">Alfa Slab One</a></p>
-<nav aria-label="Footer"><a href="${root}gallery/">Gallery</a><a href="${root}studio/">Studio</a><a href="${root}docs/">Docs</a><a href="${root}catalogue/">Catalogue</a><a href="${root}workshop/">Workshop</a><a href="${SOURCE}">Source</a></nav>
+<nav aria-label="Footer"><a href="${root}gallery/">Gallery</a><a href="${root}stage/">Argand Stage</a><a href="${root}docs/">Docs</a><a href="${root}catalogue/">Catalogue</a><a href="${root}workshop/">Workshop</a><a href="${SOURCE}">Source</a></nav>
 </footer>`;
 }
 
@@ -190,39 +192,47 @@ export function storyOf(source) {
     const list = name => source.slice(source.indexOf(name), source.indexOf('};', source.indexOf(name)));
     const build = [...list('build_lines[]').matchAll(/^ {4}"((?:[^"\\]|\\.)*)",$/gm)].map(m => unquoted(m[1]));
     const ways = [...list('ways[]').matchAll(/\{(FROM_[A-Z]+), "([^"]+)", "([^"]+)", "([^"]+)"\}/g)].map(([, from, label, url, line]) => ({from, label, url, line}));
+    // Under the words: the lines that make what a stop shows, and more about it.
+    const samples = source.slice(source.indexOf('static const Sample samples[]'), source.indexOf('\n};', source.indexOf('static const Sample samples[]')));
+    for (const [, of, made, lines, title, text] of samples.matchAll(/\{"((?:[^"\\]|\\.)*)", (NULL|"[A-Za-z]+"),\s*\{(NULL|"(?:[^"\\]|\\.)*"(?:,\s*"(?:[^"\\]|\\.)*")*)\},\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"\}/g)) {
+        const stop = stops.find(s => s.heading === unquoted(of));
+        if (!stop) throw new Error(`apps/front/story.h has a sample for ${of}, which is no stop`);
+        stop.sample = {made: made === 'NULL' ? null : made.slice(1, -1), lines: [...lines.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map(m => m[1].replace(/\\(.)/g, '$1')), title: unquoted(title), text: unquoted(text)};
+    }
     return {stops, build, ways};
 }
 
 export function home({story, feeds}) {
     const said = text => text.charAt(0) + text.slice(1).toLowerCase();
+    const under = s => !s ? '' : `${s.made ? `\n<pre aria-label="${s.made}"><code>${e(s.lines.join('\n'))}</code></pre>` : ''}\n<p>${e(s.title)}: ${e(s.text)}</p>`;
     const part = (stop, i) => {
         const level = stop.chapter ? 2 : 3, open = stop.chapter ? `${i > 1 ? '</section>\n' : ''}<section id="${stop.chapter}" aria-labelledby="${stop.chapter}-h">\n` : '';
         let more = '';
         const doors = (...from) => `\n<ul>${story.ways.filter(w => from.includes(w.from)).map(w => `<li><a href="${w.url}">${e(w.label)}</a>: ${e(w.line)}</li>`).join('')}</ul>`;
-        if (stop.piece === 'studio') more = '\n<p><a href="studio/">Open the Studio</a></p>';
+        if (stop.piece === 'studio') more = '\n<p><a href="stage/">Open Argand Stage</a></p>';
         else if (stop.piece?.startsWith('parts/') && stop.kind === 'STOP_SCREEN') more = '\n<p><a href="docs/components/">All components, running, with their code</a></p>';
-        else if (stop.kind === 'STOP_SCREEN') more = `\n<p><a href="gallery/#${stop.piece}">${e(said(stop.heading))} in the Gallery</a></p>`;
+        else if (stop.kind === 'STOP_SCREEN' && stop.piece !== 'front') more = `\n<p><a href="gallery/#${stop.piece}">${e(said(stop.heading))} in the Gallery</a></p>`;
         if (stop.kind === 'STOP_CODE') more = `\n${feeds.map(f => `<div role="tabpanel" id="feed-${f.ext}" aria-label="${f.name}"><h3>${f.name}</h3><pre><code>${f.html}</code></pre></div>`).join('\n')}\n<p><a href="docs/bindings/">Compare the bindings</a></p>`;
         if (stop.kind === 'STOP_BUILD') more = `\n<pre><code>${story.build.map(e).join('\n')}</code></pre>`;
         if (stop.kind === 'STOP_PEOPLE') more = doors('FROM_PEOPLE');
         if (stop.kind === 'STOP_AGENTS') more = doors('FROM_SKILLS', 'FROM_GUIDES');
         if (stop.kind === 'STOP_END') more = `${doors('FROM_END')}\n<p>${whose()}</p>`;
-        return `${open}<h${level}${stop.chapter ? ` id="${stop.chapter}-h"` : ''}>${e(said(stop.heading))}</h${level}>\n<p>${e(stop.text)}</p>${more}`;
+        return `${open}<h${level}${stop.chapter ? ` id="${stop.chapter}-h"` : ''}>${e(said(stop.heading))}</h${level}>\n<p>${e(stop.text)}</p>${under(stop.sample)}${more}`;
     };
     const [top, ...rest] = story.stops;
     const body = `<div class="story">
-${stage('front', '', 'A terminal program that moves as you scroll: the word Argand over a desert at night, then drawing methods, running programs, the components, the Studio, code, a recorded build, and where to go next. The text that follows says the same. Up and Down move between stops, V changes the characters it is drawn with, Enter gives the keys to the program on screen and Escape takes them back.', 'A R G A N D')}
+${stage('front', '', 'A terminal program that moves as you scroll: the word Argand over a desert at night, then drawing methods, running programs, the components, Argand Stage, code, a recorded build, and where to go next. The text that follows says the same. Up and Down move between stops, V changes the characters it is drawn with, Enter gives the keys to the program on screen and Escape takes them back.', 'A R G A N D')}
 </div>
 <main id="content" class="said">
 <h1>Argand</h1>
 <p>${e(top.text)}</p>
-<nav aria-label="Main"><a href="gallery/">Gallery</a> <a href="studio/">Studio</a> <a href="docs/">Documentation</a> <a href="${SOURCE}">Source on GitHub</a></nav>
+<nav aria-label="Main"><a href="gallery/">Gallery</a> <a href="stage/">Argand Stage</a> <a href="docs/">Documentation</a> <a href="${SOURCE}">Source on GitHub</a></nav>
 ${rest.map((stop, i) => part(stop, i + 1)).join('\n')}
 </section>
 </main>
 ${footer('')}`;
-    return shell({title: 'Argand: interfaces, charts, 3D and shaders in terminal characters',
-                  description: 'A C library that draws interfaces, charts, 3D models and shaders in terminal characters, with bindings for Rust, Go, Python and TypeScript.',
+    return shell({title: 'Argand: a playful terminal, with charts, 3D, weather and shaders in characters',
+                  description: 'Fold windows like origami, let it snow behind a progress bar, fly a camera through the stars, all in terminal characters. A C library with bindings for Rust, Go, Python and TypeScript.',
                   root: '', path: '', body, ahead: true});
 }
 
@@ -231,23 +241,23 @@ ${footer('')}`;
 const APPS = {
     gallery: {
         title: 'Argand Gallery', where: 'Gallery',
-        description: 'Terminal programs written in C with Argand and compiled to WebAssembly. Walk between them with the arrow keys and press Enter to use one.',
+        description: 'A hall of twelve terminal programs to walk through and play with, from a station board for imaginary towns to a radio that writes its own tunes. Made with Argand, running in your browser.',
         label: 'The Argand Gallery. The arrow keys walk between exhibits, Enter opens one and Escape returns to the hall. F4 changes its characters and colours, C shows its code and Q leaves.',
         attrs: 'data-keys="page" data-wheel="always" data-tab data-hash-exhibit data-quit="./" data-min-columns="96" data-min-rows="34"',
         poster: 'Loading the Gallery',
-        notes: ({exhibits}) => `<p>The Gallery is a terminal program that holds ${exhibits.length} exhibits: ${exhibits.join(', ')}. Walk between them with the arrow keys, press Enter to use one and Escape to return to the hall. C shows the code behind an exhibit, and Q goes back to the front page. F4 changes the characters an exhibit is drawn with and its colours, from a stock palette or one you mix yourself. Your browser keeps the choice.</p>`,
+        notes: ({exhibits}) => `<p>The Gallery is a hall of ${exhibits.length} programs to play with, and the hall is a terminal program itself. Here you will find ${exhibits.join(', ')}. Walk between them with the arrow keys, press Enter to step into one and Escape to return to the hall. C shows the code behind an exhibit, so you can see how it was done, and Q goes back to the front page. F4 changes the characters an exhibit is drawn with and its colours, from a stock palette or one you mix yourself. Your browser keeps the choice.</p>`,
     },
     studio: {
-        title: 'Argand Studio', where: 'Studio',
+        title: 'Argand Stage', where: 'Argand Stage',
         description: 'Build a terminal screen in the browser: place the parts, animate them on a timeline and export a program in C, Rust, Go, Python or TypeScript.',
-        label: 'The Argand Studio, with a shelf of parts, a stage to place them on, a panel of their settings and a timeline. Press the question mark for help.',
+        label: 'The Argand Stage, with a shelf of parts, a stage to place them on, a panel of their settings and a timeline. Press the question mark for help.',
         attrs: 'data-keys="page" data-wheel="always" data-tab data-tray="tray" data-models="model-file" data-min-columns="80" data-min-rows="24"',
-        poster: 'Loading the Studio',
-        notes: () => '<p>The Studio is a terminal program for building terminal screens. Click a part on the shelf to place it in the middle of the stage. Open <strong>samples</strong> to start from one of six complete screens.</p>'
+        poster: 'Loading Argand Stage',
+        notes: () => '<p>Argand Stage is a terminal program for building terminal screens. Click a part on the shelf to place it in the middle of the stage. Open <strong>samples</strong> to start from one of six complete screens.</p>'
             + '<p>Save keeps a screen in this browser&rsquo;s library. Export downloads one zip file with the scene document and a program in each of C, Rust, Go, Python and TypeScript. Saved screens can be downloaded from the bottom right of the window.</p>'
-            + '<p>To bring in a file, choose <strong>open a file</strong> at the bottom right or drop it on the Studio. Your files stay in your browser.</p>'
+            + '<p>To bring in a file, choose <strong>open a file</strong> at the bottom right or drop it on Argand Stage. Your files stay in your browser.</p>'
             + '<ul><li>A Wavefront OBJ file (up to 6 MiB) becomes a Model on the screen. The browser keeps it across reloads, and a saved screen carries it.</li>'
-            + '<li>A program in C, Rust, Go, Python or TypeScript (up to 16 MiB) is read and never run. The Studio opens the scene commands it finds, and the import sheet (press I) lists each line it could not read. A program that the Studio exported opens as its original project.</li>'
+            + '<li>A program in C, Rust, Go, Python or TypeScript (up to 16 MiB) is read and never run. Argand Stage opens the scene commands it finds, and the import sheet (press I) lists each line it could not read. A program that Argand Stage exported opens as its original project.</li>'
             + '<li>A screen saved as a .json file opens as a project.</li>'
             + '<li>A TheDraw font (.tdf) becomes a font of the screen. If a setting that asks for a file is selected, the file goes there.</li></ul>',
     },
@@ -260,8 +270,8 @@ ${stage(name, app.attrs, app.label, app.poster)}
 <div class="sr-only"><h1>${app.title}</h1>${app.notes(data)}<p><a href="../">Back to Argand</a></p></div>
 </main>
 <a class="way-out" href="../">&larr; argand</a>
-${name === 'studio' ? '<div class="tray" id="tray" aria-label="Files the Studio wrote" aria-live="polite"></div>\n<label class="models">open a file<input type="file" id="model-file" hidden></label>' : ''}`;
-    // The Studio fetches a TheDraw font a visitor picks from GitHub's raw file host; no other page reaches any host.
+${name === 'studio' ? '<div class="tray" id="tray" aria-label="Files Argand Stage wrote" aria-live="polite"></div>\n<label class="models">open a file<input type="file" id="model-file" hidden></label>' : ''}`;
+    // Argand Stage fetches a TheDraw font a visitor picks from GitHub's raw file host; no other page reaches any host.
     return shell({title: app.title, description: app.description, root: '../', path: `${name}/`, body, bodyClass: 'app',
                   connect: name === 'studio' ? 'https://raw.githubusercontent.com' : ''});
 }
@@ -423,6 +433,15 @@ ${DOCS.map((group, n) => `<section class="dx-section" aria-labelledby="g${n}">
     return docsPageShell({title: 'Documentation | Argand', description: 'A quickstart in C, guides for Rust, Go, Python and TypeScript, runnable examples and a reference for each part of Argand.', root, path: 'docs/', content, current: '', headings: [], home: true});
 }
 
+// An address that has moved: the page says where to, and the browser goes there by itself.
+export function moved(to, {was, now}) {
+    const body = `${topbar(ROOT, now, '')}
+<main id="content"><section><p class="eyebrow">Moved</p>
+<h2>${e(was)} is ${e(now)} now.</h2>
+<p class="lede">It is at <a href="${to}">its new address</a>.</p></section></main>`;
+    return shell({title: `${now} | Argand`, description: `${was} is ${now} now.`, root: ROOT, path: 'stage/', body, script: false, refresh: to});
+}
+
 export function notFound() {
     const body = `${topbar(ROOT, 'Not found', '')}
 <main id="content"><section><p class="eyebrow"><b>404</b> Not found</p>
@@ -448,7 +467,7 @@ body { background: var(--base); font-size: 13px; }
 </style>`;
 const CATALOGUE_SCRIPT = `<script type="module">
 const names = {Gallery: 'Catalogue'};
-const site = [['../', 'Argand'], ['../gallery/', 'Gallery'], ['../studio/', 'Studio'], ['../docs/', 'Docs']];
+const site = [['../', 'Argand'], ['../gallery/', 'Gallery'], ['../stage/', 'Stage'], ['../docs/', 'Docs']];
 const dress = () => {
     const bar = document.querySelector('header.topbar');
     if (!bar || bar.dataset.site) return !!bar;

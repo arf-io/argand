@@ -5,7 +5,7 @@
 // cells: --dump writes a frame to compare.
 //
 //	argand-play-go ID                         in a terminal
-//	argand-play-go ID --size 120x36 --fps 30 --seconds 2 --dump out.cells
+//	argand-play-go ID --size 120x36 --fps 60 --seconds 2 --dump out.cells
 //	argand-play-go --list
 //
 // Headless time is exact: frame k is fed, advanced and rendered at
@@ -36,7 +36,7 @@ type options struct {
 }
 
 func parse(args []string) (options, error) {
-	o := options{exhibits: filepath.Join("apps", "exhibits"), fps: 30, seconds: 4}
+	o := options{exhibits: filepath.Join("apps", "exhibits"), fps: 60, seconds: 4}
 	value := func(i *int, name, inline string, hasInline bool) (string, error) {
 		if hasInline {
 			return inline, nil
@@ -73,7 +73,7 @@ func parse(args []string) (options, error) {
 		case "--fps":
 			if text, err = value(&i, name, inline, hasInline); err == nil {
 				if o.fps, err = strconv.ParseFloat(text, 64); err == nil && o.fps <= 0 {
-					o.fps = 30
+					o.fps = 60
 				}
 			}
 		case "--seconds":

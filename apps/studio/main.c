@@ -1,19 +1,20 @@
-/* Argand Studio: where the work is made.
+/* Argand Stage: where the work is made.
  *
- *   argand-studio [project.argand.json]
- *   argand-studio --serve [PORT]         also in a browser
- *   argand-studio --starters             try every shelf material and report
- *   argand-studio --check-fields         check every option of the vocabulary has an editor
- *   argand-studio --check-looks          everything that can be placed has an example that shows it, and other looks
- *   argand-studio --check-packs          place, compare and apply every component of every pack
- *   argand-studio --check-examples [DIR] open every Gallery screen as an example (and export each into DIR)
- *   argand-studio --check-submission FILE [--preview DIR]
+ *   argand-stage [project.argand.json]
+ *   argand-stage --serve [PORT]         also in a browser
+ *   argand-stage --starters             try every shelf material and report
+ *   argand-stage --check-fields         check every option of the vocabulary has an editor
+ *   argand-stage --check-looks          everything that can be placed has an example that shows it, and other looks
+ *   argand-stage --check-packs          place, compare and apply every component of every pack
+ *   argand-stage --check-examples [DIR] open every Gallery screen as an example (and export each into DIR)
+ *   argand-stage --check-gallery CATALOGUE  open every sample the Gallery lists: its screens, then each catalogue entry
+ *   argand-stage --check-submission FILE [--preview DIR]
  *                                          check a screen offered to the Gallery (submission.c)
- *   argand-studio --sample NAME          open a sample screen (operations, form, logs, playing, viewer, agent)
- *   argand-studio --library DIR          keep saved screens in DIR (also ARGAND_STUDIO_LIBRARY; the default
+ *   argand-stage --sample NAME          open a sample screen (operations, form, logs, playing, viewer, agent)
+ *   argand-stage --library DIR          keep saved screens in DIR (also ARGAND_STUDIO_LIBRARY; the default
  *                                          is ${XDG_DATA_HOME:-$HOME/.local/share}/argand/studio/screens)
- *   argand-studio FILE --export DIR      write the applications and leave
- *   argand-studio --import SOURCE        open a program in C, Rust, Go, Python or TypeScript as a project
+ *   argand-stage FILE --export DIR      write the applications and leave
+ *   argand-stage --import SOURCE        open a program in C, Rust, Go, Python or TypeScript as a project
  *                                          (with --export DIR: convert it without opening) */
 #include "studio.h"
 
@@ -66,7 +67,8 @@ static int check_looks(Studio *studio)
 {
     const struct { BoardKind kind; const char *name; int count, least; } sorts[] = {
         {BOARD_STARTER, "shelf", starter_count(), 2}, {BOARD_PACK, "pack", pack_item_count(), 2},
-        {BOARD_SAMPLE, "sample", json_sample_count(), 4}, {BOARD_EXAMPLE, "exhibit", example_count(), 4}};
+        {BOARD_SAMPLE, "sample", json_sample_count(), 4}, {BOARD_EXAMPLE, "exhibit", example_count(), 4},
+        {BOARD_COMPONENT, "component", catalog_count(), 0}};
     int all = 0, failed = 0;
     for (size_t k = 0; k < sizeof sorts / sizeof sorts[0]; ++k)
         for (int i = 0; i < sorts[k].count; ++i) {
@@ -197,7 +199,7 @@ static char *frame_text(ArgandScene *scene, double seconds, int columns, int row
     return sj_take(&out);
 }
 
-/* Every component of every pack, through the Studio: placed in two palettes
+/* Every component of every pack, through Argand Stage: placed in two palettes
  * (refused is a failure), drawing in its box within four seconds, drawing
  * cell for cell what the scene's own place op draws in the same screen,
  * reading back from the saved project the same, and, for a component that
@@ -254,7 +256,7 @@ static int check_packs(Studio *studio)
             if (!built) { ok = false; snprintf(problem, sizeof problem, "the place op: %s", b ? argand_scene_error(b) : "no scene"); }
             for (double t = 0.5; built && ok && t <= 3.0; t += 1.25) {
                 char *x = frame_text(a, t, 120, 40), *y = frame_text(b, t, 120, 40);
-                if (!x || !y || strcmp(x, y)) { ok = false; snprintf(problem, sizeof problem, "the Studio's frame differs from the place op's at %.2f s", t); }
+                if (!x || !y || strcmp(x, y)) { ok = false; snprintf(problem, sizeof problem, "Argand Stage's frame differs from the place op's at %.2f s", t); }
                 free(x); free(y);
             }
             /* Each rule's event, sent to both: the screens must answer it the same way, rule by rule. */
@@ -382,7 +384,50 @@ static int check_packs(Studio *studio)
 
 /* ---- the Gallery's screens -------------------------------------------- */
 
-/* Every Gallery screen opened as a Studio example: the scene takes it with
+/* What was just opened plays: the scene takes it (with a feed's formulas), and at each moment nothing is refused,
+ * not by the scene nor by a feed, and there is a frame; it draws at least a row's worth of cells; and its saved
+ * project reads back to the same steps with the same feed. False with the problem. */
+static bool plays_and_keeps(Studio *studio, const double *moments, int count, const char *feed, int *drawn, char *problem,
+                            size_t capacity)
+{
+    *drawn = 0;
+    studio->playhead = 0.0;
+    stage_rebuild(studio);
+    if (studio->scene_error[0]) { snprintf(problem, capacity, "refused: %s", studio->scene_error); return false; }
+    for (int k = 0; k < count; ++k) {
+        studio->playhead = moments[k];
+        stage_update(studio, 0);
+        if (studio->scene_error[0]) { snprintf(problem, capacity, "refused at %.2f s: %s", moments[k], studio->scene_error); return false; }
+        if (studio->example && example_feed_error(studio->example)[0]) {
+            snprintf(problem, capacity, "its feed was refused at %.2f s: %s", moments[k], example_feed_error(studio->example));
+            return false;
+        }
+        if (!studio->frame) { snprintf(problem, capacity, "no frame at %.2f s", moments[k]); return false; }
+    }
+    *drawn = drawn_cells(studio, 0, 0, studio->project.columns, studio->project.rows);
+    if (*drawn < studio->project.columns) { snprintf(problem, capacity, "draws only %d cells", *drawn); return false; }
+    char *saved = project_save(&studio->project), error[160] = "";
+    Project again = {0};
+    char *steps = project_steps(&studio->project);
+    const bool round = saved && project_load(&again, saved, error, sizeof error);
+    char *steps_again = round ? project_steps(&again) : NULL;
+    const bool same = round && steps_again && steps && !strcmp(steps, steps_again) && !strcmp(again.feed, feed);
+    project_clear(&again);
+    free(saved); free(steps); free(steps_again);
+    if (!round) snprintf(problem, capacity, "the saved project does not read back: %s", saved ? error : "it was not saved");
+    else if (!same) snprintf(problem, capacity, "the saved project reads back differently");
+    return same;
+}
+
+/* Four seconds, a quarter of a second apart: how long a Gallery screen is played. */
+static int screen_moments(double *moments)
+{
+    int n = 0;
+    for (int k = 0; k <= 16; ++k) moments[n++] = k * 0.25;
+    return n;
+}
+
+/* Every Gallery screen opened as an Argand Stage example: the scene takes it with
  * its feed's formulas, its feed's commands are taken while it plays four
  * seconds, it draws, its saved project reads back the same and keeps its
  * feed, and its export writes. One line each; a refused command fails. */
@@ -390,39 +435,18 @@ static int check_examples(Studio *studio, const char *export_root)
 {
     int failed = 0;
     const int first = sample_count() - example_count();
+    double moments[17];
+    const int count = screen_moments(moments);
     for (int i = 0; i < example_count(); ++i) {
         char id[48], title[96], line[400], problem[300] = "";
         example_info(i, id, sizeof id, title, sizeof title, line, sizeof line);
         studio->scene_error[0] = studio->status[0] = 0;
         studio->feeds_failed = false;
+        int drawn = 0;
         bool ok = studio_open_sample(studio, first + i);
         if (!ok) snprintf(problem, sizeof problem, "%s", studio->status);
-        if (ok) { studio->playhead = 0.0; stage_rebuild(studio); }
-        if (ok && studio->scene_error[0]) { ok = false; snprintf(problem, sizeof problem, "refused: %s", studio->scene_error); }
-        int drawn = 0;
-        for (double t = 0.0; ok && t <= 4.0; t += 0.25) {
-            studio->playhead = t;
-            stage_update(studio, 0);
-            if (studio->scene_error[0]) { ok = false; snprintf(problem, sizeof problem, "refused at %.2f s: %s", t, studio->scene_error); }
-            else if (studio->example && example_feed_error(studio->example)[0]) { ok = false; snprintf(problem, sizeof problem, "its feed was refused at %.2f s: %s", t, example_feed_error(studio->example)); }
-            else if (!studio->frame) { ok = false; snprintf(problem, sizeof problem, "no frame at %.2f s", t); }
-        }
-        if (ok) drawn = drawn_cells(studio, 0, 0, studio->project.columns, studio->project.rows);
-        if (ok && drawn < studio->project.columns) { ok = false; snprintf(problem, sizeof problem, "draws only %d cells", drawn); }
+        if (ok) ok = plays_and_keeps(studio, moments, count, id, &drawn, problem, sizeof problem);
         const int parts = ok && studio->project.count ? studio->project.pieces[0].part_count : 0;
-        if (ok) {
-            char *saved = project_save(&studio->project), error[160] = "";
-            Project again = {0};
-            char *steps = project_steps(&studio->project);
-            const bool round = saved && project_load(&again, saved, error, sizeof error);
-            char *steps_again = round ? project_steps(&again) : NULL;
-            if (!round || !steps_again || !steps || strcmp(steps, steps_again) || strcmp(again.feed, id)) {
-                ok = false;
-                snprintf(problem, sizeof problem, "the saved project reads back differently");
-            }
-            project_clear(&again);
-            free(saved); free(steps); free(steps_again);
-        }
         if (ok && export_root) {
             char directory[700], message[900];
             snprintf(directory, sizeof directory, "%s/%s", export_root, id);
@@ -435,6 +459,86 @@ static int check_examples(Studio *studio, const char *export_root)
     return failed || !example_count() ? 1 : 0;
 }
 
+/* The whole of a file, or NULL. */
+static char *whole_file(const char *path)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file) return NULL;
+    SjBuffer text = {0};
+    char block[65536];
+    size_t n;
+    while ((n = fread(block, 1, sizeof block, file)) > 0) sj_put(&text, block, n);
+    fclose(file);
+    return sj_take(&text);
+}
+
+/* A text member of an entry into out ("" when it has none). */
+static void entry_text(const char *entry, const char *name, char *out, size_t capacity)
+{
+    char *value = sj_get(entry, name);
+    if (!value || !sj_string(value, out, capacity)) out[0] = 0;
+    free(value);
+}
+
+/* Every sample the Gallery lists, opened in Argand Stage: the hall's screens as examples, then each entry of the
+ * catalogue (gallery/catalogue.json; its documents are read from the folder above it) as a screen of its own,
+ * played at the moments its check looks at (or four seconds), with nothing refused, drawn, and saved and read back
+ * the same. One line each. */
+static int check_gallery(Studio *studio, const char *catalogue_path)
+{
+    const int hall_failed = check_examples(studio, NULL);
+    char *catalogue = whole_file(catalogue_path);
+    if (!catalogue) { fprintf(stderr, "argand-stage: cannot read %s\n", catalogue_path); return 1; }
+    char root[1024];
+    const char *slash = strrchr(catalogue_path, '/');
+    if (slash) snprintf(root, sizeof root, "%.*s/..", (int)(slash - catalogue_path), catalogue_path);
+    else snprintf(root, sizeof root, "..");
+    int opened = 0, failed = 0;
+    for (int i = 0;; ++i) {
+        char path[48], id[96], title[160], line[400], document[512], problem[300] = "";
+        snprintf(path, sizeof path, "entries.%d", i);
+        char *entry = sj_get(catalogue, path);
+        if (!entry) break;
+        entry_text(entry, "id", id, sizeof id);
+        entry_text(entry, "title", title, sizeof title);
+        entry_text(entry, "description", line, sizeof line);
+        entry_text(entry, "document", document, sizeof document);
+        /* The moments the Gallery's own check looks at, or four seconds of the screen. */
+        double moments[64];
+        int count = 0;
+        for (int k = 0; k < 64; ++k) {
+            char at[32];
+            snprintf(at, sizeof at, "check.samplesMs.%d", k);
+            char *ms = sj_get(entry, at);
+            double v = 0;
+            const bool read = ms && sj_number(ms, &v);
+            free(ms);
+            if (!read) break;
+            moments[count++] = v / 1000.0;
+        }
+        if (!count) count = screen_moments(moments);
+        free(entry);
+        char full[1600];
+        snprintf(full, sizeof full, "%s/%s", root, document);
+        char *text = document[0] ? whole_file(full) : NULL;
+        studio->scene_error[0] = studio->status[0] = 0;
+        studio->feeds_failed = false;
+        int drawn = 0;
+        bool ok = text != NULL;
+        if (!ok) snprintf(problem, sizeof problem, "cannot read %s", document[0] ? document : "its document: none is named");
+        if (ok && !studio_open_document(studio, id, title, line, text)) { ok = false; snprintf(problem, sizeof problem, "%s", studio->status); }
+        free(text);
+        if (ok) ok = plays_and_keeps(studio, moments, count, "", &drawn, problem, sizeof problem);
+        const int parts = ok && studio->project.count ? studio->project.pieces[0].part_count : 0;
+        ++opened;
+        if (!ok) ++failed;
+        printf("%-8s %-32s %4d parts, %5d cells drawn%s%s\n", ok ? "ok" : "FAILED", id, parts, drawn, ok ? "" : "  ", problem);
+    }
+    free(catalogue);
+    printf("%d catalogue entries opened as screens, %d failed\n", opened, failed);
+    return hall_failed || failed || !opened ? 1 : 0;
+}
+
 /* ---- the vocabulary, field by field ----------------------------------- */
 
 static uint32_t member_count(const ArgandJson *json, uint32_t at)
@@ -442,7 +546,7 @@ static uint32_t member_count(const ArgandJson *json, uint32_t at)
     return at == ARGAND_JSON_NONE ? 0 : (uint32_t)argand_json_token(json, at)->count;
 }
 
-/* Compare the Studio's reading of a field table with the help document
+/* Compare Argand Stage's reading of a field table with the help document
  * itself, and that every field has an editor. */
 static int check_table(const ArgandJson *json, uint32_t list, const Field *fields, int count, const char *where)
 {
@@ -468,7 +572,7 @@ static int check_table(const ArgandJson *json, uint32_t list, const Field *field
         const uint32_t members = argand_json_field(json, at, field->kind == FIELD_TUPLE ? "items" : "fields");    /* A map is edited whole. */
         if (members != ARGAND_JSON_NONE) problems += check_table(json, members, field->fields, field->field_count, path);
     }
-    if (n != count) { printf("COUNT     %s: the Studio reads %d fields, the scene has %d\n", where, count, n); ++problems; }
+    if (n != count) { printf("COUNT     %s: Argand Stage reads %d fields, the scene has %d\n", where, count, n); ++problems; }
     return problems;
 }
 
@@ -622,7 +726,7 @@ static bool called_twice(const Form *form, int row)
     return false;
 }
 
-/* What the Studio says of timed commands the scene drops when they fall due. No design holds such a command, so they are
+/* What Argand Stage says of timed commands the scene drops when they fall due. No design holds such a command, so they are
  * sent to the live scene, after each time it is built, as a drag sends its own. Three turns of a timeline of two
  * seconds, the design changed before the third; what comes to the bottom line, with the turn it came in. */
 static int check_dropped(Studio *studio)
@@ -769,7 +873,7 @@ static int check_layout(Studio *studio)
 
 typedef struct Tally { int bases, values, refused, adds_refused, withheld; } Tally;
 
-/* Every choice and callback the forms offer for the target the Studio has
+/* Every choice and callback the forms offer for the target Argand Stage has
  * selected, each set through the form as a pick sets it, from the same
  * starting point: the scene must accept each. A list with no row gets one
  * first, through its "+ add". */
@@ -922,11 +1026,11 @@ static int check_choices(Studio *studio, const char *tdf, const char *otf)
  * scene's time, and the last frame of the scene,
  * at the screen's size, written to path. An exported program given the
  * same --seconds, --fps and --dump writes the same cells.
- *   argand-studio (FILE | --sample NAME) --scene-dump PATH [--scene-seconds S] [--scene-fps N] */
+ *   argand-stage (FILE | --sample NAME) --scene-dump PATH [--scene-seconds S] [--scene-fps N] */
 static int play_dump(Studio *studio, double seconds, double fps, const char *path)
 {
     if (!(seconds >= 0.0 && seconds <= 3600.0) || !(fps >= 1.0 && fps <= 1000.0)) {
-        fprintf(stderr, "argand-studio: --scene-seconds is 0 to 3600 and --scene-fps 1 to 1000\n");
+        fprintf(stderr, "argand-stage: --scene-seconds is 0 to 3600 and --scene-fps 1 to 1000\n");
         return 2;
     }
     stage_pin_clock(true);
@@ -953,9 +1057,9 @@ static int play_dump(Studio *studio, double seconds, double fps, const char *pat
 /* ---- the command line -------------------------------------------------- */
 
 static const char usage[] =
-    "argand-studio [DESIGN.json]\n"
+    "argand-stage [DESIGN.json]\n"
     "\n"
-    "Opens the Studio: full screens for the terminal, made by hand and exported as programs.\n"
+    "Opens Argand Stage: full screens for the terminal, made by hand and exported as programs.\n"
     "DESIGN.json is opened where it is and saved there; without one, screens are kept in your library.\n"
     "Ctrl+Q leaves; ? inside lists every key.\n"
     "\n"
@@ -974,6 +1078,7 @@ static const char usage[] =
     "\n"
     "  --starters  --preview FOLDER  --check-packs  --check-looks  --check-examples  --check-fields  --check-ops\n"
     "  --check-layout  --check-choices  --check-dropped  --check-open FILE  --check-submission FILE\n"
+    "  --check-gallery CATALOGUE\n"
     "                          for building and testing it\n";
 
 /* The options the kit takes itself (ak_run.c): 1 with a value, -1 where the value may be left out. */
@@ -993,12 +1098,12 @@ static int kit_option(int argc, char **argv, int i)
 /* Why an argument was not taken, on stderr. */
 static int not_taken(const char *argument)
 {
-    static const char *const valued[] = {"--check-open", "--check-submission", "--preview", "--export", "--sample", "--import", "--library",
+    static const char *const valued[] = {"--check-open", "--check-gallery", "--check-submission", "--preview", "--export", "--sample", "--import", "--library",
                                          "--scene-dump", "--scene-seconds", "--scene-fps"};
     for (size_t k = 0; k < sizeof valued / sizeof valued[0]; ++k)
-        if (!strcmp(argument, valued[k])) { fprintf(stderr, "argand-studio: %s needs a value; --help lists the options\n", argument); return 2; }
-    if (argument[0] == '-') fprintf(stderr, "argand-studio: there is no option %s; --help lists them\n", argument);
-    else fprintf(stderr, "argand-studio: %s is not a design (.json); --import reads a program\n", argument);
+        if (!strcmp(argument, valued[k])) { fprintf(stderr, "argand-stage: %s needs a value; --help lists the options\n", argument); return 2; }
+    if (argument[0] == '-') fprintf(stderr, "argand-stage: there is no option %s; --help lists them\n", argument);
+    else fprintf(stderr, "argand-stage: %s is not a design (.json); --import reads a program\n", argument);
     return 2;
 }
 
@@ -1007,7 +1112,7 @@ static bool amount(const char *text, double least, double *out)
 {
     char *end = NULL;
     const double value = strtod(text, &end);
-    if (end == text || *end || !(value >= least) || value > 1e6) { fprintf(stderr, "argand-studio: %s is not a number from %g up\n", text, least); return false; }
+    if (end == text || *end || !(value >= least) || value > 1e6) { fprintf(stderr, "argand-stage: %s is not a number from %g up\n", text, least); return false; }
     *out = value;
     return true;
 }
@@ -1018,7 +1123,7 @@ int main(int argc, char **argv)
     const char *file = NULL, *export_to = NULL, *sample = NULL, *library = NULL, *import = NULL;
     bool starters = false, fields = false, layout = false, choices = false, packs = false, examples = false, looks = false, ops = false, dropped = false;
     const char *examples_export = NULL;
-    const char *tdf = NULL, *otf = NULL, *check_open = NULL, *play_to = NULL;
+    const char *tdf = NULL, *otf = NULL, *check_open = NULL, *play_to = NULL, *gallery = NULL;
 #ifndef AK_WEB_PAGE
     const char *submission = NULL, *preview = NULL;
 #endif
@@ -1039,6 +1144,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--check-layout")) layout = true;
         else if (!strcmp(argv[i], "--check-dropped")) dropped = true;
         else if (!strcmp(argv[i], "--check-open") && i + 1 < argc) check_open = argv[++i];
+        else if (!strcmp(argv[i], "--check-gallery") && i + 1 < argc) gallery = argv[++i];
 #ifndef AK_WEB_PAGE
         else if (!strcmp(argv[i], "--check-submission") && i + 1 < argc) submission = argv[++i];
         else if (!strcmp(argv[i], "--preview") && i + 1 < argc) preview = argv[++i];
@@ -1063,13 +1169,14 @@ int main(int argc, char **argv)
     project_init(&studio.project, "Untitled", 96, 28, AK_STORY_DESERT);
     stage_rebuild(&studio);
     if (!studio.scene || !vocab_load(studio.scene)) {
-        fprintf(stderr, "argand-studio: the scene registry did not load\n");
+        fprintf(stderr, "argand-stage: the scene registry did not load\n");
         return 1;
     }
     if (starters) return check_starters(&studio);
     if (looks) return check_looks(&studio);
     if (packs) return check_packs(&studio);
     if (examples) return check_examples(&studio, examples_export);
+    if (gallery) return check_gallery(&studio, gallery);
 #ifndef AK_WEB_PAGE
     if (submission) return submission_check(&studio, submission, preview);
 #endif
@@ -1120,7 +1227,7 @@ int main(int argc, char **argv)
         /* A file that is there and does not load is refused: it is not replaced by a new screen of its name. */
         struct stat there;
         if (stat(file, &there) == 0) {
-            fprintf(stderr, "argand-studio: %s\n", studio.status);
+            fprintf(stderr, "argand-stage: %s\n", studio.status);
             return 1;
         }
         /* A new project under that name, kept to what a name may hold. */
@@ -1139,7 +1246,7 @@ int main(int argc, char **argv)
     if (sample) {
         const int index = sample_find(sample);
         if (index < 0 || !studio_open_sample(&studio, index)) {
-            fprintf(stderr, "argand-studio: no sample named %s; there are", sample);
+            fprintf(stderr, "argand-stage: no sample named %s; there are", sample);
             for (int i = 0; i < sample_count(); ++i) {
                 char slug[48], name[64], note[8];
                 if (sample_info(i, slug, sizeof slug, name, sizeof name, note, sizeof note)) fprintf(stderr, " %s", slug);
@@ -1149,7 +1256,7 @@ int main(int argc, char **argv)
         }
     }
     if (import) {
-        if (!studio_import(&studio, import)) { fprintf(stderr, "argand-studio: %s\n", studio.status); return 1; }
+        if (!studio_import(&studio, import)) { fprintf(stderr, "argand-stage: %s\n", studio.status); return 1; }
         /* Converting or playing without a window: what was read goes to the output. */
         if (export_to || play_to) fputs(studio.import_report ? studio.import_report : "", stdout);
     }
@@ -1170,7 +1277,7 @@ int main(int argc, char **argv)
     if (!studio.sky || !studio_mount(&studio, shell)) return 1;
     ak_sky_energy(studio.sky, 0.55, 0);
 
-    const AkAppOptions options = {.name = "Argand Studio", .tree = studio.tree, .matte = ak_now()->ink,
+    const AkAppOptions options = {.name = "Argand Stage", .tree = studio.tree, .matte = ak_now()->ink,
                                   .frame = frame, .user = &studio, .size = {170, 50}};
     const int status = ak_app_run(&options, &argc, argv);
     if (studio.colors.paints && getenv("AK_SCRIPT_TRACE")) fprintf(stderr, "colour picker: %u paints\n", studio.colors.paints);

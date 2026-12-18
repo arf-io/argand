@@ -30,10 +30,9 @@ extern "C" {
  *                pattern material's color at each cell's corner (origin
  *                offsets the node to the screen); half blocks and braille
  *                beneath take the tint. */
-typedef struct ArgandWidgetLookInfo { const char *name, *description; } ArgandWidgetLookInfo;
 
 size_t argand_widget_look_count(void);
-ArgandResult argand_widget_look_info(size_t index, ArgandWidgetLookInfo *out);
+ArgandResult argand_widget_look_info(size_t index, ArgandNameInfo *out);
 /* The index of a look by name; unknown names are INVALID_ARGUMENT. */
 ArgandResult argand_widget_look_find(const char *name, size_t *index);
 
@@ -82,7 +81,7 @@ ArgandResult argand_segment_hue_color(void *user, ArgandDigitsSegment segment, A
 ArgandResult argand_bar_ink_color(void *user, const ArgandPlotInkAt *at, ArgandRgba *color);
 ArgandResult argand_pulse_fill_paint(void *user, ArgandPaintContext *paint, ArgandCellSize assigned);
 
-/* Ready to install: a paint hook (repainting every 20 ms), a digits ink
+/* Ready to install: a paint hook (repainting every frame, ARGAND_FRAME_US), a digits ink
  * (20 ms), a plot ink and a paint hook (20 ms) over the borrowed record. */
 ArgandPaintHook argand_rule_hue_hook(const ArgandRuleHue *hue);
 ArgandDigitsInk argand_segment_hue_ink(const ArgandSegmentHue *hue);

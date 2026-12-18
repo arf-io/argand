@@ -45,8 +45,8 @@ query. `NULL` hints read `TERM`, `COLORTERM`, the locale (`LC_ALL`, then
   `en_US.UTF_8`, with an underscore, is not, and then every glyph outside
   ASCII is drawn as `?` (observed: the progress bar of a test screen came
   out as a row of `?`).
-- **half_blocks, braille**: UTF-8, and either not interactive or a family
-  from the first list.
+- **glyphs** (`ARGAND_GLYPH_SET_HALF_BLOCKS`, `ARGAND_GLYPH_SET_BRAILLE`):
+  UTF-8, and either not interactive or a family from the first list.
 - **pointer, bracketed_paste**: the host is available and the family is
   from the first list.
 - **width**: ambiguous-width characters one column, emoji two.
@@ -142,7 +142,9 @@ terminal that supports it shows whole frames. `argand_posix_host_tune(host,
 
 - `present = ARGAND_POSIX_PRESENT_FULL`: clear and repaint every frame (still
   one write);
-- `unsynchronized = true`: no DEC 2026 brackets;
+- `unsynchronized = true`: no DEC 2026 brackets; set it in tmux
+  (`getenv("TMUX")`), which paints its whole pane again at the end of a
+  bracketed frame, however little changed;
 - `hover = true`: report pointer motion with no button held (`?1003`
   instead of `?1002`), when `capabilities.pointer` is set;
 - `color_tolerance = 1`: while the picture moves, leave a cell that is one
@@ -176,7 +178,7 @@ What restores the terminal:
 - your quit key, then `close` or `destroy`;
 - a caught signal: the step closes the host and reports `signal_number`;
   exit after it. The Rust and Python players and `examples/signal-c` exit with
-  `128 + signal`; `ak_app_run` (the C player, the Gallery, the Studio)
+  `128 + signal`; `ak_app_run` (the C player, the Gallery, Argand Stage)
   returns 0;
 - a processing failure inside a step.
 
@@ -207,8 +209,13 @@ yourself:
 ArgandAnsiPresenter presenter = {.capabilities = report.capabilities,
                              .write = file_write, .write_context = stdout};
 const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-argand_frame_present(&sink, frame, now);
+argand_frame_present(&sink, frame, NULL, now);
 ```
+
+The damage is NULL here: `argand_ansi_present` writes every cell whatever it
+says. A sink of your own that sends only what changed takes the tree's damage
+(`ArgandDamageView damage; argand_tree_damage(tree, &damage);`) and is passed
+`&damage`.
 
 With `interactive` false, `argand_ansi_present` writes plain rows with no
 control sequences. `tests/consumer/terminal_profile.c` does exactly this;

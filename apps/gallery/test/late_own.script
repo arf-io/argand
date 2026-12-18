@@ -1,0 +1,12 @@
+# exhibit orrery
+# size 120x36
+# A model of one's own comes first in Fashionably Late, stays, and the twelve come after it.
+wait 14000
+dump own-0.cells
+key n
+wait 2700
+dump own-1.cells
+key p
+key p
+wait 2700
+dump own-2.cells

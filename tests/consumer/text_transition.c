@@ -576,6 +576,9 @@ static void scene_rest(void)
         "\"effect\":{\"durationUs\":300000,\"visibility\":\"hide\",\"schedule\":{\"staggerUs\":9000}}",
         "\"effect\":{\"durationUs\":300000,\"glyphs\":{\"kind\":\"scramble\",\"alphabet\":[\"#\",\"%\",\"&\"],\"intervalUs\":30000},\"schedule\":{\"staggerUs\":9000}}",
         "\"effect\":{\"durationUs\":300000,\"glyphs\":{\"kind\":\"flipboard\",\"alphabet\":[\"a\",\"b\",\"c\"],\"intervalUs\":30000,\"rotations\":2},\"schedule\":{\"staggerUs\":9000}}",
+        /* No alphabet and no interval: the stock ones, and it draws (it was refused when drawn). */
+        "\"effect\":{\"durationUs\":300000,\"glyphs\":{\"kind\":\"scramble\"},\"schedule\":{\"staggerUs\":9000}}",
+        "\"effect\":{\"durationUs\":300000,\"glyphs\":{\"kind\":\"flipboard\",\"rotations\":2},\"schedule\":{\"staggerUs\":9000}}",
         "\"startUs\":400000,\"effect\":{\"durationUs\":300000,\"schedule\":{\"staggerUs\":9000},\"trails\":{\"count\":4,\"spacingUs\":20000,\"decay\":0.6}}",
     };
     const size_t stock = argand_text_transition_count(), own = sizeof effects / sizeof *effects;

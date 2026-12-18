@@ -1,6 +1,7 @@
 #include <argand/modal_edit.h>
 #include <argand/prompt.h>
 
+#include "skin_internal.h"
 #include "controls_internal.h"
 #include "editor_internal.h"
 
@@ -16,7 +17,7 @@ typedef struct Prompt {
     ArgandPromptOptions options;
     ArgandEditorKeyMap keys;
     ArgandEditorBinding *bindings;
-    char *strings;             /* Owned copies of label text. */
+    void *strings;             /* Owned copies of the labels, then their text. */
     size_t strings_bytes;
     ArgandInputEffect *queue;  /* Ring of undrained records. */
     size_t queue_capacity, queue_first, queue_count;
@@ -27,6 +28,7 @@ typedef struct Prompt {
 ARGAND_DECLARE_ALIGNMENT(Prompt);
 ARGAND_DECLARE_ALIGNMENT(ArgandInputEffect);
 ARGAND_DECLARE_ALIGNMENT(ArgandEditorBinding);
+ARGAND_DECLARE_ALIGNMENT(ArgandPromptLabel);
 
 static const ArgandWidthPolicy width_policy = {.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_TWO};
 
@@ -552,7 +554,7 @@ static ArgandResult update_prompt(void *value, ArgandUpdateInfo info, ArgandUpda
     const Prompt *p = value;
     const ArgandPromptOptions *given = &p->options;
     const ArgandTimeUs step = given->repaint_us ? given->repaint_us :
-        given->fill_paint || given->selection_paint || given->ink_paint || given->stars ? 33333 : 0;
+        given->fill_paint || given->selection_paint || given->ink_paint || given->stars ? ARGAND_FRAME_US : 0;
     if (!step || info.motion != ARGAND_MOTION_FULL) return ARGAND_RESULT_OK;
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
     const ArgandTimeUs wait = step - info.now % step;
@@ -814,7 +816,7 @@ static ArgandResult event_prompt(void *value, ArgandEventContext *context, const
 static void release_owned(Prompt *p)
 {
     if (p->bindings) argand_release(&p->allocator,p->bindings,p->keys.count*sizeof(*p->bindings),ARGAND_ALIGNMENT(ArgandEditorBinding));
-    if (p->strings) argand_release(&p->allocator,p->strings,p->strings_bytes,1);
+    if (p->strings) argand_release(&p->allocator,p->strings,p->strings_bytes,ARGAND_ALIGNMENT(ArgandPromptLabel));
     p->bindings = NULL;
     p->strings = NULL;
 }
@@ -835,7 +837,7 @@ static bool tint_valid(ArgandTint t) { return isfinite(t.alpha) && t.alpha >= 0 
 
 static ArgandResult validate(const ArgandPromptOptions *o)
 {
-    if (!o || !o->editor || o->flow > ARGAND_PROMPT_GROW_WORDS || o->unit > ARGAND_PROMPT_SCALAR || o->label_count > ARGAND_PROMPT_MAX_LABELS ||
+    if (!o || !o->editor || o->flow > ARGAND_PROMPT_GROW_WORDS || o->unit > ARGAND_PROMPT_SCALAR || (o->label_count && !o->labels) ||
         (o->min_rows && o->max_rows && o->min_rows > o->max_rows) ||
         !tint_valid(o->fill) || !tint_valid(o->border_ink) || !tint_valid(o->prefix_ink) ||
         !tint_valid(o->text) || !tint_valid(o->text_scrim) || o->show > ARGAND_PROMPT_SHOW_BEFORE_CARET_HEAD ||
@@ -846,7 +848,7 @@ static ArgandResult validate(const ArgandPromptOptions *o)
         !isfinite(o->caret.tint_alpha) || o->caret.tint_alpha < 0 || o->caret.tint_alpha > 1 ||
         !isfinite(o->caret.duty) || o->caret.duty < 0 || o->caret.duty > 1 ||
         !argand_glyph_valid(o->caret.glyph) || !argand_glyph_valid(o->newline) ||
-        o->caret.frames.count > ARGAND_GLYPH_PATTERN_STEPS || o->effects.paste > ARGAND_PASTE_OFF ||
+        !argand_glyph_pattern_valid(&o->caret.frames) || o->effects.paste > ARGAND_PASTE_OFF ||
         !isfinite(o->effects.intensity) || o->effects.intensity < 0 || o->effects.intensity > 1)
         return ARGAND_RESULT_INVALID_ARGUMENT;
     for (size_t i = 0; i < o->label_count; ++i) {
@@ -855,32 +857,39 @@ static ArgandResult validate(const ArgandPromptOptions *o)
             argand_utf8_validate(l->text,NULL) != ARGAND_RESULT_OK)
             return ARGAND_RESULT_INVALID_ARGUMENT;
     }
-    for (uint8_t i = 0; i < o->caret.frames.count; ++i)
-        if (!argand_glyph_valid(o->caret.frames.glyphs[i])) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (o->keys && o->keys->count && !o->keys->bindings) return ARGAND_RESULT_INVALID_ARGUMENT;
     if ((o->stars && !argand_cell_stars_valid(o->stars)) || !isfinite(o->ink_index) || !isfinite(o->ink_index_step))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     return ARGAND_RESULT_OK;
 }
 
-/* Copy options with owned label text and key bindings into p. */
+/* Copy options with owned labels, the caret's frames, the labels' text and
+ * key bindings into p: one block holds the labels, then the frames, then
+ * the text. */
 static ArgandResult adopt(Prompt *p, const ArgandPromptOptions *options)
 {
-    size_t bytes = 0;
-    for (size_t i = 0; i < options->label_count; ++i) bytes += options->labels[i].text.count;
-    char *strings = bytes ? argand_allocate(&p->allocator,bytes,1) : NULL;
+    if (options->label_count > SIZE_MAX / sizeof(ArgandPromptLabel)) return ARGAND_RESULT_OUT_OF_RANGE;
+    const size_t frames = options->caret.frames.count;
+    size_t bytes = options->label_count * sizeof(ArgandPromptLabel);
+    if (frames > (SIZE_MAX - bytes) / sizeof(ArgandGlyph)) return ARGAND_RESULT_OUT_OF_RANGE;
+    bytes += frames * sizeof(ArgandGlyph);
+    for (size_t i = 0; i < options->label_count; ++i) {
+        if (options->labels[i].text.count > SIZE_MAX - bytes) return ARGAND_RESULT_OUT_OF_RANGE;
+        bytes += options->labels[i].text.count;
+    }
+    void *strings = bytes ? argand_allocate(&p->allocator,bytes,ARGAND_ALIGNMENT(ArgandPromptLabel)) : NULL;
     if (bytes && !strings) return ARGAND_RESULT_ALLOCATION_FAILED;
     const size_t keys = options->keys ? options->keys->count : 0;
     ArgandEditorBinding *bindings = keys ? argand_allocate(&p->allocator,keys*sizeof(*bindings),ARGAND_ALIGNMENT(ArgandEditorBinding)) : NULL;
     if (keys && !bindings) {
-        if (strings) argand_release(&p->allocator,strings,bytes,1);
+        if (strings) argand_release(&p->allocator,strings,bytes,ARGAND_ALIGNMENT(ArgandPromptLabel));
         return ARGAND_RESULT_ALLOCATION_FAILED;
     }
     const uint32_t capacity = options->effects.capacity ? options->effects.capacity : EFFECT_DEFAULT_LIMIT;
     if (capacity != p->queue_capacity) {
         ArgandInputEffect *queue = argand_allocate(&p->allocator,capacity*sizeof(ArgandInputEffect),ARGAND_ALIGNMENT(ArgandInputEffect));
         if (!queue) {
-            if (strings) argand_release(&p->allocator,strings,bytes,1);
+            if (strings) argand_release(&p->allocator,strings,bytes,ARGAND_ALIGNMENT(ArgandPromptLabel));
             if (bindings) argand_release(&p->allocator,bindings,keys*sizeof(*bindings),ARGAND_ALIGNMENT(ArgandEditorBinding));
             return ARGAND_RESULT_ALLOCATION_FAILED;
         }
@@ -898,13 +907,21 @@ static ArgandResult adopt(Prompt *p, const ArgandPromptOptions *options)
     }
     release_owned(p);
     p->options = *options;
+    /* Nothing to copy leaves strings NULL, and no offset is applied to it (undefined, even an offset of zero). */
+    ArgandPromptLabel *labels = strings;
+    ArgandGlyph *glyphs = strings ? (ArgandGlyph *)(void *)((char *)strings + options->label_count * sizeof(ArgandPromptLabel)) : NULL;
+    if (frames) memcpy(glyphs,options->caret.frames.glyphs,frames * sizeof(*glyphs));
+    p->options.caret.frames.glyphs = frames ? glyphs : NULL;
+    char *text = glyphs ? (char *)glyphs + frames * sizeof(ArgandGlyph) : NULL;
     size_t at = 0;
     for (size_t i = 0; i < options->label_count; ++i) {
         const ArgandByteView t = options->labels[i].text;
-        if (t.count) memcpy(strings + at,t.data,t.count);
-        p->options.labels[i].text = (ArgandByteView){t.count ? strings + at : NULL,t.count};
+        labels[i] = options->labels[i];
+        if (t.count) memcpy(text + at,t.data,t.count);
+        labels[i].text = (ArgandByteView){t.count ? text + at : NULL,t.count};
         at += t.count;
     }
+    p->options.labels = options->label_count ? labels : NULL;
     p->strings = strings;
     p->strings_bytes = bytes;
     if (keys) memcpy(bindings,options->keys->bindings,keys*sizeof(*bindings));

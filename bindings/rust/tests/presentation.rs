@@ -145,10 +145,18 @@ fn window_chrome_lays_out_hits_and_mounts_controls() {
     assert_eq!(chrome.hit(20, first).unwrap(), Some(0));
     assert_eq!(chrome.hit(20, rects[1].origin).unwrap(), Some(1));
     assert_eq!(chrome.hit(20, Point { x: 0, y: 5 }).unwrap(), None);
-    let mut too_many = chrome.clone();
-    too_many.controls =
-        vec![too_many.controls[0]; raw::ARGAND_WINDOW_CHROME_MAX_CONTROLS as usize + 1];
-    assert!(too_many.layout(20).is_err());
+    // Twelve controls, more than the eight the record once held.
+    let mut twelve = chrome.clone();
+    twelve.controls = vec![twelve.controls[0]; 12];
+    twelve.side = raw::ARGAND_WINDOW_CHROME_LEFT;
+    twelve.inset = 0;
+    twelve.gap = 0;
+    let rects = twelve.layout(40).unwrap();
+    assert_eq!((rects.len(), rects[11].origin.x), (12, 33));
+    assert_eq!(twelve.hit(40, rects[11].origin).unwrap(), Some(11));
+    let mut none = chrome.clone();
+    none.controls.clear();
+    assert!(none.layout(20).unwrap().is_empty());
 
     let mut tree = Tree::new().unwrap();
     let bar = tree

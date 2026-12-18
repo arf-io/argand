@@ -7,7 +7,7 @@
 
 FILE is Markdown. Each description is a comment that names it, then its text:
 
-    <!-- front/orrery/text -->
+    <!-- front/fashionably-late/text -->
     This trefoil knot has 1320 vertices. ...
 
 Change the text, keep the comment, and run apply. A heading may hold a line break: write it as two lines. Text is
@@ -79,6 +79,12 @@ def front():
         name = slug(decode(piece, 'c') if piece != 'NULL' else heading.replace('\n', ' '))
         found.append(Found('front/%s/heading' % name, path, base + m.start(2), base + m.end(2), 'c'))
         found.append(Found('front/%s/text' % name, path, base + m.start(3), base + m.end(3), 'c'))
+    samples = text.index('static const Sample samples[] = {')
+    for m in re.finditer(r'\{(' + DOUBLE + r'), (?:NULL|' + DOUBLE + r'),\s*\{(?:NULL|' + DOUBLE + r'(?:,\s*' + DOUBLE + r')*)\},\s*(' + DOUBLE + r'),\s*(' + DOUBLE + r')\}',
+                         text[samples:text.index('\n};', samples)]):
+        name = slug(decode(m.group(1), 'c').replace('\n', ' '))
+        found.append(Found('front/under/%s/title' % name, path, samples + m.start(2), samples + m.end(2), 'c'))
+        found.append(Found('front/under/%s/text' % name, path, samples + m.start(3), samples + m.end(3), 'c'))
     ways = text.index('static const Way ways[] = {')
     for m in re.finditer(r'\{(FROM_[A-Z]+),\s*(' + DOUBLE + r'),\s*(' + DOUBLE + r'),\s*(' + DOUBLE + r')\}', text[ways:]):
         found.append(Found('front/way/%s' % slug(decode(m.group(2), 'c')), path, ways + m.start(4), ways + m.end(4), 'c'))

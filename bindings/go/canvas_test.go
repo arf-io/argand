@@ -3,7 +3,7 @@ package argand
 import "testing"
 
 func TestOwnedCanvasAndCellReduction(t *testing.T) {
-	mode, err := ParseSamplingMode("braille")
+	mode, err := ParseGlyphStyle("braille")
 	mustOK(t, err)
 	ink := CanvasInk{Color: Color{Red: 250, Green: 80, Alpha: 255}, Owner: 1<<63 + 11}
 	canvas, err := NewCanvas(Size{Columns: 3, Rows: 5})
@@ -65,10 +65,10 @@ func TestCanvasPrimitivesAndCompositeRollback(t *testing.T) {
 	if size != (Size{Columns: 4, Rows: 4}) {
 		t.Fatalf("canvas size = %+v", size)
 	}
-	if mode, err := ParseSamplingMode("half-block"); err != nil || mode != SampleHalfBlock {
+	if mode, err := ParseGlyphStyle("half-block"); err != nil || mode != GlyphsHalfBlock {
 		t.Fatalf("half-block mode = %v, %v", mode, err)
 	}
-	if _, err := ParseSamplingMode("cell\x00braille"); err != InvalidArgument {
+	if _, err := ParseGlyphStyle("cell\x00braille"); err != InvalidArgument {
 		t.Fatalf("embedded NUL mode = %v", err)
 	}
 	ink := CanvasInk{Color: Color{Red: 120, Blue: 220, Alpha: 255}, Owner: ^uint64(0)}
@@ -103,12 +103,12 @@ func TestCanvasPrimitivesAndCompositeRollback(t *testing.T) {
 	mustOK(t, canvas.Point(center, ink))
 	expectOwner(center, 0)
 
-	for _, mode := range []SamplingMode{SampleCell, SampleHalfBlock, SampleBraille, SampleHybrid, SampleQuadrant, SampleSextant, SampleOctant, SampleWedge, SampleFinest} {
+	for _, mode := range []GlyphStyle{GlyphsCell, GlyphsHalfBlock, GlyphsBraille, GlyphsHybrid, GlyphsQuadrant, GlyphsSextant, GlyphsOctant, GlyphsWedge, GlyphsFinest} {
 		frame, err := canvas.Render(mode)
 		mustOK(t, err)
 		frame.Close()
 	}
-	if _, err := canvas.Render(SamplingMode(99)); err != InvalidArgument {
+	if _, err := canvas.Render(GlyphStyle(99)); err != InvalidArgument {
 		t.Fatalf("invalid render mode = %v", err)
 	}
 }
@@ -120,7 +120,7 @@ func TestFitCell(t *testing.T) {
 	if cell.Glyph != "\U0001fb00" || cell.Style.Foreground != day || cell.Style.Background != night || cell.Owner != 0 {
 		t.Fatalf("a sextant = %+v", cell)
 	}
-	if mode, err := ParseSamplingMode("finest"); err != nil || mode != SampleFinest {
+	if mode, err := ParseGlyphStyle("finest"); err != nil || mode != GlyphsFinest {
 		t.Fatalf("finest mode = %v, %v", mode, err)
 	}
 	for _, wrong := range []struct {

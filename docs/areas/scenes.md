@@ -1,7 +1,7 @@
 # Declarative scenes
 
-A scene builds and changes a whole component tree from JSON commands. It
-owns the tree, a store of typed values, expressions, conditions,
+A scene builds and changes a whole component tree from JSON commands, so a screen
+can be a file that you open, edit and send to a friend. It owns the tree, a store of typed values, expressions, conditions,
 triggers, schedules, delivered events and a table of elements; every
 element is a node of a stock or registered component. One document plays
 the same from C, Rust, Go, Python and TypeScript, and a running scene can
@@ -51,7 +51,7 @@ cmake --build build-scene
 ```
 
 [`widgets/`](../../examples/scene-json/widgets) holds 38 widget documents,
-[`scenes/`](../../examples/scene-json/scenes) 51 documents that each
+[`scenes/`](../../examples/scene-json/scenes) 52 documents that each
 describe one of the C examples, and [`resume/`](../../examples/scene-json/resume)
 a snapshot and resume across processes:
 
