@@ -44,7 +44,7 @@
    },
    "frameUs": 1000,
    "stageOptions": {
-    "grid": "vertical-halves",
+    "grid": "half-columns",
     "novaChance": 900,
     "novaCycleMs": 1200,
     "novaDurationMs": 900

@@ -238,10 +238,10 @@ func (raster *SpatialRaster) CellHit(cell Point) (SpatialCellHit, bool, error) {
 }
 
 // Frame returns an independent terminal frame. The caller owns it.
-func (raster *SpatialRaster) Frame(mode SamplingMode) (*OffscreenFrame, error) {
+func (raster *SpatialRaster) Frame(mode GlyphStyle) (*OffscreenFrame, error) {
 	state := &offscreenState{}
 	err := raster.use(func(native *C.ArgandSpatialRaster) error {
-		return check(C.argand_spatial_raster_frame(native, C.ArgandSamplingMode(mode), nil, &state.native))
+		return check(C.argand_spatial_raster_frame(native, C.ArgandGlyphStyle(mode), nil, &state.native))
 	})
 	if err != nil {
 		return nil, err
@@ -250,12 +250,12 @@ func (raster *SpatialRaster) Frame(mode SamplingMode) (*OffscreenFrame, error) {
 }
 
 // PaintRaster draws into the active mount using that mount's owner.
-func (context *Paint) PaintRaster(raster *SpatialRaster, origin Point, mode SamplingMode) error {
+func (context *Paint) PaintRaster(raster *SpatialRaster, origin Point, mode GlyphStyle) error {
 	if err := context.check(); err != nil {
 		return err
 	}
 	return raster.use(func(native *C.ArgandSpatialRaster) error {
-		return check(C.argand_spatial_raster_paint(native, context.native, origin.native(), C.ArgandSamplingMode(mode)))
+		return check(C.argand_spatial_raster_paint(native, context.native, origin.native(), C.ArgandGlyphStyle(mode)))
 	})
 }
 

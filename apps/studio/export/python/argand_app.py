@@ -1,7 +1,7 @@
 """argand_app.py: run a scene document as a terminal application, in Python.
 
 The Python twin of the C export's argand_app.h, on the Argand Python
-binding. An Argand Studio export puts it beside main.py:
+binding. An Argand Stage export puts it beside main.py:
 
     from argand_app import App
     sys.exit(App("Title", steps, live, 96, 28, feed).main(sys.argv[1:]))
@@ -19,7 +19,7 @@ leave. Headless:
 runs frame k at round(k * 1e6 / N) microseconds (N defaults to 30) while that
 is within S, the live data's clock showing midnight, 1 January 1970, plus the
 scene's time, and writes the last frame to PATH, one line per cell:
-x y scalar fg bg lead, colours flattened over black. Every Studio export, in
+x y scalar fg bg lead, colours flattened over black. Every Argand Stage export, in
 every language, writes the same cells for the same screen.
 """
 
@@ -147,7 +147,7 @@ class App:
 
     def open(self, headless):
         """The scene with every linked vocabulary, the live data, then the document and the scene at time zero,
-        drawn once: as the Studio's stage opens it."""
+        drawn once: as Argand Stage opens it."""
         self.scene = Scene()
         if self.live_text:
             if headless:
@@ -231,7 +231,9 @@ class App:
         status = 0
         epoch = time.monotonic_ns() // 1000
         try:
-            lib.argand_posix_host_tune(host[0], ffi.new("ArgandPosixHostTuning *", {"hover": True, "color_tolerance": 1}))
+            # At the end of a synchronized frame tmux paints its whole pane again: it gets the changes alone.
+            lib.argand_posix_host_tune(host[0], ffi.new("ArgandPosixHostTuning *",
+                                                        {"hover": True, "color_tolerance": 1, "unsynchronized": "TMUX" in os.environ}))
             policy = ffi.new("ArgandDispatchPolicy *", {"traverse_focus": False})
             step = ffi.new("ArgandPosixStep *")
             deadline = time.perf_counter()
@@ -271,7 +273,7 @@ class App:
         # argparse formats the description with %: the title's own % is doubled, so it is shown as it is.
         parser = argparse.ArgumentParser(description=f"{self.title.replace('%', '%%')}, an Argand screen.")
         parser.add_argument("--seconds", type=float, help="run headless this long (default 4 with --dump)")
-        parser.add_argument("--fps", type=float, default=30.0, help="headless frames per second (default 30)")
+        parser.add_argument("--fps", type=float, default=60.0, help="headless frames per second (default 60)")
         parser.add_argument("--dump", metavar="PATH", help="headless: write the last frame as cells")
         args = parser.parse_args(argv)
         headless = args.dump is not None or args.seconds is not None

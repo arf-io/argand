@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandApps LANGUAGES C)
 
-# The Studio and the Gallery: two applications built on the installed SDK.
+# Argand Stage and the Gallery: two applications built on the installed SDK.
 #   cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH=/path/to/argand-install
 #
 # The same sources build for a web page: configure with a wasm32-wasi
@@ -9,7 +9,7 @@ project(ArgandApps LANGUAGES C)
 # becomes NAME.wasm with the page as its host (kit/ak_web.c, site/).
 #   cmake -S apps -B build-site/apps -DCMAKE_TOOLCHAIN_FILE=tools/wasi/toolchain.cmake \
 #         -DCMAKE_PREFIX_PATH=build-gallery/install-wasi -DCMAKE_BUILD_TYPE=Release
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS graph spatial simulation)
+find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS graph spatial simulation)
 set(AK_WEB_PAGE OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     set(AK_WEB_PAGE ON)
@@ -144,7 +144,7 @@ if(NOT AK_WEB_PAGE)
         add_test(NAME kit_whole
                  COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/kit/test/whole.py
                          $<TARGET_FILE:ak_whole_test> $<TARGET_FILE:argand-front> $<TARGET_FILE:argand-gallery>
-                         $<TARGET_FILE:argand-studio> $<TARGET_FILE:argand-play>)
+                         $<TARGET_FILE:argand-stage> $<TARGET_FILE:argand-play>)
         set_tests_properties(kit_whole PROPERTIES TIMEOUT 600)
     endif()
 endif()
@@ -157,6 +157,6 @@ if(NOT AK_WEB_PAGE AND Python3_Interpreter_FOUND AND TARGET Argand::web_host)
     argand_app_target(ak_serve_test)
     add_test(NAME kit_serve
              COMMAND Python3::Interpreter -I ${CMAKE_CURRENT_SOURCE_DIR}/kit/test/serve.py
-                     $<TARGET_FILE:argand-gallery> $<TARGET_FILE:argand-studio> $<TARGET_FILE:ak_serve_test>)
+                     $<TARGET_FILE:argand-gallery> $<TARGET_FILE:argand-stage> $<TARGET_FILE:ak_serve_test>)
     set_tests_properties(kit_serve PROPERTIES TIMEOUT 300)
 endif()

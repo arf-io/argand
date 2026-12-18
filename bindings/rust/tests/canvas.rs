@@ -3,7 +3,7 @@
 
 use argand::raw;
 use argand::{
-    fit_cell, parse_sampling_mode, sample_cell, Canvas, CanvasFragment, CanvasRender, CellSamples,
+    fit_cell, parse_glyph_style, sample_cell, Canvas, CanvasFragment, CanvasRender, CellSamples,
     CompositeOptions, DepthRule, Ink, NativeError, Point, Rgba, SampleOptions, SampledCell, Size,
 };
 use std::cell::Cell;
@@ -233,7 +233,7 @@ fn coverage_and_average_decide_the_rendered_cell() {
     }
     let render = |average, coverage| CanvasRender {
         sample: SampleOptions {
-            mode: raw::ARGAND_SAMPLE_BRAILLE,
+            mode: raw::ARGAND_GLYPHS_BRAILLE,
             average,
         },
         coverage,
@@ -302,7 +302,7 @@ fn coverage_and_average_decide_the_rendered_cell() {
         }
     );
     // The stock render still works.
-    let stock = canvas.render(raw::ARGAND_SAMPLE_BRAILLE).unwrap();
+    let stock = canvas.render(raw::ARGAND_GLYPHS_BRAILLE).unwrap();
     assert_eq!(
         stock.frame().size(),
         Size {
@@ -353,7 +353,7 @@ fn sample_averages_linear_srgb_floor_oklab_oklch_hsl_last_and_transparent_weight
         sample_cell(
             samples,
             SampleOptions {
-                mode: raw::ARGAND_SAMPLE_BRAILLE,
+                mode: raw::ARGAND_GLYPHS_BRAILLE,
                 average,
             },
         )
@@ -368,7 +368,7 @@ fn sample_averages_linear_srgb_floor_oklab_oklch_hsl_last_and_transparent_weight
     let linear = with(&samples, raw::ARGAND_AVERAGE_LINEAR).unwrap();
     let mut stock = SampledCell::default();
     assert_eq!(
-        unsafe { raw::argand_cell_sample(&samples, raw::ARGAND_SAMPLE_BRAILLE, &mut stock) },
+        unsafe { raw::argand_cell_sample(&samples, raw::ARGAND_GLYPHS_BRAILLE, &mut stock) },
         raw::ARGAND_RESULT_OK
     );
     assert_eq!(linear.style, stock.style);
@@ -437,11 +437,11 @@ fn drawing_primitives_and_line_rules_cover_the_expected_samples() {
         )
         .unwrap();
     assert_eq!(color(&canvas, 3, 6), RED);
-    assert_eq!(parse_mode("braille"), raw::ARGAND_SAMPLE_BRAILLE);
+    assert_eq!(parse_mode("braille"), raw::ARGAND_GLYPHS_BRAILLE);
 }
 
-fn parse_mode(name: &str) -> raw::ArgandSamplingMode {
-    argand::parse_sampling_mode(name).unwrap()
+fn parse_mode(name: &str) -> raw::ArgandGlyphStyle {
+    argand::parse_glyph_style(name).unwrap()
 }
 
 #[test]
@@ -450,7 +450,7 @@ fn a_cell_is_fitted_to_its_samples() {
     let cell = fit_cell(
         &[RED, BLUE, BLUE, BLUE, BLUE, BLUE],
         grid(2, 3),
-        raw::ARGAND_CELL_GLYPHS_SEXTANTS,
+        raw::ARGAND_GLYPH_SET_SEXTANTS,
     )
     .unwrap();
     assert_eq!(cell.glyph(), "\u{1fb00}");
@@ -458,8 +458,8 @@ fn a_cell_is_fitted_to_its_samples() {
     assert_eq!(cell.owner, 0);
     assert_eq!(fit_cell(&[RED; 32], grid(4, 8), 0).unwrap().glyph(), " ");
     assert_eq!(
-        parse_sampling_mode("finest").unwrap(),
-        raw::ARGAND_SAMPLE_FINEST
+        parse_glyph_style("finest").unwrap(),
+        raw::ARGAND_GLYPHS_FINEST
     );
     for (count, size, glyphs) in [
         (1, grid(2, 3), 0),

@@ -1,9 +1,9 @@
 /* The colour picker: the SDK's (<argand/color_picker.h>) as a sheet over the desk, for the row a colour is in.
  *
  * The picker is the library's: what it draws, what a key or a press does in it, the colours that go with one and the
- * palettes. Here is what the Studio adds: each colour goes to the row as it changes, so that the stage beside the sheet
+ * palettes. Here is what Argand Stage adds: each colour goes to the row as it changes, so that the stage beside the sheet
  * shows it; a drag is one step of undo; Escape puts the project back as it was; the palettes of the screens' stories
- * can be given to the screen; and the words are the Studio's. */
+ * can be given to the screen; and the words are Argand Stage's. */
 #include "studio.h"
 
 #include <argand/color_picker.h>
@@ -113,7 +113,7 @@ void colors_undo(Studio *studio, bool redo)
     (void)dress(studio, NULL);
 }
 
-/* The keys that are the Studio's here too. */
+/* The keys that are Argand Stage's here too. */
 static bool own_key(Studio *studio, const ArgandKeyInput *key)
 {
     if (!(key->modifiers & ARGAND_MOD_CONTROL) || argand_color_picker_typing(studio->colors.picker, NULL)) return false;

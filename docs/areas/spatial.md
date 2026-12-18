@@ -1,9 +1,10 @@
 # Spatial and 3D
 
-The spatial library (`Argand::spatial`) holds 3D vectors and
-transforms, distance-sampled paths, cameras, projection, clipping,
+Hand Argand an OBJ file and it shows you the model, lit and turning, in one call.
+That call stands on the spatial library (`Argand::spatial`), and all of the
+library is yours to use: 3D vectors and transforms, distance-sampled paths, cameras, projection, clipping,
 picking, meshes and a sample rasterizer that writes into cells. On top of
-it sit a model view that shows an OBJ mesh in one call, a depth-tested
+it sit the model view that does this, a depth-tested
 sample canvas for callers that project their own geometry, and a layer
 raster that keeps several translucent fragments per sample.
 
@@ -79,11 +80,11 @@ editor beside an interactive textured mesh in a live terminal.
 In a scene document the `mesh` resource takes the file's text as `obj` or
 its bytes as `objBase64`. A file it cannot read is refused with the line and
 the reason, such as `OBJ line 5: a face names a vertex, texture coordinate
-or normal the file has not defined`. In the Studio, select a Model and type
+or normal the file has not defined`. In Argand Stage, select a Model and type
 a path into its "from an OBJ file" row, or drag an `.obj` file onto the
 terminal (which pastes its path): the file becomes the Model's mesh and the
 camera fits it (`distance` zero). On the web page, choose "open a file" or
-drop the file on the Studio. Files up to 6 MiB are taken, because the
+drop the file on Argand Stage. Files up to 6 MiB are taken, because the
 screen carries the file in its scene document as base64. Drawing time
 grows with the faces: on an Apple M1 Max a 51,200-face sphere (a 3.4 MiB
 file) took 0.28 s a frame at 96 x 28 cells, and a screen holding a cube and
@@ -100,6 +101,6 @@ a 3,072-face sphere 0.05 s.
 | `model_view` ([`tests/consumer/model_view.c`](../../tests/consumer/model_view.c)) | The mounted model view's modes, camera and hits |
 | `scene_model_view` ([`tests/consumer/scene_model_view.c`](../../tests/consumer/scene_model_view.c)) | The model-view op's ranges, a refused OBJ's line and reason, an exporter's file (CRLF, groups, vt, vn, negative indices, quads), and `distance` zero fitting a model far from the origin |
 | `scene_model_flight` ([`tests/consumer/scene_model_flight.c`](../../tests/consumer/scene_model_flight.c)) | A model view's flight draws, at six times in four draw modes and both projections, what a fixed camera draws at the pose a backdrop receives from the same flight; what it replaces and gives back, its refusals, reduced motion, cadence and snapshots |
-| `studio_models` (`apps/studio/test/run.py --test models`) | A cube and a 3,072-face sphere read into Models through the desk row and a pasted path, six bad files refused with their reason, the saved project and every export carrying the meshes, and the exported C program drawing the Studio's frame |
+| `studio_models` (`apps/studio/test/run.py --test models`) | A cube and a 3,072-face sphere read into Models through the desk row and a pasted path, six bad files refused with their reason, the saved project and every export carrying the meshes, and the exported C program drawing Argand Stage's frame |
 | `spatial_surface` ([`tests/consumer/spatial_surface.c`](../../tests/consumer/spatial_surface.c)) | Surface poses, motion and swept contact |
 | [`tools/scenes/check_documents.py`](../../tools/scenes/check_documents.py) | `model-view-knot.json` renders the same cells as `model_view` on the same OBJ at 0, 0.9 and 1.8 s |

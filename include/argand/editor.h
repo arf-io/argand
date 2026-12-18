@@ -14,11 +14,18 @@ typedef enum ArgandEditorLineMode { ARGAND_EDITOR_MULTILINE, ARGAND_EDITOR_SINGL
 typedef struct ArgandEditorOptions { ArgandEditorLineMode lines; bool read_only; } ArgandEditorOptions;
 
 typedef struct ArgandEditorSelection { ArgandCaret anchor, active; } ArgandEditorSelection;
-typedef enum ArgandEditorMove {
-    ARGAND_EDITOR_PREVIOUS_CLUSTER, ARGAND_EDITOR_NEXT_CLUSTER,
-    ARGAND_EDITOR_LINE_START, ARGAND_EDITOR_LINE_END,
-    ARGAND_EDITOR_DOCUMENT_START, ARGAND_EDITOR_DOCUMENT_END
-} ArgandEditorMove;
+/* Where a caret goes. An editor (argand_editor_move) takes PREVIOUS_CLUSTER
+ * to DOCUMENT_END; a modal editor (modal_edit.h) takes them all. A cluster is
+ * one character as a person sees it. LINE_FIRST is the line's first
+ * character that is not a space, LINE_LAST its last character. */
+typedef enum ArgandTextMove {
+    ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, ARGAND_TEXT_MOVE_NEXT_CLUSTER,
+    ARGAND_TEXT_MOVE_LINE_START, ARGAND_TEXT_MOVE_LINE_END,
+    ARGAND_TEXT_MOVE_DOCUMENT_START, ARGAND_TEXT_MOVE_DOCUMENT_END,
+    ARGAND_TEXT_MOVE_ROW_UP, ARGAND_TEXT_MOVE_ROW_DOWN,
+    ARGAND_TEXT_MOVE_LINE_FIRST, ARGAND_TEXT_MOVE_LINE_LAST,
+    ARGAND_TEXT_MOVE_WORD_NEXT, ARGAND_TEXT_MOVE_WORD_PREVIOUS, ARGAND_TEXT_MOVE_WORD_END
+} ArgandTextMove;
 
 /* Copy strict UTF-8 into an editor with a collapsed selection at byte zero.
  * NULL options select an editable multiline document. An editor accepts
@@ -38,7 +45,7 @@ ArgandByteView argand_editor_selected_text(const ArgandEditor *editor);
  * CRLF. Extending keeps the anchor. A previous or next move clamped to
  * the active offset preserves its affinity. */
 ArgandResult argand_editor_set_selection(ArgandEditor *editor, ArgandEditorSelection selection);
-ArgandResult argand_editor_move(ArgandEditor *editor, ArgandEditorMove move, bool extend);
+ArgandResult argand_editor_move(ArgandEditor *editor, ArgandTextMove move, bool extend);
 /* Use the layout of the displayed frame. Its source must match the current
  * document bytes or the operation returns STALE_REFERENCE. */
 ArgandResult argand_editor_select_at(ArgandEditor *editor, const ArgandTextLayout *layout, ArgandCellPoint cell,
@@ -101,7 +108,7 @@ typedef enum ArgandEditorAction {
 typedef struct ArgandEditorBinding {
     ArgandKeyChord chord;
     ArgandEditorAction action;
-    ArgandEditorMove move;
+    ArgandTextMove move;
     size_t slot;
     bool extend, repeat;
 } ArgandEditorBinding;

@@ -10,6 +10,8 @@ type ParticlePaintOptions struct {
 	Width        WidthPolicy
 	Trail        ParticleTrailOptions
 	TrailOpacity float64
+	// The most bytes in Glyph; zero is 128.
+	MaxGlyphBytes uint32
 }
 
 func DefaultParticlePaintOptions() ParticlePaintOptions {
@@ -18,13 +20,18 @@ func DefaultParticlePaintOptions() ParticlePaintOptions {
 
 func particlePaintFromNative(options C.ArgandParticlePaintOptions) ParticlePaintOptions {
 	return ParticlePaintOptions{Glyph: C.GoStringN(options.glyph.data, C.int(options.glyph.count)),
-		Width:        WidthPolicy{Ambiguous: WidthChoice(options.width.ambiguous), Emoji: WidthChoice(options.width.emoji)},
-		Trail:        ParticleTrailOptions{SpacingUs: uint64(options.trail.spacing_us), Samples: uint32(options.trail.samples)},
-		TrailOpacity: float64(options.trail_opacity)}
+		Width: WidthPolicy{Ambiguous: WidthChoice(options.width.ambiguous), Emoji: WidthChoice(options.width.emoji)},
+		Trail: ParticleTrailOptions{SpacingUs: uint64(options.trail.spacing_us), Samples: uint32(options.trail.samples),
+			MaxSamples: uint32(options.trail.max_samples)},
+		TrailOpacity: float64(options.trail_opacity), MaxGlyphBytes: uint32(options.max_glyph_bytes)}
 }
 
 func (options ParticlePaintOptions) native(arena *RawArena) (C.ArgandParticlePaintOptions, error) {
-	if len(options.Glyph) > C.ARGAND_PARTICLE_MAX_GLYPH_BYTES {
+	most := int(options.MaxGlyphBytes)
+	if most == 0 {
+		most = C.ARGAND_PARTICLE_MAX_GLYPH_BYTES
+	}
+	if len(options.Glyph) > most {
 		return C.ArgandParticlePaintOptions{}, OutOfRange
 	}
 	return options.encode(arena)
@@ -36,8 +43,8 @@ func (options ParticlePaintOptions) encode(arena *RawArena) (C.ArgandParticlePai
 		return C.ArgandParticlePaintOptions{}, err
 	}
 	return C.ArgandParticlePaintOptions{glyph: glyph, width: options.Width.native(),
-		trail:         C.ArgandParticleTrailOptions{spacing_us: C.ArgandTimeUs(options.Trail.SpacingUs), samples: C.uint32_t(options.Trail.Samples)},
-		trail_opacity: C.double(options.TrailOpacity)}, nil
+		trail: options.Trail.native(), trail_opacity: C.double(options.TrailOpacity),
+		max_glyph_bytes: C.uint32_t(options.MaxGlyphBytes)}, nil
 }
 
 type ParticleViewOptions struct {

@@ -2,12 +2,12 @@
 #define ARGAND_MOTION_H
 
 #include "animation.h"
+#include "base.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-typedef struct { double x, y; } ArgandPoint;
 typedef struct ArgandVec3 { double x, y, z; } ArgandVec3;
 typedef struct {
     const ArgandPoint *points;

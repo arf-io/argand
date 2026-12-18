@@ -124,10 +124,9 @@ static bool is_picker(const Element *e)
 /* The element that keeps the color of this one: itself, or the one it names. */
 static Element *keeper_of(const Model *m, const Element *e)
 {
-    char id[SCENE_ID_BYTES + 1];
     const uint32_t with = argand_json_field(e->args, 0, "with");
-    if (with == ARGAND_JSON_NONE || argand_json_string(e->args, with, id, sizeof id, NULL)) return scene_element(m, e->id);
-    return scene_element(m, id);
+    if (with == ARGAND_JSON_NONE || argand_json_token(e->args, with)->type != ARGAND_JSON_STRING) return scene_element(m, e->id);
+    return scene_element_at(m, e->args, with);
 }
 
 /* Every other element that shows the keeper's color has it too. */
@@ -353,12 +352,13 @@ static void write_color(ArgandJsonWriter *w, ArgandColor color)
 
 static ArgandResult raise(ArgandScene *s, Model *m, const char *from, const char *what, double value, ArgandJsonWriter *w)
 {
-    char path[SCENE_EVENT_BYTES];
     ArgandJson *payload = NULL;
     ArgandResult r = argand_json_writer_status(w);
     if (!r) r = argand_json_parse(argand_allocator_arg(&s->allocator), argand_json_writer_view(w), &s->options.json, &payload, NULL);
-    snprintf(path, sizeof path, "%s/%s", from, what);
+    char *path = r ? NULL : scene_built(s, "%s/%s", from, what);
+    if (!r && !path) r = ARGAND_RESULT_ALLOCATION_FAILED;
     if (!r) r = scene_intent_emit(s, m, path, value, payload, 0);
+    scene_text_free(s, path);
     argand_json_destroy(payload);
     argand_json_writer_reset(w);
     return r;
@@ -393,18 +393,18 @@ static ArgandResult raise_given(ArgandScene *s, Model *m, const Element *e, cons
 
 ArgandResult scene_color_events(ArgandScene *s, Model *m, const Element *owner, const char *from, const ArgandColorPickerEvent *event)
 {
-    char path[SCENE_EVENT_BYTES], text[ARGAND_COLOR_TEXT_BYTES], digits[16];
+    char text[ARGAND_COLOR_TEXT_BYTES], digits[16];
     const Element *keeper = owner && is_picker(owner) ? keeper_of(m, owner) : NULL;
     const uint32_t gamut = keeper ? argand_json_field(keeper->args, 0, "gamut") : ARGAND_JSON_NONE;
     const bool reduce = gamut != ARGAND_JSON_NONE && argand_json_string_equal(keeper->args, gamut, "reduce-chroma");
     const ArgandRgba shown = argand_picker_shown(event->color, reduce ? ARGAND_GAMUT_REDUCE_CHROMA : ARGAND_GAMUT_CLIP);
     const uint32_t value = (uint32_t)shown.red << 16 | (uint32_t)shown.green << 8 | shown.blue;
     const uint8_t alpha = (uint8_t)(event->color.alpha * 255 + 0.5);
-    if (keeper) snprintf(path, sizeof path, "/element/%s", keeper->id);
-    else snprintf(path, sizeof path, "%s", from);
+    char *path = keeper ? scene_built(s, "/element/%s", keeper->id) : scene_built(s, "%s", from);
+    if (!path) return ARGAND_RESULT_ALLOCATION_FAILED;
     ArgandJsonWriter *w;
     ArgandResult r = argand_json_writer_create(argand_allocator_arg(&s->allocator), 0, &w);
-    if (r) return r;
+    if (r) { scene_text_free(s, path); return r; }
     if (keeper && event->changes & ARGAND_COLOR_PICKER_CHANGED) {
         /* The color is the keeper's field from now on, in the space the keeper works in; one that a value gives stays the
          * value's, and is shown until the value changes. */
@@ -442,6 +442,7 @@ ArgandResult scene_color_events(ArgandScene *s, Model *m, const Element *owner, 
     }
     if (!r && event->changes & ARGAND_COLOR_PICKER_GIVEN) r = raise_given(s, m, owner, path, event->palette, w);
     argand_json_writer_destroy(w);
+    scene_text_free(s, path);
     return r;
 }
 

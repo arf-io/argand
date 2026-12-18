@@ -1,8 +1,9 @@
 # Mixed Materials
 
-One donut drawn three times, in whole cells, half blocks and braille dots,
-with a progress bar, a line and some text over moving waves. It shows how the
-parts mix with what is behind them. The screen is 160 × 52, the `material`
+One donut, baked three times: in whole cells, in half blocks and in braille dots,
+with a progress bar, a line and some text over moving waves. It is a good screen
+for seeing what each kind of character does to the same shape, and how the parts
+mix with what is behind them. The screen is 160 × 52, the `material`
 screen of the catalogue, and every part of it is the SDK's.
 
 <!-- live: look donut-chart -->

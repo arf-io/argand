@@ -1,5 +1,5 @@
-// Every component of the Studio's shelf as documentation: its looks, each a whole small scene that the SDK made of the
-// same starters and packs the Studio places, and what the SDK says of the commands they use.
+// Every component of Argand Stage's shelf as documentation: its looks, each a whole small scene that the SDK made of the
+// same starters and packs Argand Stage places, and what the SDK says of the commands they use.
 import {readFileSync, readdirSync, rmSync, mkdtempSync, writeFileSync} from 'node:fs';
 import {spawnSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
@@ -81,7 +81,7 @@ function sceneOf({root, commands, hidden = [], rules = [], size: [w, h]}, {group
         {op: 'box', id: 'layers', parent: 'screen', kind: 'stack', item: fixed(columns, rows)},
         {op: 'paint', id: 'dunes', kind: 'palette', field: {pattern: 'plasma', scaleX: 30, scaleY: 12, rotation: 'swing', rotationPeriodUs: 9000000, swingDegrees: 30},
          palette: {colors: ['#ff8b3d', '#f0434f', '#ff5c9e', '#8d5ceb'], address: 'reflect'}},
-        {op: 'material', id: 'behind-it', fill: 'dunes', repaintUs: 50000},
+        {op: 'material', id: 'behind-it', fill: 'dunes', repaintUs: 16666},
         {op: 'panel', id: 'behind', parent: 'layers', material: 'behind-it'});
     if (!fills) steps.push({op: 'box', id: 'middle', parent: over ? 'layers' : 'screen', kind: 'stack', horizontal: 'center', vertical: 'center', item: fixed(w, h)});
     for (const c of commands) {
@@ -115,12 +115,12 @@ export async function readComponents(wasm = at('dist-site', 'wasm', 'play.wasm')
         for (const [i, entry] of entries.entries())
             packs[`${pack.name}/${entry.component}`] = {...entry, preview: pack.components[i].preview, title: pack.components[i].title};
     }
-    // The Studio's starters are the same thing written shorter: one element and the parts it names. As a pack they are
+    // Argand Stage's starters are the same thing written shorter: one element and the parts it names. As a pack they are
     // expanded by the same code.
     const control = {normal: {foreground: '$text', background: '$raised'}, focused: {foreground: '$ink', background: '$c'}, engaged: {foreground: '$ink', background: '$b'}};
     const starters = json('apps', 'studio', 'starters.json');
     const spelled = value => JSON.parse(JSON.stringify(value).replaceAll('"$control"', JSON.stringify(control)));
-    const made = {format: 'argand.pack.v1', name: 'starters', version: '1.0.0', title: 'Starters', description: 'The Studio\'s starters.',
+    const made = {format: 'argand.pack.v1', name: 'starters', version: '1.0.0', title: 'Starters', description: 'Argand Stage\'s starters.',
         components: starters.map((s, i) => ({name: `s${i}`, title: s.label, description: s.hint, size: [s.width, s.height],
             commands: spelled([...(s.parts ?? []).filter(c => resources.has(c.op)), {op: s.op, id: '$id', ...s.fields}, ...(s.parts ?? []).filter(c => !resources.has(c.op))])}))};
     const expanded = JSON.parse(await playSays(module, ['--expand', 'pack.json', '*', 'ID-', PALETTE], {'pack.json': JSON.stringify(made)}));

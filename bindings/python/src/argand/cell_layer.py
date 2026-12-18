@@ -103,7 +103,7 @@ class CellLayer:
 
     def get(self, at):
         """(scalar, foreground, background) of one cell."""
-        out = ffi.new("ArgandLayerCell *")
+        out = ffi.new("ArgandDrawnCell *")
         check(lib.argand_cell_layer_get(self._handle(), ffi.new("ArgandCellPoint *", cell_point(at))[0], out))
         return int(out.scalar), rgba_tuple(out.foreground), rgba_tuple(out.background)
 

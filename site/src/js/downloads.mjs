@@ -60,7 +60,7 @@ export async function zip(files, when = new Date()) {
 const base = path => path.slice(path.lastIndexOf('/') + 1);
 
 // What to offer of the files written together, as [path, bytes] pairs:
-//   saved     a file of the library (a screen, the person's own pack), under its own name; its index is the Studio's
+//   saved     a file of the library (a screen, the person's own pack), under its own name; its index is Argand Stage's
 //             own and is not offered
 //   exported  everything else: one file as it is, several as a zip named after the directory that holds them all,
 //             which is also the one directory the zip opens into

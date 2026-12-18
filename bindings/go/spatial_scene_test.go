@@ -80,6 +80,16 @@ func TestSpatialMeshColorsAndOBJColors(t *testing.T) {
 	if _, err := DecodeSpatialOBJWith(nonplanar, SpatialOBJOptions{StrictPolygons: true}); err != InvalidArgument {
 		t.Fatalf("strict nonplanar polygon = %v", err)
 	}
+	// The limits are settings: 1.25 is four bytes, and the quad has four corners.
+	if _, err := DecodeSpatialOBJWith("v 1.25 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", SpatialOBJOptions{MaxNumberBytes: 3}); err != OutOfRange {
+		t.Fatalf("a number past three bytes = %v", err)
+	}
+	if _, err := DecodeSpatialOBJWith(nonplanar, SpatialOBJOptions{MaxFaceVertices: 3}); err != OutOfRange {
+		t.Fatalf("a face past three corners = %v", err)
+	}
+	four, err := DecodeSpatialOBJWith(nonplanar, SpatialOBJOptions{MaxFaceVertices: 4})
+	mustOK(t, err)
+	four.Close()
 }
 
 func TestSpatialTranslucentLayers(t *testing.T) {
@@ -185,7 +195,7 @@ func TestSpatialLinesPointsLightAndShade(t *testing.T) {
 	if calls < 16 || rasterAt(t, raster, 0, 0).Color.Red != 9 || rasterAt(t, raster, 1, 0).Covered {
 		t.Fatalf("Go shade: %d calls, %+v %+v", calls, rasterAt(t, raster, 0, 0), rasterAt(t, raster, 1, 0))
 	}
-	frame, err := raster.FrameWith(SampleOptions{Mode: SampleBraille, Average: AverageLast})
+	frame, err := raster.FrameWith(SampleOptions{Mode: GlyphsBraille, Average: AverageLast})
 	mustOK(t, err)
 	frame.Close()
 }
@@ -259,7 +269,7 @@ func TestMountedModelView(t *testing.T) {
 	mustOK(t, tree.SetModelView(node, options))
 	mustOK(t, tree.Tick(0, MotionFull))
 	mustOK(t, tree.Publish(size))
-	if next, _ := tree.NextUpdate(); !next.Scheduled || next.At != 33000 {
+	if next, _ := tree.NextUpdate(); !next.Scheduled || next.At != 16666 {
 		t.Fatalf("turn cadence = %+v", next)
 	}
 	before, _, _ := tree.ModelViewHit(node, Point{12, 6})

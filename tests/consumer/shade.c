@@ -158,21 +158,21 @@ static void subcells(void)
     ArgandFrame *frame = letters();
     ArgandSurfaceView root;
     CHECK(argand_surface_root(frame,&root) == ARGAND_RESULT_OK);
-    ArgandSubcellPaint paint = {.layout=ARGAND_SUBCELL_UPPER_LOWER,.sample=field,.ink=RGB(0x111111u),.paper=RGB(0x222222u)};
+    ArgandSubcellPaint paint = {.layout=ARGAND_GLYPHS_HALF_BLOCK,.sample=field,.ink=RGB(0x111111u),.paper=RGB(0x222222u)};
     CHECK(argand_surface_shade(&root,(ArgandCellRect){{2,1},{4,2}},0,ARGAND_MOTION_FULL,argand_shade_subcells,&paint,0) == ARGAND_RESULT_OK);
     ArgandCellView c = at(frame,3,2);                               /* Region cell (1,1). */
     CHECK(c.glyph.count == 3 && !memcmp(c.glyph.data,"\xe2\x96\x80",3));
     CHECK(same(c.style.foreground,((ArgandRgba){150,125,0,255})) && same(c.style.background,((ArgandRgba){150,175,0,255})));
-    paint.layout = ARGAND_SUBCELL_LEFT_RIGHT;
+    paint.layout = ARGAND_GLYPHS_HALF_COLUMNS;
     CHECK(argand_surface_shade(&root,(ArgandCellRect){{2,1},{4,2}},0,ARGAND_MOTION_FULL,argand_shade_subcells,&paint,0) == ARGAND_RESULT_OK);
     c = at(frame,3,2);
     CHECK(!memcmp(c.glyph.data,"\xe2\x96\x8c",3) && c.style.foreground.red == 125 && c.style.background.red == 175);
-    paint.layout = ARGAND_SUBCELL_CELL;
+    paint.layout = ARGAND_GLYPHS_CELL;
     CHECK(argand_surface_shade(&root,(ArgandCellRect){{2,1},{4,2}},0,ARGAND_MOTION_FULL,argand_shade_subcells,&paint,0) == ARGAND_RESULT_OK);
     c = at(frame,3,2);
     CHECK(c.glyph.data[0] == ' ' && same(c.style.background,((ArgandRgba){150,150,0,255})));
     /* Braille: the right-hand dots sit at level .75 and rise over .5. */
-    paint.layout = ARGAND_SUBCELL_BRAILLE;
+    paint.layout = ARGAND_GLYPHS_BRAILLE;
     CHECK(argand_surface_shade(&root,(ArgandCellRect){{2,1},{4,2}},0,ARGAND_MOTION_FULL,argand_shade_subcells,&paint,0) == ARGAND_RESULT_OK);
     c = at(frame,3,2);
     CHECK(c.glyph.count == 3 && !memcmp(c.glyph.data,"\xe2\xa2\xb8",3));  /* U+28B8: dots 4,5,6,8. */

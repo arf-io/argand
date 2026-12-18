@@ -30,7 +30,7 @@
 enum {
     ENTRIES = 2000, LINE = 240, TAIL = 512 << 10,       /* kept of a log: its newest lines, from its last half megabyte */
     GROUPS = 1024, SHOWN_GROUPS = 24, BUCKETS = 240, TEXT = 96 << 10, SPANS = 96 << 10, MAX_ACKS = 64,
-    LOOK_US = 200000, CARRY = 128 << 10, PLACES = 1024,
+    LOOK_US = ARGAND_FRAME_US, CARRY = 128 << 10, PLACES = 1024,
 };
 
 enum { DEBUG, LOG, INFO, WARN, ERROR, LEVELS };
@@ -1122,7 +1122,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
 
 const ExhibitSpec exhibit_logbook = {
     .id = "logbook", .title = "LOGBOOK",
-    .line = "A log you can search while it grows. In a browser it reads the console.",
+    .line = "A log that you can search while it grows, with its newest 2000 entries at hand. In a browser it reads the console.",
     .medium = "plot \xc2\xb7 choice \xc2\xb7 text-effect (spans) \xc2\xb7 panel \xc2\xb7 label",
     .story = AK_STORY_FROST, .document = doc_logbook, .open = open, .feed = feed, .close = close_room, .input = input, .back = back,
     .code = EXHIBIT_SOURCES_logbook,

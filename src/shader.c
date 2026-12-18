@@ -1,3 +1,4 @@
+#include "glyphs_internal.h"
 #include "shader_internal.h"
 #include "cell_fit_internal.h"
 
@@ -7,6 +8,8 @@
 ARGAND_DECLARE_ALIGNMENT(ArgandRgba);
 ARGAND_DECLARE_ALIGNMENT(float);
 ARGAND_DECLARE_ALIGNMENT(Fitted);
+ARGAND_DECLARE_ALIGNMENT(ShaderValue);
+ARGAND_DECLARE_ALIGNMENT(ArgandShaderValue);
 ARGAND_DECLARE_ALIGNMENT(ArgandShader);
 ARGAND_DECLARE_ALIGNMENT(ArgandByteView);
 ARGAND_DECLARE_ALIGNMENT(ArgandCellStyle);
@@ -56,18 +59,22 @@ ArgandResult argand_shader_create(const ArgandShaderOptions *options, char *why,
     *out = NULL;
     if (!options || !argand_allocator_get(options->allocator, &allocator) || !isfinite(options->speed) || options->speed < 0 || options->speed > 1000 ||
         options->glyphs < ARGAND_GLYPHS_AS_DRAWN || options->glyphs > ARGAND_GLYPHS_SHAPES_SEXTANTS || !options->source.data || !options->source.count ||
-        options->source.count > ARGAND_SHADER_SOURCE_LIMIT || memchr(options->source.data, 0, options->source.count) ||
+        memchr(options->source.data, 0, options->source.count) ||
         (!options->painter.compile != !options->painter.draw)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (options->source.count > (options->max_source_bytes ? options->max_source_bytes : ARGAND_SHADER_SOURCE_LIMIT))
+        return ARGAND_RESULT_OUT_OF_RANGE;
     ArgandShader *s = argand_allocate(&allocator, sizeof *s, ARGAND_ALIGNMENT(ArgandShader));
     if (!s) return ARGAND_RESULT_ALLOCATION_FAILED;
     memset(s, 0, sizeof *s);
     s->allocator = allocator;
-    s->layout = argand_glyph_style_layout(options->glyphs, ARGAND_SUBCELL_SHAPES);
+    s->layout = argand_glyph_style_or(options->glyphs, ARGAND_GLYPHS_SHAPES);
     s->speed = options->speed > 0 ? options->speed : 1;
     s->paused = options->paused;
     s->still = options->still ? options->still : 8000000;
     s->fallback = options->fallback;
     s->fallback_context = options->fallback_context;
+    s->max_values = options->max_values;
+    s->max_components = options->max_components;
     s->source = take(s, options->source.count, 1);
     if (!s->source) {
         argand_shader_destroy(s);
@@ -92,6 +99,8 @@ void argand_shader_destroy(ArgandShader *s)
         argand_release(&s->allocator, s->values[i].name, s->views[i].name.count, 1);
         argand_release(&s->allocator, s->values[i].values, s->values[i].count * sizeof(float), ARGAND_ALIGNMENT(float));
     }
+    if (s->values) argand_release(&s->allocator, s->values, s->value_capacity * sizeof *s->values, ARGAND_ALIGNMENT(ShaderValue));
+    if (s->views) argand_release(&s->allocator, s->views, s->value_capacity * sizeof *s->views, ARGAND_ALIGNMENT(ArgandShaderValue));
     release_picture(s);
     argand_release(&s->allocator, s->source, s->source_count, 1);
     argand_release(&s->allocator, s, sizeof *s, ARGAND_ALIGNMENT(ArgandShader));
@@ -112,13 +121,45 @@ static bool is_name(ArgandByteView name)
     return name.data[name.count - 1] != '.';
 }
 
+/* Room for one more name: the two arrays grow together, to the limit. */
+static ArgandResult value_room(ArgandShader *s)
+{
+    const size_t most = s->max_values ? s->max_values : ARGAND_SHADER_VALUE_LIMIT;
+    if (s->value_count >= most) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (s->value_count < s->value_capacity) return ARGAND_RESULT_OK;
+    size_t next = s->value_capacity ? s->value_capacity * 2 : 8;
+    if (next > most) next = most;
+    ShaderValue *values = take(s, next * sizeof *values, ARGAND_ALIGNMENT(ShaderValue));
+    ArgandShaderValue *views = take(s, next * sizeof *views, ARGAND_ALIGNMENT(ArgandShaderValue));
+    if (!values || !views) {
+        if (values) argand_release(&s->allocator, values, next * sizeof *values, ARGAND_ALIGNMENT(ShaderValue));
+        if (views) argand_release(&s->allocator, views, next * sizeof *views, ARGAND_ALIGNMENT(ArgandShaderValue));
+        return ARGAND_RESULT_ALLOCATION_FAILED;
+    }
+    if (s->value_count) {
+        memcpy(values, s->values, s->value_count * sizeof *values);
+        memcpy(views, s->views, s->value_count * sizeof *views);
+    }
+    if (s->values) argand_release(&s->allocator, s->values, s->value_capacity * sizeof *s->values, ARGAND_ALIGNMENT(ShaderValue));
+    if (s->views) argand_release(&s->allocator, s->views, s->value_capacity * sizeof *s->views, ARGAND_ALIGNMENT(ArgandShaderValue));
+    s->values = values;
+    s->views = views;
+    s->value_capacity = next;
+    return ARGAND_RESULT_OK;
+}
+
 ArgandResult argand_shader_set(ArgandShader *s, ArgandByteView name, const float *values, size_t count)
 {
-    if (!s || !is_name(name) || !values || !count || count > ARGAND_SHADER_COMPONENT_LIMIT) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!s || !is_name(name) || !values || !count) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (count > (s->max_components ? s->max_components : ARGAND_SHADER_COMPONENT_LIMIT) || count > SIZE_MAX / sizeof(float))
+        return ARGAND_RESULT_OUT_OF_RANGE;
     for (size_t i = 0; i < count; ++i) if (!isfinite(values[i])) return ARGAND_RESULT_INVALID_ARGUMENT;
     size_t at = 0;
     while (at < s->value_count && (s->views[at].name.count != name.count || memcmp(s->values[at].name, name.data, name.count))) ++at;
-    if (at == ARGAND_SHADER_VALUE_LIMIT) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (at == s->value_count) {
+        const ArgandResult room = value_room(s);
+        if (room != ARGAND_RESULT_OK) return room;
+    }
     const bool known = at < s->value_count;
     if (known && s->values[at].count == count) {
         if (!memcmp(s->values[at].values, values, count * sizeof *values)) return ARGAND_RESULT_OK;
@@ -144,7 +185,7 @@ ArgandResult argand_shader_set(ArgandShader *s, ArgandByteView name, const float
 
 /* ---- the picture ------------------------------------------------------ */
 
-static ArgandResult draw(ArgandShader *s, ArgandCellSize size, ArgandTimeUs moment, uint32_t scale, ArgandSubcellLayout layout)
+static ArgandResult draw(ArgandShader *s, ArgandCellSize size, ArgandTimeUs moment, uint32_t scale, ArgandGlyphStyle layout)
 {
     const uint64_t columns = (uint64_t)size.columns * 2 * scale, rows = (uint64_t)size.rows * 4 * scale;
     if (!columns || !rows || columns > 16384 || rows > 16384) return ARGAND_RESULT_OUT_OF_RANGE;
@@ -256,9 +297,9 @@ static ArgandResult glow_all(ArgandShader *s, ArgandCellSize size)
     return result;
 }
 
-static ArgandResult fit(ArgandShader *s, const ArgandShadeSample *sample, ArgandSubcellLayout layout, ArgandShadeCell *out, bool *keep)
+static ArgandResult fit(ArgandShader *s, const ArgandShadeSample *sample, ArgandGlyphStyle layout, ArgandShadeCell *out, bool *keep)
 {
-    if (layout == ARGAND_SUBCELL_GLOW) {
+    if (layout == ARGAND_GLYPHS_GLOW) {
         Fitted *cell = s->cells + (size_t)sample->position.y * sample->size.columns + (size_t)sample->position.x;
         if (cell->picture != s->picture) {
             const ArgandResult result = glow_all(s, sample->size);
@@ -274,18 +315,18 @@ static ArgandResult fit(ArgandShader *s, const ArgandShadeSample *sample, Argand
         uint8_t marks[32];
         /* What it was is of use only in the picture right before. */
         if (cell->picture != s->picture - 1) cell->held = (ArgandHeldShape){0};
-        if (layout >= ARGAND_SUBCELL_QUADRANTS && points_of(s, sample->position, marked, marks)) {
+        if (argand_glyphs_fitted(layout) && points_of(s, sample->position, marked, marks)) {
             cell->cell = (ArgandShadeCell){.columns = 1};
             cell->held = (ArgandHeldShape){0};
             result = argand_cell_shapes_marked(marked, marks, layout, &cell->cell.glyph, &cell->cell.style);
-        } else if (layout == ARGAND_SUBCELL_SHAPES || layout == ARGAND_SUBCELL_SHADES || layout == ARGAND_SUBCELL_SHAPES_SEXTANTS) {  /* The picture has the thirty-two points of the cell. */
+        } else if (layout == ARGAND_GLYPHS_SHAPES || layout == ARGAND_GLYPHS_SHADES || layout == ARGAND_GLYPHS_SHAPES_SEXTANTS) {  /* The picture has the thirty-two points of the cell. */
             cell->cell = (ArgandShadeCell){.columns = 1};
-            result = argand_cell_shapes_held(marked, layout == ARGAND_SUBCELL_SHADES ? ARGAND_SHAPE_SET_SHADES : layout == ARGAND_SUBCELL_SHAPES_SEXTANTS ? ARGAND_SHAPE_SET_SEXTANTS : ARGAND_SHAPE_SET_SHAPES,
+            result = argand_cell_shapes_held(marked, layout == ARGAND_GLYPHS_SHADES ? ARGAND_SHAPE_SET_SHADES : layout == ARGAND_GLYPHS_SHAPES_SEXTANTS ? ARGAND_SHAPE_SET_SEXTANTS : ARGAND_SHAPE_SET_SHAPES,
                                              &cell->held, &cell->cell.glyph, &cell->cell.style);
         } else {
             /* Braille is asked for as a style, for dots of the brighter points over the ground they leave. */
-            const bool dots = layout == ARGAND_SUBCELL_BRAILLE;
-            ArgandSubcellPaint paint = {.layout = dots ? ARGAND_SUBCELL_FINEST : layout, .sample = look, .sample_context = s};
+            const bool dots = layout == ARGAND_GLYPHS_BRAILLE;
+            ArgandSubcellPaint paint = {.layout = dots ? ARGAND_GLYPHS_FINEST : layout, .sample = look, .sample_context = s};
             ArgandShadeSample asked = *sample;
             asked.glyphs = dots ? ARGAND_GLYPHS_BRAILLE : ARGAND_GLYPHS_AS_DRAWN;
             result = argand_shade_subcells(&paint, &asked, &cell->cell, keep);
@@ -303,8 +344,8 @@ ArgandResult argand_shader_shade(void *shader, const ArgandShadeSample *sample, 
     if (!s || !sample || !out || !keep || sample->position.x < 0 || sample->position.y < 0 ||
         (uint32_t)sample->position.x >= sample->size.columns || (uint32_t)sample->position.y >= sample->size.rows) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (s->program) {
-        const ArgandSubcellLayout layout = argand_glyph_style_layout(sample->glyphs, s->layout);
-        const uint32_t scale = layout >= ARGAND_SUBCELL_WEDGES ? 2 : 1;
+        const ArgandGlyphStyle layout = argand_glyph_style_or(sample->glyphs, s->layout);
+        const uint32_t scale = argand_glyphs_fine(layout) ? 2 : 1;
         const ArgandTimeUs moment = s->paused || sample->motion == ARGAND_MOTION_REDUCED ? s->still : sample->now;
         ArgandResult result = ARGAND_RESULT_OK;
         if (!s->current || moment != s->moment || layout != s->fitted_as || s->columns != sample->size.columns * 2 * scale || s->rows != sample->size.rows * 4 * scale)

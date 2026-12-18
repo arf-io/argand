@@ -314,11 +314,11 @@ int main(int argc, char **argv)
         if (dump_path) ok &= dump(frame, size, dump_path);
         else if (!info_path && !log_path && !help_path && !snap_path) {
             ArgandAnsiPresenter presenter = {.capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = false, .utf8 = true,
-                                                              .half_blocks = true, .braille = true,
+                                                              .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                               .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
                                              .write = file_write, .write_context = stdout};
             const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-            ok &= argand_frame_present(&sink, frame, 0) == ARGAND_RESULT_OK;
+            ok &= argand_frame_present(&sink, frame, NULL, 0) == ARGAND_RESULT_OK;
         }
     } else if (dump_path) ok = 0;
     argand_json_writer_destroy(w);

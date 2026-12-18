@@ -17,7 +17,10 @@ from .raw import ffi, lib
 from .skin import BorderGlyphs
 
 INTENT_STATUS = int(lib.ARGAND_INTENT_STATUS)
+# The stock limits, which a zero in the area's options selects.
 MAX_ACTIONS = int(lib.ARGAND_STATUS_MAX_ACTIONS)
+MAX_MESSAGES = int(lib.ARGAND_STATUS_MAX_MESSAGES)
+MAX_KEY_BYTES = int(lib.ARGAND_STATUS_MAX_KEY_BYTES)
 
 
 class StatusMode(IntEnum):
@@ -104,6 +107,11 @@ class StatusAreaOptions:
     action_border: BorderGlyphs = field(default_factory=BorderGlyphs)
     action: StatusActionStyle = field(default_factory=StatusActionStyle)
     action_used: StatusActionStyle = field(default_factory=StatusActionStyle)
+    # Limits, zero for the stock values: the messages kept (finished ones too; a full area forgets the oldest
+    # finished one), the actions a message takes and the bytes of its key.
+    max_messages: int = 0
+    max_actions: int = 0
+    max_key_bytes: int = 0
 
     def _native(self, owner, keep):
         hooks = Hooks(owner, ink=self.ink)
@@ -115,7 +123,8 @@ class StatusAreaOptions:
             "fade_us": self.fade_us, "gap_us": self.gap_us, "hide_empty": self.hide_empty,
             "text": _tint(self.text), "ink": lib.argand_py_status_ink if self.ink else ffi.NULL,
             "ink_user": hooks.handle, "action_border": self.action_border._native(),
-            "action": self.action._record(), "action_used": self.action_used._record()})
+            "action": self.action._record(), "action_used": self.action_used._record(),
+            "max_messages": self.max_messages, "max_actions": self.max_actions, "max_key_bytes": self.max_key_bytes})
         keep.append(native)
         return native
 
@@ -152,8 +161,6 @@ class StatusMessage:
     actions: tuple = ()
 
     def _native(self, keep):
-        if len(self.actions) > MAX_ACTIONS:
-            raise ValueError(f"a status message has at most {MAX_ACTIONS} actions")
         text, text_view = counted(self.text)
         key, key_view = counted(self.key)
         records = []

@@ -1,7 +1,7 @@
 // argand_app.go: run a scene document as a terminal application, in Go.
 //
 // The Go twin of the C export's argand_app.h, on the Argand Go binding.
-// An Argand Studio export puts it beside main.go (package main):
+// An Argand Stage export puts it beside main.go (package main):
 //
 //	app := &App{Title: "Title", Steps: steps, Live: live, Size: argand.Size{Columns: 96, Rows: 28}, Feed: feed}
 //	os.Exit(app.Main(os.Args[1:]))
@@ -19,7 +19,7 @@
 // runs frame k at round(k * 1e6 / N) microseconds (N defaults to 30) while
 // that is within S, the live data's clock showing midnight, 1 January 1970,
 // plus the scene's time, and writes the last frame to PATH, one line per cell:
-// x y scalar fg bg lead, colours flattened over black. Every Studio export, in
+// x y scalar fg bg lead, colours flattened over black. Every Argand Stage export, in
 // every language, writes the same cells for the same screen.
 //
 // The terminal side follows the Go player (apps/players/go): termios raw mode,
@@ -99,7 +99,7 @@ type App struct {
 func (app *App) Main(args []string) int {
 	flags := flag.NewFlagSet(app.Title, flag.ContinueOnError)
 	seconds := flags.Float64("seconds", -1, "run headless this long (default 4 with --dump)")
-	fps := flags.Float64("fps", 30, "headless frames per second")
+	fps := flags.Float64("fps", 60, "headless frames per second")
 	dump := flags.String("dump", "", "headless: write the last frame as cells to this path")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
 		return 2
@@ -135,7 +135,7 @@ func (app *App) Main(args []string) int {
 }
 
 // open makes the scene with every linked vocabulary and the live data, then
-// sends the document and draws the scene once at time zero, as the Studio's
+// sends the document and draws the scene once at time zero, as Argand Stage's
 // stage opens it.
 func (app *App) open(headless bool) error {
 	scene, err := argand.NewScene(nil)
@@ -372,6 +372,8 @@ func (app *App) terminal() error {
 	if err != nil {
 		return err
 	}
+	// At the end of a synchronized frame tmux paints its whole pane again: it gets the changes alone.
+	pres.unmarked = os.Getenv("TMUX") != ""
 	window, err := ttySize(int(os.Stdout.Fd()))
 	if err != nil {
 		return err
@@ -516,6 +518,8 @@ type presenter struct {
 	palette []argand.Color // xterm 256, for indexed terminals
 	indexed map[uint32]uint8
 
+	unmarked bool // frames are not wrapped in synchronized output
+
 	size    argand.Size
 	ox, oy  int32
 	prev    []shown
@@ -593,7 +597,10 @@ func (p *presenter) frame(frame argand.SceneFrame, size argand.Size, ox, oy int3
 	if size != p.size || ox != p.ox || oy != p.oy {
 		p.size, p.ox, p.oy, p.known, p.cleared = size, ox, oy, false, false
 	}
-	p.out = append(p.out[:0], "\x1b[?2026h"...)
+	p.out = p.out[:0]
+	if !p.unmarked {
+		p.out = append(p.out, "\x1b[?2026h"...)
+	}
 	header := len(p.out)
 	if !p.known {
 		p.out = append(p.out, "\x1b[0m"...)
@@ -628,6 +635,9 @@ func (p *presenter) frame(frame argand.SceneFrame, size argand.Size, ox, oy int3
 	p.prev, p.known = cells, true
 	if len(p.out) == header {
 		return nil, nil
+	}
+	if p.unmarked {
+		return p.out, nil
 	}
 	return append(p.out, "\x1b[?2026l"...), nil
 }

@@ -11,7 +11,7 @@ const {PARTS} = await import('../parts.mjs');
 const story = storyOf(read('apps/front/story.h'));
 
 test('each program that hangs on the front is there, under the name it has in the Gallery', () => {
-    const hung = story.stops.filter(stop => stop.kind === 'STOP_SCREEN' && stop.piece !== 'studio' && !stop.piece.startsWith('parts/'));
+    const hung = story.stops.filter(stop => stop.kind === 'STOP_SCREEN' && !['studio', 'front'].includes(stop.piece) && !stop.piece.startsWith('parts/'));
     assert.ok(hung.length >= 3, 'the front shows exhibits');
     const order = read('apps/exhibits/ORDER').split('\n').map(s => s.trim());
     for (const {piece, heading} of hung) {
@@ -21,6 +21,15 @@ test('each program that hangs on the front is there, under the name it has in th
         assert.ok(title.startsWith(heading.split(' ')[0].slice(0, 6)), `${title} is called ${heading}`);
     }
     assert.equal(story.stops.filter(stop => stop.piece === 'studio').length, 1);
+});
+
+test('the front hangs in a window of itself, once, where it goes from part to part by itself', () => {
+    assert.equal(story.stops.filter(stop => stop.piece === 'front').length, 1);
+    const page = read('site/src/js/front.mjs');
+    assert.match(page, /id === 'front' \? this\.urls\.front/, 'the page runs its own program there');
+    assert.match(page, /id === 'front' \? \['--tour'\]/, 'with --tour');
+    assert.match(read('apps/front/page.c'), /!strcmp\(argv\[i\], "--tour"\)/);
+    assert.doesNotMatch(home({story, feeds: []}), /gallery\/#front/, 'and the page names no Gallery exhibit for it');
 });
 
 test('each screen of components is put together from the looks that the components have', () => {
@@ -39,7 +48,7 @@ test('the front names every skill and guide there is for an agent', async () => 
 
 test('it ends with the six doors and whose it is', () => {
     const html = home({story, feeds: []}), end = html.slice(html.indexOf('<section id="end"'));
-    for (const door of ['gallery/', 'studio/', 'docs/', 'https://github.com/arf-io/argand', 'https://arf.io', 'docs/license/']) assert.ok(end.includes(`href="${door}"`), door);
+    for (const door of ['gallery/', 'stage/', 'docs/', 'https://github.com/arf-io/argand', 'https://arf.io', 'docs/license/']) assert.ok(end.includes(`href="${door}"`), door);
     assert.match(end, /&copy; 2026(&ndash;20\d\d)? Damien Heiser and .*Augment Research Foundry.*with contributions by D\.L\.V\./);
 });
 
@@ -52,6 +61,25 @@ test('the page says in text all that the program draws', () => {
     for (const way of story.ways) assert.ok(html.includes(`href="${way.url}"`), way.url);
     assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
     assert.match(html, /id="feed-c"/);
+});
+
+test('under a stop are lines that run, and more about what it shows', () => {
+    const source = read('apps/front/story.h'), under = story.stops.filter(stop => stop.sample);
+    assert.equal(under.length, [...source.slice(source.indexOf('static const Sample samples[]')).matchAll(/^    \{"[^"]*", (?:NULL|"[A-Za-z]+"),$/gm)].length, 'each is read');
+    assert.ok(under.length >= 20);
+    const widest = Number(source.match(/SAMPLE_COLUMNS = (\d+)/)[1]), plain = home({story, feeds: []}).replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    for (const {heading, sample} of under) {
+        for (const line of sample.lines) assert.ok(line.length <= widest, `${heading}: ${line}`);
+        assert.equal(Boolean(sample.made), sample.lines.length > 0, heading);
+        if (sample.made === 'JSON') JSON.parse(sample.lines.join('\n'));          // front_samples runs it
+        if (sample.made) assert.ok(plain.includes(sample.lines.join('\n')), heading);
+        assert.ok(plain.includes(`${sample.title}: ${sample.text}`), heading);
+        // A command to type is a program that the build makes, or a script that is here.
+        if (sample.made === 'Shell') {
+            const program = sample.lines[0].split(' ')[0], target = program.match(/^build-apps\/([a-z]+)\/([a-z-]+)$/);
+            assert.ok(target ? read(`apps/${target[1]}/CMakeLists.txt`).includes(`add_executable(${target[2]} `) : read(program).startsWith('#!'), program);
+        }
+    }
 });
 
 test('every way from one part to the next is named, and there is one for each', () => {

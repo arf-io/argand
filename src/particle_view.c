@@ -15,7 +15,8 @@
 typedef struct ParticleView {
     ArgandParticleEmitter emitter;
     ArgandParticlePaintOptions paint;
-    char glyph[ARGAND_PARTICLE_MAX_GLYPH_BYTES];
+    char *glyph;                       /* glyph_bytes of it, from the allocator; paint.glyph points here. */
+    size_t glyph_bytes;
     ArgandCellSize preferred;
     ArgandTimeUs frame_interval, now;
     ArgandMotionPolicy motion;
@@ -42,7 +43,8 @@ ArgandResult argand_particle_paint_validate(const ArgandParticlePaintOptions *op
     const bool valid_opacity = options->trail_opacity >= 0 && options->trail_opacity <= 1;
     if (!argand_finish_standard_fp(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
     if (!valid_opacity) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (options->glyph.count > ARGAND_PARTICLE_MAX_GLYPH_BYTES) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (options->glyph.count > (options->max_glyph_bytes ? options->max_glyph_bytes : ARGAND_PARTICLE_MAX_GLYPH_BYTES))
+        return ARGAND_RESULT_OUT_OF_RANGE;
     const ArgandResult trail = argand_particle_trail_validate(options->trail);
     if (trail != ARGAND_RESULT_OK) return trail;
     return argand_particle_glyph_validate(options->glyph,options->width);
@@ -158,6 +160,7 @@ static void dispose_view(void *value)
 {
     ParticleView *view = value;
     const ArgandAllocator allocator = view->emitter.allocator;
+    if (view->glyph) argand_release(&allocator,view->glyph,view->glyph_bytes,1);
     argand_release(&allocator,view,sizeof(*view),ARGAND_ALIGNMENT(ParticleView));
 }
 
@@ -174,16 +177,24 @@ static ArgandResult validate_view(const ArgandParticleViewOptions *options, cons
     return result == ARGAND_RESULT_OK ? argand_particle_paint_validate(&options->paint) : result;
 }
 
-static void copy_options(ParticleView *view, const ArgandParticleViewOptions *options,
-                         const ArgandParticleEffectMotion *motion)
+/* The glyph is copied first, as it may be the view's own: nothing changes when that fails. */
+static ArgandResult copy_options(ParticleView *view, const ArgandParticleViewOptions *options,
+                                 const ArgandParticleEffectMotion *motion)
 {
-    memmove(view->glyph,options->paint.glyph.data,options->paint.glyph.count);
+    const size_t bytes = options->paint.glyph.count;
+    char *glyph = argand_allocate(&view->emitter.allocator,bytes,1);
+    if (!glyph) return ARGAND_RESULT_ALLOCATION_FAILED;
+    memcpy(glyph,options->paint.glyph.data,bytes);
+    if (view->glyph) argand_release(&view->emitter.allocator,view->glyph,view->glyph_bytes,1);
+    view->glyph = glyph;
+    view->glyph_bytes = bytes;
     view->emitter.options = options->emitter;
     view->emitter.motion = motion ? *motion : (ArgandParticleEffectMotion){0};
     view->paint = options->paint;
     view->paint.glyph.data = view->glyph;
     view->preferred = options->preferred;
     view->frame_interval = options->frame_interval_us;
+    return ARGAND_RESULT_OK;
 }
 
 static ArgandResult mount_view(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount,
@@ -199,8 +210,10 @@ static ArgandResult mount_view(ArgandTree *tree, ArgandNodeId parent, ArgandMoun
     tree->busy = false;
     if (!view) return ARGAND_RESULT_ALLOCATION_FAILED;
     *view = (ParticleView){.emitter={.allocator=tree->allocator},.now=tree->watermark,.motion=ARGAND_MOTION_FULL};
-    copy_options(view,options,motion);
-    result = argand_tree_mount(tree,parent,&view_ops,view,mount,out);
+    tree->busy = true;
+    result = copy_options(view,options,motion);
+    tree->busy = false;
+    if (result == ARGAND_RESULT_OK) result = argand_tree_mount(tree,parent,&view_ops,view,mount,out);
     if (result != ARGAND_RESULT_OK) {
         tree->busy = true;
         dispose_view(view);
@@ -232,7 +245,10 @@ static ArgandResult set_view(ArgandTree *tree, ArgandNodeId node, const ArgandPa
     result = validate_view(options,motion);
     if (result != ARGAND_RESULT_OK) return result;
     ParticleView *view = state;
-    copy_options(view,options,motion);
+    tree->busy = true;
+    result = copy_options(view,options,motion);
+    tree->busy = false;
+    if (result != ARGAND_RESULT_OK) return result;
     view->now = tree->watermark;
     tree->nodes[node.slot].deadline = (ArgandDeadline){.scheduled=true,.at=view->now};
     argand_tree_dirty(tree,ARGAND_INVALIDATE_LAYOUT);

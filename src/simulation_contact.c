@@ -245,8 +245,7 @@ static bool valid_sweep(const ArgandSurfaceSweepOptions *o)
     for (size_t i = 0; i < o->count; ++i) {
         const ArgandSurfaceCollider *c = &o->colliders[i];
         if (!argand_simulation_vector(c->vertices[0]) || !argand_simulation_vector(c->vertices[1]) ||
-            !argand_simulation_vector(c->vertices[2]) || (c->wave_count && !c->waves) ||
-            c->wave_count > ARGAND_WATER_MAX_WAVES) return false;
+            !argand_simulation_vector(c->vertices[2]) || (c->wave_count && !c->waves)) return false;
     }
     return true;
 }

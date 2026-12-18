@@ -2,7 +2,7 @@
 
 make_packs.py calls documents() and writes one pack per exhibit in
 apps/exhibits/ORDER, named exhibit-<id> and stored as packs/exhibit_<id>.json
-(a C symbol cannot hold a hyphen, and the Studio embeds a pack by its file
+(a C symbol cannot hold a hyphen, and Argand Stage embeds a pack by its file
 name). Every component is cut from the exhibit's own scene.json:
 
   whole-*    the whole screen
@@ -32,7 +32,7 @@ ROLES = ["ink", "deep", "raised", "line", "faint", "dim", "text", "bright", "a",
 RESOURCE_OPS = {"paint", "material", "mesh"}
 DROPPED_OPS = {"focus"}
 REF_KEYS = {"fill", "material", "fillPaint", "inkPaint", "mesh"}
-DESCRIPTION_MAX = 390  # the Studio keeps 400 bytes of a description
+DESCRIPTION_MAX = 390  # Argand Stage keeps 400 bytes of a description
 
 
 def palettes():
@@ -187,13 +187,13 @@ def signal():
             piece("aurora-ground", "Aurora ground", "screen", W, (60, 18), "The slow aurora haze alone: a panel on a moving palette material, with no opaque fill over it.", only=True, patch={"screen": {"fill": None}}),
             piece("title", "Title", "title", "section-header", (30, 1), "The letter-spaced title.",
                   bind=[("text", "title", "text")], params={"text": ("S I G N A L   D E S K", "The title.")}),
-            piece("state", "State line", "state", "section-header", (24, 1), "The live state line, in the story's teal.",
-                  bind=[("text", "state", "text")], params={"text": ("live · 4 channels", "The state.")}),
+            piece("state", "State line", "state", "section-header", (24, 1), "The live state line, in the story's orange.",
+                  bind=[("text", "state", "text")], params={"text": ("live · 6 channels", "The state.")}),
             piece("panel-frame", "Translucent frame", "wave-panel", "section-throughput-panel", (40, 10),
                   "A rounded frame in the line colour with a small-capitals title, over a translucent fill.", only=True,
                   bind=[("title", "wave-panel", "title.text")], params={"title": (" THROUGHPUT ", "The title on the frame.")}),
             piece("throughput-plot", "Throughput line chart", "wave", "section-throughput-panel", (60, 14),
-                  "A braille line chart that scales itself to its data, in teal."),
+                  "A braille line chart that scales itself to its data, in orange."),
             piece("latency-digits", "Latency number", "lat", "section-latency-panel", (24, 5),
                   "A large number in braille segments that wanders between two latencies."),
             piece("channel-bars", "Channel bars", "bars", "section-channels-panel", (30, 12),
@@ -252,7 +252,7 @@ def prompts():
             piece("prompt", "Prompt in a look", "stage", "section-prompt-stage", (60, 8),
                   "A prompt drawn in one of the sixteen stock looks; change the look name to try the others.",
                   bind=[("look", "stage", "look")], params={"look": ("black-creme", "One of the sixteen stock prompt looks.")}),
-            piece("code-line", "Code line", "code", "section-prompt-stage", (88, 2), "The JSON that makes the prompt, in the story's teal."),
+            piece("code-line", "Code line", "code", "section-prompt-stage", (88, 2), "The JSON that makes the prompt, in the story's orange."),
             piece("record", "Record", "record", "section-record-card", (24, 6), "Six lines of facts in two columns."),
             piece("count", "Count", "count", "section-header", (24, 1), "A dim count line."),
         ])
@@ -432,25 +432,25 @@ def departures():
 def orrery():
     obj, vertices = knot_obj()
     return dict(
-        title="Orrery", story="copper",
+        title="Fashionably Late", story="copper",
         still={"hint": {"text": "a model on the bench"}, "source": {"text": "trefoil knot"}, "scale-name": {"text": "1 unit"},
-               "readout-values": {"text": "%d\n%d\n34°\n20°\nsolid\nauto" % (vertices, vertices)},
+               "readout-values": {"text": "1 / 12\n%d\n%d\n34°\n20°\nsolid\nauto" % (vertices, vertices)},
                "model": {"tint": "$b", "azimuth": {"expression": {"multiply": [{"time": "s"}, 0.35]}}},
                "sky": lambda c: c["layers"][0]["stars"].pop("formula", None) and c},
         supplied=[{"op": "mesh", "id": "orrery-mesh", "obj": obj}],
         drop=["input"], entries=[
-            whole("screen", (120, 36), "The orrery: a trefoil knot turning under a lattice of stars, with a title, a scale and a readout."),
+            whole("screen", (120, 36), "A model making its entrance: a trefoil knot turning among stars, with a title, a scale and a readout."),
             section("title-block", "Title block", "name", W, (60, 7), "The title, a source line and a scale rule."),
-            section("readout", "Readout", "readout", W, (26, 6), "Six names beside their values."),
+            section("readout", "Readout", "readout", W, (26, 7), "Seven names beside their values."),
             piece("star-backdrop", "Star backdrop", "sky", W, (120, 36), "A lattice of stars in depth layers, drawn as braille dots."),
             piece("turning-model", "Turning model", "model", W, (100, 30), "A lit mesh drawn in half blocks, turning about its axis, tinted by a palette role.", only=True),
-            piece("title", "Revealed title", "title", "section-title-block", (30, 1), "A title whose letters reveal one after another.",
-                  bind=[("text", "title", "text")], params={"text": ("O R R E R Y", "The title.")}),
-            piece("source-line", "Source line", "source", "section-title-block", (30, 1), "A dim line naming what is on the bench.",
+            piece("title", "Revealed title", "title", "section-title-block", (34, 1), "A title whose letters reveal one after another.",
+                  bind=[("text", "title", "text")], params={"text": ("F A S H I O N A B L Y   L A T E", "The title.")}),
+            piece("source-line", "Source line", "source", "section-title-block", (30, 1), "A dim line naming the model.",
                   bind=[("text", "source", "text")], params={"text": ("trefoil knot", "The text.")}),
-            piece("readout-names", "Readout names", "readout-names", "section-readout", (10, 6), "Six dim names, one per line."),
+            piece("readout-names", "Readout names", "readout-names", "section-readout", (10, 7), "Seven dim names, one per line."),
             piece("scale-rule", "Scale rule", "scale", "section-title-block", (30, 1), "A rule with a tick and its name."),
-            piece("readout-values", "Readout values", "readout-values", "section-readout", (10, 6), "Six right-aligned values."),
+            piece("readout-values", "Readout values", "readout-values", "section-readout", (10, 7), "Seven right-aligned values."),
         ])
 
 

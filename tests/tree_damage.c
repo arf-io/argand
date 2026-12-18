@@ -368,7 +368,7 @@ static void touch(Stage *stage, size_t leaf)
     OK(argand_tree_invalidate(stage->tree, stage->leaves[leaf].id, ARGAND_INVALIDATE_PAINT));
 }
 
-/* Publish, and check how: `painted` nodes, alone (ARGAND_DAMAGE_NONE) or every node for `reason`. */
+/* Publish, and check how: `painted` nodes, alone (ARGAND_DAMAGE_PARTIAL) or every node for `reason`. */
 #define publish(stage, reason, painted) publish_at(stage, reason, painted, __LINE__)
 static void publish_at(Stage *stage, ArgandDamageReason reason, uint64_t painted, int line)
 {
@@ -382,7 +382,7 @@ static void publish_at(Stage *stage, ArgandDamageReason reason, uint64_t painted
                 (unsigned long long)(after->nodes_painted - before.nodes_painted));
     CHECK(damage->reason == reason && damage->generation == after->publishes && after->publishes == before.publishes + 1);
     CHECK(after->nodes_painted - before.nodes_painted == painted);
-    if (reason == ARGAND_DAMAGE_NONE) {
+    if (reason == ARGAND_DAMAGE_PARTIAL) {
         CHECK(after->partial == before.partial + 1 && argand_tree_frame(stage->tree) == frame);
         CHECK(after->full_frame_copies == before.full_frame_copies && after->cells_copied == before.cells_copied);
     } else {
@@ -405,7 +405,7 @@ static void one_changed_cell_paints_one_node(void)
     touch(&stage, 0);
     CHECK(argand_tree_pending(stage.tree) == ARGAND_INVALIDATE_PAINT && !argand_tree_current(stage.tree, screen));
     const unsigned box_paints = stage.box.paints, other_paints = stage.leaves[1].paints;
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     const ArgandTreeDamage *damage = argand_tree_damage_record(stage.tree);
     CHECK(damage->count == 1 && damage->rects[0].origin.x == 2 && damage->rects[0].origin.y == 1 &&
           damage->rects[0].size.columns == 6 && damage->rects[0].size.rows == 1);
@@ -435,10 +435,10 @@ static void one_changed_cell_paints_one_node(void)
     touch(&stage, 1);
     touch(&stage, 2);
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 2);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 2);
     CHECK(argand_tree_damage_record(stage.tree)->count == 2);
     touch(&stage, 5);
-    publish(&stage, ARGAND_DAMAGE_NONE, 0);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 0);
     CHECK(!argand_tree_damage_record(stage.tree)->count);
     CHECK(!argand_tree_damage_record(NULL));
     finish(&stage);
@@ -455,10 +455,10 @@ static void what_a_node_paints_decides(void)
     /* An opaque fill of the node's own is written again whole: alone. */
     second->fill = (ArgandRgba){90, 40, 40, 255};
     touch(&stage, 1);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     second->fill.green = 200;
     touch(&stage, 1);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     /* A fill that no longer covers what it covered leaves cells whose background beneath is gone: the node is
      * painted (1), put back, and the tree painted instead (4). The same when the fill goes away. */
     second->fill_columns = 3;
@@ -469,36 +469,36 @@ static void what_a_node_paints_decides(void)
     publish(&stage, ARGAND_DAMAGE_REPLAN, 5);
     second->fill_columns = 0;
     touch(&stage, 1);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
 
     /* Wide glyphs, and a glyph too long to be held in its cell, are taken out and put back like any other. */
     strcpy(third->glyph, "\xe4\xb8\x96");
     third->columns = 2;
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     strcpy(third->glyph, "e\xcc\x81\xcc\x82\xcc\x83\xcc\x84");
     third->columns = 1;
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     strcpy(third->glyph, "q");
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     /* Ink that is not opaque mixes with the ink of a glyph already in its cell, and a node that writes no glyph
      * this time leaves none: its glyph of the last paint is taken out before it paints. */
     third->faint = true;
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     third->glyph[0] = 0;
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     third->faint = false;
     strcpy(third->glyph, "q");
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
 
     /* A fill that mixes with what is beneath it cannot be repeated over itself: found while painting alone, then
      * known from the last paint. Once the node has painted without it, it is painted alone again. */
@@ -511,7 +511,7 @@ static void what_a_node_paints_decides(void)
     touch(&stage, 0);
     publish(&stage, ARGAND_DAMAGE_BENEATH, 4);
     touch(&stage, 0);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
 
     /* Writing for another owner, removing a glyph with its background, and removing another node's glyph. */
     second->fill = (ArgandRgba){1, 2, 3, 255};
@@ -544,19 +544,19 @@ static void what_a_node_paints_decides(void)
      * time. The tree still knows that a node reads the time after a publish that did not paint it. */
     third->reads_time = true;
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     touch(&stage, 0);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     stage.now = 5000;
     OK(argand_tree_tick(stage.tree, stage.now, stage.motion));
     CHECK(!argand_tree_current(stage.tree, screen));
     touch(&stage, 0);
-    publish(&stage, ARGAND_DAMAGE_NONE, 2);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 2);
     stage.now = 9000;
     OK(argand_tree_tick(stage.tree, stage.now, stage.motion));
     CHECK(!argand_tree_current(stage.tree, screen));
     touch(&stage, 2);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     third->reads_time = false;
 
     /* A node that reads the frame: found while it paints alone; and after that no node painted before it is
@@ -573,9 +573,9 @@ static void what_a_node_paints_decides(void)
     /* What a node attaches while it paints replaces what it attached before, once. */
     first->notes = true;
     touch(&stage, 0);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     touch(&stage, 0);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     CHECK(attached == 2 && disposed == 1);
     finish(&stage);
     CHECK(attached == 2 && disposed == 2);
@@ -614,7 +614,7 @@ static void the_frame_before_is_read_as_it_was(Trail trail)
     /* Another node, over which nothing lies and which does not read the frame, is still painted alone. */
     touch(&named, 1);
     OK(argand_tree_publish(named.tree, screen));
-    CHECK(argand_tree_damage_record(named.tree)->reason == ARGAND_DAMAGE_NONE);
+    CHECK(argand_tree_damage_record(named.tree)->reason == ARGAND_DAMAGE_PARTIAL);
     finish(&named);
     finish(&whole);
 }
@@ -660,7 +660,7 @@ static void every_reason_is_counted(void)
     touch(&stage, 0);
     publish(&stage, ARGAND_DAMAGE_LAYOUT, 4);
     touch(&stage, 0);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
 
     /* A node with nodes over it: the box under its leaves, and a leaf under the next leaf. The one on top is
      * painted alone. */
@@ -673,7 +673,7 @@ static void every_reason_is_counted(void)
     publish(&stage, ARGAND_DAMAGE_OVERLAP, 4);
     stage.leaves[1].glyph[0] = 'T';
     touch(&stage, 1);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     stage.box.at[1] = RECT(2, 3, 6, 1);
     OK(argand_tree_invalidate(stage.tree, stage.box.id, ARGAND_INVALIDATE_LAYOUT));
     publish(&stage, ARGAND_DAMAGE_LAYOUT, 4);
@@ -698,7 +698,7 @@ static void every_reason_is_counted(void)
     touch(&stage, 0);
     publish(&stage, ARGAND_DAMAGE_MOTION, 4);
     touch(&stage, 0);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
 
     /* Another glyph style, which names no node. Another color map, with nothing invalidated: the tree is not current.
      * The same pairs in a map made anew are no change. */
@@ -721,7 +721,7 @@ static void every_reason_is_counted(void)
     argand_color_map_destroy(warm);
     CHECK(argand_tree_current(stage.tree, screen));
     touch(&stage, 0);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     stage.map = through;
     OK(argand_tree_set_color_map(stage.tree, stage.map));
     argand_color_map_destroy(again);
@@ -746,7 +746,7 @@ static void every_reason_is_counted(void)
     touch(&stage, 2);
     publish(&stage, ARGAND_DAMAGE_BENEATH, 4);
     touch(&stage, 0);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     stage.leaves[2].masked = false;
     touch(&stage, 0);
     publish(&stage, ARGAND_DAMAGE_LAYOUT, 4);
@@ -764,7 +764,7 @@ static void every_reason_is_counted(void)
     OK(argand_tree_invalidate(stage.tree, stage.box.id, ARGAND_INVALIDATE_LAYOUT));
     publish(&stage, ARGAND_DAMAGE_LAYOUT, 1 + LEAVES);
     for (size_t i = 3; i < 3 + ARGAND_DAMAGE_RECTS; ++i) touch(&stage, i);
-    publish(&stage, ARGAND_DAMAGE_NONE, ARGAND_DAMAGE_RECTS);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, ARGAND_DAMAGE_RECTS);
     CHECK(argand_tree_damage_record(stage.tree)->count == ARGAND_DAMAGE_RECTS);
     for (size_t i = 3; i < 4 + ARGAND_DAMAGE_RECTS; ++i) touch(&stage, i);
     publish(&stage, ARGAND_DAMAGE_MANY, 1 + LEAVES);
@@ -774,7 +774,7 @@ static void every_reason_is_counted(void)
         CHECK(counters->full[i]);
         full += counters->full[i];
     }
-    CHECK(!counters->full[ARGAND_DAMAGE_NONE] && full + counters->partial == counters->publishes);
+    CHECK(!counters->full[ARGAND_DAMAGE_PARTIAL] && full + counters->partial == counters->publishes);
     finish(&stage);
 }
 
@@ -820,7 +820,7 @@ static void a_failed_paint_changes_nothing(void)
     publish(&stage, ARGAND_DAMAGE_FIRST, 4);
     publish(&stage, ARGAND_DAMAGE_EXPLICIT, 4);
     touch(&stage, 0);
-    publish(&stage, ARGAND_DAMAGE_NONE, 1);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     CHECK(attached == 3 && disposed == 2);
 
     const ArgandFrame *frame = argand_tree_frame(stage.tree);
@@ -861,7 +861,7 @@ static void a_failed_paint_changes_nothing(void)
     CHECK(argand_tree_damage_record(stage.tree)->generation == before.publishes);
 
     third->fail = ARGAND_RESULT_OK;
-    publish(&stage, ARGAND_DAMAGE_NONE, 2);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 2);
     CHECK(!cells_unchanged(frame, cells, glyphs) && attached == 5 && disposed == 4);
     free(cells);
     free(glyphs);
@@ -931,7 +931,7 @@ static void a_paint_may_reach_beyond_its_node(Reach reach)
         publish(&stage, ARGAND_DAMAGE_OVERLAP, 4);
         stage.leaves[2].glyph[0] = (char)('p' + again);
         touch(&stage, 2);
-        publish(&stage, ARGAND_DAMAGE_NONE, 1);
+        publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
     }
     finish(&stage);
 }
@@ -975,7 +975,7 @@ static void a_paint_cannot_resize_the_frame(void)
         CHECK(argand_tree_frame(stage.tree) == frame && cells_unchanged(frame, cells, glyphs));
         CHECK(frame->size.columns == screen.columns && frame->size.rows == screen.rows && !frame->watch);
         stage.leaves[0].resizes = false;
-        publish(&stage, whole ? ARGAND_DAMAGE_UNNAMED : ARGAND_DAMAGE_NONE, whole ? 4 : 1);
+        publish(&stage, whole ? ARGAND_DAMAGE_UNNAMED : ARGAND_DAMAGE_PARTIAL, whole ? 4 : 1);
         free(cells);
         free(glyphs);
     }

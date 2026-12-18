@@ -20,6 +20,10 @@ export interface SpatialMeshData {
 export interface SpatialObjOptions {
     /** Reject nonplanar and self-crossing polygons instead of cutting them. */
     readonly strictPolygons?: boolean;
+    /** The longest number or index, in bytes; zero or absent: 128. */
+    readonly maxNumberBytes?: number;
+    /** The most corners of one face; zero or absent: 256. */
+    readonly maxFaceVertices?: number;
 }
 /** Depth-tested segments: consecutive pairs, or one connected strip. */
 export interface SpatialLines {

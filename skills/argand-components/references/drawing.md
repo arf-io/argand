@@ -41,9 +41,10 @@ glyph and two colours; you choose the reduction.
   `ArgandCanvasPixel` in row-major order, top-left first, each with a colour
   and a `covered` flag, and eight background colours), call
   `argand_cell_sample_with(&tile, (ArgandSampleOptions){mode, average}, &out)`,
-  and paint `out.glyph` with `out.style`. Modes are `ARGAND_SAMPLE_CELL`,
-  `ARGAND_SAMPLE_HALF_BLOCK`, `ARGAND_SAMPLE_BRAILLE`, `ARGAND_SAMPLE_HYBRID`, and
-  `ARGAND_SAMPLE_QUADRANT`, `_SEXTANT`, `_OCTANT`, `_WEDGE` and `_FINEST`,
+  and paint `out.glyph` with `out.style`. The modes are glyph styles
+  (`<argand/base.h>`): `ARGAND_GLYPHS_CELL`, `ARGAND_GLYPHS_HALF_BLOCK`,
+  `ARGAND_GLYPHS_BRAILLE`, `ARGAND_GLYPHS_HYBRID`, and
+  `ARGAND_GLYPHS_QUADRANT`, `_SEXTANT`, `_OCTANT`, `_WEDGE` and `_FINEST`,
   which pick the closest character of their set (`argand_cell_fit` in
   `<argand/cell_fit.h>` does it for samples of your own);
   averages are listed in `<argand/canvas.h>`. The level example does

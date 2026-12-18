@@ -553,7 +553,7 @@ mod sky {
         tree.publish(SIZE).unwrap();
         let first = shot(&tree.frame().unwrap());
         assert!(same(&first, &render(&options(0))));
-        assert_eq!(tree.next_update(), Some(33_333)); // no cadence: a moving sky asks for 30 fps
+        assert_eq!(tree.next_update(), Some(16_666)); // no cadence: a moving sky asks for 60 fps
         tree.tick(2_000_000, raw::ARGAND_MOTION_FULL).unwrap();
         tree.publish(SIZE).unwrap();
         let later = shot(&tree.frame().unwrap());

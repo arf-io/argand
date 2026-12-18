@@ -5,7 +5,7 @@
 #include "paint_internal.h"
 
 ArgandResult argand_frame_from_cells(const ArgandAllocator *allocator, ArgandCellSize size,
-                              const ArgandContentCell *cells, size_t count, ArgandFrame **out)
+                              const ArgandPlacedGlyph *cells, size_t count, ArgandFrame **out)
 {
     if (!out || (count && !cells)) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (count > SIZE_MAX / sizeof(*cells)) return ARGAND_RESULT_OUT_OF_RANGE;
@@ -15,7 +15,7 @@ ArgandResult argand_frame_from_cells(const ArgandAllocator *allocator, ArgandCel
     ArgandSurfaceView view;
     result = argand_surface_root(frame, &view);
     for (size_t i = 0; i < count && result == ARGAND_RESULT_OK; ++i) {
-        const ArgandContentCell cell = cells[i];
+        const ArgandPlacedGlyph cell = cells[i];
         if (cell.columns) {
             result = argand_frame_set_glyph(frame, cell.position, cell.glyph, cell.columns,
                                          cell.style, cell.owner);
@@ -142,7 +142,7 @@ ArgandResult argand_image_sample(const ArgandImageView *image, ArgandImageSampli
 }
 
 static ArgandResult image_cell(ArgandFrame *frame, uint32_t x, uint32_t y, const ArgandImageView *image,
-                            ArgandImageSampling spec, ArgandCellSize extent, ArgandSamplingMode mode,
+                            ArgandImageSampling spec, ArgandCellSize extent, ArgandGlyphStyle mode,
                             ArgandOwnerToken owner)
 {
     ArgandCellSamples samples = {0};
@@ -157,7 +157,7 @@ static ArgandResult image_cell(ArgandFrame *frame, uint32_t x, uint32_t y, const
 }
 
 ArgandResult argand_image_rasterize(const ArgandImageView *image, ArgandImageSampling sampling,
-                             ArgandCellSize extent, ArgandSamplingMode mode, ArgandOwnerToken owner,
+                             ArgandCellSize extent, ArgandGlyphStyle mode, ArgandOwnerToken owner,
                              const ArgandAllocator *allocator, ArgandFrame **out)
 {
     if (!out || !argand_sampling_valid(mode)) return ARGAND_RESULT_INVALID_ARGUMENT;

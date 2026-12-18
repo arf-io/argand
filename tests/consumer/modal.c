@@ -225,6 +225,23 @@ int main(void)
     CHECK(argand_modal_push(tree,stack,&fixed,&top) == ARGAND_RESULT_OUT_OF_RANGE);
     CHECK(argand_modal_clear(tree,stack) == ARGAND_RESULT_OK);
     CHECK(argand_modal_depth(tree,stack,&depth) == ARGAND_RESULT_OK && depth == 0);
+    /* The limit is the stack's setting: three, then twenty with the first three kept, then back to eight. */
+    CHECK(argand_modal_stack_set_max_layers(tree,stack,3) == ARGAND_RESULT_OK);
+    for (int i = 0; i < 3; ++i) CHECK(argand_modal_push(tree,stack,&fixed,&top) == ARGAND_RESULT_OK);
+    CHECK(argand_modal_push(tree,stack,&fixed,&top) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_modal_stack_set_max_layers(tree,stack,20) == ARGAND_RESULT_OK);
+    ArgandNodeId third = top;
+    for (int i = 3; i < 20; ++i) CHECK(argand_modal_push(tree,stack,&fixed,&top) == ARGAND_RESULT_OK);
+    CHECK(argand_modal_push(tree,stack,&fixed,&top) == ARGAND_RESULT_OUT_OF_RANGE);
+    bool gone = false;
+    for (int i = 20; i > 3; --i) CHECK(argand_modal_dismiss(tree,stack,true,&gone) == ARGAND_RESULT_OK && gone);
+    ArgandNodeId now;
+    CHECK(argand_modal_top(tree,stack,&now) == ARGAND_RESULT_OK && now.slot == third.slot && now.generation == third.generation);
+    CHECK(argand_modal_stack_set_max_layers(tree,stack,0) == ARGAND_RESULT_OK);
+    for (int i = 3; i < ARGAND_MODAL_MAX_LAYERS; ++i) CHECK(argand_modal_push(tree,stack,&fixed,&top) == ARGAND_RESULT_OK);
+    CHECK(argand_modal_push(tree,stack,&fixed,&top) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_modal_stack_set_max_layers(tree,base,4) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_modal_clear(tree,stack) == ARGAND_RESULT_OK);
     const ArgandModalLayerOptions bad = {.bounds={{0,0},{4,0}}};
     CHECK(argand_modal_push(tree,stack,&bad,&top) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_modal_push(tree,base,&fixed,&top) == ARGAND_RESULT_INVALID_ARGUMENT);

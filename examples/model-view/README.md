@@ -1,6 +1,7 @@
 # Model View
 
-Show a 3D model from a Wavefront OBJ file. This is all it takes:
+If you have a Wavefront OBJ file, you can have it lit in your terminal a few
+minutes from now. This is all it takes:
 
 ```c
 argand_spatial_mesh_decode_obj(NULL, bytes, &mesh);

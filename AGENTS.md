@@ -14,7 +14,7 @@ must contain. This file covers how to work here.
   components. `docs/areas/` has a page per area with its headers, options,
   example and tests.
 - `tests/` and `tests/consumer/` are the library's tests, registered in
-  `CMakeLists.txt`. `apps/` holds the Gallery, the Studio and the exhibits,
+  `CMakeLists.txt`. `apps/` holds the Gallery, Argand Stage and the exhibits,
   with scripted tests under `apps/gallery/test/` and `apps/studio/test/`.
 - `examples/` are programs built against an installed SDK. `bindings/` are
   the Rust, Go, Python and TypeScript packages.
@@ -49,7 +49,7 @@ build-apps/gallery/argand-gallery --exhibit ID --inside --size 120x36 --script s
 ```
 
 A script is lines such as `wait 500`, `key enter`, `text hello`,
-`dump out.cells`. The Gallery and the Studio both take `--script`.
+`dump out.cells`. The Gallery and Argand Stage both take `--script`.
 
 ## What done means
 
@@ -85,14 +85,20 @@ assumed them:
 - **Library code uses the bundled math**, never the C library's.
 - **Refuse, do not guess.** Functions return `ArgandResult` and reject invalid
   options and unknown names.
-- **Studio starters go after the existing entries of their group.**
-  Scripted tests click fixed shelf rows.
+- **A new starter or pack entry is a look of a component.** Arrange it in
+  `tools/packs/components_index.py`, after that component's looks (a new
+  component after its group's), and run it: Argand Stage's shelf lists
+  `packs/components.json`, scripted tests click fixed shelf rows, and
+  `packs_current` fails on anything left out.
 - **Tests never use the network**, and never depend on the machine's name,
   clock or locale.
 - **Do not add third-party assets** (fonts, art, models) without their
   licence beside them.
-- **Public text is plain.** Say what a thing is and how to use it. No
-  slogans, no superlatives.
+- **Public text is playful.** "Playful, public, poofery": ARF is a playful
+  organisation and Argand a playful terminal. It's fun, seriously; it's
+  seriously fun. Pages, the front page, READMEs, docs and descriptions show
+  off what a picture does and how little code it takes, with wit and
+  delight. Every claim stays true of the code; no invented numbers.
 
 ## How to report your work
 

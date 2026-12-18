@@ -125,7 +125,7 @@ terminal reports monochrome. Field Log's footer illustrates this approach.
 | CMake reports a required component missing | Select that component when building the SDK and install into a fresh prefix. A portable-core consumer can ask CMake to discover optional components without requiring them. |
 | A binding uses an old header or archive | Point Python and Rust at the current `ARGAND_SDK_PREFIX` and rebuild. Rerun Go's `argand-config` and apply its generated build flags. |
 | Rust cannot generate declarations | Set `LIBCLANG_PATH` to the directory containing the compatible libclang and confirm that CMake resolves the SDK for the Cargo target. |
-| Python cannot preprocess the SDK headers on Windows | Start an x64 Visual Studio developer shell with the Windows SDK and select a matching C SDK prefix. |
+| Python cannot preprocess the SDK headers on Windows | Start an x64 Visual Argand Stage developer shell with the Windows SDK and select a matching C SDK prefix. |
 | TypeScript loads the wrong module | Use the module bytes associated with the installed JavaScript package and load them through its documented host API. |
 | A terminal glyph clips or shows a replacement | Check the negotiated width and glyph capabilities. Use plain, monochrome or indexed presentation for the capabilities the host reports. |
 

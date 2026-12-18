@@ -334,7 +334,7 @@ class SkyTests(unittest.TestCase):
             frame = publish(tree, W, H, now=0)
             first = snapshot(frame)
             self.assertTrue(same_frames(first, self.render(layers, view)))
-            self.assertEqual(tree.next_update, 33333)            # no cadence: a moving sky asks for 30 fps
+            self.assertEqual(tree.next_update, 16666)            # no cadence: a moving sky asks for 60 fps
             later = snapshot(publish(tree, W, H, now=2000000))
             self.assertTrue(same_frames(later, self.render(layers, self.view(time=2000000, flight=plan,
                                                                              exposure_us=120000))))

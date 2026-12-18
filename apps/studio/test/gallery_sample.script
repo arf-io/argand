@@ -1,6 +1,6 @@
 # size 170x50
 # The samples sheet lists the Gallery's screens after the samples: open the
-# orrery (the eighth row), let its feed run, then use it: its keys reach it.
+# Fashionably Late (the eighth row), let its feed run, then use it: its keys reach it.
 wait 300
 key o ctrl
 wait 300

@@ -99,7 +99,7 @@ in the host.
 
 A host owns the terminal, the window or the page: it reads input, passes
 time, and presents each frame. `<argand/posix_host.h>` and
-`<argand/windows_host.h>` are terminal hosts; the Gallery and Studio
+`<argand/windows_host.h>` are terminal hosts; the Gallery and Argand Stage
 pages host the same C programs compiled to WebAssembly; a headless host
 writes dumps for tests and pictures. The tree does not know which one it
 is in.

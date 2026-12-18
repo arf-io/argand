@@ -1,8 +1,8 @@
-/* Escape, everywhere in the Studio.
+/* Escape, everywhere in Argand Stage.
  *
  * One press leaves one thing: the innermost of what is open or going on,
  * and whatever that lay over is as it was, with its scroll, its focus and
- * its selection. It never leaves the Studio, and to a question it is the
+ * its selection. It never leaves Argand Stage, and to a question it is the
  * answer that changes nothing. The states are the list below, in the order
  * they are left; every handler that gets an Escape calls studio_escape, so
  * the order is written nowhere else.

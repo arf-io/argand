@@ -23,6 +23,9 @@ export interface SpatialGraphLayoutOptions {
     readonly flat?: boolean;
     readonly seed?: number;
     readonly math?: MathSource;
+    /** The most nodes and edges it takes; absent or zero: 512 and 4096. */
+    readonly maxNodes?: number;
+    readonly maxEdges?: number;
 }
 export interface SpatialGraphPlacement {
     readonly id: bigint;

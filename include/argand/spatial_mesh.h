@@ -54,7 +54,16 @@ enum { ARGAND_SPATIAL_OBJ_MAX_FACE_VERTICES = 256, ARGAND_SPATIAL_OBJ_MAX_NUMBER
  * write for curved quads, is cut on the plane it faces most; one that
  * crosses itself becomes a fan from its first vertex. strict_polygons
  * rejects both with INVALID_ARGUMENT instead. */
-typedef struct ArgandSpatialObjOptions { bool strict_polygons; } ArgandSpatialObjOptions;
+/* strict_polygons refuses nonplanar and self-crossing polygons in place of cutting them. max_number_bytes is the
+ * longest number or index, in bytes (zero: ARGAND_SPATIAL_OBJ_MAX_NUMBER_BYTES); a longer one is OUT_OF_RANGE. A
+ * number of any length rounds to the nearest double. max_face_vertices is the most corners of a face (zero:
+ * ARGAND_SPATIAL_OBJ_MAX_FACE_VERTICES); a face with more is OUT_OF_RANGE. Cutting a face takes time that grows
+ * with the square of its corners or faster, so a large limit is for files that need it. */
+typedef struct ArgandSpatialObjOptions {
+    bool strict_polygons;
+    uint32_t max_number_bytes;
+    uint32_t max_face_vertices;
+} ArgandSpatialObjOptions;
 ArgandResult argand_spatial_mesh_decode_obj(const ArgandAllocator *allocator, ArgandByteView source, ArgandSpatialMesh **out);
 ArgandResult argand_spatial_mesh_decode_obj_with(const ArgandAllocator *allocator, ArgandByteView source,
                                                  const ArgandSpatialObjOptions *options, ArgandSpatialMesh **out);
@@ -163,7 +172,7 @@ ArgandCellSize argand_spatial_raster_size(const ArgandSpatialRaster *raster);
 ArgandResult argand_spatial_raster_sample(const ArgandSpatialRaster *raster, ArgandCellPoint position,
                                           ArgandSpatialRasterSample *out);
 /* Reduce 2 by 4 sample tiles into an ordinary owned terminal frame. */
-ArgandResult argand_spatial_raster_frame(const ArgandSpatialRaster *raster, ArgandSamplingMode mode,
+ArgandResult argand_spatial_raster_frame(const ArgandSpatialRaster *raster, ArgandGlyphStyle mode,
                                          const ArgandAllocator *allocator, ArgandFrame **out);
 ArgandResult argand_spatial_raster_frame_with(const ArgandSpatialRaster *raster, ArgandSampleOptions options,
                                               const ArgandAllocator *allocator, ArgandFrame **out);
@@ -181,7 +190,7 @@ ArgandResult argand_spatial_raster_cell_hit(const ArgandSpatialRaster *raster, A
                                             bool *found, ArgandSpatialCellHit *out);
 /* Paint at a component-local cell origin through the caller's clipped context. */
 ArgandResult argand_spatial_raster_paint(const ArgandSpatialRaster *raster, ArgandPaintContext *paint,
-                                         ArgandCellPoint origin, ArgandSamplingMode mode);
+                                         ArgandCellPoint origin, ArgandGlyphStyle mode);
 ArgandResult argand_spatial_raster_paint_with(const ArgandSpatialRaster *raster, ArgandPaintContext *paint,
                                               ArgandCellPoint origin, ArgandSampleOptions options);
 

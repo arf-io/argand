@@ -3,6 +3,7 @@
  * recent glibc define strchr and others as C23 macros a C99 build refuses. */
 #define _XOPEN_SOURCE 700
 
+#include <argand/damage.h>
 #include <argand/web_host.h>
 
 #include <argand/json.h>
@@ -18,6 +19,7 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
 #include <stdio.h>
@@ -31,7 +33,7 @@
 #endif
 
 enum {
-    PENDING_LIMIT = ARGAND_WEB_HOST_PENDING_LIMIT, CLIENT_LIMIT = ARGAND_WEB_HOST_CLIENT_LIMIT, HEAD_LIMIT = 8192, RAW_LIMIT = 65536,
+    PENDING_LIMIT = ARGAND_WEB_HOST_PENDING_LIMIT, HEAD_LIMIT = 8192, RAW_LIMIT = 65536,
     MESSAGE_LIMIT = 1 << 20, TEXT_LIMIT = 4096, READ_BUDGET = 256 * 1024,
     CLIENT_EVENTS = 64, STEP_EVENTS = 512, ACCEPT_LIMIT = 16, CELL_LIMIT = 50000,
     URL_LIMIT = 4, SESSION_LIMIT = 64, QUEUE_LIMIT = 256, GLYPH_LIMIT = 32, TITLE_LIMIT = 65535,
@@ -138,12 +140,15 @@ struct ArgandWebHost {
     uint64_t url_order[URL_LIMIT];
     ArgandTimeUs url_at[URL_LIMIT];
     bool url_live[URL_LIMIT];
-    /* One session token per admission through an address. A token admits
-     * one connection at a time; the 65th retires the oldest unheld one. */
-    unsigned char sessions[SESSION_LIMIT][SECRET_BYTES];
-    uint64_t session_order[SESSION_LIMIT], sessions_minted;
-    bool session_live[SESSION_LIMIT];
-    int session_holder[SESSION_LIMIT];   /* client index plus one; 0 while no connection holds it */
+    /* One session token per admission through an address: SESSION_LIMIT of
+     * them, or one for each browser the host admits at once where that is
+     * more. A token admits one connection at a time; a full table retires
+     * the oldest unheld one. */
+    unsigned char (*sessions)[SECRET_BYTES];
+    uint64_t *session_order, sessions_minted;
+    bool *session_live;
+    int *session_holder;   /* client index plus one; 0 while no connection holds it */
+    size_t session_count;
     unsigned char verifier[SECRET_BYTES];
     uint32_t max_clients;
     uint64_t next_order;
@@ -158,14 +163,16 @@ struct ArgandWebHost {
     size_t grid_capacity;
     ArgandCellSize grid_size;
     bool previous_valid;
+    uint64_t previous_generation, built_generation;   /* the tree generations of the previous and the new grid; 0 unknown */
     unsigned char *scratch;
     size_t scratch_capacity;
     char *text;
     uint32_t sequence;
     size_t host_total;
     ArgandWebStep *step;
-    Pending pending[PENDING_LIMIT];
-    Client clients[CLIENT_LIMIT];
+    Pending *pending;       /* max_pending of them */
+    Client *clients;        /* max_clients of them */
+    size_t pending_count, client_count;
 };
 ARGAND_DECLARE_ALIGNMENT(ArgandWebHost);
 
@@ -316,7 +323,7 @@ static int find_url(const ArgandWebHost *host, const unsigned char *candidate)
 static int find_session(const ArgandWebHost *host, const unsigned char *candidate)
 {
     int found = -1;
-    for (int i = 0; i < SESSION_LIMIT; ++i) {
+    for (int i = 0; i < (int)host->session_count; ++i) {
         const bool match = same_secret(host->sessions[i], candidate) && host->session_live[i];
         found = match ? i : found;
     }
@@ -328,7 +335,7 @@ static int find_session(const ArgandWebHost *host, const unsigned char *candidat
 static int session_slot(const ArgandWebHost *host)
 {
     int slot = -1;
-    for (int i = 0; i < SESSION_LIMIT; ++i) {
+    for (int i = 0; i < (int)host->session_count; ++i) {
         if (!host->session_live[i]) return i;
         if (!host->session_holder[i] && (slot < 0 || host->session_order[i] < host->session_order[slot])) slot = i;
     }
@@ -336,6 +343,48 @@ static int session_slot(const ArgandWebHost *host)
 }
 
 /* ---- open ------------------------------------------------------------ */
+
+ARGAND_DECLARE_ALIGNMENT(Pending);
+ARGAND_DECLARE_ALIGNMENT(Client);
+ARGAND_DECLARE_ALIGNMENT(uint64_t);
+ARGAND_DECLARE_ALIGNMENT(int);
+
+/* The pending pool, the browsers and the sessions, sized by the host's limits and zeroed; false when one cannot be had. */
+static bool make_tables(ArgandWebHost *host, size_t pending)
+{
+    const size_t clients = host->max_clients, sessions = clients > SESSION_LIMIT ? clients : SESSION_LIMIT;
+    if (pending > SIZE_MAX / sizeof *host->pending || clients > SIZE_MAX / sizeof *host->clients || sessions > SIZE_MAX / SECRET_BYTES) return false;
+    host->pending = argand_allocate(&host->allocator, pending * sizeof *host->pending, ARGAND_ALIGNMENT(Pending));
+    if (host->pending) host->pending_count = pending;
+    host->clients = argand_allocate(&host->allocator, clients * sizeof *host->clients, ARGAND_ALIGNMENT(Client));
+    if (host->clients) host->client_count = clients;
+    host->sessions = argand_allocate(&host->allocator, sessions * SECRET_BYTES, 1);
+    host->session_order = argand_allocate(&host->allocator, sessions * sizeof *host->session_order, ARGAND_ALIGNMENT(uint64_t));
+    host->session_live = argand_allocate(&host->allocator, sessions * sizeof *host->session_live, 1);
+    host->session_holder = argand_allocate(&host->allocator, sessions * sizeof *host->session_holder, ARGAND_ALIGNMENT(int));
+    if (host->sessions && host->session_order && host->session_live && host->session_holder) host->session_count = sessions;
+    if (!host->pending_count || !host->client_count || !host->session_count) return false;
+    memset(host->pending, 0, pending * sizeof *host->pending);
+    memset(host->clients, 0, clients * sizeof *host->clients);
+    memset(host->sessions, 0, sessions * SECRET_BYTES);
+    memset(host->session_order, 0, sessions * sizeof *host->session_order);
+    memset(host->session_live, 0, sessions * sizeof *host->session_live);
+    memset(host->session_holder, 0, sessions * sizeof *host->session_holder);
+    return true;
+}
+
+/* What make_tables made, the session secrets wiped first; a table it could not make is NULL and released as nothing. */
+static void release_tables(ArgandWebHost *host)
+{
+    const size_t sessions = host->max_clients > SESSION_LIMIT ? host->max_clients : SESSION_LIMIT;
+    if (host->sessions) memset(host->sessions, 0, sessions * SECRET_BYTES);
+    argand_release(&host->allocator, host->pending, host->pending_count * sizeof *host->pending, ARGAND_ALIGNMENT(Pending));
+    argand_release(&host->allocator, host->clients, host->client_count * sizeof *host->clients, ARGAND_ALIGNMENT(Client));
+    argand_release(&host->allocator, host->sessions, sessions * SECRET_BYTES, 1);
+    argand_release(&host->allocator, host->session_order, sessions * sizeof *host->session_order, ARGAND_ALIGNMENT(uint64_t));
+    argand_release(&host->allocator, host->session_live, sessions * sizeof *host->session_live, 1);
+    argand_release(&host->allocator, host->session_holder, sessions * sizeof *host->session_holder, ARGAND_ALIGNMENT(int));
+}
 
 static bool loopback(const char *text, int *family, struct sockaddr_storage *address, socklen_t *length)
 {
@@ -379,12 +428,14 @@ ArgandResult argand_web_host_open(ArgandTree *tree, ArgandTimeUs now, const Arga
     if (!tree || !options || !out || !argand_allocator_get(provided, &allocator)) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandWebHostOptions *o = options;
     ArgandCellSize min_size, max_size;
-    if ((o->mode != ARGAND_WEB_HOST_DRIVE && o->mode != ARGAND_WEB_HOST_MIRROR) ||
+    if ((o->mode != ARGAND_HOST_MODE_DRIVE && o->mode != ARGAND_HOST_MODE_MIRROR) ||
         (o->access != ARGAND_WEB_ACCESS_TOKEN && o->access != ARGAND_WEB_ACCESS_OPEN) ||
-        (o->motion != ARGAND_MOTION_FULL && o->motion != ARGAND_MOTION_REDUCED) || o->max_clients > CLIENT_LIMIT ||
+        (o->motion != ARGAND_MOTION_FULL && o->motion != ARGAND_MOTION_REDUCED) ||
         o->port == 80 || !valid_size_limits(o, &min_size, &max_size) ||
         (o->size.columns && !o->size.rows) || (!o->size.columns && o->size.rows))
         return ARGAND_RESULT_INVALID_ARGUMENT;
+    /* A browser's place among them is kept as an int. */
+    if (o->max_clients >= INT_MAX || o->max_pending >= INT_MAX) return ARGAND_RESULT_OUT_OF_RANGE;
     const char *title = o->title ? o->title : "";
     const size_t title_count = strlen(title);
     if (title_count > TITLE_LIMIT || argand_utf8_validate((ArgandByteView){title, title_count}, NULL) != ARGAND_RESULT_OK)
@@ -438,6 +489,13 @@ ArgandResult argand_web_host_open(ArgandTree *tree, ArgandTimeUs now, const Arga
     host->min_size = min_size;
     host->max_size = max_size;
     host->max_clients = o->max_clients ? o->max_clients : 8;
+    if (!make_tables(host, o->max_pending ? o->max_pending : PENDING_LIMIT)) {
+        release_tables(host);
+        argand_release(&allocator, title_copy, title_count + 1, 1);
+        argand_release(&allocator, host, sizeof *host, ARGAND_ALIGNMENT(ArgandWebHost));
+        close(fd);
+        return ARGAND_RESULT_ALLOCATION_FAILED;
+    }
     host->next_pointer = 1;
     host->presenter = (ArgandAnsiPresenter){
         .capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = true, .utf8 = true,
@@ -518,13 +576,13 @@ static ArgandCellSize drive_size(const ArgandWebHost *host)
 
 static bool follows(const ArgandWebHost *host)
 {
-    return host->options.mode == ARGAND_WEB_HOST_DRIVE && !host->options.size.columns;
+    return host->options.mode == ARGAND_HOST_MODE_DRIVE && !host->options.size.columns;
 }
 
 static Client *lead(ArgandWebHost *host)
 {
     Client *best = NULL;
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+    for (size_t i = 0; i < host->client_count; ++i) {
         Client *c = &host->clients[i];
         if (c->used && !c->closing && (!best || c->order < best->order)) best = c;
     }
@@ -536,7 +594,7 @@ static Client *lead(ArgandWebHost *host)
 static size_t client_count(const ArgandWebHost *host)
 {
     size_t count = 0;
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) count += host->clients[i].used;
+    for (size_t i = 0; i < host->client_count; ++i) count += host->clients[i].used;
     return count;
 }
 
@@ -643,7 +701,7 @@ static void make_room(ArgandWebHost *host, size_t size)
 {
     while (host->host_total + size > host_cap()) {
         Client *worst = NULL;
-        for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+        for (size_t i = 0; i < host->client_count; ++i) {
             Client *c = &host->clients[i];
             if (c->used && c->queued_bytes && (!worst || c->queued_bytes > worst->queued_bytes)) worst = c;
         }
@@ -868,7 +926,7 @@ static int check_head(ArgandWebHost *host, const Head *head, int *url, int *sess
             return R403;
     }
     size_t authenticated = 0;
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) authenticated += host->clients[i].used;
+    for (size_t i = 0; i < host->client_count; ++i) authenticated += host->clients[i].used;
     if (authenticated >= host->max_clients) return R503;
     return ADMIT_UPGRADE;
 }
@@ -887,7 +945,7 @@ static void close_pending(ArgandWebHost *host, Pending *p)
 static bool admit(ArgandWebHost *host, Pending *p, const Head *head, size_t head_length, int url, int session)
 {
     Client *c = NULL;
-    for (size_t i = 0; i < CLIENT_LIMIT && !c; ++i)
+    for (size_t i = 0; i < host->client_count && !c; ++i)
         if (!host->clients[i].used) c = &host->clients[i];
     /* A new token is made here but enters the table only once nothing can fail. */
     unsigned char token[SECRET_BYTES] = {0};
@@ -1016,10 +1074,10 @@ static void handle_head(ArgandWebHost *host, Pending *p, size_t head_length)
 static void read_pending(ArgandWebHost *host, Pending *p);
 
 /* A free place, or the earliest acceptance in any pending phase. */
-static Pending *pending_slot(Pending *pool)
+static Pending *pending_slot(Pending *pool, size_t count)
 {
     Pending *slot = pool;
-    for (size_t i = 0; i < PENDING_LIMIT; ++i) {
+    for (size_t i = 0; i < count; ++i) {
         Pending *p = &pool[i];
         if (!p->used) return p;
         if (p->order < slot->order) slot = p;
@@ -1029,7 +1087,7 @@ static Pending *pending_slot(Pending *pool)
 
 static void accept_pending(ArgandWebHost *host, int fd)
 {
-    Pending *slot = pending_slot(host->pending);
+    Pending *slot = pending_slot(host->pending, host->pending_count);
     unsigned char *head = slot->head;
     if (slot->used) {
         /* Keep the allocation for the replacement. */
@@ -1062,10 +1120,10 @@ bool argand_web_host_test_pool_order(void)
     for (int phase = PENDING_READING; phase <= PENDING_DRAINING; ++phase) {
         pool[7].order = 1;
         pool[7].phase = (PendingPhase)phase;
-        if (pending_slot(pool) != &pool[7]) return false;
+        if (pending_slot(pool, PENDING_LIMIT) != &pool[7]) return false;
     }
     pool[23].used = false;
-    return pending_slot(pool) == &pool[23];
+    return pending_slot(pool, PENDING_LIMIT) == &pool[23];
 }
 
 void argand_web_host_test_accept_pair(ArgandWebHost *host, int fd)
@@ -1528,7 +1586,7 @@ static Outcome client_message(ArgandWebHost *host, Client *c, const ArgandDispat
             outcome = EVENT_DONE;
             if (integer(json, "columns", 1, 65535, &columns) != 1 || integer(json, "rows", 1, 65535, &rows) != 1)
                 outcome = EVENT_DROP;
-            else if (host->options.mode == ARGAND_WEB_HOST_DRIVE && lead(host) == c) {
+            else if (host->options.mode == ARGAND_HOST_MODE_DRIVE && lead(host) == c) {
                 host->requested = (ArgandCellSize){(uint32_t)columns, (uint32_t)rows};
                 host->resize_requested = true;
             }
@@ -1622,7 +1680,7 @@ static void resolve_glyph(const ArgandWebHost *host, const ArgandCellView *view,
     cell->plain = !(glyph_class & ARGAND_ANSI_GLYPH_BASED);
 }
 
-static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, ArgandCellSize size)
+static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, ArgandCellSize size, const ArgandDamageView *damage)
 {
     const size_t cells = (size_t)size.columns * size.rows;
     if (cells > host->grid_capacity) {
@@ -1641,11 +1699,33 @@ static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, Ar
         host->previous_valid = false;
     }
     const bool reuse = host->previous_valid && host->grid_size.columns == size.columns && host->grid_size.rows == size.rows;
+    /* The tree's damage: a generation sent already is the previous grid, and the next one differs only in its rows. */
+    host->built_generation = damage ? damage->generation : 0;
+    if (damage && reuse && host->previous_generation && damage->generation == host->previous_generation) {
+        memcpy(host->grid, host->previous, cells * sizeof(Cell));
+#ifdef ARGAND_WEB_HOST_TESTING
+        COUNT(grids_copied);
+#endif
+        return ARGAND_RESULT_OK;
+    }
+    const bool keep = damage && reuse && host->previous_generation && damage->reason == ARGAND_DAMAGE_PARTIAL &&
+                      damage->generation == host->previous_generation + 1;
     /* Neighbouring cells mostly share a style; remember the last one's colours. */
     ArgandCellStyle cached_style;
     uint32_t cached_fg = 0, cached_bg = 0;
     bool cached = false;
-    for (uint32_t y = 0; y < size.rows; ++y)
+    for (uint32_t y = 0; y < size.rows; ++y) {
+        bool untouched = keep;
+        for (size_t r = 0; untouched && r < damage->count; ++r)
+            untouched = !((int64_t)y >= damage->rects[r].origin.y && damage->rects[r].size.columns &&
+                          (int64_t)y < (int64_t)damage->rects[r].origin.y + damage->rects[r].size.rows);
+        if (untouched) {
+            memcpy(&host->grid[(size_t)y * size.columns], &host->previous[(size_t)y * size.columns], size.columns * sizeof(Cell));
+#ifdef ARGAND_WEB_HOST_TESTING
+            COUNT(rows_kept);
+#endif
+            continue;
+        }
         for (uint32_t x = 0; x < size.columns; ++x) {
             const size_t i = (size_t)y * size.columns + x;
             Cell *cell = &host->grid[i];
@@ -1679,6 +1759,7 @@ static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, Ar
             }
             resolve_glyph(host, &view, cell, reuse ? &host->previous[i] : NULL);
         }
+    }
     return ARGAND_RESULT_OK;
 }
 
@@ -1795,13 +1876,13 @@ static Buffer *hello(ArgandWebHost *host, ArgandCellSize size, bool follow)
 
 static void mark_all_full(ArgandWebHost *host)
 {
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i)
+    for (size_t i = 0; i < host->client_count; ++i)
         if (host->clients[i].used) host->clients[i].needs_full = true;
 }
 
 static ArgandResult broadcast(ArgandWebHost *host)
 {
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i)
+    for (size_t i = 0; i < host->client_count; ++i)
         if (host->clients[i].used) reconcile(host, &host->clients[i]);
     if (!client_count(host)) {
         host->previous_valid = false;
@@ -1811,7 +1892,9 @@ static ArgandResult broadcast(ArgandWebHost *host)
     if (!frame) return ARGAND_RESULT_OK;
     const ArgandCellSize size = fit(argand_frame_size(frame));
     if (!size.columns || !size.rows) return ARGAND_RESULT_OK;
-    ArgandResult result = build_grid(host, frame, size);
+    ArgandDamageView damage;
+    const bool known = argand_tree_damage(host->tree, &damage) == ARGAND_RESULT_OK && damage.generation;
+    ArgandResult result = build_grid(host, frame, size, known ? &damage : NULL);
     if (result == ARGAND_RESULT_OK) result = ensure_scratch(host, size);
     if (result != ARGAND_RESULT_OK) {
         mark_all_full(host);
@@ -1821,7 +1904,7 @@ static ArgandResult broadcast(ArgandWebHost *host)
     /* Hellos first: a new size or a new lead discards unstarted output. */
     const Client *leader = lead(host);
     Buffer *hellos[2] = {NULL, NULL};
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+    for (size_t i = 0; i < host->client_count; ++i) {
         Client *c = &host->clients[i];
         if (!c->used || c->closing) continue;
         const bool follow = follows(host) && c == leader;
@@ -1858,7 +1941,7 @@ static ArgandResult broadcast(ArgandWebHost *host)
         const size_t length = encode_frame(host, size, false);
         if (length) {
             /* Per-browser discard first, then the host-wide cap. */
-            for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+            for (size_t i = 0; i < host->client_count; ++i) {
                 Client *c = &host->clients[i];
                 if (!c->used || c->closing || c->needs_full) continue;
                 if (c->unstarted_frame_bytes + length + 10 > FRAME_BACKLOG || c->count + 4 >= QUEUE_LIMIT) {
@@ -1871,7 +1954,7 @@ static ArgandResult broadcast(ArgandWebHost *host)
                 mark_all_full(host);
                 return ARGAND_RESULT_ALLOCATION_FAILED;
             }
-            for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+            for (size_t i = 0; i < host->client_count; ++i) {
                 Client *c = &host->clients[i];
                 if (!c->used || c->closing || c->needs_full) continue;
                 sent = enqueue(host, c, delta, KIND_FRAME) || sent;
@@ -1881,7 +1964,7 @@ static ArgandResult broadcast(ArgandWebHost *host)
         }
     }
     Buffer *whole = NULL;
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+    for (size_t i = 0; i < host->client_count; ++i) {
         Client *c = &host->clients[i];
         if (!c->used || c->closing || !c->needs_full || has_frame(c)) continue;
         if (!whole) {
@@ -1905,10 +1988,11 @@ static ArgandResult broadcast(ArgandWebHost *host)
     host->grid = swap;
     host->grid_size = size;
     host->previous_valid = true;
+    host->previous_generation = host->built_generation;
     if (sent) host->step->broadcast = true;
 #ifdef ARGAND_WEB_HOST_TESTING
     size_t queued = 0;
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) queued += host->clients[i].used ? host->clients[i].queued_bytes : 0;
+    for (size_t i = 0; i < host->client_count; ++i) queued += host->clients[i].used ? host->clients[i].queued_bytes : 0;
     if (queued > test_counters.max_queued_sum) {
         test_counters.max_queued_sum = queued;
         test_counters.host_total_at_max = host->host_total;
@@ -1963,13 +2047,13 @@ static void flush_client(ArgandWebHost *host, Client *c)
 
 static void rearm(ArgandWebHost *host, ArgandTimeUs now)
 {
-    for (size_t i = 0; i < PENDING_LIMIT; ++i) {
+    for (size_t i = 0; i < host->pending_count; ++i) {
         Pending *p = &host->pending[i];
         if (!p->used) continue;
         p->accepted_at = p->progress_at = p->drain_at = now;
         p->idle_steps = 0;
     }
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+    for (size_t i = 0; i < host->client_count; ++i) {
         Client *c = &host->clients[i];
         if (!c->used) continue;
         c->progress_at = c->ping_at = c->closing_at = now;
@@ -1980,7 +2064,7 @@ static void rearm(ArgandWebHost *host, ArgandTimeUs now)
 static void timers(ArgandWebHost *host)
 {
     const ArgandTimeUs now = host->time;
-    for (size_t i = 0; i < PENDING_LIMIT; ++i) {
+    for (size_t i = 0; i < host->pending_count; ++i) {
         Pending *p = &host->pending[i];
         if (!p->used) continue;
         if ((p->phase == PENDING_READING && now - p->accepted_at >= TIMEOUT) ||
@@ -1990,7 +2074,7 @@ static void timers(ArgandWebHost *host)
             (p->phase == PENDING_DRAINING && now - p->drain_at >= DRAIN_TIME))
             close_pending(host, p);
     }
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+    for (size_t i = 0; i < host->client_count; ++i) {
         Client *c = &host->clients[i];
         if (!c->used) continue;
         if (c->closing && now - c->closing_at >= TIMEOUT) {
@@ -2047,19 +2131,19 @@ ArgandResult argand_web_host_step(ArgandWebHost *host, ArgandTimeUs now, const A
     host->accept_paused = false;
 
     accept_connections(host);
-    for (size_t i = 0; i < PENDING_LIMIT; ++i)
+    for (size_t i = 0; i < host->pending_count; ++i)
         if (host->pending[i].used) read_pending(host, &host->pending[i]);
 
-    const bool drive = host->options.mode == ARGAND_WEB_HOST_DRIVE;
+    const bool drive = host->options.mode == ARGAND_HOST_MODE_DRIVE;
     ArgandResult result = ARGAND_RESULT_OK;
     if (drive) result = argand_tree_tick(host->tree, now, host->options.motion);
     if (drive && result == ARGAND_RESULT_OK) result = drive_resize(host);
 
     size_t step_events = STEP_EVENTS;
     const size_t start = host->rotate;
-    host->rotate = (host->rotate + 1) % CLIENT_LIMIT;
-    for (size_t k = 0; k < CLIENT_LIMIT; ++k) {
-        Client *c = &host->clients[(start + k) % CLIENT_LIMIT];
+    host->rotate = (host->rotate + 1) % host->client_count;
+    for (size_t k = 0; k < host->client_count; ++k) {
+        Client *c = &host->clients[(start + k) % host->client_count];
         if (c->used) read_client(host, c, policy, &step_events);
     }
 
@@ -2067,9 +2151,9 @@ ArgandResult argand_web_host_step(ArgandWebHost *host, ArgandTimeUs now, const A
         result = argand_tree_publish(host->tree, host->size);
     if (result == ARGAND_RESULT_OK) result = broadcast(host);
 
-    for (size_t i = 0; i < PENDING_LIMIT; ++i)
+    for (size_t i = 0; i < host->pending_count; ++i)
         if (host->pending[i].used) flush_pending(host, &host->pending[i]);
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i)
+    for (size_t i = 0; i < host->client_count; ++i)
         if (host->clients[i].used) flush_client(host, &host->clients[i]);
     timers(host);
 
@@ -2082,20 +2166,20 @@ ArgandResult argand_web_host_step(ArgandWebHost *host, ArgandTimeUs now, const A
     return result;
 }
 
-size_t argand_web_host_poll_fds(const ArgandWebHost *host, ArgandWebPollFd *fds, size_t capacity)
+size_t argand_web_host_poll_fds(const ArgandWebHost *host, ArgandPollFd *fds, size_t capacity)
 {
     if (!host || !host->open) return 0;
     size_t n = 0;
 #define ADD(record) do { if (n < capacity && fds) fds[n] = (record); ++n; } while (0)
-    ADD(((ArgandWebPollFd){host->listener, !host->accept_paused, false}));
-    for (size_t i = 0; i < PENDING_LIMIT; ++i) {
+    ADD(((ArgandPollFd){host->listener, !host->accept_paused, false}));
+    for (size_t i = 0; i < host->pending_count; ++i) {
         const Pending *p = &host->pending[i];
         if (p->used)
-            ADD(((ArgandWebPollFd){p->fd, p->phase != PENDING_RESPONDING, p->phase == PENDING_RESPONDING}));
+            ADD(((ArgandPollFd){p->fd, p->phase != PENDING_RESPONDING, p->phase == PENDING_RESPONDING}));
     }
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+    for (size_t i = 0; i < host->client_count; ++i) {
         const Client *c = &host->clients[i];
-        if (c->used) ADD(((ArgandWebPollFd){c->fd, !c->stop_reading && !c->message_ready, c->count > 0}));
+        if (c->used) ADD(((ArgandPollFd){c->fd, !c->stop_reading && !c->message_ready, c->count > 0}));
     }
 #undef ADD
     return n;
@@ -2112,7 +2196,7 @@ bool argand_web_host_deadline(const ArgandWebHost *host, ArgandTimeUs *out)
     const ArgandFrame *frame = argand_tree_frame(host->tree);
     const ArgandCellSize shown = frame ? argand_frame_size(frame) : (ArgandCellSize){0, 0};
     const bool sendable = shown.columns && shown.rows;
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+    for (size_t i = 0; i < host->client_count; ++i) {
         const Client *c = &host->clients[i];
         if (!c->used) continue;
         if (c->message_ready ||
@@ -2123,7 +2207,7 @@ bool argand_web_host_deadline(const ArgandWebHost *host, ArgandTimeUs *out)
         if (c->ping_waiting) CONSIDER(c->ping_at + TIMEOUT);
         else if (!c->ping_queued) CONSIDER(c->ping_at + IDLE_PING);
     }
-    for (size_t i = 0; i < PENDING_LIMIT; ++i) {
+    for (size_t i = 0; i < host->pending_count; ++i) {
         const Pending *p = &host->pending[i];
         if (!p->used) continue;
         if (p->phase == PENDING_READING) CONSIDER(p->accepted_at + TIMEOUT);
@@ -2134,7 +2218,7 @@ bool argand_web_host_deadline(const ArgandWebHost *host, ArgandTimeUs *out)
         else CONSIDER(p->drain_at + DRAIN_TIME);
     }
     if (host->accept_paused) CONSIDER(host->time + SECOND / 10);
-    if (host->options.mode == ARGAND_WEB_HOST_DRIVE) {
+    if (host->options.mode == ARGAND_HOST_MODE_DRIVE) {
         if (argand_tree_pending(host->tree) != ARGAND_INVALIDATE_NONE || !host->sized) CONSIDER(host->time);
         const ArgandDeadline next = argand_tree_next_update(host->tree);
         if (next.scheduled) CONSIDER(next.at);
@@ -2150,7 +2234,7 @@ static ArgandResult close_host(ArgandWebHost *host)
 {
     host->open = false;
     static const unsigned char going_away[] = {0x88, 2, 0x03, 0xe9};
-    for (size_t i = 0; i < CLIENT_LIMIT; ++i) {
+    for (size_t i = 0; i < host->client_count; ++i) {
         Client *c = &host->clients[i];
         if (!c->used) continue;
         cancel_pointer(host, c, ARGAND_CANCEL_HOST);
@@ -2161,17 +2245,17 @@ static ArgandResult close_host(ArgandWebHost *host)
         }
         release_client(host, c);
     }
-    for (size_t i = 0; i < PENDING_LIMIT; ++i)
+    for (size_t i = 0; i < host->pending_count; ++i)
         if (host->pending[i].used) close_pending(host, &host->pending[i]);
     if (host->listener >= 0) close(host->listener);
     host->listener = -1;
     memset(host->key, 0, sizeof host->key);
     memset(host->urls, 0, sizeof host->urls);
     memset(host->url_live, 0, sizeof host->url_live);
-    memset(host->sessions, 0, sizeof host->sessions);
-    memset(host->session_live, 0, sizeof host->session_live);
+    memset(host->sessions, 0, host->session_count * sizeof *host->sessions);
+    memset(host->session_live, 0, host->session_count * sizeof *host->session_live);
     memset(host->url, 0, sizeof host->url);
-    if (host->options.mode != ARGAND_WEB_HOST_DRIVE) return ARGAND_RESULT_OK;
+    if (host->options.mode != ARGAND_HOST_MODE_DRIVE) return ARGAND_RESULT_OK;
     const ArgandEvent cancel = {.kind = ARGAND_EVENT_HOST_CANCEL, .at = host->time, .data.reason = ARGAND_CANCEL_HOST};
     ArgandDispatchResult ignored;
     return argand_tree_dispatch(host->tree, &cancel, (ArgandByteView){0}, NULL, &ignored);
@@ -2198,8 +2282,8 @@ void argand_web_host_destroy(ArgandWebHost *host)
     argand_release(&allocator, host->scratch, host->scratch_capacity, 1);
     argand_release(&allocator, host->text, MESSAGE_LIMIT + 1, 1);
     argand_release(&allocator, host->title, host->title_count + 1, 1);
-    memset(host->sessions, 0, sizeof host->sessions);
     memset(host->verifier, 0, sizeof host->verifier);
+    release_tables(host);
     argand_release(&allocator, host, sizeof *host, ARGAND_ALIGNMENT(ArgandWebHost));
 }
 
@@ -2210,7 +2294,7 @@ void argand_web_host_test_counters(const ArgandWebHost *host, ArgandWebHostTestC
     if (!host) return;
     out->host_total = host->host_total;
     out->pending = out->pending_bytes = 0;
-    for (size_t i = 0; i < PENDING_LIMIT; ++i) {
+    for (size_t i = 0; i < host->pending_count; ++i) {
         out->pending += host->pending[i].used;
         out->pending_bytes += host->pending[i].used ? host->pending[i].count : 0;
     }

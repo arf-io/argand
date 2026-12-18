@@ -65,7 +65,7 @@ fn paint_hook_restyles_drops_underlays_overlays_replaces_and_fails() {
         .mount_rule(
             None,
             DISPLAY,
-            RuleOptions {
+            &RuleOptions {
                 color: INK,
                 ..Default::default()
             },
@@ -149,7 +149,7 @@ fn a_panicking_hook_is_caught_at_the_boundary_and_reported() {
         .mount_rule(
             None,
             DISPLAY,
-            RuleOptions {
+            &RuleOptions {
                 color: INK,
                 ..Default::default()
             },
@@ -265,7 +265,7 @@ fn a_blend_hook_decides_what_each_cell_keeps() {
         .mount_rule(
             None,
             DISPLAY,
-            RuleOptions {
+            &RuleOptions {
                 color: INK,
                 ..Default::default()
             },
@@ -524,7 +524,7 @@ fn digits_take_their_segment_ink_from_a_closure() {
     options.options.background = Rgba::opaque(17, 23, 30);
     options.options.face = raw::ARGAND_DIGITS_SEGMENTS;
     options.options.minimum_digits = 2;
-    options.options.sampling = raw::ARGAND_SAMPLE_BRAILLE;
+    options.options.sampling = raw::ARGAND_GLYPHS_BRAILLE;
     let digits = tree.mount_digits(None, DISPLAY, options).unwrap();
     tree.tick(0, raw::ARGAND_MOTION_FULL).unwrap();
     assert_eq!(tree.next_update(), Some(100));
@@ -578,7 +578,7 @@ fn bars_take_their_ink_per_datum_and_pie_angles_from_a_rule() {
         x: raw::ArgandPlotDomain { min: 0., max: 1. },
         y: raw::ArgandPlotDomain { min: 0., max: 1. },
     };
-    bars.options.sampling = raw::ARGAND_SAMPLE_BRAILLE;
+    bars.options.sampling = raw::ARGAND_GLYPHS_BRAILLE;
     bars.options.sample_colors = true;
     bars.options.foreground = red;
     bars.options.background = Rgba::opaque(17, 23, 30);
@@ -596,7 +596,7 @@ fn bars_take_their_ink_per_datum_and_pie_angles_from_a_rule() {
     for datum in pie.data.iter_mut() {
         datum.point.y = 1.;
     }
-    pie.options.sampling = raw::ARGAND_SAMPLE_BRAILLE;
+    pie.options.sampling = raw::ARGAND_GLYPHS_BRAILLE;
     pie.options.sample_colors = true;
     pie.options.background = Rgba::opaque(17, 23, 30);
     tree.set_plot(&plot, pie).unwrap();
@@ -831,7 +831,7 @@ fn a_wait_sequence_and_ink_alpha_and_a_panel_body_mask_reach_the_frame() {
     tree.mount_rule(
         Some(&panel),
         DISPLAY,
-        RuleOptions {
+        &RuleOptions {
             color: INK,
             ..Default::default()
         },
@@ -858,7 +858,7 @@ fn a_sample_paint_replaces_chart_and_digits_ink_dot_by_dot() {
             x: raw::ArgandPlotDomain { min: 0., max: 1. },
             y: raw::ArgandPlotDomain { min: 0., max: 1. },
         };
-        options.options.sampling = raw::ARGAND_SAMPLE_BRAILLE;
+        options.options.sampling = raw::ARGAND_GLYPHS_BRAILLE;
         options.options.sample_colors = true;
         options.options.foreground = blue;
         options.options.background = Rgba::opaque(17, 23, 30);
@@ -884,7 +884,7 @@ fn a_sample_paint_replaces_chart_and_digits_ink_dot_by_dot() {
     // The same through the solid shortcut on the digits face.
     let mut digits = DigitsOptions::new(8);
     digits.options.face = raw::ARGAND_DIGITS_SEGMENTS;
-    digits.options.sampling = raw::ARGAND_SAMPLE_BRAILLE;
+    digits.options.sampling = raw::ARGAND_GLYPHS_BRAILLE;
     digits.options.foreground = blue;
     digits.options.background = Rgba::opaque(17, 23, 30);
     digits.sample_paint = Some(argand::SamplePaint::new(argand::PaintHandle::solid(red)));
@@ -893,7 +893,7 @@ fn a_sample_paint_replaces_chart_and_digits_ink_dot_by_dot() {
     let mut fresh = Tree::new().unwrap();
     let mut digits = DigitsOptions::new(8);
     digits.options.face = raw::ARGAND_DIGITS_SEGMENTS;
-    digits.options.sampling = raw::ARGAND_SAMPLE_BRAILLE;
+    digits.options.sampling = raw::ARGAND_GLYPHS_BRAILLE;
     digits.options.foreground = blue;
     digits.options.background = Rgba::opaque(17, 23, 30);
     digits.sample_paint = Some(argand::SamplePaint::new(argand::PaintHandle::solid(red)));

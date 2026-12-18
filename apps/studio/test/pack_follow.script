@@ -1,0 +1,50 @@
+# size 170x50
+# A placed component follows its component. The sky pack's night sky is
+# placed and saved as a component of your own, and that one is placed too.
+# The first is given an orbit flight and saved again: the second takes the
+# flight. The second is then taken apart, and the screen saved.
+wait 300
+key p
+wait 200
+text night sky
+key tab
+wait 300
+key p
+wait 200
+key s ctrl
+key escape
+wait 200
+key p
+wait 200
+text from Untitled
+wait 300
+key tab
+wait 300
+key b
+wait 200
+key p
+wait 200
+text orbit flight
+key enter
+wait 300
+key p
+wait 200
+key s ctrl
+wait 300
+dump follow-1.cells
+key escape
+wait 200
+key n
+wait 200
+key p
+wait 200
+key t ctrl
+wait 300
+dump follow-2.cells
+key escape
+key escape
+wait 300
+key s ctrl
+wait 200
+key enter
+wait 200

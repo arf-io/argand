@@ -6,7 +6,10 @@
  * every picture has its time: the sixtieths of a second counted from the
  * first one. Where pictures keep taking longer than that, to draw or for the
  * terminal to take, every second, third... sixtieth is used, and the spaces
- * stay even; once there is time to spare for a while it goes back.
+ * stay even. Once there has been time to spare for a second it goes straight
+ * to the beat those pictures fit: a computer that was busy for a moment does
+ * not leave them slow. Where it soon has to go slower again, it waits longer
+ * before the next try.
  *
  * It asks no clock and waits for nothing, so a test gives it any times. */
 #ifndef ARGAND_KIT_PACE_H
@@ -21,14 +24,18 @@ enum {
     AK_PACE_MOST = 12,          /* the slowest: five pictures a second */
     AK_PACE_LATE = 9,           /* what a picture that took too long counts against ones that did not */
     AK_PACE_TURN = 27,          /* three such close together, and it goes slower */
-    AK_PACE_SPARE = 180         /* so many sixtieths with time to spare, and it goes quicker */
+    AK_PACE_SPARE = 60,         /* so many sixtieths with time to spare, and it goes quicker */
+    AK_PACE_SPARE_MOST = 180,   /* the same, where going quicker did not last: twice as many each time, up to this */
+    AK_PACE_LASTED = 300        /* so many sixtieths at a quicker beat, and it did last */
 };
 
 typedef struct AkPace {
     ArgandTimeUs from;          /* beat 0 */
     uint64_t beat;              /* the next picture's */
     unsigned every;             /* a picture every so many beats; 0 before the first */
-    unsigned late, need, spare;
+    unsigned late, need;        /* pictures that took too long, and the beats that each of them needed at least */
+    unsigned spare, fit, wait;  /* ones with time to spare, the beats they all fit, and how many sixtieths of them to wait for */
+    ArgandTimeUs quicker;       /* when it last went quicker; 0 before that */
 } AkPace;
 
 /* When the next picture is due: now, before the first. */

@@ -19,8 +19,9 @@ Contents:
 
 `ArgandTerminalCapabilities` (`present.h`): `color` (`ARGAND_COLOR_MONO`,
 `ARGAND_COLOR_INDEXED`, `ARGAND_COLOR_TRUECOLOR`), `interactive`, `utf8`,
-`half_blocks`, `braille`, `pointer`, `bracketed_paste`, and `width` (an
-`ArgandWidthPolicy`). A terminal host gets a suggestion from its probe
+`glyphs` (an `ArgandGlyphSet`: `ARGAND_GLYPH_SET_HALF_BLOCKS` and
+`ARGAND_GLYPH_SET_BRAILLE` say what the terminal shows), `pointer`,
+`bracketed_paste`, and `width` (an `ArgandWidthPolicy`). A terminal host gets a suggestion from its probe
 ([terminal.md](terminal.md)); a page or a window sets its own (a canvas can
 draw every colour and every glyph). The record goes to the presenter, not to
 the tree: the tree does not know what terminal it is on and paints what its
@@ -76,8 +77,8 @@ The presenter checks every glyph against the capabilities
 two-column glyph) when the glyph cannot be shown in place:
 
 - anything outside ASCII when `utf8` is false;
-- braille (U+2800 to U+28FF) when `braille` is false;
-- the half blocks `▀` and `▄` when `half_blocks` is false;
+- braille (U+2800 to U+28FF) when `glyphs` lacks `ARGAND_GLYPH_SET_BRAILLE`;
+- the half blocks `▀` and `▄` when `glyphs` lacks `ARGAND_GLYPH_SET_HALF_BLOCKS`;
 - a glyph whose measured width under `capabilities.width` is not the number
   of columns the frame gave it, and a few clusters terminals are known to
   draw at the wrong width (a lone regional indicator, trailing Jamo).
@@ -157,5 +158,5 @@ setting or a flag.
 - The next frame is painted whole, once. After that only what changes is.
 - A scene's snapshot does not hold the style, and a restore keeps it.
 - A component of your own that samples a picture reads
-  `argand_paint_glyph_style(paint)`, and takes its mode from
-  `argand_glyph_style_sampling` or `argand_glyph_style_layout`.
+  `argand_paint_glyph_style(paint)`, and draws with
+  `argand_glyph_style_or(style, its own)`.

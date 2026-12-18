@@ -30,7 +30,7 @@ unchanged after a failure.
 
 Give your host a headless mode from the first day: a size, a time or a
 number of seconds, a source of readings from a file, and a dump at the
-end. The Gallery, the Studio and the players all have one
+end. The Gallery, Argand Stage and the players all have one
 (`--size`, `--seconds`, `--dump`, `--script`), and
 `tools/render/record.py` turns a script into an animated picture.
 

@@ -1,4 +1,4 @@
-/* The Gallery's screens as Studio examples (apps/exhibits/ORDER): each opens
+/* The Gallery's screens as Argand Stage examples (apps/exhibits/ORDER): each opens
  * as an editable project, and its feed (apps/exhibits/<id>/feed.c) runs on
  * the stage so it moves as it does in the Gallery. Kept apart from studio.h,
  * whose language list is not the Gallery's. */
@@ -19,6 +19,11 @@ int example_find(const char *id);
  * runs the exhibit's feed. False with why when the document has a command
  * the project cannot hold. */
 bool example_project(int index, Project *out, char *why, size_t capacity);
+/* The same for any scene document of the Gallery's (a catalogue entry): its
+ * size and steps, under the id, title and line given, in the colour story
+ * given, with no feed. */
+bool document_project(const char *id, const char *title, const char *line, const char *document, int story, Project *out,
+                      char *why, size_t capacity);
 
 /* A Gallery screen's feed source in each language it is written in: the
  * file names ("feed.c", "feed.rs", ...) and texts; how many. */

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(ArgandTerminalHost LANGUAGES C)
 
 # cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/argand-install
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS posix_host)
+find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS posix_host)
 
 add_executable(terminal_host host.c)
 target_link_libraries(terminal_host PRIVATE Argand::posix_host)

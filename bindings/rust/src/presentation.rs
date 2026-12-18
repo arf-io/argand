@@ -6,7 +6,7 @@ use crate::controls::PanelBackground;
 use crate::shade::{shade_trampoline, ShadeFn, ShadeState, SubcellState};
 use crate::tree::Kept;
 use crate::{
-    bytes, native_error, raw, status, BorderGlyphs, CallError, CellStyle, Glyph, MountOptions,
+    bytes, raw, status, BorderGlyphs, CallError, CellStyle, Glyph, MountOptions,
     NativeError, Node, Point, Rect, Size, Tree,
 };
 use std::ffi::c_void;
@@ -82,7 +82,9 @@ pub struct WindowControl<'a> {
     pub border: BorderGlyphs,
 }
 
-/// Window chrome: a row of up to `ARGAND_WINDOW_CHROME_MAX_CONTROLS` controls.
+/// Window chrome: a row of controls. A press and release on one raises
+/// `ARGAND_INTENT_WINDOW_CHROME` with the control's index, eight bytes, least
+/// significant first.
 #[derive(Clone, Debug, Default)]
 pub struct WindowChrome<'a> {
     pub controls: Vec<WindowControl<'a>>,
@@ -96,47 +98,61 @@ pub struct WindowChrome<'a> {
     pub placement: raw::ArgandWindowChromePlacement,
 }
 
+/// The native record and the controls it borrows; both live while the record is used.
+struct NativeChrome {
+    record: raw::ArgandWindowChrome,
+    _controls: Vec<raw::ArgandWindowControl>,
+}
+
 impl WindowChrome<'_> {
-    fn native(&self) -> Result<raw::ArgandWindowChrome, NativeError> {
-        if self.controls.len() > raw::ARGAND_WINDOW_CHROME_MAX_CONTROLS as usize {
-            return Err(native_error(raw::ARGAND_RESULT_OUT_OF_RANGE));
-        }
-        let mut native = raw::ArgandWindowChrome {
-            count: self.controls.len(),
-            side: self.side,
-            control: self.control,
-            inset: self.inset,
-            gap: self.gap,
-            top: self.top,
-            placement: self.placement,
-            ..Default::default()
-        };
-        for (slot, control) in native.controls.iter_mut().zip(&self.controls) {
-            *slot = raw::ArgandWindowControl {
+    fn native(&self) -> NativeChrome {
+        let controls: Vec<raw::ArgandWindowControl> = self
+            .controls
+            .iter()
+            .map(|control| raw::ArgandWindowControl {
                 action: control.action,
                 glyph: control.glyph,
                 label: bytes(control.label),
                 ink: control.ink,
                 framed: control.framed,
                 border: control.border,
-            };
+            })
+            .collect();
+        let record = raw::ArgandWindowChrome {
+            controls: if controls.is_empty() {
+                std::ptr::null()
+            } else {
+                controls.as_ptr()
+            },
+            count: controls.len(),
+            side: self.side,
+            control: self.control,
+            inset: self.inset,
+            gap: self.gap,
+            top: self.top,
+            placement: self.placement,
+        };
+        NativeChrome {
+            record,
+            _controls: controls,
         }
-        Ok(native)
     }
 
     /// The rectangle of each control within a title bar of `width` columns.
     pub fn layout(&self, width: u32) -> Result<Vec<Rect>, NativeError> {
-        let native = self.native()?;
-        let mut out = [Rect::default(); raw::ARGAND_WINDOW_CHROME_MAX_CONTROLS as usize];
-        status(unsafe { raw::argand_window_chrome_layout(&native, width, out.as_mut_ptr()) })?;
-        Ok(out[..self.controls.len()].to_vec())
+        let native = self.native();
+        let mut out = vec![Rect::default(); self.controls.len()];
+        status(unsafe {
+            raw::argand_window_chrome_layout(&native.record, width, out.as_mut_ptr(), out.len())
+        })?;
+        Ok(out)
     }
 
     /// The control under a point of a title bar of `width` columns.
     pub fn hit(&self, width: u32, point: Point) -> Result<Option<usize>, NativeError> {
-        let native = self.native()?;
+        let native = self.native();
         let mut index = usize::MAX;
-        status(unsafe { raw::argand_window_chrome_hit(&native, width, point, &mut index) })?;
+        status(unsafe { raw::argand_window_chrome_hit(&native.record, width, point, &mut index) })?;
         Ok((index != usize::MAX && index < self.controls.len()).then_some(index))
     }
 }
@@ -275,8 +291,16 @@ impl Tree {
         })
     }
 
+    /// The most layers the stack takes; zero restores the stock limit,
+    /// `ARGAND_MODAL_MAX_LAYERS`.
+    pub fn set_modal_max_layers(&mut self, stack: &Node, most: u32) -> Result<(), CallError> {
+        self.call_with(stack, |tree, id| unsafe {
+            raw::argand_modal_stack_set_max_layers(tree, id, most)
+        })
+    }
+
     /// Push a layer, remembering the focus held now. Mount its content as
-    /// children of the returned node. At most `ARGAND_MODAL_MAX_LAYERS`.
+    /// children of the returned node. Past the stack's limit it fails.
     pub fn push_modal(&mut self, stack: &Node, layer: ModalLayer) -> Result<Node, CallError> {
         let (native, state) = layer.native(&self.failures());
         let node = self.mount_with_node(stack, |tree, parent, out| unsafe {
@@ -349,9 +373,9 @@ impl Tree {
         mount: MountOptions,
         chrome: &WindowChrome<'_>,
     ) -> Result<Node, CallError> {
-        let native = chrome.native()?;
+        let native = chrome.native();
         self.mount_with(parent, |tree, parent, out| unsafe {
-            raw::argand_window_chrome_mount(tree, parent, mount, &native, out)
+            raw::argand_window_chrome_mount(tree, parent, mount, &native.record, out)
         })
     }
 
@@ -360,9 +384,9 @@ impl Tree {
         node: &Node,
         chrome: &WindowChrome<'_>,
     ) -> Result<(), CallError> {
-        let native = chrome.native()?;
+        let native = chrome.native();
         self.call_with(node, |tree, id| unsafe {
-            raw::argand_window_chrome_set(tree, id, &native)
+            raw::argand_window_chrome_set(tree, id, &native.record)
         })
     }
 
@@ -382,6 +406,14 @@ impl Tree {
     pub fn set_window_workspace(&mut self, node: &Node, preferred: Size) -> Result<(), CallError> {
         self.call_with(node, |tree, id| unsafe {
             raw::argand_window_workspace_set(tree, id, preferred)
+        })
+    }
+
+    /// The most windows a workspace holds; zero restores the stock limit,
+    /// `ARGAND_WINDOW_MAX_WINDOWS`. Fewer than it holds is out of range.
+    pub fn set_window_workspace_max_windows(&mut self, node: &Node, most: u32) -> Result<(), CallError> {
+        self.call_with(node, |tree, id| unsafe {
+            raw::argand_window_workspace_set_max_windows(tree, id, most)
         })
     }
 

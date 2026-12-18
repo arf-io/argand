@@ -229,7 +229,7 @@ typedef struct ArgandSimEmitter {
     double alpha;
     ArgandTimeUs birth_fade_us, death_fade_us, trail_us;
     ArgandRgba color;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     ArgandResult (*paint)(void *user, const ArgandSimParticleDraw *draw);
     ArgandResult (*paint_deposit)(void *user, const ArgandSimDepositDraw *draw);
     /* The particle program after the stock one (NULL: none). spawned
@@ -256,7 +256,7 @@ typedef struct ArgandSimFloor {
     bool enabled, visible;
     double height, restitution, friction, settle_speed, reentrain_speed, cell_size, alpha, evaporation, wetness_gain;
     ArgandDepositRules deposits;
-    ArgandSamplingMode sampling;   /* HYBRID: half blocks. */
+    ArgandGlyphStyle sampling;   /* HYBRID: half blocks. */
     ArgandRgba line_color, matte_color;
 } ArgandSimFloor;
 
@@ -368,9 +368,20 @@ typedef struct ArgandSimPainters {
  * shape, 80 jitter, 100-102 directions), the particle's own seed being
  * argand_hash32(emitter seed ^ ordinal). quantum: positions and velocities in
  * 1 / quantum units clamped to +-limit (zero: 65536 and 32760). */
+/* The most a definition may hold, each zero for its stock value: triangles,
+ * counting those a thickness adds (ARGAND_SIM_MAX_TRIANGLES); flows, sinks,
+ * changes to a thickness's section and colliders to an emitter (_FLOWS,
+ * _SINKS, _CHANGES, _COLLIDERS); the particle capacity (_PARTICLES); waves
+ * on a surface (ARGAND_WATER_MAX_WAVES); and the deposit and tile capacities
+ * (ARGAND_DEPOSIT_MAX). Past one is OUT_OF_RANGE. Each costs time a step or a
+ * frame, and the capacities their memory, held from creation. */
+typedef struct ArgandSimLimits {
+    uint32_t max_triangles, max_flows, max_sinks, max_changes, max_colliders, max_particles, max_waves, max_deposits;
+} ArgandSimLimits;
+
 typedef struct ArgandSimulationOptions {
     ArgandRgba background;
-    ArgandSamplingMode sampling, mesh_sampling;  /* The raster's unclaimed cells; the mesh (HYBRID: half blocks). */
+    ArgandGlyphStyle sampling, mesh_sampling;  /* The raster's unclaimed cells; the mesh (HYBRID: half blocks). */
     ArgandSimCamera camera;
     const ArgandBackdropLayer *environment;  /* NULL: a solid field of background. */
     size_t environment_count;
@@ -394,6 +405,7 @@ typedef struct ArgandSimulationOptions {
     ArgandMath math, wave_math;
     ArgandParticleRandom random;
     ArgandSimPainters painters;
+    ArgandSimLimits limits;
 } ArgandSimulationOptions;
 
 /* The options are copied, callbacks and their users borrowed. */

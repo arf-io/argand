@@ -54,7 +54,7 @@
       "op": "material",
       "id": "haze-mat",
       "fill": "haze-paint",
-      "repaintUs": 100000
+      "repaintUs": 16666
      }
     ]
    },
@@ -811,7 +811,7 @@
       "nearDepth": 0.1,
       "farDepth": 1000
      },
-     "frameUs": 33000
+     "frameUs": 16666
     },
     "activation": []
    },
@@ -1408,7 +1408,7 @@
       "nearDepth": 0.15,
       "farDepth": 500
      },
-     "frameUs": 33000
+     "frameUs": 16666
     },
     "activation": []
    },
@@ -1801,7 +1801,7 @@
       "nearDepth": 0.1,
       "farDepth": 1000
      },
-     "frameUs": 33000
+     "frameUs": 16666
     },
     "activation": []
    },
@@ -2396,7 +2396,7 @@
       "nearDepth": 0.1,
       "farDepth": 1000
      },
-     "frameUs": 33000
+     "frameUs": 16666
     },
     "activation": []
    },
@@ -2436,7 +2436,7 @@
       ],
       "ambient": 0.3
      },
-     "frameUs": 33000,
+     "frameUs": 16666,
      "clock": {
       "expression": {
        "time": "s"
@@ -2853,7 +2853,7 @@
       "nearDepth": 0.1,
       "farDepth": 1000
      },
-     "frameUs": 33000
+     "frameUs": 16666
     },
     "activation": []
    },

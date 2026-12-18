@@ -15,158 +15,161 @@ sources.
 ARGAND
 
 <!-- front/argand/text -->
-Argand is a C library that draws interfaces, charts, 3D models and shaders in terminal characters. It has bindings for Rust, Go, Python and TypeScript.
+Argand is a C library that fills a terminal with interfaces, charts, 3D models and shaders, all of them drawn in characters. The same program runs in a terminal, in a window and in a web page such as this one, and there are bindings for Rust, Go, Python and TypeScript. It's fun, seriously, and there is a good deal to play with before you write a line of code.
 
 <!-- front/it-is-all-text/heading -->
 IT IS ALL
 TEXT
 
 <!-- front/it-is-all-text/text -->
-Everything in this window, the sun included, is characters with two colours each. Argand samples the picture at up to 32 points a cell and keeps the character that fits best.
+Everything in this window is made of characters, the sun included. Argand looks at the picture behind a cell at up to 32 points, compares it with the shapes a font can draw, and sets down the character and the two colours that come closest. Press V and the whole page is drawn again in another set of characters, programs and all.
 
 <!-- front/half-blocks/heading -->
 HALF
 BLOCKS
 
 <!-- front/half-blocks/text -->
-The half block splits a cell into two pixels, one above the other. The text colour paints one and the background colour paints the other.
+The half block fills the upper half of its cell. Argand paints that half in the text colour and the rest in the background colour, which makes two nearly square pixels out of one character, and a picture of 80 by 48 out of an 80 by 24 terminal. The IBM PC had this character in 1981, and it still draws a very decent sun.
 
 <!-- front/sextants/heading -->
 SEXTANTS
 
 <!-- front/sextants/text -->
-Unicode 13 added characters that cut a cell into six parts, two across and three down. A curve gets three steps in the height of one line of text.
+A sextant cuts its cell into six blocks, two across and three down. These characters come from teletext, the pages of news and weather that a television could call up, and Unicode 13 made room for them in 2020. Compared with half blocks the sun has half again as many steps in its height and twice as many in its width, so its rim looks rounder.
 
 <!-- front/wedges/heading -->
 WEDGES
 
 <!-- front/wedges/text -->
-A wedge cuts its cell along a slant, and a curve seen up close is a row of slants. Check the rim of the sun.
+A wedge cuts its cell with a slanted edge and gives each side a colour of its own. Seen from close by, a curve is a row of short slants, and a wedge has just the slant for it. Follow the rim of the sun with your eye, and each cell along it holds the edge that lies nearest to the curve. A 3D model can be drawn in wedges too, which does wonders for its outline.
 
-<!-- front/glow/heading -->
-GLOW
+<!-- front/braille/heading -->
+BRAILLE
 
-<!-- front/glow/text -->
-ShadyTerm's signature style: eight braille dots a cell, lit by ordered dithering, over a dim, blurred copy of the picture. The blur is the glow.
+<!-- front/braille/text -->
+Unicode has 256 braille characters, one for every way to raise some of eight dots, so a cell can hold eight points of a picture. Here ordered dithering decides which of them are lit, and a dim, blurred copy of the picture fills the space in between. Braille is splendid for charts as well, because a line made of dots can climb by a quarter of a row.
 
-<!-- front/shades/heading -->
-SHADES
+<!-- front/alpha-channels/heading -->
+ALPHA
+CHANNELS
 
-<!-- front/shades/text -->
-Where no shape fits the picture, Argand mixes the two colours of the cell with a shade block. There are three of those, at a quarter, a half and three quarters.
+<!-- front/alpha-channels/text -->
+Where no shape fits the picture, as in the glow around the sun, Argand takes a shade block, which mixes the two colours of a cell at a quarter, a half or three quarters. It gives a grid of solid cells something very like an alpha channel. Your own colours have a real one, so a pane of tinted glass can lie over whatever is beneath it.
 
 <!-- front/get-started-quick-with-the-included-exhibits/heading -->
 GET STARTED QUICK
 WITH THE INCLUDED EXHIBITS
 
 <!-- front/get-started-quick-with-the-included-exhibits/text -->
-The SDK comes with 12 finished programs and the source of each. Six of them run on this page: click one and it takes your keys and your pointer. Start from the one that is nearest to what you want to build.
+The SDK comes with 12 finished programs and the source of every one. Six of them run on this page: click one and it takes your keys, your wheel and your pointer, and Esc gives them back. When you have found the one that is nearest to what you would like to build, copy it and start taking it apart.
 
 <!-- front/orrery/heading -->
-ORRERY
+FASHIONABLY
+LATE
 
 <!-- front/orrery/text -->
-This trefoil knot has 1320 vertices. Turn it with the arrow keys, zoom with + and -, and press 2 to see the wireframe.
+Twelve 3D models, made of nothing but characters, and eleven of them have an excuse. The top hat was held up by a rabbit, the cocktail came by way of the bar, and the other red shoe is still on the stairs. Drag a model or use the arrow keys to go around it, press N for the next arrival, and 1, 2 or 3 to see it solid, as a wireframe or as points.
 
 <!-- front/signal/heading -->
 SIGNAL
 DESK
 
 <!-- front/signal/text -->
-Invented traffic, charted about ten times a second. The line is plotted in braille dots and the bars in half blocks, so both move in steps smaller than a cell.
+A control desk for a network that does not exist. Sixty times a second the program sends five short commands in one batch, and the wave, the bars, the latency and the load all move with them. The wave is drawn in braille dots and the bars in half blocks, so both glide in steps smaller than a character. The feed behind it is 47 lines of C.
 
 <!-- front/prompts/heading -->
 PROMPTS
 
 <!-- front/prompts/text -->
-Argand has 16 looks for an input line. Choose one from the list and type in it. The screen also shows the scene command that asks for it.
+An input line can be an event. Argand has 16 looks for one, among them a field of stars, diagonal silk, a tidepool and a nebula that drifts behind your words, and each is a single name in a single command. Choose one from the list and type into it. Under the prompt you can read the command that asks for the look you are using.
 
 <!-- front/departures/heading -->
 DEPARTURES
 
 <!-- front/departures/text -->
-The board runs on your clock and serves places that do not exist. When a departure is due, its row scrambles out and the rest move up. Some are delayed.
+A station board for places you will not find on a map. It runs on your own clock, and when a departure is due its row scrambles out, the others move up and a new one flips into place letter by letter. Every cell that changes is one command with a starting time, and Argand plays the rest. Some departures are delayed, as on any real board.
 
 <!-- front/radio/heading -->
 NIGHT
 RADIO
 
 <!-- front/radio/text -->
-A small sequencer writes eight tunes as it plays them, and the bars follow the notes. There is no sound. Press the right arrow for the next tune.
+A radio station that makes up its own programme. A small sequencer writes eight tunes while it plays them, with chords, a bass and a melody, and 32 bars show the notes from 55 Hz up to 7 kHz. There is no sound, so it will not wake anybody. Press the right arrow for the next tune, and the title and the whole background change with it.
 
 <!-- front/oblique/heading -->
 OBLIQUE
 SKY
 
 <!-- front/oblique/text -->
-Stars stream past the camera at a slant. Drag to look around. The up and down arrows pick one of nine settings, and left and right change it.
+The whole sky is one command: a field of haze, a lattice of stars, and a camera that looks along a slant while the stars stream past and leave their trails. Drag it to look around. The up and down arrows choose one of nine settings and the left and right arrows change it, and then the program sends the same command again with a new number in it.
 
 <!-- front/parts-text/heading -->
 TEXT
 
 <!-- front/parts-text/text -->
-Titles that flip like a departures board, paragraphs that wrap to their window and digits that count up. A line of text can arrive or leave in any of 36 named ways.
+Titles flip over like a departures board, digits count up, colours run through a line, and a whole paragraph can weave itself together out of loose letters. A line of text can arrive or leave in any of 36 named ways, and you choose one by writing its name. Accented letters, wide characters and emoji always travel in one piece.
 
 <!-- front/parts-charts/heading -->
 CHARTS
 
 <!-- front/parts-charts/text -->
-Lines, bars, scatter plots, donuts and graphs of nodes. They draw in braille dots or half blocks, so a line moves in steps smaller than a cell. Feed one a new reading and only what changed is drawn.
+Bars, donuts, lines, scatter plots, and graphs that work out for themselves where their nodes should go. Argand draws them in braille dots or half blocks, so a reading can move by a fraction of a character and a slow change looks slow. Send a chart new data whenever you have some, and only the cells that changed travel to the terminal.
 
 <!-- front/parts-controls/heading -->
 CONTROLS
 
 <!-- front/parts-controls/text -->
-Buttons, checkboxes, choices, prompts and a colour wheel. Click the screen and try them: they take the keyboard and the pointer, here as in a terminal.
+Buttons, checkboxes, radio buttons, a colour wheel, and a prompt with a nebula behind it. They are all live, so click the screen and try them with the keyboard or the pointer, exactly as you would in a terminal. Each control is drawn in the glyphs and colours that you give it, and your program receives a typed event when somebody uses one.
 
 <!-- front/parts-windows/heading -->
 WINDOWS
 
 <!-- front/parts-windows/text -->
-Windows float, dock and stack, and there are 43 ways to open and close them. These are genie, petal, venetian, shard, origami and vortex fold.
+Windows float, dock and stack, and there are 43 ways to open and close them. The six here are genie, petal, venetian, shard, origami and vortex fold. Argand lays the finished window on a mesh and bends the mesh, so the text in it is folded, poured or scattered along with everything else and ends up exactly where it belongs.
 
 <!-- front/parts-skies/heading -->
 SKIES
 
 <!-- front/parts-skies/text -->
-Stars that stream past a camera, fields of colour that drift behind your text, and 28 named weathers. Flakes and sparks can settle on what they land on, and a gust throws them up again.
+The SDK has 28 named weathers, and stars and slow fields of colour to put behind your own screen. The snow globe is one of them: its flakes are simulated at 120 steps a second, settle on the floor in drifts and can be thrown up again. You ask for it by name, and a progress bar looks very festive in front of it.
 
 <!-- front/parts-space/heading -->
 3D
 
 <!-- front/parts-space/text -->
-Models you can turn, a graph you can fly around, panels that hang in space and a camera that follows a flight plan. All of it ends up as characters.
+Models you can turn, a graph you can fly around, panels that hang in space, and a camera that follows a flight plan. The plan is a list of manoeuvres such as cruise, climb, turn and roll, each with the time it takes, and Argand works out where the camera is at every moment. A barrel roll is one step of it, and a loop is another.
 
 <!-- front/shaders/heading -->
 SHADERS
 
 <!-- front/shaders/text -->
-Write GLSL the way Shadertoy does, with a mainImage function, and Argand draws it in characters. Your program can feed it live values through uniforms, up to 64 of them.
+If you have ever lost an evening to Shadertoy, you already know how this works. Write a mainImage function in GLSL and Argand draws the result in characters, with iTime, iResolution and iMouse where you expect them. Your program can feed it up to 64 named values. The desert and the lights in this sky are one such shader, and your scrolling moves its camera.
 
 <!-- front/backgrounds/heading -->
 BACKGROUNDS
 
 <!-- front/backgrounds/text -->
-A shader can fill a panel, a window or the whole screen. A terminal program needs OpenGL ES 3 for that. Where there is none, as on macOS and Windows, your fallback is drawn.
+A shader can fill a panel, a window or the whole screen, with your text on top of it, and the passage you are flying through is one. In a terminal it needs OpenGL ES 3. Where there is none, as on macOS and Windows, Argand draws a fallback that you choose. The 12 stage backgrounds and 15 window backgrounds need no graphics processor at all.
 
 <!-- front/motion/heading -->
 MOTION
 
 <!-- front/motion/text -->
-Springs, tweens, keyframes and paths run on a clock that your program supplies, so it can draw any moment again exactly. Text can arrive by any of 36 named transitions.
+Springs, tweens, keyframes and paths all run on a clock that your program hands over. Argand never looks at the time by itself, so any moment can be drawn again exactly, and you can pause an animation, step through it, record it or test it like any other function. The lines on this screen come and go by 18 of the 36 text transitions, with the name under each.
 
 <!-- front/studio/heading -->
-STUDIO
+ARGAND
+STAGE
 
 <!-- front/studio/text -->
-Click a part to place it, drag it into position and set its values along a timeline. Export gives you the screen and a program that plays it, in each of five languages.
+Argand Stage is a drawing board for all of this, in the browser or in your terminal. Click a part to place it, drag it to where you want it, and set its values along a timeline until it moves the way you had in mind. Export gives you the screen as JSON and a program that plays it, in C, Rust, Go, Python or TypeScript.
 
 <!-- front/five-languages/heading -->
 FIVE
 LANGUAGES
 
 <!-- front/five-languages/text -->
-The layout of Signal Desk is one JSON file. A feed sends it data, and the longest of the five is 61 lines. The C, Rust, Go and Python players write identical frames.
+Signal Desk once more, this time from the inside. Its layout is one JSON file, and here is the feed that keeps it moving, written in five languages. The shortest has 43 lines and the longest 61. The C, Rust, Go and Python players draw identical frames, byte for byte, so you can choose the language you enjoy and lose nothing.
 
 <!-- front/build-argand-now/heading -->
 BUILD
@@ -174,94 +177,263 @@ ARGAND
 NOW
 
 <!-- front/build-argand-now/text -->
-You need a C99 compiler and CMake 3.20 or newer. The last command builds the library, the Gallery and the Studio, on a screen drawn by the library it has just built. The one beside this was recorded, and plays at its own speed.
+Three commands build the library, the Gallery and Argand Stage, and there is a screen to watch while they work. The script makes the library first and shows the rest of the build with it. It needs a C compiler and CMake 3.20, and offers to fetch what your computer is missing. What plays here is a recording of one such build, at its own speed.
 
 <!-- front/parts-example/heading -->
 MADE FOR
 HUMANS
 
 <!-- front/parts-example/text -->
-A quickstart that ends in a working program, and a page for every component with the component running on it, beside the code that draws it. Here is a short example, and what it draws.
+The quickstart ends with a program of your own that works, a small note-keeper. Every component has a page where it runs beside the code that draws it, so you can watch a thing move before you decide to use it. The Night Festival on this screen, with its donut, its ticket counter and its button, is six commands of JSON.
 
 <!-- front/made-for-agents/heading -->
 MADE FOR
 AGENTS
 
 <!-- front/made-for-agents/text -->
-The repository has skills that a coding agent loads when it needs them: how to compose a screen, feed it live data and check the picture it made. skills/install.sh puts them where Claude, Codex and Gemini look.
+Coding agents are welcome here. The repository has seven skills for them, and an agent loads one when its task comes up: composing a screen, feeding it live data, choosing an effect, writing a component. The first one teaches it to render the screen and look at the picture. skills/install.sh puts them where Claude, Codex and Gemini look.
+
+<!-- front/front/heading -->
+BUILT WITH
+ARGAND
+
+<!-- front/front/text -->
+This page is a terminal program. It was compiled to WebAssembly, and what you see is its grid of cells, painted on a canvas. The window here runs the whole page once more at its own smaller size and strolls from stop to stop by itself. Click it and the arrow keys move it. It does not open a third page inside the second, which is probably for the best.
 
 <!-- front/start-here/heading -->
 START
 HERE
 
 <!-- front/start-here/text -->
-Argand is open source, under the Apache License 2.0.
+Argand is open source, under the Apache License 2.0, and there is plenty in it to take apart. Open a program, build a screen of your own, and tell us what you would like it to do next. Come play with us!
+
+<!-- front/under/it-is-all-text/title -->
+Glyph styles
+
+<!-- front/under/it-is-all-text/text -->
+A program chooses one for its whole tree, or one for a single chart: cell, half-block, quadrant, sextant, octant, wedge, braille, finest, shapes, glow or shades.
+
+<!-- front/under/half-blocks/title -->
+A whole chart
+
+<!-- front/under/half-blocks/text -->
+These five lines are all there is to a bar chart. The bars grow in halves of a row, and the scale follows the tallest one.
+
+<!-- front/under/sextants/title -->
+Big digits
+
+<!-- front/under/sextants/text -->
+Numbers are drawn with strokes, in seven segments or out of blocks, and in any glyph style. They can count, wipe in, and change colour from one segment to the next.
+
+<!-- front/under/wedges/title -->
+A pie
+
+<!-- front/under/wedges/text -->
+Wedges are at their best on something round. Change "pie" to "donut" and the middle opens.
+
+<!-- front/under/braille/title -->
+A line in dots
+
+<!-- front/under/braille/text -->
+Send the same id again with new points and the line moves. Signal Desk, a little further down, does that sixty times a second.
+
+<!-- front/under/alpha-channels/title -->
+Glass
+
+<!-- front/under/alpha-channels/text -->
+This is a pane of violet glass. Put it over anything, a chart, a starfield or a form, and what lies behind shows through it.
+
+<!-- front/under/get-started-quick-with-the-included-exhibits/title -->
+In the Gallery
+
+<!-- front/under/get-started-quick-with-the-included-exhibits/text -->
+The other six are Starwrite, a diary that keeps one plain text file a day; Tidewatch, which watches the computer it runs on; Logbook, which follows a log while it grows; the Writing Room, where a page arrives by ten transitions; and Palettes and Page Palettes, for anybody who can spend an afternoon on colour.
+
+<!-- front/under/fashionably-late/title -->
+Your own model
+
+<!-- front/under/fashionably-late/text -->
+Start it in a terminal with ARGAND_OBJ=your.obj and your model makes the first entrance. The stars behind it turn a fifth as far as the camera does, and that is where the depth comes from.
+
+<!-- front/under/signal-desk/title -->
+One batch
+
+<!-- front/under/signal-desk/text -->
+The first command with an id makes a part, and a later one changes it. What stands in one array happens together or not at all, so a screen is never half up to date.
+
+<!-- front/under/prompts/title -->
+Sixteen names
+
+<!-- front/under/prompts/text -->
+black-creme, lavender-hush, sage-embers, liquid-linen, diagonal-silk, tidepool, iris, dusk-plasma, nebula, chromatic-type, quiet-machinery, small-pocket, pearl-signal, split-light, braille-field and plasma-360.
+
+<!-- front/under/departures/title -->
+The short way
+
+<!-- front/under/departures/text -->
+On a screen of your own, "transition": "departure-board" does all of that with one name. Write "cipher-resolve" instead and the letters decipher themselves.
+
+<!-- front/under/night-radio/title -->
+Stage backgrounds
+
+<!-- front/under/night-radio/text -->
+One word changes the whole room: solid, linear, diagonal, wave, rotating-linear, plasma, concentric, moire, aurora, interference, chevrons or diamond.
+
+<!-- front/under/oblique-sky/title -->
+Nine settings
+
+<!-- front/under/oblique-sky/text -->
+Heading, slant, speed, streak, density, twinkle, haze, hue turn and roam. Space holds the camera, H hides the panel, and R puts everything back.
+
+<!-- front/under/text/title -->
+Some of the 36
+
+<!-- front/under/text/text -->
+glyph-rain, station-board, satellite-type, star-map-type, gravity-loom, elastic-type, curtain-type, ash-type, iris-type, ink-tide, orbital-type, folded-type, zipper-type and prism-weave.
+
+<!-- front/under/charts/title -->
+What else it plots
+
+<!-- front/under/charts/text -->
+bars, pie, donut, scatter, line and edges, in any glyph style. A chart can be uncovered from one side, grow from its baseline or sweep open.
+
+<!-- front/under/controls/title -->
+Rules in the scene
+
+<!-- front/under/controls/text -->
+A scene can answer a control by itself. A rule in the same document watches a value and runs other commands when it crosses a threshold, so a small tool needs hardly any program around it.
+
+<!-- front/under/windows/title -->
+Some of the 43
+
+<!-- front/under/windows/text -->
+lamp-genie, shard-burst, concertina, portal-fold, orbital-bloom, venetian, ribbon-unfurl, circle-bloom, spring-pop, fragment-scatter, origami, vortex-fold, petal-bloom and gravity-well.
+
+<!-- front/under/skies/title -->
+Some of the 28
+
+<!-- front/under/skies/text -->
+silver-squall is simulated as well and goes in "draws" too. The others are painted and go in "paints", among them rain-threads, leaf-ribbon, lantern-motes, copper-cinders, chrysanthemum and storm-volume.
+
+<!-- front/under/3d/title -->
+A barrel roll
+
+<!-- front/under/3d/text -->
+This one flies the camera around its own axis in front of a model, again and again. The same plan steers a starfield, and the stars leave trails.
+
+<!-- front/under/shaders/title -->
+Bring your own
+
+<!-- front/under/shaders/text -->
+The shader finds the time, the date, the pointer and four channels of noise where Shadertoy has them. Outlines stay sharp, because the characters follow the edges in the picture.
+
+<!-- front/under/backgrounds/title -->
+Window backgrounds
+
+<!-- front/under/backgrounds/text -->
+linear, double-axis, wave, plasma, caustics, vortex, contours, aurora, woven, moire, tunnel, diamond, bilinear, checker and warp.
+
+<!-- front/under/motion/title -->
+A bar that breathes
+
+<!-- front/under/motion/text -->
+Any field of any part can be an expression like this one, and then it moves by itself. This bar rises and falls every four seconds for as long as you care to watch.
+
+<!-- front/under/argand-stage/title -->
+Starting points
+
+<!-- front/under/argand-stage/text -->
+The shelf is full of parts and effects to place, the packs add finished pieces that bring their own motion, and all 12 exhibits open there too, ready to be rearranged.
+
+<!-- front/under/five-languages/title -->
+The player
+
+<!-- front/under/five-languages/text -->
+This runs Signal Desk in your terminal, and --serve shows it in your browser at the same time. The players in Rust, Go and Python are in apps/players.
+
+<!-- front/under/build-argand-now/title -->
+While you wait
+
+<!-- front/under/build-argand-now/text -->
+Before it begins, the script compares your source with the latest release and can show you what differs. Add --test and it runs all the tests as well.
+
+<!-- front/under/made-for-agents/title -->
+How an agent looks
+
+<!-- front/under/made-for-agents/text -->
+An agent can draw any moment of a screen at any size, as text or as a picture, and play keys and clicks from a script. That way it has seen its own work before it shows it to you.
+
+<!-- front/under/built-with-argand/title -->
+In your terminal
+
+<!-- front/under/built-with-argand/text -->
+The same front opens in a terminal, where two of the exhibits hang in it and change places with the others from time to time.
 
 <!-- front/way/quickstart -->
-A note-keeping program in C.
+Build a note-keeper in C.
 
 <!-- front/way/components -->
-Every one, beside its code.
+Each one running, with code.
 
 <!-- front/way/examples -->
-Small programs to change.
+Small programs to take apart.
 
 <!-- front/way/bindings -->
-Rust, Go, Python and TypeScript.
+Rust, Go, Python, TypeScript.
 
 <!-- front/way/reference -->
-Each part of the library.
+Every part of the library.
 
 <!-- front/way/argand -->
-Where to begin, and which of the others to load.
+Where to begin, and what to load.
 
 <!-- front/way/argand-screens -->
-Compose a screen that holds at every size.
+Compose a screen for every size.
 
 <!-- front/way/argand-live-data -->
-Feed a screen, keep its history, test it.
+Feed a screen, rewind it, test it.
 
 <!-- front/way/argand-effects -->
-Choose a stock effect, or write one.
+Choose an effect, or invent one.
 
 <!-- front/way/argand-components -->
-Use components and packs, or add your own.
+Place a component, or write one.
 
 <!-- front/way/argand-hosts -->
-A terminal, a window, a web page; five languages.
+Terminal, window, web page.
 
 <!-- front/way/argand-contributing -->
-Change the SDK itself, and get it merged.
+Change the SDK and get it merged.
 
 <!-- front/way/llms-md -->
-The whole SDK in one page, for a model.
+The whole SDK on one page.
 
 <!-- front/way/agents-md -->
-Build, test and report in this repository.
+How to build, test and report.
 
 <!-- front/way/claude-md -->
-What Claude needs on top of that.
+A few things more, for Claude.
 
 <!-- front/way/gemini-md -->
 The same, for Gemini.
 
 <!-- front/way/contributing-md -->
-What a pull request needs.
+What to put in a pull request.
 
 <!-- front/way/gallery -->
-Twelve programs you can use.
+Play with twelve programs.
 
-<!-- front/way/studio -->
-Build a screen in the browser.
+<!-- front/way/argand-stage -->
+Draw a screen of your own.
 
 <!-- front/way/documentation -->
-Start with the quickstart.
+Begin with the quickstart.
 
 <!-- front/way/github -->
-The source, and where to report a bug.
+The source and the issues.
 
 <!-- front/way/arf-io -->
-Augment Research Foundry, who make it.
+The workshop behind it.
 
 <!-- front/way/apache-2-0 -->
 The licence, in full.
@@ -272,91 +444,91 @@ The licence, in full.
 Overview
 
 <!-- docs/overview/line -->
-What the library contains, how to build it, and a complete program in one page.
+What is in the library, how to build it, and a useful program that fits on one page.
 
 <!-- docs/quickstart/title -->
 Quickstart
 
 <!-- docs/quickstart/line -->
-Build Field Log, a note-keeping program in C, and read how it is put together.
+Build Field Log, a small program for keeping notes, then open it up and see how it works.
 
 <!-- docs/install/title -->
 Install and compatibility
 
 <!-- docs/install/line -->
-Install the SDK, choose the optional parts, check your platform, and fix a setup that fails.
+Install the SDK, choose the parts you want, check your platform, and mend a setup that fails.
 
 <!-- docs/releases/title -->
 Release builds
 
 <!-- docs/releases/line -->
-What each release archive holds, and how to build one.
+What is in a release archive, and how to build one yourself.
 
 <!-- docs/run/title -->
 Run the code
 
 <!-- docs/run/line -->
-Take the code from a component's page and run it: as a JSON file, or as a program in C, Rust, Go, Python or TypeScript.
+Take the code from a component's page and run it in your terminal, as JSON, C, Rust, Go, Python or TypeScript.
 
 <!-- docs/modules/title -->
 Module catalog
 
 <!-- docs/modules/line -->
-Every module in one table, with its headers, its contract and a program that uses it.
+The whole cupboard in one table, with the header of every piece and a program that uses it.
 
 <!-- docs/custom-component/title -->
 A custom component
 
 <!-- docs/custom-component/line -->
-Write a component with state, a paint callback and a timer, using the pulse in Field Log.
+Make a part that nobody has made yet, starting from a small pulse with a timer.
 
 <!-- docs/scene/title -->
 Scene documents
 
 <!-- docs/scene/line -->
-Describe a screen in JSON commands, then change it by sending more.
+Build a whole screen by sending it JSON commands, then bring it to life by sending more.
 
 <!-- docs/packs/title -->
 Component packs
 
 <!-- docs/packs/line -->
-Place finished gauges, prompts and titles by name, and write packs of your own.
+Finished gauges, prompts and titles to place by name, and how to write packs of your own.
 
 <!-- docs/controls/title -->
 Control reference
 
 <!-- docs/controls/line -->
-The functions that mount and change each control, and the keys it answers to.
+Buttons, choices, editors and the rest of the parts that answer back, with their keys.
 
 <!-- docs/text-recipes/title -->
 Text effect recipes
 
 <!-- docs/text-recipes/line -->
-Effects for a line of text, from a fade per character to the 36 named transitions.
+Ways for a line of text to arrive, from a fade for each letter to the 36 named transitions.
 
 <!-- docs/panel-recipes/title -->
 Panel transition recipes
 
 <!-- docs/panel-recipes/line -->
-Poses and masks that open, move and close a panel.
+Slide a panel in, open it like an aperture, or take it apart and let the pieces go their own way.
 
 <!-- docs/bindings/title -->
 Language bindings
 
 <!-- docs/bindings/line -->
-What each binding covers, and how to install it. All of them run the same C library.
+Use Argand in the language you enjoy. What each binding covers, and how to install it.
 
 <!-- docs/go/title -->
 Go
 
 <!-- docs/go/line -->
-Install the module and call Argand through cgo.
+Charts, windows and weather from Go, through cgo.
 
 <!-- docs/rust/title -->
 Rust
 
 <!-- docs/rust/line -->
-Build the crate against an installed SDK. Functions it does not wrap are in its raw module.
+Owned types for the common things, and every function of the C headers in a raw module.
 
 <!-- docs/typescript/title -->
 TypeScript
@@ -368,19 +540,19 @@ One package for Node and the browser, with the library inside it as WebAssembly.
 Python
 
 <!-- docs/python/line -->
-Build a wheel that carries the C library, then import it.
+Build a wheel that carries the C library, import it, and start trying things out.
 
 <!-- docs/exhibits/title -->
 Writing an exhibit
 
 <!-- docs/exhibits/line -->
-Make a Gallery screen from one JSON document and the code that feeds it.
+Hang a screen of your own in the Gallery, from one JSON document and the code that feeds it.
 
 <!-- docs/catalogue/title -->
 Catalogue and Workshop
 
 <!-- docs/catalogue/line -->
-How the Catalogue and the Workshop are built, each into a single HTML file that works offline.
+Two web pages that hold every component and effect, each in a single file that works offline.
 
 <!-- docs/workshop-projects/title -->
 Workshop projects
@@ -392,73 +564,73 @@ The JSON file that the Workshop saves, loads and exports from.
 Catalog command vocabulary
 
 <!-- docs/catalog-vocabulary/line -->
-The command vocabulary the catalogue screens are written in, and how it runs over a scene.
+The short commands that the catalogue's screens are written in, and how they run over a scene.
 
 <!-- docs/player-go/title -->
 Go player
 
 <!-- docs/player-go/line -->
-Run a Gallery exhibit from Go and compare its cells with the C player.
+Play a Gallery exhibit from Go, and find its cells the same as the C player's.
 
 <!-- docs/player-rust/title -->
 Rust player
 
 <!-- docs/player-rust/line -->
-Run a Gallery exhibit from Rust and compare its cells with the C player.
+Play a Gallery exhibit from Rust, and find its cells the same as the C player's.
 
 <!-- docs/player-python/title -->
 Python player
 
 <!-- docs/player-python/line -->
-Run a Gallery exhibit from Python and compare its cells with the C player.
+Play a Gallery exhibit from Python, and find its cells the same as the C player's.
 
 <!-- docs/example-widget-sheet/title -->
 Widget sheet
 
 <!-- docs/example-widget-sheet/line -->
-Nineteen kinds of widget, one at a time, with the options that restyle them.
+A fitting room for nineteen kinds of widget, with the options that change how they look.
 
 <!-- docs/example-stage-sheet/title -->
 Stage sheet
 
 <!-- docs/example-stage-sheet/line -->
-Describe a screen in a text file, one part to a line, and draw it at any moment.
+Write a screen like a shopping list, one part to a line, and draw it at any moment.
 
 <!-- docs/example-mixed-materials/title -->
 Mixed materials
 
 <!-- docs/example-mixed-materials/line -->
-One donut in whole cells, half blocks and braille, over moving waves.
+One donut baked three times, in whole cells, half blocks and braille, over moving waves.
 
 <!-- docs/example-scenic-art/title -->
 Scenic art
 
 <!-- docs/example-scenic-art/line -->
-Five landscapes made of triangles, lines and points, drawn in braille.
+Five landscapes to look out on, made of triangles, lines and points and drawn in braille.
 
 <!-- docs/example-model-view/title -->
 Model view
 
 <!-- docs/example-model-view/line -->
-Load an OBJ file and show it lit, in three calls.
+Bring an OBJ file and have it in your terminal, lit, in three calls.
 
 <!-- docs/example-model-bench/title -->
 Model bench
 
 <!-- docs/example-model-bench/line -->
-Type notes beside a textured 3D mesh that you can turn and click.
+A workbench for a textured 3D mesh that you turn and click while you type notes beside it.
 
 <!-- docs/example-camera-sky/title -->
 Camera and sky
 
 <!-- docs/example-camera-sky/line -->
-Fly a camera through seven skies, by hand or by flight plan.
+Fly a camera through seven skies, by hand or by flight plan. Barrel rolls are encouraged.
 
 <!-- docs/example-graph-3d/title -->
 Graph in space
 
 <!-- docs/example-graph-3d/line -->
-A work graph in three dimensions, with an inspector for the card you select.
+A plan of work that hangs among the stars, with an inspector for the card you select.
 
 <!-- docs/example-surface-flow-float/title -->
 Surface, flow and float
@@ -470,13 +642,13 @@ A float on waves, a waterfall, rain on leaves and a channel that fills a pool.
 Surface lab
 
 <!-- docs/example-surface-lab/line -->
-One float on a small patch of waves, with the numbers behind each step.
+One float on one small patch of waves, with all the numbers behind each step.
 
 <!-- docs/example-scene-gallery/title -->
 Scene gallery
 
 <!-- docs/example-scene-gallery/line -->
-Flight Deck, Tidal Console, Orbital Review and Signal Desk, in one program.
+Flight Deck, Tidal Console, Orbital Review and Signal Desk, four screens to pull apart.
 
 <!-- docs/areas/title -->
 Reference by area
@@ -488,73 +660,73 @@ One page for each part of the library, with its headers, options, example and te
 Text transitions
 
 <!-- docs/text-transitions/line -->
-Reveal, hide and move text one character at a time, by 36 named transitions or your own.
+Text that rains down, clatters like a station board or weaves itself together, in 36 named ways.
 
 <!-- docs/windows/title -->
 Windows
 
 <!-- docs/windows/line -->
-Windows that float, dock and stack, with 43 ways to open and close them.
+Windows that float, dock and stack, and 43 ways to open and close them, origami among them.
 
 <!-- docs/widgets-and-prompts/title -->
 Widgets and prompts
 
 <!-- docs/widgets-and-prompts/line -->
-The stock widgets, the skins that restyle them, the prompt and the status area.
+The stock widgets and prompts, and the skins, carets and typing effects to dress them in.
 
 <!-- docs/plots/title -->
 Plots
 
 <!-- docs/plots/line -->
-Bars, pies, donuts, scatter plots, lines and large digits, in whole cells, half blocks or braille.
+Bars, pies, donuts, lines, scatter plots and very large digits, smoother than you would expect.
 
 <!-- docs/graphs/title -->
 Graphs
 
 <!-- docs/graphs/line -->
-Lay out nodes and edges in layers, in rings or by force, flat or in 3D.
+Bring the nodes and the edges, and have them laid out in layers, in rings or by force, flat or in 3D.
 
 <!-- docs/spatial/title -->
 Spatial and 3D
 
 <!-- docs/spatial/line -->
-Cameras, meshes, projection, picking and the rasterizer that writes 3D into cells.
+Cameras, meshes, projection and picking, and the rasterizer that turns 3D into characters.
 
 <!-- docs/camera/title -->
 Camera and backdrops
 
 <!-- docs/camera/line -->
-Camera rigs, flight plans, seven skies and two starfields.
+Fly through a starfield by hand or by flight plan, with seven skies and two starfields to choose from.
 
 <!-- docs/stage/title -->
 Stage components
 
 <!-- docs/stage/line -->
-Put text, plots and controls at exact positions over a patterned background.
+Screens drawn like a poster, with every piece at an exact place over a slowly moving pattern.
 
 <!-- docs/weather-and-particles/title -->
 Weather and particles
 
 <!-- docs/weather-and-particles/line -->
-Particles, 28 named weathers, and deposits that settle and can be thrown up again.
+Ask for rain, embers or a snow globe by name. There are 28 weathers, and the parts to make more.
 
 <!-- docs/simulation/title -->
 Simulation
 
 <!-- docs/simulation/line -->
-Waves, channel flow, spray, foam, heat and floating bodies, stepped by your program.
+Waves, channel flow, spray, foam, heat and things that float, stepped by your program.
 
 <!-- docs/simulation-view/title -->
 Simulation view
 
 <!-- docs/simulation-view/line -->
-A whole surface simulation as one component, which can be saved and restored while it runs.
+A waterfall, its pool and a float that bobs on it, as one component that can be saved while it runs.
 
 <!-- docs/assets/title -->
 Assets
 
 <!-- docs/assets/line -->
-Read TheDraw and TrueType fonts, ANSI art and palettes, and paint with 24 materials.
+TheDraw and TrueType lettering, ANSI art, named palettes and 24 materials to paint with.
 
 <!-- docs/scenes/title -->
 Declarative scenes
@@ -566,37 +738,37 @@ JSON commands, values, expressions, triggers and snapshots, with the headers beh
 Catalogue screens
 
 <!-- docs/catalogue-screens/line -->
-The flat command language of the catalogue, and the screens written in it.
+The flat command language of the catalogue, and the screens that are written in it.
 
 <!-- docs/contributing/title -->
 Contributing
 
 <!-- docs/contributing/line -->
-What a pull request needs before it can be merged.
+Come and join in. What a pull request needs before it can be merged.
 
 <!-- docs/llms/title -->
 For language models
 
 <!-- docs/llms/line -->
-A guide for a model that has been asked to make a screen, a component or an effect.
+The whole SDK on one page, for a model that has been asked to make something with it.
 
 <!-- docs/agents/title -->
 For agents
 
 <!-- docs/agents/line -->
-How to build, test and report when an agent changes this repository.
+How an agent builds, tests and reports when it changes this repository.
 
 <!-- docs/claude/title -->
 For Claude
 
 <!-- docs/claude/line -->
-Instructions that apply to Claude, on top of the ones for agents.
+A few things more for Claude, on top of the instructions for agents.
 
 <!-- docs/gemini/title -->
 For Gemini
 
 <!-- docs/gemini/line -->
-Instructions that apply to Gemini, on top of the ones for agents.
+A few things more for Gemini, on top of the instructions for agents.
 
 <!-- docs/license/title -->
 Licence
@@ -622,6 +794,12 @@ C ABI
 <!-- docs/abi/line -->
 For the author of a binding: version checks, ownership and the lifetime of callbacks.
 
+<!-- docs/abi-changes/title -->
+Changes since the first release
+
+<!-- docs/abi-changes/line -->
+Every identifier of the C interface that changed since Argand's first release, and what takes its place.
+
 <!-- docs/packages/title -->
 Package dependencies
 
@@ -638,7 +816,7 @@ Run a C program in a Windows console that it owns.
 Binding replay test
 
 <!-- docs/binding-replay/line -->
-The same component tree replayed in five languages, with the cells compared.
+One component tree, replayed in five languages, with every cell compared.
 
 <!-- docs/windows-console-test/title -->
 Windows console test
@@ -658,73 +836,73 @@ How the website and its WebAssembly programs are built, tested and published.
 DEPARTURES
 
 <!-- exhibits/departures/line -->
-A departure board on your own clock, serving places that do not exist.
+A station board on your own clock. Each departure flips into place letter by letter, for towns that you will not find on a map.
 
 <!-- exhibits/logbook/title -->
 LOGBOOK
 
 <!-- exhibits/logbook/line -->
-A log you can search while it grows. In a browser it reads the console.
+A log that you can search while it grows, with its newest 2000 entries at hand. In a browser it reads the console.
 
 <!-- exhibits/oblique/title -->
 OBLIQUE SKY
 
 <!-- exhibits/oblique/line -->
-Stars at a slant, with nine settings you can change as they pass.
+Stars stream past at a slant and leave their trails behind them. Nine settings change their speed, their haze and their twinkle.
 
 <!-- exhibits/orrery/title -->
-ORRERY
+FASHIONABLY LATE
 
 <!-- exhibits/orrery/line -->
-A 3D model to turn with the arrow keys. It opens on a trefoil knot.
+Twelve models who know how to make an entrance, a top hat and a mirror ball among them. Turn them around, or bring one of your own.
 
 <!-- exhibits/palettes/title -->
 PAGE PALETTES
 
 <!-- exhibits/palettes/line -->
-One small screen in nine palettes, with the job each colour does.
+One small screen in nine palettes, with the job that each colour does written beside it. Press a number to change its clothes.
 
 <!-- exhibits/prompts/title -->
 PROMPT MATERIALS
 
 <!-- exhibits/prompts/line -->
-Sixteen looks for an input line. Choose one and type in it.
+Sixteen looks for an input line, from a field of stars to a nebula. Choose one, type into it, and read the one command that makes it.
 
 <!-- exhibits/radio/title -->
 NIGHT RADIO
 
 <!-- exhibits/radio/line -->
-Eight tunes, written as they play. You see the notes; there is no sound.
+Eight tunes that a small sequencer writes while it plays them. You see every note and hear none, so the neighbours sleep well.
 
 <!-- exhibits/ramps/title -->
 PALETTES
 
 <!-- exhibits/ramps/line -->
-Forty-eight palettes, each shown as swatches, a ramp, a field and a chart.
+Forty-eight palettes, each as swatches, a ramp, a field of plasma and a chart. It is a fine way to lose an afternoon.
 
 <!-- exhibits/signal/title -->
 SIGNAL DESK
 
 <!-- exhibits/signal/line -->
-Invented traffic, charted about ten times a second.
+A control desk for a network that does not exist. Its wave, bars and big digits all move sixty times a second.
 
 <!-- exhibits/starwrite/title -->
 STARWRITE
 
 <!-- exhibits/starwrite/line -->
-A journal with one plain-text file a day, under a night sky.
+A journal under a night sky. What you write is kept in one plain text file a day, which any editor can open.
 
 <!-- exhibits/tidewatch/title -->
 TIDEWATCH
 
 <!-- exhibits/tidewatch/line -->
-Processors, memory, load, network and disk, updated twice a second.
+Processors, memory, load, network and disk of the computer it runs on, twice a second. In a browser it makes the numbers up.
 
 <!-- exhibits/writing/title -->
 WRITING ROOM
 
 <!-- exhibits/writing/line -->
-Write a draft, then set it in type by one of ten transitions.
+Write a draft by starlight, then choose one of ten transitions and watch the page set itself in type.
 
 ## The packs
 

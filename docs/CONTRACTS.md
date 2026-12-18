@@ -1482,10 +1482,17 @@ sampling for PAINT-10. Panel-specific content providers follow in M9.
 
 ## Frame sinks and ANSI presentation
 
-Include `<argand/present.h>`. `argand_frame_present` passes the frame
-and an explicit timestamp to the caller-supplied sink. The callback
-borrows the frame for the call. `argand_ansi_present` is a ready-made sink
-callback that writes to a caller-supplied byte writer. The caller owns
+Include `<argand/present.h>`. `argand_frame_present` passes the frame,
+its damage and an explicit timestamp to the caller-supplied sink. The
+callback borrows the frame and the damage for the call. The damage
+(`<argand/damage.h>`, from `argand_tree_damage`) says which cells changed
+since the frame before; NULL, or any reason but `ARGAND_DAMAGE_PARTIAL`,
+means every cell, and a sink that ignores it and shows every cell is
+always right. Damage with an unknown reason, more than
+`ARGAND_DAMAGE_RECTS` rectangles, or a count without rectangles is
+refused with `ARGAND_RESULT_INVALID_ARGUMENT` before the sink is called.
+`argand_ansi_present` is a ready-made sink callback that writes every
+cell to a caller-supplied byte writer. The caller owns
 transport, terminal acquisition, negotiated capabilities and clock.
 
 Go writes a frame through `Frame.WriteANSI` with an `io.Writer`.
@@ -2650,7 +2657,8 @@ presentation while the host is open, including from its callbacks, and
 the change applies to the next frame. A zero `ArgandPosixHostTuning` is the
 default. `ARGAND_POSIX_PRESENT_FULL` restores the cleared full repaint of
 `argand_ansi_present`, still in one write. `unsynchronized` drops the DEC 2026
-brackets. `hover` writes `ESC[?1002l ESC[?1003h` to report pointer motion
+brackets; set it inside tmux, which (seen in 3.8) paints its whole pane again at the
+end of a synchronized frame, however little changed. `hover` writes `ESC[?1002l ESC[?1003h` to report pointer motion
 with no button held. Clearing it writes the reverse. The decoder turns
 those reports (SGR button code 35) into `ARGAND_EVENT_POINTER_MOVE` with no
 buttons pressed, and dispatch updates `argand_tree_hover`. Hover needs pointer
@@ -2820,16 +2828,16 @@ parsed. Every response other than 101 carries `Connection: close`, a fixed
 body and a content security policy; the page's policy allows only its own
 script and style (by hash) and connections to its own origin
 (`connect-src 'self' ws://HOST`, which its WebSocket uses); the page itself
-makes no other request. The host keeps up to 64 pending connections across request
-reading, response writing and draining. At capacity, each newly accepted
+makes no other request. The host keeps up to `max_pending` (64 by default) pending connections across
+request reading, response writing and draining. At capacity, each newly accepted
 connection replaces the earliest accepted pending connection, including a
 page download in progress. Acceptance order also breaks ties within a step.
 Each occupied place uses an 8 KiB request buffer allocated on demand. This
-bounds request-buffer storage at 512 KiB and releases it when the place closes.
+bounds request-buffer storage at 8 KiB a place (512 KiB by default) and releases it when the place closes.
 An established WebSocket occupies a separate browser slot.
 
-**Browsers.** At most `max_clients` (8 by default, 16 at most) browsers
-are connected at once. Each has its own pointer id, never reused and
+**Browsers.** At most `max_clients` (8 by default) browsers
+are connected at once. Either setting past `INT_MAX - 1` is `OUT_OF_RANGE`. Each has its own pointer id, never reused and
 never 0. A browser that sends a malformed frame or message is closed with
 the WebSocket status that names the fault (1002, 1003, 1007, 1008, 1009);
 an event that is out of range, holds a control character in text, or fails
@@ -2886,7 +2894,7 @@ terminal host on the same tree:
   host cancel, which clears the tree's focus and every gesture, including
   the browsers'. With focus reports off the terminal is not asked for
   them, and the POSIX host ignores one it sends anyway.
-- Set `mode = ARGAND_WEB_HOST_MIRROR`. A zero mode is DRIVE, and two hosts
+- Set `mode = ARGAND_HOST_MODE_MIRROR`. A zero mode is DRIVE, and two hosts
   ticking one tree tick it twice.
 - Step both hosts from one thread, in either order. The web host never
   ticks or publishes, never dispatches a resize or a host cancel, and
@@ -2902,7 +2910,7 @@ terminal host on the same tree:
 The [probe](../tests/consumer/web_host.c) and its
 [driver](../tests/consumer/web_host.py) exercise the library over loopback
 sockets, including a mirror beside a POSIX host on a pseudoterminal;
-`apps/kit/test/serve.py` runs the Gallery and the Studio with `--serve`
+`apps/kit/test/serve.py` runs the Gallery and Argand Stage with `--serve`
 and `--web-only`.
 
 ## GTK host
@@ -3103,8 +3111,12 @@ yield the same positions within a build regardless of input order.
   on both axes. The tree and layout require caller serialization for
   mutation and destruction.
 
-The extension accepts up to 512 nodes, 4,096 edges and 64 force steps.
-The default force run takes 24 steps. The force algorithm takes
+The layout options say how much it accepts: `max_nodes`, `max_edges` and
+`max_iterations`, each zero for its stock value of 512 nodes, 4,096 edges and
+64 force steps. A graph past one is `OUT_OF_RANGE`. The layout's working
+memory comes from its allocator, so the limits can be raised as far as memory
+and time allow. The default force run takes 24 steps, or `max_iterations`
+when that is fewer. The layered layout takes `O(nodes × (nodes + edges))` time. The force algorithm takes
 `O(steps × (nodes² + edges))` time. Submit a bounded working set for a
 larger dataset using application policy such as filtering, paging through
 neighborhoods or displaying groups as nodes. Capacity failures and
@@ -3114,8 +3126,9 @@ raster used by the view and canvas preserves placement under clipping.
 `argand_graph_view_mount` creates a leaf compatible with panels, layouts and
 viewports. Start with `argand_graph_view_options_default()` and set the data,
 labels and optional colors. Counted UTF-8 labels are keyed by node ID.
-Each label is at most 256 bytes, and the SDK lays out at most 24 columns
-on one row. Invalid UTF-8 or duplicate and unknown label keys reject the
+Each label is at most `max_label_bytes` (zero: 256 bytes; past it the
+configuration is `OUT_OF_RANGE`), and the SDK lays out at most
+`max_label_columns` (zero: 24) on one row, ending in an ellipsis. Invalid UTF-8 or duplicate and unknown label keys reject the
 whole configuration. The caller may release all input arrays and label
 bytes on return. Layout positions are mapped to the assigned rectangle
 with x increasing right and y increasing down. Either extent can be
@@ -3176,7 +3189,10 @@ Both bindings may report an oversized label before another invalid graph argumen
 ## Window workspace and panel content providers
 
 Include `<argand/window.h>` and link the portable `Argand::argand`
-target. A workspace accepts up to 64 direct window mounts. Each window owns
+target. A workspace accepts up to `argand_window_workspace_set_max_windows`
+direct window mounts, zero for `ARGAND_WINDOW_MAX_WINDOWS` (64); a mount past
+it is `ARGAND_RESULT_OUT_OF_RANGE`, and so is a limit below the windows the
+workspace holds, which leaves the limit as it was. Each window owns
 a copy of its panel title and optional mask. It has one body child. Mount a
 container as that child to compose several controls, a document or a graph.
 Removing the workspace removes its windows and their bodies in postorder.
@@ -3243,18 +3259,22 @@ See the [window consumer](../tests/consumer/window.c).
 
 ## Window chrome, modal layers, panel meshes and shades
 
-`<argand/window_chrome.h>` lays out up to 8 title-bar controls in a chrome
-area. Controls run from the chosen side in array order: on the left side
+`<argand/window_chrome.h>` lays out any number of title-bar controls in a
+chrome area, writing one rectangle a control into the caller's storage (a
+capacity below the count is refused). Controls run from the chosen side in array order: on the left side
 the first control is nearest the left edge, on the right side the last is
 nearest the right edge. A row that does not fit starts at the near edge's
 inset on the left side and at column zero on the right.
 `argand_window_chrome_hit` returns the control under a point, or the control
 count when none is. The mounted leaf paints the chrome across its assigned
 width and emits `ARGAND_INTENT_WINDOW_CHROME` when a press and its release land
-on one control. Labels are copied.
+on one control; its payload is the control's index in eight bytes, least
+significant first. The controls and their labels are copied.
 
 `<argand/modal.h>` mounts a stack whose direct children are its base
-content. Each pushed layer, at most 8, covers the whole stack: it paints its
+content. The stack takes up to `argand_modal_stack_set_max_layers` layers, zero
+for `ARGAND_MODAL_MAX_LAYERS` (8); a push past it is `ARGAND_RESULT_OUT_OF_RANGE`.
+Each pushed layer covers the whole stack: it paints its
 backdrop shade over everything beneath, captures every pointer event
 outside its content, and turns Escape into `ARGAND_INTENT_MODAL_DISMISS` when it
 is dismissible; the host answers with `argand_modal_dismiss`. The top layer is a
@@ -3304,7 +3324,9 @@ which is how one is drawn where nothing else is asked for, and a cell
 whose points are what they were keeps its character. The first picture that
 fails gives way to the fallback from then on. Reduced motion shows the one
 moment `still`. `argand_shader_set` copies a uniform's values; names are those
-of GLSL, 64 of them, of 1024 numbers each. A painter may draw models too
+of GLSL, up to `max_values` of them (64 when zero) of up to `max_components`
+numbers each (1024), from a source of up to `max_source_bytes` (262144); past
+one is `ARGAND_RESULT_OUT_OF_RANGE`. A painter may draw models too
 (`load_model`, `draw_model`, `release_model`, all three or none).
 `<argand/gpu.h>` (`Argand::gpu`) is a painter of both: OpenGL ES 3 through EGL, loaded by
 `argand_gpu_open`, which is `ARGAND_RESULT_UNSUPPORTED_CAPABILITY` where there is
@@ -3315,7 +3337,10 @@ one thread.
 A transition copies its options and validates them: a zero record is a
 NATIVE 30 x 14 rectangle under the stock camera, a member with a bit in
 `set` replaces its stock value even when zero, and out-of-range or
-non-finite values are `ARGAND_RESULT_OUT_OF_RANGE`. `argand_window_transition_mesh`
+non-finite values are `ARGAND_RESULT_OUT_OF_RANGE`. A POLYGON shape takes
+three points or more, and up to `max_polygon_points` (zero for
+`ARGAND_WINDOW_POLYGON_MAX`, 64); more is `ARGAND_RESULT_OUT_OF_RANGE`.
+`argand_window_transition_mesh`
 fills a panel mesh (NATIVE and SOURCE) and `argand_window_transition_splat` a
 splat panel (TEXEL) at a visibility in [0, 1]; the record borrows the
 transition. Below a visibility of 0.001 a mesh draws nothing, at 0 a splat
@@ -3341,17 +3366,20 @@ header names 24 stock materials (`argand_material_stock_count`, `_info`,
 kind, each over a palette of its own. `argand_material_stock` fills a complete
 `ArgandStockMaterial` (the ink paint, the material hook with its conversion,
 the pattern record, the arrays a channel paint reads) and binds it; it
-refuses an unknown name, a palette longer than the material takes (32 for a
-pattern material, 8 for `indexed`, none for the other channel materials),
-a period or base for a channel material and an invalid result with
-`ARGAND_RESULT_INVALID_ARGUMENT`, leaving `*out` unchanged. The record points
-into itself: after a copy, or after replacing its ink, call
+refuses an unknown name, a palette for a channel material other than
+`indexed`, a period or base for a channel material and an invalid result
+with `ARGAND_RESULT_INVALID_ARGUMENT`, leaving `*out` unchanged. A palette in
+the options is borrowed, of any length, and must outlive the material; with
+none, the palette is the library's stock colors. The record points into
+itself: after a copy, or after replacing its ink, call
 `argand_material_stock_bind` (or `argand_material_stock_hook`, which binds) on the
 copy. The installed hook borrows the record.
 
 `ArgandPatternMaterial` is a plain record; `argand_pattern_material_defaults` gives
 the stock values and `argand_pattern_material_valid` checks every member against
-the ranges the header lists. `argand_pattern_material_field`, `_palette` and
+the ranges the header lists. Its palette is borrowed (`palette` and
+`palette_count`, at least one color; a count with no palette is invalid):
+set both together, since the stock palette has five colors. `argand_pattern_material_field`, `_palette` and
 `_color` and the three samplers refuse an invalid record with
 `ARGAND_RESULT_INVALID_ARGUMENT`, so a material hook drawing one fails its frame.
 A field or palette hook replaces the stock formula and may call it; its
@@ -3439,9 +3467,12 @@ header names 12 stage backgrounds (`argand_stage_background_count`, `_info`,
 kind, and the stage's grid, ink, seed, stars, novas and ripples; an unknown
 name is `ARGAND_RESULT_INVALID_ARGUMENT` and leaves `*out` unchanged.
 `argand_stage_background_valid` checks every member against the ranges the header
-lists, the pattern with `argand_pattern_material_valid`. `argand_stage_create` copies
-a valid record and its impulses (at most 128, borrowed only during the call)
-into one block and refuses an invalid one with `ARGAND_RESULT_INVALID_ARGUMENT`.
+lists, the pattern with `argand_pattern_material_valid`. The star glyphs, star
+colors and nova glyphs are borrowed lists of any length, at least one each; a
+count with no list is invalid. `argand_stage_create` copies a valid record, its
+pattern's palette, those three lists and its impulses (at most 128), all
+borrowed only during the call, into one block and refuses an invalid one with
+`ARGAND_RESULT_INVALID_ARGUMENT`.
 
 `argand_stage_layers` fills two backdrop layers whose callbacks are the header's
 public formulas: a FIELD layer on the record's grid (`argand_stage_field_scalar`
@@ -3468,7 +3499,12 @@ dot starfield beside a stage is refused, as are `stageOptions` without
 Include `<argand/prompt_material.h>` and link `Argand::argand`. The
 header names 16 stock prompt materials (`argand_prompt_material_count`,
 `_info`, `_find`); `argand_prompt_material_stock` fills a complete
-`ArgandPromptMaterial` for a name, and any member may then change.
+`ArgandPromptMaterial` for a name, and any member may then change. Its
+`palette`, `star_palette` and `glyphs` point at storage and a count (any
+count; at least one color in each palette): a stock material's point at
+the library's, the caller keeps its own while a material draws, and
+`argand_prompt_surface_mount` and `_set` copy them with the text, so a
+surface keeps nothing of the caller's.
 `argand_prompt_material_valid` checks every member against the ranges the
 header lists; `argand_prompt_material_field`, `_star`, `_hue` and
 `argand_prompt_surface_mount` and `_set` refuse an invalid record with
@@ -3483,9 +3519,11 @@ A field, star or hue hook replaces the stock formula of that name and may
 call it; `paint` replaces the effect with any `ArgandPaint`, sampled in cells
 from the origin; `graph` and `wave` replace the layouts' interference graph
 and ribbon wave, whose stock shades `argand_prompt_material_graph` and
-`argand_prompt_material_wave` are public. Every caption a layout draws is a
-member (`captions`, valid UTF-8, copied by the surface); an empty one draws
-nothing. A hook's failure fails the drawing with
+`argand_prompt_material_wave` are public. Every caption a layout draws is in
+`captions`, `caption_count` of them by `ArgandPromptMaterialCaption` (valid
+UTF-8, copied by the surface); an empty one, or one past the count, draws
+nothing. A stock material's captions are the library's: copy them into
+storage of your own before changing one. A hook's failure fails the drawing with
 `ARGAND_RESULT_CALLBACK_FAILED`, which fails the publish and keeps the last
 frame. A star hook's glyph is drawn when it is ASCII, box drawing, a block
 element, braille or one of the stock star dots, and as `?` otherwise.
@@ -3514,8 +3552,10 @@ Include `<argand/notification.h>` and link `Argand::argand`. A notification
 is an ordinary leaf. It owns the authored UTF-8 title, wrapped message,
 action labels and optional dismiss label. Use
 `argand_notification_options_default()` and set a nonzero notification ID.
-Action IDs must be nonzero and unique within the card. A card can display up
-to eight actions and eight message rows. A persistent status can omit both
+Action IDs must be nonzero and unique within the card. A card takes up to
+`max_actions` actions, zero for `ARGAND_NOTIFICATION_MAX_ACTIONS` (8), and more
+is `ARGAND_RESULT_OUT_OF_RANGE`; the actions are kept from the tree's allocator.
+`message_rows` may be any number to `INT32_MAX`. A persistent status can omit both
 the actions and dismiss control and use a zero expiry. The title, when
 present, takes one row ahead of the configured message rows. Each action and
 the optional dismiss control take one row after the message. Smaller layouts
@@ -3864,7 +3904,8 @@ raster's sample backgrounds) and `argand_surface_field_paint` (a painted field,
 on cells) validate it on every call and refuse a bad record with
 `ARGAND_RESULT_INVALID_ARGUMENT`; each draws nothing for the other kind and
 outside the field's life. `argand_weather_arc_draw` draws an `ArgandWeatherArc`
-through a view, refusing a bad tree (a parent that is not an earlier point,
+of any number of points through a view (more than 64 take work storage from
+the raster's allocator for the draw), refusing a bad tree (a parent that is not an earlier point,
 a zero-length segment) or out-of-range timing. Nothing in the header calls
 the platform's libm: every result is the same on every platform.
 
@@ -4167,11 +4208,14 @@ be stored and simply produce no ray hit.
 
 `argand_spatial_mesh_decode_obj` reads a length-delimited polygonal Wavefront
 OBJ input. It accepts three-coordinate `v` and `vn` records, one to three
-coordinates on `vt`, and three to 256 corners per face. Coordinates use
+coordinates on `vt`, and three to 256 corners per face, which
+`argand_spatial_mesh_decode_obj_with` takes as `max_face_vertices`; a face
+with more is `OUT_OF_RANGE`. Coordinates use
 ASCII decimals with optional signs and decimal exponents. Each numeric
-field has a 128-byte limit. Decimal conversion rounds to nearest-even
-binary64 independently of process locale and rejects values that round
-to infinity. Missing texture coordinates default to
+field has a limit of 128 bytes, which `argand_spatial_mesh_decode_obj_with`
+takes as `max_number_bytes`; a longer field is `OUT_OF_RANGE`. Decimal
+conversion rounds to nearest-even binary64 at any length, independently of
+process locale, and rejects values that round to infinity. Missing texture coordinates default to
 zero, and supplied U and V values are preserved. Arrange image rows to
 match the authored V convention. Normals and optional third texture
 coordinates are validated and the resulting mesh stores positions and
@@ -4387,13 +4431,16 @@ the analytic unnormalized normal `(-dx,1,-dz)`.
 
 ### Flow and thickness
 
-`argand_flow_sample` takes up to eight serial stages and 64 sorted,
+`argand_flow_sample` takes up to `ARGAND_FLOW_MAX_STAGES` (eight) serial
+stages and 64 sorted,
 nonoverlapping half-open inlet segments. Each segment supplies a
 constant rate in cubic world units per second between two timestamps
 in microseconds. Rate is in [0, 1,000,000]. Outside the segments the
 inlet supplies zero. The sample has a port for the inlet and for each
-successive outlet. Port volume is cumulative through the query time.
-A port's rate is instantaneous. At a step discontinuity on an
+successive outlet, written to the caller's storage, which holds one more
+port than its capacity; a capacity below the stage count is refused. Port
+volume is cumulative through the query time. A port's rate is
+instantaneous. At a step discontinuity on an
 unfiltered port it is the value on the right.
 
 Each stage first delays the incoming signal by its transit time, then

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandSurfaceFlowFloat LANGUAGES C)
 
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS argand spatial simulation)
+find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS argand spatial simulation)
 
 add_executable(surface_flow_float main.c surfaces.c weather.c color.c chrome.c)
 target_link_libraries(surface_flow_float PRIVATE Argand::simulation Argand::spatial Argand::argand)

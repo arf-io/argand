@@ -31,6 +31,12 @@ async function workshopPage(browser) {
     await page.goto(pathToFileURL(join(dist, 'Argand-Workshop.html')).href);
     return page;
 }
+// Text nodes that are only "null", "undefined" or "false": a value that should have been left out was turned into words.
+const strayText = page => page.evaluate(`(() => {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), found = [];
+    for (let n; (n = walk.nextNode());)
+        if (/^(?:null|undefined|false)+$/.test(n.textContent.trim())) found.push((n.parentElement.closest('[id]')?.id ?? n.parentElement.tagName) + ': ' + n.textContent.trim());
+    return found; })()`);
 const click = (page, selector, text) => page.evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].find(b => b.textContent === ${JSON.stringify(text)}).click()`);
 
 function runTypeScript(files, name) {
@@ -84,6 +90,7 @@ test('every element op is placed from the palette, edited in the inspector and e
             const id = await page.evaluate('workshop.workshop.selected');
             const element = (await page.evaluate('workshop.project()')).elements.find(e => e.id === id);
             assert.equal(element?.op, p.op, `${p.op} was placed and selected`);
+            assert.deepEqual(await strayText(page), [], `${p.op}: the page shows no left-out value as words`);
             // one field through the generated inspector: the common "enabled" box
             await page.evaluate(`(() => { const f = [...document.querySelectorAll('#workshop-element .field')].filter(f => !f.closest('details'))
                 .find(f => f.querySelector('label')?.textContent === 'enabled');
@@ -213,15 +220,15 @@ int main(void)
 {
     LIST("Text transitions", text_transition, ArgandTextTransitionInfo)
     LIST("Window transitions", window_transition, ArgandWindowTransitionInfo)
-    LIST("Window backgrounds", window_background, ArgandWindowBackgroundInfo)
+    LIST("Window backgrounds", window_background, ArgandNameInfo)
     LIST("Weather", weather, ArgandWeatherInfo)
-    LIST("Surface fields", surface_field, ArgandSurfaceFieldInfo)
-    LIST("Skies", sky, ArgandSkyInfo)
-    LIST("Stage backgrounds", stage_background, ArgandStageBackgroundInfo)
-    LIST("Stage inks", stage_ink, ArgandStageInkInfo)
-    LIST("Prompt looks", prompt_material, ArgandPromptMaterialInfo)
+    LIST("Surface fields", surface_field, ArgandNameInfo)
+    LIST("Skies", sky, ArgandNameInfo)
+    LIST("Stage backgrounds", stage_background, ArgandNameInfo)
+    LIST("Stage inks", stage_ink, ArgandNameInfo)
+    LIST("Prompt looks", prompt_material, ArgandNameInfo)
     LIST("Pattern materials", material_stock, ArgandStockMaterialInfo)
-    LIST("Widget looks", widget_look, ArgandWidgetLookInfo)
+    LIST("Widget looks", widget_look, ArgandNameInfo)
     return 0;
 }
 `;
@@ -231,7 +238,7 @@ test('every stock effect of the SDK is on the Workshop shelf, as the SDK enumera
     mkdirSync(dir, {recursive: true});
     writeFileSync(join(dir, 'main.c'), ENUMERATE);
     writeFileSync(join(dir, 'CMakeLists.txt'), 'cmake_minimum_required(VERSION 3.20)\nproject(enumerate C)\n' +
-        'find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial)\nadd_executable(enumerate main.c)\n' +
+        'find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial)\nadd_executable(enumerate main.c)\n' +
         'target_link_libraries(enumerate PRIVATE Argand::argand Argand::spatial)\n');
     execFileSync('cmake', ['-S', dir, '-B', join(dir, 'build'), `-DCMAKE_PREFIX_PATH=${install}`], {stdio: 'pipe'});
     execFileSync('cmake', ['--build', join(dir, 'build')], {stdio: 'pipe'});

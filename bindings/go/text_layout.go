@@ -63,13 +63,6 @@ func MeasureGlyph(glyph string, width WidthPolicy) (GlyphMetrics, error) {
 	return GlyphMetrics{Presentation: GlyphPresentation(metrics.presentation), Columns: uint8(metrics.columns)}, nil
 }
 
-type TextAlign uint32
-
-const (
-	TextAlignStart  TextAlign = C.ARGAND_TEXT_ALIGN_START
-	TextAlignCenter TextAlign = C.ARGAND_TEXT_ALIGN_CENTER
-	TextAlignEnd    TextAlign = C.ARGAND_TEXT_ALIGN_END
-)
 
 // TextLayoutOptions controls the layout of an immutable text snapshot.
 // A zero TabStop selects four columns. Zero-value bounds are unbounded.
@@ -77,7 +70,7 @@ type TextLayoutOptions struct {
 	Width         WidthPolicy
 	Bounds        Constraints
 	Wrap          WrapMode
-	Align         TextAlign
+	Align         Align
 	BaseDirection Direction
 	TabStop       uint32
 	Ellipsis      bool
@@ -111,7 +104,7 @@ func (options TextLayoutOptions) native() C.ArgandTextLayoutOptions {
 	}
 	return C.ArgandTextLayoutOptions{
 		width: options.Width.native(), bounds: options.Bounds.native(),
-		wrap: C.ArgandWrapMode(options.Wrap), align: C.ArgandTextAlign(options.Align),
+		wrap: C.ArgandWrapMode(options.Wrap), align: C.ArgandAlign(options.Align),
 		base_direction: C.ArgandDirection(options.BaseDirection), tab_stop: C.uint32_t(tabStop),
 		ellipsis: C.bool(options.Ellipsis),
 	}

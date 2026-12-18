@@ -89,10 +89,10 @@ static ArgandResult field_color(void *user, const ArgandBackdropView *view, doub
 }
 
 static ArgandResult star_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth,
-                              ArgandStarLook *out)
+                              ArgandStarLook *out, ArgandStarMark *marks, size_t capacity)
 {
     const AkSky *sky = user;
-    (void)depth;
+    (void)depth; (void)capacity;   /* one mark, and the capacity is at least one */
     const AkStory *story = ak_now();
     (void)view;
     /* The twinkle is the layer's (ArgandStarfield.style.twinkle): the SDK scales
@@ -103,13 +103,13 @@ static ArgandResult star_look(void *user, const ArgandBackdropView *view, const 
     memset(out, 0, sizeof *out);
     out->color = tint;
     out->mark_count = 1;
-    out->marks[0] = (ArgandStarMark){0, 0, alpha * (0.55 + 0.45 * sky->energy), 0, true, ARGAND_STAR_MARK_ALWAYS};
+    marks[0] = (ArgandStarMark){0, 0, alpha * (0.55 + 0.45 * sky->energy), 0, true, ARGAND_STAR_MARK_ALWAYS};
     if (star->luminance > 0.62 && near > 0.12) {
         /* The brighter ones get a glyph instead of a dot: a point, a star,
          * and for the few brightest and nearest a four-pointed one. */
-        out->marks[0].dot = false;
-        out->marks[0].scalar = star->luminance > 0.965 && near > 0.4 ? 0x2726 : star->luminance > 0.88 ? 0x22c6 : 0x00b7;
-        out->marks[0].alpha = ak_clamp(alpha * 1.3, 0.0, 1.0);
+        marks[0].dot = false;
+        marks[0].scalar = star->luminance > 0.965 && near > 0.4 ? 0x2726 : star->luminance > 0.88 ? 0x22c6 : 0x00b7;
+        marks[0].alpha = ak_clamp(alpha * 1.3, 0.0, 1.0);
     }
     /* A streak behind a star that is streaming: longer and brighter the
      * nearer it passes. */
@@ -163,11 +163,11 @@ AkSky *ak_sky_mount(ArgandTree *tree, ArgandNodeId parent, ArgandNodeId *out)
 
     sky->layers[0].kind = ARGAND_BACKDROP_LAYER_FIELD;
     sky->layers[0].field = (ArgandBackdropField){.scalar = field_scalar, .color = field_color, .user = sky,
-                                                 .grid = ARGAND_BACKDROP_HALF, .sampling = ARGAND_SAMPLE_SHAPES};
+                                                 .grid = ARGAND_GLYPHS_HALF_BLOCK, .sampling = ARGAND_GLYPHS_SHAPES};
     sky->layers[1].kind = ARGAND_BACKDROP_LAYER_STARS;
     sky->layers[1].stars = (ArgandStarfield){.source = ARGAND_STARS_LATTICE, .cell_size = 22, .radius = 95, .per_cell = 2,
                                              .output = ARGAND_STARS_GLYPHS, .star = star_at, .look = star_look, .user = sky,
-                                             .tag = {.sampling = ARGAND_SAMPLE_SHAPES}};
+                                             .tag = {.sampling = ARGAND_GLYPHS_SHAPES}};
     /* Every star keeps its own time: a swell and fade, 1.4 to 4.2 seconds a
      * turn, down to a fifth of its light. */
     sky->layers[1].stars.style.twinkle = (ArgandTwinkle){.shape = ARGAND_TWINKLE_SINE, .period_us = 1400000,
@@ -180,7 +180,7 @@ AkSky *ak_sky_mount(ArgandTree *tree, ArgandNodeId parent, ArgandNodeId *out)
     sky->options.view.fov_degrees = 70;
     sky->options.view.near_depth = 0.2;
     sky->options.view.far_depth = 400;
-    sky->options.repaint_us = 33333;
+    sky->options.repaint_us = ARGAND_FRAME_US;
     if (argand_backdrop_mount(tree, parent, (ArgandMountOptions){true, false, false}, &sky->options, &sky->node) != ARGAND_RESULT_OK) {
         free(sky);
         return NULL;
@@ -229,13 +229,13 @@ void ak_sky_haze(AkSky *sky, double depth, double turn_seconds)
     if (sky->haze <= 0.0) {
         argand_sky_destroy(sky->haze_sky);
         sky->haze_sky = NULL;
-        sky->layers[0].field = (ArgandBackdropField){.scalar = field_scalar, .color = field_color, .user = sky, .grid = ARGAND_BACKDROP_HALF, .sampling = ARGAND_SAMPLE_SHAPES};
+        sky->layers[0].field = (ArgandBackdropField){.scalar = field_scalar, .color = field_color, .user = sky, .grid = ARGAND_GLYPHS_HALF_BLOCK, .sampling = ARGAND_GLYPHS_SHAPES};
         return;
     }
     sky->haze_options = (ArgandSkyOptions){.set = ARGAND_SKY_SET_BACKGROUND | ARGAND_SKY_SET_HAZE_DEPTH | ARGAND_SKY_SET_HAZE_TURN | ARGAND_SKY_SET_HAZE_HEADING |
                                                ARGAND_SKY_SET_HAZE_ENERGY | ARGAND_SKY_SET_HAZE_HUE | ARGAND_SKY_SET_HAZE_RANGE | ARGAND_SKY_SET_SAMPLING,
                                        .background = ak_now()->ink, .haze_depth = sky->haze, .haze_turn_s = sky->haze_turn,
-                                       .haze_heading = 0.0, .haze_energy = 1.0, .sampling = ARGAND_SAMPLE_SHAPES};
+                                       .haze_heading = 0.0, .haze_energy = 1.0, .sampling = ARGAND_GLYPHS_SHAPES};
     haze_hues(&sky->haze_options);
     if (sky->haze_sky && argand_sky_update(sky->haze_sky, &sky->haze_options) == ARGAND_RESULT_OK) return;
     ArgandBackdropLayer layers[ARGAND_SKY_LAYERS];

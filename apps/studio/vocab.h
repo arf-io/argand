@@ -1,4 +1,4 @@
-/* What the Studio knows about the SDK: read from the scene registry's own
+/* What Argand Stage knows about the SDK: read from the scene registry's own
  * help document (argand_scene_help), so a new op or field shows up without a
  * change here. */
 #ifndef ARGAND_STUDIO_VOCAB_H
@@ -10,8 +10,8 @@ typedef enum FieldKind {
     FIELD_NUMBER, FIELD_INTEGER, FIELD_BOOLEAN, FIELD_STRING, FIELD_CHOICE, FIELD_COLOR, FIELD_GLYPH,
     FIELD_OBJECT, FIELD_TUPLE, FIELD_RESOURCE, FIELD_CALLBACK, FIELD_ELEMENT, FIELD_PATH,
     FIELD_JSON, FIELD_COMMAND, FIELD_MAP, FIELD_OTHER,
-    FIELD_MEMBER,               /* the Studio's own: an option of another element, named by its path */
-    FIELD_NAMED                 /* the Studio's own: one of a set the screen holds (a palette of a set, a font of a file, a mode) */
+    FIELD_MEMBER,               /* Argand Stage's own: an option of another element, named by its path */
+    FIELD_NAMED                 /* Argand Stage's own: one of a set the screen holds (a palette of a set, a font of a file, a mode) */
 } FieldKind;
 
 typedef struct Field {
@@ -51,14 +51,14 @@ int vocab_count(void);
 const Op *vocab_at(int index);
 /* The fields every element op accepts besides its own (role, enabled,
  * focusable, hitTestable, paintHook, material), without id and parent,
- * which the Studio manages. */
+ * which Argand Stage manages. */
 const Field *vocab_common(int *count);
 int vocab_callback_count(void);
 const Callback *vocab_callback_at(int index);
 /* The field at a dotted path under an op, or NULL. List indexes and tuple
  * positions are digits; the common fields are found too. */
 const Field *vocab_field(const Op *op, const char *path);
-/* The Studio's own members of a piece's data (form.c): "feeds" and "rules", lists of objects whose members are
+/* Argand Stage's own members of a piece's data (form.c): "feeds" and "rules", lists of objects whose members are
  * its fields, and "hidden", a list of element ids. NULL for another name. */
 const Field *studio_data_field(const char *name);
 

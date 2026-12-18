@@ -1,5 +1,5 @@
 # size 80x24
-# The Studio at four window sizes, a label placed in each.
+# Argand Stage at four window sizes, a label placed in each.
 wait 200
 key /
 text Label

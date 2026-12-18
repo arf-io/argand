@@ -38,11 +38,11 @@ static ArgandResult make_sky(void *user, const ArgandSceneArgs *element, const A
     o->kind = SKY_SOURCE;
     o->background = (uint32_t)sky_number(j, 0, "background", 0x111018);
     o->style = (int)sky_number(j, 0, "style", 0);
-    o->sampling = ARGAND_SAMPLE_HYBRID;
+    o->sampling = ARGAND_GLYPHS_HYBRID;
     const uint32_t sampling = argand_json_field(j, 0, "sampling");
     char mode[16] = "";
     if (sampling != ARGAND_JSON_NONE) argand_json_string(j, sampling, mode, sizeof mode, NULL);
-    if (mode[0]) argand_sampling_mode_parse(mode, &o->sampling);
+    if (mode[0]) argand_glyph_style_parse(mode, &o->sampling);
     o->fov = sky_number(j, k->camera, "fov", 65);
     o->near_depth = sky_number(j, k->camera, "near", .15);
     o->far_depth = sky_number(j, k->camera, "far", 500);
@@ -90,7 +90,7 @@ static ArgandResult paint_sky(void *user, ArgandCellLayer *cells, const ArgandLa
         for (int32_t x = 0; !r && x < (int32_t)o.size.columns; x++) {
             ArgandCellView cell;
             r = argand_frame_cell(out, (ArgandCellPoint){x, y}, &cell);
-            if (!r) r = argand_cell_layer_set(cells, (ArgandCellPoint){x, y}, (ArgandLayerCell){.scalar = scalar_of(cell.glyph),
+            if (!r) r = argand_cell_layer_set(cells, (ArgandCellPoint){x, y}, (ArgandDrawnCell){.scalar = scalar_of(cell.glyph),
                                               .foreground = cell.style.foreground, .background = cell.style.background});
         }
     argand_frame_destroy(out);

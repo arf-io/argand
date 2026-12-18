@@ -2,6 +2,6 @@ module github.com/arf-io/argand/apps/players/go
 
 go 1.23
 
-require github.com/arf-io/argand/bindings/go v0.1.0
+require github.com/arf-io/argand/bindings/go v0.3.0
 
 replace github.com/arf-io/argand/bindings/go => ../../../bindings/go

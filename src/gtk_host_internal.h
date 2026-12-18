@@ -78,6 +78,7 @@ struct ArgandGtkHost {
     ArgandCellSize size;        /* DRIVE: the size published */
     ArgandTimeUs time, last_present_time;
     bool presented_once;
+    uint64_t generation;        /* the tree generation the window's cells show; 0 unknown */
 
     /* The cells the window draws, and the glyph bytes they point into. */
     GtkCell *cells, *scratch;

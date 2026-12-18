@@ -1,4 +1,4 @@
-/* A Studio project: pieces placed on a canvas of cells, saved as
+/* An Argand Stage project: pieces placed on a canvas of cells, saved as
  * `argand.project.v2` JSON and compiled to a scene document. */
 #ifndef ARGAND_STUDIO_PROJECT_H
 #define ARGAND_STUDIO_PROJECT_H
@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <argand/canvas.h>
+#include <argand/json.h>
 #include <argand/page_palette.h>
 #include <argand/palette.h>
 
@@ -17,7 +18,7 @@ enum { PROJECT_PIECES = 256, PROJECT_UNDO = 128, PIECE_PARTS = 2048 };
 enum { PROJECT_COLUMNS_MAX = 4000, PROJECT_ROWS_MAX = 2000, PROJECT_CELLS_MAX = 1 << 20 };
 /* The most a file may list: sources of the screen's files, and per piece, lists of live data, rules and hidden parts. */
 enum { SOURCES_MAX = 4096, PIECE_FEEDS = 256, PIECE_RULES = 32, PIECE_HIDDEN = 256 };
-/* What the scene holds with its stock options (ArgandSceneOptions, scene.h), which the Studio's scenes use: 32 triggers,
+/* What the scene holds with its stock options (ArgandSceneOptions, scene.h), which Argand Stage's scenes use: 32 triggers,
  * so 32 rules in all the pieces together, and 256 resources, the screen's own commands and the pieces' resource parts
  * together. A project past either is refused when it loads, not left for the stage to refuse. */
 enum { PROJECT_RULES_MAX = 32, PROJECT_RESOURCES_MAX = 256, PROJECT_COMMANDS_MAX = PROJECT_RESOURCES_MAX };
@@ -45,6 +46,13 @@ typedef struct Piece {
      * an element (compiled to scene triggers); hidden: parts that start
      * hidden, for a rule to show. */
     char *data;
+    /* The pack component it was placed from, while it follows it, or NULL:
+     *   {"pack": NAME, "component": NAME, "was": {the component as it was}}
+     * was: the component's document when the piece last took it. When the
+     * component is changed, what the person changed on the piece is told from
+     * what the component changed by comparing the piece with was, and the piece
+     * takes the component again with those changes of its own (packs.c). */
+    char *placed;
 } Piece;
 
 typedef struct Project {
@@ -65,11 +73,15 @@ typedef struct Project {
     char colors[40];    /* the palette the whole screen is shown in (a page palette, or a shipped one's id), or "": its own */
     char feed[32];      /* a Gallery screen's feed (apps/exhibits/<id>/feed.c) that runs with it, or "" */
     char *sources;      /* where its files came from: [{"id": resource, "from": text}], or NULL */
+    char *script;       /* a Gallery document's steps after its commands, as a list: advance, render, text and paste,
+                         * played over the timeline as the Gallery's player plays them; or NULL */
     Piece pieces[PROJECT_PIECES];
     int count;
 } Project;
 
 void project_init(Project *project, const char *name, int columns, int rows, int story);
+/* Whether a step can be in a screen's script ({"advance": us}, {"render": true}, {"text": s}, {"paste": s}); why not. */
+bool project_script_step(const ArgandJson *j, uint32_t at, const char *what, char *why, size_t capacity);
 /* Where a resource's file came from (a font of the tdfiglet collection, a file by name), kept with the project. */
 void project_source_set(Project *project, const char *id, const char *from);
 bool project_source_get(const Project *project, const char *id, char *out, size_t capacity);
@@ -94,6 +106,9 @@ char *project_commands_json(const Project *project);
 int project_command_find(const Project *project, const char *id);
 /* Whether a screen of columns x rows is within the bounds above; otherwise false with why. */
 bool project_size_valid(double columns, double rows, char *why, size_t capacity);
+/* Whether a define command makes a value a screen may hold among its own commands: one with a path, not under /studio/,
+ * which Argand Stage keeps for the values it makes for a piece's rules. */
+bool project_screen_value(const char *command);
 /* Where a project may hold a command of an op of the scene's vocabulary (vocab.h): "commands,parts" for a resource
  * (the screen's own commands, a piece's parts), "pieces,parts" for an element, "" for anything else, held nowhere. */
 struct Op;

@@ -1,5 +1,5 @@
 // The front page as a visitor uses it, in headless Chrome against the built site: it is scrolled from one part to the
-// next, the program that hangs there runs beside the page and is played where it hangs, the Studio shows itself and
+// next, the program that hangs there runs beside the page and is played where it hangs, Argand Stage shows itself and
 // opens, the characters all is drawn with are chosen, and a lost graphics context comes back.
 //   node site/test/front-page.mjs DIST_DIR [--pictures DIR]
 // It serves DIST_DIR itself on a free local port. Exits 1 with the reasons when a check fails.
@@ -93,8 +93,9 @@ try {
     const calls = await page.evaluate(`(() => { const s = ${STAGE}; return [s.layers.calls, s.layers.grids.size]; })()`);
     expect(calls[0] >= 2 && calls[0] <= calls[1], `one draw for each terminal and none besides: ${calls}`);
     const shapes = () => page.evaluate(`[...${STAGE}.middle.running.grid.scalars].filter(c => c >= 0x2580 && c <= 0x259f || c >= 0x1fb00 && c <= 0x1fbff || c >= 0x1cd00 && c <= 0x1cfff || c >= 0x25e2 && c <= 0x25e5).length`);
+    for (let i = 0; i < 50 && await shapes() <= 200; i++) await wait(100);        // the model is late, and so is the next one
     const parts = await shapes();
-    expect(parts > 200, `the Orrery is drawn in parts of cells: ${parts} of them`);
+    expect(parts > 200, `Fashionably Late is drawn in parts of cells: ${parts} of them`);
 
     // V chooses what all of it is drawn with, the program too.
     const dots = () => page.evaluate(`[...${STAGE}.middle.running.grid.scalars].filter(c => c > 0x2800 && c <= 0x28ff).length`);
@@ -113,7 +114,7 @@ try {
     expect(drawn[1] > drawn[0] && drawn[2] === 0 && !drawn[3] && !drawn[4], `after a lost context the page is drawn again: ${JSON.stringify(drawn)}`);
     if (pictures) await page.screenshot(join(pictures, 'after-a-lost-context.png'));
 
-    // The wheel scrolls past one that is not played. A drag turns the Orrery and plays it; then the wheel is its own.
+    // The wheel scrolls past one that is not played. A drag turns the model and plays it; then the wheel is its own.
     const model = () => page.evaluate(`[...${STAGE}.middle.running.grid.scalars].join()`), told = () => page.evaluate(`${STAGE}.middle.running.told`);
     const scroll = () => page.evaluate('scrollY'), wheel = deltaY => page.call('Input.dispatchMouseEvent', {type: 'mouseWheel', x: there.x, y: there.y, deltaX: 0, deltaY});
     const quiet = await told(), stood = await scroll();
@@ -129,7 +130,7 @@ try {
     await page.mouse('mouseReleased', there.x + 120, there.y);
     await wait(500);
     const before = await scroll();
-    expect(await played(page) && await model() !== was, 'a drag is the Orrery\'s, and plays it');
+    expect(await played(page) && await model() !== was, 'a drag is Fashionably Late\'s, and plays it');
     await wheel(120);
     await wait(500);
     expect((await told()).wheel > quiet.wheel && await scroll() === before, 'and then the wheel is its own');
@@ -164,20 +165,39 @@ try {
     expect(!errorsOf(page).length, `no error is logged: ${errorsOf(page).slice(0, 3).join(' | ')}`);
     await page.close();
 
-    // The Studio shows itself, takes nothing a visitor does, and a press opens the Studio page.
+    // Argand Stage shows itself, takes nothing a visitor does, and a press opens Argand Stage's page.
     page = await front({width: 1500});
     there = await to(page, 'studio');
     const size = await page.evaluate(`[${STAGE}.middle.running.grid.columns, ${STAGE}.middle.running.grid.rows]`);
-    expect(size[0] === 170 && size[1] === 50, `the Studio hangs at the size its demonstration is for: ${size}`);
+    expect(size[0] === 170 && size[1] === 50, `Argand Stage hangs at the size its demonstration is for: ${size}`);
     const screen = await screenOf(page);
     await wait(6000);
     expect(await screenOf(page) !== screen, 'and shows itself at work');
     await page.mouse('mouseMoved', there.x, there.y, {button: 'none'});
     if (pictures) await page.screenshot(join(pictures, 'studio.png'));
     await click(page, there);
-    const arrived = await page.waitFor(`location.pathname.endsWith('/studio/') && document.querySelector('.stage')?.dataset.state === 'running'`, 60000).then(() => true, () => false);
-    expect(arrived, `a press opens the Studio page: ${await page.evaluate('location.pathname')}`);
+    const arrived = await page.waitFor(`location.pathname.endsWith('/stage/') && document.querySelector('.stage')?.dataset.state === 'running'`, 60000).then(() => true, () => false);
+    expect(arrived, `a press opens Argand Stage's page: ${await page.evaluate('location.pathname')}`);
     expect(!errorsOf(page).length, `no error is logged there either: ${errorsOf(page).slice(0, 3).join(' | ')}`);
+    await page.close();
+
+    // The front hangs in a window of itself: the same program, beside the page, which goes from part to part by itself
+    // there, and which the arrows move once it is played.
+    page = await front({width: 1500});
+    there = await to(page, 'front');
+    expect(!!there?.beside && !there.failed, `the front runs in a window of itself, beside the page: ${JSON.stringify(there && {beside: there.beside, failed: there.failed})}`);
+    const inner = await screenOf(page);
+    if (pictures) await page.screenshot(join(pictures, 'front-in-itself.png'));
+    await wait(6500);
+    expect(await screenOf(page) !== inner, 'and goes on by itself');
+    if (pictures) await page.screenshot(join(pictures, 'front-in-itself-later.png'));
+    await click(page, there);
+    expect(await plays(page), 'a press plays it');
+    const keysBefore = (await page.evaluate(`${STAGE}.middle.running.told`)).key, scrolledBefore = await scrollOf(page);
+    await press(page, 'ArrowDown', 'ArrowDown', 40);
+    await wait(700);
+    expect((await page.evaluate(`${STAGE}.middle.running.told`)).key > keysBefore && await scrollOf(page) === scrolledBefore, 'and then the arrow keys are its own, not the page\'s');
+    expect(!errorsOf(page).length, `no error is logged: ${errorsOf(page).slice(0, 3).join(' | ')}`);
     await page.close();
 
     // A finger: scrolling past the program opens nothing, a tap on it plays it.

@@ -18,7 +18,7 @@ typedef struct ArgandModalEditor ArgandModalEditor;
 
 typedef enum ArgandModalAction {
     ARGAND_MODAL_UNBOUND,
-    ARGAND_MODAL_MOVE,          /* value: ArgandModalMotion. */
+    ARGAND_MODAL_MOVE,          /* value: ArgandTextMove. */
     ARGAND_MODAL_OPERATOR,      /* value: ArgandModalOperator; waits for a motion. */
     ARGAND_MODAL_COMMAND,       /* value: ArgandModalCommand. */
     ARGAND_MODAL_REGISTER,      /* The next key names a register. */
@@ -31,11 +31,7 @@ typedef enum ArgandModalAction {
  * non-blank, last character and end are on the caret's hard line. Word
  * motions classify scalars as blank, word or punctuation; big words join
  * the last two. An empty line is a word. */
-typedef enum ArgandModalMotion {
-    ARGAND_MODAL_CHAR_PREVIOUS, ARGAND_MODAL_CHAR_NEXT, ARGAND_MODAL_ROW_UP, ARGAND_MODAL_ROW_DOWN,
-    ARGAND_MODAL_DOCUMENT_START, ARGAND_MODAL_DOCUMENT_END, ARGAND_MODAL_LINE_START, ARGAND_MODAL_LINE_FIRST,
-    ARGAND_MODAL_LINE_LAST, ARGAND_MODAL_LINE_END, ARGAND_MODAL_WORD_NEXT, ARGAND_MODAL_WORD_PREVIOUS, ARGAND_MODAL_WORD_END
-} ArgandModalMotion;
+/* A motion is an ArgandTextMove (editor.h); a modal editor takes every one. */
 /* An operator's range runs from the caret to its motion; word ends and the
  * last character are inclusive. Its own key again, or a row motion, makes
  * it linewise over whole lines. Change over a word from inside one stops

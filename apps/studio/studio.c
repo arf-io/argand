@@ -1,8 +1,8 @@
-/* Argand Studio: where the work is made.
+/* Argand Stage: where the work is made.
  *
  * One component draws the whole desk: a shelf of materials, the stage (the
  * project as a live scene), the material desk, the timeline and the code
- * sheet. Everything on the stage is the SDK's own output; the Studio only
+ * sheet. Everything on the stage is the SDK's own output; Argand Stage only
  * edits the document it is compiled from. */
 #include "studio.h"
 
@@ -17,7 +17,7 @@
 #endif
 
 enum { HIT_SHELF = 1, HIT_LAYER, HIT_STAGE, HIT_HANDLE, HIT_MODE, HIT_LANG, HIT_SHEET, HIT_DESK, HIT_SHELF_AREA, HIT_BUTTON,
-       HIT_SHELF_GROUP, HIT_SHELF_FILTER, HIT_BAR_TAB, HIT_SHELF_PACK, HIT_NAME, HIT_LOOK, HIT_OTHER_LOOKS, HIT_LOOK_AREA, HIT_SHELF_ITEM, HIT_PLACED, HIT_PLACED_AREA };
+       HIT_SHELF_GROUP, HIT_SHELF_FILTER, HIT_BAR_TAB, HIT_SHELF_PACK, HIT_NAME, HIT_LOOK, HIT_OTHER_LOOKS, HIT_LOOK_AREA, HIT_SHELF_ITEM, HIT_PLACED, HIT_SHELF_COMPONENT, HIT_PLACED_AREA };
 enum { HIT_LAYERS_ALL = 60, HIT_LAYERS_AREA, HIT_PIECE_NAME };  /* the pieces under the bar: their heading, the list, the name */
 enum { AREA_STAGE, AREA_DESK, AREA_TIME, AREA_CODE };
 
@@ -32,6 +32,7 @@ static int area;
 
 static void look_step(Studio *studio, int by);
 static void look_place(Studio *studio, int tile);
+static bool component_place(Studio *studio, int component, int tile);
 static void look_follow(Studio *studio, const AkHit *hit);
 
 /* ---- geometry -------------------------------------------------------- */
@@ -473,6 +474,7 @@ static void apply_duplicate(Studio *studio, void *context)
     piece_call(copy, source.called);
     if (source.motion) piece_set_motion(copy, source.motion);
     copy->data = source.data ? sj_dup(source.data) : NULL;
+    copy->placed = source.placed ? sj_dup(source.placed) : NULL;   /* A copy follows the same component. */
     /* Its parts come too, under the copy's own ids. */
     char id[48];
     snprintf(id, sizeof id, "%s", copy->id);
@@ -536,7 +538,10 @@ void studio_undo(Studio *studio, bool redo)
     char share[sizeof studio->project.share], share_date[sizeof studio->project.share_date];
     snprintf(share, sizeof share, "%s", studio->project.share);
     snprintf(share_date, sizeof share_date, "%s", studio->project.share_date);
+    /* Undo leaves the state it is at, redo reaches the next: a component changed from the desk goes with it. */
+    const char *leaving = !redo && studio->history.at > 0 ? studio->history.states[studio->history.at - 1] : NULL;
     const bool ok = redo ? history_redo(&studio->history, &studio->project) : history_undo(&studio->history, &studio->project);
+    if (ok) packs_history(studio, redo ? studio->history.states[studio->history.at - 1] : leaving, redo);
     snprintf(studio->project.share, sizeof studio->project.share, "%s", share);
     snprintf(studio->project.share_date, sizeof studio->project.share_date, "%s", share_date);
     if (!ok) { studio_status(studio, false, redo ? "Nothing to redo." : "Nothing to undo."); return; }
@@ -596,6 +601,7 @@ bool studio_open(Studio *studio, const char *path)
     history_push(&studio->history, &studio->project);
     studio_show_screen(studio);
     studio->rebuild = true;
+    studio->follow_due = true;
     studio->code_stale = true;
     studio->unsaved = studio->edited = false;
     ak_story_set(studio->project.story, studio->now);
@@ -685,6 +691,8 @@ char *studio_sample_json(int index)
     return index >= 0 && index < json_sample_count() ? sj_get(embedded_samples_json, path) : NULL;
 }
 
+static void opened_as_new(Studio *studio, const char *slug);
+
 bool studio_open_sample(Studio *studio, int index)
 {
     char path[16], slug[48], error[240] = "";
@@ -707,6 +715,28 @@ bool studio_open_sample(Studio *studio, int index)
         free(json);
     }
     if (!ok) { studio_status(studio, true, "sample %s: %s", slug, error); return false; }
+    opened_as_new(studio, slug);
+    return true;
+}
+
+bool studio_open_document(Studio *studio, const char *id, const char *title, const char *line, const char *document)
+{
+    char error[240] = "";
+    Project made;
+    if (!document_project(id, title, line, document, studio->project.story, &made, error, sizeof error)) {
+        project_clear(&made);
+        studio_status(studio, true, "%s: %s", id, error);
+        return false;
+    }
+    project_clear(&studio->project);
+    studio->project = made;
+    opened_as_new(studio, id);
+    return true;
+}
+
+/* A sample or a Gallery document just made the project: a new screen of its own, unsaved, at its start. */
+static void opened_as_new(Studio *studio, const char *slug)
+{
     free(studio->import_report);
     studio->import_report = NULL;
     snprintf(studio->file, sizeof studio->file, "%s.argand.json", slug);
@@ -717,6 +747,7 @@ bool studio_open_sample(Studio *studio, int index)
     history_push(&studio->history, &studio->project);
     studio_show_screen(studio);
     studio->rebuild = true;
+    studio->follow_due = true;
     studio->code_stale = true;
     studio->unsaved = studio->edited = false;
     studio->pan_x = studio->pan_y = 0;
@@ -726,7 +757,6 @@ bool studio_open_sample(Studio *studio, int index)
     ak_story_set(studio->project.story, studio->now);
     studio_opened(studio);
     studio_status(studio, false, "%s is open as a new screen; the sample itself stays as it is. Tab uses it; Escape or F2 comes back.", studio->project.name);
-    return true;
 }
 
 void studio_export_to(Studio *studio, const char *directory)
@@ -768,7 +798,7 @@ static void export_project(Studio *studio)
     }
     snprintf(directory, sizeof directory, "%s-export", base);
 #ifndef AK_WEB_PAGE
-    /* Where it goes is said whole: the folder the Studio was started in is nowhere on the screen. */
+    /* Where it goes is said whole: the folder Argand Stage was started in is nowhere on the screen. */
     char from[400];
     if (directory[0] != '/' && getcwd(from, sizeof from)) snprintf(directory, sizeof directory, "%s/%.500s-export", strcmp(from, "/") ? from : "", base);
     struct stat held;
@@ -849,6 +879,118 @@ static int shelf_first(const Studio *studio)
     return -1;
 }
 
+/* The shelf, unfiltered: what ships by what things are (catalog.c), a row for each component, whose looks the board
+ * shows; then the whole screens, the person's own components that stand under none of them, and any other pack. The
+ * last three headings fold by the last three bits. */
+enum { FOLD_SCREENS = 29, FOLD_YOURS = 30, FOLD_PACKS = 31 };
+typedef enum ShelfLine { LINE_HEADING, LINE_COMPONENT, LINE_PACK, LINE_ITEM } ShelfLine;
+typedef struct ShelfRow { ShelfLine kind; int data, count; const char *label; } ShelfRow;
+
+static ShelfRow *shelf_rows;
+static int shelf_row_count, shelf_row_capacity;
+
+static void shelf_row(ShelfLine kind, int data, int count, const char *label)
+{
+    if (shelf_row_count == shelf_row_capacity) {
+        const int more = shelf_row_capacity ? shelf_row_capacity * 2 : 256;
+        ShelfRow *grown = realloc(shelf_rows, (size_t)more * sizeof *grown);
+        if (!grown) return;
+        shelf_rows = grown;
+        shelf_row_capacity = more;
+    }
+    shelf_rows[shelf_row_count++] = (ShelfRow){kind, data, count, label};
+}
+
+/* A heading, and under it what it holds unless it is folded: false when it is. */
+static bool shelf_heading(const Studio *studio, const char *title, int bit, int count)
+{
+    shelf_row(LINE_HEADING, bit, count, title);
+    return !(studio->shelf_folded >> bit & 1u);
+}
+
+static void paint_catalog(Studio *studio, const AkInk *ink, int x, int w, int list_y, int list_h)
+{
+    const AkStory *s = ak_now();
+    const ArgandRgba none = {0, 0, 0, 0};
+    shelf_row_count = 0;
+    for (int g = 0; g < catalog_group_count(); ++g) {
+        int count = 0;
+        for (int c = 0; c < catalog_count(); ++c) count += catalog_group_of(c) == g;
+        if (!count || !shelf_heading(studio, catalog_group(g), g, count)) continue;
+        for (int c = 0; c < catalog_count(); ++c)
+            if (catalog_group_of(c) == g) shelf_row(LINE_COMPONENT, c, catalog_looks(c, NULL, 0), catalog_name(c));
+    }
+    int screens = 0, yours = 0, others = 0;
+    for (int g = 0; g < pack_group_count(); ++g) {
+        int components = 0;
+        const PackItem *first = pack_group(g, &components);
+        if (first && !first->own) { if (catalog_screens(first->pack)) ++screens; else if (!catalog_lists(first->pack)) ++others; }
+    }
+    for (int i = 0; i < pack_item_count(); ++i) yours += pack_item(i)->own && catalog_of_item(i) < 0;
+    for (int part = 0; part < 3; ++part) {
+        static const char *const titles[3] = {"SCREENS", "YOUR OWN", "PACKS"};
+        static const int bits[3] = {FOLD_SCREENS, FOLD_YOURS, FOLD_PACKS};
+        const int count = part == 0 ? screens : part == 1 ? yours : others;
+        if (!count || !shelf_heading(studio, titles[part], bits[part], count)) continue;
+        if (part == 1) {
+            for (int i = 0; i < pack_item_count(); ++i)
+                if (pack_item(i)->own && catalog_of_item(i) < 0) shelf_row(LINE_ITEM, i, 0, pack_item(i)->title);
+            continue;
+        }
+        for (int g = 0; g < pack_group_count(); ++g) {
+            int components = 0;
+            const PackItem *first = pack_group(g, &components);
+            if (!first || first->own || (part == 0) != catalog_screens(first->pack) || (part == 2 && catalog_lists(first->pack))) continue;
+            shelf_row(LINE_PACK, g, components, first->pack_title);
+        }
+    }
+    /* A heading after the first stands a line below what is above it. */
+    int total = 0;
+    for (int r = 0; r < shelf_row_count; ++r) total += 1 + (r > 0 && shelf_rows[r].kind == LINE_HEADING);
+    if (studio->shelf_scroll > total - list_h) studio->shelf_scroll = total - list_h;
+    if (studio->shelf_scroll < 0) studio->shelf_scroll = 0;
+    int row = list_y - studio->shelf_scroll;
+    for (int r = 0; r < shelf_row_count; ++r, ++row) {
+        const ShelfRow *one = &shelf_rows[r];
+        if (r > 0 && one->kind == LINE_HEADING) ++row;
+        if (row < list_y || row >= list_y + list_h) continue;
+        if (one->kind == LINE_HEADING) {
+            const bool folded = studio->shelf_folded >> one->data & 1u;
+            ak_glyph(ink, x + 2, row, folded ? "\xe2\x96\xb8" : "\xe2\x96\xbe", s->faint, none);
+            char upper[48];
+            size_t k = 0;
+            for (; one->label[k] && k + 1 < sizeof upper; ++k) upper[k] = (char)(one->label[k] >= 'a' && one->label[k] <= 'z' ? one->label[k] - 32 : one->label[k]);
+            upper[k] = 0;
+            ak_spaced(ink, x + 4, row, upper, s->faint);
+            if (folded) ak_textf(ink, x + w - 4, row, s->faint, "%d", one->count);
+            ak_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF_GROUP, one->data);
+            continue;
+        }
+        const BoardKind kind = one->kind == LINE_COMPONENT ? BOARD_COMPONENT : one->kind == LINE_ITEM ? BOARD_PACK : BOARD_GROUP;
+        int index = one->data;
+        if (one->kind == LINE_PACK) {
+            int components = 0;
+            const PackItem *first = pack_group(one->data, &components);
+            index = first ? (int)(first - pack_item(0)) : -1;
+        }
+        const bool on = studio->look_open && studio->look_kind == kind && studio->look_index == index;
+        if (on) ak_fill(ink, x + 1, row, w - 2, 1, ak_alpha(s->c, 0.9));
+        /* A component wears the mark of its first look where that is one of the shelf's; a pack, a pack's. */
+        const char *mark = "\xe2\x96\xa6";
+        if (one->kind == LINE_COMPONENT) {
+            CatalogLook first;
+            if (catalog_looks(one->data, &first, 1) >= 1 && first.starter >= 0) mark = starter_at(first.starter)->mark;
+        } else if (one->kind == LINE_ITEM) mark = "\xe2\x97\x86";
+        const AkType marked = {.fg = on ? s->ink : s->c, .max = 3};
+        ak_type(ink, x + 2, row, mark, &marked);
+        const AkType label = {.fg = on ? s->ink : s->text, .max = w - 12};
+        ak_type(ink, x + 6, row, one->label, &label);
+        if (one->kind != LINE_ITEM && one->count > 1) ak_textf(ink, x + w - 5, row, on ? s->ink : s->faint, "%3d", one->count);
+        ak_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1,
+                    one->kind == LINE_COMPONENT ? HIT_SHELF_COMPONENT : one->kind == LINE_ITEM ? HIT_SHELF_ITEM : HIT_SHELF_PACK, one->data);
+    }
+}
+
 static void paint_shelf(Studio *studio, const AkInk *ink, int x, int y, int w, int h)
 {
     const AkStory *s = ak_now();
@@ -868,6 +1010,7 @@ static void paint_shelf(Studio *studio, const AkInk *ink, int x, int y, int w, i
     }
     ak_hits_add(&studio->hits, ink, x + 1, y + 2, w - 2, 1, HIT_SHELF_FILTER, 0);
     const int list_y = y + 4, list_h = h - 4;
+    if (!filtering) { paint_catalog(studio, ink, x, w, list_y, list_h); return; }
     /* Keep the scroll within the list. */
     int total = 0, group_index = -1;
     const char *group = "";
@@ -1240,12 +1383,13 @@ static void paint_sheet(Studio *studio, const AkInk *ink, int w, int h, double o
 /* What the help says: what a person does, and what it does. The descriptions are plain ASCII: they are wrapped by
  * the byte. */
 static const char *const help_lines[][2] = {
-    {"click a component", "place it at the centre of the stage, selected; they are under BUILD"},
+    {"click a component", "place it at the centre of the stage, selected; they are under BUILD, by what they are"},
     {"/  then type", "filter the components; enter places the first match"},
     {"drag a piece", "move it; edges snap to their neighbours"},
     {"click a piece again", "select the one beneath it"},
     {"wheel  shift+wheel", "pan a screen larger than the stage; over the desk or a sheet, move its rows; over a number being typed on, step it"},
     {"right-drag  ctrl+drag", "pan; ctrl+arrows and page up/down too"},
+    {"point at one", "a component's looks, each drawn live, your own made from them, then more ways to draw it; click one to place it"},
     {"drag a \xe2\x97\x86 handle", "resize it"},
     {"arrows / shift+arrows", "nudge / resize by a cell"},
     {"desk", "click a value to edit it; press or drag on a number's line to slide it"},
@@ -1253,7 +1397,7 @@ static const char *const help_lines[][2] = {
     {"click a colour", "the colour picker: seven spaces, alpha, the colours that go with it, the nine colour stories and the palettes of the SDK; enter opens it too"},
     {"in the picker", "tab and arrows move; o l r i h v c go to a space, s to the stories and palettes, where u gives the screen the story that is shown; m to the colours that go with it, where space or a click takes one and ctrl+c or a right-click copies it; # types a colour; n takes the nearest a screen shows; enter keeps it, escape puts back what there was"},
     {"#  on a colour row", "types a colour: #3366cc, or # and a space with its channels, #oklch 0.7 0.12 250"},
-    {"enter  backspace", "on a desk row: edit its value; clear it or put it back to its default"},
+    {"enter  backspace", "on a desk row: edit its value; clear it or put it back to its default (a placed component's)"},
     {"while typing", "a value opens chosen whole: type over it, or arrows, home, end and a click put the caret in it; ctrl+a chooses all, ctrl+u clears, ctrl+z puts the value back; enter or a click elsewhere keeps what is typed, escape does not"},
     {"ctrl+c  ctrl+x", "copy or cut the value of the desk row in focus, what is being typed, or a colour in the picker; on the code sheet copy the program; a paste goes into the row or the field"},
     {"o  or  All options", "every option of the piece, in layers"},
@@ -1273,9 +1417,9 @@ static const char *const help_lines[][2] = {
     {"c", "the code sheet: the program this screen is"},
     {"ctrl+s  ctrl+e", "save to the library; export applications"},
     {"ctrl+z  ctrl+y", "undo; redo"},
-    {"1 to 8", "the colours of the Studio, and those that pieces placed from then on start with"},
+    {"1 to 8", "the colours of Argand Stage, and those that pieces placed from then on start with"},
     {"ctrl+o", "the sample screens: open one to see how it is made"},
-    {"i", "open a design (.json), or import a program in C, Rust, Go, Python or TypeScript; a file dropped on the Studio is read too"},
+    {"i", "open a design (.json), or import a program in C, Rust, Go, Python or TypeScript; a file dropped on Argand Stage is read too"},
     {"p  or  packs", "ready components: preview, place, apply a flight"},
     {"ctrl+l", "the library: saved screens, their history, share"},
     {"m  or  menu", "the menu: every function of the top bar"},
@@ -1332,9 +1476,9 @@ static void paint_help(Studio *studio, const AkInk *ink, int w, int h)
     ak_clear(ink, bx, by, bw, bh, s->deep);
     const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->b, 0.6), .sheen = ak_alpha(s->bright, 0.8), .sheen_at = ink->t * 0.06};
     ak_frame(ink, bx, by, bw, bh, &frame);
-    /* Spaced, the title is 39 cells: a box that cannot hold that has it plain. */
-    if (bw >= 46) ak_spaced(ink, bx + 3, by + 1, "HOW THE STUDIO WORKS", s->bright);
-    else ak_text(ink, bx + 3, by + 1, "HOW THE STUDIO WORKS", s->bright);
+    /* Spaced, the title is 43 cells: a box that cannot hold that has it plain. */
+    if (bw >= 50) ak_spaced(ink, bx + 3, by + 1, "HOW ARGAND STAGE WORKS", s->bright);
+    else ak_text(ink, bx + 3, by + 1, "HOW ARGAND STAGE WORKS", s->bright);
     int line = 0;
     for (int i = 0; i < HELP_LINES; ++i) {
         bool first = !stacked;
@@ -1514,7 +1658,7 @@ static ArgandResult studio_paint(const void *state, ArgandPaintContext *paint, A
         else if (w >= 128) {
             x += ak_text(&bar, x + 2, 1, "/", s->faint) + 4;
             const AkType sub = {.fg = s->text, .spacing = 1};
-            x += ak_type(&bar, x, 1, "STUDIO", &sub) + 4;
+            x += ak_type(&bar, x, 1, "STAGE", &sub) + 4;
         } else x += 3;
         paint_name(studio, &ink, &bar, x);
     }
@@ -1670,7 +1814,7 @@ static void place_says(Studio *studio, const int was[4], const int box[4], bool 
     else studio_status(studio, false, "%s is at %d,%d now%s.", piece->id, box[0], box[1], when);
 }
 
-/* The colours of one of the eight stories: the Studio's own, and those that pieces placed from now on start with. It
+/* The colours of one of the eight stories: Argand Stage's own, and those that pieces placed from now on start with. It
  * is kept with the screen, so it is a change like any other. The colours on show follow the project (studio_frame). */
 void studio_take_story(Studio *studio, int story)
 {
@@ -1678,7 +1822,7 @@ void studio_take_story(Studio *studio, int story)
     if (story == studio->project.story) { studio_status(studio, false, "The colours are those of %s already.", name); return; }
     studio->project.story = story;
     commit(studio);
-    studio_status(studio, false, "The Studio, and the pieces you place next, have the colours of %s.%s Ctrl+Z goes back.", name,
+    studio_status(studio, false, "Argand Stage, and the pieces you place next, have the colours of %s.%s Ctrl+Z goes back.", name,
                   studio->project.count ? " The ones already here keep theirs." : "");
 }
 
@@ -1716,7 +1860,7 @@ static void drag_slot(Studio *studio, const int box[4])
     slot_update(studio, &shown);
 }
 
-/* Whether the keys go to the screen being used: not while the help lies over it or something of the Studio's is typed. */
+/* Whether the keys go to the screen being used: not while the help lies over it or something of Argand Stage's is typed. */
 static bool screen_has_keys(const Studio *studio)
 {
     return studio->interact && !studio->help_open && !studio->naming && !studio->pieces.naming && !studio->editing && !studio->shelf_typing && !studio->length_focus;
@@ -1998,12 +2142,13 @@ static void on_down(Studio *studio, ArgandCellPoint at, uint32_t button, uint32_
     if (studio->editing && hit->id != form_hit()) (void)form_commit(studio, false);
     if (hit->id != HIT_PIECE_NAME) piece_naming_end(studio, true);
     if (hit->id != timeline_hit_loop() && hit->id != timeline_hit_length()) studio->length_focus = studio->length_typing = false;
-    if (hit->id != HIT_SHELF_FILTER && hit->id != HIT_SHELF && hit->id != HIT_SHELF_ITEM && hit->id != HIT_LOOK && hit->id != HIT_LOOK_AREA && hit->id != HIT_OTHER_LOOKS) studio->shelf_typing = false;
+    if (hit->id != HIT_SHELF_FILTER && hit->id != HIT_SHELF && hit->id != HIT_SHELF_ITEM && hit->id != HIT_SHELF_COMPONENT && hit->id != HIT_LOOK && hit->id != HIT_LOOK_AREA && hit->id != HIT_OTHER_LOOKS) studio->shelf_typing = false;
     if (hit->id == HIT_OTHER_LOOKS) { board_shuffle(studio->now); return; }
     if (hit->id == HIT_LOOK) { look_place(studio, hit->data); studio->shelf_typing = false; return; }
     if (hit->id == HIT_LOOK_AREA) return;
     studio_look_close(studio);
     if (hit->id == HIT_SHELF) { place(studio, hit->data); area = AREA_STAGE; studio->shelf_typing = false; }
+    else if (hit->id == HIT_SHELF_COMPONENT) { if (component_place(studio, hit->data, -1)) { area = AREA_STAGE; studio->shelf_typing = false; } }
     else if (hit->id == HIT_SHELF_ITEM) { if (pack_place(studio, hit->data, false)) { area = AREA_STAGE; studio->shelf_typing = false; studio->shelf_filter[0] = 0; } }
     else if (hit->id == HIT_SHELF_FILTER) { studio->shelf_typing = true; studio->shelf_scroll = 0; }
     else if (hit->id == HIT_SHELF_GROUP) studio->shelf_folded ^= 1u << (hit->data & 31);
@@ -2181,6 +2326,7 @@ void studio_look_close(Studio *studio) { look_at(studio, BOARD_NOTHING, -1); }
 static void look_follow(Studio *studio, const AkHit *hit)
 {
     if (hit && hit->id == HIT_SHELF) look_at(studio, BOARD_STARTER, hit->data);
+    else if (hit && hit->id == HIT_SHELF_COMPONENT) look_at(studio, BOARD_COMPONENT, hit->data);
     else if (hit && hit->id == HIT_SHELF_ITEM) look_at(studio, BOARD_PACK, hit->data);
     else if (hit && hit->id == HIT_SHELF_PACK && hit->data >= 0) {
         int components = 0;
@@ -2203,10 +2349,27 @@ static void look_step(Studio *studio, int by)
     studio->look_since = studio->now - 1000000;      /* asked for outright: at once */
 }
 
+/* A look of one of the shelf's components, as it is: a starter, or a pack's component, which the piece then follows.
+ * tile -1 is the component's first look. */
+static bool component_place(Studio *studio, int component, int tile)
+{
+    int starter = board_tile_starter(tile), pack = board_tile_pack(tile);
+    if (tile < 0) {
+        CatalogLook first;
+        if (catalog_looks(component, &first, 1) < 1) return false;
+        starter = first.starter;
+        pack = first.pack;
+    }
+    if (starter >= 0) { place(studio, starter); return true; }
+    if (pack >= 0) return pack_place(studio, pack, false);
+    return board_place(studio, tile);
+}
+
 /* A tile pressed, or Enter on it: what it shows goes on the screen. */
 static void look_place(Studio *studio, int tile)
 {
-    if (studio->look_kind == BOARD_STARTER && tile < 0) place(studio, studio->look_index);
+    if (studio->look_kind == BOARD_COMPONENT) { if (!component_place(studio, studio->look_index, tile)) return; }
+    else if (studio->look_kind == BOARD_STARTER && tile < 0) place(studio, studio->look_index);
     else if ((studio->look_kind == BOARD_GROUP || studio->look_kind == BOARD_PACK) && tile < 0) (void)pack_place(studio, studio->look_index, false);
     else if (!board_place(studio, tile)) return;
     studio_look_close(studio);
@@ -2379,7 +2542,8 @@ static ArgandResult studio_event(void *state, ArgandEventContext *context, const
         else if (hit && hit->id == HIT_SHEET) { studio->code_scroll += dy * 3; area = AREA_CODE; }
         else if (hit && hit->id == form_hit()) form_wheel(studio, &studio->desk, (hit->data >> 8) & 0xffff, dy);
         else if (hit && hit->id == HIT_DESK) form_wheel(studio, &studio->desk, -1, dy);
-        else if (hit && (hit->id == HIT_SHELF || hit->id == HIT_SHELF_AREA || hit->id == HIT_SHELF_GROUP || hit->id == HIT_SHELF_FILTER || hit->id == HIT_SHELF_PACK || hit->id == HIT_SHELF_ITEM)) {
+        else if (hit && (hit->id == HIT_SHELF || hit->id == HIT_SHELF_AREA || hit->id == HIT_SHELF_GROUP || hit->id == HIT_SHELF_FILTER || hit->id == HIT_SHELF_PACK || hit->id == HIT_SHELF_ITEM ||
+                        hit->id == HIT_SHELF_COMPONENT)) {
             studio->shelf_scroll += dy * 2;
             if (studio->shelf_scroll < 0) studio->shelf_scroll = 0;
         }
@@ -2430,7 +2594,7 @@ bool studio_mount(Studio *studio, ArgandNodeId parent)
     studio->language = LANG_C;
     for (int k = 0; k < 4; ++k) ak_spring_set(&studio->sel[k], 0.0, 0.06, 0);
     ak_spring_set(&studio->sheet, 0.0, 0.10, 0);
-    /* The Studio is the base of a modal stack; the options sheet and the pickers go on top. */
+    /* Argand Stage is the base of a modal stack; the options sheet and the pickers go on top. */
     ArgandNodeId base;
     if (!layers_mount(studio, parent, &base)) return false;
     return argand_tree_mount(studio->tree, base, &studio_ops, studio, (ArgandMountOptions){true, true, true}, &studio->node) == ARGAND_RESULT_OK;

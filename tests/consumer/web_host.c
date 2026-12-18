@@ -378,13 +378,17 @@ static void refusals(void)
         CHECK(argand_web_host_open(app.tree, 0, NULL, &o, &web) == ARGAND_RESULT_INVALID_ARGUMENT && web == sentinel);
     }
     const ArgandWebHostOptions bad[] = {
-        {.port = 80}, {.max_clients = 17}, {.mode = (ArgandWebHostMode)2}, {.access = (ArgandWebHostAccess)2},
+        {.port = 80}, {.mode = (ArgandHostMode)2}, {.access = (ArgandWebHostAccess)2},
         {.motion = (ArgandMotionPolicy)7}, {.title = "\xff"}, {.max_size = {1025, 10}}, {.max_size = {10, 513}},
         {.min_size = {30, 6}, .max_size = {20, 10}}, {.min_size = {1000, 60}, .max_size = {1024, 512}},
         {.size = {10, 0}},
     };
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i)
         CHECK(argand_web_host_open(app.tree, 0, NULL, &bad[i], &web) == ARGAND_RESULT_INVALID_ARGUMENT && web == sentinel);
+    /* Browsers and pending connections are settings with no limit but their int type's. */
+    const ArgandWebHostOptions past[] = {{.max_clients = UINT32_MAX}, {.max_pending = UINT32_MAX}, {.max_clients = 2147483647u}};
+    for (size_t i = 0; i < sizeof past / sizeof *past; ++i)
+        CHECK(argand_web_host_open(app.tree, 0, NULL, &past[i], &web) == ARGAND_RESULT_OUT_OF_RANGE && web == sentinel);
     const ArgandWebHostOptions zero = {0};
     CHECK(argand_web_host_open(NULL, 0, NULL, &zero, &web) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_web_host_open(app.tree, 0, NULL, NULL, &web) == ARGAND_RESULT_INVALID_ARGUMENT);
@@ -423,7 +427,7 @@ static void defaults_and_v6(void)
     char first[128];
     snprintf(first, sizeof first, "%s", url);
     CHECK(strcmp(first, argand_web_host_url(web)) != 0);  /* a fresh secret per call */
-    ArgandWebPollFd fds[4];
+    ArgandPollFd fds[4];
     CHECK(argand_web_host_poll_fds(web, fds, 4) == 1 && fds[0].want_read && !fds[0].want_write);
     ArgandTimeUs due;
     CHECK(argand_web_host_deadline(web, &due) && due == 0);  /* DRIVE has not sized its tree yet */
@@ -433,7 +437,7 @@ static void defaults_and_v6(void)
     CHECK(argand_web_host_step(web, 1, NULL, &step) == ARGAND_RESULT_WRONG_PHASE);
     argand_web_host_destroy(web);
 
-    const ArgandWebHostOptions v6 = {.bind_address = "::1", .mode = ARGAND_WEB_HOST_MIRROR};
+    const ArgandWebHostOptions v6 = {.bind_address = "::1", .mode = ARGAND_HOST_MODE_MIRROR};
     if (argand_web_host_open(app.tree, 0, NULL, &v6, &web) != ARGAND_RESULT_OK) {
         printf("::1 unavailable on this machine; the IPv6 check did not run\n");
         return;
@@ -469,7 +473,7 @@ static void key_parity(void)
         {"\x1b[1;5C", 6, "{\"type\":\"key\",\"key\":1114125,\"mods\":4}"},
     };
     ArgandWebHost *web = NULL;
-    const ArgandWebHostOptions o = {.mode = ARGAND_WEB_HOST_DRIVE, .size = {40, 12}};
+    const ArgandWebHostOptions o = {.mode = ARGAND_HOST_MODE_DRIVE, .size = {40, 12}};
     CHECK(argand_web_host_open(app.tree, 0, NULL, &o, &web) == ARGAND_RESULT_OK);
     app.web = web;
     char query[64];
@@ -533,7 +537,7 @@ static void sigpipe(void)
     struct sigaction before, after;
     CHECK(sigaction(SIGPIPE, NULL, &before) == 0 && before.sa_handler == SIG_DFL);
     ArgandWebHost *web = NULL;
-    const ArgandWebHostOptions o = {.mode = ARGAND_WEB_HOST_DRIVE, .size = {400, 120}};
+    const ArgandWebHostOptions o = {.mode = ARGAND_HOST_MODE_DRIVE, .size = {400, 120}};
     app.content = 2;
     CHECK(argand_web_host_open(app.tree, 0, NULL, &o, &web) == ARGAND_RESULT_OK);
     char query[64];
@@ -559,7 +563,7 @@ static void sigpipe(void)
 static void encode_failure(void)
 {
     ArgandWebHost *web = NULL;
-    const ArgandWebHostOptions o = {.mode = ARGAND_WEB_HOST_DRIVE, .size = {40, 12}};
+    const ArgandWebHostOptions o = {.mode = ARGAND_HOST_MODE_DRIVE, .size = {40, 12}};
     CHECK(argand_web_host_open(app.tree, 0, NULL, &o, &web) == ARGAND_RESULT_OK);
     char query[64];
     const int fd = upgrade(web, secret_query(web, query, sizeof query));
@@ -582,7 +586,7 @@ static void encode_failure(void)
 static void time_rules(void)
 {
     ArgandWebHost *web = NULL;
-    const ArgandWebHostOptions o = {.mode = ARGAND_WEB_HOST_MIRROR};
+    const ArgandWebHostOptions o = {.mode = ARGAND_HOST_MODE_MIRROR};
     CHECK(argand_web_host_open(app.tree, 100, NULL, &o, &web) == ARGAND_RESULT_OK);
     ArgandWebStep step;
     CHECK(argand_web_host_step(web, 99, NULL, &step) == ARGAND_RESULT_OUT_OF_RANGE);
@@ -634,21 +638,23 @@ static void pool_release(void *context, void *p, size_t bytes, size_t alignment)
     free(p);
 }
 
-static void page_at_occupancy(size_t readers)
+/* A pool of pool pending connections (the stock 64, or max_pending) holding readers backpressured pages. */
+static void page_at_occupancy(size_t readers, size_t pool)
 {
     ArgandWebHost *web = NULL;
-    ArgandWebHostOptions options = {.mode = ARGAND_WEB_HOST_MIRROR};
+    ArgandWebHostOptions options = {.mode = ARGAND_HOST_MODE_MIRROR, .max_pending = pool == ARGAND_WEB_HOST_PENDING_LIMIT ? 0 : (uint32_t)pool};
     RequestMemory memory = {0};
     const ArgandAllocator allocator = {&memory, pool_allocate, pool_release};
     CHECK(argand_web_host_open(app.tree, clock_now, &allocator, &options, &web) == ARGAND_RESULT_OK);
     CHECK(memory.buffers == 0);
     char request[96];
     snprintf(request, sizeof request, "GET / HTTP/1.1\r\nHost: 127.0.0.1:%u\r\n\r\n", (unsigned)argand_web_host_port(web));
-    int pairs[64][2];
+    int pairs[96][2];
+    CHECK(readers <= 96);
     for (size_t i = 0; i < readers; ++i) held_page(web, request, pairs[i]);
     CHECK(memory.buffers == readers);
     memory.refuse = true;
-    if (readers < 64) {
+    if (readers < pool) {
         int empty[2];
         CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, empty) == 0);
         CHECK(fcntl(empty[0], F_SETFL, O_NONBLOCK) == 0);
@@ -661,8 +667,8 @@ static void page_at_occupancy(size_t readers)
     }
     /* At capacity replacement must also work without a fresh allocation. */
     step_web(web, NULL);
-    ArgandWebPollFd fds[ARGAND_WEB_HOST_MAX_POLL_FDS];
-    CHECK(argand_web_host_poll_fds(web, fds, ARGAND_WEB_HOST_MAX_POLL_FDS) == 1 + readers);
+    ArgandPollFd fds[128];
+    CHECK(argand_web_host_poll_fds(web, fds, 128) == 1 + readers);
     for (size_t i = 0; i < readers; ++i) CHECK(fds[1 + i].fd == pairs[i][0] && fds[1 + i].want_write);
 
     /* The ordinary client uses the public loopback listener and receives the
@@ -685,8 +691,8 @@ static void page_at_occupancy(size_t readers)
     CHECK(!memcmp(body, argand_web_host_page, argand_web_host_page_size));
     free(response);
 
-    size_t total = argand_web_host_poll_fds(web, fds, ARGAND_WEB_HOST_MAX_POLL_FDS);
-    size_t displaced = readers == 64 ? 1 : 0;
+    size_t total = argand_web_host_poll_fds(web, fds, 128);
+    size_t displaced = readers == pool ? 1 : 0;
     CHECK(total == 2 + readers - displaced);
     for (size_t i = 0; i < readers; ++i) {
         bool still_sending = false;
@@ -698,8 +704,8 @@ static void page_at_occupancy(size_t readers)
     close(normal);
     argand_web_host_destroy(web);
     CHECK(memory.buffers == 0);
-    printf("pending pool: %zu backpressured socketpairs, complete %zu-byte loopback page, %zu oldest displaced\n",
-           readers, argand_web_host_page_size, displaced);
+    printf("pending pool of %zu: %zu backpressured socketpairs, complete %zu-byte loopback page, %zu oldest displaced\n",
+           pool, readers, argand_web_host_page_size, displaced);
 }
 
 static int unit(void)
@@ -710,9 +716,11 @@ static int unit(void)
     defaults_and_v6();
     time_rules();
     CHECK(argand_web_host_test_pool_order());
-    page_at_occupancy(9);
-    page_at_occupancy(24);
-    page_at_occupancy(64);
+    page_at_occupancy(9, 64);
+    page_at_occupancy(24, 64);
+    page_at_occupancy(64, 64);
+    page_at_occupancy(4, 4);       /* max_pending lowered, and raised past the stock 64 */
+    page_at_occupancy(80, 80);
     key_parity();
     sigpipe();
     encode_failure();
@@ -829,12 +837,12 @@ static void serve_loop(FILE *commands, const char *order)
             fprintf(report, "{\"host_cap_drops\":%zu,\"client_cap_drops\":%zu,\"blocked_drops\":%zu,\"pong_drops\":%zu,"
                     "\"recv_calls\":%zu,\"max_unstarted_frame_bytes\":%zu,\"max_unstarted_hellos\":%zu,"
                     "\"max_control_bytes\":%zu,\"host_total\":%zu,\"pending\":%zu,\"pending_bytes\":%zu,\"evictions\":%zu,\"emfile_stops\":%zu,"
-                    "\"max_queued_sum\":%zu,\"host_total_at_max\":%zu}\n",
+                    "\"max_queued_sum\":%zu,\"host_total_at_max\":%zu,\"grids_copied\":%zu,\"rows_kept\":%zu}\n",
                     c.host_cap_drops, c.client_cap_drops, c.blocked_drops, c.pong_drops, c.recv_calls,
                     c.max_unstarted_frame_bytes, c.max_unstarted_hellos, c.max_control_bytes, c.host_total, c.pending, c.pending_bytes,
-                    c.evictions, c.emfile_stops, c.max_queued_sum, c.host_total_at_max);
+                    c.evictions, c.emfile_stops, c.max_queued_sum, c.host_total_at_max, c.grids_copied, c.rows_kept);
         } else if (!strcmp(word, "fds")) {
-            ArgandWebPollFd fds[ARGAND_WEB_HOST_MAX_POLL_FDS];
+            ArgandPollFd fds[ARGAND_WEB_HOST_MAX_POLL_FDS];
             const size_t n = argand_web_host_poll_fds(app.web, fds, ARGAND_WEB_HOST_MAX_POLL_FDS);
             fprintf(report, "{\"fds\":[");
             for (size_t i = 0; i < n && i < ARGAND_WEB_HOST_MAX_POLL_FDS; ++i)
@@ -911,7 +919,7 @@ static ArgandResult open_web(int argc, char **argv, int first)
     ArgandWebHostOptions o = {.title = "Probe <b>&amp;</b>", .matte = {20, 24, 32, 255}};
     for (int i = first; i < argc; ++i) {
         unsigned c = 0, r = 0;
-        if (!strcmp(argv[i], "mirror")) o.mode = ARGAND_WEB_HOST_MIRROR;
+        if (!strcmp(argv[i], "mirror")) o.mode = ARGAND_HOST_MODE_MIRROR;
         else if (!strcmp(argv[i], "open")) o.access = ARGAND_WEB_ACCESS_OPEN;
         else if (!strcmp(argv[i], "view-only")) o.view_only = true;
         else if (!strcmp(argv[i], "v6")) o.bind_address = "::1";
@@ -919,6 +927,7 @@ static ArgandResult open_web(int argc, char **argv, int first)
         else if (sscanf(argv[i], "max=%ux%u", &c, &r) == 2) o.max_size = (ArgandCellSize){c, r};
         else if (sscanf(argv[i], "min=%ux%u", &c, &r) == 2) o.min_size = (ArgandCellSize){c, r};
         else if (sscanf(argv[i], "clients=%u", &c) == 1) o.max_clients = c;
+        else if (sscanf(argv[i], "pending=%u", &c) == 1) o.max_pending = c;
         else if (sscanf(argv[i], "content=%u", &c) == 1) app.content = (int)c;
         else if (!strcmp(argv[i], "capture")) app.capture = true;
         else if (!strcmp(argv[i], "callbacks")) {

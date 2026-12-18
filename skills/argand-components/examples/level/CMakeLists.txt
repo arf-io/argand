@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(ArgandLevelExample LANGUAGES C)
 
 # Builds against an installed SDK: -DCMAKE_PREFIX_PATH=/path/to/install
-find_package(Argand 0.1 CONFIG REQUIRED)
+find_package(Argand 0.3 CONFIG REQUIRED)
 
 # level_demo mounts the component through the C API; level_scene registers
 # it as the scene op "level" and runs a scene document.

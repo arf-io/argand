@@ -68,6 +68,12 @@ static int ripple_clock(void)
     ripple->rings = ARGAND_FIELD_MAX_RINGS+1;
     sample.value = -41;
     CHECK(argand_field_sample(&field,query,&sample) == ARGAND_RESULT_OUT_OF_RANGE && sample.value == -41);
+    /* The limit is the field's setting. */
+    ripple->max_rings = ARGAND_FIELD_MAX_RINGS+1;
+    CHECK(argand_field_sample(&field,query,&sample) == ARGAND_RESULT_OK);
+    ripple->rings = 3;
+    ripple->max_rings = 2;
+    CHECK(argand_field_sample(&field,query,&sample) == ARGAND_RESULT_OUT_OF_RANGE);
     return 0;
 }
 

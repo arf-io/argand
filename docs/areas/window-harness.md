@@ -1,7 +1,8 @@
 # Window harness
 
-The app kit's window harness shows a tree in a native GTK 4 window and
-takes the window's keyboard, text, pointer and wheel input back. One
+Write one program and choose on the command line where it appears. The app kit's
+window harness shows a tree in a native GTK 4 window and takes the window's
+keyboard, text, pointer and wheel input back. One
 executable runs in a terminal (`--tui`, the default), in a window
 (`--gui`), in both at once (`--tui --gui`), in browsers (`--serve`,
 `--web-only`) and headless (`--script`, `--dump`, `--record`). The window
@@ -22,7 +23,7 @@ GLib.
 | [`ak_run.h`](../../apps/kit/ak_run.h) | The run session: `ak_run` (open, loop, close), `ak_run_open` and `ak_run_step` for an application that owns its loop, `ak_run_attach` and `ak_run_detach` for a harness at run time, `ak_run_available` (the harness kinds this build can open), `ak_run_last_origin` (which harness the last input came from) |
 | [`ak_glib.h`](../../apps/kit/ak_glib.h) | `ak_run_glib_source`: the run as a `GSource`, for an application with its own GLib loop |
 | [`ak_harness.h`](../../apps/kit/ak_harness.h) | The interface a harness implements, for a host the kit does not have |
-| [`ak.h`](../../apps/kit/ak.h) | `ak_app_run`, the simpler entry point the Gallery, the Studio and the front page use; it takes the same flags |
+| [`ak.h`](../../apps/kit/ak.h) | `ak_app_run`, the simpler entry point the Gallery, Argand Stage and the front page use; it takes the same flags |
 
 The library is `ArgandKit::kit`. Its build option is `AK_GUI`:
 

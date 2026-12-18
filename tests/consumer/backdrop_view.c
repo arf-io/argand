@@ -136,7 +136,7 @@ int main(void)
     unsigned calls = 0;
     ArgandBackdropLayer layers[2] = {{0}};
     layers[0].kind = ARGAND_BACKDROP_LAYER_FIELD;
-    layers[0].field = (ArgandBackdropField){.scalar = scalar, .color = color, .grid = ARGAND_BACKDROP_CELL};
+    layers[0].field = (ArgandBackdropField){.scalar = scalar, .color = color, .grid = ARGAND_GLYPHS_CELL};
     layers[1].kind = ARGAND_BACKDROP_LAYER_CELLS;
     layers[1].cells = (ArgandBackdropCells){.cell = digit, .user = &calls};
 

@@ -43,10 +43,9 @@ typedef struct ArgandStageInk {
     bool dim, pulse;
 } ArgandStageInk;
 
-typedef struct ArgandStageInkInfo { const char *name, *description; } ArgandStageInkInfo;
 
 size_t argand_stage_ink_count(void);
-ArgandResult argand_stage_ink_info(size_t index, ArgandStageInkInfo *out);
+ArgandResult argand_stage_ink_info(size_t index, ArgandNameInfo *out);
 /* The index of an ink by name; unknown names are INVALID_ARGUMENT. */
 ArgandResult argand_stage_ink_find(const char *name, size_t *index);
 /* The named stock ink: color #e2d9c9, hue step 17, speed 24, saturation

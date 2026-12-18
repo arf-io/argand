@@ -10,6 +10,7 @@
 extern "C" {
 #endif
 
+/* The stock limits, which a zero in the record's max_ member selects. */
 enum {
     ARGAND_PARTICLE_MAX_CAPACITY = 4096, ARGAND_PARTICLE_MAX_BATCH = 4096,
     ARGAND_PARTICLE_MAX_TRAIL_SAMPLES = 16, ARGAND_PARTICLE_MAX_GLYPH_BYTES = 128
@@ -72,6 +73,8 @@ typedef struct ArgandParticleEmitterOptions {
     ArgandParticleRandom random;
     const ArgandParticleProgram *program;  /* Borrowed; must outlive the emitter. */
     ArgandParticleStepping stepping;
+    /* The most births_per_tick and capacity may be; zero: ARGAND_PARTICLE_MAX_BATCH and _CAPACITY. */
+    uint32_t max_births_per_tick, max_capacity;
 } ArgandParticleEmitterOptions;
 
 typedef struct ArgandParticleEmitter ArgandParticleEmitter;
@@ -86,7 +89,8 @@ typedef struct ArgandParticleSample {
     double depth, opacity, tone;
     uint32_t scalar;
 } ArgandParticleSample;
-typedef struct ArgandParticleTrailOptions { ArgandTimeUs spacing_us; uint32_t samples; } ArgandParticleTrailOptions;
+/* max_samples is the most samples may be; zero: ARGAND_PARTICLE_MAX_TRAIL_SAMPLES. */
+typedef struct ArgandParticleTrailOptions { ArgandTimeUs spacing_us; uint32_t samples, max_samples; } ArgandParticleTrailOptions;
 
 ArgandParticleEmitterOptions argand_particle_emitter_options_default(void);
 ArgandResult argand_particle_emitter_create(const ArgandAllocator *allocator, const ArgandParticleEmitterOptions *options,
@@ -116,6 +120,7 @@ typedef struct ArgandParticlePaintOptions {
     ArgandWidthPolicy width;
     ArgandParticleTrailOptions trail;
     double trail_opacity;
+    uint32_t max_glyph_bytes;           /* The most bytes in glyph; zero: ARGAND_PARTICLE_MAX_GLYPH_BYTES. */
 } ArgandParticlePaintOptions;
 typedef struct ArgandParticleViewOptions {
     ArgandParticleEmitterOptions emitter;

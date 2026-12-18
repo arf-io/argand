@@ -117,7 +117,7 @@ static void names(void)
     CHECK(argand_prompt_material_count() == 16);
     size_t resolved = 0;
     for (size_t i = 0; i < argand_prompt_material_count(); ++i) {
-        ArgandPromptMaterialInfo info;
+        ArgandNameInfo info;
         size_t index = SIZE_MAX;
         ArgandPromptMaterial m;
         OK(argand_prompt_material_info(i, &info));
@@ -125,13 +125,13 @@ static void names(void)
         OK(argand_prompt_material_stock(info.name, &m));
         if (index == i && argand_prompt_material_valid(&m) && info.description && strlen(info.description) > 20 && m.text.count) ++resolved;
         for (size_t k = 0; k < i; ++k) {
-            ArgandPromptMaterialInfo other;
+            ArgandNameInfo other;
             OK(argand_prompt_material_info(k, &other));
             CHECK(strcmp(other.name, info.name));
         }
     }
     CHECK(resolved == 16);
-    ArgandPromptMaterialInfo info;
+    ArgandNameInfo info;
     ArgandPromptMaterial m;
     size_t index;
     CHECK(argand_prompt_material_info(16, &info) == ARGAND_RESULT_INVALID_ARGUMENT);
@@ -156,7 +156,7 @@ static void runs(void)
 {
     size_t moving = 0, still = 0, pinned = 0;
     for (size_t i = 0; i < argand_prompt_material_count(); ++i) {
-        ArgandPromptMaterialInfo info;
+        ArgandNameInfo info;
         ArgandPromptMaterial m;
         OK(argand_prompt_material_info(i, &info));
         OK(argand_prompt_material_stock(info.name, &m));
@@ -192,8 +192,8 @@ typedef struct Case { const char *name, *what; void (*change)(ArgandPromptMateri
 #define CHANGE(fn, ...) static void change_##fn(ArgandPromptMaterial *m) { __VA_ARGS__; }
 CHANGE(seed, m->seed = 7)
 CHANGE(origin, m->origin_x = 9)
-CHANGE(effect, m->effect = ARGAND_PROMPT_MATERIAL_WAVE)
-CHANGE(color, m->color = ARGAND_PROMPT_MATERIAL_HUE_WHEEL)
+CHANGE(effect, m->effect = ARGAND_PATTERN_WAVE)
+CHANGE(color, m->color = ARGAND_PATTERN_COLOR_HUE_WHEEL)
 CHANGE(pixels, m->pixels = ARGAND_PROMPT_PIXELS_SHADE)
 CHANGE(braille, m->pixels = ARGAND_PROMPT_PIXELS_BRAILLE)
 CHANGE(layout, m->layout = ARGAND_PROMPT_LAYOUT_RIBBON)
@@ -204,13 +204,13 @@ CHANGE(aspect, m->aspect = 1000)
 CHANGE(saturation, m->saturation = 100)
 CHANGE(brightness, m->brightness = 900)
 CHANGE(grain, m->grain = 400)
-CHANGE(palette, m->palette[1] = (ArgandRgba){200, 40, 40, 255})
+CHANGE(palette, { static ArgandRgba own[8]; memcpy(own, m->palette, m->palette_count * sizeof *own); own[1] = (ArgandRgba){200, 40, 40, 255}; m->palette = own; })
 CHANGE(bands, m->focus_row = 3)
 CHANGE(row_brightness, m->row_brightness = 400)
 CHANGE(stars, m->stars = false)
 CHANGE(density, m->star_density = 600)
-CHANGE(glyphs, { m->star_glyphs = ARGAND_PROMPT_STARS_CUSTOM; m->glyphs[0] = '#'; m->glyph_count = 1; })
-CHANGE(star_palette, m->star_palette[0] = (ArgandRgba){255, 0, 0, 255})
+CHANGE(glyphs, { static const uint32_t hash[] = {'#'}; m->star_glyphs = ARGAND_PROMPT_STARS_CUSTOM; m->glyphs = hash; m->glyph_count = 1; })
+CHANGE(star_palette, { static ArgandRgba own[8]; memcpy(own, m->star_palette, m->star_palette_count * sizeof *own); own[0] = (ArgandRgba){255, 0, 0, 255}; m->star_palette = own; })
 CHANGE(star_floor, m->star_floor = 900)
 CHANGE(foreground, m->foreground = (ArgandRgba){255, 255, 0, 255})
 CHANGE(base, m->base = (ArgandRgba){0, 0, 80, 255})
@@ -222,18 +222,29 @@ CHANGE(selection, m->selection = 4)
 CHANGE(value, m->value = 100)
 CHANGE(modal, m->modal = true)
 #undef CHANGE
+/* A stock material's captions are the library's: a test that changes one copies them first. */
+static ArgandByteView *own_captions(ArgandPromptMaterial *m)
+{
+    static ArgandByteView own[ARGAND_PROMPT_MATERIAL_CAPTIONS];
+    for (uint32_t i = 0; i < ARGAND_PROMPT_MATERIAL_CAPTIONS; ++i) own[i] = i < m->caption_count ? m->captions[i] : (ArgandByteView){0};
+    m->captions = own;
+    m->caption_count = ARGAND_PROMPT_MATERIAL_CAPTIONS;
+    return own;
+}
 #define BAD(fn, ...) static void fn(ArgandPromptMaterial *m) { __VA_ARGS__; }
-BAD(b0, m->effect = (ArgandPromptMaterialEffect)6) BAD(b1, m->color = (ArgandPromptMaterialColor)3)
+BAD(b0, m->effect = ARGAND_PATTERN_CONCENTRIC) BAD(b1, m->color = (ArgandPatternColor)3)
 BAD(b2, m->pixels = (ArgandPromptMaterialPixels)5) BAD(b3, m->layout = (ArgandPromptMaterialLayout)5)
 BAD(b4, m->cursor = (ArgandPromptMaterialCursor)4) BAD(b5, m->star_glyphs = (ArgandPromptMaterialStarGlyphs)5)
 BAD(b6, m->border = ARGAND_BORDER_ASCII) BAD(b7, m->period_ms = 0) BAD(b8, m->scale = 0) BAD(b9, m->aspect = 0)
-BAD(b10, m->palette_count = 0) BAD(b11, m->palette_count = 9) BAD(b12, m->star_palette_count = 0)
-BAD(b13, m->row_speed = 0) BAD(b14, m->star_period_ms = 0) BAD(b15, m->glyph_count = 33) BAD(b16, m->star_density = 1001)
+BAD(b10, m->palette_count = 0) BAD(b11, m->palette = NULL) BAD(b12, m->star_palette_count = 0)
+BAD(b13, m->row_speed = 0) BAD(b14, m->star_period_ms = 0) BAD(b15, { m->glyph_count = 1; m->glyphs = NULL; }) BAD(b16, m->star_density = 1001)
 BAD(b17, m->saturation = -1) BAD(b18, m->brightness = 1001) BAD(b19, m->focus_row = -2) BAD(b20, m->phase = 360001)
 BAD(b21, m->origin_x = 1000001) BAD(b22, m->star_duty = 1001) BAD(b23, m->text_scrim = 1001) BAD(b24, m->value = -1)
 BAD(b25, m->hue_speed = -360001) BAD(b26, m->star_period_range_ms = 1000001) BAD(b27, m->text = (ArgandByteView){"\xff", 1})
 BAD(b28, m->text = (ArgandByteView){NULL, 3}) BAD(b29, m->wave_amplitude = -1)
-BAD(b30, m->captions[ARGAND_PROMPT_CAPTION_TITLE] = (ArgandByteView){"\xc3", 1}) BAD(b31, m->captions[ARGAND_PROMPT_CAPTION_MENU + 5] = (ArgandByteView){NULL, 2})
+BAD(b30, own_captions(m)[ARGAND_PROMPT_CAPTION_TITLE] = (ArgandByteView){"\xc3", 1})
+BAD(b31, own_captions(m)[ARGAND_PROMPT_CAPTION_MENU + 5] = (ArgandByteView){NULL, 2})
+BAD(b32, m->star_palette = NULL) BAD(b33, m->caption_count = ARGAND_PROMPT_MATERIAL_CAPTIONS + 1) BAD(b34, m->captions = NULL)
 #undef BAD
 
 static void parameters(void)
@@ -266,7 +277,7 @@ static void parameters(void)
 
     /* Out of range, one member at a time. */
     static void (*const bad[])(ArgandPromptMaterial *) = {b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14,
-                                                          b15, b16, b17, b18, b19, b20, b21, b22, b23, b24, b25, b26, b27, b28, b29, b30, b31};
+                                                          b15, b16, b17, b18, b19, b20, b21, b22, b23, b24, b25, b26, b27, b28, b29, b30, b31, b32, b33, b34};
     size_t refused = 0;
     ArgandTree *tree;
     ArgandEditor *editor;
@@ -310,19 +321,24 @@ static void parameters(void)
                 ArgandPromptMaterial e;
                 OK(argand_prompt_material_stock("small-pocket", &e));
                 const bool high = end == 1;
-                e.effect = (ArgandPromptMaterialEffect)(layout % 6); e.color = (ArgandPromptMaterialColor)(pixels % 3);
+                e.effect = (ArgandPattern)(layout % 6); e.color = (ArgandPatternColor)(pixels % 3);
                 e.pixels = (ArgandPromptMaterialPixels)pixels; e.layout = (ArgandPromptMaterialLayout)layout;
                 e.seed = high ? UINT32_MAX : 0; e.origin_x = e.origin_y = high ? 1000000 : -1000000;
                 e.period_ms = high ? 86400000 : 1; e.phase = e.angle = e.base_hue = high ? 360000 : -360000;
                 e.scale = high ? 65536 : 1; e.aspect = high ? 100000 : 1; e.wave_amplitude = high ? 100000 : 0;
-                e.saturation = e.brightness = e.grain = high ? 1000 : 0; e.palette_count = high ? 8 : 1;
+                /* More colors and glyphs than the 8 and 32 a material once held. */
+                static ArgandRgba wide[64];
+                static uint32_t marks[40];
+                for (int i = 0; i < 64; ++i) wide[i] = (ArgandRgba){(uint8_t)(i * 4), (uint8_t)(255 - i * 4), (uint8_t)(i * 2), 255};
+                e.saturation = e.brightness = e.grain = high ? 1000 : 0; e.palette = wide; e.palette_count = high ? 64 : 1;
                 e.bands = true; e.focus_row = high ? 1000000 : -1; e.row_speed = high ? 1000000 : 1;
                 e.row_saturation = e.row_brightness = high ? 1000 : 0; e.stars = true; e.star_density = 1000;
-                e.star_glyphs = ARGAND_PROMPT_STARS_CUSTOM; e.glyph_count = high ? 32 : 0;
-                for (int g = 0; g < 32; ++g) e.glyphs[g] = high ? 0x10ffffu - (uint32_t)g : (uint32_t)g;
+                e.star_glyphs = ARGAND_PROMPT_STARS_CUSTOM; e.glyph_count = high ? 40 : 0;
+                for (int g = 0; g < 40; ++g) marks[g] = high ? 0x10ffffu - (uint32_t)g : (uint32_t)g;
+                e.glyphs = marks;
                 e.star_period_ms = high ? 1000000 : 1; e.star_period_range_ms = high ? 1000000 : 0;
                 e.star_duty = e.star_attack = e.star_floor = e.star_peak = high ? 1000 : 0;
-                e.star_palette_count = high ? 8 : 1; e.hue_step = e.hue_speed = high ? 360000 : -360000;
+                e.star_palette = wide; e.star_palette_count = high ? 64 : 1; e.hue_step = e.hue_speed = high ? 360000 : -360000;
                 e.hue_saturation = e.hue_brightness = e.text_scrim = high ? 1000 : 0; e.value = high ? 1000000 : 0;
                 e.selection = high ? UINT32_MAX : 0; e.modal = high;
                 CHECK(argand_prompt_material_valid(&e));
@@ -472,10 +488,10 @@ static void hooks(void)
     OK(argand_prompt_material_stock("black-creme", &m));
     OK(material_dump(&m, screen, 400000, ARGAND_MOTION_FULL, &a));
     const bool stock_title = at(&a, 5, 2, 0) == 'A' && at(&a, 6, 2, 0) == 'R';
-    m.captions[ARGAND_PROMPT_CAPTION_TITLE] = (ArgandByteView){"Q?", 2};
+    own_captions(&m)[ARGAND_PROMPT_CAPTION_TITLE] = (ArgandByteView){"Q?", 2};
     OK(material_dump(&m, screen, 400000, ARGAND_MOTION_FULL, &b));
     const bool changed_title = at(&b, 5, 2, 0) == 'Q' && differ(&a, &b) > 0;
-    m.captions[ARGAND_PROMPT_CAPTION_TITLE] = (ArgandByteView){0};
+    own_captions(&m)[ARGAND_PROMPT_CAPTION_TITLE] = (ArgandByteView){0};
     m.stars = false;
     OK(material_dump(&m, screen, 400000, ARGAND_MOTION_FULL, &a));
     passed += stock_title && changed_title && at(&a, 5, 2, 0) == ' ' && at(&a, 10, 2, 0) == ' ';
@@ -483,18 +499,18 @@ static void hooks(void)
      * nothing, and a hook of one's own replaces them. */
     OK(argand_prompt_material_stock("quiet-machinery", &m));
     OK(material_dump(&m, screen, 900000, ARGAND_MOTION_FULL, &a));
-    m.graph = (ArgandPromptMaterialShadeHook){argand_prompt_material_graph, &m};
+    m.graph = (ArgandShadeHook){argand_prompt_material_graph, &m};
     OK(material_dump(&m, screen, 900000, ARGAND_MOTION_FULL, &b));
     size_t same = differ(&a, &b) == 0;
-    m.graph = (ArgandPromptMaterialShadeHook){hash_shade, NULL};
+    m.graph = (ArgandShadeHook){hash_shade, NULL};
     OK(material_dump(&m, screen, 900000, ARGAND_MOTION_FULL, &b));
     const bool graph_hooked = at(&b, 40, 20, 0) == '#';
     OK(argand_prompt_material_stock("chromatic-type", &m));
     OK(material_dump(&m, screen, 900000, ARGAND_MOTION_FULL, &a));
-    m.wave = (ArgandPromptMaterialShadeHook){argand_prompt_material_wave, &m};
+    m.wave = (ArgandShadeHook){argand_prompt_material_wave, &m};
     OK(material_dump(&m, screen, 900000, ARGAND_MOTION_FULL, &b));
     same += differ(&a, &b) == 0;
-    m.wave = (ArgandPromptMaterialShadeHook){hash_shade, NULL};
+    m.wave = (ArgandShadeHook){hash_shade, NULL};
     OK(material_dump(&m, screen, 900000, ARGAND_MOTION_FULL, &b));
     passed += same == 2 && graph_hooked && at(&b, 10, screen.rows - 6, 0) == '#';
     CHECK(passed == 9);
@@ -503,6 +519,39 @@ static void hooks(void)
 }
 
 /* ---- the surface: resize, typing, rows ---- */
+
+/* The surface keeps its own copy of the material's palettes and glyphs:
+ * what the caller does to its lists after the mount changes nothing drawn,
+ * and the lists themselves do change the frame. */
+static void copies_lists(void)
+{
+    const ArgandCellSize screen = {60, 16};
+    static const ArgandRgba hues[] = {{0x30, 0x20, 0x50, 255}, {0x10, 0x60, 0x60, 255}, {0x70, 0x30, 0x40, 255}};
+    static const ArgandRgba stars[] = {{0xff, 0xd0, 0xa0, 255}, {0xa0, 0xd0, 0xff, 255}};
+    static const uint32_t glyphs[] = {'*', '+', 0x2726};
+    ArgandRgba hue_copy[3], star_copy[2];
+    uint32_t glyph_copy[3];
+    memcpy(hue_copy, hues, sizeof hues);
+    memcpy(star_copy, stars, sizeof stars);
+    memcpy(glyph_copy, glyphs, sizeof glyphs);
+    ArgandPromptMaterial m;
+    OK(argand_prompt_material_stock("black-creme", &m));
+    m.palette = hue_copy; m.palette_count = 3; m.star_palette = star_copy; m.star_palette_count = 2;
+    m.star_glyphs = ARGAND_PROMPT_STARS_CUSTOM; m.glyphs = glyph_copy; m.glyph_count = 3; m.star_density = 400;
+    Rig rig;
+    OK(rig_open(&rig, &m, NULL));
+    for (int i = 0; i < 3; ++i) { hue_copy[i] = (ArgandRgba){255, 255, 255, 255}; glyph_copy[i] = 'x'; }
+    for (int i = 0; i < 2; ++i) star_copy[i] = (ArgandRgba){0, 255, 0, 255};
+    OK(rig_dump(&rig, screen, 700000, ARGAND_MOTION_FULL, &a));
+    rig_close(&rig);
+    m.palette = hues; m.star_palette = stars; m.glyphs = glyphs;
+    OK(material_dump(&m, screen, 700000, ARGAND_MOTION_FULL, &b));
+    CHECK(!differ(&a, &b));
+    m.palette = hue_copy; m.star_palette = star_copy; m.glyphs = glyph_copy;
+    OK(material_dump(&m, screen, 700000, ARGAND_MOTION_FULL, &b));
+    CHECK(differ(&a, &b) > 0);
+    printf("prompt look: the surface keeps its own palettes and glyphs\n");
+}
 
 static void surface(void)
 {
@@ -588,7 +637,7 @@ static void scene_fields(void)
     size_t frames = 0, expected = 0;
     const ArgandTimeUs times[] = {300000, 1300000};
     for (size_t i = 0; i < argand_prompt_material_count(); ++i) {
-        ArgandPromptMaterialInfo info;
+        ArgandNameInfo info;
         ArgandPromptMaterial m;
         OK(argand_prompt_material_info(i, &info));
         OK(argand_prompt_material_stock(info.name, &m));
@@ -608,22 +657,24 @@ static void scene_fields(void)
     /* Options as fields. */
     ArgandPromptMaterial m;
     OK(argand_prompt_material_stock("diagonal-silk", &m));
-    m.effect = ARGAND_PROMPT_MATERIAL_PLASMA; m.color = ARGAND_PROMPT_MATERIAL_HUE_WHEEL; m.pixels = ARGAND_PROMPT_PIXELS_BRAILLE;
+    m.effect = ARGAND_PATTERN_PLASMA; m.color = ARGAND_PATTERN_COLOR_HUE_WHEEL; m.pixels = ARGAND_PROMPT_PIXELS_BRAILLE;
     m.layout = ARGAND_PROMPT_LAYOUT_CONTROLS; m.seed = 11; m.origin_x = 3; m.origin_y = -2; m.period_ms = 5000; m.phase = 40;
     m.angle = 70; m.scale = 30; m.aspect = 1500; m.wave_amplitude = 900; m.base_hue = 100; m.saturation = 900;
-    m.brightness = 800; m.grain = 30; m.palette_count = 2; m.palette[0] = (ArgandRgba){0x11, 0x22, 0x33, 255};
-    m.palette[1] = (ArgandRgba){0x99, 0x44, 0x22, 255}; m.bands = true; m.focus_row = 9; m.row_speed = 700; m.row_saturation = 800;
+    static const ArgandRgba two[] = {{0x11, 0x22, 0x33, 255}, {0x99, 0x44, 0x22, 255}}, one[] = {{0xff, 0xee, 0xdd, 255}};
+    static const uint32_t glyphs[] = {'*', 0x2808};
+    m.brightness = 800; m.grain = 30; m.palette_count = 2; m.palette = two; m.bands = true; m.focus_row = 9; m.row_speed = 700; m.row_saturation = 800;
     m.row_brightness = 900; m.stars = true; m.star_density = 90; m.star_glyphs = ARGAND_PROMPT_STARS_CUSTOM;
-    m.glyphs[0] = '*'; m.glyphs[1] = 0x2808; m.glyph_count = 2; m.star_period_ms = 900; m.star_period_range_ms = 1200;
+    m.glyphs = glyphs; m.glyph_count = 2; m.star_period_ms = 900; m.star_period_range_ms = 1200;
     m.star_duty = 700; m.star_attack = 200; m.star_floor = 100; m.star_peak = 900; m.star_palette_count = 1;
-    m.star_palette[0] = (ArgandRgba){0xff, 0xee, 0xdd, 255}; m.foreground = (ArgandRgba){0xee, 0xee, 0xcc, 255};
+    m.star_palette = one; m.foreground = (ArgandRgba){0xee, 0xee, 0xcc, 255};
     m.base = (ArgandRgba){0x08, 0x10, 0x18, 255}; m.hue_step = 15; m.hue_speed = 50; m.hue_saturation = 600;
     m.hue_brightness = 700; m.text_scrim = 300; m.cursor = ARGAND_PROMPT_CURSOR_UNDERLINE; m.border = ARGAND_BORDER_HEAVY;
     m.selection = 5; m.value = 420; m.modal = true;
     static const char *const menu[6] = {"one", "two", "three", "four", "five", "six"};
-    for (int i = 0; i < 6; ++i) m.captions[ARGAND_PROMPT_CAPTION_MENU + i] = (ArgandByteView){menu[i], strlen(menu[i])};
-    m.captions[ARGAND_PROMPT_CAPTION_HEADING] = (ArgandByteView){" HEADING ", 9};
-    m.captions[ARGAND_PROMPT_CAPTION_CLOSING] = (ArgandByteView){0};
+    ArgandByteView *const captions = own_captions(&m);
+    for (int i = 0; i < 6; ++i) captions[ARGAND_PROMPT_CAPTION_MENU + i] = (ArgandByteView){menu[i], strlen(menu[i])};
+    captions[ARGAND_PROMPT_CAPTION_HEADING] = (ArgandByteView){" HEADING ", 9};
+    captions[ARGAND_PROMPT_CAPTION_CLOSING] = (ArgandByteView){0};
     static const char options[] =
         "{\"op\":\"prompt\",\"id\":\"p\",\"look\":\"diagonal-silk\",\"lookOptions\":{\"effect\":\"plasma\",\"color\":\"hue-wheel\","
         "\"pixels\":\"braille\",\"layout\":\"controls\",\"seed\":11,\"origin\":[3,-2],\"periodMs\":5000,\"phase\":40,\"angle\":70,"
@@ -697,10 +748,9 @@ static void scene_fields(void)
         "{\"op\":\"prompt\",\"id\":\"a\",\"look\":\"nebula\",\"lookOptions\":{\"scale\":0}}",
         "{\"op\":\"prompt\",\"id\":\"a\",\"look\":\"nebula\",\"lookOptions\":{\"rowSpeed\":0}}",
         "{\"op\":\"prompt\",\"id\":\"a\",\"look\":\"nebula\",\"lookOptions\":{\"starDensity\":1001}}",
-        "{\"op\":\"prompt\",\"id\":\"a\",\"look\":\"nebula\",\"lookOptions\":{\"palette\":[\"#000000\",\"#000000\",\"#000000\",\"#000000\","
-        "\"#000000\",\"#000000\",\"#000000\",\"#000000\",\"#000000\"]}}",
-        "{\"op\":\"prompt\",\"id\":\"a\",\"look\":\"nebula\",\"lookOptions\":{\"starGlyphs\":\"custom\",\"glyphs\":"
-        "\"0123456789012345678901234567890123\"}}",
+        "{\"op\":\"prompt\",\"id\":\"a\",\"look\":\"nebula\",\"lookOptions\":{\"palette\":[]}}",
+        "{\"op\":\"prompt\",\"id\":\"a\",\"look\":\"nebula\",\"lookOptions\":{\"starPalette\":[]}}",
+        "{\"op\":\"prompt\",\"id\":\"a\",\"look\":\"nebula\",\"lookOptions\":{\"starGlyphs\":\"custom\",\"glyphs\":\"ab\\u0007\"}}",
         "{\"op\":\"prompt\",\"id\":\"a\",\"look\":\"nebula\",\"lookOptions\":{\"layout\":\"sideways\"}}",
         "{\"op\":\"prompt\",\"id\":\"a\",\"look\":\"nebula\",\"lookOptions\":{\"captions\":{\"menu\":[\"only one\"]}}}",
     };
@@ -711,6 +761,11 @@ static void scene_fields(void)
         if (command(scene, bad[i]) != ARGAND_RESULT_OK) ++refused;
         else fprintf(stderr, "scene accepted %s\n", bad[i]);
     CHECK(refused == sizeof bad / sizeof *bad);
+    /* More colors and glyphs than a material once held (8 and 32) are taken. */
+    OK(command(scene, "{\"op\":\"prompt\",\"id\":\"wide\",\"look\":\"nebula\",\"lookOptions\":{\"palette\":[\"#102030\",\"#203040\","
+                      "\"#304050\",\"#405060\",\"#506070\",\"#607080\",\"#708090\",\"#8090a0\",\"#90a0b0\"],\"starPalette\":[\"#ffffff\","
+                      "\"#eeeeee\",\"#dddddd\",\"#cccccc\",\"#bbbbbb\",\"#aaaaaa\",\"#999999\",\"#888888\",\"#777777\"],\"starGlyphs\":\"custom\","
+                      "\"glyphs\":\"0123456789012345678901234567890123\"}}"));
     /* The help lists every look, in the SDK's order. */
     ArgandJsonWriter *writer;
     OK(argand_json_writer_create(NULL, 0, &writer));
@@ -723,7 +778,7 @@ static void scene_fields(void)
     CHECK(choices != NULL);
     size_t listed = 0;
     for (size_t i = 0; choices && i < argand_prompt_material_count(); ++i) {
-        ArgandPromptMaterialInfo info;
+        ArgandNameInfo info;
         OK(argand_prompt_material_info(i, &info));
         const size_t n = strlen(info.name);
         if (choices[0] == '"' && !strncmp(choices + 1, info.name, n) && choices[n + 1] == '"') ++listed;
@@ -796,6 +851,7 @@ int main(void)
     parameters();
     hooks();
     surface();
+    copies_lists();
     scene_fields();
     breathing();
     if (failures) fprintf(stderr, "prompt look: %d failures\n", failures);

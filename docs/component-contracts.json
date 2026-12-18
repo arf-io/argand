@@ -1058,7 +1058,7 @@
       "operations": [
         {"id": "draw-line", "phase": "any", "symbol": "argand_canvas_line", "behavior": "Draw an endpoint-inclusive sample line and preserve its rounding phase through clipping.", "errors": ["invalid-argument", "out-of-range"]},
         {"id": "draw-triangle", "phase": "any", "symbol": "argand_canvas_triangle", "behavior": "Paint the clipped triangle including its edges and handle degenerate lines.", "errors": ["invalid-argument", "out-of-range"]},
-        {"id": "parse-sampling", "phase": "any", "symbol": "argand_sampling_mode_parse", "behavior": "Accept supported cell and subcell sampling modes.", "errors": ["invalid-argument", "unsupported-capability"]},
+        {"id": "parse-sampling", "phase": "any", "symbol": "argand_glyph_style_parse", "behavior": "Accept the name of every glyph style.", "errors": ["invalid-argument", "unsupported-capability"]},
         {"id": "sample", "phase": "any", "symbol": "argand_cell_sample", "behavior": "Reduce a physical sample tile to a cell glyph, colors and semantic owner.", "errors": ["invalid-argument"]},
         {"id": "render", "phase": "any", "symbol": "argand_canvas_render", "behavior": "Rasterize samples into an independently owned frame.", "errors": ["invalid-argument", "out-of-range", "allocation-failed"]}
       ]
@@ -1134,10 +1134,10 @@
       "partial_capability_ids": ["RUNTIME-11"],
       "contract": "docs/CONTRACTS.md",
       "public_headers": ["argand/present.h"],
-      "ownership": "The caller owns transport and terminal settings. Sink callbacks borrow the frame and their emitted slices for the call. A differential presenter owns its retained cell grid and output buffer and borrows nothing between calls.",
+      "ownership": "The caller owns transport and terminal settings. Sink callbacks borrow the frame, its damage and their emitted slices for the call. A differential presenter owns its retained cell grid and output buffer and borrows nothing between calls.",
       "operations": [
-        {"id": "present", "phase": "any", "symbol": "argand_frame_present", "behavior": "Delegate a borrowed frame and explicit timestamp to a caller-owned sink.", "errors": ["invalid-argument", "transport-failed"]},
-        {"id": "ansi", "phase": "any", "symbol": "argand_ansi_present", "behavior": "Encode the frame as plain rows or a full interactive ANSI repaint with explicit capabilities.", "errors": ["invalid-argument", "out-of-range", "transport-failed"]},
+        {"id": "present", "phase": "any", "symbol": "argand_frame_present", "behavior": "Delegate a borrowed frame, its damage (NULL for every cell) and an explicit timestamp to a caller-owned sink; refuse damage no presenter may take before calling it.", "errors": ["invalid-argument", "transport-failed"]},
+        {"id": "ansi", "phase": "any", "symbol": "argand_ansi_present", "behavior": "Encode the frame as plain rows or a full interactive ANSI repaint with explicit capabilities, every cell whatever the damage says.", "errors": ["invalid-argument", "out-of-range", "transport-failed"]},
         {"id": "reference-indexed-palette", "phase": "any", "symbol": "argand_xterm256_palette", "behavior": "Fill 256 caller-owned entries in xterm reference index order.", "errors": ["invalid-argument", "insufficient-buffer"]},
         {"id": "ansi-diff-create", "phase": "any", "symbol": "argand_ansi_diff_create", "behavior": "Create a differential presenter that knows nothing of the terminal yet.", "errors": ["invalid-argument", "allocation-failed"]},
         {"id": "ansi-diff-present", "phase": "any", "symbol": "argand_ansi_diff_present", "behavior": "Write only the cells that changed since the last successful present, each resolved as the full presenter resolves it, as addressed runs in one write call, optionally bracketed by synchronized output. Repaint every cell in place, without clearing, after invalidation, a size change or a presenter change. Noninteractive presenters get plain rows in one call. A failure repaints in full next time.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "transport-failed"]},

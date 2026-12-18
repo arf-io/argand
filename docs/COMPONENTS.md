@@ -1,6 +1,8 @@
 # Argand component catalog
 
-This is everything in the library, one row for each piece. The same list is
+Here is the whole cupboard: everything in the library, one row for each piece,
+with the header to include and a program that uses it. To see the pieces move,
+go to the [components' pages](https://argand.dev/docs/components/). The same list is
 kept as data in [component-contracts.json](component-contracts.json), which
 adds each piece's headers, who owns what, and its operations. In that file,
 `contract` paths start from the source checkout or from `share/argand` in a

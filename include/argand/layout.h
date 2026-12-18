@@ -11,7 +11,6 @@ typedef enum ArgandBoxLayoutKind {
     ARGAND_BOX_LAYOUT_ROW, ARGAND_BOX_LAYOUT_COLUMN, ARGAND_BOX_LAYOUT_STACK
 } ArgandBoxLayoutKind;
 
-typedef enum ArgandBoxAlign { ARGAND_BOX_START, ARGAND_BOX_CENTER, ARGAND_BOX_END } ArgandBoxAlign;
 typedef struct ArgandBoxInsets { uint32_t left, top, right, bottom; } ArgandBoxInsets;
 
 typedef struct ArgandBoxItem {
@@ -23,7 +22,7 @@ typedef struct ArgandBoxLayout {
     ArgandBoxLayoutKind kind;
     ArgandBoxInsets padding;
     uint32_t gap;                 /* Cells between adjacent row or column children. */
-    ArgandBoxAlign horizontal, vertical;
+    ArgandAlign horizontal, vertical;
     ArgandBoxItem fallback;
     const ArgandBoxItem *items;   /* Overrides by direct-child insertion index. */
     size_t item_count;

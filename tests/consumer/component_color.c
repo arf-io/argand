@@ -277,7 +277,7 @@ static void focus(void)
     away.y = 4;
     further.y = 7;
     OK(argand_paint_sample(&p, at, &plain));
-    p.focus = (ArgandPaintFocus){.mode = ARGAND_PAINT_FOCUS_ROW, .center_y = 2, .speed_falloff = .5, .saturation_falloff = .25, .brightness_falloff = .1};
+    p.focus = (ArgandPaintFocus){.mode = ARGAND_PATTERN_FOCUS_ROW, .center_y = 2, .speed_falloff = .5, .saturation_falloff = .25, .brightness_falloff = .1};
     OK(argand_paint_sample(&p, at, &same_row));
     OK(argand_paint_sample(&p, away, &near_row));
     OK(argand_paint_sample(&p, further, &far_row));
@@ -291,14 +291,14 @@ static void focus(void)
     p.focus.reach = 2;
     OK(argand_paint_sample(&p, further, &capped));
     CHECK(fabs(capped.channel[0] - near_row.channel[0]) < 1e-12);
-    p.focus = (ArgandPaintFocus){.mode = ARGAND_PAINT_FOCUS_COLUMN, .center_x = 5, .brightness_falloff = .5};
+    p.focus = (ArgandPaintFocus){.mode = ARGAND_PATTERN_FOCUS_COLUMN, .center_x = 5, .brightness_falloff = .5};
     OK(argand_paint_sample(&p, away, &capped));
     CHECK(fabs(capped.channel[0] - .8) < 1e-12);                   /* same column: no distance */
-    p.focus.mode = ARGAND_PAINT_FOCUS_RADIAL;
+    p.focus.mode = ARGAND_PATTERN_FOCUS_RADIAL;
     p.focus.center_y = 2;
     OK(argand_paint_sample(&p, away, &capped));
     CHECK(fabs(capped.channel[0] - .8 * pow(.5, 4)) < 1e-9);       /* two rows count as four columns */
-    p.focus.mode = ARGAND_PAINT_FOCUS_DIAGONAL;
+    p.focus.mode = ARGAND_PATTERN_FOCUS_DIAGONAL;
     on_band.x = 9;
     on_band.y = 0;                                                 /* four columns right, two rows up */
     OK(argand_paint_sample(&p, on_band, &capped));

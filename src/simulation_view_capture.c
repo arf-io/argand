@@ -2,7 +2,7 @@
  * trailing checksum, and its restore. */
 #include "simulation_view_internal.h"
 
-enum { MAGIC = 0x4e545356u, VERSION = 1 };
+enum { MAGIC = 0x4e545356u, VERSION = 2 };
 
 typedef struct Out { uint8_t *p; size_t n, capacity; } Out;
 typedef struct In { const uint8_t *p; size_t n, at; bool bad; } In;
@@ -263,7 +263,8 @@ ArgandResult argand_simulation_restore(ArgandSimulation *s, const void *buffer, 
     size_t capacity = 0, tiles = 0;
     if (!r) r = argand_deposits_capacity(s->deposits,&capacity,&tiles);
     if (!r && (g64(i) != capacity || g64(i) != tiles)) r = ARGAND_RESULT_INVALID_ARGUMENT;
-    if (!r) r = argand_deposits_create(argand_allocator_arg(a),&(ArgandDepositsOptions){.capacity=(uint32_t)capacity,.tile_capacity=(uint32_t)tiles},&store);
+    if (!r) r = argand_deposits_create(argand_allocator_arg(a),&(ArgandDepositsOptions){.capacity=(uint32_t)capacity,.tile_capacity=(uint32_t)tiles,
+                                                                                       .max_capacity=s->def.o.limits.max_deposits},&store);
     if (!r) r = argand_deposits_copy(s->deposits,store);
     for (size_t k = 0; !r && k < capacity && !i->bad; ++k) {
         const bool used = g64(i) != 0;
@@ -465,6 +466,9 @@ static void definition(Out *o, const SimDefinition *d)
     fptr(o,(void (*)(void))x->random.unit); ptr(o,x->random.context);
     fptr(o,(void (*)(void))x->painters.shade); fptr(o,(void (*)(void))x->painters.body); fptr(o,(void (*)(void))x->painters.floor);
     fptr(o,(void (*)(void))x->painters.tile); ptr(o,x->painters.user); fptr(o,(void (*)(void))x->painters.particles);
+    const ArgandSimLimits *l = &x->limits;
+    u64(o,l->max_triangles); u64(o,l->max_flows); u64(o,l->max_sinks); u64(o,l->max_changes); u64(o,l->max_colliders);
+    u64(o,l->max_particles); u64(o,l->max_waves); u64(o,l->max_deposits);
 }
 
 ArgandResult sim_definition_bytes(const ArgandAllocator *allocator, const SimDefinition *d, uint8_t **out, size_t *size)

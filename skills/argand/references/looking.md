@@ -37,7 +37,7 @@ once mid-flight and once after everything has landed.
 
 ## An application, driven by a script
 
-The Gallery and the Studio take `--script`, a file of steps: `wait 500`,
+The Gallery and Argand Stage take `--script`, a file of steps: `wait 500`,
 `key enter`, `text hello`, `click X Y`, `drag ...`, `dump out.cells`.
 
 ```sh

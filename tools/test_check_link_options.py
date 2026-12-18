@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check_link_options.py: reading the options an SDK install publishes, and
 judging what a binding's link flags carry. The programs it drives (go run,
-cmake) are exercised by the Studio export tests against a sanitized install."""
+cmake) are exercised by Argand Stage export tests against a sanitized install."""
 import sys
 import tempfile
 import unittest

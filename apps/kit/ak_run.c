@@ -266,8 +266,10 @@ static ArgandResult tui_attach(AkRun *run, bool quiet)
 #ifdef AK_POSIX_TUNE
     /* A step of one level in 255 is not seen, and in a sky or a slow fade most steps are that: without them a picture is
      * a half to a third of the bytes. tmux throws away what it cannot pass on and then shows nothing for a tenth of a
-     * second, so it is sent less still. */
-    const ArgandPosixHostTuning tuning = {.hover = true, .color_tolerance = getenv("TMUX") ? 2 : 1};
+     * second, so it is sent less still. At the end of a synchronized frame tmux (3.8) paints its whole pane again, and
+     * sends thirty times what changed to every terminal that shows it: it gets the changes alone. */
+    const bool tmux = getenv("TMUX") != NULL;
+    const ArgandPosixHostTuning tuning = {.hover = true, .color_tolerance = tmux ? 2 : 1, .unsynchronized = tmux};
     (void)argand_posix_host_tune(run->tty, &tuning);
 #endif
     announce(run, AK_HARNESS_TUI, true);
@@ -412,7 +414,7 @@ static ArgandResult web_open(AkRun *run, const char *serve, bool sized)
     const AkAppHooks *hooks = &run->options.hooks;
     const ArgandWebHostOptions web_options = {
         .port = port, .title = run->name,
-        .mode = run->web_only ? ARGAND_WEB_HOST_DRIVE : ARGAND_WEB_HOST_MIRROR, .matte = run->options.matte,
+        .mode = run->web_only ? ARGAND_HOST_MODE_DRIVE : ARGAND_HOST_MODE_MIRROR, .matte = run->options.matte,
         .size = run->web_only && sized ? run->size : (ArgandCellSize){0, 0},
         .motion = run->reduced ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL,
         .reserved_key = hooks->reserved_key ? web_reserved : NULL, .reserved_context = run,
@@ -696,7 +698,7 @@ size_t ak_run_poll_fds(const AkRun *run, struct pollfd *fds, size_t capacity)
     }
 #ifdef AK_WEB_HOST
     if (run->web) {
-        ArgandWebPollFd wanted[WEB_POLL_FDS];
+        ArgandPollFd wanted[WEB_POLL_FDS];
         const size_t count = argand_web_host_poll_fds(run->web, wanted, WEB_POLL_FDS);
         for (size_t i = 0; i < count && i < WEB_POLL_FDS; ++i, ++n)
             if (n < capacity)
@@ -1080,7 +1082,7 @@ ArgandResult ak_run_open(const AkRunOptions *options, int *argc, char **argv, Ak
     run->options.name = run->name;
     run->options.size = options->size.columns && options->size.rows ? options->size : (ArgandCellSize){132, 40};
     run->size = run->options.size;
-    run->fps = 30.0;
+    run->fps = 60.0;
     run->seconds = 4.0;
     run->color = ARGAND_COLOR_TRUECOLOR;
     run->quit = quit_before_open;
@@ -1105,7 +1107,7 @@ ArgandResult ak_run_open(const AkRunOptions *options, int *argc, char **argv, Ak
     FLAG("--record", &run->record, false);
     FLAG("--fps", &value, false);
     if (took) run->fps = atof(value);
-    if (run->fps <= 0) run->fps = 30.0;
+    if (run->fps <= 0) run->fps = 60.0;
     FLAG("--seconds", &value, false);
     if (took) run->seconds = atof(value);
     FLAG("--serve", &serve, true);

@@ -171,16 +171,70 @@ static void text_literal(SjBuffer *out, const char *text, int language)
     sj_puts(out, "\"");
 }
 
+/* ---- the script ---------------------------------------------------------- */
+
+/* What a screen's script types and pastes, each from the time of the advance before it. A program draws every frame
+ * on its own clock, so the script's advances and renders need nothing more of it; text and paste are sent from feed()
+ * when their time has come, as the Gallery's player sends them after the frame at that time. */
+typedef struct Typed { ArgandTimeUs at; bool paste; char *text; } Typed;
+
+static void typed_free(Typed *typed, size_t count)
+{
+    for (size_t i = 0; i < count; ++i) free(typed[i].text);
+    free(typed);
+}
+
+/* False when out of memory or the script does not read (the project's load checked it). */
+static bool script_typed(const Project *project, Typed **out, size_t *count)
+{
+    *out = NULL;
+    *count = 0;
+    if (!project->script) return true;
+    ArgandJson *j = NULL;
+    if (argand_json_parse(NULL, (ArgandByteView){project->script, strlen(project->script)}, &sj_limits, &j, NULL) != ARGAND_RESULT_OK)
+        return false;
+    Typed *typed = NULL;
+    size_t n = 0, capacity = 0;
+    ArgandTimeUs at = 0;
+    bool ok = true;
+    for (uint32_t step = argand_json_first(j, 0); ok && step != ARGAND_JSON_NONE; step = argand_json_after(j, 0, step)) {
+        const uint32_t member = argand_json_first(j, step);
+        if (member == ARGAND_JSON_NONE) continue;
+        const ArgandJsonToken *value = argand_json_token(j, member + 1);
+        if (argand_json_string_equal(j, member, "advance")) { at = (ArgandTimeUs)value->number; continue; }
+        const bool paste = argand_json_string_equal(j, member, "paste");
+        if (!paste && !argand_json_string_equal(j, member, "text")) continue;
+        if (n == capacity) {
+            Typed *more = realloc(typed, (capacity = capacity ? capacity * 2 : 8) * sizeof *typed);
+            if (!more) { ok = false; break; }
+            typed = more;
+        }
+        const size_t room = (size_t)(value->end - value->start) + 1;
+        size_t length = 0;
+        char *text = malloc(room);
+        if (!text || argand_json_string(j, member + 1, text, room, &length) != ARGAND_RESULT_OK || length >= room) { free(text); ok = false; break; }
+        text[length] = 0;
+        typed[n++] = (Typed){at, paste, text};
+    }
+    argand_json_destroy(j);
+    if (!ok) { typed_free(typed, n); return false; }
+    *out = typed;
+    *count = n;
+    return true;
+}
+
 static char *generate_c(const Project *project)
 {
     char *steps = project_steps(project);
-    if (!steps) return NULL;
+    Typed *typed = NULL;
+    size_t typed_count = 0;
+    if (!steps || !script_typed(project, &typed, &typed_count)) { free(steps); return NULL; }
     SjBuffer out = {0};
     /* A name read from a file must not end, or change, the comment it is written in. */
     char heading[160];
     comment_text(project->name, heading, sizeof heading);
-    sj_printf(&out, "/* %s\n * Made in Argand Studio. The scene is data: change it here, or reopen\n"
-                    " * project.json in the Studio. feed() is where live data comes in. */\n", heading);
+    sj_printf(&out, "/* %s\n * Made in Argand Stage. The scene is data: change it here, or reopen\n"
+                    " * project.json in Argand Stage. feed() is where live data comes in. */\n", heading);
     if (uses(project, graph_ops)) sj_puts(&out, "#define ARGAND_APP_GRAPH\n");
     if (uses_spatial(project)) sj_puts(&out, "#define ARGAND_APP_SPATIAL\n");
     if (uses(project, simulation_ops)) sj_puts(&out, "#define ARGAND_APP_SIMULATION\n");
@@ -196,10 +250,32 @@ static char *generate_c(const Project *project)
     c_literal(&out, feeds ? feeds : "[]");
     free(feeds);
     sj_puts(&out, ";\n\n");
-    sj_puts(&out, "/* Called before every frame, after the live data, with the scene's time in\n"
-                  " * microseconds. A command for an existing id merges into that element, so\n"
-                  " * send only what changed: argand_scene_command(stage, (ArgandByteView){json, strlen(json)}). */\n"
-                  "static void feed(ArgandScene *stage, ArgandTimeUs now, void *user)\n{\n    (void)stage; (void)now; (void)user;\n}\n");
+    if (typed_count) {
+        sj_puts(&out, "/* The screen's script, as the Gallery plays it: what is typed and pasted into\n"
+                      " * the element with the focus, each from its time in microseconds. */\n"
+                      "static const struct { ArgandTimeUs at; ArgandEventKind kind; const char *text; } script[] = {\n");
+        for (size_t i = 0; i < typed_count; ++i) {
+            sj_printf(&out, "    {%llu, %s, ", (unsigned long long)typed[i].at, typed[i].paste ? "ARGAND_EVENT_PASTE" : "ARGAND_EVENT_TEXT");
+            text_literal(&out, typed[i].text, LANG_C);
+            sj_puts(&out, "},\n");
+        }
+        sj_puts(&out, "};\n\n/* Called before every frame, after the live data, with the scene's time in\n"
+                      " * microseconds: it sends each step of the script once its time has come. A\n"
+                      " * command for an existing id merges into that element, so send only what\n"
+                      " * changed: argand_scene_command(stage, (ArgandByteView){json, strlen(json)}). */\n"
+                      "static void feed(ArgandScene *stage, ArgandTimeUs now, void *user)\n{\n"
+                      "    static size_t next;\n    (void)user;\n"
+                      "    for (; next < sizeof script / sizeof script[0] && script[next].at <= now; ++next) {\n"
+                      "        const ArgandEvent event = {.kind = script[next].kind, .at = now,\n"
+                      "                                   .data = {.text = {script[next].text, strlen(script[next].text)}}};\n"
+                      "        ArgandDispatchResult routed;\n"
+                      "        (void)argand_scene_dispatch(stage, &event, (ArgandByteView){0}, NULL, &routed);\n    }\n}\n");
+    } else
+        sj_puts(&out, "/* Called before every frame, after the live data, with the scene's time in\n"
+                      " * microseconds. A command for an existing id merges into that element, so\n"
+                      " * send only what changed: argand_scene_command(stage, (ArgandByteView){json, strlen(json)}). */\n"
+                      "static void feed(ArgandScene *stage, ArgandTimeUs now, void *user)\n{\n    (void)stage; (void)now; (void)user;\n}\n");
+    typed_free(typed, typed_count);
     sj_puts(&out, "\nint main(int argc, char **argv)\n{\n    return argand_app_main(argc, argv, ");
     text_literal(&out, project->name, LANG_C);
     sj_printf(&out, ", scene, live, %d, %d, feed, NULL);\n}\n", project->columns, project->rows);
@@ -215,7 +291,7 @@ static char *generate_cmake(const Project *project)
     SjBuffer out = {0};
     sj_printf(&out, "cmake_minimum_required(VERSION 3.20)\nproject(%s LANGUAGES C)\n\n", name);
     sj_printf(&out, "# cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/argand-install && cmake --build build\n"
-                    "find_package(Argand 0.1 CONFIG REQUIRED%s%s%s%s)\n\n", graph || spatial || simulation ? " COMPONENTS" : "",
+                    "find_package(Argand 0.3 CONFIG REQUIRED%s%s%s%s)\n\n", graph || spatial || simulation ? " COMPONENTS" : "",
               graph ? " graph" : "", spatial || simulation ? " spatial" : "", simulation ? " simulation" : "");
     sj_printf(&out, "add_executable(%s main.c)\ntarget_link_libraries(%s PRIVATE Argand::posix_host%s%s%s)\n", name, name,
               graph ? " Argand::graph" : "", spatial || simulation ? " Argand::spatial" : "", simulation ? " Argand::simulation" : "");
@@ -283,21 +359,46 @@ static void lang_literal(SjBuffer *out, const char *json, Style style, const cha
 static char *generate_rust(const Project *project)
 {
     char *steps = project_steps(project), *feeds = project_feeds(project), title[160];
-    if (!steps) { free(feeds); return NULL; }
+    Typed *typed = NULL;
+    size_t typed_count = 0;
+    if (!steps || !script_typed(project, &typed, &typed_count)) { free(steps); free(feeds); return NULL; }
     comment_text(project->name, title, sizeof title);   /* for the comment at the top; the literal below holds the name */
     SjBuffer out = {0};
-    sj_printf(&out, "//! %s\n//!\n//! Made in Argand Studio. The scene is data: change it here, or reopen\n"
-                    "//! project.json in the Studio. feed() is where your own data comes in.\n"
-                    "mod argand_app;\n\nuse argand::{Scene, Size};\n\n", title);
+    sj_printf(&out, "//! %s\n//!\n//! Made in Argand Stage. The scene is data: change it here, or reopen\n"
+                    "//! project.json in Argand Stage. feed() is where your own data comes in.\n"
+                    "mod argand_app;\n\n%s\n", title,
+              typed_count ? "use argand::{DispatchPolicy, Input, Scene, Size};\nuse std::sync::atomic::{AtomicUsize, Ordering};\n"
+                          : "use argand::{Scene, Size};\n");
     sj_puts(&out, "/// Every piece is two commands: a slot that places it and the element itself.\nconst SCENE: &str = ");
     lang_literal(&out, steps, STYLE_RUST, "    ");
     sj_puts(&out, ";\n\n/// The live data the screen shows: each entry names the element and option it\n"
                   "/// writes and where the values come from (see <argand/scene_feed.h>). Remove\n"
                   "/// an entry and send your own data from feed() instead.\nconst LIVE: &str = ");
     lang_literal(&out, feeds ? feeds : "[]", STYLE_RUST, "    ");
-    sj_puts(&out, ";\n\n/// Called before every frame, after the live data, with the scene's time in\n"
-                  "/// microseconds. A command for an existing id merges into that element, so\n"
-                  "/// send only what changed: `scene.command(json)`.\nfn feed(scene: &mut Scene, now: u64) {\n    let _ = (scene, now);\n}\n\n");
+    if (typed_count) {
+        sj_puts(&out, ";\n\n/// The screen's script, as the Gallery plays it: what is typed (false) and\n"
+                      "/// pasted (true) into the element with the focus, each from its time in\n"
+                      "/// microseconds.\nconst SCRIPT: &[(u64, bool, &str)] = &[\n");
+        for (size_t i = 0; i < typed_count; ++i) {
+            sj_printf(&out, "    (%llu, %s, ", (unsigned long long)typed[i].at, typed[i].paste ? "true" : "false");
+            text_literal(&out, typed[i].text, LANG_RUST);
+            sj_puts(&out, "),\n");
+        }
+        sj_puts(&out, "];\n\n/// Called before every frame, after the live data, with the scene's time in\n"
+                      "/// microseconds: it sends each step of the script once its time has come. A\n"
+                      "/// command for an existing id merges into that element, so send only what\n"
+                      "/// changed: `scene.command(json)`.\nfn feed(scene: &mut Scene, now: u64) {\n"
+                      "    static NEXT: AtomicUsize = AtomicUsize::new(0);\n"
+                      "    for &(at, paste, text) in &SCRIPT[NEXT.load(Ordering::Relaxed)..] {\n"
+                      "        if at > now {\n            break;\n        }\n"
+                      "        let input = if paste { Input::Paste(text) } else { Input::Text(text) };\n"
+                      "        let _ = scene.dispatch(now, input, DispatchPolicy::default());\n"
+                      "        NEXT.fetch_add(1, Ordering::Relaxed);\n    }\n}\n\n");
+    } else
+        sj_puts(&out, ";\n\n/// Called before every frame, after the live data, with the scene's time in\n"
+                      "/// microseconds. A command for an existing id merges into that element, so\n"
+                      "/// send only what changed: `scene.command(json)`.\nfn feed(scene: &mut Scene, now: u64) {\n    let _ = (scene, now);\n}\n\n");
+    typed_free(typed, typed_count);
     sj_printf(&out, "fn main() -> std::process::ExitCode {\n    let size = Size { columns: %d, rows: %d };\n    argand_app::App::new(",
               project->columns, project->rows);
     text_literal(&out, project->name, LANG_RUST);
@@ -309,11 +410,13 @@ static char *generate_rust(const Project *project)
 static char *generate_go(const Project *project)
 {
     char *steps = project_steps(project), *feeds = project_feeds(project), title[160];
-    if (!steps) { free(feeds); return NULL; }
+    Typed *typed = NULL;
+    size_t typed_count = 0;
+    if (!steps || !script_typed(project, &typed, &typed_count)) { free(steps); free(feeds); return NULL; }
     comment_text(project->name, title, sizeof title);   /* for the comment at the top; the literal below holds the name */
     SjBuffer out = {0};
-    sj_printf(&out, "// %s\n//\n// Made in Argand Studio. The scene is data: change it here, or reopen\n"
-                    "// project.json in the Studio. feed() is where your own data comes in.\n"
+    sj_printf(&out, "// %s\n//\n// Made in Argand Stage. The scene is data: change it here, or reopen\n"
+                    "// project.json in Argand Stage. feed() is where your own data comes in.\n"
                     "package main\n\nimport (\n\t\"os\"\n\n\targand \"github.com/arf-io/argand/bindings/go\"\n)\n\n", title);
     sj_puts(&out, "// Every piece is two commands: a slot that places it and the element itself.\nconst scene = ");
     lang_literal(&out, steps, STYLE_GO, "\t");
@@ -321,9 +424,29 @@ static char *generate_go(const Project *project)
                   "// writes and where the values come from (see <argand/scene_feed.h>). Remove\n"
                   "// an entry and send your own data from feed() instead.\nconst live = ");
     lang_literal(&out, feeds ? feeds : "[]", STYLE_GO, "\t");
-    sj_puts(&out, "\n\n// feed is called before every frame, after the live data, with the scene's\n"
-                  "// time in microseconds. A command for an existing id merges into that\n"
-                  "// element, so send only what changed: stage.Command(json).\nfunc feed(stage *argand.Scene, now uint64) {}\n\n");
+    if (typed_count) {
+        sj_puts(&out, "\n\n// scriptSteps is the screen's script, as the Gallery plays it: what is typed\n"
+                      "// and pasted into the element with the focus, each from its time in\n"
+                      "// microseconds.\nvar scriptSteps = []struct {\n\tat   uint64\n\tkind argand.EventKind\n\ttext string\n}{\n");
+        for (size_t i = 0; i < typed_count; ++i) {
+            sj_printf(&out, "\t{%llu, %s, ", (unsigned long long)typed[i].at, typed[i].paste ? "argand.PasteEvent" : "argand.TextEvent");
+            text_literal(&out, typed[i].text, LANG_GO);
+            sj_puts(&out, "},\n");
+        }
+        sj_puts(&out, "}\n\n// scriptNext is the first step of the script not yet sent.\nvar scriptNext int\n\n"
+                      "// feed is called before every frame, after the live data, with the scene's\n"
+                      "// time in microseconds: it sends each step of the script once its time has\n"
+                      "// come. A command for an existing id merges into that element, so send only\n"
+                      "// what changed: stage.Command(json).\nfunc feed(stage *argand.Scene, now uint64) {\n"
+                      "\tfor ; scriptNext < len(scriptSteps) && scriptSteps[scriptNext].at <= now; scriptNext++ {\n"
+                      "\t\tstep := scriptSteps[scriptNext]\n"
+                      "\t\t_ = stage.Dispatch(now, argand.Input{Kind: step.kind, Text: step.text}, argand.DispatchPolicy{})\n"
+                      "\t}\n}\n\n");
+    } else
+        sj_puts(&out, "\n\n// feed is called before every frame, after the live data, with the scene's\n"
+                      "// time in microseconds. A command for an existing id merges into that\n"
+                      "// element, so send only what changed: stage.Command(json).\nfunc feed(stage *argand.Scene, now uint64) {}\n\n");
+    typed_free(typed, typed_count);
     sj_puts(&out, "func main() {\n\tapp := &App{Title: ");
     text_literal(&out, project->name, LANG_GO);
     sj_printf(&out, ", Steps: scene, Live: live, Size: argand.Size{Columns: %d, Rows: %d}, Feed: feed}\n"
@@ -335,22 +458,43 @@ static char *generate_go(const Project *project)
 static char *generate_python(const Project *project)
 {
     char *steps = project_steps(project), *feeds = project_feeds(project), title[160];
-    if (!steps) { free(feeds); return NULL; }
+    Typed *typed = NULL;
+    size_t typed_count = 0;
+    if (!steps || !script_typed(project, &typed, &typed_count)) { free(steps); free(feeds); return NULL; }
     comment_text(project->name, title, sizeof title);   /* for the comment at the top; the literal below holds the name */
     SjBuffer out = {0};
-    sj_printf(&out, "#!/usr/bin/env python3\n\"\"\"%s\n\nMade in Argand Studio. The scene is data: change it here, or reopen\n"
-                    "project.json in the Studio. feed() is where your own data comes in.\"\"\"\n\n"
+    sj_printf(&out, "#!/usr/bin/env python3\n\"\"\"%s\n\nMade in Argand Stage. The scene is data: change it here, or reopen\n"
+                    "project.json in Argand Stage. feed() is where your own data comes in.\"\"\"\n\n"
                     "import sys\nfrom pathlib import Path\n\nsys.path.insert(0, str(Path(__file__).resolve().parent))\n"
-                    "from argand_app import App  # noqa: E402\n\n", title);
+                    "from argand_app import App  # noqa: E402\n%s\n", title, typed_count ? "from argand import Input  # noqa: E402\n" : "");
     sj_puts(&out, "# Every piece is two commands: a slot that places it and the element itself.\nSCENE = ");
     lang_literal(&out, steps, STYLE_PYTHON, "    ");
     sj_puts(&out, "\n\n# The live data the screen shows: each entry names the element and option it\n"
                   "# writes and where the values come from (see <argand/scene_feed.h>). Remove\n"
                   "# an entry and send your own data from feed() instead.\nLIVE = ");
     lang_literal(&out, feeds ? feeds : "[]", STYLE_PYTHON, "    ");
-    sj_puts(&out, "\n\n\ndef feed(scene, now):\n    \"\"\"Called before every frame, after the live data, with the scene's time in\n"
-                  "    microseconds. A command for an existing id merges into that element, so\n"
-                  "    send only what changed: scene.command(json).\"\"\"\n\n\n");
+    if (typed_count) {
+        sj_puts(&out, "\n\n# The screen's script, as the Gallery plays it: what is typed and pasted into\n"
+                      "# the element with the focus, each from its time in microseconds.\nSCRIPT = [\n");
+        for (size_t i = 0; i < typed_count; ++i) {
+            sj_printf(&out, "    (%llu, \"%s\", ", (unsigned long long)typed[i].at, typed[i].paste ? "paste" : "text");
+            text_literal(&out, typed[i].text, LANG_PYTHON);
+            sj_puts(&out, "),\n");
+        }
+        sj_puts(&out, "]\nscript_next = 0\n\n\ndef feed(scene, now):\n"
+                      "    \"\"\"Called before every frame, after the live data, with the scene's time in\n"
+                      "    microseconds: it sends each step of the script once its time has come. A\n"
+                      "    command for an existing id merges into that element, so send only what\n"
+                      "    changed: scene.command(json).\"\"\"\n    global script_next\n"
+                      "    while script_next < len(SCRIPT) and SCRIPT[script_next][0] <= now:\n"
+                      "        _, kind, text = SCRIPT[script_next]\n"
+                      "        scene.dispatch(now, Input.paste(text) if kind == \"paste\" else Input.text(text))\n"
+                      "        script_next += 1\n\n\n");
+    } else
+        sj_puts(&out, "\n\n\ndef feed(scene, now):\n    \"\"\"Called before every frame, after the live data, with the scene's time in\n"
+                      "    microseconds. A command for an existing id merges into that element, so\n"
+                      "    send only what changed: scene.command(json).\"\"\"\n\n\n");
+    typed_free(typed, typed_count);
     sj_puts(&out, "if __name__ == \"__main__\":\n    sys.exit(App(");
     text_literal(&out, project->name, LANG_PYTHON);
     sj_printf(&out, ", SCENE, LIVE, %d, %d, feed).main(sys.argv[1:]))\n", project->columns, project->rows);
@@ -361,11 +505,13 @@ static char *generate_python(const Project *project)
 static char *generate_typescript(const Project *project)
 {
     char *steps = project_steps(project), *feeds = project_feeds(project), title[160];
-    if (!steps) { free(feeds); return NULL; }
+    Typed *typed = NULL;
+    size_t typed_count = 0;
+    if (!steps || !script_typed(project, &typed, &typed_count)) { free(steps); free(feeds); return NULL; }
     comment_text(project->name, title, sizeof title);   /* for the comment at the top; the literal below holds the name */
     SjBuffer out = {0};
-    sj_printf(&out, "// %s\n//\n// Made in Argand Studio. The scene is data: change it here, or reopen\n"
-                    "// project.json in the Studio. feed() is where your own data comes in.\n"
+    sj_printf(&out, "// %s\n//\n// Made in Argand Stage. The scene is data: change it here, or reopen\n"
+                    "// project.json in Argand Stage. feed() is where your own data comes in.\n"
                     "import type { Scene } from \"@arf-io/argand\";\nimport { run } from \"./argand_app.ts\";\n\n", title);
     sj_puts(&out, "// Every piece is two commands: a slot that places it and the element itself.\nconst scene = ");
     lang_literal(&out, steps, STYLE_TYPESCRIPT, "  ");
@@ -373,9 +519,26 @@ static char *generate_typescript(const Project *project)
                   "// writes and where the values come from (see <argand/scene_feed.h>). Remove\n"
                   "// an entry and send your own data from feed() instead.\nconst live = ");
     lang_literal(&out, feeds ? feeds : "[]", STYLE_TYPESCRIPT, "  ");
-    sj_puts(&out, ";\n\n// Called before every frame, after the live data, with the scene's time in\n"
-                  "// microseconds. A command for an existing id merges into that element, so\n"
-                  "// send only what changed: stage.command(json).\nfunction feed(stage: Scene, now: bigint): void {\n  void stage;\n  void now;\n}\n\n");
+    if (typed_count) {
+        sj_puts(&out, ";\n\n// The screen's script, as the Gallery plays it: what is typed and pasted into\n"
+                      "// the element with the focus, each from its time in microseconds.\n"
+                      "const script: ReadonlyArray<readonly [bigint, \"text\" | \"paste\", string]> = [\n");
+        for (size_t i = 0; i < typed_count; ++i) {
+            sj_printf(&out, "  [%llun, \"%s\", ", (unsigned long long)typed[i].at, typed[i].paste ? "paste" : "text");
+            text_literal(&out, typed[i].text, LANG_TYPESCRIPT);
+            sj_puts(&out, "],\n");
+        }
+        sj_puts(&out, "];\nlet scriptNext = 0;\n\n// Called before every frame, after the live data, with the scene's time in\n"
+                      "// microseconds: it sends each step of the script once its time has come. A\n"
+                      "// command for an existing id merges into that element, so send only what\n"
+                      "// changed: stage.command(json).\nfunction feed(stage: Scene, now: bigint): void {\n"
+                      "  for (const [at, kind, text] of script.slice(scriptNext)) {\n    if (at > now) break;\n"
+                      "    stage.dispatch(now, { kind, text });\n    scriptNext += 1;\n  }\n}\n\n");
+    } else
+        sj_puts(&out, ";\n\n// Called before every frame, after the live data, with the scene's time in\n"
+                      "// microseconds. A command for an existing id merges into that element, so\n"
+                      "// send only what changed: stage.command(json).\nfunction feed(stage: Scene, now: bigint): void {\n  void stage;\n  void now;\n}\n\n");
+    typed_free(typed, typed_count);
     sj_puts(&out, "process.exitCode = await run({ title: ");
     text_literal(&out, project->name, LANG_TYPESCRIPT);
     sj_printf(&out, ", steps: scene, live, columns: %d, rows: %d, feed });\n", project->columns, project->rows);
@@ -386,7 +549,7 @@ static char *generate_typescript(const Project *project)
 /* ---- the project, carried ------------------------------------------------- */
 
 /* The project file as base64 in line comments at the end of a program, so
- * that argand-studio --import reads the program back to the same project.
+ * that argand-stage --import reads the program back to the same project.
  * Base64 holds no character a comment of any of the five languages treats
  * specially. Left out (and false) when the program would grow past what
  * the import reads. */
@@ -400,8 +563,8 @@ static bool carry(SjBuffer *out, const Project *project, int language)
     const size_t length = strlen(encoded);
     const size_t lines = (length + 75) / 76;
     if (out->count + length + lines * 4 + 600 > ARGAND_SCENE_IMPORT_BYTES) { free(encoded); return false; }
-    sj_printf(out, "\n%s The Studio project this program was made from, as base64, so that\n"
-                   "%s argand-studio --import opens the program as the project it was made\n"
+    sj_printf(out, "\n%s Argand Stage project this program was made from, as base64, so that\n"
+                   "%s argand-stage --import opens the program as the project it was made\n"
                    "%s from. The program does not read it. If the scene above is changed, the\n"
                    "%s import reads the scene's commands instead.\n%s argand-project-base64 begin\n", mark, mark, mark, mark, mark);
     for (size_t at = 0; at < length; at += 76) sj_printf(out, "%s %.*s\n", mark, (int)(length - at < 76 ? length - at : 76), encoded + at);
@@ -545,8 +708,8 @@ static char *cargo_toml(const char *name)
     sj_printf(&out, "[package]\nname = \"%s\"\nversion = \"0.1.0\"\nedition = \"2021\"\nrust-version = \"1.82\"\npublish = false\n\n"
                     "[[bin]]\nname = \"%s\"\npath = \"src/main.rs\"\n\n"
                     "[dependencies]\n# The Argand Rust binding: bindings/rust of the SDK, or an unpacked\n"
-                    "# argand-0.1.0.crate, at this path (see README.md).\n"
-                    "argand = { version = \"=0.1.0\", path = \"argand-0.1.0\", features = [\"graph\", \"spatial\", \"simulation\", \"posix-host\"] }\n",
+                    "# argand-0.3.0.crate, at this path (see README.md).\n"
+                    "argand = { version = \"=0.3.0\", path = \"argand-0.3.0\", features = [\"graph\", \"spatial\", \"simulation\", \"posix-host\"] }\n",
               name, name);
     return sj_take(&out);
 }
@@ -554,7 +717,7 @@ static char *cargo_toml(const char *name)
 static char *go_mod(const char *name)
 {
     SjBuffer out = {0};
-    sj_printf(&out, "module %s\n\ngo 1.23\n\nrequire github.com/arf-io/argand/bindings/go v0.1.0\n", name);
+    sj_printf(&out, "module %s\n\ngo 1.23\n\nrequire github.com/arf-io/argand/bindings/go v0.3.0\n", name);
     return sj_take(&out);
 }
 
@@ -562,7 +725,7 @@ static char *pyproject(const char *name)
 {
     SjBuffer out = {0};
     sj_printf(&out, "[project]\nname = \"%s\"\nversion = \"0.1.0\"\nrequires-python = \">=3.10\"\n"
-                    "dependencies = [\"argand==0.1.0\"]\n\n[tool.setuptools]\npy-modules = [\"main\", \"argand_app\"]\n", name);
+                    "dependencies = [\"argand==0.3.0\"]\n\n[tool.setuptools]\npy-modules = [\"main\", \"argand_app\"]\n", name);
     return sj_take(&out);
 }
 
@@ -571,7 +734,7 @@ static char *package_json(const char *name)
     SjBuffer out = {0};
     sj_printf(&out, "{\n  \"name\": \"%s\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"type\": \"module\",\n"
                     "  \"engines\": { \"node\": \">=24\" },\n  \"scripts\": { \"start\": \"node main.ts\" },\n"
-                    "  \"dependencies\": { \"@arf-io/argand\": \"0.1.0\" }\n}\n", name);
+                    "  \"dependencies\": { \"@arf-io/argand\": \"0.3.0\" }\n}\n", name);
     return sj_take(&out);
 }
 
@@ -653,11 +816,11 @@ static char *readme_for(const Project *project, const char *name)
     SjBuffer out = {0};
     sj_puts(&out, "# ");
     md_safe(&out, project->name);
-    sj_printf(&out, "\n\nMade in Argand Studio. The same screen as a program in five languages: C, Rust,\n"
+    sj_printf(&out, "\n\nMade in Argand Stage. The same screen as a program in five languages: C, Rust,\n"
                     "Go, Python and TypeScript, each the scene document and its live data on that\n"
                     "language's Argand binding, with a terminal host. All five draw the same cells.\n\n"
                     "| File | What |\n|---|---|\n"
-                    "| `project.json` | The Studio project: reopen it with `argand-studio project.json`. |\n"
+                    "| `project.json` | Argand Stage project: reopen it with `argand-stage project.json`. |\n"
                     "| `scene.json` | The compiled scene document, for any Argand scene host. |\n"
                     "| `c/` | `main.c`, the one-header runtime `argand_app.h` and a CMake file. |\n"
                     "| `rust/` | `src/main.rs`, the runtime `src/argand_app.rs` and `Cargo.toml`. |\n"
@@ -674,7 +837,7 @@ static char *readme_for(const Project *project, const char *name)
                   "plays S seconds at N frames a second (30 by default) and writes the last frame,\n"
                   "one line per cell (`x y scalar fg bg lead`). There the live data's clock shows\n"
                   "midnight, 1 January 1970, plus the screen's time, so every language writes the\n"
-                  "same file, and `argand-studio project.json --scene-dump PATH --scene-seconds S`\n"
+                  "same file, and `argand-stage project.json --scene-dump PATH --scene-seconds S`\n"
                   "writes it too.\n\n");
     /* Files the screen carries, and where they came from. */
     bool heading = false;
@@ -695,9 +858,9 @@ static char *readme_for(const Project *project, const char *name)
                   "POSIX host components); `/path/to/argand-install` below is where it is, and\n"
                   "`/path/to/argand` the SDK's source tree, for the bindings.\n\n");
     sj_printf(&out, "## C\n\n```sh\ncmake -S c -B c/build -DCMAKE_PREFIX_PATH=/path/to/argand-install\ncmake --build c/build\n./c/build/%s\n```\n\n", name);
-    sj_printf(&out, "## Rust\n\n`Cargo.toml` finds the binding at `rust/argand-0.1.0`: link or copy the SDK's\n"
-                    "`bindings/rust` there (or unpack `argand-0.1.0.crate`). It builds against the\n"
-                    "installed C SDK and needs libclang.\n\n```sh\nln -s /path/to/argand/bindings/rust rust/argand-0.1.0\n"
+    sj_printf(&out, "## Rust\n\n`Cargo.toml` finds the binding at `rust/argand-0.3.0`: link or copy the SDK's\n"
+                    "`bindings/rust` there (or unpack `argand-0.3.0.crate`). It builds against the\n"
+                    "installed C SDK and needs libclang.\n\n```sh\nln -s /path/to/argand/bindings/rust rust/argand-0.3.0\n"
                     "ARGAND_SDK_PREFIX=/path/to/argand-install cargo run --release --manifest-path rust/Cargo.toml\n```\n\n");
     sj_printf(&out, "## Go\n\nThe binding uses cgo; `argand-config` prints the flags and build tags for the\ninstalled SDK.\n\n"
                     "```sh\ncd go\ngo mod edit -replace=github.com/arf-io/argand/bindings/go=/path/to/argand/bindings/go\n"

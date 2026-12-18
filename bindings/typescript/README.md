@@ -1,8 +1,8 @@
 # Argand for TypeScript and WebAssembly
 
-Use Argand from TypeScript or JavaScript, in Node or in a browser. The
-library comes with the package as a WebAssembly module, so there is nothing
-native to install.
+Argand from TypeScript or JavaScript, in Node or in a browser, where the same
+screen can run in a page. The library comes with the package as a WebAssembly
+module, so there is nothing native to install.
 
 The package is already built, in `dist/`. To build it again you need Node,
 CMake, a WASI C toolchain, and Argand 0.1 installed for `wasm32-wasi` with
@@ -19,7 +19,7 @@ npm pack
 ```
 
 `dist/` holds the JavaScript, the declarations and `argand.wasm`, and it is
-committed, so the package and the TypeScript programs the Studio exports run
+committed, so the package and the TypeScript programs Argand Stage exports run
 without a WebAssembly toolchain. After changing the SDK or this binding,
 build it again with the commands above and commit the result.
 
@@ -372,7 +372,7 @@ one sample through a `DepthRule` with an optional host `blend`.
 `sdk.reduceCellSamples`, `canvas.render` and `canvas.cell` take sample
 averages, cell rules and contrast coverage.
 
-Meshes carry vertex and face colors, `decodeOBJ` takes `strictPolygons`,
+Meshes carry vertex and face colors, `decodeOBJ` takes `strictPolygons`, `maxNumberBytes` and `maxFaceVertices`,
 and `rasterize` takes depth-tested lines and points, a flat light,
 translucent layers, a composite and a fragment `shade`.
 `tree.mountModelView` mounts the stock model view, starting from the

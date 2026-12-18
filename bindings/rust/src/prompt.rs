@@ -7,7 +7,7 @@ use crate::component::{callback, CallbackFailures, CallbackPhase};
 use crate::tree::Kept;
 use crate::twinkle::{CellStars, NativeCellStars};
 use crate::{
-    bytes, ensure_abi, native_error, raw, status, view_str, CallError, MountOptions, NativeError,
+    bytes, ensure_abi, raw, status, view_str, CallError, GlyphPattern, MountOptions, NativeError,
     Node, PaintHandle, Point, Rgba, Tree,
 };
 use std::ffi::c_void;
@@ -72,7 +72,7 @@ impl Editor {
 
     pub fn move_caret(
         &self,
-        movement: raw::ArgandEditorMove,
+        movement: raw::ArgandTextMove,
         extend: bool,
     ) -> Result<(), NativeError> {
         status(unsafe { raw::argand_editor_move(self.raw(), movement, extend) })
@@ -116,6 +116,9 @@ pub struct PromptOptions<'a> {
     pub ink_paint: Option<PaintHandle>,
     /// Stock twinkling cells drawn over the fill and beneath the text.
     pub stars: Option<CellStars>,
+    /// The caret's frames (`options.caret.frames` is set from these); the
+    /// empty pattern keeps the caret's one glyph.
+    pub caret_frames: GlyphPattern,
 }
 
 impl PromptOptions<'_> {
@@ -139,6 +142,7 @@ impl PromptOptions<'_> {
             selection_paint: None,
             ink_paint: None,
             stars: None,
+            caret_frames: GlyphPattern::default(),
         }
     }
 
@@ -173,6 +177,10 @@ struct State {
     failures: CallbackFailures,
     _paints: [Option<PaintHandle>; 3],
     stars: Option<NativeCellStars>,
+    /// The labels the native options point at, with their text borrowed.
+    labels: Vec<raw::ArgandPromptLabel>,
+    /// The caret frames the native options point at.
+    caret_frames: GlyphPattern,
 }
 
 unsafe extern "C" fn caret_trampoline(
@@ -210,9 +218,6 @@ impl PromptOptions<'_> {
         self,
         failures: CallbackFailures,
     ) -> Result<(raw::ArgandPromptOptions, Box<State>), NativeError> {
-        if self.labels.len() > raw::ARGAND_PROMPT_MAX_LABELS as usize {
-            return Err(native_error(raw::ARGAND_RESULT_OUT_OF_RANGE));
-        }
         let paints = [self.fill_paint, self.selection_paint, self.ink_paint];
         for paint in paints.iter().flatten() {
             paint.bind_failures(failures.clone());
@@ -224,6 +229,15 @@ impl PromptOptions<'_> {
             failures,
             _paints: paints,
             stars: self.stars.as_ref().map(CellStars::native),
+            labels: self
+                .labels
+                .iter()
+                .map(|(label, text)| raw::ArgandPromptLabel {
+                    text: bytes(text),
+                    ..*label
+                })
+                .collect(),
+            caret_frames: self.caret_frames,
         });
         let user: *mut c_void = ptr::from_mut(&mut *state).cast();
         let mut native = self.options;
@@ -234,11 +248,13 @@ impl PromptOptions<'_> {
             ptr::null()
         };
         native.modal = ptr::null_mut();
-        native.label_count = self.labels.len();
-        for (slot, (label, text)) in native.labels.iter_mut().zip(&self.labels) {
-            *slot = *label;
-            slot.text = bytes(text);
-        }
+        native.label_count = state.labels.len();
+        native.labels = if state.labels.is_empty() {
+            ptr::null()
+        } else {
+            state.labels.as_ptr()
+        };
+        native.caret.frames = state.caret_frames.native();
         native.caret.style = state.caret.is_some().then_some(caret_trampoline as _);
         native.caret.user = user;
         native.ink = state.ink.is_some().then_some(ink_trampoline as _);

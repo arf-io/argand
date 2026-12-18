@@ -14,14 +14,11 @@ extern "C" {
  * its own ink and background. Scalar zero is a transparent cell that
  * leaves whatever is beneath it. Any other scalar is 32 or above, at most
  * U+10FFFF and not a surrogate. Art is drawn one scalar per cell. */
-typedef struct ArgandArtCell {
-    uint32_t scalar;
-    ArgandRgba foreground, background;
-} ArgandArtCell;
+/* A cell is an ArgandDrawnCell (frame.h). */
 
 /* Borrowed, row-major, size.columns * size.rows cells. */
 typedef struct ArgandCellArtView {
-    const ArgandArtCell *cells;
+    const ArgandDrawnCell *cells;
     ArgandCellSize size;
 } ArgandCellArtView;
 
@@ -33,8 +30,8 @@ ArgandResult argand_cell_art_create(const ArgandAllocator *allocator, ArgandCell
 void argand_cell_art_destroy(ArgandCellArt *art);
 /* Valid until the art is destroyed. */
 ArgandCellArtView argand_cell_art_view(const ArgandCellArt *art);
-ArgandResult argand_cell_art_set(ArgandCellArt *art, ArgandCellPoint at, ArgandArtCell cell);
-bool argand_art_cell_valid(ArgandArtCell cell);
+ArgandResult argand_cell_art_set(ArgandCellArt *art, ArgandCellPoint at, ArgandDrawnCell cell);
+bool argand_art_cell_valid(ArgandDrawnCell cell);
 
 /* Decode ANSI art: UTF-8 text with SGR color (16 colors with bold
  * brightening, xterm 256 and 24-bit, foreground and background), CR and

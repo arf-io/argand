@@ -6,7 +6,7 @@
 // sdk        the SDK for wasm32-wasi and the catalogue's module
 //            (tools/gallery/build.mjs wasm)
 // apps       apps/ for wasm32-wasi on that SDK: the front, the Gallery,
-//            the Studio and the exhibit player as .wasm
+//            Argand Stage and the exhibit player as .wasm
 // catalogue  the single-file catalogue and Workshop pages (tools/gallery)
 // pages      everything a browser is served: the pages, the documentation
 //            rendered from the repository's Markdown, scripts, styles
@@ -25,7 +25,7 @@ import {highlight} from './src/js/highlight.mjs';
 import {PALETTE, readComponents} from './components.mjs';
 import {partsOf} from './parts.mjs';
 import {decorateCode, searchIndex} from './docs-html.mjs';
-import {DOCS, home, storyOf, appPage, componentPage, componentsPage, docPage, docsIndex, livePictures, notFound, cataloguePatch, setAssetVersions} from './pages.mjs';
+import {DOCS, home, storyOf, appPage, componentPage, componentsPage, docPage, docsIndex, livePictures, notFound, moved, cataloguePatch, setAssetVersions} from './pages.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const at = (...p) => join(repo, ...p);
@@ -131,13 +131,19 @@ async function buildDocs(assets, {components, vocabulary}) {
 
 // ---- pages ---------------------------------------------------------------
 
+// Where each program the pages run is built: the player is the Gallery's second program, and Argand Stage is built in
+// apps/studio as argand-stage.
+const built = name => name === 'play' ? at('build-site', 'apps', 'gallery', 'argand-play.wasm')
+    : name === 'studio' ? at('build-site', 'apps', 'studio', 'argand-stage.wasm')
+    : at('build-site', 'apps', name, `argand-${name}.wasm`);
+
 async function buildPages() {
     for (const name of ['front', 'gallery', 'studio', 'play'])
-        if (!existsSync(at('build-site', 'apps', name === 'play' ? 'gallery' : name, `argand-${name}.wasm`)))
-            throw new Error(`no argand-${name}.wasm: run \`node site/build.mjs apps\` first`);
+        if (!existsSync(built(name)))
+            throw new Error(`no ${relative(at(), built(name))}: run \`node site/build.mjs apps\` first`);
     rmSync(out(), {recursive: true, force: true});
     for (const name of ['front', 'gallery', 'studio', 'play'])
-        copy(at('build-site', 'apps', name === 'play' ? 'gallery' : name, `argand-${name}.wasm`), out('wasm', `${name}.wasm`));
+        copy(built(name), out('wasm', `${name}.wasm`));
     // Every program, script and the stylesheet is asked for by a hash of its
     // content, so a browser holding an earlier build asks again and never
     // runs one build's script against another build's program.
@@ -193,7 +199,8 @@ async function buildPages() {
     const media = path => { assets.add(path); return `assets/${path}`; };
     write(out('index.html'), home({story: storyOf(readFileSync(at('apps', 'front', 'story.h'), 'utf8')), feeds}));
     write(out('gallery', 'index.html'), appPage('gallery', {exhibits}));
-    write(out('studio', 'index.html'), appPage('studio', {}));
+    write(out('stage', 'index.html'), appPage('studio', {}));
+    write(out('studio', 'index.html'), moved('../stage/', {was: 'The Studio', now: 'Argand Stage'}));   // its address before the name
     write(out('404.html'), notFound());
     await buildDocs(assets, shelf);
     for (const path of assets) copy(at(...path.split('/')), out('assets', ...path.split('/')));

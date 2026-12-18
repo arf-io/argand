@@ -4,6 +4,12 @@
  * second as twelve jittered steps across its direction, and the whole arc
  * flickers on the same clock. Drawn as layer raster lines. */
 #include "weather_internal.h"
+#include "allocator.h"
+#include "layer_raster_internal.h"
+
+#include <stddef.h>
+
+ARGAND_DECLARE_ALIGNMENT(double);
 
 static double unit(uint32_t seed, uint32_t index, uint32_t salt)
 {
@@ -26,7 +32,7 @@ static bool finite(double v) { return v >= -1e300 && v <= 1e300; }
 
 static bool arc_valid(const ArgandWeatherArc *a)
 {
-    if (a->count > 32 || !(a->speed > 0 && a->speed <= 1e12) || !(a->jitter >= 0 && a->jitter <= 1e6) ||
+    if ((a->count && !a->points) || a->count > (uint32_t)INT32_MAX || !(a->speed > 0 && a->speed <= 1e12) || !(a->jitter >= 0 && a->jitter <= 1e6) ||
         !(a->alpha >= 0 && a->alpha <= 1) || !(a->flicker >= 0 && a->flicker <= 1))
         return false;
     for (uint32_t i = 0; i < a->count; ++i) {
@@ -41,11 +47,12 @@ static bool arc_valid(const ArgandWeatherArc *a)
     return true;
 }
 
-ArgandResult argand_weather_arc_draw(const ArgandWeatherView *v, const ArgandWeatherArc *a, ArgandLayerRaster *raster)
+/* distance holds count values; the first is zero. */
+static ArgandResult draw_arc(const ArgandWeatherView *v, const ArgandWeatherArc *a, ArgandLayerRaster *raster,
+                             const ArgandLayerCamera *camera, double *distance)
 {
-    ArgandLayerCamera view;
-    if (!a || !raster || argand_weather_view_camera(v,&view) || !arc_valid(a)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    double distance[32] = {0}, maximum = 0;
+    const ArgandLayerCamera view = *camera;
+    double maximum = 0;
     for (uint32_t i = 1; i < a->count; ++i) {
         const ArgandVec3 d = sub(at(a,(int)i),at(a,a->points[i].parent));
         distance[i] = distance[a->points[i].parent]+argand_newton_sqrt(dot(d,d));
@@ -62,7 +69,7 @@ ArgandResult argand_weather_arc_draw(const ArgandWeatherView *v, const ArgandWea
     double opacity = a->alpha*(phase == 3 ? weather_clamp((leader_time+hold+fade-time)/fade,0,1) : 1);
     opacity *= 1-a->flicker*unit(seed,epoch,0);
     if (opacity <= 0) return ARGAND_RESULT_OK;
-    const ArgandLayerInk ink = {.color=a->color,.alpha=opacity,.tag={.owner=0x70000000u|a->id,.role=ARGAND_LAYER_DETAIL,.priority=2,.sampling=ARGAND_SAMPLE_BRAILLE}};
+    const ArgandLayerInk ink = {.color=a->color,.alpha=opacity,.tag={.owner=0x70000000u|a->id,.role=ARGAND_LAYER_DETAIL,.priority=2,.sampling=ARGAND_GLYPHS_BRAILLE}};
     const double leader = time*a->speed;
     for (uint32_t i = 1; i < a->count; ++i) {
         const int parent = a->points[i].parent;
@@ -93,4 +100,25 @@ ArgandResult argand_weather_arc_draw(const ArgandWeatherView *v, const ArgandWea
         }
     }
     return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_weather_arc_draw(const ArgandWeatherView *v, const ArgandWeatherArc *a, ArgandLayerRaster *raster)
+{
+    ArgandLayerCamera view;
+    if (!a || !raster || argand_weather_view_camera(v,&view) || !arc_valid(a)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    /* Each point's distance from the root along the tree: on the stack for small arcs, else from the raster's allocator. */
+    enum { LOCAL_POINTS = 64 };
+    double local[LOCAL_POINTS] = {0}, *distance = local;
+    const ArgandAllocator *allocator = argand_layer_raster_allocator_(raster);
+    if (a->count > LOCAL_POINTS) {
+#if SIZE_MAX / 8 < INT32_MAX       /* only where a size_t cannot hold the distances (8-byte doubles) of every count arc_valid allows */
+        if ((size_t)a->count > SIZE_MAX / sizeof *distance) return ARGAND_RESULT_OUT_OF_RANGE;
+#endif
+        if (!(distance = argand_allocate(allocator,a->count * sizeof *distance,ARGAND_ALIGNMENT(double))))
+            return ARGAND_RESULT_ALLOCATION_FAILED;
+        distance[0] = 0;
+    }
+    const ArgandResult result = draw_arc(v,a,raster,&view,distance);
+    if (distance != local) argand_release(allocator,distance,a->count * sizeof *distance,ARGAND_ALIGNMENT(double));
+    return result;
 }

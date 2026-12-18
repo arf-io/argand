@@ -1,7 +1,7 @@
 /* The front on a web page: the whole page is this program. It is one window that stays while the page is scrolled, and
  * the page says how far (ak_app_scrolled). The scroll moves the camera over the sand behind everything (desert.glsl, a
  * shader that the SDK draws in cells), and at each stop of story.h there are other words under a heading as large as the window
- * lets it be (letters.c). The exhibits and the Studio hang in places this program keeps for them: each is a program of its own, which
+ * lets it be (letters.c). The exhibits and Argand Stage hang in places this program keeps for them: each is a program of its own, which
  * the page runs beside this one (ak_app_screens), so none of them is in this module.
  *
  * Where the page has no graphics processor to draw with, the sky of the terminal's front is behind it all. */
@@ -22,6 +22,8 @@ enum { HIT_SCREEN = HIT_VIEW, HIT_STEP_IN, HIT_MARK, HIT_LANGUAGE, HIT_COPY, HIT
 enum { MAX_SCREENS = 5, LINES = 9, LANGUAGES = 5, WAYS = sizeof ways / sizeof ways[0], BUILD_LINES = sizeof build_lines / sizeof build_lines[0] };
 /* The ground moves in every picture, up to 60 of them a second, also where a display shows more. */
 static const ArgandTimeUs GROUND_US = 15500;
+/* How long a front that goes on by itself stays at a stop. */
+static const ArgandTimeUs TOUR_US = 5000000;
 
 /* A line of text on its way in or out, by one of the SDK's text transitions. */
 typedef struct Arrival {
@@ -44,6 +46,7 @@ static struct {
     int language;                           /* chosen by hand; -1: the scroll goes through them */
     char *code[LANGUAGES];
     ArgandTimeUs copied;
+    int copied_of;                          /* what was: see copy */
     ArgandShader *ground[2];                /* the picture behind it all, and the one that takes its place in a passage */
     ArgandGlyphStyle style[2];
     Cover cover;                            /* how the second comes over the first, and how far it has */
@@ -54,13 +57,16 @@ static struct {
     int drawn;                              /* chosen of ways_to_draw; 0: as it was made */
     const char *pieces[STOPS];
     int piece_of[STOPS];
+    bool tour;                              /* --tour: no page scrolls it (it hangs in a window of the front): it goes on by itself */
+    int toured;                             /* the stop it has gone to */
+    ArgandTimeUs toured_since;
 } page;
 
 /* What everything is drawn with: as each part of the page has it, or one way for all of it, the programs that hang here
  * included. */
 static const struct { ArgandGlyphStyle style; const char *label; } ways_to_draw[] = {
     {ARGAND_GLYPHS_AS_DRAWN, "default"}, {ARGAND_GLYPHS_CELL, "cells"}, {ARGAND_GLYPHS_HALF_BLOCK, "blocks"}, {ARGAND_GLYPHS_SEXTANT, "sextants"}, {ARGAND_GLYPHS_OCTANT, "octants"},
-    {ARGAND_GLYPHS_WEDGE, "wedges"}, {ARGAND_GLYPHS_BRAILLE, "braille"}, {ARGAND_GLYPHS_GLOW, "glow"}, {ARGAND_GLYPHS_SHADES, "shades"},
+    {ARGAND_GLYPHS_WEDGE, "wedges"}, {ARGAND_GLYPHS_GLOW, "braille"}, {ARGAND_GLYPHS_SHADES, "alpha"},
 };
 enum { WAYS_TO_DRAW = sizeof ways_to_draw / sizeof ways_to_draw[0] };
 
@@ -102,6 +108,7 @@ static const Passage passages[] = {
     {2.0f, FALL, FALL, OVER, GLIDE, FROM_BELOW},        /* morning */
     {1.7f, FALL, PAST, SIDE, FLY, NO_COVER},
     {1.9f, AFAR, ASIDE, OVER, GLIDE, TILES},            /* and night again */
+    {1.8f, FALL, AFAR, SIDE, FLY, NO_COVER},            /* to the page in a window of itself */
     {2.4f, INTO_INK, FALL, DOWN, GLIDE, NO_COVER},
 };
 typedef char every_stop_has_a_passage[sizeof passages / sizeof passages[0] == STOPS - 1 ? 1 : -1];
@@ -152,13 +159,74 @@ static double there(const Where *w, double gone, double back)
 
 typedef struct Plan {
     int w, h;
-    bool wide;
+    bool wide;                              /* the words have a side of their own, beside what is shown */
     int x, words_w;                         /* the words */
-    LetterLine line[3];
+    LetterLine line[LETTER_LINES];
     int lines;
-    int text_y;
+    int text_y, text_rows;
     int px, py, pw, ph;                     /* the place for a screen, a page of code, or whatever else is shown */
+    /* What stands under the words, each where there is room for it, or 0: something to press, the lines that make what is
+     * shown, and more about it; and the first row that is free again. */
+    const Sample *sample;
+    int press_y, sample_y, more_y, foot;
 } Plan;
+
+/* How much of a text goes into a line of so many columns: the words that fit, and one that fits no line is cut. */
+enum { LINE_BYTES = 160 };
+static size_t line_of(const char *text, int columns)
+{
+    size_t n = 0, cut = 0;
+    while (text[n] && n < LINE_BYTES - 1 && n < (size_t)columns) { if (text[n] == ' ') cut = n; ++n; }
+    return text[n] && text[n] != ' ' && cut ? cut : n;
+}
+static int rows_of(const char *text, int columns)
+{
+    int rows = 0;
+    while (*text) {
+        text += line_of(text, columns);
+        while (*text == ' ') ++text;
+        ++rows;
+    }
+    return rows;
+}
+
+static const Sample *sample_of(const Stop *stop)
+{
+    for (size_t i = 0; i < sizeof samples / sizeof samples[0]; ++i) if (!strcmp(samples[i].of, stop->heading)) return &samples[i];
+    return NULL;
+}
+/* The rows that the lines of a sample take with their title and the edge under them, and the rows of what more there is to say. */
+static int sample_rows(const Sample *sample)
+{
+    int n = 0;
+    while (n < SAMPLE_LINES && sample->lines[n]) ++n;
+    return n ? n + 2 : 0;
+}
+static int more_rows(const Sample *sample, int columns) { return 1 + rows_of(sample->text, columns); }
+
+static int count_of(WayFrom from)
+{
+    int n = 0;
+    for (int i = 0; i < WAYS; ++i) n += ways[i].from == from;
+    return n;
+}
+
+/* Where everything under the words goes, down to a row above the foot of the window. */
+static void set_words(Plan *p, const Stop *stop)
+{
+    const int end = p->h - 3;
+    p->text_rows = rows_of(stop->text, p->words_w);
+    if (p->text_y + p->text_rows > p->h - 2) { p->text_rows = 0; p->foot = p->h; return; }      /* a window so small shows the picture alone */
+    p->sample = sample_of(stop);
+    p->foot = p->text_y + p->text_rows;
+    const int doors = count_of(FROM_PEOPLE), press = stop->kind == STOP_BUILD ? BUILD_LINES + 2 : stop->kind == STOP_PEOPLE ? p->foot + 1 + doors * 2 + 1 <= end ? doors * 2 + 1 : doors + 2
+                                                   : stop->piece && !strcmp(stop->piece, "studio") ? 1 : 0;
+    if (press && p->foot + 1 + press <= end) { p->press_y = p->foot + 1; p->foot = p->press_y + press; }
+    if (!p->sample) return;
+    const int lines = p->x + SAMPLE_COLUMNS + 1 <= p->w ? sample_rows(p->sample) : 0, more = more_rows(p->sample, p->words_w);
+    if (lines && p->foot + 1 + lines <= end) { p->sample_y = p->foot + 1; p->foot = p->sample_y + lines; }
+    if (p->foot + 1 + more <= end) { p->more_y = p->foot + 1; p->foot = p->more_y + more; }
+}
 
 /* A heading is one line across a wide window, and as many in a narrow one as it has. */
 static void set_heading(Plan *p, const char *heading, bool apart)
@@ -174,32 +242,85 @@ static void set_heading(Plan *p, const char *heading, bool apart)
 
 static Plan plan_for(int w, int h, const Stop *stop)
 {
-    Plan p = {.w = w, .h = h, .wide = w >= 92};
+    /* A window that is low has no rows for the words under what is shown, so they are beside it there too. */
+    const bool low = h < 32;
+    Plan p = {.w = w, .h = h, .wide = w >= 92 || (low && w >= 72)};
     p.x = p.wide ? w / 22 + 1 : 3;
     const bool tape = stop->kind == STOP_TAPE;
     set_heading(&p, stop->heading, tape);
     double span = 1.0;
     for (int i = 0; i < p.lines; ++i) span = fmax(span, letters_span(p.line[i].text));
     /* A cell is twice as tall as it is wide: so many rows of capitals fill the width, if the window has them to give. */
-    const double room = w - 2.0 * p.x - (p.wide ? 4 : 0), cap = fmax(1.0, floor(fmin(room / span / 2.0, (p.wide ? 0.19 : 0.12) * h)));        /* whole rows: its top and its foot are clean lines */
+    const double room = w - 2.0 * p.x - (p.wide ? low ? -2 : 4 : 0), most = fmin(room / span / 2.0, (p.wide ? 0.19 : 0.12) * h);
+    /* Whole rows: its top and its foot are clean lines. Capitals of two rows are hard to read, so where there is no more,
+     * they take the third of a row as well, which is a clean line too. */
+    const double cap = fmax(1.0, most < 3.0 ? floor(most * 3.0) / 3.0 : floor(most));
     const int top = p.wide ? (h >= 40 ? 4 : 3) : 3;
     double foot = top;
     for (int i = 0; i < p.lines; ++i) {
-        foot += cap + (i ? 2.0 : 0.0);
+        foot = ceil(foot + cap + (i ? 2.0 : 0.0));
         p.line[i].x = p.x; p.line[i].base = foot; p.line[i].cap = cap;
     }
     p.text_y = (int)ceil(foot) + (h >= 40 ? 3 : 2);
     if (tape) {
-        /* The two lines have the window's width and the upper half of it; the words are under them. */
-        const double large = fmax(2.0, floor(fmin(h * 0.2, w * 0.1)));
-        for (int i = 0; i < p.lines; ++i) p.line[i] = (LetterLine){.x = 0.0, .base = top + 1.0 + floor(h * 0.05) + large + i * floor(large * 1.45), .cap = large, .to = w};
-        for (int i = 0; i < p.lines; ++i) snprintf(p.line[i].text, sizeof p.line[i].text, "%.*s", (int)strcspn(stop->heading + (i ? strcspn(stop->heading, "\n") + 1 : 0), "\n"), stop->heading + (i ? strcspn(stop->heading, "\n") + 1 : 0));
-        p.text_y = (int)p.line[p.lines - 1].base + (h >= 40 ? 5 : 3);
+        /* The lines have the window's width and the upper half of it; the words are under them. Each line fits the
+         * width, so it can be read whole: as large as that allows, and no larger than a fifth of the height. Where the
+         * lines as written do not fit with capitals of three rows, the smallest that reads, the words are wrapped into as
+         * many lines as that takes (a narrow window: a word or two a line). */
+        enum { MOST = sizeof p.line / sizeof p.line[0] };
+        const double SMALLEST = w < 48 || h < (w < 92 ? 44 : 32) ? 2.0 : 3.0;        /* two rows in a window so narrow that no word of eight letters fits with more, and in a low one, or there is no room for the words */
+        char lines[MOST][sizeof p.line[0].text];
+        int count = 0;
+        for (const char *from = stop->heading; *from && count < MOST;) {
+            const size_t n = strcspn(from, "\n");
+            if (snprintf(lines[count++], sizeof lines[0], "%.*s", (int)n, from) < 0) lines[count - 1][0] = 0;
+            from += n + (from[n] == '\n');
+        }
+        const double room = w - (w < 40 ? 2.0 : 6.0);
+        double widest = 1.0;
+        for (int i = 0; i < count; ++i) widest = fmax(widest, letters_span(lines[i]));
+        if (room / widest / 2.0 < SMALLEST) {
+            char words[MOST * sizeof lines[0]];
+            size_t used = 0;
+            words[0] = 0;
+            for (int i = 0; i < count && used < sizeof words; ++i) {
+                const int put = snprintf(words + used, sizeof words - used, "%s%s", i ? " " : "", lines[i]);
+                used = put < 0 ? sizeof words : fmin(used + (size_t)put, sizeof words);
+            }
+            const char *word = words;
+            count = 0;
+            while (*word && count < MOST) {
+                char line[sizeof lines[0]] = "";
+                while (*word) {
+                    const size_t n = strcspn(word, " ");
+                    char tried[sizeof lines[0]];
+                    const int made = snprintf(tried, sizeof tried, "%s%s%.*s", line, line[0] ? " " : "", (int)n, word);
+                    if (made < 0 || (size_t)made >= sizeof tried || (line[0] && count < MOST - 1 && letters_span(tried) * 2.0 * SMALLEST > room)) break;
+                    memcpy(line, tried, (size_t)made + 1);
+                    word += n;
+                    while (*word == ' ') ++word;
+                }
+                if (!line[0]) break;
+                memcpy(lines[count++], line, sizeof line);
+            }
+            widest = 1.0;
+            for (int i = 0; i < count; ++i) widest = fmax(widest, letters_span(lines[i]));
+        }
+        /* All the lines in a little over half the height, so the words have room under them. */
+        const double fits = floor(h * 0.55 / (count * 1.45)), large = fmax(SMALLEST, fmin(floor(fmin(fmin(h * 0.2, w * 0.1), room / widest / 2.0)), fits));
+        p.lines = count;
+        for (int i = 0; i < p.lines; ++i) {
+            p.line[i] = (LetterLine){.x = 0.0, .base = top + 1.0 + floor(h * 0.05) + large + i * fmax(large + 1.0, floor(large * 1.45)), .cap = large, .to = w};
+            memcpy(p.line[i].text, lines[i], sizeof p.line[i].text);
+        }
         p.words_w = (int)ak_clamp(w - 2 * p.x, 20, 64);
+        const int under = (int)p.line[p.lines - 1].base;
+        p.text_y = (int)ak_clamp(h - 3 - rows_of(stop->text, p.words_w), under + 2, under + (h >= 40 ? 5 : 3));
+        set_words(&p, stop);
         return p;
     }
     if (p.wide) {
-        p.words_w = (int)ak_clamp(w * 0.29, 34, 50);
+        p.words_w = (int)ak_clamp(w * 0.29, 34, 60);
         const double shape = stop->piece && !strcmp(stop->piece, "studio") ? 1.7 : 1.62;
         const int from = p.x + p.words_w + w / 30 + 2, left = w - from - (w >= 120 ? 8 : 3);
         p.py = p.text_y - 1;
@@ -215,8 +336,20 @@ static Plan plan_for(int w, int h, const Stop *stop)
         p.py = p.text_y - 1;
         if (stop->kind == STOP_CODE || stop->kind == STOP_AGENTS || stop->kind == STOP_END) p.ph = h / 2;
         if (stop->kind == STOP_BUILD || stop->kind == STOP_PEOPLE) p.ph = (int)fmin(h * 0.32, p.ph);
-        p.text_y = stop->kind == STOP_PICTURE || stop->kind == STOP_TOP ? h - 10 : p.py + p.ph + 2;
+        /* What is shown gives rows to the words where they need them. */
+        const int foot = h - (stop->kind == STOP_END ? 8 : 3), over = p.py + p.ph + 2 + rows_of(stop->text, p.words_w) - foot;
+        if (over > 0) p.ph = p.ph - over >= 7 ? p.ph - over : (int)fmin(p.ph, h - p.py - 3);
+        p.text_y = p.py + p.ph + 2;
+        if (stop->kind == STOP_PICTURE || stop->kind == STOP_TOP) {
+            /* The words stand at the foot of the picture, with as much under them as leaves the picture its room. */
+            const Sample *sample = sample_of(stop);
+            int rows = rows_of(stop->text, p.words_w);
+            if (sample && rows + 1 + sample_rows(sample) <= h * 0.37) rows += 1 + sample_rows(sample);
+            if (sample && rows + 1 + more_rows(sample, p.words_w) <= h * 0.37) rows += 1 + more_rows(sample, p.words_w);
+            p.text_y = h - 4 - rows;
+        }
     }
+    set_words(&p, stop);
     return p;
 }
 
@@ -390,8 +523,8 @@ static ArgandResult paint_ground(const AkInk *ink, const Plan *p, const Where *w
     View seen[2];
     views(where, at, seen);
     const double aspect = (double)p->w / (2.0 * p->h);
-    const double rows = p->wide ? 11.0 : 9.0;
-    const float quiet[] = {(float)((p->x + p->words_w * 0.5) / p->w), (float)((p->text_y + rows * 0.42) / p->h), (float)(p->words_w * 0.54 / p->w), (float)(rows * 0.6 / p->h)};
+    const double rows = fmax(9.0, p->foot - p->text_y);
+    const float quiet[] = {(float)((p->x + p->words_w * 0.5) / p->w), (float)((p->text_y + rows * 0.5 - 0.5) / p->h), (float)(p->words_w * 0.54 / p->w), (float)((rows * 0.5 + 1.2) / p->h)};
     const float hushed = !where->stop ? 0.0f : (float)(there(where, 0.22, 0.74) * (here->kind == STOP_PICTURE ? 0.7 : 0.8));
     for (int i = 0; i < 2; ++i) {
         Shot shot = seen[i].shot;
@@ -421,10 +554,8 @@ static int prose(const AkInk *ink, int x, int y, int w, const char *text, Argand
 {
     int rows = 0;
     while (*text) {
-        char line[160];
-        size_t n = 0, cut = 0;
-        while (text[n] && n < sizeof line - 1 && n < (size_t)w) { if (text[n] == ' ') cut = n; ++n; }
-        if (text[n] && text[n] != ' ' && cut) n = cut;
+        char line[LINE_BYTES];
+        const size_t n = line_of(text, w);
         memcpy(line, text, n);
         line[n] = 0;
         const double shown = ink->still ? 1.0 : ak_smooth(ak_clamp((age - rows * 0.06) / 0.35, 0.0, 1.0));
@@ -520,6 +651,9 @@ static int language_now(double at)
     return page.language >= 0 ? page.language : (int)ak_clamp(through(page.stop, at) * 1.12 * LANGUAGES, 0, LANGUAGES - 1);
 }
 
+/* Whether what is copied by this name (copy) was, a moment ago. */
+static bool was_copied(int what, ArgandTimeUs now) { return page.copied && page.copied_of == what && now - page.copied < 1600000; }
+
 static void panel(const AkInk *ink, const Plan *p, double shown)
 {
     const AkStory *s = ak_now();
@@ -546,7 +680,7 @@ static void code(Front *front, const AkInk *ink, const Plan *p, double at, doubl
         ak_hits_add(&front->hits, ink, x, p->py + 1, n + 2, 1, HIT_LANGUAGE, i);
         x += n + 3;
     }
-    const bool told = page.copied && ink->now - page.copied < 1600000;
+    const bool told = was_copied(1, ink->now);
     const char *copy = told ? "copied" : "copy";
     const int cx = p->px + p->pw - 2 - ak_measure(copy, 0);
     if (cx > x) {
@@ -554,7 +688,7 @@ static void code(Front *front, const AkInk *ink, const Plan *p, double at, doubl
         ak_hits_add(&front->hits, ink, cx - 1, p->py + 1, ak_measure(copy, 0) + 2, 1, HIT_COPY, 1);
     }
     const char *text = page.code[chosen];
-    if (!text) { ak_text(ink, p->px + 2, p->py + 3, "The code is in apps/exhibits/signal.", s->dim); return; }
+    if (!text) { (void)prose(ink, p->px + 2, p->py + 3, p->pw - 4, "The code is in apps/exhibits/signal.", s->dim, 1.0); return; }
     const int rows = p->ph - 4;
     for (int row = 0; row < rows && *text; ++row) {
         const size_t n = strcspn(text, "\n");
@@ -565,8 +699,8 @@ static void code(Front *front, const AkInk *ink, const Plan *p, double at, doubl
     }
 }
 
-/* The three commands, under the words: a press copies them. Returns the rows it took. */
-static int commands(Front *front, const AkInk *ink, int x, int y, int w, double shown)
+/* The three commands, under the words: a press copies them. */
+static void commands(Front *front, const AkInk *ink, int x, int y, int w, double shown)
 {
     const AkStory *s = ak_now();
     if (shown < 1.0) ak_glass(ink, x, y, w, BUILD_LINES + 2, s->deep, 0.97 * shown);
@@ -576,37 +710,45 @@ static int commands(Front *front, const AkInk *ink, int x, int y, int w, double 
         ak_text(ink, x + 1, y + 1 + i, "$", ak_alpha(s->c, shown));
         ak_type(ink, x + 3, y + 1 + i, build_lines[i], &line);
     }
-    const bool told = page.copied && ink->now - page.copied < 1600000;
+    const bool told = was_copied(0, ink->now);
     const char *copy = told ? "copied" : "copy";
     ak_text(ink, x + w - 1 - ak_measure(copy, 0), y + BUILD_LINES, copy, ak_alpha(told ? s->good : front->hover_id == HIT_COPY ? s->bright : s->dim, shown));
     ak_hits_add(&front->hits, ink, x, y, w, BUILD_LINES + 2, HIT_COPY, 0);
-    return BUILD_LINES + 2;
+}
+
+/* The lines that make what the stop shows: what they are written in, and the lines as they run. A press copies them. */
+static void sample(Front *front, const AkInk *ink, const Plan *p, double shown)
+{
+    const AkStory *s = ak_now();
+    const int x = p->x - 1, y = p->sample_y, w = (int)fmax(p->words_w, SAMPLE_COLUMNS) + 2, rows = sample_rows(p->sample);
+    ak_glass(ink, x, y, w, rows, s->deep, 0.94 * shown);
+    if (shown < 0.6) return;
+    const bool told = was_copied(2, ink->now);
+    const char *copy = told ? "copied" : "copy";
+    ak_text(ink, x + 1, y, p->sample->made, s->dim);
+    ak_text(ink, x + w - 1 - ak_measure(copy, 0), y, copy, told ? s->good : front->hover_id == HIT_COPY ? s->bright : s->dim);
+    for (int i = 0; i < rows - 2; ++i) ak_code(ink, x + 1, y + 1 + i, p->sample->lines[i], strlen(p->sample->lines[i]), w - 2);
+    ak_hits_add(&front->hits, ink, x, y, w, rows, HIT_COPY, 2);
 }
 
 /* Places to go to, a row each: its name, and what it is where there is room. Returns the rows they took. */
-static int places(Front *front, const AkInk *ink, WayFrom from, int x, int y, int w, int each, int names, double shown)
+static int places(Front *front, const AkInk *ink, WayFrom from, int x, int y, int w, int each, int names, int most, double shown)
 {
     const AkStory *s = ak_now();
-    int row = 0;
+    int row = 0, longest = 0;                   /* each with its line, or none */
+    for (int i = 0; i < WAYS; ++i) if (ways[i].from == from) longest = (int)fmax(longest, ak_measure(ways[i].line, 0));
     for (int i = 0; i < WAYS; ++i) {
-        if (ways[i].from != from) continue;
+        if (ways[i].from != from || row * each >= most) continue;
         const bool over = front->hover_id == HIT_WAY && front->hover_data == i;
         const int at = y + row++ * each;
         if (over) ak_fill(ink, x, at, w, 1, s->raised);
         ak_text(ink, x + 1, at, ways[i].label, ak_alpha(over ? s->bright : s->c, shown));
         const AkType line = {.fg = ak_alpha(over ? s->bright : s->text, shown), .max = w - names - 4};
-        if (w - names - 4 >= ak_measure(ways[i].line, 0)) ak_type(ink, x + names, at, ways[i].line, &line);
+        if (w - names - 4 >= longest) ak_type(ink, x + names, at, ways[i].line, &line);
         ak_text(ink, x + w - 2, at, "\xe2\x86\x92", ak_alpha(over ? s->bright : s->dim, shown));
         ak_hits_add(&front->hits, ink, x, at, w, 1, HIT_WAY, i);
     }
     return row * each;
-}
-
-static int count_of(WayFrom from)
-{
-    int n = 0;
-    for (int i = 0; i < WAYS; ++i) n += ways[i].from == from;
-    return n;
 }
 
 static void agents(Front *front, const AkInk *ink, const Plan *place)
@@ -615,17 +757,23 @@ static void agents(Front *front, const AkInk *ink, const Plan *place)
     Plan p = *place;
     const int skills = count_of(FROM_SKILLS), guides = count_of(FROM_GUIDES), airy = 2 * (skills + guides) + 7, plain = skills + guides + 9;
     const int each = p.ph >= airy ? 2 : 1, gap = p.ph >= plain ? 1 : 0;         /* a small window has no empty rows */
-    p.ph = (int)fmin(p.ph, each == 2 ? airy : gap ? plain : skills + guides + 4);
+    const bool both = p.ph >= skills + guides + 4;                              /* and a low one has the skills alone */
+    p.ph = (int)fmin(p.ph, each == 2 ? airy : gap ? plain : both ? skills + guides + 4 : fmin(p.ph, skills + 3));
     panel(ink, &p, 1.0);
     const AkType title = {.fg = s->bright, .spacing = 1};
     int y = p.py + 1 + gap;
     ak_type(ink, p.px + 3, y, "SKILLS", &title);
     y += 1 + gap;
-    y += places(front, ink, FROM_SKILLS, p.px + 2, y, p.pw - 4, each, 23, 1.0) + (each == 2 ? 0 : gap);
+    y += places(front, ink, FROM_SKILLS, p.px + 2, y, p.pw - 4, each, 23, p.py + p.ph - 1 - y, 1.0) + (each == 2 ? 0 : gap);
+    if (!both) return;
     ak_type(ink, p.px + 3, y, "GUIDES", &title);
     y += 1 + gap;
-    (void)places(front, ink, FROM_GUIDES, p.px + 2, y, p.pw - 4, each, 23, 1.0);
+    (void)places(front, ink, FROM_GUIDES, p.px + 2, y, p.pw - 4, each, 23, p.py + p.ph - 1 - y, 1.0);
 }
+
+/* What draws this page, said under its name and at its end. */
+#define BUILT_SPACED "A R G A N D   I S   B U I L T   W I T H   A R G A N D"
+#define BUILT_PLAIN "ARGAND IS BUILT WITH ARGAND"
 
 /* Whose it is, with the year it is now. */
 static const char *whose(void)
@@ -663,9 +811,13 @@ static void last(Front *front, const AkInk *ink, const Plan *p)
         ak_hits_add(&front->hits, ink, x, y, wide, rows, HIT_WAY, i);
     }
     const char *text = whose();
-    const int room = ak_w(ink) - 2 * p->x, lines = ak_measure(text, 0) <= room ? 1 : 3, y = ak_h(ink) - 3 - lines;
-    if (lines == 1) ak_clear(ink, p->x - 1, y, ak_measure(text, 0) + 2, 1, s->ink);
+    const int room = ak_w(ink) - 2 * p->x, lines = rows_of(text, room), foot = ak_h(ink) - 3 - lines, y = foot < p->py + down * high ? foot + 1 : foot;
+    ak_clear(ink, p->x - 1, y, lines == 1 ? ak_measure(text, 0) + 2 : room + 2, lines, s->ink);
     (void)prose(ink, p->x, y, room, text, s->text, 1e3);
+    if (y > foot) return;
+    const char *self = room >= ak_measure(BUILT_SPACED, 0) ? BUILT_SPACED : BUILT_PLAIN;
+    ak_clear(ink, p->x - 1, y + lines, ak_measure(self, 0) + 2, 1, s->ink);
+    ak_text(ink, p->x, y + lines, self, s->c);
 }
 
 /* ---- the programs that hang here ---------------------------------------- */
@@ -727,8 +879,16 @@ static void hang(Front *front, const AkInk *ink, const Plan *p, double shown)
     else ak_clear(ink, p->px, p->py, p->pw, p->ph, s->ink);
     ak_frame(ink, p->px, p->py, p->pw, p->ph, &(AkFrame){.line = ak_alpha(ak_mix(s->line, s->c, 0.3 + 0.7 * lift), shown), .line_to = ak_alpha(ak_mix(s->line, s->b, 0.3 + 0.7 * lift), shown),
                                                          .sheen = ak_alpha(s->bright, shown), .sheen_at = t, .sheen_width = 0.1});
-    const bool recorded = stops[page.stop].kind == STOP_BUILD, parts = !strncmp(stops[page.stop].piece, "parts/", 6);
-    const char *open = studio ? "open the Studio \xe2\x86\x92" : recorded ? "how to install \xe2\x86\x92" : stops[page.stop].kind == STOP_PEOPLE ? "all components \xe2\x86\x92" : parts ? "their code \xe2\x86\x92" : "full window \xe2\x86\x92";
+    const bool recorded = stops[page.stop].kind == STOP_BUILD, parts = !strncmp(stops[page.stop].piece, "parts/", 6), itself = !strcmp(stops[page.stop].piece, "front");
+    const char *open = studio ? "open Argand Stage \xe2\x86\x92" : recorded ? "how to install \xe2\x86\x92" : stops[page.stop].kind == STOP_PEOPLE ? "all components \xe2\x86\x92" : parts ? "their code \xe2\x86\x92" : itself ? "to the top \xe2\x86\x91" : "full window \xe2\x86\x92";
+    if (page.tour && p->ph >= 3) {
+        /* What hangs here runs only on a page, beside the front: a front in a window of its own has its name instead. */
+        char name[64];
+        snprintf(name, sizeof name, "%s", stops[page.stop].heading);
+        for (char *c = name; *c; ++c) if (*c == '\n') *c = ' ';
+        const int n = ak_measure(name, 0);
+        if (n < p->pw - 2) ak_text(ink, p->px + (p->pw - n) / 2, p->py + p->ph / 2, name, ak_alpha(s->dim, shown));
+    }
     const char *say = studio ? "Scripted demo. Click to open." : recorded ? "A recorded build, at its own speed." : page.played ? "Keys and pointer go here. Esc to leave." : "Click to use. Esc leaves.";
     const int y = p->py + p->ph, right = p->px + p->pw - ak_measure(open, 0) - 1;
     if (y < ak_h(ink) - 2) ak_glass(ink, p->px, y, p->pw, 1, s->ink, 0.8 * shown);
@@ -833,11 +993,17 @@ static void paint_top(Front *front, AkInk *ink, int w, int h, const Where *where
     const char *claim = w >= 70 ? "Interfaces, charts, 3D and shaders in terminal characters" : "Graphics in terminal characters", *names = w >= 60 ? "C  \xc2\xb7  Rust  \xc2\xb7  Go  \xc2\xb7  Python  \xc2\xb7  TypeScript" : "C, Rust, Go, Python, TypeScript";
     ak_text(ink, (w - ak_measure(claim, 0)) / 2, under, claim, ak_alpha(s->bright, said));
     ak_text(ink, (w - ak_measure(names, 0)) / 2, under + 2, names, ak_alpha(s->bright, said * 0.8));
+    /* What draws this page. */
+    const char *self = w >= 64 ? BUILT_SPACED : BUILT_PLAIN;
+    ak_text(ink, (w - ak_measure(self, 0)) / 2, under + 4, self, ak_alpha(s->bright, said * 0.95));
+    const char *fun = "It's fun, seriously. It's seriously fun.";
+    if (under + 6 < h - 8 && w > 44) ak_text(ink, (w - ak_measure(fun, 0)) / 2, under + 6, fun, ak_alpha(s->bright, said * 0.9));
     const char *on = "scroll";
+    const int at = h - 6 > under + 5 ? h - 6 : h - 4;           /* in a low window, right under the lines */
     const double beat = ink->still ? 1.0 : 0.65 + 0.35 * sin(ink->t * 2.4);
-    ak_text(ink, (w - ak_measure(on, 0)) / 2, h - 6, on, ak_alpha(s->bright, said * 0.9));
-    ak_text(ink, w / 2, h - 5, "\xe2\x86\x93", ak_alpha(s->c, said * beat));
-    ak_hits_add(&front->hits, ink, w / 2 - 5, h - 7, 10, 4, HIT_ON, 1);
+    ak_text(ink, (w - ak_measure(on, 0)) / 2, at, on, ak_alpha(s->bright, said * 0.9));
+    ak_text(ink, w / 2, at + 1, "\xe2\x86\x93", ak_alpha(s->c, said * beat));
+    ak_hits_add(&front->hits, ink, w / 2 - 5, at - 1, 10, at == h - 4 ? 3 : 4, HIT_ON, 1);
 }
 
 static void styles(Front *front, const AkInk *ink, int w, int h)
@@ -887,16 +1053,20 @@ ArgandResult view_paint(Front *front, AkInk *ink)
     memcpy(heading.line, p.line, sizeof heading.line);
     if (top) heading = top_lettering(w, h, ink->t, ink->still, &under);
     if (stop->kind == STOP_TAPE) {
-        /* Each runs by itself, and further with the scroll; one to the left and the next to the right. They leave by their
-         * own ends, and come in from the other side. */
-        const double gone = 1.0 - there(&where, 0.5, 0.55);
+        /* They move with the scroll and only with it: one to the left and the next to the right. Each comes in from one
+         * side, rests whole in the middle while the stop is in view (drifting a little as the page goes on), and leaves
+         * by the other side. One copy of each is drawn, so a line is never seen in two pieces. */
+        const double gone = 1.0 - there(&where, 0.5, 0.55), along = through(where.stop, ink->still ? page.at : at) - 0.5;
         heading.tape = true;
         for (int i = 0; i < heading.lines; ++i) {
             LetterLine *line = &heading.line[i];
-            const bool left = !(i & 1), low = left == (where.way > 0);
-            line->run = (left ? 1.0 : -1.0) * ((ink->still ? 0.0 : ink->t * 11.0) + (ink->still ? page.at : at) * 34.0);
-            line->from = low ? 0.0 : gone * w;
-            line->to = low ? (1.0 - gone) * w : w;
+            const bool left = !(i & 1);
+            const double wide = letters_span(line->text) * line->cap * 2.0, away = (w + wide) * 0.5 + 2.0;
+            const double side = (left ? 1.0 : -1.0) * (where.way < 0 ? 1.0 : -1.0);
+            const double x0 = (w - wide) * 0.5 + (left ? -1.0 : 1.0) * along * w * 0.08 + side * gone * away;
+            line->run = -x0;
+            line->from = fmax(0.0, x0 - 1.0);
+            line->to = fmin((double)w, x0 + wide + line->cap);
         }
     } else move_heading(&heading, &where, w, h, top);
     letters_show(&heading);
@@ -930,7 +1100,7 @@ ArgandResult view_paint(Front *front, AkInk *ink)
             else if (stop->kind == STOP_AGENTS) agents(front, ink, &hung);
             else if (stop->kind == STOP_END) last(front, ink, &hung);
             else if (stop->kind == STOP_LINES) {
-                const int lines = p.wide ? LINES : 4, each = p.wide ? (h - p.py - 4) / LINES : p.ph / 4;
+                const int lines = p.wide ? (int)fmin(LINES, (h - p.py - 4) / 2) : 4, each = p.wide ? (h - p.py - 4) / LINES : p.ph / 4;
                 AkInk aside = ak_sub(ink, dx, dy, w, h - dy);
                 for (int i = 0; i < lines; ++i)
                     arrival(front, &aside, i, p.px + 2 + (p.wide ? (int)((i * 7 % 5) * (p.pw - 34) / 5.0) : 0), p.py + i * (each < 2 ? 2 : each), p.pw - 2, age);
@@ -938,16 +1108,20 @@ ArgandResult view_paint(Front *front, AkInk *ink)
         }
         /* The words come a line after another, and go so, last of all and first. */
         const double said = there(&where, 0.2, 0.78);
-        if (p.text_y < h - 2 && said > 0.0) {
-            const int rows = prose(ink, p.x, p.text_y, p.words_w, stop->text, s->bright, said * 0.9);
-            if (stop->kind == STOP_SCREEN && !strcmp(stop->piece, "studio") && p.text_y + rows + 2 < h - 2)
-                press(front, ink, p.x, p.text_y + rows + 1, "Open the Studio", HIT_STEP_IN, 0, said);
-            const int under_words = p.text_y + rows + 1, room = p.wide ? p.px - p.x - 3 : p.words_w;
-            if (stop->kind == STOP_BUILD && under_words + BUILD_LINES + 2 < h - 2) (void)commands(front, ink, p.x - 1, under_words, (int)fmin(room + 1, 50), said);
-            if (stop->kind == STOP_PEOPLE && under_words + count_of(FROM_PEOPLE) + 2 < h - 2) {
-                const int each = under_words + count_of(FROM_PEOPLE) * 2 + 2 < h - 2 ? 2 : 1, rows_of = count_of(FROM_PEOPLE) * each + (each == 2 ? 1 : 2), wide = (int)fmin(room + 1, 52);
-                ak_glass(ink, p.x - 1, under_words, wide, rows_of, s->deep, 0.9 * said);
-                (void)places(front, ink, FROM_PEOPLE, p.x - 1, under_words + 1, wide, each, 14, said);
+        if (p.text_rows && said > 0.0) {
+            (void)prose(ink, p.x, p.text_y, p.words_w, stop->text, s->bright, said * 0.9);
+            const int room = p.wide ? p.px - p.x - 3 : p.words_w;
+            if (p.press_y && stop->kind == STOP_SCREEN) press(front, ink, p.x, p.press_y, "Open Argand Stage", HIT_STEP_IN, 0, said);
+            if (p.press_y && stop->kind == STOP_BUILD) commands(front, ink, p.x - 1, p.press_y, (int)fmin(room + 1, 50), said);
+            if (p.press_y && stop->kind == STOP_PEOPLE) {
+                const int rows = (p.sample_y ? p.sample_y - 1 : p.more_y ? p.more_y - 1 : p.foot) - p.press_y, wide = (int)fmin(room + 1, 52);
+                ak_glass(ink, p.x - 1, p.press_y, wide, rows, s->deep, 0.9 * said);
+                (void)places(front, ink, FROM_PEOPLE, p.x - 1, p.press_y + 1, wide, rows > count_of(FROM_PEOPLE) + 2 ? 2 : 1, 14, rows, said);
+            }
+            if (p.sample_y) sample(front, ink, &p, said);
+            if (p.more_y) {
+                ak_text(ink, p.x, p.more_y, p.sample->title, ak_alpha(s->c, said));
+                (void)prose(ink, p.x, p.more_y + 1, p.words_w, p.sample->text, s->text, said * 0.9);
             }
         }
     }
@@ -959,18 +1133,36 @@ ArgandResult view_paint(Front *front, AkInk *ink)
 
 /* ---- input --------------------------------------------------------------- */
 
+/* A front that no page scrolls goes to a stop by itself; from the last one it is at the top again at once, and not back
+ * through all of the page. */
+static void tour_to(int stop, ArgandTimeUs now)
+{
+    page.toured = (stop % STOPS + STOPS) % STOPS;
+    page.toured_since = now;
+    if (!page.toured) ak_spring_set(&page.followed, 0.0, 0.07, now);
+}
+
+/* To a stop: the page is asked to scroll there, or a front that goes on by itself goes there and on from it. */
+static void go_to(int stop, ArgandTimeUs now)
+{
+    stop = (int)ak_clamp(stop, 0, STOPS - 1);
+    if (page.tour) tour_to(stop, now);
+    else ak_app_scroll_to(place_of(stop));
+}
+
 static void play(bool played, ArgandTimeUs now)
 {
     page.played = played;
     ak_spring_to(&page.lift, played ? 1.0 : 0.0, now);
 }
 
-static void step_in(void)
+static void step_in(ArgandTimeUs now)
 {
     const char *piece = stops[page.stop].piece;
     char url[96];
     if (!piece) return;
-    if (!strcmp(piece, "studio")) { ak_app_open("studio/"); return; }
+    if (!strcmp(piece, "front")) { go_to(0, now); return; }
+    if (!strcmp(piece, "studio")) { ak_app_open("stage/"); return; }
     if (stops[page.stop].kind == STOP_BUILD) { ak_app_open("docs/install/"); return; }
     if (!strncmp(piece, "parts/", 6)) {
         /* The group of the components' page that the screen is made from (packs/components.json). */
@@ -985,13 +1177,19 @@ static void step_in(void)
     ak_app_open(url);
 }
 
+/* The commands that build it (0), the feed in the language that is shown (1), or the lines of the stop (2). */
 static void copy(int what, ArgandTimeUs now)
 {
     char all[1024] = "";
     const char *text = all;
-    if (what) text = page.code[language_now(page.at)];
-    else for (int i = 0; i < BUILD_LINES; ++i) { strcat(all, build_lines[i]); strcat(all, "\n"); }
-    if (text && ak_app_copy(text, strlen(text))) page.copied = now;
+    const Sample *of = sample_of(&stops[page.stop]);
+    if (what == 1) text = page.code[language_now(page.at)];
+    else for (int i = 0; i < (what ? SAMPLE_LINES : BUILD_LINES); ++i) {
+        const char *line = !what ? build_lines[i] : of ? of->lines[i] : NULL;
+        if (!line) break;
+        strcat(all, line); strcat(all, "\n");
+    }
+    if (text && *text && ak_app_copy(text, strlen(text))) { page.copied = now; page.copied_of = what; }
 }
 
 void view_hover(Front *front, int id, int data, ArgandTimeUs now)
@@ -1006,10 +1204,10 @@ void view_press(Front *front, const AkHit *hit, ArgandTimeUs now)
     (void)front;
     if (hit->id != HIT_SCREEN && page.played) play(false, now);
     switch (hit->id) {
-    case HIT_SCREEN: if (!strcmp(stops[page.stop].piece, "studio") || stops[page.stop].kind == STOP_BUILD) step_in(); else play(true, now); break;
-    case HIT_STEP_IN: step_in(); break;
-    case HIT_MARK: ak_app_scroll_to(place_of(hit->data)); break;
-    case HIT_ON: ak_app_scroll_to(place_of(1)); break;
+    case HIT_SCREEN: if (!strcmp(stops[page.stop].piece, "studio") || stops[page.stop].kind == STOP_BUILD) step_in(now); else play(true, now); break;
+    case HIT_STEP_IN: step_in(now); break;
+    case HIT_MARK: go_to(hit->data, now); break;
+    case HIT_ON: go_to(1, now); break;
     case HIT_LANGUAGE: page.language = hit->data; break;
     case HIT_STYLE: page.drawn = hit->data; break;
     case HIT_COPY: copy(hit->data, now); break;
@@ -1028,16 +1226,16 @@ bool view_key(Front *front, uint32_t key, ArgandTimeUs now)
     case ARGAND_KEY_ESCAPE: if (!page.played) return false; play(false, now); return true;
     case ARGAND_KEY_ENTER:
         if (!stops[page.stop].piece) return false;
-        if (!strcmp(stops[page.stop].piece, "studio") || kind == STOP_BUILD) step_in(); else play(true, now);
+        if (!strcmp(stops[page.stop].piece, "studio") || kind == STOP_BUILD) step_in(now); else play(true, now);
         return true;
     case ARGAND_KEY_LEFT: case ARGAND_KEY_RIGHT:
         if (kind == STOP_CODE) { page.language = (language_now(page.at) + (key == ARGAND_KEY_RIGHT ? 1 : LANGUAGES - 1)) % LANGUAGES; return true; }
-        ak_app_scroll_to(place_of((int)ak_clamp(page.stop + (key == ARGAND_KEY_RIGHT ? 1 : -1), 0, STOPS - 1)));
+        go_to(page.stop + (key == ARGAND_KEY_RIGHT ? 1 : -1), now);
         return true;
-    case ARGAND_KEY_DOWN: case ARGAND_KEY_PAGE_DOWN: case ' ': ak_app_scroll_to(place_of((int)ak_clamp(page.stop + 1, 0, STOPS - 1))); return true;
-    case ARGAND_KEY_UP: case ARGAND_KEY_PAGE_UP: ak_app_scroll_to(place_of((int)ak_clamp(page.stop - 1, 0, STOPS - 1))); return true;
-    case ARGAND_KEY_HOME: ak_app_scroll_to(0.0); return true;
-    case ARGAND_KEY_END: ak_app_scroll_to(length()); return true;
+    case ARGAND_KEY_DOWN: case ARGAND_KEY_PAGE_DOWN: case ' ': go_to(page.stop + 1, now); return true;
+    case ARGAND_KEY_UP: case ARGAND_KEY_PAGE_UP: go_to(page.stop - 1, now); return true;
+    case ARGAND_KEY_HOME: go_to(0, now); return true;
+    case ARGAND_KEY_END: if (page.tour) go_to(STOPS - 1, now); else ak_app_scroll_to(length()); return true;
     default: return false;
     }
 }
@@ -1047,7 +1245,8 @@ bool view_key(Front *front, uint32_t key, ArgandTimeUs now)
 void view_frame(Front *front, ArgandTimeUs now, ArgandCellSize size)
 {
     const bool still = ak_app_reduced();
-    page.at = ak_app_scrolled();
+    if (page.tour && now - page.toured_since >= TOUR_US) tour_to(page.toured + 1, now);
+    page.at = page.tour ? place_of(page.toured) : ak_app_scrolled();
     ak_spring_to(&page.followed, page.at, now);
     const Where where = where_is(still ? page.at : ak_spring_at(&page.followed, now), still);
     if (where.stop != page.stop) {
@@ -1082,7 +1281,7 @@ bool view_ground(Front *front) { (void)front; return page.ground[0] && argand_sh
 
 bool view_open(Front *front, int *argc, char **argv)
 {
-    (void)argc; (void)argv;
+    for (int i = 1; i < *argc; ++i) if (!strcmp(argv[i], "--tour")) page.tour = true;
     int pieces = 0;
     for (int i = 0; i < STOPS; ++i) if (stops[i].piece) { page.piece_of[i] = pieces; page.pieces[pieces++] = stops[i].piece; }
     ak_app_names(page.pieces, (size_t)pieces);

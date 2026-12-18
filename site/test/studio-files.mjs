@@ -1,4 +1,4 @@
-// The web Studio's files, in headless Chrome against the built site.
+// The web Argand Stage's files, in headless Chrome against the built site.
 //   node site/test/studio-files.mjs DIST_DIR [OUT_DIR]
 // It serves DIST_DIR itself on a free local port, with /mirror/ standing in
 // for GitHub's raw file host, so no check reaches the network.
@@ -45,8 +45,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms * patience()));
 const failures = [];
 const expect = (condition, message) => { if (!condition) failures.push(message); };
 
-// Keep the frames the page draws, to read the Studio's text, and every line its bottom row has shown. What the
-// Studio says there about the last thing it did stays six seconds; a pause stretched for a loaded machine
+// Keep the frames the page draws, to read Argand Stage's text, and every line its bottom row has shown. What the
+// Argand Stage says there about the last thing it did stays six seconds; a pause stretched for a loaded machine
 // outlasts that, so a check of those words reads what the row has said and not only what it says now.
 const watch = `(() => { const app = document.querySelector('.stage').stage.app;
     if (!app.kept) { const frame = app.frame.bind(app); app.said = [];
@@ -58,7 +58,7 @@ const watch = `(() => { const app = document.querySelector('.stage').stage.app;
             return f; }; }
     return true; })()`;
 const said = `(document.querySelector('.stage').stage.app.said ?? []).join('\\n')`;
-// Whether the Studio shows these words, or has said them on its bottom row since the page opened.
+// Whether Argand Stage shows these words, or has said them on its bottom row since the page opened.
 const told = async (page, pattern, shown) => pattern.test(shown) || pattern.test(await page.evaluate(said));
 
 const browser = await launch({width: 1500, height: 900, scale: 1});
@@ -66,7 +66,7 @@ const browser = await launch({width: 1500, height: 900, scale: 1});
 async function studio(query = '', script = null) {
     const page = await browser.page('about:blank', {width: 1500, height: 900});
     if (script) await page.call('Page.addScriptToEvaluateOnNewDocument', {source: script});
-    await page.call('Page.navigate', {url: base + 'studio/' + query});
+    await page.call('Page.navigate', {url: base + 'stage/' + query});
     await page.waitFor(`document.querySelector('.stage')?.dataset.state === 'running'`, 30000);
     // From its first frames: a reloaded page says what it opened before the pauses below are over.
     await page.evaluate(watch);
@@ -151,7 +151,7 @@ const held = async page => Buffer.from(await page.evaluate(`new Promise(resolve 
     expect((await started(page)).length === 2 && (await rows(page)).length === 1, `export twice: ${JSON.stringify(await rows(page))}`);
     await page.evaluate(`document.querySelector('#tray button')?.click()`);
     expect(!(await rows(page)).length, 'export: the row does not close');
-    expect(await page.evaluate(`document.activeElement === document.querySelector('.stage canvas')`), 'export: closing the row does not give the keys back to the Studio');
+    expect(await page.evaluate(`document.activeElement === document.querySelector('.stage canvas')`), 'export: closing the row does not give the keys back to Argand Stage');
     expect(!pageErrors(page).length, `export: page errors ${pageErrors(page).join(' | ')}`);
     await page.close();
 }
@@ -167,7 +167,7 @@ const cube = ['# a cube', 'mtllib cube.mtl', 'o Cube',
 ].join('\r\n') + '\r\n';
 const broken = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nf 1 2 9\n';
 
-// What the frame says; the sky behind the Studio is upper half blocks and braille stars, read as blanks.
+// What the frame says; the sky behind Argand Stage is upper half blocks and braille stars, read as blanks.
 const screenText = `(() => { const f = document.querySelector('.stage').stage.app.kept; if (!f) return '';
     const rows = []; for (let y = 0; y < f.rows; y++) { let line = '';
         for (let x = 0; x < f.columns; x++) { const c = f.cells[(y * f.columns + x) * 4]; line += c >= 32 && c !== 0x2580 && (c < 0x2800 || c > 0x28ff) ? String.fromCodePoint(c) : ' '; }
@@ -237,7 +237,7 @@ const pick = (name, text) => `(() => { const dt = new DataTransfer(); dt.items.a
     await page.close();
 }
 {
-    // The same on a machine that takes a second and a half to draw the Studio's first frame: the page waits for it.
+    // The same on a machine that takes a second and a half to draw Argand Stage's first frame: the page waits for it.
     const late = `(() => { const next = window.requestAnimationFrame.bind(window); let ran = null;
         window.requestAnimationFrame = f => { const now = performance.now();
             if (ran === null && document.querySelector('.stage')?.dataset.state === 'running') ran = now;
@@ -264,12 +264,12 @@ const pick = (name, text) => `(() => { const dt = new DataTransfer(); dt.items.a
     const csp = await page.evaluate(`document.querySelector('meta[http-equiv="Content-Security-Policy"]').content`);
     const connect = /connect-src ([^;]*)/.exec(csp ?? '')?.[1];
     expect(connect === "'self' https://raw.githubusercontent.com", `programs: connect-src is ${connect}`);
-    // The button hides no file: a row of the desk may ask for one of any kind, and the Studio says what it cannot use.
+    // The button hides no file: a row of the desk may ask for one of any kind, and Argand Stage says what it cannot use.
     const button = await page.evaluate(`(() => { const i = document.getElementById('model-file'); return [i.accept, i.closest('label').textContent.trim()]; })()`);
     expect(button[0] === '' && button[1] === 'open a file', `programs: the button "${button[1]}" takes only ${button[0]}`);
     await page.evaluate(drop('hello.py', fixture('hello.py')));
     await wait(1500);
-    // The page opened on the model of the last visit, on a screen that is not saved: the Studio asks before it puts that away.
+    // The page opened on the model of the last visit, on a screen that is not saved: Argand Stage asks before it puts that away.
     let shown = await page.evaluate(screenText);
     expect(/Importing a program puts this screen away/.test(shown), `programs: nothing was asked before the open screen was put away:\n${shown}`);
     await page.key('keyDown', {key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68, text: 'd'});
@@ -308,8 +308,8 @@ const pick = (name, text) => `(() => { const dt = new DataTransfer(); dt.items.a
     expect(/This page cannot see files on your machine\. Drop the file/.test(shown) && !/No such file/.test(shown), `programs: a path the page cannot see is not explained:\n${shown}`);
     await escape(page);
     await wait(400);
-    // A file of another kind is not swallowed: the Studio names it, and says where it could go.
-    await page.evaluate(drop('notes.xyz', 'nothing the Studio knows'));
+    // A file of another kind is not swallowed: Argand Stage names it, and says where it could go.
+    await page.evaluate(drop('notes.xyz', 'nothing Argand Stage knows'));
     await wait(1200);
     shown = (await page.evaluate(screenText)).replace(/\s+/g, ' ');
     expect(/notes\.xyz was not used\./.test(shown), `programs: a dropped file that nothing takes is swallowed without a word:\n${shown}`);
@@ -334,7 +334,7 @@ const pick = (name, text) => `(() => { const dt = new DataTransfer(); dt.items.a
 }
 
 // fonts: a font of the tdfiglet collection by path, fetched by the page from
-// its stand-in for GitHub (?tdfiglet=/mirror/), handed to the Studio and kept;
+// its stand-in for GitHub (?tdfiglet=/mirror/), handed to Argand Stage and kept;
 // one the collection does not have is refused; the policy names one host.
 {
     const page = await studio('?tdfiglet=/mirror/');
@@ -364,7 +364,7 @@ const pick = (name, text) => `(() => { const dt = new DataTransfer(); dt.items.a
     await page.close();
 }
 
-// clipboard: the browser's own copy and paste keys, with the Studio's rows. Ctrl+C on the row of a label's text puts
+// clipboard: the browser's own copy and paste keys, with Argand Stage's rows. Ctrl+C on the row of a label's text puts
 // the text on the clipboard, Ctrl+V over it takes what is there, Ctrl+X takes it out, and no key leaves the page.
 {
     await browser.send('Browser.grantPermissions', {origin: base.slice(0, -1), permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite']});
@@ -412,7 +412,7 @@ const pick = (name, text) => `(() => { const dt = new DataTransfer(); dt.items.a
 
 // save: the Save button opens a sheet that asks the screen's name, and Escape there keeps nothing. Saved, the screen is
 // offered alone, under its name in the library, and no download starts; the row leaves by itself. Pressed again, Save
-// writes at once, asks nothing, and the time by the name says so: the Studio answers every press.
+// writes at once, asks nothing, and the time by the name says so: Argand Stage answers every press.
 {
     const page = await studio();
     await page.evaluate(hold);
@@ -472,7 +472,7 @@ const pick = (name, text) => `(() => { const dt = new DataTransfer(); dt.items.a
     expect(JSON.stringify(await kept()) === JSON.stringify({files: ['/library/harbour-master.argand.json'], listed: [['harbour-master.argand.json', 'harbour master']]}),
            `rename: after it the browser keeps ${JSON.stringify(await kept())}`);
     await page.screenshot(join(out, 'renamed.png'));
-    // And the Studio still answers everything else.
+    // And Argand Stage still answers everything else.
     await clickOn(page, 'samples', 0, 2);
     await wait(800);
     expect(/S A M P L E S/.test(await page.evaluate(screenText)), 'save: after three saves the samples did not open');

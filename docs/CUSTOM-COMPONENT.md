@@ -1,8 +1,11 @@
 # Write a component of your own
 
-The pulse in Field Log's header is a small component: it shows one of four
-marks and moves to the next as time passes. This page goes through its code.
-To see it run, build Field Log with the [quickstart](QUICKSTART.md).
+Sooner or later you will want something on your screen that nobody has made
+yet. The pulse in Field Log's header is a good one to learn from: it shows one
+of four marks and moves to the next as time passes, and although it is small it
+has the parts that every component has, which are its state, a way to paint
+itself, and a time at which it wants to be drawn again. This page goes through
+its code. To see it run, build Field Log with the [quickstart](QUICKSTART.md).
 [Pulse implementation](../examples/field-log/pulse.c)
 
 ## Connect state to the tree

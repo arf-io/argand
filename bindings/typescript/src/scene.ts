@@ -146,6 +146,10 @@ export interface SceneOptions {
   readonly resources?: number;
   /** What a component pack may be; each absent or zero member is stock. */
   readonly packs?: PackLimits;
+  /** The longest value path, its end included; 1024 when absent. */
+  readonly storePathBytes?: number;
+  /** The longest id of an element or a resource, its end included; 256 when absent. */
+  readonly idBytes?: number;
   /** Register the stock vocabulary of every linked library; true when omitted. */
   readonly stock?: boolean;
 }
@@ -182,7 +186,7 @@ export interface Scene {
   /** A component made from an element of the scene and what is inside it (docs/PACKS.md), ready for packPut. */
   makeComponent(request: string | object): unknown;
   /** The scene commands in the source of a program in C, Rust, Go, Python or TypeScript (chosen by the extension of
-   * name), read without running it: the commands with their lines, live data, packs, a Studio project carried in
+   * name), read without running it: the commands with their lines, live data, packs, an Argand Stage project carried in
    * comments, and each part not read or given a value, by line. A refusal throws a SceneError saying why. */
   importSource(name: string, source: string | Uint8Array): unknown;
   registerOp(op: SceneOp): void;
@@ -400,12 +404,14 @@ export function createScene(runtime: SceneRuntime, options: SceneOptions = {}): 
     set("style_rules", options.styleRules);
     set("advance_chunk_steps", options.advanceChunkSteps);
     set("resources", options.resources);
+    set("id_bytes", options.idBytes);
     const packs = native + arena.api.field(type, "packs").offset, document = packs + arena.api.field("ArgandPackLimits", "document").offset;
     const limits = options.packs ?? {};
     for (const [name, value] of [["components", limits.components], ["size", limits.size], ["chain", limits.chain], ["names", limits.names]] as const)
       setNativeField(arena, packs, "ArgandPackLimits", name, toU32(value ?? 0));
     for (const [name, value] of [["bytes", limits.documentBytes], ["tokens", limits.documentTokens], ["depth", limits.documentDepth]] as const)
       setNativeField(arena, document, "ArgandJsonLimits", name, toU32(value ?? 0));
+    setNativeField(arena, native + arena.api.field(type, "store").offset, "ArgandStoreOptions", "path_bytes", toU32(options.storePathBytes ?? 0));
     const out = arena.value("pointer");
     arena.result("argand_scene_create", pointerSlot(arena, 0), pointerSlot(arena, native), pointerSlot(arena, out));
     handle = arena.pointer(out);

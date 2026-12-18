@@ -135,6 +135,14 @@ func (tree *Tree) SetWindowWorkspace(node Node, preferred Size) error {
 	})
 }
 
+// SetWindowWorkspaceMaxWindows sets the most windows a workspace holds; zero
+// restores the stock limit of 64. Fewer than it holds is ErrOutOfRange.
+func (tree *Tree) SetWindowWorkspaceMaxWindows(node Node, most uint32) error {
+	return tree.callNode(node, func(native *C.ArgandTree, id C.ArgandNodeId) C.ArgandResult {
+		return C.argand_window_workspace_set_max_windows(native, id, C.uint32_t(most))
+	})
+}
+
 // FocusWindow raises a published window and focuses it or the given descendant.
 func (tree *Tree) FocusWindow(node, target Node) error {
 	state, err := tree.acquire()

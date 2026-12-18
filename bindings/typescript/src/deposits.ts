@@ -69,6 +69,8 @@ export interface DepositsOptions {
   /** Zero or omission selects 512 deposits and 256 tiles. */
   readonly capacity?: number;
   readonly tileCapacity?: number;
+  /** The most either capacity may be; zero or omission: 4096. */
+  readonly maxCapacity?: number;
   /** Sees each entry retention removes, before it goes. A thrown cause stops the advance. */
   expired?(slot: number, entry: { readonly deposit?: StoredDeposit; readonly tile?: DepositTile }): void;
 }
@@ -212,6 +214,7 @@ export function depositBindings(raw: RawAPI, failure: Failure, callError: CallEr
           const type = "ArgandDepositsOptions", settings = arena.value(type), out = arena.value("pointer");
           setNativeField(arena, settings, type, "capacity", toU32(options.capacity ?? 0));
           setNativeField(arena, settings, type, "tile_capacity", toU32(options.tileCapacity ?? 0));
+          setNativeField(arena, settings, type, "max_capacity", toU32(options.maxCapacity ?? 0));
           if (hook) {
             setNativeField(arena, settings, type, "expired", hook.function("ArgandDepositsOptions.expired"));
             setNativeField(arena, settings, type, "user", hook.context);

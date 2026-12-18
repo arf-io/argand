@@ -1,7 +1,8 @@
 # Camera and Sky
 
-Fly a camera through the SDK's skies, by hand or by a flight plan, and look
-at any moment of it. It is built on `<argand/camera_rig.h>`, `<argand/backdrop.h>`, `<argand/sky.h>` and
+Take the stick and fly a camera through the SDK's skies, or write a flight plan
+and let it fly for you. Barrel rolls are encouraged. You can look at any moment
+of a flight. It is built on `<argand/camera_rig.h>`, `<argand/backdrop.h>`, `<argand/sky.h>` and
 `<argand/window_background_warp.h>`.
 
 The SDK supplies every look: the seven sky fields, the study and source

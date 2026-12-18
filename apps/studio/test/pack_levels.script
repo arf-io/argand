@@ -1,0 +1,36 @@
+# size 200x56
+# A placed component's desk says who set each value. The sky pack's night
+# sky is placed: its fields are from Night sky, or stock. A layer is added
+# here and a window background chosen from its list (Enter: the first,
+# linear): both are set here. x on the layers puts back the layers Night
+# sky gives; Backspace on the window background puts it back to stock, and
+# on the layers, now Night sky's again, it clears nothing.
+wait 300
+key p
+wait 200
+text night sky
+key tab
+wait 400
+dump levels-placed.cells
+click-on @from=40 @to=70 + add
+wait 300
+click-on @to=40 @top=20 window background
+wait 200
+key enter
+wait 300
+dump levels-here.cells
+click-on @dx=10 @to=40 set here
+wait 300
+dump levels-x.cells
+click-on @to=40 @top=20 window background
+wait 200
+key escape
+wait 200
+key backspace
+wait 300
+dump levels-stock.cells
+click-on @to=12 layers
+wait 200
+key backspace
+wait 300
+dump levels-kept.cells

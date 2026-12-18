@@ -1,11 +1,12 @@
 # Graphs
 
-Graphs come in two forms. `Argand::graph` lays out caller-supplied nodes
-and edges in the plane (layered, radial or force-directed) and mounts a
-graph view with pinning, Unicode labels and selection. The spatial
-library lays a graph out in 3D and draws it as a scene: edges in a layer
-raster, node cards with rows of text, an inspector overlay, focus
-arrangements and pointer selection.
+You bring the nodes and the edges, and Argand works out where they should go.
+`Argand::graph` lays a graph out in the plane, in layers, in rings or by force,
+and mounts a view of it where nodes can be pinned, labelled in any script and
+selected. The spatial library lays one out in three dimensions, so that you can
+fly around it: the edges are drawn in a layer raster, the nodes are cards with
+rows of text, and there are an inspector to lay over them, arrangements that
+bring a node to the front, and selection with the pointer.
 
 <!-- live: look graph-in-space, look graph -->
 
@@ -39,6 +40,14 @@ Contract: [graph layout and mounted graph view](../CONTRACTS.md#graph-layout-and
 - **Focus.** A selection rearranges the view: parents above the node,
   children below, siblings beside, then the rest, each easing there and
   back.
+- **Limits.** How big a graph may be is a setting, zero for the stock value:
+  `max_nodes` and `max_edges` in the layout options (512 and 4096; the 3D
+  scene takes its own from its layout), `max_iterations` for the 2D force
+  layout (64), and `max_label_bytes` and `max_label_columns` for the 2D
+  view's labels (256 and 24). A scene document writes them as
+  `layout.maxNodes`, `layout.maxEdges`, `layout.maxIterations`,
+  `maxLabelBytes` and `maxLabelColumns`, and a list past one is refused there
+  by name.
 - **Edges and backdrop.** Edges are drawn into an `ArgandLayerRaster`, one owner
   per edge, with an optional tip; an `underlay` callback draws into the
   same raster first (the example draws stars there).

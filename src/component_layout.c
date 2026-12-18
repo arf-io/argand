@@ -210,7 +210,7 @@ static ArgandResult apply_spans(const ArgandTree *tree, ArgandSurfaceView *view,
         if (y + 1 > bottom) bottom = y + 1;
     }
     if (left == INT64_MAX)
-        return argand_surface_attach_mask(view, &(ArgandSurfaceMask){.kind = ARGAND_MASK_RECTANGLE});
+        return argand_surface_attach_mask(view, &(ArgandSurfaceMask){.kind = ARGAND_SHAPE_RECTANGLE});
     const size_t columns = (size_t)(right-left), rows = (size_t)(bottom-top);
     if (rows > SIZE_MAX / columns) return ARGAND_RESULT_OUT_OF_RANGE;
     const size_t bytes = rows * columns;
@@ -224,7 +224,7 @@ static ArgandResult apply_spans(const ArgandTree *tree, ArgandSurfaceView *view,
         memset(pixels + index, 255, span.size.columns);
     }
     const ArgandSurfaceMask shape = {
-        .kind = ARGAND_MASK_ALPHA,
+        .kind = ARGAND_SHAPE_ALPHA,
         .bounds = {{(int32_t)left, (int32_t)top}, {(uint32_t)columns, (uint32_t)rows}},
         .alpha = pixels, .stride = columns, .count = bytes
     };
@@ -470,7 +470,7 @@ typedef struct HookTap {
     uint32_t sequence;
 } HookTap;
 
-static ArgandResult hook_glyph(void *user, ArgandSurfaceGlyph *glyph, bool *keep)
+static ArgandResult hook_glyph(void *user, ArgandPlacedGlyph *glyph, bool *keep)
 {
     HookTap *tap = user;
     ArgandPaintCell cell = {.lead = glyph->position, .glyph = glyph->glyph, .columns = glyph->columns, .style = glyph->style,
@@ -586,9 +586,9 @@ ArgandResult argand_tree_publish(ArgandTree *tree, ArgandCellSize size)
     const bool reused = reuse_spare(tree, size, &candidate);
     ArgandResult result = reused ? ARGAND_RESULT_OK : begin_snapshot(tree, size, &candidate);
     if (result == ARGAND_RESULT_OK && tree->root != ARGAND_NO_SLOT) result = arrange(tree, &candidate, size);
-    if (result == ARGAND_RESULT_OK && reason == ARGAND_DAMAGE_NONE && !same_arrangement(&tree->committed, &candidate))
+    if (result == ARGAND_RESULT_OK && reason == ARGAND_DAMAGE_PARTIAL && !same_arrangement(&tree->committed, &candidate))
         reason = ARGAND_DAMAGE_LAYOUT;
-    if (result == ARGAND_RESULT_OK && reason == ARGAND_DAMAGE_NONE) {
+    if (result == ARGAND_RESULT_OK && reason == ARGAND_DAMAGE_PARTIAL) {
         ArgandSnapshot *shown = &tree->committed;
         bool replan = false;
         result = argand_render_record_cpu(tree, shown, size, named, count);
@@ -599,7 +599,7 @@ ArgandResult argand_tree_publish(ArgandTree *tree, ArgandCellSize size)
             tree->painting_read_time = false;
         }
     }
-    if (result == ARGAND_RESULT_OK && reason != ARGAND_DAMAGE_NONE) {
+    if (result == ARGAND_RESULT_OK && reason != ARGAND_DAMAGE_PARTIAL) {
         if (reused) argand_frame_empty(candidate.frame);
         candidate.frame->glyphs = tree->glyphs;
         /* A tree without a root has no node to paint, so no list is made for it. */
@@ -610,10 +610,10 @@ ArgandResult argand_tree_publish(ArgandTree *tree, ArgandCellSize size)
             result = tree->post_process(tree->post_user, candidate.frame, tree->watermark, tree->motion);
     }
     ArgandFrame *view = NULL;
-    if (result == ARGAND_RESULT_OK && reason != ARGAND_DAMAGE_NONE) result = argand_tree_view_ready(tree, size, &view);
+    if (result == ARGAND_RESULT_OK && reason != ARGAND_DAMAGE_PARTIAL) result = argand_tree_view_ready(tree, size, &view);
     if (result == ARGAND_RESULT_OK) {
         tree->damage = (ArgandTreeDamage){.generation = ++tree->render.publishes, .reason = reason};
-        if (reason == ARGAND_DAMAGE_NONE) {
+        if (reason == ARGAND_DAMAGE_PARTIAL) {
             /* The shown snapshot stays, with those nodes painted again. What reads the time is every node of it. */
             const ArgandSnapshot *shown = &tree->committed;
             ++tree->render.partial;
@@ -660,6 +660,30 @@ ArgandResult argand_tree_publish(ArgandTree *tree, ArgandCellSize size)
 const ArgandTreeDamage *argand_tree_damage_record(const ArgandTree *tree)
 {
     return tree ? &tree->damage : NULL;
+}
+
+ArgandResult argand_tree_damage(const ArgandTree *tree, ArgandDamageView *out)
+{
+    if (!tree || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    const ArgandTreeDamage *d = &tree->damage;
+    if (!d->generation) {
+        *out = (ArgandDamageView){.reason = ARGAND_DAMAGE_FIRST};
+        return ARGAND_RESULT_OK;
+    }
+    *out = (ArgandDamageView){.generation = d->generation, .reason = d->reason,
+                              .rects = d->reason == ARGAND_DAMAGE_PARTIAL && d->count ? d->rects : NULL,
+                              .count = d->reason == ARGAND_DAMAGE_PARTIAL ? d->count : 0};
+    return ARGAND_RESULT_OK;
+}
+
+static const char *const damage_names[] = {"partial", "first", "resize", "layout", "unnamed", "explicit", "post-process",
+                                           "motion", "glyphs", "colors", "hook", "overlap", "beneath", "many", "replan", "gap"};
+typedef char every_damage_reason_has_a_name[sizeof damage_names / sizeof *damage_names == ARGAND_DAMAGE_GAP + 1 ? 1 : -1];
+
+const char *argand_damage_reason_name(ArgandDamageReason reason)
+{
+    return (unsigned)reason <= ARGAND_DAMAGE_GAP ? damage_names[reason] : NULL;
 }
 
 bool argand_tree_current(const ArgandTree *tree, ArgandCellSize size)

@@ -1,0 +1,73 @@
+# size 200x56
+# The desk's buttons of a placed component. The sky pack's night sky is
+# placed: change the base refuses, since it ships with Argand, and keep as a
+# component makes one of your own from it (backdrop1). That one is placed
+# again, the second is given a window background, and change the base
+# writes it into backdrop1: the first takes it. Undo puts the component
+# back, and redo changes it again. Then a chain: the second is kept as
+# backdrop2, made from backdrop1, and placed again; the first is given a
+# stage (which takes the window background's place) and its base changed:
+# both pieces of backdrop2 take it, through backdrop2.
+wait 300
+key p
+wait 200
+text night sky
+key tab
+wait 400
+click-on @to=40 change the base
+wait 300
+dump base-shipped.cells
+click-on @to=40 keep as a component
+wait 300
+dump base-kept.cells
+key p
+wait 200
+text from Untitled
+key tab
+wait 400
+click-on @top=40 @to=60 Night sky
+wait 300
+dump base-first-before.cells
+click-on @top=40 @to=60 backdrop1 from Untitled
+wait 300
+click-on @to=40 @top=24 window background
+wait 200
+key enter
+wait 300
+click-on @to=40 change the base
+wait 300
+dump base-changed.cells
+click-on @top=40 @to=60 Night sky
+wait 300
+dump base-first-after.cells
+click-on @top=40 @to=60 backdrop1 from Untitled
+wait 300
+key z ctrl
+wait 300
+dump base-undone.cells
+key y ctrl
+wait 300
+dump base-redone.cells
+click-on @to=40 keep as a component
+wait 300
+key p
+wait 200
+text backdrop2 from
+key tab
+wait 400
+click-on @top=40 @to=60 Night sky
+wait 300
+click-on @to=8 @top=24 stage
+wait 200
+key enter
+wait 300
+click-on @to=40 change the base
+wait 300
+dump base-chain.cells
+click-on @top=40 @to=60 backdrop2 from Untitled
+wait 300
+dump base-third.cells
+key s ctrl
+wait 200
+key enter
+wait 300

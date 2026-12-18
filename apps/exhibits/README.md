@@ -1,7 +1,7 @@
 # Exhibits
 
 An exhibit is one screen that does something and can be used. It hangs in the
-Gallery, and the Studio can open it and export it.
+Gallery, and Argand Stage can open it and export it.
 
 ```
 apps/exhibits/<id>/

@@ -1,6 +1,6 @@
 # Scene gallery
 
-Four complete screens in one program: Flight Deck, Tidal Console, Orbital Review and Signal Desk. They show what you can do by drawing on the SDK's canvas yourself, dot by dot, with its colour mixing, tweens, input and water waves. The flight data and the review conversation are written into the example: the review follows a script, though you can type into it.
+Four complete screens in one program: Flight Deck, Tidal Console, Orbital Review and Signal Desk. They are what you can make when you draw on the SDK's canvas yourself, dot by dot, with its colour mixing, its tweens, its input and its water waves, and they are meant to be pulled apart. The flight data and the review conversation are written into the example: the review follows a script, though you can type into it.
 
 Build it against a complete SDK and run it in a POSIX terminal with UTF-8, braille and true colour, at least 112 columns by 36 rows.
 

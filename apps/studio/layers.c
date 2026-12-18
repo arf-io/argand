@@ -1,7 +1,7 @@
-/* What opens over the Studio: the All options sheet and the pickers.
+/* What opens over Argand Stage: the All options sheet and the pickers.
  *
  * Both are layers pushed on the SDK's modal stack (argand_modal_push), with a
- * component of the Studio's own drawing as their content. The stack makes
+ * component of Argand Stage's own drawing as their content. The stack makes
  * each one a focus scope and gives the input to the top layer; a picker
  * opened from the sheet goes on top of it. Layers are pushed and removed
  * between frames, because the tree is busy while it delivers input. */
@@ -30,7 +30,7 @@ static ArgandResult no_layout(const void *state, ArgandLayoutContext *context, A
     return ARGAND_RESULT_OK;
 }
 
-/* What just happened, over the glass a sheet lays on the Studio: without this an answer given while a sheet is open,
+/* What just happened, over the glass a sheet lays on Argand Stage: without this an answer given while a sheet is open,
  * a save's above all, could not be read until it was closed. */
 static void sheet_status(const Studio *studio, const AkInk *ink)
 {
@@ -445,7 +445,7 @@ static ArgandResult samples_paint(const void *state, ArgandPaintContext *paint, 
     ak_frame(&ink, sx, sy, sw, sh, &frame);
     const int title = ak_spaced(&ink, sx + 3, sy + 1, "SAMPLES", s->dim);
     const AkType sub = {.fg = s->faint, .max = sw - title - 9};
-    ak_type(&ink, sx + 6 + title, sy + 1, "complete screens, made only of what the Studio edits", &sub);
+    ak_type(&ink, sx + 6 + title, sy + 1, "complete screens, made only of what Argand Stage edits", &sub);
     if (studio->samples_focus < 0) studio->samples_focus = 0;
     if (studio->samples_focus >= n) studio->samples_focus = n - 1;
     const int list_w = 24;
@@ -728,7 +728,7 @@ static ArgandResult import_paint(const void *state, ArgandPaintContext *paint, A
     if (cx < fx + fw) ak_fill(&ink, cx, sy + 3, 1, 1, ak_alpha(s->c, 0.9));
     static Wrapped notes;
     notes.count = 0;
-    wrap_into(&notes, "enter reads it \xc2\xb7 a file dropped on the Studio is read too: .json .c .h .rs .go .py .ts .mts .tsx", tw, false);
+    wrap_into(&notes, "enter reads it \xc2\xb7 a file dropped on Argand Stage is read too: .json .c .h .rs .go .py .ts .mts .tsx", tw, false);
     if (studio->import_error[0]) wrap_into(&notes, studio->import_error, tw, true);
     else if (studio->import_report) {
         char opened[260];
@@ -862,7 +862,7 @@ static ArgandResult packs_paint(const void *state, ArgandPaintContext *paint, Ar
     const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.5), .sheen = ak_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
     ak_frame(&ink, sx, sy, sw, sh, &frame);
     const int title = ak_spaced(&ink, sx + 3, sy + 1, "PACKS", s->dim);
-    char line[240];
+    char line[480];
     snprintf(line, sizeof line, "%d ready components with their motion, palette colours and rules. Type to filter.", pack_item_count());
     /* What could not be taken is said where the count is. */
     const char *trouble = packs_trouble();
@@ -929,9 +929,14 @@ static ArgandResult packs_paint(const void *state, ArgandPaintContext *paint, Ar
     /* The component itself, running, and the same in other looks. */
     board_show(BOARD_PACK, indexes[studio->packs_focus], &studio->project, ink.now);
     board_paint(&ink, dx, list_y, dw, sy + sh - 4 - list_y, &studio->picker_hits, HIT_LOOK, HIT_OTHER_LOOKS);
-    snprintf(line, sizeof line, "enter %s%s \xc2\xb7 right: other looks \xc2\xb7 ctrl+s saves the selection as a component of your own \xc2\xb7 esc closes",
+    /* A selection placed from a component follows it: say so, and how to take it apart. */
+    char tied_pack[64], tied[64], follows[200] = "";
+    if (studio->selected >= 0 && studio->selected < studio->project.count &&
+        pack_tied(&studio->project.pieces[studio->selected], tied_pack, sizeof tied_pack, tied, sizeof tied))
+        snprintf(follows, sizeof follows, " \xc2\xb7 the selection follows %s: ctrl+t takes it apart", tied);
+    snprintf(line, sizeof line, "enter %s%s \xc2\xb7 right: other looks \xc2\xb7 ctrl+s saves the selection as a component of your own%s \xc2\xb7 esc closes",
              applies ? "applies it to the selection" : item->standalone ? "places it" : "applies it to a selected piece",
-             applies && item->standalone ? " \xc2\xb7 tab places it on its own" : "");
+             applies && item->standalone ? " \xc2\xb7 tab places it on its own" : "", follows);
     ak_type(&ink, dx, sy + sh - 2, line, &quiet);
     sheet_status(studio, &ink);
     return ARGAND_RESULT_OK;
@@ -968,6 +973,10 @@ static ArgandResult packs_event(void *state, ArgandEventContext *context, const 
             char message[400];
             const bool saved = pack_save_selection(studio, message, sizeof message);
             studio_status(studio, !saved, "%s", message);
+        } else if (code == 't' && (event->data.key.modifiers & ARGAND_MOD_CONTROL)) {
+            char message[300];
+            const bool apart = pack_take_apart(studio, message, sizeof message);
+            studio_status(studio, !apart, "%s", message);
         } else if (ak_key_types(event)) reply->consume = false;
     } else if (event->kind == ARGAND_EVENT_TEXT || event->kind == ARGAND_EVENT_PASTE) {
         line_add(studio->packs_filter, sizeof studio->packs_filter, event->data.text.data, event->data.text.count);
@@ -1330,7 +1339,7 @@ static void question_of(const Studio *studio, Question *q)
     const bool quit = studio->leave_kind == LEAVE_QUIT;
     q->title = "UNSAVED CHANGES";
     snprintf(q->said, sizeof q->said, "%s has changes that are not saved.", studio->project.name[0] ? studio->project.name : "This screen");
-    snprintf(q->plain, sizeof q->plain, "%s", quit ? "Leaving the Studio now loses them."
+    snprintf(q->plain, sizeof q->plain, "%s", quit ? "Leaving Argand Stage now loses them."
              : studio->leave_kind == LEAVE_SAMPLE ? "Opening a sample puts this screen away."
              : studio->leave_kind == LEAVE_IMPORT ? (studio_design_path(studio->leave_path) ? "Opening a design file puts this screen away." : "Importing a program puts this screen away.")
              : studio->leave_kind == LEAVE_RESTORE ? "Restoring an earlier version puts this one away."

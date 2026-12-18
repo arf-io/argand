@@ -1,5 +1,5 @@
 import { averageCode } from "./charts.js";
-import { samplingModes } from "./native.js";
+import { glyphStyles } from "./native.js";
 import { cameraPointer, checkedCount, field, pointer, readDouble, readUInt, readVector, transformPointer, writeProjection, writeUInt, writeVector } from "./spatial.js";
 function uint32(value) {
     if (!Number.isInteger(value) || value < 0 || value > 0xffffffff)
@@ -61,11 +61,11 @@ function sizeSlot(arena, value) {
     return out;
 }
 function samplingSlot(arena, mode, failure) {
-    const code = samplingModes.indexOf(mode);
+    const code = glyphStyles.indexOf(mode);
     if (code < 0)
         throw failure(1);
-    const out = arena.value("ArgandSamplingMode");
-    arena.setUnsigned(out, arena.api.size("ArgandSamplingMode"), BigInt(code));
+    const out = arena.value("ArgandGlyphStyle");
+    arena.setUnsigned(out, arena.api.size("ArgandGlyphStyle"), BigInt(code));
     return out;
 }
 /** A native object closed by its handle, and kept alive while a mount borrows it. */
@@ -196,7 +196,7 @@ export function writeLight(arena, address, light) {
 }
 export function writeSampleOptions(arena, address, sampling, failure) {
     const value = typeof sampling === "string" ? { mode: sampling } : sampling;
-    const mode = samplingModes.indexOf(value.mode);
+    const mode = glyphStyles.indexOf(value.mode);
     if (mode < 0)
         throw failure(1);
     writeUInt(arena, address, "ArgandSampleOptions", "mode", BigInt(mode));
@@ -384,6 +384,8 @@ export function spatialMeshBindings(raw, failure, createFrame, host) {
             : createMesh("argand_spatial_mesh_decode_obj_with", arena => {
                 const settings = arena.value("ArgandSpatialObjOptions");
                 writeUInt(arena, settings, "ArgandSpatialObjOptions", "strict_polygons", options.strictPolygons ? 1n : 0n);
+                writeUInt(arena, settings, "ArgandSpatialObjOptions", "max_number_bytes", BigInt(options.maxNumberBytes ?? 0));
+                writeUInt(arena, settings, "ArgandSpatialObjOptions", "max_face_vertices", BigInt(options.maxFaceVertices ?? 0));
                 // Two arguments precede the output: the source and the options.
                 return [arena.byteView(source), pointer(arena, settings)];
             }),

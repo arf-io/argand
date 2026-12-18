@@ -63,7 +63,7 @@ typedef struct Sheet {
     double start, sweep;    /* Degrees, clockwise from three o'clock; zero sweep is whole. */
     ArgandRgba fill, ink;
     bool active;            /* The atlas active state: value, data and fill. */
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     ArgandPlotReveal reveal;
     bool disabled, pulse;
     const ArgandPatternMaterial *pattern;  /* The widgets' pattern material, or NULL. */
@@ -144,7 +144,7 @@ static ArgandControlStyle control_style(const Sheet *s)
 
 static ArgandResult label(Sheet *s, ArgandByteView text)
 {
-    ArgandLabelOptions options = {.text = text, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+    ArgandLabelOptions options = {.text = text, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
                                      .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = s->ink, .background = s->fill}}};
     ArgandNodeId node;
     return argand_label_mount(s->tree, s->slot, plain, &options, &node);
@@ -171,7 +171,7 @@ static ArgandPlotOptions plot_options(Sheet *s, ArgandPlotKind kind, const Argan
     options.cell_rule = ARGAND_CELL_RULE_BLOCK;
     options.reveal = s->reveal;
     if (s->pattern)
-        options.sample_paint = (ArgandPlotPaint){.paint = &pattern_material, .origin = {origin.x, origin.y}, .index = 0, .conversion = {0}, .repaint_us = 20000};
+        options.sample_paint = (ArgandPlotPaint){.paint = &pattern_material, .origin = {origin.x, origin.y}, .index = 0, .conversion = {0}, .repaint_us = ARGAND_FRAME_US};
     /* Lines step along the major axis with the minor offset rounded half
      * away from the start, which is integer Bresenham. */
     options.line_rule = ARGAND_LINE_BRESENHAM;
@@ -223,7 +223,7 @@ static ArgandDigitsOptions digits_options(const Sheet *s)
         .average = ARGAND_AVERAGE_SRGB, .ink = argand_segment_hue_ink(&s->segments), .reveal = s->reveal,
         .ground = {.kind = ARGAND_PLOT_GROUND_BENEATH, .ink_alpha = s->disabled ? .38 : 0},
         .cell_rule = ARGAND_CELL_RULE_BLOCK,
-        .sample_paint = {.paint = s->pattern ? &pattern_material : NULL, .origin = {origin.x, origin.y}, .index = 0, .conversion = {0}, .repaint_us = 20000}};
+        .sample_paint = {.paint = s->pattern ? &pattern_material : NULL, .origin = {origin.x, origin.y}, .index = 0, .conversion = {0}, .repaint_us = ARGAND_FRAME_US}};
 }
 
 /* The datasets of both atlas states. */
@@ -312,7 +312,7 @@ static int load_pattern(const char *spec, const char *palettes, ArgandPatternMat
     uint32_t kind = 12;
     for (uint32_t k = 0; k < 12; ++k)
         if (strlen(kinds[k]) == (size_t)(colon - spec) && !strncmp(spec, kinds[k], (size_t)(colon - spec))) kind = k;
-    out->kind = (ArgandPatternKind)(kind < 12 ? kind : 0);
+    out->kind = (ArgandPattern)(kind < 12 ? kind : 0);
     out->period_ms = 3000;
     out->brightness = out->saturation = 1000;
     FILE *file = fopen(palettes, "rb");
@@ -324,8 +324,11 @@ static int load_pattern(const char *spec, const char *palettes, ArgandPatternMat
     int ok = kind < 12 && argand_palette_set_decode_json((ArgandByteView){text, length}, NULL, NULL, &set) == ARGAND_RESULT_OK &&
              argand_palette_set_find(set, (ArgandByteView){colon + 1, strlen(colon + 1)}, &palette) == ARGAND_RESULT_OK;
     if (ok) {
-        out->palette_count = (uint32_t)(palette.colors.count > 32 ? 32 : palette.colors.count);
-        for (uint32_t i = 0; i < out->palette_count; ++i) out->palette[i] = palette.colors.colors[i];
+        /* The set is destroyed below; the material borrows a copy. */
+        static ArgandRgba colors[256];
+        out->palette_count = (uint32_t)(palette.colors.count > 256 ? 256 : palette.colors.count);
+        for (uint32_t i = 0; i < out->palette_count; ++i) colors[i] = palette.colors.colors[i];
+        out->palette = colors;
         out->base = palette.background;
     }
     argand_palette_set_destroy(set);
@@ -340,10 +343,11 @@ static ArgandResult build(Sheet *s, const char *kind)
     if (!strcmp(kind, "text")) return label(s, a ? TEXT("Text active") : TEXT("Text"));
     if (!strcmp(kind, "box")) return ARGAND_RESULT_OK;  /* The slot panel is the box. */
     if (!strcmp(kind, "rule")) {
-        const ArgandRuleOptions rule = {.color = {.foreground = s->ink, .background = s->fill},
-                                        .pattern = argand_glyph_pattern("─·_‾-━", 150000)};
+        ArgandGlyph strokes[6];  /* The rule copies them when it is mounted. */
+        ArgandRuleOptions rule = {.color = {.foreground = s->ink, .background = s->fill}};
         const ArgandPaintHook hue = argand_rule_hue_hook(&s->rule);  /* A hue travelling along the rule. */
-        ArgandResult result = argand_rule_mount(s->tree, s->slot, plain, rule, &node);
+        ArgandResult result = argand_glyph_pattern("─·_‾-━", 150000, strokes, 6, &rule.pattern);
+        if (result == ARGAND_RESULT_OK) result = argand_rule_mount(s->tree, s->slot, plain, rule, &node);
         if (result == ARGAND_RESULT_OK) result = argand_tree_set_paint_hook(s->tree, node, &hue);
         return result;
     }
@@ -446,10 +450,10 @@ static ArgandResult file_write(void *stream, ArgandByteView bytes)
 static ArgandResult border(Sheet *s, const Geometry *g)
 {
     const ArgandBoxItem whole = {.columns = {.min = g->columns, .max = g->columns, .bounded = true}, .rows = {.min = g->rows, .max = g->rows, .bounded = true}, .grow_columns = false, .grow_rows = false};
-    const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_STACK, .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START,
                                    .fallback = whole};
-    const ArgandBoxLayout inset = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 2, .top = 2, .right = 2, .bottom = 2}, .horizontal = ARGAND_BOX_START,
-                                   .vertical = ARGAND_BOX_START,
+    const ArgandBoxLayout inset = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 2, .top = 2, .right = 2, .bottom = 2}, .horizontal = ARGAND_ALIGN_START,
+                                   .vertical = ARGAND_ALIGN_START,
                                    .fallback = {.columns = {.min = g->columns - 4, .max = g->columns - 4, .bounded = true}, .rows = {.min = g->rows - 4, .max = g->rows - 4, .bounded = true},
                                                 .grow_columns = false, .grow_rows = false}};
     const ArgandMixFrameOptions frame = {.glyphs = argand_border_glyphs(ARGAND_BORDER_ROUNDED),
@@ -484,7 +488,7 @@ int main(int argc, char **argv)
     }
     Sheet s = {0};
     s.active = !strcmp(argv[2], "active");
-    s.sampling = ARGAND_SAMPLE_BRAILLE;
+    s.sampling = ARGAND_GLYPHS_BRAILLE;
     s.reveal.easing = ARGAND_SMOOTH;
     bool selected = s.active, replay = false, change = false, bordered = false;
     ArgandTimeUs now = s.active ? 650000 : 0, change_at = 0;
@@ -510,8 +514,8 @@ int main(int argc, char **argv)
             /* The mode names; an inherited mode is the scene's hybrid, which
              * draws geometry as braille. */
             static const char *const names[] = {"cell", "half", "braille", "hybrid", "inherit"};
-            static const ArgandSamplingMode modes[] = {ARGAND_SAMPLE_CELL, ARGAND_SAMPLE_HALF_BLOCK, ARGAND_SAMPLE_BRAILLE,
-                                                       ARGAND_SAMPLE_HYBRID, ARGAND_SAMPLE_HYBRID};
+            static const ArgandGlyphStyle modes[] = {ARGAND_GLYPHS_CELL, ARGAND_GLYPHS_HALF_BLOCK, ARGAND_GLYPHS_BRAILLE,
+                                                       ARGAND_GLYPHS_HYBRID, ARGAND_GLYPHS_HYBRID};
             size_t k = 0;
             while (k < 5 && strcmp(argv[i + 1], names[k])) ++k;
             if (k == 5) return usage();
@@ -537,7 +541,7 @@ int main(int argc, char **argv)
     const ArgandPanelOptions background = {.fill = RGB(0x101319u)};
     const ArgandBoxItem item = {.columns = {.min = g->columns, .max = g->columns, .bounded = true}, .rows = {.min = g->rows, .max = g->rows, .bounded = true}, .grow_columns = false, .grow_rows = false};
     const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 8, .top = 5, .right = 0, .bottom = 0},
-                                    .horizontal = ARGAND_BOX_START, .vertical = ARGAND_BOX_START, .fallback = item};
+                                    .horizontal = ARGAND_ALIGN_START, .vertical = ARGAND_ALIGN_START, .fallback = item};
     const ArgandPanelOptions slot = {.fill = s.fill};
     sheet_looks(&s);
     const ArgandPaintHook pulse = argand_pulse_fill_hook(&s.breath);
@@ -569,11 +573,11 @@ int main(int argc, char **argv)
         if (out && fclose(out)) ok = 0;
     } else {
         ArgandAnsiPresenter presenter = {.capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = false,
-                                                          .utf8 = true, .half_blocks = true, .braille = true,
+                                                          .utf8 = true, .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                           .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
                                          .matte = RGB(0x101319u), .write = file_write, .write_context = stdout};
         const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-        ok = argand_frame_present(&sink, frame, 0) == ARGAND_RESULT_OK;
+        ok = argand_frame_present(&sink, frame, NULL, 0) == ARGAND_RESULT_OK;
     }
     argand_tree_destroy(s.tree);
     return ok ? 0 : 1;

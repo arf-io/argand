@@ -13,7 +13,7 @@ for (const name of ['host.mjs', 'files.mjs']) copyFileSync(join(here, '../src/js
 for (const name of ['canvas.mjs', 'glyphs.mjs', 'glyph-geometry.mjs', 'painter.mjs']) copyFileSync(join(here, '../../gallery/web', name), join(folder, name));
 const {Files, keptDirectories} = await import(pathToFileURL(join(folder, 'host.mjs')).href);
 
-test('the Studio keeps its library, and the Gallery keeps the journal and nothing else', () => {
+test('Argand Stage keeps its library, and the Gallery keeps the journal and nothing else', () => {
     assert.deepEqual(keptDirectories('studio', {}), ['/library', '/tdfiglet']);
     assert.deepEqual(keptDirectories('studio', {models: 'model-file'}), ['/library', '/tdfiglet', '/models']);
     assert.deepEqual(keptDirectories('gallery', {}), ['/journal', '/gallery']);

@@ -1,13 +1,14 @@
 # Assets: fonts, cell art, palettes, materials and numerics
 
-The SDK reads TheDraw fonts and draws their lettering as cell art, reads
-TrueType and CFF fonts and draws text by coverage on the sample grid,
-decodes ANSI art, reads named palettes, and paints any node through a
-material: a colour that can vary with position, index and time. 24 stock
-materials are selected by name, from moving OKLCH hues to integer pattern
-fields such as plasma, aurora and chevrons. The
-bundled math gives the same bits on every platform, so a frame drawn from
-the same inputs is the same everywhere.
+The great lettering of the bulletin-board days is still around, in TheDraw
+fonts, and the SDK reads them and draws them as cell art. It reads TrueType and
+CFF fonts too, and draws their letters by coverage on the sample grid, so a
+headline can be as large as your window. It decodes ANSI art and reads named
+palettes, and it paints any node through a material, which is a colour that can
+vary with position, index and time. There are 24 stock materials to call by
+name, from moving OKLCH hues to pattern fields such as plasma, aurora and
+chevrons. The bundled math gives the same bits on every platform, so a frame
+drawn from the same inputs is the same everywhere.
 
 <!-- live: scene examples/scene-json/scenes/tdf-text.json, look cell-art -->
 
@@ -87,7 +88,7 @@ declared height are drawn as descenders, so the tails of `Q`, `g` and `y`
 and of a comma appear. tdfiglet is the quick way to look through the
 collection and pick a font before loading it here.
 
-The Studio loads these fonts by their path in that repository, such as
+Argand Stage loads these fonts by their path in that repository, such as
 `fonts/fraktur.tdf`. A font resource offers the collection as a searchable
 list ("from tdfiglet's fonts"), and a `tdf-text` element's font field lists
 it beside the screen's own fonts; a path typed, pasted or dragged onto the
@@ -95,11 +96,11 @@ terminal works too, as does a plain `.tdf` file on disk. The fonts are not
 part of this repository (its `apps/studio/tdfiglet-fonts.txt` holds their
 names only), and the collection does not state their licence. A path is
 read from a clone of tdfiglet when `ARGAND_TDFIGLET` names one, otherwise
-from the Studio's cache (`$XDG_DATA_HOME/argand/tdfiglet`), otherwise
+from Argand Stage's cache (`$XDG_DATA_HOME/argand/tdfiglet`), otherwise
 fetched once with the system's `curl` from
 `https://raw.githubusercontent.com/arf-io/tdfiglet/master/` and kept in the
 cache; `ARGAND_TDFIGLET_URL` names another address. Without curl or a
-network the Studio says which, and that a clone works offline. On the web
+network Argand Stage says which, and that a clone works offline. On the web
 page the page fetches the file and keeps it in the browser. The font
 becomes part of the screen (the `tdf-font` resource's `base64`), and an
 export's README names where each font came from.
@@ -171,7 +172,7 @@ A scene document names one on the `material` resource:
 `stockOptions` takes `seed`, `periodMs`, `palette` and `base` and every
 pattern member (`kind`, `focus`, `scale`, `rotation`, `wrap`, `color`, ...);
 the resource's other fields, when present, replace the stock's. A `paint`
-resource takes `stock` and `stockOptions` for the ink alone. The Studio's
+resource takes `stock` and `stockOptions` for the ink alone. Argand Stage's
 MATERIALS group has a starter for each.
 
 ## Options

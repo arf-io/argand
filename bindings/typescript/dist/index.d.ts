@@ -39,7 +39,6 @@ import type { HostEvent } from "./native.js";
 export type { HostEvent } from "./native.js";
 export type { BorderGlyphs, BorderGlyphSet, BorderStyle, ControlMarks, Glyph, GlyphPattern, GlyphRamp, GlyphRampKind } from "./skin.js";
 import { type BorderGlyphs, type BorderGlyphSet, type BorderStyle, type ControlMarks, type Glyph, type GlyphPattern, type GlyphRamp, type GlyphRampKind } from "./skin.js";
-import { samplingModes } from "./native.js";
 import { type SpatialGeometry } from "./spatial.js";
 import { type SpatialCellSampling, type SpatialCellHit, type SpatialLight, type SpatialLines, type SpatialMesh, type SpatialMeshes, type SpatialPoints, type SpatialRaster, type SpatialShade } from "./spatial_mesh.js";
 import { type FlowSimulation } from "./simulation_flow.js";
@@ -414,7 +413,7 @@ export interface Selection {
     readonly anchor: Caret;
     readonly active: Caret;
 }
-export type EditorMove = "previousCluster" | "nextCluster" | "lineStart" | "lineEnd" | "documentStart" | "documentEnd";
+export type TextMove = "previousCluster" | "nextCluster" | "lineStart" | "lineEnd" | "documentStart" | "documentEnd";
 export declare const EditorAction: Readonly<{
     readonly move: 0;
     readonly deletePrevious: 1;
@@ -430,7 +429,7 @@ export declare const EditorAction: Readonly<{
 export interface EditorBinding {
     readonly chord: KeyChord;
     readonly action: typeof EditorAction[keyof typeof EditorAction];
-    readonly move?: EditorMove;
+    readonly move?: TextMove;
     readonly slot?: number;
     readonly extend?: boolean;
     readonly repeat?: boolean;
@@ -459,7 +458,7 @@ export interface Editor {
     readonly undoState: EditorUndoState;
     readonly historyCount: number;
     setSelection(selection: Selection): void;
-    move(direction: EditorMove, extend?: boolean): void;
+    move(direction: TextMove, extend?: boolean): void;
     selectAt(layout: TextLayout, cell: Point, extend?: boolean): void;
     caretPosition(layout: TextLayout): Point;
     replaceSelection(value: Utf8): void;
@@ -595,7 +594,7 @@ export interface ImageView {
     readonly stride: number;
 }
 export interface ImageRasterOptions extends ImageSampling {
-    readonly sampling?: SamplingMode;
+    readonly sampling?: GlyphStyle;
     readonly owner?: bigint;
 }
 export interface GradientStop {
@@ -742,6 +741,8 @@ export interface RippleField {
     readonly rings: number;
     readonly falloff: OpticalFalloff;
     readonly fade: Keyframe["easing"];
+    /** The most rings; absent or zero: 32. Each ring costs every sample. */
+    readonly maxRings?: number;
 }
 export interface WaveField {
     readonly kind: "wave";
@@ -1063,6 +1064,8 @@ export interface NotificationOptions {
     readonly style?: ControlStyle;
     readonly dismissible?: boolean;
     readonly dismissOnAction?: boolean;
+    /** The most actions it takes; absent or zero: 8. */
+    readonly maxActions?: number;
 }
 export declare const NotificationStatus: Readonly<{
     readonly active: 0;
@@ -1207,8 +1210,18 @@ export interface WindowState {
     readonly published: Geometry;
     readonly animating: boolean;
 }
+/** Why a publish changed every cell, or "partial" when only its rectangles changed; by the number of their
+ * ARGAND_DAMAGE_ constant. */
+export declare const damageReasons: readonly ["partial", "first", "resize", "layout", "unnamed", "explicit", "postProcess", "motion", "glyphs", "colors", "hook", "overlap", "beneath", "many", "replan", "gap"];
+export type DamageReason = typeof damageReasons[number];
+/** What a publish changed. With "partial" every cell outside `rects` is the generation before's; with any other reason
+ * every cell may differ. */
+export interface Damage {
+    readonly generation: bigint;
+    readonly reason: DamageReason;
+    readonly rects: readonly Bounds[];
+}
 declare const plotKinds: readonly ["bars", "pie", "donut", "scatter", "line", "edges"];
-export type SamplingMode = typeof samplingModes[number];
 /** A set of characters that fitCell may choose from; finest is every set but the octants, which many fonts lack. */
 export type CellGlyphs = "quadrants" | "sextants" | "octants" | "eighths" | "wedges" | "finest" | "shapes" | "shades" | "shapesSextants" | "glow";
 export interface CanvasPixel {
@@ -1220,11 +1233,11 @@ export interface CanvasPixel {
 }
 /** A sampling mode with the rule that combines the colors behind one cell. */
 export interface SampleOptions {
-    readonly mode: SamplingMode;
+    readonly mode: GlyphStyle;
     readonly average?: SampleAverage;
 }
 export interface CanvasRenderOptions {
-    readonly sample: SamplingMode | SampleOptions;
+    readonly sample: GlyphStyle | SampleOptions;
     /** Contrast counts only covered samples that differ from the canvas background. */
     readonly coverage?: "geometric" | "contrast";
 }
@@ -1274,7 +1287,7 @@ export interface Canvas {
     triangle(a: Point, b: Point, c: Point, ink: CanvasInk): void;
     fill(bounds: Bounds, ink: CanvasInk): void;
     border(bounds: Bounds, ink: CanvasInk): void;
-    render(mode: SamplingMode | CanvasRenderOptions): OffscreenFrame;
+    render(mode: GlyphStyle | CanvasRenderOptions): OffscreenFrame;
     /** A line under a sample-choice rule. */
     lineWith(from: Point, to: Point, ink: CanvasInk, rule: LineRule): void;
     /** Give the canvas a depth plane if needed and set every sample to depth. */
@@ -1339,7 +1352,7 @@ export interface PlotOptions {
     readonly ascii?: boolean;
     readonly equalUnits?: boolean;
     readonly sampleColors?: boolean;
-    readonly sampling?: SamplingMode;
+    readonly sampling?: GlyphStyle;
     readonly reveal?: PlotReveal;
     readonly preferred?: Size;
     readonly foreground?: Color;
@@ -1390,7 +1403,7 @@ export interface DigitsOptions {
     readonly glyph?: Glyph;
     /** Segments face: thickness in samples; zero selects 2. */
     readonly stroke?: number;
-    readonly sampling?: SamplingMode;
+    readonly sampling?: GlyphStyle;
     readonly average?: SampleAverage;
     /** Segments and blocks faces. */
     readonly ink?: DigitsInk;
@@ -1468,6 +1481,12 @@ export interface StatusAreaOptions {
     readonly text?: Tint;
     /** Override one glyph's ink: message identity, cluster index, node-local cell, time and the ink as given. */
     ink?(message: bigint, cluster: number, cell: Point, now: bigint, ink: Tint): Tint | undefined | void;
+    /** The messages the area keeps, finished ones too (a full area forgets the oldest finished one); absent or zero: 48. */
+    readonly maxMessages?: number;
+    /** The actions a message takes; absent or zero: 4. */
+    readonly maxActions?: number;
+    /** The bytes of a message's key; absent or zero: 63. */
+    readonly maxKeyBytes?: number;
 }
 export interface StatusAction {
     readonly id: bigint;
@@ -1563,6 +1582,10 @@ export interface ParticleEmitterOptions {
     readonly birthColor?: Color;
     readonly endColor?: Color;
     readonly colorEasing?: typeof Easing[keyof typeof Easing];
+    /** The most birthsPerTick may be; absent or zero: 4096. */
+    readonly maxBirthsPerTick?: number;
+    /** The most capacity may be; absent or zero: 4096. */
+    readonly maxCapacity?: number;
 }
 export interface ParticleSample {
     readonly id: bigint;
@@ -1574,15 +1597,19 @@ export interface ParticleSample {
     readonly velocity: Point;
     readonly color: Color;
 }
+/** maxSamples is the most samples may be; absent or zero: 16. */
 export interface ParticleTrailOptions {
     readonly spacingUs: bigint;
     readonly samples: number;
+    readonly maxSamples?: number;
 }
 export interface ParticlePaintOptions {
     readonly glyph?: Utf8;
     readonly width?: WidthPolicy;
     readonly trail?: ParticleTrailOptions;
     readonly trailOpacity?: number;
+    /** The most bytes in glyph; absent or zero: 128. */
+    readonly maxGlyphBytes?: number;
 }
 export interface ParticleViewOptions {
     readonly emitter?: ParticleEmitterOptions;
@@ -1606,6 +1633,8 @@ export interface VisualBranchOptions {
     readonly flickerUs?: bigint;
     readonly color?: Color;
     readonly flickerMinAlpha?: number;
+    /** The most segments, trunk and branches together; absent or zero: 256. */
+    readonly maxSegments?: number;
 }
 export declare const VisualBranchNoParent = 4294967295;
 export interface VisualBranchSegment {
@@ -2178,6 +2207,13 @@ export interface Graph {
     readonly labels?: readonly GraphLabel[];
     readonly width?: WidthPolicy;
     readonly colors?: GraphViewColors;
+    /** The most nodes, edges and force iterations it takes; absent or zero: 512, 4096 and 64. */
+    readonly maxNodes?: number;
+    readonly maxEdges?: number;
+    readonly maxIterations?: number;
+    /** The longest label in bytes and in columns; absent or zero: 256 and 24. */
+    readonly maxLabelBytes?: number;
+    readonly maxLabelColumns?: number;
 }
 export interface Vec3 {
     readonly x: number;
@@ -2260,6 +2296,8 @@ export interface Tree {
     dismissModal(stack: Node, force?: boolean): boolean;
     clearModal(stack: Node): void;
     modalDepth(stack: Node): number;
+    /** The most layers the stack takes; zero restores the stock limit of 8. */
+    setModalMaxLayers(stack: Node, most: number): void;
     modalTop(stack: Node): Node | undefined;
     /** Mount a view of one mesh (spatial module). */
     mountModelView(view: ModelViewOptions, options?: MountOptions): Node;
@@ -2349,6 +2387,8 @@ export interface Tree {
     move(node: Node, newParent?: Node): void;
     invalidate(node: Node, reason: Invalidation): void;
     geometry(node: Node): Geometry;
+    /** What the last successful publish changed. Generation 0n, with "first", before the first publish. */
+    damage(): Damage;
     hit(point: Point): Node | undefined;
     /** Compare the identity of two references issued by this tree. */
     sameNode(left: Node | undefined, right: Node | undefined): boolean;
@@ -2461,13 +2501,13 @@ export interface Argand extends FlowSimulation, SurfaceTransportSimulation, Body
     writeAnsi(frame: Frame, now: bigint, options: AnsiOptions, write: (bytes: Uint8Array) => void): void;
     createCanvas(size: Size): Canvas;
     /** Resolve the native name, including "half-block" for the "halfBlock" mode. */
-    parseSamplingMode(name: string): SamplingMode;
+    parseGlyphStyle(name: string): GlyphStyle;
     /** The character and the two colors closest to the samples of a cell, row by row from the upper left on a grid of
      *  2 x 2, 2 x 3, 2 x 4 or 4 x 8. No sets are the finest. */
     fitCell(samples: readonly Color[], grid: Size, glyphs?: readonly CellGlyphs[]): SampledCell;
     /** Reduce eight row-major final pixels and their underlying background colors. */
     /** Reduce eight samples to a cell; options choose the average, and a cell rule what a covered tile writes. */
-    reduceCellSamples(pixels: readonly CanvasPixel[], background: readonly Color[], mode: SamplingMode | SampleOptions, cellRule?: CellRule): SampledCell;
+    reduceCellSamples(pixels: readonly CanvasPixel[], background: readonly Color[], mode: GlyphStyle | SampleOptions, cellRule?: CellRule): SampledCell;
     createOffscreenFrame(size: Size): OffscreenFrame;
     frameFromCells(size: Size, cells: readonly ContentCell[]): OffscreenFrame;
     sampleImage(image: ImageView, u: number, v: number, sampling?: ImageSampling): Color;

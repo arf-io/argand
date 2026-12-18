@@ -21,7 +21,7 @@
 static ArgandTextLayoutOptions options(void)
 {
     return (ArgandTextLayoutOptions){.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO},
-        .wrap = ARGAND_WRAP_WORD, .align = ARGAND_TEXT_ALIGN_START,
+        .wrap = ARGAND_WRAP_WORD, .align = ARGAND_ALIGN_START,
         .base_direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4};
 }
 
@@ -196,7 +196,7 @@ static bool truncation_and_alignment(void)
     argand_text_layout_destroy(layout);
 
     o = options();
-    o.align = ARGAND_TEXT_ALIGN_CENTER;
+    o.align = ARGAND_ALIGN_CENTER;
     o.ellipsis = true;
     o.bounds.columns = (ArgandExtentRange){.min = 6, .max = 6, .bounded = true};
     o.bounds.rows = (ArgandExtentRange){.min = 0, .max = 1, .bounded = true};
@@ -211,7 +211,7 @@ static bool truncation_and_alignment(void)
     CHECK(untouched.x == 77 && untouched.y == 88);
     argand_text_layout_destroy(layout);
 
-    o.align = ARGAND_TEXT_ALIGN_END;
+    o.align = ARGAND_ALIGN_END;
     o.bounds.rows = (ArgandExtentRange){.min = 4, .max = 0, .bounded = false};
     CHECK(argand_text_layout_create_borrowed(NULL, BYTES("a\n\n"), &o, &layout) == ARGAND_RESULT_OK);
     CHECK(cell_size(layout, 6, 4));
@@ -223,7 +223,7 @@ static bool truncation_and_alignment(void)
     ArgandCaret miss = CARET(99, LEADING);
     CHECK(argand_text_layout_hit(layout, POINT(0, 3), &miss) == ARGAND_RESULT_OUT_OF_RANGE);
     argand_text_layout_destroy(layout);
-    o.align = ARGAND_TEXT_ALIGN_START;
+    o.align = ARGAND_ALIGN_START;
     CHECK(argand_text_layout_create_borrowed(NULL, BYTES(ALEF "\xe2\x80\xa8"), &o, &layout) ==
           ARGAND_RESULT_OK);
     CHECK(position(layout, CARET(5, LEADING), 6, 1));
@@ -398,7 +398,7 @@ static bool generated_round_trips(void)
         }
         ArgandTextLayoutOptions o = options();
         o.wrap = (ArgandWrapMode)(trial % 3);
-        o.align = (ArgandTextAlign)(trial / 3 % 3);
+        o.align = (ArgandAlign)(trial / 3 % 3);
         o.base_direction = (ArgandDirection)(trial / 9 % 3);
         o.ellipsis = (trial / 27 % 2) != 0;
         o.width.ambiguous = (trial / 54 % 2) ? ARGAND_WIDTH_ONE : ARGAND_WIDTH_TWO;

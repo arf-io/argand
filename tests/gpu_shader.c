@@ -167,6 +167,15 @@ int main(void)
     is(0, 0, 128, 26, 51);
     is(7, 0, 51, 102, 153);
 
+    /* Whole numbers are rounded, and past the stock limit of numbers to a name (1024) they still arrive. */
+    static float wholes[260 * 4];
+    wholes[259 * 4 + 3] = 50.7f;
+    static const float rounded = 127.6f;
+    const ArgandShaderValue counted[] = {{{"whole", 5}, &rounded, 1}, {{"many", 4}, wholes, 260 * 4}};
+    void *ints = made(&painter, "uniform int whole; uniform ivec4 many[260];\nvoid mainImage(out vec4 c, in vec2 at) { c = vec4(float(whole) / 255.0, float(many[259].w) / 255.0, 0.0, 1.0); }");
+    drawn(&painter, ints, (ArgandShaderFrame){.values = counted, .value_count = 2});
+    is(3, 3, 128, 51, 0);
+
     /* Many shaders add to variables they never set, which is zero where they were written and anything elsewhere. */
     void *zero = made(&painter, "void mainImage(out vec4 c, in vec2 at) { vec3 sum; float n; for (int i = 0; i < 4; i++) { float part; part += 0.05; sum += part; n += 0.1; } c = vec4(sum.x, n, sum.z, 1.0); }");
     drawn(&painter, zero, (ArgandShaderFrame){0});
@@ -201,7 +210,7 @@ int main(void)
     drawn(&painter, place, (ArgandShaderFrame){0});    /* A shader after a model. */
     is(7, 0, 70, 50, COLUMNS);
 
-    void *const programs[] = {place, clock, own, zero};
+    void *const programs[] = {place, clock, own, ints, zero};
     for (size_t i = 0; i < sizeof programs / sizeof *programs; ++i) painter.release(painter.context, programs[i]);
     argand_gpu_close(gpu);
     return 0;

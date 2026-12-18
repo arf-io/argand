@@ -5,9 +5,9 @@
 
 typedef struct ModalStack {
     ArgandAllocator allocator;
-    ArgandNodeId layers[ARGAND_MODAL_MAX_LAYERS];
-    ArgandNodeId restore[ARGAND_MODAL_MAX_LAYERS];
-    size_t count;
+    ArgandNodeId *layers, *restore;  /* count of capacity each, from the allocator. */
+    size_t count, capacity;
+    uint32_t max_layers;             /* Zero: ARGAND_MODAL_MAX_LAYERS. */
 } ModalStack;
 
 typedef struct ModalLayer {
@@ -18,6 +18,7 @@ typedef struct ModalLayer {
 
 ARGAND_DECLARE_ALIGNMENT(ModalStack);
 ARGAND_DECLARE_ALIGNMENT(ModalLayer);
+ARGAND_DECLARE_ALIGNMENT(ArgandNodeId);
 
 static const ArgandComponentOps stack_ops, layer_ops;
 
@@ -85,6 +86,8 @@ static void dispose_stack(void *value)
 {
     ModalStack *stack = value;
     const ArgandAllocator allocator = stack->allocator;
+    if (stack->layers) argand_release(&allocator,stack->layers,stack->capacity*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
+    if (stack->restore) argand_release(&allocator,stack->restore,stack->capacity*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
     argand_release(&allocator,stack,sizeof(*stack),ARGAND_ALIGNMENT(ModalStack));
 }
 
@@ -183,6 +186,47 @@ static ArgandResult get_stack(const ArgandTree *tree, ArgandNodeId node, ModalSt
     return result;
 }
 
+ArgandResult argand_modal_stack_set_max_layers(ArgandTree *tree, ArgandNodeId node, uint32_t max_layers)
+{
+    if (!tree) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    ModalStack *stack;
+    const ArgandResult result = get_stack(tree,node,&stack);
+    if (result == ARGAND_RESULT_OK) stack->max_layers = max_layers;
+    return result;
+}
+
+/* Room for one more layer within the limit: the two arrays grow together. */
+static ArgandResult room(ArgandTree *tree, ModalStack *stack)
+{
+    const size_t most = stack->max_layers ? stack->max_layers : ARGAND_MODAL_MAX_LAYERS;
+    if (stack->count >= most) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (stack->count < stack->capacity) return ARGAND_RESULT_OK;
+    size_t next = stack->capacity ? stack->capacity * 2 : 4;
+    if (next > most) next = most;
+    if (next > SIZE_MAX / sizeof(ArgandNodeId)) return ARGAND_RESULT_OUT_OF_RANGE;
+    tree->busy = true;
+    ArgandNodeId *layers = argand_allocate(&stack->allocator,next*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
+    ArgandNodeId *restore = argand_allocate(&stack->allocator,next*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
+    if (!layers || !restore) {
+        if (layers) argand_release(&stack->allocator,layers,next*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
+        if (restore) argand_release(&stack->allocator,restore,next*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
+        tree->busy = false;
+        return ARGAND_RESULT_ALLOCATION_FAILED;
+    }
+    for (size_t i = 0; i < next; ++i) {
+        layers[i] = i < stack->count ? stack->layers[i] : (ArgandNodeId){0};
+        restore[i] = i < stack->count ? stack->restore[i] : (ArgandNodeId){0};
+    }
+    if (stack->layers) argand_release(&stack->allocator,stack->layers,stack->capacity*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
+    if (stack->restore) argand_release(&stack->allocator,stack->restore,stack->capacity*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
+    tree->busy = false;
+    stack->layers = layers;
+    stack->restore = restore;
+    stack->capacity = next;
+    return ARGAND_RESULT_OK;
+}
+
 /* Drop layers removed by the caller from the record. */
 static void prune(const ArgandTree *tree, ModalStack *stack)
 {
@@ -210,7 +254,7 @@ ArgandResult argand_modal_push(ArgandTree *tree, ArgandNodeId node, const Argand
     ArgandResult result = get_stack(tree,node,&stack);
     if (result != ARGAND_RESULT_OK) return result;
     prune(tree,stack);
-    if (stack->count == ARGAND_MODAL_MAX_LAYERS) return ARGAND_RESULT_OUT_OF_RANGE;
+    if ((result = room(tree,stack)) != ARGAND_RESULT_OK) return result;
     tree->busy = true;
     ModalLayer *layer = argand_allocate(&tree->allocator,sizeof(*layer),ARGAND_ALIGNMENT(ModalLayer));
     tree->busy = false;

@@ -115,14 +115,14 @@ static void names(void)
     static const char *const expected[] = {"solid", "linear", "plasma", "wave", "caustic", "contours", "haze"};
     CHECK(argand_sky_count() == 7);
     for (size_t i = 0; i < argand_sky_count(); ++i) {
-        ArgandSkyInfo info;
+        ArgandNameInfo info;
         size_t index = 99;
         OK(argand_sky_info(i, &info));
         CHECK(!strcmp(info.name, expected[i]) && info.description && info.description[0]);
         OK(argand_sky_find(info.name, &index));
         CHECK(index == i);
     }
-    ArgandSkyInfo info;
+    ArgandNameInfo info;
     size_t index;
     CHECK(argand_sky_info(7, &info) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_sky_find("aurora", &index) == ARGAND_RESULT_INVALID_ARGUMENT);
@@ -134,7 +134,7 @@ static void fields(void)
 {
     size_t moving = 0;
     for (size_t i = 0; i < argand_sky_count(); ++i) {
-        ArgandSkyInfo info;
+        ArgandNameInfo info;
         OK(argand_sky_info(i, &info));
         ArgandFrame *a = sky_frame(info.name, NULL, 0), *b = sky_frame(info.name, NULL, 1700000);
         const size_t n = differ(a, b);
@@ -160,7 +160,7 @@ static void fields(void)
     /* The background, the sampling and the seed are parameters. */
     ArgandFrame *plasma = sky_frame("plasma", NULL, 900000);
     const ArgandSkyOptions lighter = {.set = ARGAND_SKY_SET_BACKGROUND, .background = {0x30, 0x20, 0x40, 255}};
-    const ArgandSkyOptions braille = {.set = ARGAND_SKY_SET_SAMPLING, .sampling = ARGAND_SAMPLE_CELL};
+    const ArgandSkyOptions braille = {.set = ARGAND_SKY_SET_SAMPLING, .sampling = ARGAND_GLYPHS_CELL};
     ArgandFrame *a = sky_frame("plasma", &lighter, 900000), *b = sky_frame("plasma", &braille, 900000);
     CHECK(differ(plasma, a) > 0 && differ(plasma, b) > 0);
     argand_frame_destroy(a);
@@ -264,11 +264,35 @@ static void replaceable(void)
     OK(argand_sky_layers(sky, layers, &count));
     CHECK(count == 2 && layers[1].stars.star == argand_sky_study_star && layers[1].stars.look == argand_sky_study_look &&
           layers[1].stars.project == argand_sky_study_project && layers[1].stars.output == ARGAND_STARS_DOTS);
+    /* The study look writes a near star's second mark only when there is room for it, and refuses no room. */
+    {
+        ArgandBackdropView near_view = base_view;
+        const ArgandStar near = {.position = {near_view.camera.position.x, near_view.camera.position.y, near_view.camera.position.z - 3},
+                                 .luminance = 1};
+        ArgandStarLook look;
+        ArgandStarMark marks[4];
+        OK(argand_sky_study_look(sky, &near_view, &near, 3, 3, &look, marks, 4));
+        CHECK(look.mark_count == 2 && marks[1].dx == 1);
+        OK(argand_sky_study_look(sky, &near_view, &near, 3, 3, &look, marks, 1));
+        CHECK(look.mark_count == 1);
+        CHECK(argand_sky_study_look(sky, &near_view, &near, 3, 3, &look, NULL, 4) == ARGAND_RESULT_INVALID_ARGUMENT);
+        CHECK(argand_sky_study_look(sky, &near_view, &near, 3, 3, &look, marks, 0) == ARGAND_RESULT_INVALID_ARGUMENT);
+    }
     argand_sky_destroy(sky);
     OK(argand_sky_create(NULL, "solid", &source, &sky));
     OK(argand_sky_layers(sky, layers, &count));
     CHECK(count == 2 && layers[1].stars.star == argand_sky_source_star && layers[1].stars.look == argand_sky_source_look &&
           layers[1].stars.output == ARGAND_STARS_GLYPHS);
+    {
+        const ArgandStar near = {.position = {base_view.camera.position.x, base_view.camera.position.y, base_view.camera.position.z - 3},
+                                 .luminance = 1};
+        ArgandStarLook look;
+        ArgandStarMark marks[1];
+        CHECK(argand_sky_source_look(sky, &base_view, &near, 3, 3, &look, NULL, 1) == ARGAND_RESULT_INVALID_ARGUMENT);
+        CHECK(argand_sky_source_look(sky, &base_view, &near, 3, 3, &look, marks, 0) == ARGAND_RESULT_INVALID_ARGUMENT);
+        OK(argand_sky_source_look(sky, &base_view, &near, 3, 3, &look, marks, 1));
+        CHECK(look.mark_count <= 1);
+    }
     argand_sky_destroy(sky);
     printf("sky formulas: the layers carry the public callbacks, and replacing one changes the frame\n");
 }
@@ -330,7 +354,7 @@ static void haze(void)
         {.set = ARGAND_SKY_SET_HAZE_DEPTH, .haze_depth = .9}, {.set = ARGAND_SKY_SET_HAZE_TURN, .haze_turn_s = 20},
         {.set = ARGAND_SKY_SET_HAZE_SCALE, .haze_scale = 2}, {.set = ARGAND_SKY_SET_HAZE_LIGHTNESS, .haze_lightness = .6},
         {.set = ARGAND_SKY_SET_HAZE_CHROMA, .haze_chroma = .08}, {.set = ARGAND_SKY_SET_HAZE_HEADING, .haze_heading = 90},
-        {.set = ARGAND_SKY_SET_HAZE_ENERGY, .haze_energy = 0}, {.set = ARGAND_SKY_SET_SAMPLING, .sampling = ARGAND_SAMPLE_CELL},
+        {.set = ARGAND_SKY_SET_HAZE_ENERGY, .haze_energy = 0}, {.set = ARGAND_SKY_SET_SAMPLING, .sampling = ARGAND_GLYPHS_CELL},
         {.set = ARGAND_SKY_SET_BACKGROUND, .background = {0x06, 0x11, 0x18, 255}},
         {.set = ARGAND_SKY_SET_HAZE_HUE, .haze_hue = 120}, {.set = ARGAND_SKY_SET_HAZE_RANGE, .haze_range = 40},
     };
@@ -453,7 +477,8 @@ static void refusals(void)
         {.set = ARGAND_SKY_SET_HAZE_RANGE, .haze_range = -1},
         {.set = ARGAND_SKY_SET_HAZE_RANGE, .haze_range = 361},
         {.stars = (ArgandSkyStars)3},
-        {.set = ARGAND_SKY_SET_SAMPLING, .sampling = (ArgandSamplingMode)(ARGAND_SAMPLE_SHAPES_SEXTANTS + 1)},
+        {.set = ARGAND_SKY_SET_SAMPLING, .sampling = (ArgandGlyphStyle)(ARGAND_GLYPHS_DITHER + 1)},
+        {.set = ARGAND_SKY_SET_SAMPLING, .sampling = ARGAND_GLYPHS_HALF_COLUMNS},
         {.set = ARGAND_SKY_SET_STAR_FAR, .star_far = 0},
         {.set = ARGAND_SKY_SET_STAR_COUNT, .star_count = 2000000},
         {.set = ARGAND_SKY_SET_DENSITY, .density = 0},
@@ -512,8 +537,8 @@ static void variants(void)
     argand_frame_destroy(a);
     argand_frame_destroy(b);
     /* Cell sampling: the matched ink is the cell's background on every blank cell. */
-    const ArgandWindowBackgroundOptions cell = {.sampling = ARGAND_WINDOW_BACKGROUND_CELL, .stars = ARGAND_WINDOW_BACKGROUND_NO_STARS};
-    const ArgandWindowBackgroundOptions match = {.sampling = ARGAND_WINDOW_BACKGROUND_CELL, .stars = ARGAND_WINDOW_BACKGROUND_NO_STARS,
+    const ArgandWindowBackgroundOptions cell = {.sampling = ARGAND_GLYPHS_CELL, .stars = ARGAND_WINDOW_BACKGROUND_NO_STARS};
+    const ArgandWindowBackgroundOptions match = {.sampling = ARGAND_GLYPHS_CELL, .stars = ARGAND_WINDOW_BACKGROUND_NO_STARS,
                                                  .cell_ink = ARGAND_WINDOW_BACKGROUND_CELL_MATCH};
     a = window_frame("aurora", &cell, 700000);
     b = window_frame("aurora", &match, 700000);
@@ -581,12 +606,48 @@ static size_t scene_differs(ArgandScene *scene, ArgandTimeUs time, const ArgandF
 #define VIEW "\"view\":{\"background\":\"#111018\",\"camera\":{\"pose\":{\"position\":[0,10,48],\"pitch\":-8}}," \
              "\"fovDegrees\":65,\"nearDepth\":0.15,\"farDepth\":500}"
 
+/* markCapacity: taken by a hashed starfield (whose stock look writes one
+ * mark, so the frame is the same), refused out of range and on a sky's layer. */
+static void mark_capacity(void)
+{
+    static const char *const docs[] = {
+        "{\"op\":\"backdrop\",\"id\":\"sky\",\"layers\":[{\"kind\":\"stars\",\"stars\":{\"hashSeed\":7,\"cellSize\":20,\"radius\":120}}]," VIEW "}",
+        "{\"op\":\"backdrop\",\"id\":\"sky\",\"layers\":[{\"kind\":\"stars\",\"stars\":{\"hashSeed\":7,\"cellSize\":20,\"radius\":120,\"markCapacity\":9}}]," VIEW "}",
+    };
+    ArgandScene *a = scene_of(docs[0]), *b = scene_of(docs[1]);
+    CHECK(a && b);
+    const ArgandFrame *x, *y;
+    if (a && b) {
+        OK(argand_scene_advance(a, 900000, ARGAND_MOTION_FULL));
+        OK(argand_scene_render(a, screen, &x));
+        OK(argand_scene_advance(b, 900000, ARGAND_MOTION_FULL));
+        OK(argand_scene_render(b, screen, &y));
+        CHECK(differ(x, y) == 0);
+    }
+    argand_scene_destroy(a);
+    argand_scene_destroy(b);
+    static const char *const bad[] = {
+        "{\"op\":\"backdrop\",\"id\":\"sky\",\"layers\":[{\"kind\":\"stars\",\"stars\":{\"hashSeed\":7,\"markCapacity\":-1}}]," VIEW "}",
+        "{\"op\":\"backdrop\",\"id\":\"sky\",\"layers\":[{\"kind\":\"stars\",\"stars\":{\"hashSeed\":7,\"markCapacity\":1048577}}]," VIEW "}",
+        "{\"op\":\"backdrop\",\"id\":\"sky\",\"layers\":[{\"kind\":\"stars\",\"stars\":{\"sky\":\"study\",\"markCapacity\":8}}]," VIEW "}",
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        ArgandScene *scene;
+        OK(argand_scene_create(NULL, NULL, &scene));
+        OK(argand_scene_register_stock(scene));
+        OK(argand_scene_register_spatial(scene));
+        CHECK(command(scene, bad[i]) != ARGAND_RESULT_OK);
+        argand_scene_destroy(scene);
+    }
+    printf("sky scene: markCapacity taken, and refused out of range or on a stock sky\n");
+}
+
 static void scene_fields(void)
 {
     static const struct { const char *layers; const char *field; ArgandSkyOptions fo; ArgandSkyStars stars; ArgandSkyOptions so; } cases[] = {
         {"{\"kind\":\"field\",\"field\":{\"sky\":\"plasma\"}}", "plasma", {0}, ARGAND_SKY_NO_STARS, {0}},
         {"{\"kind\":\"field\",\"field\":{\"sky\":\"caustic\",\"skyOptions\":{\"sampling\":\"braille\",\"background\":\"#202838\"}}}",
-         "caustic", {.set = ARGAND_SKY_SET_SAMPLING | ARGAND_SKY_SET_BACKGROUND, .sampling = ARGAND_SAMPLE_BRAILLE, .background = {0x20, 0x28, 0x38, 255}},
+         "caustic", {.set = ARGAND_SKY_SET_SAMPLING | ARGAND_SKY_SET_BACKGROUND, .sampling = ARGAND_GLYPHS_BRAILLE, .background = {0x20, 0x28, 0x38, 255}},
          ARGAND_SKY_NO_STARS, {0}},
         {"{\"kind\":\"field\",\"field\":{\"sky\":\"wave\"}},{\"kind\":\"stars\",\"stars\":{\"sky\":\"study\",\"skyOptions\":{\"seed\":11,\"starCount\":300}}}",
          "wave", {0}, ARGAND_SKY_STUDY_STARS, {.set = ARGAND_SKY_SET_SEED | ARGAND_SKY_SET_STAR_COUNT, .seed = 11, .star_count = 300}},
@@ -638,7 +699,7 @@ static void scene_fields(void)
                                   "{\"sampling\":\"cell\",\"variant\":\"observatory\",\"cellInk\":\"match\"}," VIEW "}");
     ArgandWindowBackground *b;
     ArgandBackdropLayer warp[ARGAND_WINDOW_WARP_LAYERS];
-    const ArgandWindowBackgroundOptions wo = {.sampling = ARGAND_WINDOW_BACKGROUND_CELL, .variant = ARGAND_WINDOW_BACKGROUND_OBSERVATORY,
+    const ArgandWindowBackgroundOptions wo = {.sampling = ARGAND_GLYPHS_CELL, .variant = ARGAND_WINDOW_BACKGROUND_OBSERVATORY,
                                               .cell_ink = ARGAND_WINDOW_BACKGROUND_CELL_MATCH};
     OK(argand_window_background_create(NULL, "warp", &wo, &b));
     OK(argand_window_background_warp(b, warp));
@@ -701,7 +762,7 @@ static void scene_fields(void)
     const char *choices = strstr(text, "\"solid\",\"linear\",\"plasma\"");
     CHECK(choices != NULL);
     for (size_t i = 0; choices && i < argand_sky_count(); ++i) {
-        ArgandSkyInfo info;
+        ArgandNameInfo info;
         OK(argand_sky_info(i, &info));
         const size_t n = strlen(info.name);
         CHECK(choices[0] == '"' && !strncmp(choices + 1, info.name, n) && choices[n + 1] == '"');
@@ -726,6 +787,7 @@ int main(void)
     refusals();
     variants();
     scene_fields();
+    mark_capacity();
     if (failures) fprintf(stderr, "%d failures\n", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

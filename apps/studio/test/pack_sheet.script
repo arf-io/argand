@@ -1,6 +1,6 @@
 # size 170x50
 # The packs sheet: open it, place a metric tile from the operations pack,
-# place an arm button with its rules, put a night sky on the stage and apply
+# place an arm button with its rules, place the sky pack's night sky and apply
 # the orbit flight to it, save the sky as a component of your own, see it
 # listed as yours, and save the screen.
 wait 300
@@ -17,10 +17,11 @@ wait 200
 text arm button
 key enter
 wait 200
-key /
-text Night sky
-key enter
+key p
 wait 200
+text night sky
+key tab
+wait 300
 key p
 wait 200
 text orbit flight

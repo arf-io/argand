@@ -8,6 +8,7 @@
 extern "C" {
 #endif
 
+/* The stock limit of a stack's layers, which a zero max_layers selects. */
 enum { ARGAND_MODAL_MAX_LAYERS = 8 };
 /* Emitted by the top layer when Escape asks a dismissible layer to close.
  * The host answers with argand_modal_dismiss. */
@@ -30,7 +31,11 @@ typedef struct ArgandModalLayerOptions {
  * and removing it, by dismissal or argand_tree_remove, restores the focus held
  * when it was pushed. */
 ArgandResult argand_modal_stack_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount, ArgandNodeId *out);
-/* Push a layer, remembering the focus held now. At most ARGAND_MODAL_MAX_LAYERS. */
+/* The most layers the stack takes; zero restores ARGAND_MODAL_MAX_LAYERS. A
+ * limit below the layers there now refuses only the next push. */
+ArgandResult argand_modal_stack_set_max_layers(ArgandTree *tree, ArgandNodeId stack, uint32_t max_layers);
+/* Push a layer, remembering the focus held now. Past the stack's limit it is
+ * OUT_OF_RANGE. */
 ArgandResult argand_modal_push(ArgandTree *tree, ArgandNodeId stack, const ArgandModalLayerOptions *layer, ArgandNodeId *out);
 /* Replace a pushed layer's bounds, dismissibility and backdrop in place. */
 ArgandResult argand_modal_layer_set(ArgandTree *tree, ArgandNodeId layer, const ArgandModalLayerOptions *options);

@@ -20,7 +20,7 @@ it.
 | a component | `src/` and `include/argand/` if a second application would want it; your own repository if not | the same protocol either way |
 | a finished screen | `apps/exhibits/<id>/`: a scene document and a feed | a screen is example code built from what the SDK provides |
 | a ready composition of stock parts | a component in a pack under `packs/` | a pack is data: no C to review |
-| a Studio starter | `apps/studio/starters.json`, **after** the entries of its group | scripted tests click fixed shelf rows |
+| an Argand Stage starter | `apps/studio/starters.json`, **after** the entries of its group, and a look in `tools/packs/components_index.py` | the shelf lists `packs/components.json`, and scripted tests click fixed rows of it |
 | a binding change | `bindings/<language>/`, with the other three kept in step | the four packages promise the same contracts |
 | a skill | `skills/<name>/` | see [skills/README.md](../README.md) |
 
@@ -80,9 +80,11 @@ All of these, run by you and not assumed:
   to the SDK. They link the installed library.
 - **No third-party asset** (font, art, model) without its licence beside
   it.
-- **Public text is plain.** Say what a thing is and how to use it. No
-  slogans and no superlatives, in the README, the docs, the site and the
-  skills.
+- **Public text is playful.** "Playful, public, poofery": ARF is a playful
+  organisation and Argand a playful terminal. It's fun, seriously; it's
+  seriously fun. Pages, the front page, READMEs, docs and descriptions show
+  off what a picture does and how little code it takes, with wit and
+  delight. Every claim stays true of the code; no invented numbers.
 - **A limitation is a defect.** Add the capability with a test, or
   report it. Do not work around it and move on.
 

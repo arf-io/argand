@@ -1,7 +1,7 @@
 import type { Color, OffscreenFrame, Point, SampledCell, Size, Vec3 } from "./index.js";
 import type { RawAPI } from "./raw.js";
-import { samplingModes } from "./native.js";
-type Sampling = typeof samplingModes[number];
+import { glyphStyles } from "./native.js";
+type Sampling = typeof glyphStyles[number];
 export interface LayerTag {
     /** Zero draws but never owns a cell. Owners compete by priority, then depth. */
     readonly owner?: number;

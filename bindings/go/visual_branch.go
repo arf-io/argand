@@ -19,6 +19,8 @@ type VisualBranchOptions struct {
 	StartUs, LifetimeUs, RevealUs, FlickerUs   uint64
 	Color                                      Color
 	FlickerMinAlpha                            uint8
+	// The most segments, trunk and branches together; zero is 256.
+	MaxSegments uint32
 }
 
 func DefaultVisualBranchOptions() VisualBranchOptions {
@@ -31,6 +33,7 @@ func DefaultVisualBranchOptions() VisualBranchOptions {
 		BranchReachCells: uint32(value.branch_reach_cells), StartUs: uint64(value.start_us),
 		LifetimeUs: uint64(value.lifetime_us), RevealUs: uint64(value.reveal_us), FlickerUs: uint64(value.flicker_us),
 		Color: colorFromNative(value.color), FlickerMinAlpha: uint8(value.flicker_min_alpha),
+		MaxSegments: uint32(value.max_segments),
 	}
 }
 
@@ -43,7 +46,7 @@ func (options VisualBranchOptions) native() C.ArgandVisualBranchOptions {
 		branch_reach_cells: C.uint32_t(options.BranchReachCells), start_us: C.ArgandTimeUs(options.StartUs),
 		lifetime_us: C.ArgandTimeUs(options.LifetimeUs), reveal_us: C.ArgandTimeUs(options.RevealUs),
 		flicker_us: C.ArgandTimeUs(options.FlickerUs), color: options.Color.native(),
-		flicker_min_alpha: C.uint8_t(options.FlickerMinAlpha),
+		flicker_min_alpha: C.uint8_t(options.FlickerMinAlpha), max_segments: C.uint32_t(options.MaxSegments),
 	}
 }
 

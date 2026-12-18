@@ -1,9 +1,10 @@
 # Camera and backdrops
 
-Camera rigs turn input into camera poses for orbit, head, dolly, crane,
-chase and spacecraft cameras. Flight plans move a camera through cruises,
-turns, climbs, dives, rolls and orbits on an explicit clock. Backdrops are
-ordered layers of fields and starfields drawn under or into a scene, as a
+A starfield becomes a good deal more exciting once you are flying through it.
+Camera rigs turn the keys and the pointer into an orbit, head, dolly, crane,
+chase or spacecraft camera. Flight plans fly the camera for you, through cruises,
+turns, climbs, dives, rolls and orbits, on a clock that your program hands over,
+so the same flight can be flown again exactly. Backdrops are ordered layers of fields and starfields drawn under or into a scene, as a
 frame, over a depth canvas, into a layer raster, or as a mounted
 component. The SDK has seven stock sky fields and two stock starfields by
 name, and the fifteen window backgrounds with the warp's starfield fly as
@@ -20,7 +21,7 @@ these.
 |---|---|
 | [`<argand/camera_rig.h>`](../../include/argand/camera_rig.h) | `ArgandCameraPose` and its basis; rigs (`argand_camera_rig_init`, `_axes`, `_input`, `_set_crane`, `_attach`, `_compose`); actions (`argand_camera_turn`, `_move`, `_dolly`, `_fit`); damping and inertia (`argand_camera_pose_damp`, `argand_camera_inertia_step`); flight (`argand_flight_pose`, `argand_flight_duration`, `argand_flight_manual`, `argand_flight_path_pose`); `argand_camera_pointer_point` |
 | [`<argand/backdrop.h>`](../../include/argand/backdrop.h) | `argand_backdrop_render`, `argand_backdrop_render_over` (over a scene canvas), `argand_backdrop_mount` and `argand_backdrop_set` (a component on the tree clock), `argand_backdrop_project`, `argand_star_hash` |
-| [`<argand/sky.h>`](../../include/argand/sky.h) | Stock skies: six fields (`solid linear plasma wave caustic contours`) and the study and source starfields as backdrop layers (`argand_sky_count`, `_info`, `_find`, `_create`, `_layers`), every formula a public callback (`argand_sky_field_scalar`, `_color`, `_contrast`, `argand_sky_study_star`, `_look`, `_project`, `argand_sky_source_star`, `_look`) |
+| [`<argand/sky.h>`](../../include/argand/sky.h) | Stock skies: seven fields (`solid linear plasma wave caustic contours haze`) and the study and source starfields as backdrop layers (`argand_sky_count`, `_info`, `_find`, `_create`, `_layers`), every formula a public callback (`argand_sky_field_scalar`, `_color`, `_contrast`, `argand_sky_study_star`, `_look`, `_project`, `argand_sky_source_star`, `_look`) |
 | [`<argand/window_background_warp.h>`](../../include/argand/window_background_warp.h) | A window background (`<argand/window_background.h>`) as a backdrop paint layer with the warp's starfield, or the observatory starfield for the observatory variant |
 | [`<argand/numeric.h>`](../../include/argand/numeric.h) | `ArgandMath`: the trigonometry and square root a rig, flight or backdrop uses |
 
@@ -47,7 +48,9 @@ these.
 - **Starfields.** A lattice with sphere or capped-cube culling, or a list;
   generator, look, projection and visibility callbacks; glyph marks with
   trails from an earlier camera or a moving star, or dot marks written as
-  tagged fragments into an `ArgandLayerRaster`.
+  tagged fragments into an `ArgandLayerRaster`. A look writes its marks into
+  storage the draw hands it, as many as the starfield's `mark_capacity`
+  (zero: four; scene `markCapacity`).
 - **The stock look as data.** `ArgandStarStyle` gives a starfield without a
   look callback its color, a palette picked by each star's hue, a peak
   color, a glyph, an alpha, a trail strength and a twinkle.

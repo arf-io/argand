@@ -11,6 +11,7 @@
 #include "argand_math.h"
 
 ARGAND_DECLARE_ALIGNMENT(ArgandParticleEmitter);
+ARGAND_DECLARE_ALIGNMENT(ArgandParticleSample);
 
 ArgandParticleEmitterOptions argand_particle_emitter_options_default(void)
 {
@@ -38,7 +39,8 @@ ArgandResult argand_particle_options_validate(const ArgandParticleEmitterOptions
         options->lifetime_max_us < options->lifetime_min_us ||
         options->color_easing < ARGAND_LINEAR || options->color_easing > ARGAND_BOUNCE_OUT)
         return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (options->capacity > ARGAND_PARTICLE_MAX_CAPACITY || options->births_per_tick > ARGAND_PARTICLE_MAX_BATCH)
+    if (options->capacity > (options->max_capacity ? options->max_capacity : ARGAND_PARTICLE_MAX_CAPACITY) ||
+        options->births_per_tick > (options->max_births_per_tick ? options->max_births_per_tick : ARGAND_PARTICLE_MAX_BATCH))
         return ARGAND_RESULT_OUT_OF_RANGE;
     fenv_t saved;
     if (!argand_begin_standard_fp(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
@@ -467,7 +469,7 @@ ArgandResult argand_particle_emitter_sample(const ArgandParticleEmitter *emitter
 
 ArgandResult argand_particle_trail_validate(ArgandParticleTrailOptions trail)
 {
-    if (trail.samples > ARGAND_PARTICLE_MAX_TRAIL_SAMPLES) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (trail.samples > (trail.max_samples ? trail.max_samples : ARGAND_PARTICLE_MAX_TRAIL_SAMPLES)) return ARGAND_RESULT_OUT_OF_RANGE;
     if (trail.samples && !trail.spacing_us) return ARGAND_RESULT_INVALID_ARGUMENT;
     return ARGAND_RESULT_OK;
 }
@@ -492,32 +494,40 @@ ArgandResult argand_particle_emitter_trail(const ArgandParticleEmitter *emitter,
         *count = 0;
         return ARGAND_RESULT_OK;
     }
-    ArgandParticleSample staged[ARGAND_PARTICLE_MAX_TRAIL_SAMPLES];
+    ArgandParticleSample head_sample;
     bool head_live;
-    const ArgandResult head_result = argand_particle_evaluate(emitter,id,head,now,false,&staged[0],&head_live);
+    const ArgandResult head_result = argand_particle_evaluate(emitter,id,head,now,false,&head_sample,&head_live);
     if (head_result != ARGAND_RESULT_OK) return head_result;
     if (!head_live) {
         *count = 0;
         return ARGAND_RESULT_OK;
     }
     const uint32_t length = argand_particle_trail_count(head,trail);
-    for (uint32_t i = 0; i < length; ++i) {
+    /* Staged so a sample past its life leaves the caller's buffer as it was: on the stack up to the stock limit,
+     * from the emitter's allocator past it. */
+    ArgandParticleSample local[ARGAND_PARTICLE_MAX_TRAIL_SAMPLES], *staged = local;
+    const size_t staged_bytes = (size_t)length * sizeof(*staged);
+    if (length > ARGAND_PARTICLE_MAX_TRAIL_SAMPLES) {
+        if (staged_bytes / sizeof(*staged) != length) return ARGAND_RESULT_OUT_OF_RANGE;
+        staged = argand_allocate(&emitter->allocator,staged_bytes,ARGAND_ALIGNMENT(ArgandParticleSample));
+        if (!staged) return ARGAND_RESULT_ALLOCATION_FAILED;
+    }
+    ArgandResult result = ARGAND_RESULT_OK;
+    bool live = true;
+    for (uint32_t i = 0; i < length && result == ARGAND_RESULT_OK && live; ++i) {
         ArgandParticleAge age = head;
         age.age -= (length-i)*trail.spacing_us;
-        bool live;
-        const ArgandResult result = argand_particle_evaluate(emitter,id,age,now-(length-i)*trail.spacing_us,false,
-                                                             &staged[i],&live);
-        if (result != ARGAND_RESULT_OK) return result;
-        if (!live) {
-            *count = 0;
-            return ARGAND_RESULT_OK;
+        result = argand_particle_evaluate(emitter,id,age,now-(length-i)*trail.spacing_us,false,&staged[i],&live);
+    }
+    if (result == ARGAND_RESULT_OK) {
+        *count = live ? length : 0;
+        if (live && samples) {
+            if (capacity < length) result = ARGAND_RESULT_INSUFFICIENT_BUFFER;
+            else for (uint32_t i = 0; i < length; ++i) samples[i] = staged[i];
         }
     }
-    *count = length;
-    if (!samples) return ARGAND_RESULT_OK;
-    if (capacity < length) return ARGAND_RESULT_INSUFFICIENT_BUFFER;
-    for (uint32_t i = 0; i < length; ++i) samples[i] = staged[i];
-    return ARGAND_RESULT_OK;
+    if (staged != local) argand_release(&emitter->allocator,staged,staged_bytes,ARGAND_ALIGNMENT(ArgandParticleSample));
+    return result;
 }
 
 static void earliest(ArgandDeadline *deadline, ArgandTimeUs time)

@@ -1,12 +1,16 @@
 # Scenes: a screen from JSON commands
 
-With `<argand/scene.h>` you build a screen by sending it JSON commands, and
-change it by sending more. The first command with an `id` makes a part, and a
-later one with the same `id` changes it. The scene keeps the tree, the values
-the parts read, the rules that fire when a value changes, the commands set
-for later and the events that came in. The JSON reader and writer
-(`<argand/json.h>`) and the expressions (`<argand/expression.h>`) can also
-be used on their own.
+A scene is a whole screen that you build by sending it JSON commands, with
+`<argand/scene.h>`. The first command with an `id` makes a part, and a later one
+with the same `id` changes it, so one small vocabulary builds a screen, sets it
+in motion and keeps it up to date. Every screen in the Gallery is made in this
+way, and because a command is only text, it can come from any language, from a
+file, or from an agent.
+
+The scene keeps the tree, the values the parts read, the rules that fire when a
+value changes, the commands set for later and the events that came in. The JSON
+reader and writer (`<argand/json.h>`) and the expressions
+(`<argand/expression.h>`) can also be used on their own.
 
 The value layer (`define`, `set`, `bind`, `remove-value`, `trigger`,
 `remove-trigger`, `schedule`, `cancel-schedule`, `batch`, `emit-intent`,
@@ -42,7 +46,7 @@ authored ones. A `null` on a nullable field resets it to its default.
 A panel shows the fill it was given last: its own `fill` lies over its
 material's, and a later command with a `material` that fills drops it.
 Common fields:
-`id` (1 to 63 of `A-Z a-z 0-9 _ - .`), `parent` (fixed at creation, absent
+`id` (`A-Z a-z 0-9 _ - .`, up to 255 bytes or the scene's `id_bytes`), `parent` (fixed at creation, absent
 mounts at the tree root, which holds one element), `role`, `enabled`,
 `focusable`, `hitTestable`, `ownColors` (the element and what is in it keep
 their colours when the scene is shown through a colour map, as a swatch
@@ -144,7 +148,9 @@ of its 12 stage backgrounds with `stage` and its members with
 `"face": "stage"`, and a
 `layer-view` draw or paint item names one of its 28 weathers with `weather`
 and `weatherOptions` or one of its 4 surface fields with `surfaceField` and
-`surfaceFieldOptions`, in place of a `formula`, and a `prompt` names one of
+`surfaceFieldOptions`, in place of a `formula` (the simulated weathers
+`snowglobe` and `silver-squall` belong in `draws`, the other 26 in `paints`,
+and in the wrong list a weather draws nothing), and a `prompt` names one of
 its 16 prompt materials with `look` and changes its members with
 `lookOptions` (the element becomes a prompt surface; focus on it reaches
 the input row), and a `material` resource names one of its 24 stock
@@ -268,7 +274,7 @@ not have now. The rest of the change happens in every case:
 - an element command whose `parent` is hidden shows a part inside a hidden
   page. It is kept too, and runs at the end of the change that shows the
   page, after the page's own commands; when those make the part themselves,
-  as the commands of the Studio and of packs do, it is not needed. A
+  as the commands of Argand Stage and of packs do, it is not needed. A
   `remove` of the part before then takes it back.
 
 A part may refuse what was kept once it is made. The change that shows it
@@ -312,7 +318,7 @@ the clock source shows `wall_seconds` from the options, shifted by
 `argand_scene_feeds_run` at the same times show the same values. The writes of
 an entry fall on a grid of `intervalUs` from its first one. A frame that
 comes late writes once and does not move the grid, and after a pause of any
-length there is one write, not one for each interval missed. The Studio's
+length there is one write, not one for each interval missed. Argand Stage's
 preview and every program it exports run their live data this way.
 
 A text effect or any element with a `startUs` can play again as its value
@@ -374,9 +380,9 @@ one computed part, with a note.
 
 A text passed to a function of the program's own that has `%` placeholders
 and values after it is read as a format, and that is listed under `assumed`
-too. A program the Studio exported carries its project in comments, as
+too. A program Argand Stage exported carries its project in comments, as
 base64 between `argand-project-base64 begin` and `end`. The import
-returns that project's text under `project`. The Studio opens it when the
+returns that project's text under `project`. Argand Stage opens it when the
 project's scene is the one the file's literals hold.
 
 A call of the typed API that an op of the scene stands for (each op's
@@ -425,15 +431,15 @@ the test's memory cases, against a bound of 192 MiB. A 1 MiB literal
 whose every part is a placeholder takes 55 MB: the caps allow about
 524,000 such parts.
 
-### In the Studio
+### In Argand Stage
 
-`argand-studio --import FILE` opens a program as a project. With
+`argand-stage --import FILE` opens a program as a project. With
 `--export DIR` it writes the project as programs in all five languages
-without opening the Studio. In the Studio, `I` opens the import sheet,
+without opening Argand Stage. In Argand Stage, `I` opens the import sheet,
 which takes a path and lists what the last import read and each line it
 could not read, until another project is opened. A file dropped on the
-terminal, or picked or dropped on the Studio page, is imported the same
-way. The Studio checks the commands in a scene of its own first, 200 to a
+terminal, or picked or dropped on Argand Stage page, is imported the same
+way. Argand Stage checks the commands in a scene of its own first, 200 to a
 transaction, and one at a time only to find the line of one the scene
 refuses. Then it says which line and why, and the open project is left as
 it was. Every refusal names the file. Each root element becomes a piece
@@ -451,18 +457,18 @@ there, with the reason.
 
 A screen is 4 to 4,000 columns, 2 to 2,000 rows and at most 1,048,576
 cells. That holds for an import, a `project.json` and the screen's form
-alike. At that size the Studio holds about 130 MB and draws a frame in
-2.6 s. On the reviewer's 48 hostile programs for the Studio,
+alike. At that size Argand Stage holds about 130 MB and draws a frame in
+2.6 s. On the reviewer's 48 hostile programs for Argand Stage,
 `--import --export` took at most 3.96 s and 79 MiB. Its four programs of
 12,500 to 100,000 keys chosen to collide took at most 0.24 s.
 
 A program's carried project is opened only when it loads as a
 `project.json` does (below) and compiles to the program's own scene and
-live data. Then the Studio keeps:
+live data. Then Argand Stage keeps:
 - its pieces, their parts, rules and hidden parts;
 - the screen's size and colour, and its name;
 - its note, its colour story, and a timeline length the person chose.
-The report says that each of these was taken, with its value. The Studio
+The report says that each of these was taken, with its value. Argand Stage
 always leaves out, and says so:
 - a Gallery feed, because that is code that runs with the screen;
 - the list of where its files came from;
@@ -471,13 +477,13 @@ A carried project that does not load is not used. The program is then
 read from its scene commands, and the report gives the reason.
 
 A `project.json`, opened directly or carried, is read in one parse.
-Everything the Studio copies into what it builds is checked for its type
+Everything Argand Stage copies into what it builds is checked for its type
 and for the members it may hold before it is copied:
 - the screen's commands, and a piece's parts, are lists of commands of an
   op the scene has. A screen command is a resource, and a part is an
   element or a resource. A command of the scene (`batch`, `trigger`,
   `schedule`, `set`, `reset` and the rest) is held nowhere.
-  `argand-studio --check-ops` lists every op with where it may be held.
+  `argand-stage --check-ops` lists every op with where it may be held.
   Its id, and an element's parent, are scene ids. Its other members are
   fields of its op, and none of them holds a command, an object with an
   `op`;
@@ -487,16 +493,27 @@ and for the members it may hold before it is copied:
 - its motion is an object of `x`, `y`, `width` and `height`, each an
   object holding no command;
 - its data is an object of `feeds`, `rules`, `hidden` and `focus`. Live
-  data and rules hold only the members the Studio's form lists, each of
+  data and rules hold only the members Argand Stage's form lists, each of
   its kind. `hidden` is a list of scene ids, and `focus` is a scene id.
   A rule's typed value is a number only when it is a JSON number.
+- its script, which a screen opened from a Gallery document keeps, is a list
+  of steps, each `{"advance": microseconds}`, `{"render": true}`,
+  `{"text": text}` or `{"paste": text}`. Argand Stage plays it after the
+  screen's commands as the Gallery's player does, up to the playhead: an
+  advance goes to its time, a render draws a frame, and text and paste go
+  to what has the focus. An export writes it after the commands in
+  `scene.json` and keeps it in `project.json`. Each exported program
+  holds what it types and pastes, with the time of the advance before
+  each, and its `feed()` sends each once its time has come: by any frame,
+  the program shows what Argand Stage shows. A program carries the script
+  back when it is imported.
 The file is also refused, with the reason, when:
 - it is not valid JSON, a repeated key among them, or an object of it has
   more than 4,096 members;
 - its name holds a control, a line or paragraph separator, a bidi control,
   a byte order mark or a slash;
 - its pieces are not elements;
-- its colour, story or Gallery feed is not one this Studio has;
+- its colour, story or Gallery feed is not one this Argand Stage has;
 - its screen is out of the size above;
 - a place or size is past 1,000,000 cells, or the timeline length is
   outside 0.5 to 3,600 s;
@@ -511,7 +528,7 @@ A source label that is not one line is dropped. Whether the public Gallery
 may show a screen is the person's answer: it is kept only for a file in
 the library, and never taken from a program.
 
-A program exported by a Studio from before projects were carried has
+A program exported by an Argand Stage from before projects were carried has
 nothing in its comments, so it is read from its scene commands. So is
 one whose carried project is not valid or no longer matches. The frames
 are the same, but rules, parts that start hidden and a Gallery screen's
@@ -520,7 +537,7 @@ scene uses a field the scene has since changed, such as a paint's `solid`
 written as a colour where it is now an object, is refused with the
 scene's message and its line, as any other command the scene refuses.
 
-Every program the Studio exports carries its project, and `export` also
+Every program Argand Stage exports carries its project, and `export` also
 writes each program as one file with its runtime in `single/` (`NAME.c`,
 `.rs`, `.go`, `.py`, `.ts`). One of those files and the language's binding
 are enough to build it, and the file imports back to the same project.
@@ -540,7 +557,7 @@ hidden, the timeline's length, the note and a Gallery screen's feed. A
 program over 16 MiB even without its project is refused by `--import`.
 
 `tests/consumer/scene_import.c` reads programs in all five languages: the
-Studio's exports, programs written by hand, the Gallery's signal desk feed
+Argand Stage's exports, programs written by hand, the Gallery's signal desk feed
 and literals made to mislead a reader. It also covers:
 - files cut at every byte;
 - each allocation failing in turn;
@@ -730,7 +747,7 @@ What an op can use from its context:
 | A prompt's `look` and `lookOptions` draw the frames `argand_prompt_surface_mount` does, update in place, switch between a look and a plain prompt, and take typing through focus | `tests/consumer/prompt_look.c` |
 | A simulation-view keeps its running state through a failed transaction, lands scheduled changes at their time, and resumes from a snapshot exactly | `tests/consumer/simulation_view.c` |
 | Packs register, place in a palette, roll back, keep their rules apart, merge into a target, survive reset and restore and stay out of snapshots | `tests/consumer/scene_pack.c`, `scene_pack_shipped.c` |
-| A program's scene commands are read without running it: every literal form of five languages, the lines of commands and of what could not be read, the Studio's exports to their scene document, and each refusal | `tests/consumer/scene_import.c` |
+| A program's scene commands are read without running it: every literal form of five languages, the lines of commands and of what could not be read, Argand Stage's exports to their scene document, and each refusal | `tests/consumer/scene_import.c` |
 | Op override, unregister and op composition | `scene.c` |
 | A snapshot taken mid-run and restored into a fresh scene continues identically; a failed restore changes nothing; restore seeks back | `scene.c` |
 | Element expressions re-evaluate on values, time and element state; bindings write element fields | `scene.c` |

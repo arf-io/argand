@@ -6,7 +6,7 @@
 const KEYS = {escape: 0x110000, enter: 0x110001, tab: 0x110002, backspace: 0x110003, home: 0x110006, end: 0x110007,
               up: 0x11000a, down: 0x11000b, left: 0x11000c, right: 0x11000d, space: 32};
 export const DEMOS = {
-    // The Studio at 170 x 50: place a title and a progress bar from the
+    // Argand Stage at 170 x 50: place a title and a progress bar from the
     // shelf (each lands at the centre), move the bar under the title, make
     // the timeline 4 s, key the bar's value at the start, move the playhead
     // to 3 s and type 96, play it, then show the code. The cells are those
@@ -16,7 +16,7 @@ export const DEMOS = {
     // prints the cells its text-anchored steps land on.
     studio: [
         ['wait', 1400], ['key', 'space'], ['key', 'home'],
-        ['click', 3, 4], ['wait', 300], ['click', 8, 9], ['wait', 400], ['click', 3, 4], ['wait', 300], ['click', 8, 35], ['wait', 400],
+        ['click', 3, 4], ['wait', 300], ['click', 8, 9], ['wait', 400], ['click', 3, 4], ['wait', 300], ['click', 8, 27], ['wait', 400],
         ['drag', 113, 22, 113, 26, 500], ['wait', 900],
         ['click', 81, 43], ['wait', 100], ['click', 81, 43], ['text', '4'], ['key', 'enter'], ['wait', 600],
         ['click', 3, 24], ['wait', 600], ['key', 'k'], ['wait', 700],

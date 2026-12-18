@@ -18,6 +18,7 @@ typedef enum ArgandOpticalFalloff {
 /* Evaluate the response to a nonnegative normalized distance. */
 ArgandResult argand_optical_falloff(ArgandOpticalFalloff falloff, double distance, double *out);
 
+/* The stock limit of a ripple's rings, which a zero max_rings selects. */
 enum { ARGAND_FIELD_MAX_RINGS = 32 };
 
 typedef struct ArgandRippleField {
@@ -27,6 +28,7 @@ typedef struct ArgandRippleField {
     uint32_t rings;
     ArgandOpticalFalloff falloff;
     ArgandEasing fade;              /* Applied to the remaining lifetime fraction. */
+    uint32_t max_rings;             /* The most rings; zero: ARGAND_FIELD_MAX_RINGS. Each costs every sample. */
 } ArgandRippleField;
 
 typedef struct ArgandWaveField {

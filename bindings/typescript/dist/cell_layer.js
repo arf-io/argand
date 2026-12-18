@@ -7,7 +7,7 @@ function scalarOf(glyph, failure) {
     return scalar;
 }
 function cellSlot(arena, cell, failure) {
-    const type = "ArgandLayerCell", out = arena.value(type);
+    const type = "ArgandDrawnCell", out = arena.value(type);
     setNativeField(arena, out, type, "scalar", scalarOf(cell.glyph, failure));
     setNativeField(arena, out, type, "foreground", packedColor(cell.foreground));
     setNativeField(arena, out, type, "background", packedColor(cell.background));
@@ -67,7 +67,7 @@ export function cellLayerBindings(raw, failure) {
             get size() { return use((arena, native) => nativeSize(arena, arena.call("argand_cell_layer_size", native))); },
             fill: cell => use((arena, native) => arena.result("argand_cell_layer_fill", native, cellSlot(arena, cell, failure))),
             get: at => use((arena, native) => {
-                const type = "ArgandLayerCell", out = arena.value(type);
+                const type = "ArgandDrawnCell", out = arena.value(type);
                 arena.result("argand_cell_layer_get", native, point(arena, at), pointerSlot(arena, out));
                 const scalar = Number(arena.unsigned(out + arena.api.field(type, "scalar").offset, 4));
                 return { glyph: String.fromCodePoint(scalar), foreground: readRGBA(arena, out + arena.api.field(type, "foreground").offset),

@@ -133,9 +133,9 @@ static bool flatten_nearest(const ArgandSpatialVertex *points, size_t count, Arg
     return true;
 }
 
-static bool clip_ears(ArgandSpatialMesh *mesh, const ArgandPoint *points, size_t base, size_t count, size_t first_face)
+static bool clip_ears(ArgandSpatialMesh *mesh, const ArgandPoint *points, size_t base, size_t count, size_t first_face,
+                      unsigned *order)
 {
-    unsigned order[ARGAND_SPATIAL_OBJ_MAX_FACE_VERTICES];
     if (!simple(points,count)) return false;
     const int sign = winding(points, count);
     if (!sign) return false;
@@ -158,13 +158,12 @@ static bool clip_ears(ArgandSpatialMesh *mesh, const ArgandPoint *points, size_t
  * ear-clipped becomes a fan from its first vertex. Every polygon yields
  * count - 2 triangles; a degenerate one yields triangles of no area. */
 bool argand_spatial_polygon_triangulate(ArgandSpatialMesh *mesh, size_t base, size_t count, size_t first_face,
-                                        bool strict)
+                                        bool strict, ArgandPoint *points, unsigned *order)
 {
-    ArgandPoint points[ARGAND_SPATIAL_OBJ_MAX_FACE_VERTICES];
-    if (flatten(mesh->vertices+base, count, points) && clip_ears(mesh,points,base,count,first_face))
+    if (flatten(mesh->vertices+base, count, points) && clip_ears(mesh,points,base,count,first_face,order))
         return true;
     if (strict) return false;
-    if (flatten_nearest(mesh->vertices+base, count, points) && clip_ears(mesh,points,base,count,first_face))
+    if (flatten_nearest(mesh->vertices+base, count, points) && clip_ears(mesh,points,base,count,first_face,order))
         return true;
     for (size_t i = 1; i+1 < count; ++i) face(mesh, first_face++, base, 0, (unsigned)i, (unsigned)(i+1));
     return true;

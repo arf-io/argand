@@ -184,8 +184,50 @@ static int content_replaced(void)
     return 0;
 }
 
+static bool same_node(ArgandNodeId a, ArgandNodeId b) { return a.tree == b.tree && a.slot == b.slot && a.generation == b.generation; }
+
+/* The workspace's windows: 64 at the stock limit, past it refused; raised to 100, every one is mounted and the one
+ * raised last is on top (the order grows past its first room as they are raised); a limit below what the workspace
+ * holds is refused. */
+static int many_windows(void)
+{
+    const ArgandMountOptions visible = {.enabled=true,.focusable=true,.hit_testable=true};
+    for (unsigned most = 0; most <= 100; most += 100) {
+        ArgandTree *tree;
+        CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
+        ArgandNodeId workspace, windows[101];
+        CHECK(argand_window_workspace_mount(tree,(ArgandNodeId){0},(ArgandMountOptions){.enabled=true},(ArgandCellSize){40,12},&workspace) == ARGAND_RESULT_OK);
+        if (most) CHECK(argand_window_workspace_set_max_windows(tree,workspace,most) == ARGAND_RESULT_OK);
+        const unsigned limit = most ? most : ARGAND_WINDOW_MAX_WINDOWS;
+        ArgandWindowOptions o = argand_window_options_default();
+        o.placement.floating = (ArgandCellRect){{2,2},{10,5}};
+        for (unsigned i = 0; i < limit; ++i) CHECK(argand_window_mount(tree,workspace,visible,&o,&windows[i]) == ARGAND_RESULT_OK);
+        CHECK(argand_window_mount(tree,workspace,visible,&o,&windows[limit]) == ARGAND_RESULT_OUT_OF_RANGE);
+        CHECK(argand_window_workspace_set_max_windows(tree,workspace,limit - 1) == ARGAND_RESULT_OUT_OF_RANGE);
+        CHECK(argand_window_workspace_set_max_windows(tree,workspace,most) == ARGAND_RESULT_OK);
+        /* The last mounted is on top; then one from the middle is raised, then every one, then the fourth. */
+        ArgandNodeId hit;
+        CHECK(argand_tree_publish(tree,(ArgandCellSize){40,12}) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_hit(tree,(ArgandCellPoint){5,4},&hit) == ARGAND_RESULT_OK && same_node(hit,windows[limit - 1]));
+        CHECK(argand_window_focus(tree,windows[limit / 2],(ArgandNodeId){0}) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_publish(tree,(ArgandCellSize){40,12}) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_hit(tree,(ArgandCellPoint){5,4},&hit) == ARGAND_RESULT_OK && same_node(hit,windows[limit / 2]));
+        for (unsigned i = 0; i < limit; ++i) CHECK(argand_window_focus(tree,windows[i],(ArgandNodeId){0}) == ARGAND_RESULT_OK);
+        CHECK(argand_window_focus(tree,windows[3],(ArgandNodeId){0}) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_publish(tree,(ArgandCellSize){40,12}) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_hit(tree,(ArgandCellPoint){5,4},&hit) == ARGAND_RESULT_OK && same_node(hit,windows[3]));
+        /* One removed leaves room for one more. */
+        CHECK(argand_tree_remove(tree,windows[0]) == ARGAND_RESULT_OK);
+        CHECK(argand_window_mount(tree,workspace,visible,&o,&windows[0]) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_publish(tree,(ArgandCellSize){40,12}) == ARGAND_RESULT_OK);
+        argand_tree_destroy(tree);
+    }
+    return 0;
+}
+
 int main(void)
 {
+    CHECK(many_windows() == 0);
     CHECK(content_replaced() == 0);
     CHECK(step_endpoint() == 0);
     CHECK(rounding_and_chrome() == 0);

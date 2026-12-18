@@ -342,7 +342,7 @@ export function surfaceTapRecord(host: HookHost, arena: RawArena, address: numbe
   const handlers: Record<string, (frame: RawCallbackFrame) => undefined> = {};
   const owner = (local: RawArena, at: number, type: string) => timeField(local, at, type, "owner");
   if (tap.glyph) handlers["ArgandSurfaceTap.glyph"] = frame => guarded(host, "surfaceTap", frame, () => {
-    const local = frame.arena, at = pointedRecord(frame, 0), type = "ArgandSurfaceGlyph";
+    const local = frame.arena, at = pointedRecord(frame, 0), type = "ArgandPlacedGlyph";
     const change = tap.glyph!({ position: nativeCellPoint(local, field(local, at, type, "position")),
       glyph: readByteView(local, field(local, at, type, "glyph")), columns: nativeField(local, at, type, "columns"),
       style: readCellStyle(local, field(local, at, type, "style")), owner: owner(local, at, type) });

@@ -32,7 +32,6 @@ ArgandResult argand_angular_wave_sample(const ArgandAngularWave *waves, size_t c
                                         const ArgandMath *math, ArgandWaterWaveSample *out)
 {
     if (!out || (count && !waves) || !argand_math_valid(math)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (count > ARGAND_WATER_MAX_WAVES) return ARGAND_RESULT_OUT_OF_RANGE;
     if (!isfinite(xz.x) || !isfinite(xz.y) || !isfinite(seconds)) return ARGAND_RESULT_INVALID_ARGUMENT;
     double h = 0, dx = 0, dz = 0, velocity = 0, laplacian = 0;
     for (size_t i = 0; i < count; ++i) {

@@ -275,7 +275,7 @@ static ArgandResult build_texture(ArgandFrame *out, const ContentWindow *window,
         r = k ? argand_canvas_line(canvas, prior, at, ink) : argand_canvas_point(canvas, at, ink);
         prior = at;
     }
-    if (r == ARGAND_RESULT_OK) r = argand_canvas_render(canvas, ARGAND_SAMPLE_BRAILLE, NULL, &scope);
+    if (r == ARGAND_RESULT_OK) r = argand_canvas_render(canvas, ARGAND_GLYPHS_BRAILLE, NULL, &scope);
     if (!shaped) {
         const ArgandPanelOptions box = {.framed = true, .border = {.foreground = RGB(accent), .background = {0}}, .glyphs = argand_border_glyphs(ARGAND_BORDER_ROUNDED)};
         const ArgandLabelOptions heading = {.text = {padded, strlen(padded)}, .style = cluster_label(accent)};
@@ -348,12 +348,12 @@ ArgandResult content_draw_window(const UiTarget *target, const ContentView *view
     const uint32_t limit = screen.rows > 11 ? screen.rows - 11 : 0;
     if (limit <= 9) return ARGAND_RESULT_OK;
     /* The SDK draws shapes up to wave; a window of another shape shows nothing. */
-    if (geometry->shape < 0 || geometry->shape > ARGAND_WINDOW_SHAPE_WAVE) return ARGAND_RESULT_OK;
+    if (geometry->shape < 0 || geometry->shape > ARGAND_SHAPE_WAVE) return ARGAND_RESULT_OK;
     const ContentCamera *from = &view->camera;
     const ArgandWindowTransitionOptions options = {
         .set = ARGAND_WINDOW_TRANSITION_SET_OVERSHOOT | ARGAND_WINDOW_TRANSITION_SET_BEND | ARGAND_WINDOW_TRANSITION_SET_SCATTER |
                ARGAND_WINDOW_TRANSITION_SET_ANCHOR_X | ARGAND_WINDOW_TRANSITION_SET_ANCHOR_Y | ARGAND_WINDOW_TRANSITION_SET_ALPHA,
-        .geometry = ARGAND_WINDOW_GEOMETRY_SOURCE, .shape = (ArgandWindowShape)geometry->shape, .width = pose.width, .height = pose.height,
+        .geometry = ARGAND_WINDOW_GEOMETRY_SOURCE, .shape = (ArgandShape)geometry->shape, .width = pose.width, .height = pose.height,
         .overshoot = geometry->overshoot, .bend = geometry->bend, .scatter = geometry->scatter, .anchor_x = geometry->anchor_x,
         .anchor_y = geometry->anchor_y, .folds = (uint32_t)geometry->folds, .alpha = window->opacity,
         .position = {pose.position.x, pose.position.y, pose.position.z}, .yaw = pose.yaw, .pitch = pose.pitch, .roll = pose.roll,

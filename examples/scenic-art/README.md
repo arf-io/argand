@@ -1,7 +1,8 @@
 # Scenic Art
 
-Five landscapes in a terminal: Pearl Cascade, Copper Causeway, Red Shift,
-Tidal Glass and Silt.
+Five landscapes to look out on from a terminal: Pearl Cascade, Copper Causeway,
+Red Shift, Tidal Glass and Silt. Every one is made of triangles, lines and points
+in a world with depth, and ends up as braille.
 
 The [Catalogue](../../gallery/README.md) plays all five.
 

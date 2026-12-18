@@ -20,7 +20,7 @@ each step is done. The general build, test and coverage workflow is in
 | A composition of stock components, with palette roles and rules | a pack ([packs.md](packs.md)); in `tools/packs/make_packs.py` to ship it | it needs no new drawing or behaviour |
 | A new look for something that exists (glyphs, colours, a material, a post-process) | the SDK, as a named look ([../../argand-effects/SKILL.md](../../argand-effects/SKILL.md)) | "Effects, looks and palettes belong in the SDK" (AGENTS.md) |
 | New drawing or behaviour that only your application needs | your repository, built against an installed SDK | the protocol is public; nothing in the SDK changes |
-| New drawing or behaviour other applications want | `src/` and `include/argand/` | it then gets a scene op, a Studio starter and the four bindings |
+| New drawing or behaviour other applications want | `src/` and `include/argand/` | it then gets a scene op, an Argand Stage starter and the four bindings |
 | A finished screen | `apps/exhibits/<id>/` ([../../argand-screens/SKILL.md](../../argand-screens/SKILL.md)) | screens are example code built from the SDK |
 
 A component that works around a missing capability ("A limitation is a
@@ -29,7 +29,7 @@ defect", AGENTS.md) is the wrong shape: add the capability, or report it.
 ## In your own repository
 
 `examples/level/` is the shape: a header and a source for the component,
-`find_package(Argand 0.1 CONFIG REQUIRED)`, and `Argand::argand`.
+`find_package(Argand 0.3 CONFIG REQUIRED)`, and `Argand::argand`.
 
 ```sh
 cmake -S path/to/your/component -B build-yours -DCMAKE_PREFIX_PATH="$PWD/install" -DCMAKE_C_FLAGS=-Werror
@@ -90,10 +90,10 @@ Each step names what shows it is done. Steps 1 to 4 are the component;
    `operations`), its row in `docs/COMPONENTS.md`, a row in
    `docs/CONTROL-REFERENCE.md` if it is a control, and a paragraph and a
    table row in its page under `docs/areas/`.
-7. **Studio starter** in `apps/studio/starters.json`, after the existing
+7. **Argand Stage starter** in `apps/studio/starters.json`, after the existing
    entries of its group (scripted tests click fixed rows). Rebuild the
    applications against a fresh install, then
-   `build-apps/studio/argand-studio --starters` (ends `0 element kinds
+   `build-apps/studio/argand-stage --starters` (ends `0 element kinds
    are not under BUILD`) and `--check-fields` (ends `0 problems`).
 8. **Bindings**: `python3 tools/generate_binding_api.py`, commit what it
    regenerates (`--check` exits 0 when nothing is stale), and add typed

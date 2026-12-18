@@ -89,7 +89,7 @@ static bool style_valid(const ArgandStarStyle *s)
            (!s->glyphs[2] || (s->glyphs[2] >= 32 && s->glyphs[2] <= 0x10ffff));
 }
 
-static ArgandResult stock_look(const ArgandStarfield *layer, const ArgandStar *star, double distance, ArgandStarLook *out)
+static ArgandResult stock_look(const ArgandStarfield *layer, const ArgandStar *star, double distance, ArgandStarLook *out, ArgandStarMark *marks)
 {
     const ArgandStarStyle *style = &layer->style;
     const double reach = layer->radius > 0 ? layer->radius : STOCK_RADIUS;
@@ -102,19 +102,20 @@ static ArgandResult stock_look(const ArgandStarfield *layer, const ArgandStar *s
     static const double steps[3] = {.45, .62, .8};
     for (int i = 0; i < 3; ++i)
         if (light >= steps[i] && style->glyphs[i]) glyph = style->glyphs[i];
-    out->marks[0] = (ArgandStarMark){.alpha = alpha, .scalar = layer->output == ARGAND_STARS_DOTS ? 0 : glyph};
+    marks[0] = (ArgandStarMark){.alpha = alpha, .scalar = layer->output == ARGAND_STARS_DOTS ? 0 : glyph};
     return ARGAND_RESULT_OK;
 }
 
 /* The style's twinkle on a look, stock or custom. */
-static void twinkle_look(const ArgandStarfield *layer, const ArgandBackdropView *view, const ArgandStar *star, ArgandStarLook *look)
+static void twinkle_look(const ArgandStarfield *layer, const ArgandBackdropView *view, const ArgandStar *star, ArgandStarLook *look,
+                         ArgandStarMark *marks)
 {
     const ArgandStarStyle *style = &layer->style;
     if (!twinkles(&style->twinkle)) return;
     const double variation = mix32((uint32_t)(wrap_unit(star->phase) * 4294967295.0) ^ star->seed * 0x9e3779b1u) / 4294967296.0;
     double rise;
     const double level = argand_twinkle_level(&style->twinkle, view->time, star->phase, variation, &rise);
-    for (size_t i = 0; i < look->mark_count && i < ARGAND_STAR_MARKS; ++i) look->marks[i].alpha *= level;
+    for (size_t i = 0; i < look->mark_count; ++i) marks[i].alpha *= level;
     look->trail_alpha *= level;
     if (style->peak.alpha) look->color = argand_rgba_mix(look->color, style->peak, rise, NULL);
 }
@@ -125,7 +126,7 @@ typedef struct Stage {
     uint32_t width, height;
     ArgandRgba *base;              /* Field or scene samples beneath any fragment. */
     ArgandLayerRaster *raster;     /* Dot starfields; NULL when there are none. */
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     ArgandSampleAverage average;
     const ArgandBackdropField *field;
     const ArgandCanvas *scene;
@@ -137,6 +138,7 @@ typedef struct Stage {
 ARGAND_DECLARE_ALIGNMENT(ArgandRgba);
 ARGAND_DECLARE_ALIGNMENT(ArgandByteView);
 ARGAND_DECLARE_ALIGNMENT(ArgandCellStyle);
+ARGAND_DECLARE_ALIGNMENT(ArgandStarMark);
 
 /* The sampler's average of the selected samples, through argand_cell_sample_with. */
 static ArgandResult mean(const ArgandCanvasPixel pixels[8], unsigned selected, ArgandSampleAverage average, ArgandRgba *out)
@@ -148,24 +150,24 @@ static ArgandResult mean(const ArgandCanvasPixel pixels[8], unsigned selected, A
         part.pixels[k].covered = false;
     }
     ArgandSampledCell cell;
-    const ArgandResult result = argand_cell_sample_with(&part, (ArgandSampleOptions){.mode = ARGAND_SAMPLE_CELL, .average = average}, &cell);
+    const ArgandResult result = argand_cell_sample_with(&part, (ArgandSampleOptions){.mode = ARGAND_GLYPHS_CELL, .average = average}, &cell);
     if (result != ARGAND_RESULT_OK) return result;
     *out = cell.style.background;
     out->alpha = 255;
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult contrast_cell(const Stage *s, ArgandSamplingMode sampling, const ArgandCellSamples *samples, bool *done, ArgandSampledCell *cell)
+static ArgandResult contrast_cell(const Stage *s, ArgandGlyphStyle sampling, const ArgandCellSamples *samples, bool *done, ArgandSampledCell *cell)
 {
     *done = false;
     const ArgandBackdropField *f = s->field;
-    if (!f || !f->contrast || (sampling != ARGAND_SAMPLE_BRAILLE && sampling != ARGAND_SAMPLE_HYBRID)) return ARGAND_RESULT_OK;
+    if (!f || !f->contrast || (sampling != ARGAND_GLYPHS_BRAILLE && sampling != ARGAND_GLYPHS_HYBRID)) return ARGAND_RESULT_OK;
     ArgandRgba pixels[8];
     for (unsigned k = 0; k < 8; ++k) pixels[k] = samples->pixels[k].color;
     unsigned dots = 0;
     if (f->contrast(f->user, pixels, &dots) != ARGAND_RESULT_OK || dots > 255) return ARGAND_RESULT_CALLBACK_FAILED;
     if (!dots) {
-        if (sampling == ARGAND_SAMPLE_HYBRID) return ARGAND_RESULT_OK;
+        if (sampling == ARGAND_GLYPHS_HYBRID) return ARGAND_RESULT_OK;
         *cell = (ArgandSampledCell){.glyph = " ", .glyph_size = 1, .style = {.foreground = {0}, .background = {0}}, .owner = 0};
         *done = true;
         return mean(samples->pixels, 255, s->average, &cell->style.background);
@@ -188,7 +190,7 @@ static ArgandResult encode_cells(const Stage *s, ArgandFrame *frame)
 {
     const uint32_t columns = s->width / 2, rows = s->height / 4;
     const bool contrast = s->field && s->field->contrast;
-    const ArgandSamplingMode sampling = argand_glyph_style_sampling(s->glyphs, s->sampling);
+    const ArgandGlyphStyle sampling = argand_glyph_style_or(s->glyphs, s->sampling);
     ArgandCanvasRender encode = s->encode;
     encode.sample = argand_styled_sample(s->glyphs, encode.sample);
     bool remembered = false;
@@ -238,10 +240,15 @@ static ArgandResult encode_cells(const Stage *s, ArgandFrame *frame)
 
 /* ---- Layers ----------------------------------------------------------------- */
 
+/* A field's grid: zero (AS_DRAWN) is SAMPLES. */
+static ArgandGlyphStyle grid_of(const ArgandBackdropField *f) { return argand_glyph_style_or(f->grid, ARGAND_GLYPHS_SAMPLES); }
+
 static bool field_valid(const ArgandBackdropField *f)
 {
-    return f->grid >= ARGAND_BACKDROP_SAMPLES && f->grid <= ARGAND_BACKDROP_DITHER &&
-           (f->grid != ARGAND_BACKDROP_DITHER || f->threshold) && argand_sampling_valid(f->sampling) && argand_average_valid(f->average);
+    const ArgandGlyphStyle grid = grid_of(f);
+    return (grid == ARGAND_GLYPHS_SAMPLES || grid == ARGAND_GLYPHS_HALF_BLOCK || grid == ARGAND_GLYPHS_HALF_COLUMNS || grid == ARGAND_GLYPHS_CELL ||
+            grid == ARGAND_GLYPHS_DITHER) &&
+           (grid != ARGAND_GLYPHS_DITHER || f->threshold) && argand_sampling_valid(f->sampling) && argand_average_valid(f->average);
 }
 
 static bool paint_valid(ArgandMixRules r)
@@ -264,7 +271,7 @@ static bool stars_valid(const ArgandStarfield *s)
 
 static bool sample_stage(const ArgandBackdropLayer *l)
 {
-    return (l->kind == ARGAND_BACKDROP_LAYER_FIELD && l->field.grid == ARGAND_BACKDROP_SAMPLES) ||
+    return (l->kind == ARGAND_BACKDROP_LAYER_FIELD && grid_of(&l->field) == ARGAND_GLYPHS_SAMPLES) ||
            (l->kind == ARGAND_BACKDROP_LAYER_STARS && l->stars.output == ARGAND_STARS_DOTS);
 }
 
@@ -312,24 +319,24 @@ static ArgandResult run_field_cells(const ArgandBackdropField *f, const ArgandBa
 {
     static const unsigned bits[8] = {1, 8, 2, 16, 4, 32, 64, 128};
     for (uint32_t y = 0; y < view->size.rows; ++y) for (uint32_t x = 0; x < view->size.columns; ++x) {
-        ArgandLayerCell c = {.scalar = ' ', .foreground = {0}, .background = {0}};
+        ArgandDrawnCell c = {.scalar = ' ', .foreground = {0}, .background = {0}};
         ArgandResult r = ARGAND_RESULT_OK;
-        if (view->raster.glyphs != ARGAND_GLYPHS_AS_DRAWN && !(view->raster.glyphs == ARGAND_GLYPHS_BRAILLE && f->grid == ARGAND_BACKDROP_DITHER)) {
+        if (view->raster.glyphs != ARGAND_GLYPHS_AS_DRAWN && !(view->raster.glyphs == ARGAND_GLYPHS_BRAILLE && grid_of(f) == ARGAND_GLYPHS_DITHER)) {
             ArgandCellSamples samples = {0};
             for (unsigned k = 0; k < 8 && r == ARGAND_RESULT_OK; ++k)
                 r = field_color(f, view, (ArgandBackdropSample){.x = x + (k % 2) * .5, .y = y + (k / 2) * .25, .width = .5, .height = .25}, &samples.pixels[k].color, NULL);
             ArgandSampledCell cell;
             if (r == ARGAND_RESULT_OK)
-                r = argand_cell_sample_with(&samples, (ArgandSampleOptions){.mode = argand_glyph_style_sampling(view->raster.glyphs, ARGAND_SAMPLE_CELL), .average = ARGAND_AVERAGE_LINEAR}, &cell);
+                r = argand_cell_sample_with(&samples, (ArgandSampleOptions){.mode = argand_glyph_style_or(view->raster.glyphs, ARGAND_GLYPHS_CELL), .average = ARGAND_AVERAGE_LINEAR}, &cell);
             if (r == ARGAND_RESULT_OK) c = argand_cell_layer_sampled(&cell);
-        } else if (f->grid == ARGAND_BACKDROP_HALF || f->grid == ARGAND_BACKDROP_VERTICAL) {
-            const bool vertical = f->grid == ARGAND_BACKDROP_VERTICAL;
+        } else if (grid_of(f) == ARGAND_GLYPHS_HALF_BLOCK || grid_of(f) == ARGAND_GLYPHS_HALF_COLUMNS) {
+            const bool vertical = grid_of(f) == ARGAND_GLYPHS_HALF_COLUMNS;
             c.scalar = vertical ? 0x258c : 0x2580;
             const ArgandBackdropSample a = {.x = x, .y = y, .width = vertical ? .5 : 1, .height = vertical ? 1 : .5};
             const ArgandBackdropSample b = {.x = vertical ? x + .5 : x, .y = vertical ? y : y + .5, .width = a.width, .height = a.height};
             r = field_color(f, view, a, &c.foreground, NULL);
             if (r == ARGAND_RESULT_OK) r = field_color(f, view, b, &c.background, NULL);
-        } else if (f->grid == ARGAND_BACKDROP_CELL) {
+        } else if (grid_of(f) == ARGAND_GLYPHS_CELL) {
             r = field_color(f, view, (ArgandBackdropSample){.x = x, .y = y, .width = 1, .height = 1}, &c.background, NULL);
             c.foreground = c.background;
         } else {
@@ -527,6 +534,8 @@ typedef struct StarRun {
     ArgandLayerRaster *raster;
     ArgandLayerTag tag;
     Picture *picture;              /* In place of both. */
+    ArgandStarMark *marks;         /* The looks' storage, capacity marks. */
+    size_t capacity;
 } StarRun;
 
 static ArgandResult project(const StarRun *run, const ArgandCameraPose *camera, ArgandVec3 world, bool *visible, double *x,
@@ -575,10 +584,11 @@ static ArgandResult draw_star(const StarRun *run, const ArgandStar *star)
     const bool dots = l->output == ARGAND_STARS_DOTS;
     if (!dots && (x < 0 || y < 0 || x >= v->size.columns || y >= v->size.rows)) return ARGAND_RESULT_OK;
     ArgandStarLook look;
-    r = l->look ? l->look(l->user, v, star, distance, depth, &look) : stock_look(l, star, distance, &look);
-    if (r != ARGAND_RESULT_OK || look.mark_count > ARGAND_STAR_MARKS) return ARGAND_RESULT_CALLBACK_FAILED;
+    ArgandStarMark *const marks = run->marks;
+    r = l->look ? l->look(l->user, v, star, distance, depth, &look, marks, run->capacity) : stock_look(l, star, distance, &look, marks);
+    if (r != ARGAND_RESULT_OK || look.mark_count > run->capacity) return ARGAND_RESULT_CALLBACK_FAILED;
     if (!look.mark_count) return ARGAND_RESULT_OK;
-    twinkle_look(l, v, star, &look);
+    twinkle_look(l, v, star, &look, marks);
     bool trail = false;
     if (run->picture) {
         /* A custom look may place marks about the star: each is a cell's step away, or a dot's. */
@@ -595,7 +605,7 @@ static ArgandResult draw_star(const StarRun *run, const ArgandStar *star)
             }
         }
         for (size_t i = 0; i < look.mark_count; ++i) {
-            const ArgandStarMark *m = &look.marks[i];
+            const ArgandStarMark *m = &marks[i];
             if (isnan(m->alpha) || m->when < ARGAND_STAR_MARK_ALWAYS || m->when > ARGAND_STAR_MARK_WITH_TRAIL) return ARGAND_RESULT_CALLBACK_FAILED;
             if ((m->when == ARGAND_STAR_MARK_WITHOUT_TRAIL && trail) || (m->when == ARGAND_STAR_MARK_WITH_TRAIL && !trail)) continue;
             const double sx = hx + m->dx * wide, sy = hy + m->dy * high;
@@ -622,7 +632,7 @@ static ArgandResult draw_star(const StarRun *run, const ArgandStar *star)
         }
     }
     for (size_t i = 0; i < look.mark_count; ++i) {
-        const ArgandStarMark *m = &look.marks[i];
+        const ArgandStarMark *m = &marks[i];
         if (isnan(m->alpha)) return ARGAND_RESULT_CALLBACK_FAILED;
         if (dots) {
             r = add_dot(run, (int64_t)floor(x) + m->dx, (int64_t)floor(y) + m->dy, depth, look.color, m->alpha);
@@ -726,7 +736,29 @@ static ArgandResult generate_still(const ArgandStarfield *l, const ArgandBackdro
 
 static bool beyond(ArgandVec3 d, double half) { return fabs(d.x) > half || fabs(d.y) > half || fabs(d.z) > half; }
 
-static ArgandResult run_stars(const StarRun *run)
+static ArgandResult run_lattice(const StarRun *run);
+
+/* The marks the looks write into: four on the stack, more from the view's allocator. */
+enum { STOCK_MARKS = 4 };
+static ArgandResult run_stars(const StarRun *given)
+{
+    ArgandStarMark stock[STOCK_MARKS];
+    StarRun run = *given;
+    run.capacity = given->layer->mark_capacity ? given->layer->mark_capacity : STOCK_MARKS;
+    run.marks = stock;
+    ArgandAllocator heap = {0};     /* Read only when the marks came from it; zeroed for gcc's optimiser. */
+    if (run.capacity > STOCK_MARKS) {
+        if (!argand_allocator_get(given->view->allocator, &heap)) return ARGAND_RESULT_INVALID_ARGUMENT;
+        if (run.capacity > SIZE_MAX / sizeof *run.marks) return ARGAND_RESULT_ALLOCATION_FAILED;
+        run.marks = argand_allocate(&heap, run.capacity * sizeof *run.marks, ARGAND_ALIGNMENT(ArgandStarMark));
+        if (!run.marks) return ARGAND_RESULT_ALLOCATION_FAILED;
+    }
+    const ArgandResult r = run_lattice(&run);
+    if (run.marks != stock) argand_release(&heap, run.marks, run.capacity * sizeof *run.marks, ARGAND_ALIGNMENT(ArgandStarMark));
+    return r;
+}
+
+static ArgandResult run_lattice(const StarRun *run)
 {
     const ArgandStarfield *l = run->layer;
     const ArgandBackdropView *v = run->view;
@@ -801,25 +833,25 @@ static bool view_valid(const ArgandBackdropView *v)
 
 /* Smooth fields, which are content with half a cell, and the stars over them. Anything else is drawn by its own rules in
  * the style. The style of the view asks for it, or every layer does. */
-static bool one_picture(const ArgandBackdropLayer *layers, size_t count, const ArgandBackdropView *view, ArgandSamplingMode *mode)
+static bool one_picture(const ArgandBackdropLayer *layers, size_t count, const ArgandBackdropView *view, ArgandGlyphStyle *mode)
 {
     const ArgandGlyphStyle style = view->raster.glyphs;
-    *mode = argand_glyph_style_sampling(style, ARGAND_SAMPLE_CELL);
+    *mode = argand_glyph_style_or(style, ARGAND_GLYPHS_CELL);
     if ((!argand_sampling_shaped(*mode) && style != ARGAND_GLYPHS_AS_DRAWN) || view->target) return false;
     bool stars = false;
     for (size_t i = 0; i < count; ++i) {
         const ArgandBackdropLayer *l = &layers[i];
-        const ArgandSamplingMode asked = l->kind == ARGAND_BACKDROP_LAYER_STARS ? l->stars.tag.sampling : l->field.sampling;
+        const ArgandGlyphStyle asked = l->kind == ARGAND_BACKDROP_LAYER_STARS ? l->stars.tag.sampling : l->field.sampling;
         /* As drawn, every layer asks for one of ShadyTerm's ways, and the same one. */
         if (style == ARGAND_GLYPHS_AS_DRAWN && (!argand_sampling_shaped(asked) || (i && asked != *mode))) return false;
         if (style == ARGAND_GLYPHS_AS_DRAWN) *mode = asked;
         if (l->kind == ARGAND_BACKDROP_LAYER_STARS) stars = true;
-        else if (l->kind != ARGAND_BACKDROP_LAYER_FIELD || stars || (l->field.grid != ARGAND_BACKDROP_HALF && l->field.grid != ARGAND_BACKDROP_CELL)) return false;
+        else if (l->kind != ARGAND_BACKDROP_LAYER_FIELD || stars || (grid_of(&l->field) != ARGAND_GLYPHS_HALF_BLOCK && grid_of(&l->field) != ARGAND_GLYPHS_CELL)) return false;
     }
     return count > 0;
 }
 
-static ArgandResult paint_picture(Picture *p, const ArgandBackdropLayer *layers, size_t count, const ArgandBackdropView *view, ArgandSamplingMode mode, ArgandFrame *frame)
+static ArgandResult paint_picture(Picture *p, const ArgandBackdropLayer *layers, size_t count, const ArgandBackdropView *view, ArgandGlyphStyle mode, ArgandFrame *frame)
 {
     const size_t squares = (size_t)p->columns * p->rows * SQUARES;
     for (size_t i = 0; i < squares; ++i) p->field[i] = view->background;
@@ -837,7 +869,7 @@ static ArgandResult paint_picture(Picture *p, const ArgandBackdropLayer *layers,
     }
     ArgandRgba points[ACROSS * DOWN];
     Around f;
-    if (mode == ARGAND_SAMPLE_GLOW) {
+    if (mode == ARGAND_GLYPHS_GLOW) {
         /* The glow looks at the cells around each: the whole picture first, then all of it at once. */
         const size_t cells = (size_t)p->columns * p->rows, across = (size_t)p->columns * ACROSS;
         ArgandRgba *whole = argand_allocate(p->heap, cells * ACROSS * DOWN * sizeof *whole, ARGAND_ALIGNMENT(ArgandRgba));
@@ -862,7 +894,7 @@ static ArgandResult paint_picture(Picture *p, const ArgandBackdropLayer *layers,
         if (styles) argand_release(p->heap, styles, cells * sizeof *styles, ARGAND_ALIGNMENT(ArgandCellStyle));
         return r;
     }
-    const ArgandShapeSet set = mode == ARGAND_SAMPLE_SHADES ? ARGAND_SHAPE_SET_SHADES : mode == ARGAND_SAMPLE_SHAPES_SEXTANTS ? ARGAND_SHAPE_SET_SEXTANTS : ARGAND_SHAPE_SET_SHAPES;
+    const ArgandShapeSet set = mode == ARGAND_GLYPHS_SHADES ? ARGAND_SHAPE_SET_SHADES : mode == ARGAND_GLYPHS_SHAPES_SEXTANTS ? ARGAND_SHAPE_SET_SEXTANTS : ARGAND_SHAPE_SET_SHAPES;
     for (uint32_t y = 0; y < p->rows; ++y) for (uint32_t x = 0; x < p->columns; ++x) {
         const uint32_t starred = p->starred[(size_t)y * p->columns + x];
         ArgandByteView glyph = {" ", 1};
@@ -884,7 +916,7 @@ static ArgandResult paint_picture(Picture *p, const ArgandBackdropLayer *layers,
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult render_picture(const ArgandBackdropLayer *layers, size_t count, const ArgandBackdropView *view, ArgandSamplingMode mode, const ArgandAllocator *heap, ArgandFrame *frame)
+static ArgandResult render_picture(const ArgandBackdropLayer *layers, size_t count, const ArgandBackdropView *view, ArgandGlyphStyle mode, const ArgandAllocator *heap, ArgandFrame *frame)
 {
     Picture p = {.columns = view->size.columns, .rows = view->size.rows, .heap = heap};
     const size_t cells = (size_t)p.columns * p.rows;
@@ -947,10 +979,10 @@ static ArgandResult render(const ArgandBackdropLayer *layers, size_t count, cons
     if (target && cell_stage) return ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandAllocator heap;
     if (!argand_allocator_get(view->allocator, &heap)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    Stage s = {size.columns * 2, size.rows * 4, NULL, NULL, ARGAND_SAMPLE_HYBRID, ARGAND_AVERAGE_LINEAR, NULL, scene, encode,
+    Stage s = {size.columns * 2, size.rows * 4, NULL, NULL, ARGAND_GLYPHS_HYBRID, ARGAND_AVERAGE_LINEAR, NULL, scene, encode,
                false, view->raster.glyphs};
     if (frame) frame->glyphs = s.glyphs;
-    ArgandSamplingMode shaped;
+    ArgandGlyphStyle shaped;
     if (!scene && one_picture(layers, count, view, &shaped)) return render_picture(layers, count, view, shaped, &heap, frame);
     const size_t n = (size_t)s.width * s.height;
     s.base = argand_allocate(&heap, n * sizeof(*s.base), ARGAND_ALIGNMENT(ArgandRgba));
@@ -966,7 +998,7 @@ static ArgandResult render(const ArgandBackdropLayer *layers, size_t count, cons
     else if (result == ARGAND_RESULT_OK && any_dots) {
         ArgandLayerRasterOptions options = view->raster;
         options.cells = size;
-        options.sampling = ARGAND_SAMPLE_BRAILLE;
+        options.sampling = ARGAND_GLYPHS_BRAILLE;
         result = argand_layer_raster_create(view->allocator, &options, &s.raster);
         for (size_t i = 0; result == ARGAND_RESULT_OK && i < n; ++i)
             result = argand_layer_raster_background(s.raster, (ArgandCellPoint){(int32_t)(i % s.width), (int32_t)(i / s.width)},
@@ -983,13 +1015,13 @@ static ArgandResult render(const ArgandBackdropLayer *layers, size_t count, cons
         }
         switch (l->kind) {
         case ARGAND_BACKDROP_LAYER_FIELD:
-            result = l->field.grid == ARGAND_BACKDROP_SAMPLES ? run_field_samples(&l->field, view, &s) :
+            result = grid_of(&l->field) == ARGAND_GLYPHS_SAMPLES ? run_field_samples(&l->field, view, &s) :
                                                             run_field_cells(&l->field, view, cells);
             break;
         case ARGAND_BACKDROP_LAYER_STARS: {
             ArgandLayerTag tag = l->stars.tag;
             if (!tag.owner && target && view->star_tag.owner) tag = view->star_tag;
-            if (!tag.owner) tag = (ArgandLayerTag){.owner = (uint32_t)i + 1, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_SAMPLE_BRAILLE};
+            if (!tag.owner) tag = (ArgandLayerTag){.owner = (uint32_t)i + 1, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_GLYPHS_BRAILLE};
             const StarRun run = {.layer = &l->stars, .view = view, .cells = cells, .raster = s.raster, .tag = tag, .picture = NULL};
             result = run_stars(&run);
             break;
@@ -1021,7 +1053,7 @@ bool argand_backdrop_animates(const ArgandBackdropLayer *layers, size_t count, c
 
 ArgandResult argand_backdrop_render(const ArgandBackdropLayer *layers, size_t count, const ArgandBackdropView *view, ArgandFrame *frame)
 {
-    return render(layers, count, view, NULL, (ArgandCanvasRender){.sample = {.mode = ARGAND_SAMPLE_HYBRID, .average = ARGAND_AVERAGE_LINEAR}, .coverage = ARGAND_COVERAGE_GEOMETRIC},
+    return render(layers, count, view, NULL, (ArgandCanvasRender){.sample = {.mode = ARGAND_GLYPHS_HYBRID, .average = ARGAND_AVERAGE_LINEAR}, .coverage = ARGAND_COVERAGE_GEOMETRIC},
                   frame);
 }
 
