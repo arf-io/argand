@@ -91,10 +91,8 @@ typedef struct ArgandSpatialProjection {
     double near_depth, far_depth;
 } ArgandSpatialProjection;
 
-/* Normalized screen coordinates increase right and up, from -1 to +1. */
-typedef struct ArgandSpatialScreen { double x, y; } ArgandSpatialScreen;
 typedef struct ArgandSpatialProjected {
-    ArgandSpatialScreen screen;
+    ArgandPoint screen;          /* Normalized screen coordinates: right and up, from -1 to +1. */
     double depth;
 } ArgandSpatialProjected;
 
@@ -117,7 +115,8 @@ ArgandResult argand_spatial_project(const ArgandSpatialProjection *projection, A
                                     bool *visible, ArgandSpatialProjected *out);
 /* The screen coordinate and any two in-range depths define a view ray.
  * Depth remains in view units and is never normalized. */
-ArgandResult argand_spatial_unproject(const ArgandSpatialProjection *projection, ArgandSpatialScreen screen,
+/* screen is in normalized screen coordinates: right and up, from -1 to +1. */
+ArgandResult argand_spatial_unproject(const ArgandSpatialProjection *projection, ArgandPoint screen,
                                       double depth, ArgandVec3 *out);
 /* Segment weights refer to its first and last endpoints, with z zero. */
 ArgandResult argand_spatial_clip_segment(const ArgandSpatialProjection *projection, ArgandVec3 first, ArgandVec3 last,
@@ -142,7 +141,7 @@ typedef struct ArgandSpatialHit {
 /* Intersect the screen ray with caller-owned view-space triangles.
  * Return the nearest hit between near and far, in input order on exact
  * depth ties. Parallel or degenerate triangles contribute no hit. */
-ArgandResult argand_spatial_pick(const ArgandSpatialProjection *projection, ArgandSpatialScreen screen,
+ArgandResult argand_spatial_pick(const ArgandSpatialProjection *projection, ArgandPoint screen,
                                  const ArgandSpatialPickTriangle *triangles, size_t count,
                                  bool *hit, ArgandSpatialHit *out);
 

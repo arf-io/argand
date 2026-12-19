@@ -42,7 +42,7 @@ static const ArgandSceneField wave[] = {NUM("amplitude", NULL), NUM("kx", NULL),
 #define VEC(n, help) TUP(n, xyz, 0, 0, 0, help)
 
 static const ArgandSceneField deposit_fields[] = {
-    INT("maxIndividual", 0, ARGAND_DEPOSIT_MAX, NULL), INT("maxTiles", 0, ARGAND_DEPOSIT_MAX, NULL),
+    INT("maxIndividual", 0, 4294967295.0, NULL), INT("maxTiles", 0, 4294967295.0, NULL),
     CHOICE("overflow", "reject merge-to-tile", NULL), INT("retentionUs", 0, US, NULL), INT("fadeUs", 0, US, NULL),
     NUM("normalAgreement", "Tiles merge normals whose dot exceeds it (zero: 0.999999)."),
     CHOICE("tileColor", "first mass-mean", NULL),
@@ -76,7 +76,7 @@ static const ArgandSceneField surface_fields[] = {
     NEED_INT("id", 1, ARGAND_SIM_MAX_SURFACES, NULL), BOOL("hidden", NULL), BOOL("passive", "Not collided with."),
     OBJ("response", response_fields, NULL), NUM("darkening", NULL), NUM("heatStrength", NULL), COLOR("heatColor", NULL),
     NUM("restitution", NULL), NUM("friction", NULL), NUM("settleSpeed", NULL), NUM("reentrainSpeed", NULL),
-    OBJ("deposits", deposit_fields, NULL), TUP("waves", wave, ARGAND_SCENE_LIST, 0, ARGAND_WATER_MAX_WAVES, "[amplitude, kx, kz, omega, phase] each."),
+    OBJ("deposits", deposit_fields, NULL), TUP("waves", wave, ARGAND_SCENE_LIST, 0, 4294967295u, "[amplitude, kx, kz, omega, phase] each; at most limits.maxWaves."),
     BOOL("foam", NULL), OBJ("foamOptions", foam_fields, NULL), COLOR("foamColor", NULL), TUP("current", xz, 0, 0, 0, NULL),
     BOOL("water", NULL), OBJ("waterOptions", water_fields, NULL), INT("flow", 0, 65535, NULL), INT("flowStage", 0, 7, NULL),
     NUM("referenceFlux", NULL),
@@ -84,7 +84,7 @@ static const ArgandSceneField surface_fields[] = {
 static const ArgandSceneField change_fields[] = {INT("atUs", 0, CLOCK, NULL), NUM("width", NULL), NUM("speed", NULL)};
 static const ArgandSceneField thickness_fields[] = {
     NEED_INT("surface", 1, ARGAND_SIM_MAX_SURFACES, NULL), NUM("width", NULL), NUM("speed", NULL), NUM("maximumDepth", NULL),
-    CHOICE("arithmetic", "exact binary64", NULL), VEC("direction", NULL), LST("changes", change_fields, 0, ARGAND_SIM_MAX_CHANGES, NULL),
+    CHOICE("arithmetic", "exact binary64", NULL), VEC("direction", NULL), LST("changes", change_fields, 0, 4294967295u, "At most limits.maxChanges."),
 };
 static const ArgandSceneField stage_fields[] = {INT("transitUs", 0, US, NULL), INT("residenceUs", 0, US, NULL)};
 static const ArgandSceneField rate_fields[] = {INT("atUs", 0, CLOCK, NULL), NUM("rate", NULL)};
@@ -117,7 +117,9 @@ static const ArgandSceneField emitter_fields[] = {
     NUM("windScale", NULL), NUM("windPeriod", NULL), BOOL("flutter", "Flutter and lift."), BOOL("thermal", "Thermal lift and cooling."),
     NUM("flutterHz", NULL), NUM("flutterAmount", NULL), NUM("lift", NULL), NUM("heat", NULL), NUM("radius", NULL),
     BOOL("collision", NULL), BOOL("floor", NULL), BOOL("wets", NULL), BOOL("heats", NULL), BOOL("deposit", NULL),
-    FLD("colliders", ARGAND_SCENE_INTEGER, B | ARGAND_SCENE_LIST, 1, ARGAND_SIM_MAX_SURFACES, NULL, NULL, "Surface ids."),
+    {.name = "colliders", .type = ARGAND_SCENE_INTEGER, .flags = B | ARGAND_SCENE_LIST, .minimum = 1, .maximum = ARGAND_SIM_MAX_SURFACES,
+     .choices = NULL, .fallback = NULL, .help = "Surface ids; at most limits.maxColliders.", .fields = NULL, .field_count = 0,
+     .min_items = 0, .max_items = 4294967295u, .property = 0},
     CHOICE("contact", "settle rest splash", NULL), INT("splashSteps", 0, 1000000, NULL),
     CHOICE("ending", "drain settle dissolve gust quench disperse", NULL), INT("tailUs", 0, US, NULL), INT("stopUs", 0, CLOCK, NULL),
     INT("sprayFlow", 0, 65535, NULL), NUM("sprayFraction", NULL), NUM("particleVolume", NULL), INT("sprayUs", 0, CLOCK, NULL),
@@ -130,15 +132,23 @@ static const ArgandSceneField raster_fields[] = {
     CHOICE("sampling", SAMPLINGS, NULL),
 };
 static const ArgandSceneField size_fields[] = {INT("columns", 0, 100000, NULL), INT("rows", 0, 100000, NULL)};
+static const ArgandSceneField limit_fields[] = {
+    INT("maxTriangles", 0, 4294967295.0, "Zero: 4096, counting those a thickness adds."), INT("maxFlows", 0, 4294967295.0, "Zero: 8."),
+    INT("maxSinks", 0, 4294967295.0, "Zero: 64."), INT("maxChanges", 0, 4294967295.0, "Changes to a thickness's section; zero: 64."),
+    INT("maxColliders", 0, 4294967295.0, "Colliders to an emitter; zero: 64."), INT("maxParticles", 0, 4294967295.0, "The particle capacity; zero: 8192."),
+    INT("maxWaves", 0, 4294967295.0, "Waves on a surface; zero: 32."), INT("maxDeposits", 0, 4294967295.0, "The deposit and tile capacities; zero: 4096 each."),
+};
 static const ArgandSceneField view_fields[] = {
     COLOR("background", NULL), CHOICE("sampling", SAMPLINGS, NULL), CHOICE("meshSampling", SAMPLINGS, NULL),
     OBJ("camera", camera_fields, NULL), OBJ("floor", floor_fields, NULL),
-    LST("triangles", triangle_fields, 0, ARGAND_SIM_MAX_TRIANGLES, NULL), LST("surfaces", surface_fields, 0, ARGAND_SIM_MAX_SURFACES, NULL),
-    LST("thickness", thickness_fields, 0, ARGAND_SIM_MAX_SURFACES, NULL), LST("flows", flow_fields, 0, ARGAND_SIM_MAX_FLOWS, NULL),
-    LST("sinks", sink_fields, 0, ARGAND_SIM_MAX_SINKS, NULL), LST("bodies", body_fields, 0, ARGAND_SIM_MAX_BODIES, NULL),
+    LST("triangles", triangle_fields, 0, 4294967295u, "At most limits.maxTriangles."), LST("surfaces", surface_fields, 0, ARGAND_SIM_MAX_SURFACES, NULL),
+    LST("thickness", thickness_fields, 0, ARGAND_SIM_MAX_SURFACES, NULL), LST("flows", flow_fields, 0, 4294967295u, "At most limits.maxFlows."),
+    LST("sinks", sink_fields, 0, 4294967295u, "At most limits.maxSinks."), LST("bodies", body_fields, 0, ARGAND_SIM_MAX_BODIES, NULL),
     LST("emitters", emitter_fields, 0, ARGAND_SIM_MAX_EMITTERS, NULL),
-    INT("stepsPerSecond", 0, 100000, "Zero: 120."), INT("particleCapacity", 0, ARGAND_SIM_MAX_PARTICLES, NULL),
-    INT("depositCapacity", 0, ARGAND_DEPOSIT_MAX, NULL), INT("tileCapacity", 0, ARGAND_DEPOSIT_MAX, NULL),
+    INT("stepsPerSecond", 0, 100000, "Zero: 120."), INT("particleCapacity", 0, 4294967295.0, "Zero: 2048; at most limits.maxParticles."),
+    INT("depositCapacity", 0, 4294967295.0, "Zero: 512; at most limits.maxDeposits."),
+    INT("tileCapacity", 0, 4294967295.0, "Zero: 256; at most limits.maxDeposits."),
+    OBJ("limits", limit_fields, "The most of each list and capacity, zero for the stock value; past one is refused by name."),
     NUM("quantum", "Zero: 65536."), NUM("limit", NULL),
     CBK("math", "camera-math", "Degrees and square roots (stock: the C library)."),
     CBK("waveMath", "camera-math", "Waves, facet normals and sweeps."),
@@ -208,8 +218,8 @@ static ArgandResult options_of(ArgandSceneContext *c, const ArgandSceneArgs *a, 
     memset(v, 0, sizeof *v);
     ArgandSimulationOptions *o = &v->simulation;
     o->background = argand_scene_color(argand_scene_get(a, "background"));
-    o->sampling = (ArgandSamplingMode)argand_scene_choice(argand_scene_get(a, "sampling"));
-    o->mesh_sampling = (ArgandSamplingMode)argand_scene_choice(argand_scene_get(a, "meshSampling"));
+    o->sampling = argand_scene_glyph_style(argand_scene_get(a, "sampling"));
+    o->mesh_sampling = argand_scene_glyph_style(argand_scene_get(a, "meshSampling"));
     const ArgandSceneArg cam = argand_scene_get(a, "camera");
     o->camera = (ArgandSimCamera){.position = vec(cam, "position"), .yaw = num(cam, "yaw"), .pitch = num(cam, "pitch"),
                                   .roll = num(cam, "roll"), .fov = num(cam, "fov"), .span = num(cam, "span"),
@@ -220,7 +230,7 @@ static ArgandResult options_of(ArgandSceneContext *c, const ArgandSceneArgs *a, 
                                 .restitution = num(f, "restitution"), .friction = num(f, "friction"), .settle_speed = num(f, "settleSpeed"),
                                 .reentrain_speed = num(f, "reentrainSpeed"), .cell_size = num(f, "cellSize"), .alpha = num(f, "alpha"),
                                 .evaporation = num(f, "evaporation"), .wetness_gain = num(f, "wetnessGain"),
-                                .deposits = rules_of(argand_scene_member(f, "deposits")), .sampling = (ArgandSamplingMode)choice(f, "sampling"),
+                                .deposits = rules_of(argand_scene_member(f, "deposits")), .sampling = argand_scene_glyph_style(argand_scene_member(f, "sampling")),
                                 .line_color = color(f, "lineColor"), .matte_color = color(f, "matteColor")};
     const ArgandSceneArg tris = argand_scene_get(a, "triangles");
     ArgandSimTriangle *t;
@@ -378,7 +388,7 @@ static ArgandResult options_of(ArgandSceneContext *c, const ArgandSceneArgs *a, 
             .spray_flow = (uint32_t)integer(x, "sprayFlow"), .spray_fraction = num(x, "sprayFraction"),
             .particle_volume = num(x, "particleVolume"), .spray_us = (ArgandTimeUs)integer(x, "sprayUs"), .alpha = num(x, "alpha"),
             .birth_fade_us = (ArgandTimeUs)integer(x, "birthFadeUs"), .death_fade_us = (ArgandTimeUs)integer(x, "deathFadeUs"),
-            .trail_us = (ArgandTimeUs)integer(x, "trailUs"), .color = color(x, "color"), .sampling = (ArgandSamplingMode)choice(x, "sampling")};
+            .trail_us = (ArgandTimeUs)integer(x, "trailUs"), .color = color(x, "color"), .sampling = argand_scene_glyph_style(argand_scene_member(x, "sampling"))};
         const ArgandResult r = provide(c, argand_scene_member(x, "painter"), e);
         if (r) return r;
     }
@@ -387,6 +397,11 @@ static ArgandResult options_of(ArgandSceneContext *c, const ArgandSceneArgs *a, 
     o->particle_capacity = (uint32_t)argand_scene_integer(argand_scene_get(a, "particleCapacity"));
     o->deposit_capacity = (uint32_t)argand_scene_integer(argand_scene_get(a, "depositCapacity"));
     o->tile_capacity = (uint32_t)argand_scene_integer(argand_scene_get(a, "tileCapacity"));
+    const ArgandSceneArg lo = argand_scene_get(a, "limits");
+    o->limits = (ArgandSimLimits){.max_triangles = (uint32_t)integer(lo, "maxTriangles"), .max_flows = (uint32_t)integer(lo, "maxFlows"),
+                                  .max_sinks = (uint32_t)integer(lo, "maxSinks"), .max_changes = (uint32_t)integer(lo, "maxChanges"),
+                                  .max_colliders = (uint32_t)integer(lo, "maxColliders"), .max_particles = (uint32_t)integer(lo, "maxParticles"),
+                                  .max_waves = (uint32_t)integer(lo, "maxWaves"), .max_deposits = (uint32_t)integer(lo, "maxDeposits")};
     o->quantum = argand_scene_number(argand_scene_get(a, "quantum"));
     o->limit = argand_scene_number(argand_scene_get(a, "limit"));
     ArgandResult r = provide(c, argand_scene_get(a, "math"), &o->math);
@@ -397,7 +412,7 @@ static ArgandResult options_of(ArgandSceneContext *c, const ArgandSceneArgs *a, 
     const ArgandSceneArg ro = argand_scene_get(a, "raster"), pr = argand_scene_get(a, "preferred");
     v->raster = (ArgandLayerRasterOptions){.layers = (uint32_t)integer(ro, "layers"), .kept_layers = (uint32_t)integer(ro, "keptLayers"),
                                            .depth_scale = num(ro, "depthScale"), .merge_depth = (uint32_t)integer(ro, "mergeDepth"),
-                                           .sampling = (ArgandSamplingMode)choice(ro, "sampling")};
+                                           .sampling = argand_scene_glyph_style(argand_scene_member(ro, "sampling"))};
     v->preferred = (ArgandCellSize){(uint32_t)integer(pr, "columns"), (uint32_t)integer(pr, "rows")};
     ArgandBackdropLayer *layers = NULL;
     r = scene_backdrop_layers(c, argand_scene_get(a, "environment"), &layers, &o->environment_count);
@@ -418,8 +433,44 @@ static ArgandResult row_fail(ArgandSceneContext *c, const char *list, size_t ind
     return argand_scene_context_fail(c, at, message);
 }
 
+/* A list or capacity past its limit, said by name: "5000 triangles: at most 4096 (limits.maxTriangles)". */
+static ArgandResult past(ArgandSceneContext *c, const char *at, size_t count, const char *what, uint32_t set, uint32_t stock, const char *name)
+{
+    char message[160];
+    snprintf(message, sizeof message, "%zu %s: at most %u (limits.%s)", count, what, set ? set : stock, name);
+    return argand_scene_context_fail(c, at, message);
+}
+
 static ArgandResult explain(ArgandSceneContext *c, const ArgandSimulationOptions *o)
 {
+    const ArgandSimLimits *l = &o->limits;
+    const uint32_t deposits = l->max_deposits ? l->max_deposits : ARGAND_DEPOSIT_MAX;
+    if (o->triangle_count > (l->max_triangles ? l->max_triangles : ARGAND_SIM_MAX_TRIANGLES))
+        return past(c, "triangles", o->triangle_count, "triangles", l->max_triangles, ARGAND_SIM_MAX_TRIANGLES, "maxTriangles");
+    if (o->flow_count > (l->max_flows ? l->max_flows : ARGAND_SIM_MAX_FLOWS))
+        return past(c, "flows", o->flow_count, "flows", l->max_flows, ARGAND_SIM_MAX_FLOWS, "maxFlows");
+    if (o->sink_count > (l->max_sinks ? l->max_sinks : ARGAND_SIM_MAX_SINKS))
+        return past(c, "sinks", o->sink_count, "sinks", l->max_sinks, ARGAND_SIM_MAX_SINKS, "maxSinks");
+    if (o->particle_capacity > (l->max_particles ? l->max_particles : ARGAND_SIM_MAX_PARTICLES))
+        return past(c, "particleCapacity", o->particle_capacity, "particles", l->max_particles, ARGAND_SIM_MAX_PARTICLES, "maxParticles");
+    if (o->deposit_capacity > deposits) return past(c, "depositCapacity", o->deposit_capacity, "deposits", l->max_deposits, ARGAND_DEPOSIT_MAX, "maxDeposits");
+    if (o->tile_capacity > deposits) return past(c, "tileCapacity", o->tile_capacity, "tiles", l->max_deposits, ARGAND_DEPOSIT_MAX, "maxDeposits");
+    char at[96];
+    for (size_t i = 0; i < o->surface_count; ++i)
+        if (o->surfaces[i].wave_count > (l->max_waves ? l->max_waves : ARGAND_WATER_MAX_WAVES)) {
+            snprintf(at, sizeof at, "surfaces[%zu].waves", i);
+            return past(c, at, o->surfaces[i].wave_count, "waves", l->max_waves, ARGAND_WATER_MAX_WAVES, "maxWaves");
+        }
+    for (size_t i = 0; i < o->thickness_count; ++i)
+        if (o->thickness[i].change_count > (l->max_changes ? l->max_changes : ARGAND_SIM_MAX_CHANGES)) {
+            snprintf(at, sizeof at, "thickness[%zu].changes", i);
+            return past(c, at, o->thickness[i].change_count, "changes", l->max_changes, ARGAND_SIM_MAX_CHANGES, "maxChanges");
+        }
+    for (size_t i = 0; i < o->emitter_count; ++i)
+        if (o->emitters[i].collider_count > (l->max_colliders ? l->max_colliders : ARGAND_SIM_MAX_COLLIDERS)) {
+            snprintf(at, sizeof at, "emitters[%zu].colliders", i);
+            return past(c, at, o->emitters[i].collider_count, "colliders", l->max_colliders, ARGAND_SIM_MAX_COLLIDERS, "maxColliders");
+        }
     for (size_t i = 0; i < o->surface_count; ++i) {
         const ArgandSimSurface *q = &o->surfaces[i];
         for (size_t j = 0; j < i; ++j) if (o->surfaces[j].id == q->id) return row_fail(c, "surfaces", i, "id", "Another surface has this id");

@@ -39,7 +39,7 @@ static const ArgandCellStyle ink = {.foreground={210,225,250,255},.background={0
 
 static ArgandLabelOptions label(ArgandByteView text)
 {
-    return (ArgandLabelOptions){.text=text,.style={.width={.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_TWO},.wrap=ARGAND_WRAP_WORD,.align=ARGAND_TEXT_ALIGN_START,
+    return (ArgandLabelOptions){.text=text,.style={.width={.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_TWO},.wrap=ARGAND_WRAP_WORD,.align=ARGAND_ALIGN_START,
         .direction=ARGAND_DIRECTION_AUTO,.tab_stop=4,.ellipsis=true,.color=ink}};
 }
 
@@ -89,7 +89,7 @@ static void two_compositions_and_lifetimes(void)
     spans[0].columns = 1;
 
     const ArgandBoxLayout body = {.kind=ARGAND_BOX_LAYOUT_COLUMN,.fallback={.grow_columns=true}};
-    const ArgandBoxLayout center = {.kind=ARGAND_BOX_LAYOUT_STACK,.horizontal=ARGAND_BOX_CENTER,.vertical=ARGAND_BOX_CENTER};
+    const ArgandBoxLayout center = {.kind=ARGAND_BOX_LAYOUT_STACK,.horizontal=ARGAND_ALIGN_CENTER,.vertical=ARGAND_ALIGN_CENTER};
     CHECK(argand_box_layout_mount(tree,panel,visible,&body,&list) == ARGAND_RESULT_OK);
     CHECK(argand_box_layout_mount(tree,well,visible,&center,&stack) == ARGAND_RESULT_OK);
 
@@ -178,7 +178,7 @@ static void stock_resize_and_style_changes(void)
     glyph(tree,0,0,"+",node);
     glyph(tree,2,0,"-",node);
     panel.title = label((ArgandByteView){"B",1});
-    panel.title.style.align = ARGAND_TEXT_ALIGN_CENTER;
+    panel.title.style.align = ARGAND_ALIGN_CENTER;
     CHECK(argand_panel_set(tree,node,&panel) == ARGAND_RESULT_OK);
     glyph(tree,2,0,"-",node);
     CHECK(argand_tree_publish(tree,(ArgandCellSize){5,2}) == ARGAND_RESULT_OK);

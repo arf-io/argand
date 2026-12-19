@@ -15,7 +15,10 @@ import (
 
 // GlyphStyle is what pictures are drawn with: 3D views, simulations, plots,
 // big digits, layers, skies and backgrounds. GlyphsAsDrawn leaves each its own
-// sampling; any other takes the place of all of them.
+// sampling; any other takes the place of all of them. A part takes the styles it
+// draws: a canvas takes GlyphsCell to GlyphsHybrid, a backdrop's grid GlyphsSamples,
+// GlyphsHalfBlock, GlyphsHalfColumns, GlyphsCell and GlyphsDither, and a tree
+// GlyphsAsDrawn to GlyphsShapesSextants.
 type GlyphStyle uint32
 
 const (
@@ -32,6 +35,10 @@ const (
 	GlyphsGlow           GlyphStyle = C.ARGAND_GLYPHS_GLOW
 	GlyphsShades         GlyphStyle = C.ARGAND_GLYPHS_SHADES
 	GlyphsShapesSextants GlyphStyle = C.ARGAND_GLYPHS_SHAPES_SEXTANTS
+	GlyphsHybrid         GlyphStyle = C.ARGAND_GLYPHS_HYBRID
+	GlyphsHalfColumns    GlyphStyle = C.ARGAND_GLYPHS_HALF_COLUMNS
+	GlyphsSamples        GlyphStyle = C.ARGAND_GLYPHS_SAMPLES
+	GlyphsDither         GlyphStyle = C.ARGAND_GLYPHS_DITHER
 )
 
 // SetGlyphStyle draws every picture of the tree in one style. The next

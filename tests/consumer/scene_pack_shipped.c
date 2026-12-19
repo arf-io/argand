@@ -30,7 +30,7 @@ static const char *const pack_files[] = {"operations", "writing", "sky", "window
                                          "exhibit_oblique", "exhibit_palettes", "exhibit_radio", "exhibit_writing", "exhibit_tidewatch",
                                          "exhibit_ramps", "exhibit_logbook"};
 #define PACK_COUNT ((int)(sizeof pack_files / sizeof *pack_files))
-/* The Studio lists at most this many components (apps/studio/packs.c, ITEMS_MAX). */
+/* Argand Stage lists at most this many components (apps/studio/packs.c, ITEMS_MAX). */
 enum { STUDIO_ITEMS_MAX = 512 };
 
 static char *slurp(const char *path, size_t *length)

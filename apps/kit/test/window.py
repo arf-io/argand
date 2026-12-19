@@ -864,34 +864,51 @@ def detach_in_step(work, env, x):
           (status, text[-400:], open(os.path.join(work, "detach.err")).read()[-600:]))
 
 
+def motion_changes(shots):
+    """Count substantial changes between successive live samples."""
+    previous = None
+    changes = 0
+    for k, path in enumerate(shots):
+        _, _, picture = read_png(path)
+        lit = len({p for row in picture[::4] for p in row[::4]})
+        check("motion: capture %d is not blank" % k, lit > 50, lit)
+        if previous is not None:
+            differing = sum(a != b for row_a, row_b in zip(previous[::2], picture[::2])
+                            for a, b in zip(row_a[::2], row_b[::2]))
+            print("     captures %d -> %d: %d sampled pixels changed" % (k - 1, k, differing))
+            changes += differing > 1000
+        previous = picture
+    return changes
+
+
 def motion(work, env, x):
-    """A starfield with exposure trails moves in the window at the tree's cadence."""
+    """A starfield with exposure trails keeps moving in the window."""
     pattern = os.path.join(work, "oblique-%d.png")
     proc = subprocess.Popen([GALLERY, "--exhibit", "oblique", "--inside", "--gui", "--size", "100x30"],
                             env=dict(env, AK_GTK_CAPTURE=pattern), cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=open(os.path.join(work, "oblique.err"), "w"))
-    # Three captures, a second apart at the least; a slow build (Debug, a
-    # sanitizer) takes longer to show the frames they need.
+    # The capture timer can sample the same painted frame twice when the
+    # renderer is slow. Leave room for repeats while looking for two moves.
     end = time.monotonic() + 40
-    while time.monotonic() < end and proc.poll() is None and \
-            len([f for f in os.listdir(work) if f.startswith("oblique-") and f.endswith(".png")]) < 4:
+    def captures():
+        return sorted(f for f in os.listdir(work) if f.startswith("oblique-") and f.endswith(".png"))
+
+    while time.monotonic() < end and proc.poll() is None and len(captures()) < 6:
         time.sleep(0.2)
-    proc.send_signal(signal.SIGTERM)
-    try:
-        proc.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-    shots = sorted(f for f in os.listdir(work) if f.startswith("oblique-") and f.endswith(".png"))
-    check("motion: three or more captures a second apart", len(shots) >= 3, shots)
-    pictures = [read_png(os.path.join(work, f))[2] for f in shots[:4]]
-    for k in range(1, len(pictures)):
-        a, b = pictures[k - 1], pictures[k]
-        differing = sum(1 for y in range(0, len(a), 2) for xx in range(0, len(a[0]), 2) if a[y][xx] != b[y][xx])
-        lit = len({p for row in b[::4] for p in row[::4]})
-        print("     %s -> %s: %d of %d sampled pixels changed, %d distinct colours" %
-              (shots[k - 1], shots[k], differing, (len(a) // 2) * (len(a[0]) // 2), lit))
-        check("motion: the sky moved between captures %d and %d" % (k - 1, k), differing > 1000, differing)
-        check("motion: capture %d is not blank" % k, lit > 50, lit)
+    # Take the list before signalling. The harness also writes a PNG on close.
+    shots = captures()[:6]
+    running = proc.poll() is None
+    if running:
+        proc.send_signal(signal.SIGTERM)
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+    check("motion: the Gallery stayed open for the live samples", running)
+    if check("motion: three or more live captures", len(shots) >= 3, shots):
+        changes = motion_changes([os.path.join(work, f) for f in shots])
+        check("motion: the sky moved at least twice", changes >= 2, changes)
 
 
 def main():

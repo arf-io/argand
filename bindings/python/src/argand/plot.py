@@ -14,7 +14,7 @@ from ._base import counted
 from ._bridge import Hooks, run
 from ._values import point2, rgba, rgba_tuple, write_rgba
 from .animation import Easing
-from .canvas import CellRule, LineRule, SampleAverage, SamplingMode
+from .canvas import CellRule, LineRule, SampleAverage, GlyphStyle
 from .mix import MixOptions
 from .raw import ffi, lib
 from .skin import glyph_native
@@ -209,7 +209,7 @@ class PlotOptions:
     equal_units: bool = False
     sample_colors: bool = False
     ascii: bool = False
-    sampling: int = SamplingMode.CELL
+    sampling: int = GlyphStyle.CELL
     preferred: tuple = (0, 0)
     foreground: tuple = (255, 255, 255, 255)
     background: tuple = (0, 0, 0, 0)
@@ -280,7 +280,7 @@ class DigitsOptions:
     minimum_digits: int = 0
     glyph: str = ""
     stroke: int = 0
-    sampling: int = SamplingMode.CELL
+    sampling: int = GlyphStyle.CELL
     average: int = SampleAverage.LINEAR
     ink: DigitsInk = field(default_factory=DigitsInk)
     text: str = ""

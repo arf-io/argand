@@ -109,15 +109,22 @@ func DecodeSpatialOBJ(source string) (*SpatialMesh, error) {
 }
 
 // SpatialOBJOptions with StrictPolygons rejects nonplanar and
-// self-crossing polygons instead of cutting them.
-type SpatialOBJOptions struct{ StrictPolygons bool }
+// self-crossing polygons instead of cutting them. MaxNumberBytes is the
+// longest number or index, in bytes (zero: 128), and MaxFaceVertices the
+// most corners of one face (zero: 256); past either is OutOfRange.
+type SpatialOBJOptions struct {
+	StrictPolygons  bool
+	MaxNumberBytes  uint32
+	MaxFaceVertices uint32
+}
 
 func DecodeSpatialOBJWith(source string, options SpatialOBJOptions) (*SpatialMesh, error) {
 	if err := ensureABI(); err != nil {
 		return nil, err
 	}
 	state := &spatialMeshState{}
-	native := C.ArgandSpatialObjOptions{strict_polygons: C.bool(options.StrictPolygons)}
+	native := C.ArgandSpatialObjOptions{strict_polygons: C.bool(options.StrictPolygons),
+		max_number_bytes: C.uint32_t(options.MaxNumberBytes), max_face_vertices: C.uint32_t(options.MaxFaceVertices)}
 	err := check(C.argand_spatial_mesh_decode_obj_with(nil, nativeBytes(source), &native, &state.native))
 	runtime.KeepAlive(source)
 	if err != nil {

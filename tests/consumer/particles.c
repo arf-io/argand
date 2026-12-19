@@ -138,6 +138,48 @@ static int limits(void)
     CHECK(argand_particle_emitter_sample(emitter,1000000,samples,2,&count) == ARGAND_RESULT_OUT_OF_RANGE);
     CHECK(samples[0].id == 999 && count == 99);
     argand_particle_emitter_destroy(emitter);
+
+    /* The caps on capacity, births and trail samples are settings: past the stock value only when raised. */
+    ArgandParticleEmitterOptions big = fixed();
+    big.capacity = ARGAND_PARTICLE_MAX_CAPACITY + 1;
+    CHECK(argand_particle_emitter_create(NULL,&big,&emitter) == ARGAND_RESULT_OUT_OF_RANGE);
+    big.max_capacity = ARGAND_PARTICLE_MAX_CAPACITY + 1;
+    CHECK(argand_particle_emitter_create(NULL,&big,&emitter) == ARGAND_RESULT_OK);
+    argand_particle_emitter_destroy(emitter);
+    big.births_per_tick = ARGAND_PARTICLE_MAX_BATCH + 1;
+    CHECK(argand_particle_emitter_create(NULL,&big,&emitter) == ARGAND_RESULT_OUT_OF_RANGE);
+    big.max_births_per_tick = ARGAND_PARTICLE_MAX_BATCH + 1;
+    CHECK(argand_particle_emitter_create(NULL,&big,&emitter) == ARGAND_RESULT_OK);
+    argand_particle_emitter_destroy(emitter);
+    big.max_capacity = 3;
+    CHECK(argand_particle_emitter_create(NULL,&big,&emitter) == ARGAND_RESULT_OUT_OF_RANGE);
+
+    const ArgandParticleEmitterOptions trailed = fixed();
+    CHECK(argand_particle_emitter_create(NULL,&trailed,&emitter) == ARGAND_RESULT_OK);
+    enum { LONG = ARGAND_PARTICLE_MAX_TRAIL_SAMPLES + 4 };
+    ArgandParticleSample trail[LONG];
+    ArgandParticleTrailOptions long_trail = {.spacing_us = 10000, .samples = LONG};
+    CHECK(argand_particle_emitter_trail(emitter,0,1400000,long_trail,trail,LONG,&count) == ARGAND_RESULT_OUT_OF_RANGE);
+    long_trail.max_samples = LONG;
+    CHECK(argand_particle_emitter_trail(emitter,0,1400000,long_trail,trail,LONG,&count) == ARGAND_RESULT_OK && count == LONG);
+    for (size_t i = 0; i < LONG; ++i) CHECK(trail[i].id == 0 && trail[i].age_us == 400000 - (LONG - i) * 10000);
+    argand_particle_emitter_destroy(emitter);
+
+    /* One cell of 129 bytes: an e under 64 combining acute accents. */
+    char tall[130] = "e";
+    for (int i = 0; i < 64; ++i) { tall[1 + 2*i] = (char)0xcc; tall[2 + 2*i] = (char)0x81; }
+    ArgandParticleViewOptions view = argand_particle_view_options_default();
+    view.paint.glyph = (ArgandByteView){tall,129};
+    ArgandTree *tree;
+    ArgandNodeId node;
+    CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
+    const ArgandMountOptions shown = {.enabled=true};
+    CHECK(argand_particle_view_mount(tree,(ArgandNodeId){0},shown,&view,&node) == ARGAND_RESULT_OUT_OF_RANGE);
+    view.paint.max_glyph_bytes = 129;
+    CHECK(argand_particle_view_mount(tree,(ArgandNodeId){0},shown,&view,&node) == ARGAND_RESULT_OK);
+    view.paint.glyph = (ArgandByteView){"*",1};
+    CHECK(argand_particle_view_set(tree,node,&view) == ARGAND_RESULT_OK);
+    argand_tree_destroy(tree);
     return 0;
 }
 

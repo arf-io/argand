@@ -1,7 +1,9 @@
 # Text effect recipes
 
-These are effects you put together yourself. For the 36 that come ready, by
-name, go to [stock transitions](#the-36-named-transitions). An effect paints a text
+A word can fade in letter by letter, come up out of a scramble, or fall into place
+one character at a time. These are effects you put together yourself. For the 36
+that come ready, by name, go to
+[stock transitions](#the-36-named-transitions). An effect paints a text
 layout, the same one you measured with. For each frame set
 `ArgandTextPaintOptions.elapsed_us` to how long it has been running, say whether
 motion is full or reduced, and paint. Inside a component's paint callback, use

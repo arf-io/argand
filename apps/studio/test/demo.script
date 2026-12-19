@@ -12,7 +12,7 @@ click 8 9
 wait 400
 click-on @to=12 BUILD
 wait 200
-click 8 35
+click 8 27
 wait 400
 drag 113 22 113 26 500
 wait 400

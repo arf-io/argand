@@ -49,8 +49,8 @@ static ArgandResult copy_layout(const ArgandAllocator *allocator, const ArgandBo
                                 BoxState **out)
 {
     if (!layout || layout->kind < ARGAND_BOX_LAYOUT_ROW || layout->kind > ARGAND_BOX_LAYOUT_STACK ||
-        layout->horizontal < ARGAND_BOX_START || layout->horizontal > ARGAND_BOX_END ||
-        layout->vertical < ARGAND_BOX_START || layout->vertical > ARGAND_BOX_END ||
+        layout->horizontal < ARGAND_ALIGN_START || layout->horizontal > ARGAND_ALIGN_END ||
+        layout->vertical < ARGAND_ALIGN_START || layout->vertical > ARGAND_ALIGN_END ||
         !valid_item(layout->fallback) || (layout->item_count && !layout->items))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     if (layout->item_count > (SIZE_MAX - sizeof(BoxState)) / sizeof(ArgandBoxItem))
@@ -157,12 +157,12 @@ static void distribute(BoxChild *children, size_t count, uint64_t amount, bool g
     }
 }
 
-static uint32_t align_offset(ArgandBoxAlign align, uint32_t available, uint32_t size)
+static uint32_t align_offset(ArgandAlign align, uint32_t available, uint32_t size)
 {
     const uint32_t slack = subtract_extent(available, size);
     switch (align) {
-        case ARGAND_BOX_END: return slack;
-        case ARGAND_BOX_CENTER: return slack / 2;
+        case ARGAND_ALIGN_END: return slack;
+        case ARGAND_ALIGN_CENTER: return slack / 2;
         default: return 0;
     }
 }
@@ -248,7 +248,7 @@ static ArgandResult arrange_line(const ArgandBoxLayout *layout, ArgandLayoutCont
 
     uint64_t used = gaps;
     for (size_t i = 0; i < count && used < available; ++i) used += children[i].main_size;
-    const ArgandBoxAlign align = row ? layout->horizontal : layout->vertical;
+    const ArgandAlign align = row ? layout->horizontal : layout->vertical;
     uint64_t cursor = align_offset(align, available, (uint32_t)(used < available ? used : available));
     for (size_t i = 0; i < count && cursor < available; ++i) {
         const ArgandBoxItem item = item_at(layout, i);

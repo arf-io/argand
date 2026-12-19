@@ -34,7 +34,7 @@ extern "C" {
  *             (t mod period) * 1024 / period + phase * 1024 / 360.
  *   DIAGONAL  u = (X cos a + Y sin a) + p at angle a.
  *   WAVE      u = X + sin(Y + p) * wave_amplitude / 1300 + p.
- *   ROTATION  u = X cos p + Y sin p: the gradient turns once a period.
+ *   ROTATING_LINEAR  u = X cos p + Y sin p: the gradient turns once a period.
  *   PLASMA    u = (sum of four sines of X + p, Y - p, (X + Y) / 2 + 2p and
  *             the radius of (X mod 8192, Y mod 8192) - 3p, + 4000) * 1024 /
  *             8000 + p, with an integer square root.
@@ -59,13 +59,8 @@ extern "C" {
  * by star_peak, and at 8 thousandths or more it draws a glyph of its set
  * in a hashed star_palette color mixed over the cell by the amount. */
 
-typedef enum ArgandPromptMaterialEffect {
-    ARGAND_PROMPT_MATERIAL_SOLID, ARGAND_PROMPT_MATERIAL_LINEAR, ARGAND_PROMPT_MATERIAL_DIAGONAL, ARGAND_PROMPT_MATERIAL_WAVE,
-    ARGAND_PROMPT_MATERIAL_ROTATION, ARGAND_PROMPT_MATERIAL_PLASMA
-} ArgandPromptMaterialEffect;
-typedef enum ArgandPromptMaterialColor {
-    ARGAND_PROMPT_MATERIAL_PALETTE, ARGAND_PROMPT_MATERIAL_HUE_WHEEL, ARGAND_PROMPT_MATERIAL_RGB_SINE
-} ArgandPromptMaterialColor;
+/* The effect is an ArgandPattern (paint_sample.h), SOLID to PLASMA. */
+/* The colour is an ArgandPatternColor (paint_sample.h). */
 /* How a cell shows the field:
  *   CELL        the field at the cell's top left corner is the background.
  *   UPPER_HALF  an upper half block: the field a quarter of the way down
@@ -120,8 +115,6 @@ typedef enum ArgandPromptMaterialStarGlyphs {
     ARGAND_PROMPT_STARS_MIXED, ARGAND_PROMPT_STARS_BRAILLE, ARGAND_PROMPT_STARS_PUNCTUATION, ARGAND_PROMPT_STARS_MATH,
     ARGAND_PROMPT_STARS_CUSTOM
 } ArgandPromptMaterialStarGlyphs;
-
-enum { ARGAND_PROMPT_MATERIAL_COLORS = 8, ARGAND_PROMPT_MATERIAL_GLYPHS = 32 };
 
 /* The text a layout draws besides the input row, by layout. Each is drawn
  * as given, one line; an empty caption draws nothing. The stock materials
@@ -179,8 +172,7 @@ typedef struct ArgandPromptMaterialHueHook {
     ArgandResult (*hue)(void *user, const ArgandPromptMaterial *material, uint64_t ms, int64_t index, ArgandRgba *out);
     void *user;
 } ArgandPromptMaterialHueHook;
-/* A layout region's cell formula in place of the stock one. */
-typedef struct ArgandPromptMaterialShadeHook { ArgandCellShade shade; void *context; } ArgandPromptMaterialShadeHook;
+/* A layout region's cell formula in place of the stock one: an ArgandShadeHook (shade.h). */
 
 /* The material record. Ranges (argand_prompt_material_valid refuses others):
  *   seed                 any; origin_x, origin_y  within +-1000000 cells
@@ -188,16 +180,22 @@ typedef struct ArgandPromptMaterialShadeHook { ArgandCellShade shade; void *cont
  *   scale                1..65536 cells one turn of the field spans
  *   aspect               1..100000 thousandths of a column a row counts
  *   wave_amplitude       0..100000     saturation, brightness, grain  0..1000
- *   palette_count        1..8          focus_row  -1 (the middle) ..1000000
+ *   palette_count        at least 1, with palette   focus_row  -1 (the middle) ..1000000
  *   row_speed            1..1000000    row_saturation, row_brightness  0..1000
- *   star_density         0..1000       glyph_count  0..32
+ *   star_density         0..1000       glyph_count  any, with glyphs when not 0
  *   star_period_ms       1..1000000    star_period_range_ms  0..1000000
  *   star_duty, star_attack, star_floor, star_peak  0..1000
- *   star_palette_count   1..8          hue_step, hue_speed  +-360000
+ *   star_palette_count   at least 1, with star_palette   hue_step, hue_speed  +-360000
  *   hue_saturation, hue_brightness, text_scrim  0..1000
  *   value                0..1000000    border  rounded, square, double, heavy
  *   text, captions       valid UTF-8 (the document the material opens with,
  *                        and the layout's captions)
+ *   caption_count        0..ARGAND_PROMPT_MATERIAL_CAPTIONS, with captions when not 0
+ * The palette, glyphs, star palette and captions are borrowed while drawn;
+ * the prompt surface copies them with the text. The captions are indexed by
+ * ArgandPromptMaterialCaption, and one past caption_count is empty. A stock
+ * material points at the library's captions: to change one, copy them into
+ * storage of your own first.
  * Colors are read without their alpha. hue_speed turns the hue that many
  * degrees a second; the hue of index i is base_hue + i * hue_step plus
  * that, at hue_saturation and hue_brightness (HSV). The input row's text is
@@ -209,8 +207,8 @@ typedef struct ArgandPromptMaterialShadeHook { ArgandCellShade shade; void *cont
  * set, draw the controls and scope layouts' interference graph and the
  * ribbon's wave in place of argand_prompt_material_graph and _wave. */
 struct ArgandPromptMaterial {
-    ArgandPromptMaterialEffect effect;
-    ArgandPromptMaterialColor color;
+    ArgandPattern effect;
+    ArgandPatternColor color;
     ArgandPromptMaterialPixels pixels;
     ArgandPromptMaterialLayout layout;
     uint32_t seed;
@@ -218,7 +216,7 @@ struct ArgandPromptMaterial {
     uint32_t period_ms;
     int32_t phase, angle, scale, aspect, wave_amplitude, base_hue;
     int32_t saturation, brightness, grain;
-    ArgandRgba palette[ARGAND_PROMPT_MATERIAL_COLORS];
+    const ArgandRgba *palette;
     uint32_t palette_count;
     bool bands;
     int32_t focus_row;
@@ -226,11 +224,11 @@ struct ArgandPromptMaterial {
     bool stars;
     int32_t star_density;
     ArgandPromptMaterialStarGlyphs star_glyphs;
-    uint32_t glyphs[ARGAND_PROMPT_MATERIAL_GLYPHS];
+    const uint32_t *glyphs;         /* The custom star glyphs, glyph_count of them. */
     uint32_t glyph_count;
     uint32_t star_period_ms, star_period_range_ms;
     int32_t star_duty, star_attack, star_floor, star_peak;
-    ArgandRgba star_palette[ARGAND_PROMPT_MATERIAL_COLORS];
+    const ArgandRgba *star_palette;
     uint32_t star_palette_count;
     ArgandRgba foreground, base;
     int32_t hue_step, hue_speed, hue_saturation, hue_brightness;
@@ -242,18 +240,18 @@ struct ArgandPromptMaterial {
     int32_t value;                  /* The live value, thousandths of a bar. */
     bool modal;
     ArgandByteView text;
-    ArgandByteView captions[ARGAND_PROMPT_MATERIAL_CAPTIONS];
+    const ArgandByteView *captions; /* caption_count of them, by ArgandPromptMaterialCaption. */
+    uint32_t caption_count;
     const ArgandPaint *paint;
     ArgandPromptMaterialFieldHook field;
     ArgandPromptMaterialStarHook star;
     ArgandPromptMaterialHueHook hue;
-    ArgandPromptMaterialShadeHook graph, wave;
+    ArgandShadeHook graph, wave;
 };
 
-typedef struct ArgandPromptMaterialInfo { const char *name, *description; } ArgandPromptMaterialInfo;
 
 size_t argand_prompt_material_count(void);
-ArgandResult argand_prompt_material_info(size_t index, ArgandPromptMaterialInfo *out);
+ArgandResult argand_prompt_material_info(size_t index, ArgandNameInfo *out);
 /* The index of a material by name; unknown names are INVALID_ARGUMENT. */
 ArgandResult argand_prompt_material_find(const char *name, size_t *index);
 /* The named stock material, complete: change any member before drawing. */

@@ -3,11 +3,12 @@ import type { RawArena } from "./raw.js";
 export type Glyph = string;
 export declare const glyphRampKinds: readonly ["solid", "eighthsRight", "eighthsUp", "brailleRight", "brailleUp", "shade", "squares", "line", "ascii"];
 export type GlyphRampKind = typeof glyphRampKinds[number];
-/** A stock ramp by name, or two to nine coverage steps from untouched to full. */
+/** A stock ramp by name, or two or more coverage steps from untouched to full. A progress bar copies them. */
 export type GlyphRamp = GlyphRampKind | readonly Glyph[];
-/** Glyphs repeated along a run of cells; a nonzero step makes them travel under full motion. */
+/** Glyphs repeated along a run of cells; a nonzero step makes them travel under full motion. A rule, a wait
+ * mark and a caret copy the glyphs. */
 export interface GlyphPattern {
-    /** Up to eight glyphs, or a string holding one glyph per scalar. */
+    /** Any number of glyphs, or a string holding one glyph per scalar; none selects the stock glyph. */
     readonly glyphs: readonly Glyph[] | string;
     readonly offset?: number;
     readonly stepUs?: bigint;

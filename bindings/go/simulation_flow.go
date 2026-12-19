@@ -35,7 +35,7 @@ type FlowSample struct {
 
 // Sample evaluates a fresh snapshot at the caller's microsecond timestamp.
 func (flow Flow) Sample(timeUs uint64) (FlowSample, error) {
-	if len(flow.Stages) > C.ARGAND_FLOW_MAX_STAGES || len(flow.Inputs) > C.ARGAND_FLOW_MAX_INPUTS {
+	if len(flow.Stages) > C.ARGAND_FLOW_MAX_STAGES {
 		return FlowSample{}, OutOfRange
 	}
 	var arena RawArena
@@ -57,17 +57,25 @@ func (flow Flow) Sample(timeUs uint64) (FlowSample, error) {
 	}
 	native := C.ArgandFlow{stages: unsafe.SliceData(stages), stage_count: C.size_t(len(stages)),
 		inputs: unsafe.SliceData(inputs), input_count: C.size_t(len(inputs))}
-	var out C.ArgandFlowSample
+	ports, err := nativeSlice[C.ArgandFlowPort](&arena, len(stages)+1)
+	if err != nil {
+		return FlowSample{}, err
+	}
+	retained, err := nativeSlice[C.double](&arena, len(stages))
+	if err != nil {
+		return FlowSample{}, err
+	}
+	out := C.ArgandFlowSample{ports: unsafe.SliceData(ports), retained: unsafe.SliceData(retained), capacity: C.size_t(len(stages))}
 	if err := check(C.argand_flow_sample(&native, C.ArgandTimeUs(timeUs), &out)); err != nil {
 		return FlowSample{}, err
 	}
 	count := int(out.stage_count)
 	sample := FlowSample{Ports: make([]FlowPort, count+1), Retained: make([]float64, count)}
 	for i := range sample.Ports {
-		sample.Ports[i] = FlowPort{Volume: float64(out.ports[i].volume), Rate: float64(out.ports[i].rate)}
+		sample.Ports[i] = FlowPort{Volume: float64(ports[i].volume), Rate: float64(ports[i].rate)}
 	}
 	for i := range sample.Retained {
-		sample.Retained[i] = float64(out.retained[i])
+		sample.Retained[i] = float64(retained[i])
 	}
 	return sample, nil
 }

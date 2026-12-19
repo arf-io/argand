@@ -31,7 +31,7 @@ static Fixture fixture(const ArgandStatusAreaOptions *options)
     const ArgandPanelOptions screen = {.fill = ground};
     CHECK(argand_tree_create(NULL,&f.tree) == ARGAND_RESULT_OK);
     CHECK(argand_panel_mount(f.tree,(ArgandNodeId){0},display,&screen,&root) == ARGAND_RESULT_OK);
-    const ArgandBoxLayout place = {.kind=ARGAND_BOX_LAYOUT_STACK,.padding={.left=2,.top=3,.right=0,.bottom=0},.gap=0,.horizontal=ARGAND_BOX_START,.vertical=ARGAND_BOX_START,
+    const ArgandBoxLayout place = {.kind=ARGAND_BOX_LAYOUT_STACK,.padding={.left=2,.top=3,.right=0,.bottom=0},.gap=0,.horizontal=ARGAND_ALIGN_START,.vertical=ARGAND_ALIGN_START,
                                    .fallback={.columns={.min=30,.max=30,.bounded=true},.rows={.min=5,.max=5,.bounded=true},.grow_columns=false,.grow_rows=false},.items=NULL,.item_count=0};
     CHECK(argand_box_layout_mount(f.tree,root,display,&place,&slot) == ARGAND_RESULT_OK);
     CHECK(argand_status_area_mount(f.tree,slot,interactive,options,&f.area) == ARGAND_RESULT_OK);
@@ -180,12 +180,122 @@ static void wait_sequence(void)
     argand_tree_destroy(tree);
 }
 
+/* The limits are the options': past 48 messages a full area forgets the oldest finished one, and refuses only when
+ * all it keeps are live; actions and key bytes follow their settings. */
+static void limits(void)
+{
+    ArgandStatusAreaOptions o = {.text = {.color=ink,.alpha=1}};
+    Fixture f = fixture(&o);
+    uint64_t first = 0, id = 0;
+    for (int i = 0; i < 200; ++i) {
+        CHECK(argand_status_post(f.tree,f.area,&(ArgandStatusMessage){.text = TEXT("tick"), .duration_us = 1000},&id) == ARGAND_RESULT_OK);
+        if (!i) first = id;
+        f.now += 2000;
+        publish(&f);
+    }
+    ArgandStatusRecord r;
+    CHECK(argand_status_record(f.tree,f.area,first,&r) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_status_record(f.tree,f.area,id,&r) == ARGAND_RESULT_OK && r.state == ARGAND_STATUS_EXPIRED);
+    /* Live messages are never forgotten: 48 that never expire fill it. */
+    for (int i = 0; i < ARGAND_STATUS_MAX_MESSAGES; ++i)
+        CHECK(argand_status_post(f.tree,f.area,&(ArgandStatusMessage){.text = TEXT("stay")},NULL) == ARGAND_RESULT_OK);
+    CHECK(argand_status_post(f.tree,f.area,&(ArgandStatusMessage){.text = TEXT("one more")},NULL) == ARGAND_RESULT_OUT_OF_RANGE);
+    o.max_messages = 100;
+    CHECK(argand_status_area_set(f.tree,f.area,&o) == ARGAND_RESULT_OK);
+    CHECK(argand_status_post(f.tree,f.area,&(ArgandStatusMessage){.text = TEXT("one more")},NULL) == ARGAND_RESULT_OK);
+    const ArgandStatusAction five[] = {{.id=1,.label=TEXT("a")},{.id=2,.label=TEXT("b")},{.id=3,.label=TEXT("c")},
+                                       {.id=4,.label=TEXT("d")},{.id=5,.label=TEXT("e")}};
+    ArgandStatusMessage asking = {.text = TEXT("pick"), .actions = five, .action_count = 5};
+    CHECK(argand_status_post(f.tree,f.area,&asking,NULL) == ARGAND_RESULT_OUT_OF_RANGE);
+    o.max_actions = 5;
+    CHECK(argand_status_area_set(f.tree,f.area,&o) == ARGAND_RESULT_OK);
+    CHECK(argand_status_post(f.tree,f.area,&asking,NULL) == ARGAND_RESULT_OK);
+    char key[100];
+    memset(key,'k',sizeof key);
+    ArgandStatusMessage keyed = {.text = TEXT("keyed"), .key = {key,ARGAND_STATUS_MAX_KEY_BYTES + 1}};
+    CHECK(argand_status_post(f.tree,f.area,&keyed,NULL) == ARGAND_RESULT_OUT_OF_RANGE);
+    keyed.key.count = ARGAND_STATUS_MAX_KEY_BYTES;
+    CHECK(argand_status_post(f.tree,f.area,&keyed,NULL) == ARGAND_RESULT_OK);
+    o.max_key_bytes = sizeof key;
+    CHECK(argand_status_area_set(f.tree,f.area,&o) == ARGAND_RESULT_OK);
+    keyed.key.count = sizeof key;
+    keyed.coalesce = ARGAND_STATUS_COALESCE_COUNT;
+    uint64_t k1, k2;
+    CHECK(argand_status_post(f.tree,f.area,&keyed,&k1) == ARGAND_RESULT_OK);
+    CHECK(argand_status_post(f.tree,f.area,&keyed,&k2) == ARGAND_RESULT_OK && k1 == k2);
+    argand_tree_destroy(f.tree);
+}
+
+static uint64_t post(const Fixture *f, const char *s, ArgandResult expected)
+{
+    const ArgandStatusMessage m = text(s,ARGAND_STATUS_STATIC,0);
+    uint64_t id = 0;
+    CHECK(argand_status_post(f->tree,f->area,&m,&id) == expected);
+    return id;
+}
+
+/* An area of the stock limit holds 48 messages. One more takes the place of the oldest that has finished, expired
+ * or dismissed, and the rest keep the order they came in; only live messages, and important ones not yet
+ * acknowledged, fill it. A board that announces for ever, dismissing each announcement as the next comes, never
+ * runs out. */
+static void long_life(void)
+{
+    const ArgandStatusAreaOptions o = {.text = {.color=ink,.alpha=1}};
+    Fixture f = fixture(&o);
+    ArgandStatusRecord r;
+    const uint64_t a = post(&f,"A",ARGAND_RESULT_OK), x = post(&f,"X",ARGAND_RESULT_OK), c = post(&f,"C",ARGAND_RESULT_OK);
+    CHECK(argand_status_dismiss(f.tree,f.area,x) == ARGAND_RESULT_OK);
+    for (int i = 3; i < 48; ++i) CHECK(argand_status_dismiss(f.tree,f.area,post(&f,"gone",ARGAND_RESULT_OK)) == ARGAND_RESULT_OK);
+    const uint64_t d = post(&f,"D",ARGAND_RESULT_OK);     /* the 49th, in the place X had */
+    CHECK(argand_status_record(f.tree,f.area,x,&r) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(record(&f,a).state == ARGAND_STATUS_SHOWN && record(&f,c).state == ARGAND_STATUS_SHOWN && record(&f,d).state == ARGAND_STATUS_SHOWN);
+    publish(&f);
+    CHECK(glyph_is(cell(&f,2,3),"A") && glyph_is(cell(&f,2,4),"C") && glyph_is(cell(&f,2,5),"D"));
+    uint64_t last = d;
+    for (int i = 0; i < 200; ++i) {
+        const uint64_t next = post(&f,"next",ARGAND_RESULT_OK);
+        CHECK(argand_status_dismiss(f.tree,f.area,last) == ARGAND_RESULT_OK);
+        last = next;
+    }
+    CHECK(record(&f,a).state == ARGAND_STATUS_SHOWN && record(&f,last).state == ARGAND_STATUS_SHOWN);
+    argand_tree_destroy(f.tree);
+
+    /* 48 live messages: one more is refused until one of them is dismissed. */
+    f = fixture(&o);
+    const uint64_t first = post(&f,"live",ARGAND_RESULT_OK);
+    for (int i = 1; i < 48; ++i) post(&f,"live",ARGAND_RESULT_OK);
+    post(&f,"one more",ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_status_dismiss(f.tree,f.area,first) == ARGAND_RESULT_OK);
+    post(&f,"one more",ARGAND_RESULT_OK);
+    argand_tree_destroy(f.tree);
+
+    /* 48 important messages that have expired keep their places until one is acknowledged. */
+    f = fixture(&o);
+    ArgandStatusMessage urgent = text("urgent",ARGAND_STATUS_STATIC,100000);
+    urgent.important = true;
+    uint64_t oldest = 0, id = 0;
+    for (int i = 0; i < 48; ++i) {
+        CHECK(argand_status_post(f.tree,f.area,&urgent,&id) == ARGAND_RESULT_OK);
+        if (!i) oldest = id;
+    }
+    f.now = 200000;
+    publish(&f);
+    CHECK(record(&f,oldest).state == ARGAND_STATUS_EXPIRED);
+    post(&f,"later",ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_status_acknowledge(f.tree,f.area,oldest) == ARGAND_RESULT_OK);
+    post(&f,"later",ARGAND_RESULT_OK);
+    CHECK(argand_status_record(f.tree,f.area,oldest,&r) == ARGAND_RESULT_OUT_OF_RANGE);
+    argand_tree_destroy(f.tree);
+}
+
 int main(void)
 {
     queue();
+    limits();
     motion();
     actions();
     wait_sequence();
+    long_life();
     puts("status_area consumer: ok");
     return 0;
 }

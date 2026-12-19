@@ -103,6 +103,71 @@ static int ownership_and_models(void)
     return 0;
 }
 
+/* The first coordinate of a triangle whose first corner's x is number, read with at most most bytes a number. */
+static double first_x(const char *number, uint32_t most, ArgandResult *result)
+{
+    static char text[24576];
+    snprintf(text,sizeof text,"v %s 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3",number);
+    const ArgandSpatialObjOptions options = {.max_number_bytes=most};
+    ArgandSpatialMesh *mesh = NULL;
+    ArgandSpatialMeshData data;
+    double x = NAN;
+    *result = argand_spatial_mesh_decode_obj_with(NULL,(ArgandByteView){text,strlen(text)},&options,&mesh);
+    if (*result == ARGAND_RESULT_OK && argand_spatial_mesh_data(mesh,&data) == ARGAND_RESULT_OK) x = data.vertices[0].position.x;
+    argand_spatial_mesh_destroy(mesh);
+    return x;
+}
+
+/* A number's length is a setting (max_number_bytes, zero: 128), and a number of any length rounds to the nearest
+ * double. The C library's strtod is no judge of that: some stop at a count of digits. */
+static int long_numbers(void)
+{
+    ArgandResult r;
+    CHECK(first_x("1.25",0,&r) == 1.25 && r == ARGAND_RESULT_OK);
+    first_x("1.25",3,&r);
+    CHECK(r == ARGAND_RESULT_OUT_OF_RANGE);
+    static char number[24000];
+    /* 0.5 written in 407 bytes: past the stock 128, read once raised. */
+    snprintf(number,sizeof number,"0.%0400d5e400",0);
+    first_x(number,0,&r);
+    CHECK(r == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(first_x(number,500,&r) == 0.5 && r == ARGAND_RESULT_OK);
+    /* Halfway between 1 and the next double, which rounds to 1 (even). A 1 nine hundred digits later, past the 800
+     * digits read exactly, puts it past halfway; zeros there do not. */
+    static const char half[] = "1.00000000000000011102230246251565404236316680908203125";
+    snprintf(number,sizeof number,"%s",half);
+    CHECK(first_x(number,0,&r) == 1.0 && r == ARGAND_RESULT_OK);
+    snprintf(number,sizeof number,"%s%0900d",half,0);
+    CHECK(first_x(number,1000,&r) == 1.0 && r == ARGAND_RESULT_OK);
+    snprintf(number,sizeof number,"%s%0900d1",half,0);
+    CHECK(first_x(number,1000,&r) == nextafter(1.0,2.0) && r == ARGAND_RESULT_OK);
+    /* Digits before the point past the 800 read exactly are powers of ten; very small and very large numbers. */
+    snprintf(number,sizeof number,"1%0900de-900",0);
+    CHECK(first_x(number,1000,&r) == 1.0 && r == ARGAND_RESULT_OK);
+    snprintf(number,sizeof number,"1%0900d",0);
+    first_x(number,1000,&r);
+    CHECK(r == ARGAND_RESULT_OUT_OF_RANGE);
+    snprintf(number,sizeof number,"0.%0900d1e600",0);
+    CHECK(first_x(number,1000,&r) == strtod("1e-301",NULL) && r == ARGAND_RESULT_OK);
+    snprintf(number,sizeof number,"0.%0900d1e-600",0);
+    const double tiny = first_x(number,1000,&r);
+    CHECK(tiny == 0.0 && !signbit(tiny) && r == ARGAND_RESULT_OK);
+    CHECK(first_x("-4.9406564584124654e-324",0,&r) == -nextafter(0.0,1.0) && r == ARGAND_RESULT_OK);
+    /* 1 written with 600 zeros after the point: read exactly, an exponent of -600 alone would have made it zero. */
+    snprintf(number,sizeof number,"1.%0600d",0);
+    CHECK(first_x(number,1000,&r) == 1.0 && r == ARGAND_RESULT_OK);
+    /* An exponent past what is counted is held there, not cut short, so twenty thousand zeros do not cancel it. */
+    snprintf(number,sizeof number,"0.%020000d5e200000",0);
+    first_x(number,20100,&r);
+    CHECK(r == ARGAND_RESULT_OUT_OF_RANGE);
+    snprintf(number,sizeof number,"1%020000de-200000",0);
+    const double gone = first_x(number,20100,&r);
+    CHECK(gone == 0.0 && r == ARGAND_RESULT_OK);
+    snprintf(number,sizeof number,"0.%020000d5e20001",0);
+    CHECK(first_x(number,20100,&r) == 5.0 && r == ARGAND_RESULT_OK);
+    return 0;
+}
+
 /* Files as other programs write them: the same two triangles each time. */
 static int written_by_other_programs(void)
 {
@@ -203,7 +268,7 @@ static int rasterization(void)
     CHECK(sample.object_id == 72 && sample.owner == 82 && sample.depth == 3);
     CHECK(sample.color.blue == 120);
     ArgandFrame *frame;
-    OK(argand_spatial_raster_frame(raster,ARGAND_SAMPLE_BRAILLE,NULL,&frame));
+    OK(argand_spatial_raster_frame(raster,ARGAND_GLYPHS_BRAILLE,NULL,&frame));
     argand_spatial_raster_destroy(raster);
     const ArgandCellSize size = argand_frame_size(frame);
     CHECK(size.columns == 2 && size.rows == 1);
@@ -260,7 +325,7 @@ static int exact_grid_center(void)
 
 typedef struct MountedRaster {
     const ArgandSpatialRaster *raster;
-    ArgandSamplingMode mode;
+    ArgandGlyphStyle mode;
     ArgandNodeId node;
 } MountedRaster;
 
@@ -327,7 +392,7 @@ static ArgandResult translucent_paint(const void *value, ArgandPaintContext *pai
             break;
         }
         const int before = fetestexcept(FE_ALL_EXCEPT);
-        status = argand_spatial_raster_paint(value,paint,(ArgandCellPoint){(int32_t)i,0},ARGAND_SAMPLE_CELL);
+        status = argand_spatial_raster_paint(value,paint,(ArgandCellPoint){(int32_t)i,0},ARGAND_GLYPHS_CELL);
         if (fegetround() != modes[i] || fetestexcept(FE_ALL_EXCEPT) != before)
             status = ARGAND_RESULT_OUT_OF_RANGE;
         if (status != ARGAND_RESULT_OK) break;
@@ -381,14 +446,14 @@ static int mounted_paint_and_hit(void)
     argand_spatial_raster_destroy(clear);
 
     ArgandFrame *direct;
-    OK(argand_spatial_raster_frame(raster,ARGAND_SAMPLE_BRAILLE,NULL,&direct));
+    OK(argand_spatial_raster_frame(raster,ARGAND_GLYPHS_BRAILLE,NULL,&direct));
     ArgandTree *tree;
     OK(argand_tree_create(NULL,&tree));
     ArgandNodeId parent;
     const ArgandMountOptions passive = {.enabled=true,.focusable=false,.hit_testable=false};
     const ArgandComponentOps layout = {.measure=raster_measure,.layout=raster_layout,.paint=raster_container_paint};
     const ArgandComponentOps paint = {.measure=raster_leaf_measure,.layout=raster_leaf_layout,.paint=raster_paint};
-    MountedRaster mounted = {raster,ARGAND_SAMPLE_BRAILLE,{0}};
+    MountedRaster mounted = {raster,ARGAND_GLYPHS_BRAILLE,{0}};
     OK(argand_tree_mount(tree,(ArgandNodeId){0},&layout,&mounted,passive,&parent));
     OK(argand_tree_mount(tree,parent,&paint,&mounted,passive,&mounted.node));
     OK(argand_tree_publish(tree,(ArgandCellSize){4,3}));
@@ -401,7 +466,7 @@ static int mounted_paint_and_hit(void)
     CHECK(memcmp(visible.glyph.data,reference.glyph.data,reference.glyph.count) == 0);
     CHECK(visible.style.foreground.blue == reference.style.foreground.blue);
     CHECK(visible.owner == argand_node_owner(mounted.node) && !hidden.glyph.count);
-    mounted.mode = (ArgandSamplingMode)-1;
+    mounted.mode = (ArgandGlyphStyle)-1;
     OK(argand_tree_invalidate(tree,mounted.node,ARGAND_INVALIDATE_PAINT));
     CHECK(argand_tree_publish(tree,(ArgandCellSize){4,3}) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_tree_frame(tree) == frame);
@@ -469,8 +534,58 @@ static int allocation_rollback(void)
     return 0;
 }
 
+/* A unit square traced by corners points along its edges as one face, read with at most most corners a face: the
+ * result, and through faces and area the triangles it was cut into. */
+static ArgandResult square_face(size_t corners, uint32_t most, size_t *faces, double *area)
+{
+    static char text[1 << 16];
+    size_t at = 0;
+    for (size_t i = 0; i < corners; ++i) {
+        const size_t side = corners / 4, edge = i / side;
+        const double t = (double)(i % side) / (double)side;
+        const double x = edge == 0 ? t : edge == 1 ? 1 : edge == 2 ? 1 - t : 0;
+        const double y = edge == 0 ? 0 : edge == 1 ? t : edge == 2 ? 1 : 1 - t;
+        at += (size_t)snprintf(text + at,sizeof text - at,"v %.17g %.17g 0\n",x,y);
+    }
+    at += (size_t)snprintf(text + at,sizeof text - at,"f");
+    for (size_t i = 1; i <= corners; ++i) at += (size_t)snprintf(text + at,sizeof text - at," %zu",i);
+    CHECK(at + 2 < sizeof text);
+    const ArgandSpatialObjOptions options = {.max_face_vertices=most};
+    ArgandSpatialMesh *mesh = NULL;
+    ArgandSpatialMeshData data;
+    const ArgandResult result = argand_spatial_mesh_decode_obj_with(NULL,(ArgandByteView){text,at},&options,&mesh);
+    *faces = 0;
+    *area = 0;
+    if (result == ARGAND_RESULT_OK && argand_spatial_mesh_data(mesh,&data) == ARGAND_RESULT_OK) {
+        *faces = data.face_count;
+        for (size_t f = 0; f < data.face_count; ++f) {
+            const ArgandVec3 p = data.vertices[data.faces[f].indices[0]].position, q = data.vertices[data.faces[f].indices[1]].position,
+                             r = data.vertices[data.faces[f].indices[2]].position;
+            *area += fabs((q.x - p.x) * (r.y - p.y) - (r.x - p.x) * (q.y - p.y)) / 2;
+        }
+    }
+    argand_spatial_mesh_destroy(mesh);
+    return result;
+}
+
+/* A face's corners are a setting (max_face_vertices, zero: 256): 256 at the stock, one more refused; lowered to three,
+ * a square is refused; raised to 1000, a face of 1000 corners is cut into 998 triangles that cover it once. */
+static int many_corners(void)
+{
+    size_t faces;
+    double area;
+    CHECK(square_face(256,0,&faces,&area) == ARGAND_RESULT_OK && faces == 254 && fabs(area - 1) < 1e-9);
+    CHECK(square_face(260,0,&faces,&area) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(square_face(4,3,&faces,&area) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(square_face(4,4,&faces,&area) == ARGAND_RESULT_OK && faces == 2 && fabs(area - 1) < 1e-12);
+    CHECK(square_face(1000,1000,&faces,&area) == ARGAND_RESULT_OK && faces == 998 && fabs(area - 1) < 1e-9);
+    CHECK(square_face(1000,999,&faces,&area) == ARGAND_RESULT_OUT_OF_RANGE);
+    return 0;
+}
+
 int main(void)
 {
     return ownership_and_models() || written_by_other_programs() || rasterization() || closed_clip_contact() || exact_grid_center() ||
-        mounted_paint_and_hit() || translucent_composition() || allocation_rollback();
+        mounted_paint_and_hit() || translucent_composition() || allocation_rollback() || long_numbers() ||
+        many_corners();
 }

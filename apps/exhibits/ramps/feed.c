@@ -21,7 +21,7 @@
 
 enum { MAX_ACKS = 64, MAX_COLUMNS = 512, NAME_COLUMNS = 16, BAND_COLUMNS = 9, TEXT = 48 << 10, SPANS = 256 << 10 };
 #define CHANGE_US 4000000   /* how long each palette stays until one is chosen */
-#define CHART_US 80000
+#define CHART_US ARGAND_FRAME_US
 
 typedef struct Room {
     ArgandPaletteSet *set;
@@ -276,7 +276,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
 
 const ExhibitSpec exhibit_ramps = {
     .id = "ramps", .title = "PALETTES",
-    .line = "Forty-eight palettes, each shown as swatches, a ramp, a field and a chart.",
+    .line = "Forty-eight palettes, each as swatches, a ramp, a field of plasma and a chart. It is a fine way to lose an afternoon.",
     .medium = "palette set \xc2\xb7 choice \xc2\xb7 backdrop (plasma) \xc2\xb7 text-effect (spans) \xc2\xb7 plot",
     .story = AK_STORY_DESERT, .document = doc_ramps, .open = open, .feed = feed, .close = close_room,
     .code = EXHIBIT_SOURCES_ramps,

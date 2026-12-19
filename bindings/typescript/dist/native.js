@@ -1,7 +1,9 @@
 /* Low-level record helpers shared by the typed wrappers. */
-/** The sampling modes by the number of their ARGAND_SAMPLE_ constant. */
-export const samplingModes = ["cell", "halfBlock", "braille", "hybrid", "quadrant", "sextant", "octant", "wedge", "finest", "shapes", "glow", "shades",
-    "shapesSextants"];
+/** The glyph styles by the number of their ARGAND_GLYPHS_ constant. "asDrawn" leaves each picture its own sampling; any
+ * other takes the place of all of them. A part takes the styles it draws: a canvas "cell" to "hybrid", a backdrop's grid
+ * "samples", "halfBlock", "halfColumns", "cell" and "dither", a tree "asDrawn" to "shapesSextants". */
+export const glyphStyles = ["asDrawn", "cell", "halfBlock", "quadrant", "sextant", "octant", "wedge", "braille", "finest", "shapes", "glow",
+    "shades", "shapesSextants", "hybrid", "halfColumns", "samples", "dither"];
 export function toU32(value) {
     if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
         throw new RangeError("Expected an unsigned 32-bit integer");

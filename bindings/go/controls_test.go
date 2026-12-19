@@ -2,6 +2,7 @@ package argand
 
 import (
 	"errors"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -147,7 +148,7 @@ func TestTypedIndicatorsAndPressedState(t *testing.T) {
 	progress, err := tree.MountProgress(root, focusable, progressOptions)
 	mustOK(t, err)
 	actualProgress, err := tree.Progress(progress)
-	if must(t, actualProgress, err) != progressOptions {
+	if !reflect.DeepEqual(must(t, actualProgress, err), progressOptions) {
 		t.Fatalf("progress state = %+v", actualProgress)
 	}
 	button, err := tree.MountButton(root, focusable, "Check", nil)

@@ -37,7 +37,7 @@ const (
 type EditorBinding struct {
 	Chord          KeyChord
 	Action         EditorAction
-	Move           EditorMove
+	Move           TextMove
 	Slot           uint
 	Extend, Repeat bool
 }
@@ -52,7 +52,7 @@ func nativeEditorBindings(bindings []EditorBinding) []C.ArgandEditorBinding {
 	for index, binding := range bindings {
 		entries[index] = C.ArgandEditorBinding{
 			chord:  C.ArgandKeyChord{key: C.uint32_t(binding.Chord.Code), modifiers: C.uint32_t(binding.Chord.Modifiers)},
-			action: C.ArgandEditorAction(binding.Action), move: C.ArgandEditorMove(binding.Move),
+			action: C.ArgandEditorAction(binding.Action), move: C.ArgandTextMove(binding.Move),
 			slot: C.size_t(binding.Slot), extend: C.bool(binding.Extend), repeat: C.bool(binding.Repeat),
 		}
 	}

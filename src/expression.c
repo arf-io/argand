@@ -9,7 +9,7 @@
 
 typedef struct Slot {
     bool used;
-    char path[ARGAND_DATA_PATH_BYTES];
+    char *path;                     /* on the store's allocator */
     ArgandDataKind kind;
     double number;
     ArgandJson *json;
@@ -19,6 +19,7 @@ struct ArgandStore {
     ArgandAllocator allocator;
     Slot *slots;
     uint32_t count, capacity;
+    size_t path_bytes;              /* the longest path, its end included */
 };
 
 /* Numbers stay within +-1e12 (ARGAND_DATA_NUMBER_LIMIT). A formula that reads
@@ -30,21 +31,36 @@ struct ArgandStore {
 static bool within(double x, double limit) { return x >= -limit && x <= limit; }
 static bool bounded(double x) { return within(x, ARGAND_DATA_NUMBER_LIMIT); }
 
-ArgandResult argand_store_create(const ArgandAllocator *allocator, ArgandStore **out)
+ArgandResult argand_store_create_with(const ArgandAllocator *allocator, const ArgandStoreOptions *options, ArgandStore **out)
 {
     ArgandAllocator a;
     if (!out || !argand_allocator_get(allocator, &a)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const size_t path_bytes = options && options->path_bytes ? options->path_bytes : ARGAND_DATA_PATH_BYTES;
+    if (path_bytes < 2) return ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandStore *s = (ArgandStore *)argand_heap_zalloc(&a, sizeof *s);
     if (!s) return ARGAND_RESULT_ALLOCATION_FAILED;
     s->allocator = a;
+    s->path_bytes = path_bytes;
     *out = s;
     return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_store_create(const ArgandAllocator *allocator, ArgandStore **out) { return argand_store_create_with(allocator, NULL, out); }
+
+size_t argand_store_path_bytes(const ArgandStore *store) { return store ? store->path_bytes : 0; }
+
+static char *copy_path(const ArgandAllocator *a, const char *path)
+{
+    const size_t n = strlen(path);
+    char *out = (char *)argand_heap_alloc(a, n + 1);
+    if (out) memcpy(out, path, n + 1);
+    return out;
 }
 
 void argand_store_destroy(ArgandStore *store)
 {
     if (!store) return;
-    for (uint32_t i = 0; i < store->count; i++) argand_json_destroy(store->slots[i].json);
+    for (uint32_t i = 0; i < store->count; i++) { argand_json_destroy(store->slots[i].json); argand_heap_free(&store->allocator, store->slots[i].path); }
     ArgandAllocator a = store->allocator;
     argand_heap_free(&a, store->slots);
     argand_heap_free(&a, store);
@@ -59,7 +75,8 @@ ArgandResult argand_store_clone(const ArgandStore *store, ArgandStore **out)
 {
     if (!store || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandStore *s;
-    ArgandResult r = argand_store_create(argand_allocator_arg(&store->allocator), &s);
+    const ArgandStoreOptions options = {store->path_bytes};
+    ArgandResult r = argand_store_create_with(argand_allocator_arg(&store->allocator), &options, &s);
     if (r) return r;
     if (store->count) {
         s->slots = (Slot *)argand_heap_zalloc(&s->allocator, store->count * sizeof *s->slots);
@@ -69,7 +86,12 @@ ArgandResult argand_store_clone(const ArgandStore *store, ArgandStore **out)
     for (uint32_t i = 0; i < store->count; i++) {
         s->slots[i] = store->slots[i];
         s->slots[i].json = NULL;
+        s->slots[i].path = NULL;
         s->count = i + 1;
+        if (store->slots[i].path && !(s->slots[i].path = copy_path(&s->allocator, store->slots[i].path))) {
+            argand_store_destroy(s);
+            return ARGAND_RESULT_ALLOCATION_FAILED;
+        }
         if (store->slots[i].json && (r = copy_json(&s->allocator, store->slots[i].json, 0, &s->slots[i].json))) {
             argand_store_destroy(s);
             return r;
@@ -115,18 +137,35 @@ enum { EXPRESSION_LEVELS = 2 * ARGAND_EXPRESSION_DEPTH + ARGAND_DATA_PAYLOAD_DEP
 
 static bool payload_valid(const ArgandJson *j, uint32_t at) { return payload_bounded(j, at, 0, 0, ARGAND_DATA_PAYLOAD_DEPTH); }
 
-static bool path_valid(const char *path)
+static bool path_valid(const ArgandStore *store, const char *path)
 {
     if (!path || path[0] != '/') return false;
     size_t n = 0;                  /* A bounded length; strnlen is not C99. */
-    while (n < ARGAND_DATA_PATH_BYTES && path[n]) ++n;
-    return n < ARGAND_DATA_PATH_BYTES;
+    while (n < store->path_bytes && path[n]) ++n;
+    return n < store->path_bytes;
 }
 
 static bool root_matches(ArgandDataKind kind, ArgandJsonType type)
 {
     return kind == ARGAND_DATA_JSON || (kind == ARGAND_DATA_BOOLEAN && (type == ARGAND_JSON_TRUE || type == ARGAND_JSON_FALSE)) ||
            (kind == ARGAND_DATA_STRING && type == ARGAND_JSON_STRING);
+}
+
+/* The slot whose path a JSON string token names, read in place: a path is as long as the store allows. */
+static uint32_t store_find_token(const ArgandStore *store, const ArgandJson *j, uint32_t token)
+{
+    if (!store || token == ARGAND_JSON_NONE || argand_json_token(j, token)->type != ARGAND_JSON_STRING) return ARGAND_JSON_NONE;
+    for (uint32_t i = 0; i < store->count; i++)
+        if (store->slots[i].used && argand_json_string_equal(j, token, store->slots[i].path)) return i;
+    return ARGAND_JSON_NONE;
+}
+
+uint32_t argand_store_find_bytes(const ArgandStore *store, ArgandByteView path)
+{
+    if (!store || (!path.data && path.count)) return ARGAND_JSON_NONE;
+    for (uint32_t i = 0; i < store->count; i++)
+        if (store->slots[i].used && strlen(store->slots[i].path) == path.count && !memcmp(store->slots[i].path, path.data, path.count)) return i;
+    return ARGAND_JSON_NONE;
 }
 
 uint32_t argand_store_find(const ArgandStore *store, const char *path)
@@ -139,7 +178,7 @@ uint32_t argand_store_find(const ArgandStore *store, const char *path)
 
 ArgandResult argand_store_define(ArgandStore *store, const char *path, ArgandDataKind kind, ArgandByteView literal, uint32_t *slot)
 {
-    if (!store || !path_valid(path) || kind > ARGAND_DATA_JSON || (!literal.data && literal.count)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!store || !path_valid(store, path) || kind > ARGAND_DATA_JSON || (!literal.data && literal.count)) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (argand_store_find(store, path) != ARGAND_JSON_NONE) return ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandJson *json = NULL;
     double number = 0;
@@ -158,19 +197,21 @@ ArgandResult argand_store_define(ArgandStore *store, const char *path, ArgandDat
             return ARGAND_RESULT_INVALID_ARGUMENT;
         }
     } else if (kind != ARGAND_DATA_NUMBER) return ARGAND_RESULT_INVALID_ARGUMENT;
+    char *kept = copy_path(&store->allocator, path);
+    if (!kept) { argand_json_destroy(json); return ARGAND_RESULT_ALLOCATION_FAILED; }
     uint32_t index = store->count;
     for (uint32_t i = 0; i < store->count; i++) if (!store->slots[i].used) { index = i; break; }
     if (index == store->count && store->count == store->capacity) {
         const uint32_t next = store->capacity ? store->capacity * 2 : 16;
         Slot *grown = (Slot *)argand_heap_resize(&store->allocator, store->slots, next * sizeof *grown);
-        if (!grown) { argand_json_destroy(json); return ARGAND_RESULT_ALLOCATION_FAILED; }
+        if (!grown) { argand_json_destroy(json); argand_heap_free(&store->allocator, kept); return ARGAND_RESULT_ALLOCATION_FAILED; }
         store->slots = grown;
         store->capacity = next;
     }
     Slot *s = &store->slots[index];
     memset(s, 0, sizeof *s);
     s->used = true;
-    memcpy(s->path, path, strlen(path) + 1);
+    s->path = kept;
     s->kind = kind;
     s->number = number;
     s->json = json;
@@ -183,6 +224,7 @@ ArgandResult argand_store_remove(ArgandStore *store, uint32_t slot)
 {
     if (!store || slot >= store->count || !store->slots[slot].used) return ARGAND_RESULT_INVALID_ARGUMENT;
     argand_json_destroy(store->slots[slot].json);
+    argand_heap_free(&store->allocator, store->slots[slot].path);
     memset(&store->slots[slot], 0, sizeof store->slots[slot]);
     return ARGAND_RESULT_OK;
 }
@@ -397,9 +439,9 @@ static int type_of(const ArgandJson *j, uint32_t at)
     return t ? (int)t->type : 0;
 }
 
-static int find_number_slot(const ArgandStore *s, const char *path)
+static int find_number_slot_token(const ArgandStore *s, const ArgandJson *j, uint32_t token)
 {
-    const uint32_t slot = argand_store_find(s, path);
+    const uint32_t slot = store_find_token(s, j, token);
     return slot == ARGAND_JSON_NONE ? -1 : (int)slot;
 }
 
@@ -434,10 +476,9 @@ static int compile_numeric(Compiler *c, Node *nodes, int *count, uint32_t at, in
     if (t->type != ARGAND_JSON_OBJECT) return -1;
     uint32_t arg = field(j, at, "path");
     if (arg != ARGAND_JSON_NONE) {
-        char path[128];
-        if (!allowed(j, at, "path") || argand_json_string(j, arg, path, sizeof path, NULL)) return -1;
+        if (!allowed(j, at, "path") || argand_json_token(j, arg)->type != ARGAND_JSON_STRING) return -1;
         n->kind = 1;
-        n->ref = find_number_slot(c->store, path);
+        n->ref = find_number_slot_token(c->store, j, arg);
         return n->ref >= 0 && argand_store_kind(c->store, (uint32_t)n->ref) == ARGAND_DATA_NUMBER ? index : -1;
     }
     arg = field(j, at, "intentField");
@@ -574,10 +615,9 @@ static int compile_data(Compiler *c, uint32_t at, int depth)
     }
     arg = field(j, at, "path");
     if (arg != ARGAND_JSON_NONE) {
-        char path[128];
-        if (!allowed(j, at, "path pointer") || argand_json_string(j, arg, path, sizeof path, NULL)) return -1;
+        if (!allowed(j, at, "path pointer") || argand_json_token(j, arg)->type != ARGAND_JSON_STRING) return -1;
         n->kind = 1;
-        n->ref = find_number_slot(c->store, path);
+        n->ref = find_number_slot_token(c->store, j, arg);
         const uint32_t pointer = field(j, at, "pointer");
         if (pointer != ARGAND_JSON_NONE) {
             if (n->ref < 0 || argand_store_kind(c->store, (uint32_t)n->ref) == ARGAND_DATA_NUMBER ||
@@ -1174,10 +1214,9 @@ static bool parse_condition(const ArgandStore *s, const ArgandJson *j, uint32_t 
             c->kind = 4;
         } else {
             if (!allowed(j, at, "path comparison value min max hysteresis")) return false;
-            char path[128];
             const uint32_t p = field(j, at, "path");
-            if (p == ARGAND_JSON_NONE || argand_json_string(j, p, path, sizeof path, NULL)) return false;
-            const uint32_t slot = argand_store_find(s, path);
+            if (p == ARGAND_JSON_NONE || argand_json_token(j, p)->type != ARGAND_JSON_STRING) return false;
+            const uint32_t slot = store_find_token(s, j, p);
             if (slot == ARGAND_JSON_NONE || argand_store_kind(s, slot) != ARGAND_DATA_NUMBER) return false;
             c->source = (int)slot;
         }

@@ -1,6 +1,7 @@
 # Widgets and prompts
 
-The stock widgets are labels, panels, rules, buttons, items, checkboxes,
+A button can look like anything you like, and here are the parts to dress up. The
+stock widgets are labels, panels, rules, buttons, items, checkboxes,
 radio and select choices, cursors, wait indicators, progress bars,
 scrollbars, plots, digits and editor views. The prompt is a stock
 component for a command line or a framed input band, with caret styles,
@@ -60,7 +61,11 @@ The [control reference](../CONTROL-REFERENCE.md) lists the keys each control ans
 - **Status areas.** Seven display modes (static, horizontal, vertical,
   fade, pop and the two fades), three layouts (ordered, queue, direct),
   coalescing, dwell derived from text length, important messages that wait
-  for acknowledgement, and action buttons that emit an intent.
+  for acknowledgement, and action buttons that emit an intent. The area
+  keeps up to `max_messages` messages (48 when zero), finished ones too, and
+  a post to a full area forgets the oldest finished one; `max_actions` (4)
+  and `max_key_bytes` (63) bound each message. A scene writes them as
+  `maxMessages`, `maxActions` and `maxKeyBytes`.
 
 ## Widget looks
 
@@ -73,7 +78,7 @@ slot its own turning hue), `bar-ink` (`argand_bar_ink`, a plot ink that
 brightens a bar toward a colour by its level as drawn) and `pulse-fill`
 (`argand_pulse_fill_hook`, a fill breathing over the node in a colour or a
 pattern material). The scene registers the four under those names as stock
-callbacks with their members as `params`; the Studio's WIDGET LOOKS group
+callbacks with their members as `params`; Argand Stage's WIDGET LOOKS group
 shows each. `examples/widget-sheet` draws its rule, digits, bars and active
 pulse with them.
 
@@ -166,9 +171,10 @@ hue formulas and the input row's options each have a hook.
   the cell, glowing in the hue; `hue_step`, `hue_speed`, `hue_saturation`,
   `hue_brightness`; typing effects for each pasted character.
 - **Captions.** Every line of text a layout draws besides the input row
-  (`captions`, indexed by `ArgandPromptMaterialCaption`: the mark, titles,
-  the six menu rows, the modal's lines and buttons, ...); an empty caption
-  draws nothing.
+  (`captions` and `caption_count`, indexed by `ArgandPromptMaterialCaption`:
+  the mark, titles, the six menu rows, the modal's lines and buttons, ...);
+  an empty caption draws nothing. The stock captions are the library's, so
+  copy them into your own array before changing one.
 - **Formulas.** `field`, `star` and `hue` hooks, `graph` and `wave` shades
   (the stock ones are `argand_prompt_material_graph` and `_wave`), and the
   surface's `row` hook for the input row's options.
@@ -180,7 +186,7 @@ it); `argand_prompt_material_shade` draws just the field and stars as any cell
 shade. In a scene document the `prompt` op's `look` names one, and
 `lookOptions` changes any member (`effect`, `pixels`, `layout`,
 `starDensity`, `cursor`, `captions`, ...); focus on the element reaches its input row.
-The Studio's PROMPTS group has a starter for each, ready to type into.
+Argand Stage's PROMPTS group has a starter for each, ready to type into.
 
 | `look` | What it looks like | Field | Stars | Layout |
 |---|---|---|---|---|
@@ -201,7 +207,7 @@ The Studio's PROMPTS group has a starter for each, ready to type into.
 | `braille-field` | A plasma drawn as raised braille dots over the base | plasma, 14 s, braille | none | field |
 | `plasma-360` | A plasma colored by three phase-shifted sines, in upper half blocks | plasma, sines, upper halves | none | field |
 
-The field and scope layouts have no input row; their Studio starters set
+The field and scope layouts have no input row; their Argand Stage starters set
 `lookOptions.layout` to `prompt` (the five fields, at seven rows: the field
 and an input row) and `controls` (`pearl-signal`), so every starter takes
 typing.
@@ -256,7 +262,7 @@ The vim key maps are data in [`vim.inc`](../../examples/prompt-catalog/vim.inc).
 | `skin` ([`tests/consumer/skin.c`](../../tests/consumer/skin.c)) | Every glyph set, control marks, sample averaging, paint hooks before, after and on text and fills, surface taps, colour reduction and frame post-processing |
 | `prompt` ([`tests/consumer/prompt.c`](../../tests/consumer/prompt.c)) | Input effect records landing where their glyph is drawn, paste policies, wide carets, layout and show modes, dispatch, and hosting a modal editor |
 | `modal_edit` ([`tests/consumer/modal_edit.c`](../../tests/consumer/modal_edit.c)) | Counts, operators, registers, repeat, rejected keys, the command line and search |
-| `status_area` ([`tests/consumer/status_area.c`](../../tests/consumer/status_area.c)) | Queueing, motion modes, action buttons and wait sequences |
+| `status_area` ([`tests/consumer/status_area.c`](../../tests/consumer/status_area.c)) | Queueing, motion modes, action buttons, wait sequences, and a full area making room for the next message |
 | `notification` ([`tests/consumer/notification.c`](../../tests/consumer/notification.c)) | Click and key dismissal, replacement and expiry |
 | `editor`, `editor_history` | The buffer, selection, undo and submitted history |
 | [`tools/scenes/check_documents.py`](../../tools/scenes/check_documents.py) | The widget documents in `examples/scene-json/widgets/` against `widget_sheet`, and `prompt-typing.json` and `status-modes.json` against `prompt_catalog` |

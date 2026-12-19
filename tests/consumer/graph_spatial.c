@@ -155,6 +155,35 @@ static void rejected(void)
     CHECK(!summary.ranks && !summary.components);
 }
 
+/* The limits are the layout options': 512 nodes and 4096 edges when they say nothing, fewer or more when set. */
+static void limits(void)
+{
+    enum { MANY = 600 };
+    static ArgandGraphSpatialNode many[MANY];
+    static ArgandGraphSpatialEdge chain[MANY];
+    static ArgandGraphSpatialPlacement out[MANY];
+    for (size_t i = 0; i < MANY; i++) {
+        many[i] = (ArgandGraphSpatialNode){.id = i + 1};
+        chain[i] = (ArgandGraphSpatialEdge){.source = i + 1, .target = i + 2 <= MANY ? i + 2 : 1, .weight = 1};
+    }
+    ArgandGraphSpatialData data = {.nodes = many, .node_count = ARGAND_GRAPH_SPATIAL_MAX_NODES};
+    ArgandGraphSpatialLayoutOptions options = {0};
+    OK(argand_graph_spatial_layout(NULL, &data, &options, out, NULL));
+    data.node_count++;
+    CHECK(argand_graph_spatial_layout(NULL, &data, &options, out, NULL) == ARGAND_RESULT_OUT_OF_RANGE);
+    data = (ArgandGraphSpatialData){.nodes = many, .node_count = MANY, .edges = chain, .edge_count = MANY - 1};
+    options.max_nodes = MANY;
+    OK(argand_graph_spatial_layout(NULL, &data, &options, out, NULL));
+    bool last = false;
+    for (size_t i = 0; i < MANY; i++) last = last || out[i].id == MANY;
+    CHECK(last);
+    options.max_edges = MANY - 2;
+    CHECK(argand_graph_spatial_layout(NULL, &data, &options, out, NULL) == ARGAND_RESULT_OUT_OF_RANGE);
+    options = (ArgandGraphSpatialLayoutOptions){.max_nodes = 2};
+    data = (ArgandGraphSpatialData){.nodes = many, .node_count = 3};
+    CHECK(argand_graph_spatial_layout(NULL, &data, &options, out, NULL) == ARGAND_RESULT_OUT_OF_RANGE);
+}
+
 int main(void)
 {
     packed_chain();
@@ -164,6 +193,7 @@ int main(void)
     grid();
     callbacks();
     rejected();
+    limits();
     puts("graph spatial ok");
     return 0;
 }

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "argand"
-version = "0.1.0"
+version = "0.3.0"
 description = "Make terminal programs in Python with Argand: charts, editors, 3D models and animation, drawn in text cells"
 requires-python = ">=3.10"
 dependencies = ["cffi>=1.17"]

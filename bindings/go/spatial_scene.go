@@ -267,7 +267,7 @@ func DefaultModelViewOptions(mesh *SpatialMesh) ModelViewOptions {
 		Distance: float64(native.distance), FieldOfView: float64(native.field_of_view),
 		TurnPerSecond: float64(native.turn_per_second), FrameUs: uint64(native.frame_us),
 		Light: spatialLightFromNative(native.light), PointRadius: float64(native.point_radius),
-		Sample: SampleOptions{Mode: SamplingMode(native.sample.mode), Average: SampleAverage(native.sample.average)},
+		Sample: SampleOptions{Mode: GlyphStyle(native.sample.mode), Average: SampleAverage(native.sample.average)},
 		Layers: uint32(native.layers)}
 }
 

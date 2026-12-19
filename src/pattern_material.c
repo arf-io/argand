@@ -88,7 +88,8 @@ static int32_t decay(int32_t value, int32_t factor, uint32_t distance)
 
 ArgandPatternMaterial argand_pattern_material_defaults(void)
 {
-    static const uint32_t dusk[] = {0x28304f, 0x785c89, 0x367876, 0xae7357, 0x504565};
+    static const ArgandRgba dusk[] = {{0x28, 0x30, 0x4f, 255}, {0x78, 0x5c, 0x89, 255}, {0x36, 0x78, 0x76, 255},
+                                      {0xae, 0x73, 0x57, 255}, {0x50, 0x45, 0x65, 255}};
     ArgandPatternMaterial c;
     memset(&c, 0, sizeof c);
     c.kind = ARGAND_PATTERN_PLASMA;
@@ -98,13 +99,13 @@ ArgandPatternMaterial argand_pattern_material_defaults(void)
     c.speed_falloff = 500; c.saturation_falloff = 760; c.brightness_falloff = 940;
     c.aspect = 2000; c.scale = 6144;
     c.pivot_x = 12800; c.pivot_y = 4096;
-    c.rotation_period_ms = 18000; c.rotation = ARGAND_PATTERN_SPIN; c.swing = 65000;
+    c.rotation_period_ms = 18000; c.rotation = ARGAND_PATTERN_TURN_SPIN; c.swing = 65000;
     c.base = unpacked(0x11100e);
     c.palette_count = 5;
     c.smooth = true;
     c.motion = true;
     c.wave_amplitude = 640;
-    for (int i = 0; i < ARGAND_PATTERN_COLORS; ++i) c.palette[i] = unpacked(dusk[i % 5]);
+    c.palette = dusk;
     return c;
 }
 
@@ -114,8 +115,8 @@ bool argand_pattern_material_valid(const ArgandPatternMaterial *c)
 {
     const int64_t q30 = INT64_C(1) << 30;
     return c && (unsigned)c->kind <= ARGAND_PATTERN_DIAMOND && (unsigned)c->focus <= ARGAND_PATTERN_FOCUS_DIAGONAL &&
-           (unsigned)c->rotation <= ARGAND_PATTERN_SWING && (unsigned)c->wrap <= ARGAND_PATTERN_WRAP_STEPS &&
-           (unsigned)c->color <= ARGAND_PATTERN_RGB_SINE && within(c->focus_x, -q30, q30) && within(c->focus_y, -q30, q30) &&
+           (unsigned)c->rotation <= ARGAND_PATTERN_TURN_SWING && (unsigned)c->wrap <= ARGAND_PATTERN_WRAP_STEPS &&
+           (unsigned)c->color <= ARGAND_PATTERN_COLOR_RGB_SINE && within(c->focus_x, -q30, q30) && within(c->focus_y, -q30, q30) &&
            within(c->pivot_x, -q30, q30) && within(c->pivot_y, -q30, q30) && within(c->period_ms, 1, 86400000) &&
            within(c->rotation_period_ms, 1, 86400000) && within(c->saturation, -10000, 10000) &&
            within(c->brightness, 0, 10000) && within(c->speed_falloff, 1, 1000) && within(c->saturation_falloff, 0, 1000) &&
@@ -123,15 +124,15 @@ bool argand_pattern_material_valid(const ArgandPatternMaterial *c)
            within(c->angle, -360000000, 360000000) && within(c->swing, -360000000, 360000000) &&
            within(c->phase, -q30, q30) && within(c->hue_offset, -360000, 360000) &&
            within(c->origin_x, -(1 << 22), 1 << 22) && within(c->origin_y, -(1 << 22), 1 << 22) &&
-           within(c->wave_amplitude, 0, 1000000) && within(c->palette_count, 1, ARGAND_PATTERN_COLORS);
+           within(c->wave_amplitude, 0, 1000000) && c->palette_count >= 1 && c->palette;
 }
 
 /* ---- the formulas ---- */
 
 static uint32_t palette_at(const ArgandPatternMaterial *c, int64_t phase)
 {
-    if (c->color == ARGAND_PATTERN_HUE_WHEEL) return hsv(phase * 360 / 1024 + c->hue_offset, 1000, 1000);
-    if (c->color == ARGAND_PATTERN_RGB_SINE)
+    if (c->color == ARGAND_PATTERN_COLOR_HUE_WHEEL) return hsv(phase * 360 / 1024 + c->hue_offset, 1000, 1000);
+    if (c->color == ARGAND_PATTERN_COLOR_RGB_SINE)
         return rgb((sin_phase(phase) + 1000) * 255 / 2000, (sin_phase(phase + 341) + 1000) * 255 / 2000,
                    (sin_phase(phase + 683) + 1000) * 255 / 2000);
     const int32_t count = (int32_t)c->palette_count;
@@ -186,8 +187,8 @@ static ArgandResult field_at(const ArgandPatternMaterial *c, uint64_t time_us, i
     int32_t angle = (int32_t)((int64_t)c->angle * 1024 / 360000);
     int32_t rotation = (int32_t)((time_ms % c->rotation_period_ms) * 1024 / c->rotation_period_ms);
     if (c->reverse) rotation = -rotation;
-    if (c->rotation == ARGAND_PATTERN_SPIN) angle += rotation;
-    if (c->rotation == ARGAND_PATTERN_SWING) angle += (int32_t)((int64_t)sin_phase(rotation) * c->swing * 1024 / 360000000);
+    if (c->rotation == ARGAND_PATTERN_TURN_SPIN) angle += rotation;
+    if (c->rotation == ARGAND_PATTERN_TURN_SWING) angle += (int32_t)((int64_t)sin_phase(rotation) * c->swing * 1024 / 360000000);
     const int64_t px = ((int64_t)x_q8 + (int64_t)c->origin_x * 256) * 1024 / c->scale;
     const int64_t py = ((int64_t)y_q8 + (int64_t)c->origin_y * 256) * c->aspect * 1024 / (1000 * (int64_t)c->scale);
     int64_t p = 0;
@@ -312,79 +313,82 @@ typedef struct Stock {
     double stops[4][3];
     Track index;
     int color_count;
-    uint32_t colors[8];
+    ArgandRgba colors[8];
     int pattern;                    /* a pattern kind, or -1 */
-    uint32_t base, palette[8];      /* a pattern material's base and palette */
+    uint32_t base;
+    ArgandRgba palette[8];          /* a pattern material's base and palette */
     uint32_t palette_count;
 } Stock;
 
+#define C(h) {(uint8_t)((h) >> 16), (uint8_t)((h) >> 8), (uint8_t)(h), 255}
 static const Stock STOCK[] = {
     {"oklch-hue", "OKLCH at lightness 0.76 and chroma 0.08, its hue turning 90 degrees a second.", ARGAND_COLOR_OKLCH, 3,
      {FIXED(.76), T(.08, 0, 0, .5, 1000, ARGAND_PAINT_CLAMP, ARGAND_LINEAR, 1), T(190, 90, 0, 360, 1000, ARGAND_PAINT_LOOP, ARGAND_LINEAR, 1)},
-     0, {{0}}, UNUSED, 0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 0, {{0}}, -1, 0, {{0}}, 0},
     {"oklch-breathe", "OKLCH violet whose lightness breathes between 0.45 and 0.9.", ARGAND_COLOR_OKLCH, 3,
      {T(.55, .3, .45, .9, 1000, ARGAND_PAINT_BOUNCE, ARGAND_SMOOTHER, 1), T(.12, 0, 0, .5, 1000, ARGAND_PAINT_CLAMP, ARGAND_LINEAR, 1),
       T(300, 0, 0, 360, 1000, ARGAND_PAINT_CLAMP, ARGAND_LINEAR, 1)},
-     0, {{0}}, UNUSED, 0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 0, {{0}}, -1, 0, {{0}}, 0},
     {"oklab", "OKLab at lightness 0.72 with its a axis swinging between green and red.", ARGAND_COLOR_OKLAB, 3,
      {FIXED(.72), T(-.1, .1, -.15, .15, 1000, ARGAND_PAINT_BOUNCE, ARGAND_LINEAR, 1), T(.05, 0, -.5, .5, 1000, ARGAND_PAINT_CLAMP, ARGAND_LINEAR, 1)},
-     0, {{0}}, UNUSED, 0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 0, {{0}}, -1, 0, {{0}}, 0},
     {"hsl", "HSL at saturation 0.6 and lightness 0.62, its hue turning 120 degrees a second.", ARGAND_COLOR_HSL, 3,
      {T(30, 120, 0, 360, 1000, ARGAND_PAINT_LOOP, ARGAND_LINEAR, 1), FIXED(.6), FIXED(.62)},
-     0, {{0}}, UNUSED, 0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 0, {{0}}, -1, 0, {{0}}, 0},
     {"hsv", "HSV at saturation 0.5 and value 0.9, its hue turning backward 60 degrees a second, smoothed.", ARGAND_COLOR_HSV, 3,
      {T(200, -60, 0, 360, 1000, ARGAND_PAINT_LOOP, ARGAND_SMOOTH, 1), FIXED(.5), FIXED(.9)},
-     0, {{0}}, UNUSED, 0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 0, {{0}}, -1, 0, {{0}}, 0},
     {"rgb", "sRGB whose red bounces and blue loops on a two-second ease-out.", ARGAND_COLOR_SRGB, 3,
      {T(.2, .5, 0, 1, 1000, ARGAND_PAINT_BOUNCE, ARGAND_LINEAR, 1), FIXED(.7), T(.4, .25, .2, .9, 2000, ARGAND_PAINT_LOOP, ARGAND_EASE_OUT, 1)},
-     0, {{0}}, UNUSED, 0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 0, {{0}}, -1, 0, {{0}}, 0},
     {"linear-rgb", "Linear-light RGB whose red bounces over teal.", ARGAND_COLOR_LINEAR_SRGB, 3,
      {T(.05, .3, 0, 1, 1000, ARGAND_PAINT_BOUNCE, ARGAND_LINEAR, 1), FIXED(.35), FIXED(.6)},
-     0, {{0}}, UNUSED, 0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 0, {{0}}, -1, 0, {{0}}, 0},
     {"cmyk", "CMYK whose magenta loops through its range each 3.3 seconds.", ARGAND_COLOR_CMYK, 4,
      {FIXED(.1), T(.2, .3, 0, 1, 1000, ARGAND_PAINT_LOOP, ARGAND_LINEAR, 1), FIXED(.5), FIXED(.1)},
-     0, {{0}}, UNUSED, 0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 0, {{0}}, -1, 0, {{0}}, 0},
     {"indexed", "Five neon colors stepped through twice a second.", ARGAND_COLOR_SRGB, 1,
      {T(0, 2, 0, 64, 1000, ARGAND_PAINT_LOOP, ARGAND_LINEAR, 1)},
-     0, {{0}}, UNUSED, 5, {0x693cc7, 0xec509d, 0xff9966, 0x42aebb, 0x8c67d8}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 5, {C(0x693cc7), C(0xec509d), C(0xff9966), C(0x42aebb), C(0x8c67d8)}, -1, 0, {{0}}, 0},
     {"gradient", "A loop through cyan, violet and amber in OKLCH, once every four seconds.", ARGAND_COLOR_OKLCH, 3,
      {FIXED(.7), T(.1, 0, 0, .5, 1000, ARGAND_PAINT_CLAMP, ARGAND_LINEAR, 1), T(0, 0, 0, 360, 1000, ARGAND_PAINT_CLAMP, ARGAND_LINEAR, 1)},
      3, {{.78, .12, 210}, {.7, .15, 310}, {.82, .09, 40}}, T(0, .25, 0, 1, 1000, ARGAND_PAINT_LOOP, ARGAND_LINEAR, 1),
-     0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, -1, 0, {{0}}, 0},
     {"random", "An OKLCH hue held at a seeded random level, drawing the next after three minutes.", ARGAND_COLOR_OKLCH, 3,
      {FIXED(.74), T(.1, 0, 0, .5, 1000, ARGAND_PAINT_CLAMP, ARGAND_LINEAR, 1), T(0, 2, 0, 360, 1000, ARGAND_PAINT_RANDOM, ARGAND_LINEAR, 2030)},
-     0, {{0}}, UNUSED, 0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 0, {{0}}, -1, 0, {{0}}, 0},
     {"smooth-random", "An OKLCH hue easing between seeded random levels three minutes apart.", ARGAND_COLOR_OKLCH, 3,
      {FIXED(.74), T(.1, 0, 0, .5, 1000, ARGAND_PAINT_CLAMP, ARGAND_LINEAR, 1), T(0, 2, 0, 360, 1000, ARGAND_PAINT_SMOOTH_RANDOM, ARGAND_LINEAR, 7)},
-     0, {{0}}, UNUSED, 0, {0}, -1, 0, {0}, 0},
+     0, {{0}}, UNUSED, 0, {{0}}, -1, 0, {{0}}, 0},
 #define PATTERN(name, help, kind, base, n, ...) \
-    {name, help, ARGAND_COLOR_SRGB, 0, {UNUSED, UNUSED, UNUSED, UNUSED}, 0, {{0}}, UNUSED, 0, {0}, kind, base, {__VA_ARGS__}, n}
+    {name, help, ARGAND_COLOR_SRGB, 0, {UNUSED, UNUSED, UNUSED, UNUSED}, 0, {{0}}, UNUSED, 0, {{0}}, kind, base, {__VA_ARGS__}, n}
     PATTERN("pattern-solid", "The flat base color, warm black.", ARGAND_PATTERN_SOLID, 0x11100e, 5,
-            0x665d55, 0xb6a4c4, 0x9fb9b0, 0xc7bca7, 0x9cacca),
+            C(0x665d55), C(0xb6a4c4), C(0x9fb9b0), C(0xc7bca7), C(0x9cacca)),
     PATTERN("pattern-linear", "Neon bands sliding across the columns.", ARGAND_PATTERN_LINEAR, 0x100e1b, 5,
-            0x693cc7, 0xec509d, 0xff9966, 0x42aebb, 0x8c67d8),
+            C(0x693cc7), C(0xec509d), C(0xff9966), C(0x42aebb), C(0x8c67d8)),
     PATTERN("pattern-diagonal", "Lava colors running down a diagonal.", ARGAND_PATTERN_DIAGONAL, 0x100b0b, 5,
-            0x240b15, 0x741c27, 0xc13e26, 0xee7f2d, 0xffca71),
+            C(0x240b15), C(0x741c27), C(0xc13e26), C(0xee7f2d), C(0xffca71)),
     PATTERN("pattern-wave", "Blue bands bent by a travelling sine.", ARGAND_PATTERN_WAVE, 0x0b111c, 5,
-            0x162c58, 0x2857a0, 0x4288c6, 0x8fbbde, 0x46648c),
+            C(0x162c58), C(0x2857a0), C(0x4288c6), C(0x8fbbde), C(0x46648c)),
     PATTERN("pattern-rotating-linear", "Rainbow bands turning about the pivot.", ARGAND_PATTERN_ROTATING_LINEAR, 0x11100e, 7,
-            0xdc6470, 0xe9a05c, 0xe5ce77, 0x78b394, 0x71a7d7, 0xa78acd, 0xd38bb3),
+            C(0xdc6470), C(0xe9a05c), C(0xe5ce77), C(0x78b394), C(0x71a7d7), C(0xa78acd), C(0xd38bb3)),
     PATTERN("pattern-plasma", "Four sines in velvet colors.", ARGAND_PATTERN_PLASMA, 0x111018, 5,
-            0x31354f, 0x655679, 0x4e7875, 0xa77d64, 0x7e7096),
+            C(0x31354f), C(0x655679), C(0x4e7875), C(0xa77d64), C(0x7e7096)),
     PATTERN("pattern-concentric", "Copper rings spreading from the focus.", ARGAND_PATTERN_CONCENTRIC, 0x11100e, 5,
-            0x392824, 0x714a38, 0xac7050, 0xd4a477, 0x9c6450),
+            C(0x392824), C(0x714a38), C(0xac7050), C(0xd4a477), C(0x9c6450)),
     PATTERN("pattern-moire", "Lavender interference of two close gratings.", ARGAND_PATTERN_MOIRE, 0x121016, 4,
-            0x51435e, 0x857695, 0xb4a4c6, 0x8799b1),
+            C(0x51435e), C(0x857695), C(0xb4a4c6), C(0x8799b1)),
     PATTERN("pattern-aurora", "Green and violet curtains rippling down the rows.", ARGAND_PATTERN_AURORA, 0x11100e, 4,
-            0x386865, 0x70b793, 0x889bc5, 0xb790c7),
+            C(0x386865), C(0x70b793), C(0x889bc5), C(0xb790c7)),
     PATTERN("pattern-interference", "Three crossing sines in vapor pastels.", ARGAND_PATTERN_INTERFERENCE, 0x11100e, 4,
-            0x664d95, 0xd587c1, 0xa5cddd, 0x9e9ddb),
+            C(0x664d95), C(0xd587c1), C(0xa5cddd), C(0x9e9ddb)),
     PATTERN("pattern-chevrons", "Primary-colored chevrons marching down.", ARGAND_PATTERN_CHEVRONS, 0x151216, 4,
-            0xe1524a, 0xe1be48, 0x487ace, 0x4dab91),
+            C(0xe1524a), C(0xe1be48), C(0x487ace), C(0x4dab91)),
     PATTERN("pattern-diamond", "Gold diamonds widening from the focus.", ARGAND_PATTERN_DIAMOND, 0x11100e, 5,
-            0x453b25, 0x8f7441, 0xb79855, 0xd5c493, 0xf2dfb4),
+            C(0x453b25), C(0x8f7441), C(0xb79855), C(0xd5c493), C(0xf2dfb4)),
 #undef PATTERN
 };
+#undef C
 #undef FIXED
 #undef T
 enum { STOCK_COUNT = sizeof STOCK / sizeof *STOCK };
@@ -427,7 +431,6 @@ void argand_material_stock_bind(ArgandStockMaterial *m)
     if (m->ink.kind == ARGAND_PAINT_CHANNELS) {
         ArgandPaintChannels *c = &m->ink.content.channels;
         if (c->stop_count) c->stops = m->stops;
-        if (c->palette.count) c->palette.colors = m->colors;
     }
 }
 
@@ -451,20 +454,19 @@ ArgandResult argand_material_stock(const char *name, const ArgandMaterialStockOp
     ArgandRgbaConversion conversion = {.gamut = ARGAND_GAMUT_REDUCE_CHROMA, .rounding = ARGAND_QUANTIZE_ENCODED, .chroma_steps = 16, .math = &table};
     m.ink.opacity = 1;
     if (s->pattern >= 0) {
-        if (o->palette.count > ARGAND_PATTERN_COLORS) return ARGAND_RESULT_INVALID_ARGUMENT;
-        m.pattern.kind = (ArgandPatternKind)s->pattern;
+        m.pattern.kind = (ArgandPattern)s->pattern;
         m.pattern.period_ms = o->period_ms ? o->period_ms : 3000;
         m.pattern.brightness = 1000;
         m.pattern.saturation = 1000;
+        if (o->palette.count > UINT32_MAX) return ARGAND_RESULT_INVALID_ARGUMENT;
         m.pattern.palette_count = o->palette.count ? (uint32_t)o->palette.count : s->palette_count;
-        for (uint32_t i = 0; i < m.pattern.palette_count; ++i)
-            m.pattern.palette[i] = o->palette.count ? o->palette.colors[i] : unpacked(s->palette[i]);
+        m.pattern.palette = o->palette.count ? o->palette.colors : s->palette;
         m.pattern.base = o->base.alpha ? o->base : unpacked(s->base);
         if (!argand_pattern_material_valid(&m.pattern)) return ARGAND_RESULT_INVALID_ARGUMENT;
         m.ink.kind = ARGAND_PAINT_SAMPLER;
         m.ink.content.sampler = (ArgandPaintSampler){.sample = argand_pattern_material_paint, .user = NULL};
     } else {
-        if (o->period_ms || o->base.alpha || (o->palette.count && !s->color_count) || o->palette.count > 8)
+        if (o->period_ms || o->base.alpha || (o->palette.count && !s->color_count))
             return ARGAND_RESULT_INVALID_ARGUMENT;
         m.ink.kind = ARGAND_PAINT_CHANNELS;
         ArgandPaintChannels *c = &m.ink.content.channels;
@@ -477,9 +479,7 @@ ArgandResult argand_material_stock(const char *name, const ArgandMaterialStockOp
             c->stop_position = track_of(s->index, o->seed);
         }
         if (s->color_count) {
-            const size_t n = o->palette.count ? o->palette.count : (size_t)s->color_count;
-            for (size_t i = 0; i < n; ++i) m.colors[i] = o->palette.count ? o->palette.colors[i] : unpacked(s->colors[i]);
-            c->palette = (ArgandPaletteView){.colors = NULL, .count = n};
+            c->palette = o->palette.count ? o->palette : (ArgandPaletteView){.colors = s->colors, .count = (size_t)s->color_count};
         }
         /* OKLab, OKLCH and linear light round to the nearest byte in linear light. */
         if (s->space == ARGAND_COLOR_OKLCH || s->space == ARGAND_COLOR_OKLAB || s->space == ARGAND_COLOR_LINEAR_SRGB)

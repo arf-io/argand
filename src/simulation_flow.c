@@ -6,6 +6,7 @@
 
 #include <string.h>
 #include "argand_math.h"
+#include "simulation_flow_internal.h"
 
 enum { FLOW_STATES = ARGAND_FLOW_MAX_STAGES + 1, FLOW_SERIES_TERMS = 18 };
 
@@ -228,16 +229,15 @@ static bool valid_flow(const ArgandFlow *flow)
     return true;
 }
 
-ArgandResult argand_flow_sample(const ArgandFlow *flow, ArgandTimeUs time, ArgandFlowSample *out)
+ArgandResult argand_flow_sample_fixed_(const ArgandFlow *flow, ArgandTimeUs time, FlowSampleFixed *out)
 {
     if (!flow || !out || (flow->stage_count && !flow->stages) ||
         (flow->input_count && !flow->inputs)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (flow->stage_count > ARGAND_FLOW_MAX_STAGES || flow->input_count > ARGAND_FLOW_MAX_INPUTS)
-        return ARGAND_RESULT_OUT_OF_RANGE;
+    if (flow->stage_count > ARGAND_FLOW_MAX_STAGES) return ARGAND_RESULT_OUT_OF_RANGE;
     fenv_t saved;
     if (!argand_begin_standard_fp(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
     if (!valid_flow(flow)) return argand_simulation_finish(&saved,ARGAND_RESULT_INVALID_ARGUMENT);
-    ArgandFlowSample result = {.stage_count=flow->stage_count};
+    FlowSampleFixed result = {.stage_count=flow->stage_count};
     const bool step = flow->method == ARGAND_FLOW_STEP_EXPONENTIAL;
     result.ports[0] = step ? step_port(flow,time,0,NULL,0) : flow_port(flow,time,NULL,0);
     double tau[ARGAND_FLOW_MAX_STAGES];
@@ -259,6 +259,28 @@ ArgandResult argand_flow_sample(const ArgandFlow *flow, ArgandTimeUs time, Argan
     const ArgandResult status = argand_simulation_finish(&saved,ARGAND_RESULT_OK);
     if (status == ARGAND_RESULT_OK) *out = result;
     return status;
+}
+
+bool argand_flow_sample_storage_valid_(const ArgandFlowSample *out)
+{
+    return out && out->ports && (!out->capacity || out->retained);
+}
+
+ArgandResult argand_flow_sample_copy_(const FlowSampleFixed *from, ArgandFlowSample *out)
+{
+    if (from->stage_count > out->capacity) return ARGAND_RESULT_OUT_OF_RANGE;
+    memcpy(out->ports,from->ports,(from->stage_count+1)*sizeof *out->ports);
+    if (from->stage_count) memcpy(out->retained,from->retained,from->stage_count*sizeof *out->retained);
+    out->stage_count = from->stage_count;
+    return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_flow_sample(const ArgandFlow *flow, ArgandTimeUs time, ArgandFlowSample *out)
+{
+    if (!argand_flow_sample_storage_valid_(out)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    FlowSampleFixed sample;
+    const ArgandResult status = argand_flow_sample_fixed_(flow,time,&sample);
+    return status == ARGAND_RESULT_OK ? argand_flow_sample_copy_(&sample,out) : status;
 }
 
 ArgandResult argand_flow_section_sample(const ArgandFlowSection *section, double rate, ArgandFlowSectionSample *out)

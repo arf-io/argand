@@ -237,7 +237,7 @@ static void mount_charts(App *app)
     OK(argand_graph_view_mount(app->tree,column,interactive,&graph,&app->graph));
     const ArgandPlotDatum data[] = {{.point={0,1}},{.point={1,4}},{.point={2,2}},{.point={3,5}}};
     const ArgandPlotOptions plot = {.kind=ARGAND_PLOT_LINE,.data=data,.count=4,.auto_x=true,.auto_y=true,
-                              .sampling=ARGAND_SAMPLE_BRAILLE,
+                              .sampling=ARGAND_GLYPHS_BRAILLE,
                               .preferred={20,5},.foreground={132,225,211,255},.background={15,26,38,255}};
     OK(argand_plot_mount(app->tree,column,passive,&plot,&app->plot));
 }

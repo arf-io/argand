@@ -4,6 +4,7 @@
 #include "sj.h"
 #include "studio.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,6 +42,15 @@ static bool flag_at(const ArgandJson *json, uint32_t object, const char *name)
 {
     const uint32_t at = argand_json_field(json, object, name);
     return at != ARGAND_JSON_NONE && argand_json_token(json, at)->type == ARGAND_JSON_TRUE;
+}
+
+/* How many entries a list holds at least or at most; the vocabulary says UINT32_MAX where only a setting bounds it. */
+static int entries_at(const ArgandJson *json, uint32_t object, const char *name, int otherwise)
+{
+    const uint32_t at = argand_json_field(json, object, name);
+    if (at == ARGAND_JSON_NONE) return otherwise;
+    const double entries = argand_json_token(json, at)->number;
+    return entries >= INT_MAX ? INT_MAX : entries > 0 ? (int)entries : 0;
 }
 
 /* Strings of an array member, or of a string member (one name). */
@@ -101,9 +111,8 @@ static int read_fields(const ArgandJson *json, uint32_t list, Field **out)
             field->minimum = argand_json_token(json, low)->number;
             field->maximum = argand_json_token(json, high)->number;
         }
-        const uint32_t items_low = argand_json_field(json, at, "minItems"), items_high = argand_json_field(json, at, "maxItems");
-        field->min_items = items_low == ARGAND_JSON_NONE ? 0 : (int)argand_json_token(json, items_low)->number;
-        field->max_items = items_high == ARGAND_JSON_NONE ? 4096 : (int)argand_json_token(json, items_high)->number;
+        field->min_items = entries_at(json, at, "minItems", 0);
+        field->max_items = entries_at(json, at, "maxItems", 4096);
         const uint32_t fallback = argand_json_field(json, at, "default");
         if (fallback != ARGAND_JSON_NONE) {
             const ArgandByteView span = argand_json_span(json, fallback);
@@ -144,7 +153,7 @@ void vocab_free(void)
 
 /* palette-set's one field is a palettes.json document (<argand/palette.h>):
  * an array of palettes, each an id, a name, colours as #rrggbb, an optional
- * background and ink, a group and a note. The Studio edits it as that list. */
+ * background and ink, a group and a note. Argand Stage edits it as that list. */
 static void palettes_editable(void)
 {
     for (int i = 0; i < op_count; ++i) {
@@ -226,7 +235,7 @@ bool vocab_load(ArgandScene *scene)
             op->resource = kind != ARGAND_JSON_NONE && argand_json_string_equal(json, kind, "resource");
             op->field_count = read_fields(json, argand_json_field(json, at, "fields"), &op->fields);
         }
-        /* The common element fields, without the two the Studio manages. */
+        /* The common element fields, without the two Argand Stage manages. */
         Field *all = NULL;
         const int all_count = read_fields(json, argand_json_field(json, 0, "commonElementFields"), &all);
         common = calloc((size_t)(all_count ? all_count : 1), sizeof *common);

@@ -1,5 +1,5 @@
-"""Where a Studio project may hold a command of each op the scene registers, written down so that an op added to the
-SDK later is noticed: studio_project_ops runs `argand-studio --check-ops`, which reads the scene's own vocabulary
+"""Where an Argand Stage project may hold a command of each op the scene registers, written down so that an op added to the
+SDK later is noticed: studio_project_ops runs `argand-stage --check-ops`, which reads the scene's own vocabulary
 (argand_scene_help), and fails until the op is added here, in its kind. The places follow from the kind, which comes from the
 vocabulary (project_op_places in project.c):
 

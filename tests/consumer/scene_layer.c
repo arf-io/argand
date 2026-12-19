@@ -651,8 +651,42 @@ static void authored(void)
     argand_scene_destroy(scene);
 }
 
+/* A workspace's windows: maxWindows lowers and raises the most it holds, and one past it is refused by name. */
+static void workspace_windows(void)
+{
+    ArgandScene *scene = fresh(NULL);
+    ok(scene,"[{\"op\":\"workspace\",\"id\":\"desk\",\"preferred\":{\"columns\":30,\"rows\":10},\"maxWindows\":2},"
+             "{\"op\":\"window\",\"id\":\"a\",\"parent\":\"desk\",\"floating\":{\"x\":1,\"y\":1,\"columns\":8,\"rows\":4}},{\"op\":\"window\",\"id\":\"b\",\"parent\":\"desk\",\"floating\":{\"x\":1,\"y\":1,\"columns\":8,\"rows\":4}}]");
+    bad(scene,"[{\"op\":\"window\",\"id\":\"c\",\"parent\":\"desk\",\"floating\":{\"x\":1,\"y\":1,\"columns\":8,\"rows\":4}}]","most windows (the workspace's maxWindows)");
+    bad(scene,"[{\"op\":\"workspace\",\"id\":\"desk\",\"maxWindows\":1}]","holds more windows than that");
+    ok(scene,"[{\"op\":\"workspace\",\"id\":\"desk\",\"maxWindows\":70}]");
+    char json[120 * 70 + 16];
+    size_t at = (size_t)snprintf(json,sizeof json,"[");
+    for (int i = 0; i < 68; ++i) at += (size_t)snprintf(json + at,sizeof json - at,"%s{\"op\":\"window\",\"id\":\"w%d\",\"parent\":\"desk\",\"floating\":{\"x\":1,\"y\":1,\"columns\":8,\"rows\":4}}",i ? "," : "",i);
+    snprintf(json + at,sizeof json - at,"]");
+    ok(scene,json);
+    const ArgandFrame *frame;
+    CHECK(argand_scene_render(scene,(ArgandCellSize){30,10},&frame) == ARGAND_RESULT_OK);
+    bad(scene,"[{\"op\":\"window\",\"id\":\"past\",\"parent\":\"desk\",\"floating\":{\"x\":1,\"y\":1,\"columns\":8,\"rows\":4}}]","maxWindows");
+    /* An update that leaves maxWindows out keeps it, as with any member left out. */
+    ok(scene,"[{\"op\":\"workspace\",\"id\":\"desk\",\"preferred\":{\"columns\":28,\"rows\":10}}]");
+    CHECK(argand_scene_render(scene,(ArgandCellSize){30,10},&frame) == ARGAND_RESULT_OK);
+    /* The modal stack likewise: ten layers past its stock eight, then an update without maxLayers. */
+    argand_scene_destroy(scene);
+    scene = fresh(NULL);
+    ok(scene,"[{\"op\":\"modal-stack\",\"id\":\"stack\",\"maxLayers\":10}]");
+    for (int i = 0; i < 10; ++i) {
+        char layer[96];
+        snprintf(layer,sizeof layer,"[{\"op\":\"modal-layer\",\"id\":\"l%d\",\"parent\":\"stack\"}]",i);
+        ok(scene,layer);
+    }
+    ok(scene,"[{\"op\":\"modal-stack\",\"id\":\"stack\",\"settle\":false}]");
+    argand_scene_destroy(scene);
+}
+
 int main(void)
 {
+    workspace_windows();
     authored();
     setters();
     tuples();

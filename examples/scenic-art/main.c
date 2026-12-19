@@ -117,9 +117,9 @@ static ArgandResult star_cell(void *user, const ArgandBackdropView *view, int32_
 }
 
 static ArgandResult star_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double depth,
-                              ArgandStarLook *out)
+                              ArgandStarLook *out, ArgandStarMark *marks, size_t capacity)
 {
-    return argand_sky_study_look(((const SceneStars *)user)->sky, view, star, distance, depth, out);
+    return argand_sky_study_look(((const SceneStars *)user)->sky, view, star, distance, depth, out, marks, capacity);
 }
 
 static ArgandResult star_project(void *user, const ArgandBackdropView *view, const ArgandCameraPose *camera, ArgandVec3 world,
@@ -218,7 +218,7 @@ static int render(const NrScenicArtConfig *config, uint64_t time_ms, bool linear
             sink->triangle(sink->user, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], (uint32_t)v[9], 1000);
         }
     } else if (!nrScenicArtDraw(config, time_ms, sink)) return 0;
-    const ArgandCanvasRender options = {.sample = {.mode = ARGAND_SAMPLE_BRAILLE, .average = linear ? ARGAND_AVERAGE_LINEAR : ARGAND_AVERAGE_SRGB_FLOOR},
+    const ArgandCanvasRender options = {.sample = {.mode = ARGAND_GLYPHS_BRAILLE, .average = linear ? ARGAND_AVERAGE_LINEAR : ARGAND_AVERAGE_SRGB_FLOOR},
                                         .coverage = ARGAND_COVERAGE_CONTRAST};
     argand_frame_destroy(*frame);
     *frame = NULL;
@@ -362,7 +362,7 @@ int main(int argc, char **argv)
 
     ArgandAnsiPresenter presenter = {
         .capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = animate > 0, .utf8 = true,
-                         .half_blocks = true, .braille = true,
+                         .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                          .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
         .matte = rgba((uint32_t)config.world[NR_WORLD_BACKGROUND]),
         .write = file_write, .write_context = stdout
@@ -374,7 +374,7 @@ int main(int argc, char **argv)
         for (long n = 0; ok && n < frames; ++n) {
             const uint64_t t = time_ms + (uint64_t)n * 1000 / 30;
             ok = render(&config, t, linear, &model, sdk_raster, &stars, canvas, &frame) &&
-                 argand_frame_present(&sink, frame, (ArgandTimeUs)t * 1000) == ARGAND_RESULT_OK;
+                 argand_frame_present(&sink, frame, NULL, (ArgandTimeUs)t * 1000) == ARGAND_RESULT_OK;
             fflush(stdout);
 #ifdef _WIN32
             Sleep(1000 / 30);
@@ -387,7 +387,7 @@ int main(int argc, char **argv)
     } else {
         ok = render(&config, time_ms, linear, &model, sdk_raster, &stars, canvas, &frame);
         if (ok && dump_path) ok = dump(frame, dump_path);
-        else if (ok) ok = argand_frame_present(&sink, frame, (ArgandTimeUs)time_ms * 1000) == ARGAND_RESULT_OK;
+        else if (ok) ok = argand_frame_present(&sink, frame, NULL, (ArgandTimeUs)time_ms * 1000) == ARGAND_RESULT_OK;
     }
     argand_frame_destroy(frame);
     argand_canvas_destroy(canvas);

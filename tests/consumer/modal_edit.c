@@ -13,13 +13,13 @@
 enum { NORMAL = 1, INSERT, LINE };
 #define K(k) {.key=(uint32_t)(k),.modifiers=0}
 static const ArgandModalBinding normal[] = {
-    {.chord=K('h'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_MODAL_CHAR_PREVIOUS,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
-    {.chord=K('l'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_MODAL_CHAR_NEXT,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
-    {.chord=K('w'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_MODAL_WORD_NEXT,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
-    {.chord=K('e'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_MODAL_WORD_END,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
-    {.chord=K('j'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_MODAL_ROW_DOWN,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
-    {.chord=K('0'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_MODAL_LINE_START,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
-    {.chord=K(ARGAND_KEY_LEFT),.action=ARGAND_MODAL_MOVE,.value=ARGAND_MODAL_CHAR_PREVIOUS,.big=false,.extend=false,.collapse=true,.not_after_operator=true,.next_mode=0},
+    {.chord=K('h'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
+    {.chord=K('l'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_TEXT_MOVE_NEXT_CLUSTER,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
+    {.chord=K('w'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_TEXT_MOVE_WORD_NEXT,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
+    {.chord=K('e'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_TEXT_MOVE_WORD_END,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
+    {.chord=K('j'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_TEXT_MOVE_ROW_DOWN,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
+    {.chord=K('0'),.action=ARGAND_MODAL_MOVE,.value=ARGAND_TEXT_MOVE_LINE_START,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
+    {.chord=K(ARGAND_KEY_LEFT),.action=ARGAND_MODAL_MOVE,.value=ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER,.big=false,.extend=false,.collapse=true,.not_after_operator=true,.next_mode=0},
     {.chord=K('i'),.action=ARGAND_MODAL_ENTER,.value=0,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=INSERT},
     {.chord=K('x'),.action=ARGAND_MODAL_COMMAND,.value=ARGAND_MODAL_DELETE_UNDER,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},
     {.chord=K('d'),.action=ARGAND_MODAL_OPERATOR,.value=ARGAND_MODAL_DELETE,.big=false,.extend=false,.collapse=false,.not_after_operator=false,.next_mode=0},

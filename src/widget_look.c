@@ -17,11 +17,11 @@ static const char *const descriptions[] = {
 
 size_t argand_widget_look_count(void) { return sizeof names / sizeof *names; }
 
-ArgandResult argand_widget_look_info(size_t index, ArgandWidgetLookInfo *out)
+ArgandResult argand_widget_look_info(size_t index, ArgandNameInfo *out)
 {
     if (!out) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (index >= argand_widget_look_count()) return ARGAND_RESULT_OUT_OF_RANGE;
-    *out = (ArgandWidgetLookInfo){names[index], descriptions[index]};
+    *out = (ArgandNameInfo){names[index], descriptions[index]};
     return ARGAND_RESULT_OK;
 }
 
@@ -130,17 +130,17 @@ ArgandResult argand_pulse_fill_paint(void *user, ArgandPaintContext *paint, Arga
 
 ArgandPaintHook argand_rule_hue_hook(const ArgandRuleHue *hue)
 {
-    return (ArgandPaintHook){.glyph = argand_rule_hue_glyph, .repaint_us = 20000, .user = (void *)hue};
+    return (ArgandPaintHook){.glyph = argand_rule_hue_glyph, .repaint_us = ARGAND_FRAME_US, .user = (void *)hue};
 }
 
 ArgandDigitsInk argand_segment_hue_ink(const ArgandSegmentHue *hue)
 {
-    return (ArgandDigitsInk){.color = argand_segment_hue_color, .user = (void *)hue, .repaint_us = 20000};
+    return (ArgandDigitsInk){.color = argand_segment_hue_color, .user = (void *)hue, .repaint_us = ARGAND_FRAME_US};
 }
 
 ArgandPlotInk argand_bar_ink(const ArgandBarInk *ink) { return (ArgandPlotInk){.color = argand_bar_ink_color, .user = (void *)ink, .repaint_us = 0}; }
 
 ArgandPaintHook argand_pulse_fill_hook(const ArgandPulseFill *pulse)
 {
-    return (ArgandPaintHook){.after = argand_pulse_fill_paint, .repaint_us = 20000, .user = (void *)pulse};
+    return (ArgandPaintHook){.after = argand_pulse_fill_paint, .repaint_us = ARGAND_FRAME_US, .user = (void *)pulse};
 }

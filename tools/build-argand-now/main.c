@@ -179,7 +179,7 @@ static const char usage[] =
     "./build-argand-now [options]\n"
     "\n"
     "Offers to download the tools that are missing here, compares this source with the latest release, builds the Argand SDK\n"
-    "in build/, installs it in install/, and builds the Gallery and the Studio with it in build-apps/. Run it again after a change: it does only what is left to do.\n"
+    "in build/, installs it in install/, and builds the Gallery and Argand Stage with it in build-apps/. Run it again after a change: it does only what is left to do.\n"
     "\n"
     "  --yes              download the missing tools without asking\n"
     "  --diff             show how this source differs from the latest release, and build nothing\n"
@@ -271,7 +271,7 @@ int main(int argc, char **argv)
     run->step[run->count++] = run_step(INSTALLS_SDK, (const char *const[STEP_WORDS]){"cmake", "--install", "build", "--prefix", to});
     run->step[run->count++] = run_step(SETS_UP_APPS, (const char *const[STEP_WORDS]){"cmake", "-S", "apps", "-B", "build-apps", found, tests ? "-DBUILD_TESTING=ON" : NULL});
     run->step[run->count++] = run_step(BUILDS_APPS, (const char *const[STEP_WORDS]){"cmake", "--build", "build-apps", "--parallel", many});
-    if (tests) run->step[run->count++] = (Step){.title = "Test the applications", .doing = "Playing the Studio and the Gallery from scripts.", .share = 60,
+    if (tests) run->step[run->count++] = (Step){.title = "Test the applications", .doing = "Playing Argand Stage and the Gallery from scripts.", .share = 60,
                                                 .words = {"ctest", "--test-dir", "build-apps", "--output-on-failure", "--parallel", "2"}};
 
     if (tests) run->step[show.checks + 1].share = 60;       /* the tests are built with it */
@@ -298,12 +298,12 @@ int main(int argc, char **argv)
     if (show.screen.finished) {
         if (show.leave == OPEN_GALLERY || show.leave == OPEN_STUDIO) {
             static char program[PATH_BYTES];
-            absolute(here, show.leave == OPEN_STUDIO ? "build-apps/studio/argand-studio" : "build-apps/gallery/argand-gallery", program);
+            absolute(here, show.leave == OPEN_STUDIO ? "build-apps/studio/argand-stage" : "build-apps/gallery/argand-gallery", program);
             (void)execl(program, program, (char *)NULL);
             fprintf(stderr, "build-argand-now: %s does not start\n", program);
             return 1;
         }
-        puts("Argand is built.\n\n  ./build-apps/gallery/argand-gallery    look at what it can do\n  ./build-apps/studio/argand-studio      make a screen of your own");
+        puts("Argand is built.\n\n  ./build-apps/gallery/argand-gallery    look at what it can do\n  ./build-apps/studio/argand-stage      make a screen of your own");
         return 0;
     }
     if (signal_number || left) {

@@ -9,7 +9,7 @@ use crate::{
 use std::ptr::{self, NonNull};
 
 pub use raw::{
-    ArgandAnsiArtOptions as AnsiArtOptions, ArgandArtCell as ArtCell,
+    ArgandAnsiArtOptions as AnsiArtOptions, ArgandDrawnCell as ArtCell,
     ArgandOutlineFontMetrics as FontMetrics, ArgandTdfKind as TdfKind,
 };
 

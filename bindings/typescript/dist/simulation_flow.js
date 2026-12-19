@@ -22,8 +22,7 @@ function flowPointer(arena, flow, failure) {
     const stage = "ArgandFlowStage", segment = "ArgandFlowInput";
     const step = arena.api.size(stage), span = arena.api.size(segment);
     const count = checkedCount(stages.length, step, failure), intervals = checkedCount(inputs.length, span, failure);
-    if (count > Number(arena.api.constant("ARGAND_FLOW_MAX_STAGES")) ||
-        intervals > Number(arena.api.constant("ARGAND_FLOW_MAX_INPUTS")))
+    if (count > Number(arena.api.constant("ARGAND_FLOW_MAX_STAGES")))
         throw failure(2);
     const stageArray = count ? arena.allocate(count * step) : 0;
     const inputArray = intervals ? arena.allocate(intervals * span) : 0;
@@ -49,7 +48,7 @@ function flowPointer(arena, flow, failure) {
 function readFlow(arena, address) {
     const type = "ArgandFlowSample", port = "ArgandFlowPort";
     const count = Number(readUInt(arena, address, type, "stage_count"));
-    const ports = field(arena, address, type, "ports"), retained = field(arena, address, type, "retained");
+    const ports = arena.pointer(field(arena, address, type, "ports")), retained = arena.pointer(field(arena, address, type, "retained"));
     const portStride = arena.api.size(port), scalarStride = arena.api.size("double");
     return {
         ports: Array.from({ length: count + 1 }, (_, i) => {
@@ -100,7 +99,10 @@ function batchPointer(arena, batch, failure) {
 export function flowSimulation(raw, failure) {
     return {
         sampleFlow: (flow, timeUs) => raw.withArena(arena => {
-            const out = arena.value("ArgandFlowSample");
+            const type = "ArgandFlowSample", out = arena.value(type), stages = flow.stages.length;
+            arena.setPointer(field(arena, out, type, "ports"), arena.allocate(arena.api.size("ArgandFlowPort") * (stages + 1)));
+            arena.setPointer(field(arena, out, type, "retained"), stages ? arena.allocate(arena.api.size("double") * stages) : 0);
+            writeUInt(arena, out, type, "capacity", BigInt(stages));
             arena.result("argand_flow_sample", flowPointer(arena, flow, failure), timeSlot(arena, timeUs), pointer(arena, out));
             return readFlow(arena, out);
         }),

@@ -27,8 +27,9 @@ pub type PlaceFn = dyn FnMut(
 /// from `place`, whatever they hold.
 #[derive(Default)]
 pub struct GraphSpatialLayout {
-    /// `kind` (packed, grid or callback), `mode`, `axis`, `flat` and the
-    /// packed and grid parameters.
+    /// `kind` (packed, grid or callback), `mode`, `axis`, `flat`, the
+    /// packed and grid parameters, and `max_nodes` and `max_edges` (zero:
+    /// 512 and 4096).
     pub options: raw::ArgandGraphSpatialLayoutOptions,
     pub place: Option<Box<PlaceFn>>,
 }
@@ -71,9 +72,18 @@ pub fn graph_spatial_layout(
     layout: GraphSpatialLayout,
 ) -> Result<(Vec<GraphSpatialPlacement>, GraphSpatialSummary), NativeError> {
     ensure_abi()?;
-    if nodes.len() > raw::ARGAND_GRAPH_SPATIAL_MAX_NODES as usize
-        || edges.len() > raw::ARGAND_GRAPH_SPATIAL_MAX_EDGES as usize
-    {
+    let (set_nodes, set_edges) = (layout.options.max_nodes, layout.options.max_edges);
+    let max_nodes = if set_nodes == 0 {
+        raw::ARGAND_GRAPH_SPATIAL_MAX_NODES as u32
+    } else {
+        set_nodes
+    };
+    let max_edges = if set_edges == 0 {
+        raw::ARGAND_GRAPH_SPATIAL_MAX_EDGES as u32
+    } else {
+        set_edges
+    };
+    if nodes.len() > max_nodes as usize || edges.len() > max_edges as usize {
         return Err(native_error(raw::ARGAND_RESULT_OUT_OF_RANGE));
     }
     let data = raw::ArgandGraphSpatialData {

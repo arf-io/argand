@@ -82,10 +82,12 @@ pub fn run(
     }
     let host = Host(native);
     // Hover: report pointer motion with no button held (DEC 1003). A colour one level from what the terminal shows is
-    // not sent while the picture moves.
+    // not sent while the picture moves. At the end of a synchronized frame tmux paints its whole pane again: it gets
+    // the changes alone.
     let tuning = raw::ArgandPosixHostTuning {
         hover: true,
         color_tolerance: 1,
+        unsynchronized: std::env::var_os("TMUX").is_some(),
         ..Default::default()
     };
     // SAFETY: the host is open.

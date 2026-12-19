@@ -2,7 +2,8 @@
 
 A page for each part of the SDK: what it does, its headers and functions, the
 options you have, an example program and how to run it, and the tests that
-cover it.
+cover it. If you came to look around, [windows](windows.md),
+[weather](weather.md) and [cameras](camera.md) are good places to begin.
 
 The examples build against an installed SDK:
 

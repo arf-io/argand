@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandWasmBinding LANGUAGES C)
 
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS argand OPTIONAL_COMPONENTS graph spatial simulation
+find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS argand OPTIONAL_COMPONENTS graph spatial simulation
              PATHS "${ARGAND_SDK_PREFIX}" NO_DEFAULT_PATH)
 
 add_executable(argand_wasm bridge.c raw.c)

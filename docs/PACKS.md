@@ -1,11 +1,12 @@
 # Component packs
 
-A pack is a set of finished pieces you can place by name: a CPU gauge, a
+Some days you would like to draw a gauge, and on others you would like to have
+one. A pack is a set of finished pieces you can place by name: a CPU gauge, a
 prompt, a title that writes itself. Each comes with its movement, its colours
 (from a page palette you choose) and what it does when somebody uses it, and
 takes parameters such as its label. A pack is one JSON file with a name and a
 version, so it works anywhere a scene does: in C, in the four bindings and in
-the Studio.
+Argand Stage.
 
 The packs that ship with Argand are in [`packs/`](../packs) and are
 installed to `share/argand/packs`.
@@ -55,7 +56,7 @@ argand_scene_command(scene, json("{\"op\": \"place\", \"pack\": \"operations\", 
   same transaction as the commands around it, so a place that fails changes
   nothing.
 - `argand_scene_expand(scene, request, writer)` writes what `place` would run,
-  without running it (see [Expanding](#expanding)). The Studio places
+  without running it (see [Expanding](#expanding)). Argand Stage places
   components this way, so it can edit every part afterwards.
 - `argand_scene_help` lists the registered packs under `"packs"` (only when at
   least one is registered): each pack's name, title, version and
@@ -79,7 +80,7 @@ argand_scene_command(scene, json("{\"op\": \"place\", \"pack\": \"operations\", 
 A place without `target` refuses an id that an element or a resource
 already has, so a component cannot overwrite another by accident.
 
-## In the Studio
+## In Argand Stage
 
 `p`, or the packs button, opens the packs: every component of every pack,
 filtered by typing, with what it is, what it applies to and its rules, and
@@ -91,7 +92,31 @@ places the flight on its own. Ctrl+S in the sheet saves the selected
 piece as a component of your own pack, `my-components`, in the library
 (`packs/my-components.json`): its colours written as palette roles and its
 ids as `$id`, so it re-themes and places again like the shipped ones.
-`argand-studio --check-packs` places every component in two palettes,
+
+A component placed from the packs stays tied to its component, and the
+screen's file says which (`placed` on the piece), with the component as it
+was and the components of your own it is made from as they were
+(`bases`). Save that component again, changed, or one of yours it is made
+from, and every piece placed from it takes the change, keeping what was
+changed on the piece itself; a screen opened later takes what changed
+since it was saved. A tied piece saved with Ctrl+S is made from
+the component it was placed from, and says only what differs (format 2,
+`base` and `parts`). Ctrl+T in the sheet takes the selected one apart into
+ordinary pieces that follow nothing.
+
+The desk of a tied piece says what it was placed from and what that is made
+from, and under each of its fields who set the value: `from` the component
+of the chain that did (by its title), `stock` where none did, or `set here`,
+bright, where the piece's value differs from what its component gives. The
+`x` beside `set here`, or Backspace on the row, puts back what the component
+gives (or the op's own where it gives nothing), as one step of undo;
+Backspace on a value the component gives clears nothing. Under them, `keep
+as a component` makes a new component of your own from the piece, made from
+the one it follows, and `change the base` writes the piece's changes into
+the component it follows, if it is one of yours: every piece placed from it,
+or from one made from it, takes them, and undo puts the component back. A
+component that ships with Argand is not changed.
+`argand-stage --check-packs` places every component in two palettes,
 compares each with what the place op draws in the same screen, and applies
 every flight to a backdrop, a layer view and a model view.
 
@@ -139,7 +164,7 @@ A component:
 |---|---|---|
 | `name` | yes | `a-z 0-9 -`, up to `packs.names`, unique in the pack. |
 | `title`, `description` | yes | What it is and what it does. |
-| `size` | yes | `[columns, rows]`, 1 to 1000 each: the cells it is made for. The Studio gives the placed piece this size and previews it at this size. |
+| `size` | yes | `[columns, rows]`, 1 to 1000 each: the cells it is made for. Argand Stage gives the placed piece this size and previews it at this size. |
 | `params` | no | Parameter name (`a-z A-Z 0-9 -`, up to `packs.names`) to `{"default": value, "help": text}`. The default is required and is any JSON value. |
 | `commands` | one of these two | Scene commands: element and resource ops only. Exactly one is an element with `"id": "$id"`, the root, and it has no `parent`. Every other command has an id that begins `$id-`; an element among them names its parent (`$id` or another part). Resources come before what names them, as in any document. |
 | `targets` | one of these two | Element op name to a fields object: what to merge into an existing element of that kind when the component is placed with `target`. Objects merge member by member; any other value replaces. |
@@ -173,7 +198,7 @@ the same component placed with `"palette": "ember"` draws in ember.
 ### Rules
 
 A rule is what an element does when one of its events arrives. It has the
-same shape as the Studio's rules:
+same shape as Argand Stage's rules:
 
 | Member | Meaning |
 |---|---|
@@ -304,7 +329,7 @@ another way.
 
 Each exhibit in [`apps/exhibits/ORDER`](../apps/exhibits/ORDER) has a pack of
 its own, `exhibit-<id>`, held in `packs/exhibit_<id>.json` (a C symbol cannot
-hold a hyphen, and the Studio embeds a pack by its file name). They are
+hold a hyphen, and Argand Stage embeds a pack by its file name). They are
 written by `tools/packs/exhibit_packs.py`, called from `make_packs.py`, out of
 the exhibit's own `scene.json`: when an exhibit changes, `make_packs.py
 --check` (test `packs_current`) fails until the pack is written again.
@@ -338,16 +363,17 @@ data run on their own: numbers move by `wave` and `track` expressions, plot
 samples are expressions or a fixed series, text is a sample line, a board is
 filled with sample rows that flip in. Where the program registers a formula,
 the entry uses a stock effect that gives the same kind of picture: glyph
-stars in place of Starwrite's sky formula, a mesh made in the pack in place
-of the Orrery's, a continuous ember emitter in place of the one the program
-fires, and the stock lattice in place of the Orrery's warm stars. Parts that
-only mean something to the program (its input provider, the ring emitters of
-Starwrite, the inspection mark of Tidewatch) are not in the pack.
+stars in place of Starwrite's sky formula, one mesh made in the pack in place
+of Fashionably Late's twelve, a continuous ember emitter in place of the one
+the program fires, and the stock lattice in place of Fashionably Late's warm
+stars. Parts that only mean something to the program (its input provider, the
+ring emitters of Starwrite, the inspection mark of Tidewatch) are not in the
+pack.
 
 | Exhibit | Pack | Whole | Sections | Pieces |
 |---|---|---|---|---|
 | Signal desk | `exhibit-signal` | 1 | 6 | 8 |
-| Orrery | `exhibit-orrery` | 1 | 2 | 7 |
+| Fashionably Late | `exhibit-orrery` | 1 | 2 | 7 |
 | Departures board | `exhibit-departures` | 1 | 7 | 8 |
 | Starwrite | `exhibit-starwrite` | 1 | 3 | 7 |
 | Prompt materials | `exhibit-prompts` | 1 | 4 | 8 |
@@ -369,7 +395,9 @@ Made only from the plan steps `cruise`, `turn`, `climb`, `dive`, `roll` and `orb
 
 ## Components and looks
 
-The shelf of the Studio and the packs name the same things more than once: sixteen prompts are on the shelf and in `writing`, a window background is a shelf field, a framed window and a stage. [`packs/components.json`](../packs/components.json) arranges every starter of `apps/studio/starters.json` and every entry of every pack as components, each once, with its looks. It only arranges: nothing is removed from the starters or the packs, so old projects and packs keep working. It is written by `tools/packs/components_index.py` and read by the Studio's component window and by the documentation.
+The shelf of Argand Stage and the packs name the same things more than once: sixteen prompts are on the shelf and in `writing`, a window background is a shelf field, a framed window and a stage. [`packs/components.json`](../packs/components.json) arranges every starter of `apps/studio/starters.json` and every entry of every pack as components, each once, with its looks. It only arranges: nothing is removed from the starters or the packs, so old projects and packs keep working. It is written by `tools/packs/components_index.py` and read by Argand Stage's shelf and by the documentation.
+
+Argand Stage's shelf is this list: under BUILD, each group and its components, with how many looks each has. Point at one and every look stands there drawn live, a click away from the screen. Your own components join them: one made from a look, or from one of yours made from a look, stands under that look's component, however long the chain. One made from nothing has its own heading, YOUR OWN, and the exhibits' whole screens have theirs, SCREENS. Type `/` and the shelf finds any of it by name.
 
 - **Component.** One thing a person would name: Prompt, Progress bar, Bar chart, Background. A line chart, a donut and a scatter plot are different representations and each is a component; so are a title and a paragraph. Colour, speed and sampling never make a component.
 - **Look.** A way of showing the component that differs in style or feeling: a braille gauge and a solid one, a dissolve and a glyph rain, an orbit and a whip pan, a plasma and an aurora background. Every look has its own name, unique inside its component, and its `from`: the starter (`{"starter": "Label"}`) or the pack entry (`{"pack": "writing", "entry": "prompt-iris"}`) that draws it. `words` are what a person might search for. A Background look also says what it `fills`: one window, or the whole screen.
@@ -377,7 +405,7 @@ The shelf of the Studio and the packs name the same things more than once: sixte
 - **Setting.** A variant of a look that differs only in colour, speed, size or the sample it shows ("Comet stitch" has one, "As a paragraph"). A setting has a name and a `from`, and is found by that name, but is not a look. Two things that share a routine and feel different are two looks: a bar that bounces and a bar that starts slowly run the same code.
 - **Screens.** Whole screens and the sections of the exhibit packs are arrangements of components, so they are not components: they are listed under `screens` with their exhibit. Each piece of an exhibit is a look of the component it shows.
 
-`make_packs.py --check` (the test `packs_current`) fails when an entry or a starter is missing from the index or is in it twice, when a source does not exist, when two components or two looks of one component share a name, when a component has no group, no line or no look, or when `components.json` differs from what `components_index.py` writes. That every source draws is covered by the tests that place them: `scene_pack_shipped` for pack entries and the Studio's starter test for starters.
+`make_packs.py --check` (the test `packs_current`) fails when an entry or a starter is missing from the index or is in it twice, when a source does not exist, when two components or two looks of one component share a name, when a component has no group, no line or no look, or when `components.json` differs from what `components_index.py` writes. That every source draws is covered by the tests that place them: `scene_pack_shipped` for pack entries and Argand Stage's starter test for starters.
 
 ## Contents and tree
 
@@ -413,5 +441,6 @@ The exhibit packs have no `partOf` member (see above), so the tree of a whole sc
 | Every starter and pack entry is in `packs/components.json` once, every look resolves, and no two components or looks of one component share a name | `packs_current` (`tools/packs/components_index.py`) |
 | `docs/PACK-CONTENTS.md` is what `tools/packs/contents.py` writes from the packs and the library's vocabulary | `pack_contents_current` (after `pack_vocabulary`) |
 | Every entry of every pack has a preview whose moment draws more than a background, and one that moves differs between two moments | `tests/consumer/scene_pack_shipped.c` |
-| The Studio places every shipped component in two palettes, and the frame it draws equals `place` in the same screen, cell for cell; every flight applies to a backdrop, a layer view and a model view | `apps/studio/test` (`packs`) |
-| The Studio's packs sheet opens, places, applies a flight to a selected backdrop and saves the selection as a component of your own | `apps/studio/test` (`pack_sheet`) |
+| Argand Stage places every shipped component in two palettes, and the frame it draws equals `place` in the same screen, cell for cell; every flight applies to a backdrop, a layer view and a model view | `apps/studio/test` (`packs`) |
+| Argand Stage's packs sheet opens, places, applies a flight to a selected backdrop and saves the selection as a component of your own, made from the night sky it was placed from | `apps/studio/test` (`pack_sheet`) |
+| A component saved again reaches every piece placed from it, which keeps what was changed on it; Ctrl+T takes one apart | `apps/studio/test` (`pack_follow`) |

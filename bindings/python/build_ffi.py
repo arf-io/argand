@@ -56,7 +56,7 @@ BRIDGE = {
     ArgandResult argand_py_hook_before(void *, ArgandPaintContext *, ArgandCellSize);
     ArgandResult argand_py_hook_after(void *, ArgandPaintContext *, ArgandCellSize);
     ArgandResult argand_py_hook_blend(void *, ArgandPaintBlend *);
-    ArgandResult argand_py_tap_glyph(void *, ArgandSurfaceGlyph *, bool *);
+    ArgandResult argand_py_tap_glyph(void *, ArgandPlacedGlyph *, bool *);
     ArgandResult argand_py_tap_fill(void *, ArgandSurfaceFill *, bool *);
     ArgandResult argand_py_tap_blend(void *, ArgandSurfaceBlend *);
     ArgandResult argand_py_cell_shade(void *, const ArgandShadeSample *, ArgandShadeCell *, bool *);

@@ -33,7 +33,7 @@ const char FRONT_WORD[] = "ARGAND";
 typedef struct Door { const char *label, *url; uint32_t key; } Door;
 static const Door doors[DOOR_COUNT] = {
     {"gallery", "gallery/", 'g'},
-    {"studio", "studio/", 's'},
+    {"stage", "stage/", 's'},
     {"docs", "docs/", 'd'},
     {"source", "https://github.com/arf-io/argand", 'o'},
 };
@@ -155,7 +155,7 @@ static int wordmark(Front *front, const char *word, int points_w, int points_h, 
 bool front_word(Front *front, AkInk *ink, int x, int y, int w, int h, double pen)
 {
     if (!ak_strokes_init(&front->strokes, w, h)) return false;
-    front->strokes.glow = true;         /* The word in ShadyTerm's glow: dots of braille. */
+    front->strokes.glow = true;         /* The word in braille, lit over a blurred copy. */
     double tips[8][2];
     const int moving = wordmark(front, FRONT_WORD, w * AK_POINTS_ACROSS, h * AK_POINTS_DOWN, pen, ink->still, tips, ink->t);
     for (int i = 0; i < moving; ++i)

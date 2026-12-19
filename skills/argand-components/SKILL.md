@@ -103,7 +103,7 @@ commit has fixed them.
 - **Packs fill the stock rule limits.** A scene holds 32 triggers and 64
   values unless `ArgandSceneOptions` raises them; each pack rule is a
   trigger. (packs.md)
-- **`argand-studio --library DIR --check-packs` ignores DIR.** Use
+- **`argand-stage --library DIR --check-packs` ignores DIR.** Use
   `ARGAND_STUDIO_LIBRARY=DIR`. (packs.md)
 - **Paint is `const` for a reason.** `apps/front/main.c` casts it away to
   record hit regions; a component should not. Build canvases and text

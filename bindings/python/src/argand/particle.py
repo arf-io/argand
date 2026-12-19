@@ -18,7 +18,9 @@ from ._values import rgba, rgba_tuple
 from .animation import Easing
 from .raw import ffi, lib
 
+# The stock limits, which a zero in the options' max_ fields selects.
 MAX_CAPACITY = int(lib.ARGAND_PARTICLE_MAX_CAPACITY)
+MAX_BATCH = int(lib.ARGAND_PARTICLE_MAX_BATCH)
 
 
 @dataclass
@@ -142,6 +144,9 @@ class EmitterOptions:
     rate: int = 0
     quantum: float = 0.0
     limit: float = 0.0
+    # The most births_per_tick and capacity may be; zero is MAX_BATCH and MAX_CAPACITY (4096 each).
+    max_births_per_tick: int = 0
+    max_capacity: int = 0
 
 
 class ParticleEmitter:
@@ -155,7 +160,7 @@ class ParticleEmitter:
         native = ffi.new("ArgandParticleEmitterOptions *")
         native[0] = lib.argand_particle_emitter_options_default()
         for name in ("seed", "stream", "start_us", "period_us", "emission_limit", "births_per_tick", "capacity",
-                     "lifetime_min_us", "lifetime_max_us", "color_easing"):
+                     "lifetime_min_us", "lifetime_max_us", "color_easing", "max_births_per_tick", "max_capacity"):
             setattr(native, name, getattr(options, name))
         for name in ("origin", "velocity"):
             (x0, y0), (x1, y1) = getattr(options, name)

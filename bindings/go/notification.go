@@ -25,6 +25,7 @@ type NotificationOptions struct {
 	Columns, MessageRows         uint32
 	Style                        *ControlStyle
 	Dismissible, DismissOnAction bool
+	MaxActions                   uint32 // The most actions it takes; zero is 8.
 }
 
 // DefaultNotificationOptions returns the native presentation defaults.
@@ -61,13 +62,18 @@ type NotificationEvent struct {
 }
 
 func (options NotificationOptions) native(arena *RawArena) (C.ArgandNotificationOptions, error) {
-	if len(options.Actions) > C.ARGAND_NOTIFICATION_MAX_ACTIONS {
+	most := int(options.MaxActions)
+	if most == 0 {
+		most = C.ARGAND_NOTIFICATION_MAX_ACTIONS
+	}
+	if len(options.Actions) > most {
 		return C.ArgandNotificationOptions{}, OutOfRange
 	}
 	native := C.argand_notification_options_default()
 	native.id, native.expires_at = C.uint64_t(options.ID), C.ArgandTimeUs(options.ExpiresAt)
 	native.columns, native.message_rows = C.uint32_t(options.Columns), C.uint32_t(options.MessageRows)
 	native.dismissible, native.dismiss_on_action = C.bool(options.Dismissible), C.bool(options.DismissOnAction)
+	native.max_actions = C.uint32_t(options.MaxActions)
 	if style := options.Style.native(); style != nil {
 		native.style = *style
 	}

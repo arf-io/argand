@@ -1,8 +1,8 @@
 """Window presentation: title-bar chrome and the modal layer stack.
 
 `WindowChrome` is a row of title-bar controls (close, minimize, maximize, custom) with its own layout and
-hit-testing, mounted as one leaf that emits `INTENT_WINDOW_CHROME` (payload: the control's index) when a press
-and release land on one control. `Tree.mount_modal_stack` is a stack of dismissible modal layers: each pushed
+hit-testing, mounted as one leaf that emits `INTENT_WINDOW_CHROME` (payload: the control's index, eight bytes,
+least significant first; `chrome_index` reads it) when a press and release land on one control. `Tree.mount_modal_stack` is a stack of dismissible modal layers: each pushed
 layer paints an optional backdrop shade over everything beneath it, captures pointer events outside its
 content, turns Escape into `INTENT_MODAL_DISMISS` and restores focus when it is removed.
 """
@@ -17,7 +17,6 @@ from .raw import ffi, lib
 from . import shade  # noqa: F401  (registers the cell shade bridge)
 from .skin import BorderGlyphs, glyph_native
 
-MAX_CONTROLS = int(lib.ARGAND_WINDOW_CHROME_MAX_CONTROLS)
 MAX_LAYERS = int(lib.ARGAND_MODAL_MAX_LAYERS)
 INTENT_WINDOW_CHROME = int(lib.ARGAND_INTENT_WINDOW_CHROME)
 INTENT_MODAL_DISMISS = int(lib.ARGAND_INTENT_MODAL_DISMISS)
@@ -72,8 +71,6 @@ class WindowChrome:
     placement: int = ChromePlacement.FRAMED
 
     def _native(self, keep):
-        if len(self.controls) > MAX_CONTROLS:
-            raise ValueError(f"a window chrome has at most {MAX_CONTROLS} controls")
         records = []
         for control in self.controls:
             label, view = counted(control.label)
@@ -81,8 +78,10 @@ class WindowChrome:
             records.append({"action": control.action, "glyph": glyph_native(control.glyph), "label": view,
                             "ink": cell_style(*control.ink), "framed": control.framed,
                             "border": control.border._native()})
+        controls = ffi.new("ArgandWindowControl[]", records) if records else ffi.NULL
+        keep.append(controls)
         native = ffi.new("ArgandWindowChrome *", {
-            "controls": records, "count": len(records), "side": self.side, "control": cell_size(self.control),
+            "controls": controls, "count": len(records), "side": self.side, "control": cell_size(self.control),
             "inset": self.inset, "gap": self.gap, "top": self.top, "placement": self.placement})
         keep.append(native)
         return native
@@ -91,9 +90,17 @@ class WindowChrome:
 def chrome_layout(chrome, width):
     """The (x, y, columns, rows) of each control within a chrome area of `width` columns."""
     keep = []
-    rects = ffi.new("ArgandCellRect[]", MAX_CONTROLS)
-    check(lib.argand_window_chrome_layout(chrome._native(keep), width, rects))
-    return [(r.origin.x, r.origin.y, r.size.columns, r.size.rows) for r in list(rects)[:len(chrome.controls)]]
+    count = len(chrome.controls)
+    rects = ffi.new("ArgandCellRect[]", count) if count else ffi.NULL
+    check(lib.argand_window_chrome_layout(chrome._native(keep), width, rects, count))
+    return [(r.origin.x, r.origin.y, r.size.columns, r.size.rows) for r in (list(rects) if count else [])]
+
+
+def chrome_index(payload):
+    """The control index an `INTENT_WINDOW_CHROME` payload carries."""
+    if len(payload) != 8:
+        raise ValueError("a window chrome payload is eight bytes")
+    return int.from_bytes(payload, "little")
 
 
 def chrome_hit(chrome, width, point):
@@ -141,6 +148,10 @@ class WindowMixin:
     def mount_modal_stack(self, *, parent=None, enabled=True, focusable=False, hit_testable=True):
         """A stack whose direct children are the base content and fill it."""
         return self._mount_stock(lib.argand_modal_stack_mount, parent, (enabled, focusable, hit_testable))
+
+    def set_modal_max_layers(self, stack, most):
+        """The most layers the stack takes; zero restores the stock limit, MAX_LAYERS."""
+        self._update_stock(lib.argand_modal_stack_set_max_layers, stack, most)
 
     def push_modal(self, stack, layer=ModalLayer()):
         """Push a layer, remembering the focus held now. The tree keeps its backdrop alive while it is

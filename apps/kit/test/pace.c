@@ -64,14 +64,43 @@ int main(void)
         CHECK(apart(at - before, 83333) <= 1);
         before = at;
     }
-    /* With time to spare it comes back to sixty, step by step, in less than fifteen seconds. */
+    /* With time to spare it comes back to sixty in little more than a second, and not by way of every beat between. */
     ArgandTimeUs since = run.now;
     while (run.pace.every > 1) {
-        const unsigned every = run.pace.every;
         (void)picture(&run, 4000, 0);
-        CHECK(run.pace.every == every || run.pace.every == every - 1);
-        CHECK(run.now - since < 15000000);
+        CHECK(run.pace.every == 5 || run.pace.every == 1);
+        CHECK(run.now - since < 1500000);
     }
+    /* To the beat that the pictures fit, where that is not sixty: 20 milliseconds in every second one. */
+    for (int i = 0; i < 8; ++i) (void)picture(&run, 70000, 0);
+    CHECK(run.pace.every == 5);
+    for (int i = 0; i < 200; ++i) (void)picture(&run, 20000, 0);
+    CHECK(run.pace.every == 2);
+    /* A busy computer holds three pictures up for a fifth of a second each: five a second, for a second or so. */
+    run = (Run){.now = 0};
+    for (int i = 0; i < 600; ++i) (void)picture(&run, 4000, 0);
+    for (int i = 0; i < 3; ++i) (void)picture(&run, 200000, 0);
+    CHECK(run.pace.every == AK_PACE_MOST);
+    for (since = run.now; run.pace.every > 1;) {
+        (void)picture(&run, 4000, 0);
+        CHECK(run.now - since < 1500000);
+    }
+    /* Of three late ones it is the quickest that says how slow: one long wait among them is not the next picture's. */
+    run = (Run){.now = 0};
+    (void)picture(&run, 4000, 0);
+    (void)picture(&run, 20000, 0);
+    (void)picture(&run, 400000, 0);
+    (void)picture(&run, 20000, 0);
+    CHECK(run.pace.every == 2);
+    /* Where going quicker never lasts, it is tried less often: at most every three seconds. */
+    run = (Run){.now = 0};
+    unsigned tries = 0;
+    while (run.now < 60000000) {
+        const unsigned every = run.pace.every;
+        (void)picture(&run, every > 1 ? 9000 : 30000, 0);
+        if (every > 1 && run.pace.every == 1) ++tries;
+    }
+    CHECK(tries >= 15 && tries <= 20);
     /* A long one now and then does not keep it slow. */
     run = (Run){.now = 0};
     for (int i = 0; i < 8; ++i) (void)picture(&run, 20000, 0);

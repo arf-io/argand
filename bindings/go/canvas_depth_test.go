@@ -14,7 +14,7 @@ func TestSampleAverages(t *testing.T) {
 	tile.Pixels[1] = CanvasPixel{Color: Color{101, 0, 0, 255}, Covered: true}
 	reduce := func(average SampleAverage) SampledCell {
 		t.Helper()
-		cell, err := ReduceCellSamplesWith(tile, SampleOptions{Mode: SampleBraille, Average: average})
+		cell, err := ReduceCellSamplesWith(tile, SampleOptions{Mode: GlyphsBraille, Average: average})
 		return must(t, cell, err)
 	}
 	if cell := reduce(AverageSRGB); cell.Glyph != "⠉" || cell.Style.Foreground.Red != 151 {
@@ -26,7 +26,7 @@ func TestSampleAverages(t *testing.T) {
 	if red := reduce(AverageLast).Style.Foreground.Red; red != 101 {
 		t.Fatalf("last = %d", red)
 	}
-	stock, err := ReduceCellSamples(tile, SampleBraille)
+	stock, err := ReduceCellSamples(tile, GlyphsBraille)
 	mustOK(t, err)
 	if linear := reduce(AverageLinear); linear != stock || linear.Style.Foreground.Red <= 151 {
 		t.Fatalf("linear = %+v, stock %+v", linear, stock)
@@ -36,7 +36,7 @@ func TestSampleAverages(t *testing.T) {
 	if lch.Style.Foreground.Green >= lab.Style.Foreground.Green || hsl.Style.Foreground != (Color{255, 0, 255, 255}) {
 		t.Fatalf("hue rules: oklab %+v oklch %+v hsl %+v", lab, lch, hsl)
 	}
-	if _, err := ReduceCellSamplesWith(tile, SampleOptions{Mode: SampleBraille, Average: 99}); err != InvalidArgument {
+	if _, err := ReduceCellSamplesWith(tile, SampleOptions{Mode: GlyphsBraille, Average: 99}); err != InvalidArgument {
 		t.Fatalf("unknown average = %v", err)
 	}
 }
@@ -122,7 +122,7 @@ func TestCanvasCoverageAndRender(t *testing.T) {
 		_, err := canvas.Fragment(always, CanvasFragment{Sample: Point{int32(x), 0}, Depth: 1, Ink: CanvasInk{Color: color}})
 		mustOK(t, err)
 	}
-	geometric := CanvasRender{Sample: SampleOptions{Mode: SampleBraille, Average: AverageSRGBFloor}}
+	geometric := CanvasRender{Sample: SampleOptions{Mode: GlyphsBraille, Average: AverageSRGBFloor}}
 	contrast := geometric
 	contrast.Coverage = CoverageContrast
 	if cell, err := canvas.Cell(Point{}, geometric); err != nil || cell.Glyph != "⠉" {

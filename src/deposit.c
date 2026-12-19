@@ -41,22 +41,27 @@ ArgandResult argand_deposits_create(const ArgandAllocator *allocator, const Arga
     ArgandDepositsOptions o = options ? *options : (ArgandDepositsOptions){0};
     o.capacity = o.capacity ? o.capacity : 512;
     o.tile_capacity = o.tile_capacity ? o.tile_capacity : 256;
-    if (o.capacity > ARGAND_DEPOSIT_MAX || o.tile_capacity > ARGAND_DEPOSIT_MAX) return ARGAND_RESULT_OUT_OF_RANGE;
+    const uint32_t most = o.max_capacity ? o.max_capacity : ARGAND_DEPOSIT_MAX;
+    if (o.capacity > most || o.tile_capacity > most) return ARGAND_RESULT_OUT_OF_RANGE;
+    /* Raised, a capacity may be more than a 32-bit size holds. */
+    const size_t deposit_bytes = (size_t)o.capacity*sizeof(DepositSlot), tile_bytes = (size_t)o.tile_capacity*sizeof(TileSlot);
+    if (deposit_bytes/sizeof(DepositSlot) != o.capacity || tile_bytes/sizeof(TileSlot) != o.tile_capacity)
+        return ARGAND_RESULT_ALLOCATION_FAILED;
     ArgandDeposits *d = argand_allocate(&resolved,sizeof(*d),ARGAND_ALIGNMENT(ArgandDeposits));
     if (!d) return ARGAND_RESULT_ALLOCATION_FAILED;
     memset(d,0,sizeof(*d));
     d->allocator = resolved;
     d->options = o;
-    d->deposits = argand_allocate(&resolved,o.capacity*sizeof(DepositSlot),ARGAND_ALIGNMENT(DepositSlot));
-    d->tiles = argand_allocate(&resolved,o.tile_capacity*sizeof(TileSlot),ARGAND_ALIGNMENT(TileSlot));
+    d->deposits = argand_allocate(&resolved,deposit_bytes,ARGAND_ALIGNMENT(DepositSlot));
+    d->tiles = argand_allocate(&resolved,tile_bytes,ARGAND_ALIGNMENT(TileSlot));
     if (!d->deposits || !d->tiles) {
         if (!d->deposits) d->options.capacity = 0;
         if (!d->tiles) d->options.tile_capacity = 0;
         argand_deposits_destroy(d);
         return ARGAND_RESULT_ALLOCATION_FAILED;
     }
-    memset(d->deposits,0,o.capacity*sizeof(DepositSlot));
-    memset(d->tiles,0,o.tile_capacity*sizeof(TileSlot));
+    memset(d->deposits,0,deposit_bytes);
+    memset(d->tiles,0,tile_bytes);
     *out = d;
     return ARGAND_RESULT_OK;
 }

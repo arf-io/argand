@@ -18,9 +18,12 @@ typedef struct WidgetState {
     WidgetStyle style;
     ArgandText *text;
     ArgandClipMask mask;
+    ArgandGlyph *glyphs;    /* Owned copy of a rule's pattern glyphs. */
+    size_t glyph_count;
 } WidgetState;
 
 ARGAND_DECLARE_ALIGNMENT(WidgetState);
+ARGAND_DECLARE_ALIGNMENT(ArgandGlyph);
 ARGAND_DECLARE_ALIGNMENT(ArgandRowSpan);
 
 static const ArgandAllocator *text_allocator(const WidgetState *state)
@@ -320,6 +323,7 @@ static void dispose_widget(void *value)
     argand_text_destroy(state->text);
     argand_release(&allocator,(void *)state->mask.spans,state->mask.count * sizeof(ArgandRowSpan),
                    ARGAND_ALIGNMENT(ArgandRowSpan));
+    if (state->glyphs) argand_release(&allocator,state->glyphs,state->glyph_count * sizeof(*state->glyphs),ARGAND_ALIGNMENT(ArgandGlyph));
     argand_release(&allocator,state,sizeof(*state),ARGAND_ALIGNMENT(WidgetState));
 }
 
@@ -360,6 +364,19 @@ static ArgandResult copy_widget(const ArgandAllocator *allocator, const ArgandCo
             memcpy(copy,mask->spans,bytes);
             state->mask = (ArgandClipMask){.spans=copy,.count=mask->count};
         }
+    }
+    if (ops == &rule_ops && style.rule.pattern.count) {
+        const size_t count = style.rule.pattern.count;
+        ArgandGlyph *copy = count <= SIZE_MAX / sizeof(*copy) ?
+            argand_allocate(allocator,count * sizeof(*copy),ARGAND_ALIGNMENT(ArgandGlyph)) : NULL;
+        if (!copy) {
+            dispose_widget(state);
+            return ARGAND_RESULT_ALLOCATION_FAILED;
+        }
+        memcpy(copy,style.rule.pattern.glyphs,count * sizeof(*copy));
+        state->glyphs = copy;
+        state->glyph_count = count;
+        state->style.rule.pattern.glyphs = copy;
     }
     if (text.count) {
         const ArgandResult result = argand_text_create(text_allocator(state),text,&state->text);

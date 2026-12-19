@@ -15,7 +15,7 @@ from ._bridge import Call, Hooks, run
 from ._components import require
 from ._values import cell_point, cell_size, point2, rgba, rgba_tuple, vec3, vec3_tuple, write_rgba
 from .blend import Composite
-from .canvas import SampleOptions, SamplingMode
+from .canvas import SampleOptions, GlyphStyle
 from .raw import ffi, lib
 from .surface import OffscreenFrame
 
@@ -217,12 +217,15 @@ class Mesh:
         return cls(out[0])
 
     @classmethod
-    def from_obj(cls, source, *, strict_polygons=False):
+    def from_obj(cls, source, *, strict_polygons=False, max_number_bytes=0, max_face_vertices=0):
         """Decode the Wavefront OBJ subset: counted bytes or text. Vertices written `v x y z r g b` keep
-        their colors. `strict_polygons` rejects nonplanar or self-crossing polygons instead of cutting them."""
+        their colors. `strict_polygons` rejects nonplanar or self-crossing polygons instead of cutting them.
+        `max_number_bytes` is the longest number or index, in bytes (zero: 128), and `max_face_vertices` the most
+        corners of one face (zero: 256)."""
         ensure_abi()
         owner, view = counted(source)
-        options = ffi.new("ArgandSpatialObjOptions *", {"strict_polygons": strict_polygons})
+        options = ffi.new("ArgandSpatialObjOptions *", {"strict_polygons": strict_polygons, "max_number_bytes": max_number_bytes,
+                                                         "max_face_vertices": max_face_vertices})
         out = ffi.new("ArgandSpatialMesh **")
         check(lib.argand_spatial_mesh_decode_obj_with(ffi.NULL, view, options, out))
         return cls(out[0])
@@ -495,13 +498,13 @@ class Raster:
                                              found, out))
         return _cell_hit(out) if found[0] else None
 
-    def frame(self, options=SampleOptions(SamplingMode.BRAILLE)):
+    def frame(self, options=SampleOptions(GlyphStyle.BRAILLE)):
         """The 2 by 4 tiles reduced to an owned `OffscreenFrame`."""
         out = ffi.new("ArgandFrame **")
         check(lib.argand_spatial_raster_frame_with(self._handle(), options._native(), ffi.NULL, out))
         return OffscreenFrame._adopt(out[0])
 
-    def paint(self, paint, origin=(0, 0), options=SampleOptions(SamplingMode.BRAILLE)):
+    def paint(self, paint, origin=(0, 0), options=SampleOptions(GlyphStyle.BRAILLE)):
         """Paint at a component-local cell origin through a `Paint` context."""
         check(lib.argand_spatial_raster_paint_with(self._handle(), paint._handle(),
                                                ffi.new("ArgandCellPoint *", cell_point(origin))[0], options._native()))

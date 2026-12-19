@@ -78,10 +78,10 @@ static uint32_t sample(const WeatherStudio *b, uint64_t age, int64_t x, int64_t 
 }
 
 /* One tile cell: an upper half block over the two half-cell samples. */
-static ArgandLayerCell tile_cell(const WeatherStudio *b, uint64_t age, int x, int y)
+static ArgandDrawnCell tile_cell(const WeatherStudio *b, uint64_t age, int x, int y)
 {
     const int64_t dx = (int64_t)(x-WEATHER_TILE_COLUMNS/2)*256, dy = (int64_t)(y-WEATHER_TILE_ROWS/2)*256;
-    return (ArgandLayerCell){.scalar=0x2580,.foreground=weather_rgb(sample(b,age,dx,dy-64)),.background=weather_rgb(sample(b,age,dx,dy+64))};
+    return (ArgandDrawnCell){.scalar=0x2580,.foreground=weather_rgb(sample(b,age,dx,dy-64)),.background=weather_rgb(sample(b,age,dx,dy+64))};
 }
 
 static uint32_t packed(ArgandRgba c) { return ((uint32_t)c.red << 16)|((uint32_t)c.green << 8)|c.blue; }
@@ -98,10 +98,10 @@ static ArgandResult bloom_tile(const Bloom *b, ArgandCellLayer *tile)
     const ArgandCellSize size = argand_cell_layer_size(tile);
     for (int y = 0; y < WEATHER_TILE_ROWS && y < (int)size.rows; ++y)
         for (int x = 0; x < WEATHER_TILE_COLUMNS && x < (int)size.columns; ++x) {
-            ArgandLayerCell cell = tile_cell(b->studio,b->age,x,y);
+            ArgandDrawnCell cell = tile_cell(b->studio,b->age,x,y);
             if (b->core_glyph && x == WEATHER_TILE_COLUMNS/2 && y == WEATHER_TILE_ROWS/2) {
                 const uint32_t bg = mix(packed(cell.background),packed(cell.foreground),500);
-                cell = (ArgandLayerCell){.scalar=b->core_glyph,.foreground=weather_rgb(mix(bg,b->core_color,b->envelope)),.background=weather_rgb(bg)};
+                cell = (ArgandDrawnCell){.scalar=b->core_glyph,.foreground=weather_rgb(mix(bg,b->core_color,b->envelope)),.background=weather_rgb(bg)};
             }
             const ArgandResult status = argand_cell_layer_set(tile,(ArgandCellPoint){x,y},cell);
             if (status != ARGAND_RESULT_OK) return status;

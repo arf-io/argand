@@ -41,6 +41,20 @@ func TestScenePackMadeFromAnotherAndLimits(t *testing.T) {
 	if _, err := scene.PackWrite("mine"); err == nil {
 		t.Fatal("a pack left with no component is still there")
 	}
+	ids, err := NewScene(&SceneOptions{IDBytes: 4})
+	mustOK(t, err)
+	defer ids.Close()
+	mustOK(t, ids.Command(`{"op": "label", "id": "abc", "text": "x"}`))
+	if err := ids.Command(`{"op": "label", "id": "abcd", "text": "x"}`); err == nil {
+		t.Fatal("an id past the scene's length was taken")
+	}
+	short, err := NewScene(&SceneOptions{StorePathBytes: 5})
+	mustOK(t, err)
+	defer short.Close()
+	mustOK(t, short.Command(`{"op": "define", "path": "/abc", "value": 1}`))
+	if err := short.Command(`{"op": "define", "path": "/abcd", "value": 1}`); err == nil {
+		t.Fatal("a path past the store's length was taken")
+	}
 	small, err := NewScene(&SceneOptions{Packs: PackLimits{Size: 5}})
 	mustOK(t, err)
 	defer small.Close()

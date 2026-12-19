@@ -6,6 +6,9 @@
 
 #include "ak.h"
 
+/* The most lines a heading has: a tape wrapped one word a line on a narrow window. */
+enum { LETTER_LINES = 8 };
+
 typedef struct LetterLine {
     char text[32];
     double x, base, cap;        /* where it begins, its foot and how tall, in cells */
@@ -13,7 +16,7 @@ typedef struct LetterLine {
 } LetterLine;
 
 typedef struct Lettering {
-    LetterLine line[3];
+    LetterLine line[LETTER_LINES];
     int lines;
     double age, pace;           /* seconds since it began to rise, and how slowly it does: 1 is the wordmark's pace */
     double t;                   /* for the colours, which move through it */

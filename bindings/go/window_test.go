@@ -52,6 +52,15 @@ func TestWindowPanelReplacementAndFocus(t *testing.T) {
 	mustOK(t, err)
 	other, err := tree.MountWindow(workspace, enabled, WindowOptions{Placement: &placement, Panel: &panel})
 	mustOK(t, err)
+	// The most windows the workspace holds: not fewer than it has; a third past two is refused until raised.
+	if err := tree.SetWindowWorkspaceMaxWindows(workspace, 1); err != OutOfRange {
+		t.Fatalf("a limit below two windows = %v", err)
+	}
+	mustOK(t, tree.SetWindowWorkspaceMaxWindows(workspace, 2))
+	if _, err := tree.MountWindow(workspace, enabled, WindowOptions{Placement: &placement, Panel: &panel}); err != OutOfRange {
+		t.Fatalf("a third window past two = %v", err)
+	}
+	mustOK(t, tree.SetWindowWorkspaceMaxWindows(workspace, 0))
 	mustOK(t, tree.Publish(size))
 	hit, err := tree.Hit(placement.Floating.Origin)
 	mustOK(t, err)

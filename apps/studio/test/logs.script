@@ -1,6 +1,6 @@
 # size 200x60
 # args --sample logs
-# The logs sample, used in the Studio: a click on error.log changes the
+# The logs sample, used in Argand Stage: a click on error.log changes the
 # detail pane (a follow feed); typing ERROR into the filter prompt leaves
 # only lines holding it in the tail (a log feed whose from is the prompt).
 wait 300

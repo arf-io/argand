@@ -51,7 +51,7 @@ Then, for what a name does and what it takes:
 
 Widget looks are callbacks: four of the eight `"stock": true` entries of
 `callbacks` in `help.json` (`caret-breathe` styles a caret; `argand-weave`,
-`argand-sway` and `argand-tide` are the Studio's three formulas).
+`argand-sway` and `argand-tide` are Argand Stage's three formulas).
 
 ## How to choose
 
@@ -125,7 +125,7 @@ what a family draws under reduced motion.
 Every stock effect has the same six parts (LLMs.md, "Extending the
 engine"): a header that lists and builds by name with a parameters record,
 replaceable formulas, a scene field whose choices are the names, a
-consumer test, a Studio starter and a docs row. Start in an application:
+consumer test, an Argand Stage starter and a docs row. Start in an application:
 register the formula by name with `argand_scene_register_callback`, drive it
 from a document, and only then move it into the SDK, comparing frames
 byte for byte.

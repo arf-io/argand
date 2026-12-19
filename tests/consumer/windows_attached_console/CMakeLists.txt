@@ -4,7 +4,7 @@ project(ArgandAttachedConsole LANGUAGES C)
 if(NOT WIN32)
     message(FATAL_ERROR "The attached-console fixture requires a Windows target")
 endif()
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS windows_host)
+find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS windows_host)
 
 string(LENGTH "${ARGAND_EXPECTED_SOURCE_COMMIT}" commit_length)
 if(NOT commit_length EQUAL 40 OR NOT ARGAND_EXPECTED_SOURCE_COMMIT MATCHES "^[0-9a-f]+$")

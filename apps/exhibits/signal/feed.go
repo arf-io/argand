@@ -23,7 +23,7 @@ func (*signal) Close()                     {}
 var colors = [6]string{"#f0434f", "#c465f5", "#ff8b3d", "#ff5c9e", "#8a5be8", "#f0434f"}
 
 func (s *signal) Feed(scene *argand.Scene, now uint64) error {
-	if s.lastFeed != 0 && now-s.lastFeed < 90000 {
+	if s.lastFeed != 0 && now-s.lastFeed < 16666 { // a frame at 60 a second
 		return nil
 	}
 	s.lastFeed = now

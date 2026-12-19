@@ -192,19 +192,23 @@ int main(int argc, char **argv)
             argand_tree_destroy(tree);
             return 1;
         }
+        /* A terminal of 256 colours is written in the reference xterm palette, borrowed until the host closes. */
+        static ArgandRgba indexed[ARGAND_XTERM256_COLORS];
+        argand_xterm256_palette(indexed, ARGAND_XTERM256_COLORS);
         const ArgandPosixHostOptions options = {
             .input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = report.capabilities,
-            .matte = ink.background, .motion = ARGAND_MOTION_FULL, .output_timeout_ms = 250,
+            .palette = {indexed, ARGAND_XTERM256_COLORS}, .matte = ink.background, .motion = ARGAND_MOTION_FULL, .output_timeout_ms = 250,
             .alternate_screen = true, .hide_cursor = true, .report_focus = false, .catch_signals = true,
         };
         if (argand_posix_host_open(tree, 0, NULL, &options, &terminal) != ARGAND_RESULT_OK) {
+            fprintf(stderr, "gtk-mirror: cannot open the terminal\n");
             argand_tree_destroy(tree);
             return 1;
         }
     }
     ArgandGtkHost *window = NULL;
     const ArgandGtkHostOptions window_options = {
-        .title = "gtk-mirror", .mode = window_only ? ARGAND_GTK_HOST_DRIVE : ARGAND_GTK_HOST_MIRROR, .close = ARGAND_GTK_CLOSE_WINDOW,
+        .title = "gtk-mirror", .mode = window_only ? ARGAND_HOST_MODE_DRIVE : ARGAND_HOST_MODE_MIRROR, .close = ARGAND_GTK_CLOSE_WINDOW,
         .scale = scale, .matte = ink.background, .motion = ARGAND_MOTION_FULL,
     };
     const ArgandResult opened = argand_gtk_host_open(tree, 0, NULL, &window_options, &window);
@@ -231,7 +235,7 @@ int main(int argc, char **argv)
         struct pollfd fds[32];
         nfds_t count = 0;
         if (terminal) fds[count++] = (struct pollfd){.fd = STDIN_FILENO, .events = POLLIN};
-        ArgandGtkPollFd wanted[24];
+        ArgandPollFd wanted[24];
         const size_t n = argand_gtk_host_poll_fds(window, wanted, 24);
         for (size_t i = 0; i < n && i < 24; ++i)
             fds[count++] = (struct pollfd){wanted[i].fd, (short)((wanted[i].want_read ? POLLIN : 0) |

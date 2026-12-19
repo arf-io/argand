@@ -83,7 +83,7 @@ typedef struct WeatherKinetic {
 WeatherKinetic argand_weather_kinetic_defaults_(int kind);
 ArgandResult argand_weather_kinetic_event_(WeatherKinetic *k, uint32_t event_id, ArgandTimeUs now, ArgandCellLayer *layer);
 
-/* Studio ripples: integer rings in Q8 cell units, coloured by a palette
+/* Argand Stage ripples: integer rings in Q8 cell units, coloured by a palette
  * cycled with distance; shared by pearl-bloom, pressure-shell and silk-tide. */
 typedef struct WeatherStudio {
     uint32_t seed, duration_ms, speed, width, opacity, rings, aspect, strength, wave_scale;

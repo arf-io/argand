@@ -20,35 +20,44 @@ from .raw import ffi, lib
 from .surface import OffscreenFrame
 
 
-class SamplingMode(IntEnum):
-    CELL = lib.ARGAND_SAMPLE_CELL
-    HALF_BLOCK = lib.ARGAND_SAMPLE_HALF_BLOCK
-    BRAILLE = lib.ARGAND_SAMPLE_BRAILLE
-    HYBRID = lib.ARGAND_SAMPLE_HYBRID
-    QUADRANT = lib.ARGAND_SAMPLE_QUADRANT
-    SEXTANT = lib.ARGAND_SAMPLE_SEXTANT
-    OCTANT = lib.ARGAND_SAMPLE_OCTANT
-    WEDGE = lib.ARGAND_SAMPLE_WEDGE
-    FINEST = lib.ARGAND_SAMPLE_FINEST
-    SHAPES = lib.ARGAND_SAMPLE_SHAPES
-    GLOW = lib.ARGAND_SAMPLE_GLOW
-    SHADES = lib.ARGAND_SAMPLE_SHADES
-    SHAPES_SEXTANTS = lib.ARGAND_SAMPLE_SHAPES_SEXTANTS
+class GlyphStyle(IntEnum):
+    """What pictures are drawn with: 3D views, simulations, plots, big digits, layers, skies and backgrounds. AS_DRAWN
+    leaves each its own sampling; any other takes the place of all of them. A part takes the styles it draws: a canvas
+    CELL to HYBRID, a backdrop's grid SAMPLES, HALF_BLOCK, HALF_COLUMNS, CELL and DITHER, a tree AS_DRAWN to
+    SHAPES_SEXTANTS."""
+
+    AS_DRAWN = lib.ARGAND_GLYPHS_AS_DRAWN
+    CELL = lib.ARGAND_GLYPHS_CELL
+    HALF_BLOCK = lib.ARGAND_GLYPHS_HALF_BLOCK
+    QUADRANT = lib.ARGAND_GLYPHS_QUADRANT
+    SEXTANT = lib.ARGAND_GLYPHS_SEXTANT
+    OCTANT = lib.ARGAND_GLYPHS_OCTANT
+    WEDGE = lib.ARGAND_GLYPHS_WEDGE
+    BRAILLE = lib.ARGAND_GLYPHS_BRAILLE
+    FINEST = lib.ARGAND_GLYPHS_FINEST
+    SHAPES = lib.ARGAND_GLYPHS_SHAPES
+    GLOW = lib.ARGAND_GLYPHS_GLOW
+    SHADES = lib.ARGAND_GLYPHS_SHADES
+    SHAPES_SEXTANTS = lib.ARGAND_GLYPHS_SHAPES_SEXTANTS
+    HYBRID = lib.ARGAND_GLYPHS_HYBRID
+    HALF_COLUMNS = lib.ARGAND_GLYPHS_HALF_COLUMNS
+    SAMPLES = lib.ARGAND_GLYPHS_SAMPLES
+    DITHER = lib.ARGAND_GLYPHS_DITHER
 
 
 class CellGlyphs(IntFlag):
     """The sets of characters `cell_fit` may choose from. FINEST is every set but the octants, which many fonts lack."""
 
-    QUADRANTS = lib.ARGAND_CELL_GLYPHS_QUADRANTS
-    SEXTANTS = lib.ARGAND_CELL_GLYPHS_SEXTANTS
-    OCTANTS = lib.ARGAND_CELL_GLYPHS_OCTANTS
-    EIGHTHS = lib.ARGAND_CELL_GLYPHS_EIGHTHS
-    WEDGES = lib.ARGAND_CELL_GLYPHS_WEDGES
-    FINEST = lib.ARGAND_CELL_GLYPHS_FINEST
-    SHAPES = lib.ARGAND_CELL_GLYPHS_SHAPES
-    SHADES = lib.ARGAND_CELL_GLYPHS_SHADES
-    SHAPES_SEXTANTS = lib.ARGAND_CELL_GLYPHS_SHAPES_SEXTANTS
-    GLOW = lib.ARGAND_CELL_GLYPHS_GLOW
+    QUADRANTS = lib.ARGAND_GLYPH_SET_QUADRANTS
+    SEXTANTS = lib.ARGAND_GLYPH_SET_SEXTANTS
+    OCTANTS = lib.ARGAND_GLYPH_SET_OCTANTS
+    EIGHTHS = lib.ARGAND_GLYPH_SET_EIGHTHS
+    WEDGES = lib.ARGAND_GLYPH_SET_WEDGES
+    FINEST = lib.ARGAND_GLYPH_SET_FINEST
+    SHAPES = lib.ARGAND_GLYPH_SET_SHAPES
+    SHADES = lib.ARGAND_GLYPH_SET_SHADES
+    SHAPES_SEXTANTS = lib.ARGAND_GLYPH_SET_SHAPES_SEXTANTS
+    GLOW = lib.ARGAND_GLYPH_SET_GLOW
 
 
 class SampleAverage(IntEnum):
@@ -92,15 +101,17 @@ class CanvasCoverage(IntEnum):
     CONTRAST = lib.ARGAND_COVERAGE_CONTRAST
 
 
-def parse_sampling_mode(name):
-    out = ffi.new("ArgandSamplingMode *")
-    check(lib.argand_sampling_mode_parse(name.encode("ascii"), out))
-    return SamplingMode(out[0])
+def parse_glyph_style(name):
+    """The style of a name: as-drawn, cell, half-block, quadrant, sextant, octant, wedge, braille, finest, shapes, glow,
+    shades, shapes-sextants, hybrid, half-columns, samples or dither."""
+    out = ffi.new("ArgandGlyphStyle *")
+    check(lib.argand_glyph_style_parse(name.encode("ascii"), out))
+    return GlyphStyle(out[0])
 
 
 @dataclass(frozen=True)
 class SampleOptions:
-    mode: int = SamplingMode.CELL
+    mode: int = GlyphStyle.CELL
     average: int = SampleAverage.LINEAR
 
     def _native(self):

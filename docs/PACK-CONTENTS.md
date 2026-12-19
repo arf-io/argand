@@ -786,13 +786,13 @@ Tree:
   $id  label
 ```
 
-## Exhibit: Orrery
+## Exhibit: Fashionably Late
 
 `packs/exhibit_orrery.json`, 10 entries.
 
 ### exhibit-orrery/whole-screen
 
-Orrery: the whole screen, 120x36 cells.
+Fashionably Late: the whole screen, 120x36 cells.
 
 Parts: 7 × Row, column or stack layout (box), 5 × Text (label), 1 × Backdrop layers (backdrop), 1 × View (model-view), 1 × Fill, optional frame and title (panel), 1 × Line (rule), 1 × Text (text-effect).  
 Resources: $id-orrery-mesh (Triangle mesh; used by 1).  
@@ -819,7 +819,7 @@ Tree:
 
 ### exhibit-orrery/section-title-block
 
-Orrery: Title block, 60x7 cells.
+Fashionably Late: Title block, 60x7 cells.
 
 Parts: 2 × Row, column or stack layout (box), 2 × Text (label), 1 × Line (rule), 1 × Text (text-effect).  
 Effects: glyph effect, text effect.  
@@ -836,7 +836,7 @@ Tree:
 
 ### exhibit-orrery/section-readout
 
-Orrery: Readout, 26x6 cells.
+Fashionably Late: Readout, 26x7 cells.
 
 Parts: 2 × Text (label), 1 × Row, column or stack layout (box).  
 
@@ -849,7 +849,7 @@ Tree:
 
 ### exhibit-orrery/piece-star-backdrop
 
-Orrery: Star backdrop, 120x36 cells.
+Fashionably Late: Star backdrop, 120x36 cells.
 
 Parts: 1 × Backdrop layers (backdrop).  
 
@@ -860,7 +860,7 @@ Tree:
 
 ### exhibit-orrery/piece-turning-model
 
-Orrery: Turning model, 100x30 cells.
+Fashionably Late: Turning model, 100x30 cells.
 
 Parts: 1 × View (model-view).  
 Resources: $id-orrery-mesh (Triangle mesh; used by 1).  
@@ -873,11 +873,11 @@ Tree:
 
 ### exhibit-orrery/piece-title
 
-Orrery: Revealed title, 30x1 cells.
+Fashionably Late: Revealed title, 34x1 cells.
 
 Parts: 1 × Text (text-effect).  
 Effects: glyph effect, text effect.  
-Params: text = "O R R E R Y".  
+Params: text = "F A S H I O N A B L Y   L A T E".  
 
 ```
 Tree:
@@ -886,7 +886,7 @@ Tree:
 
 ### exhibit-orrery/piece-source-line
 
-Orrery: Source line, 30x1 cells.
+Fashionably Late: Source line, 30x1 cells.
 
 Parts: 1 × Text (label).  
 Params: text = "trefoil knot".  
@@ -898,7 +898,7 @@ Tree:
 
 ### exhibit-orrery/piece-readout-names
 
-Orrery: Readout names, 10x6 cells.
+Fashionably Late: Readout names, 10x7 cells.
 
 Parts: 1 × Text (label).  
 
@@ -909,7 +909,7 @@ Tree:
 
 ### exhibit-orrery/piece-scale-rule
 
-Orrery: Scale rule, 30x1 cells.
+Fashionably Late: Scale rule, 30x1 cells.
 
 Parts: 1 × Row, column or stack layout (box), 1 × Text (label), 1 × Line (rule).  
 
@@ -922,7 +922,7 @@ Tree:
 
 ### exhibit-orrery/piece-readout-values
 
-Orrery: Readout values, 10x6 cells.
+Fashionably Late: Readout values, 10x7 cells.
 
 Parts: 1 × Text (label).  
 
@@ -1862,7 +1862,7 @@ Tree:
 Signal desk: State line, 24x1 cells.
 
 Parts: 1 × Text (label).  
-Params: text = "live \u00b7 4 channels".  
+Params: text = "live \u00b7 6 channels".  
 
 ```
 Tree:

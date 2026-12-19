@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "glyphs_internal.h"
 #include "allocator.h"
 #include "cell_fit_internal.h"
 #include "window_background_internal.h"
@@ -193,7 +194,7 @@ ArgandResult argand_window_palette_ink(const ArgandWindowPalette *palette, doubl
 
 /* ---- the backgrounds ---- */
 
-static const ArgandWindowBackgroundInfo styles[] = {
+static const ArgandNameInfo styles[] = {
     {"linear", "A straight gradient across the screen at the gradient angle."},
     {"double-axis", "A gradient turned on two axes, tilting in depth as it turns."},
     {"wave", "A gradient rippled by a slow sine across it."},
@@ -225,7 +226,7 @@ struct ArgandWindowBackground {
 
 size_t argand_window_background_count(void) { return STYLE_COUNT; }
 
-ArgandResult argand_window_background_info(size_t index, ArgandWindowBackgroundInfo *out)
+ArgandResult argand_window_background_info(size_t index, ArgandNameInfo *out)
 {
     if (!out || index >= STYLE_COUNT) return ARGAND_RESULT_INVALID_ARGUMENT;
     *out = styles[index];
@@ -328,7 +329,10 @@ ArgandResult argand_window_background_init_(void *memory, const char *name, cons
     static const ArgandWindowBackgroundOptions zero = {0};
     ArgandWindowBackgroundOptions o = given ? *given : zero;
     const uint32_t set = o.set;
-    if ((set & ~0x1ffu) || (unsigned)o.sampling > ARGAND_WINDOW_BACKGROUND_FINEST || (unsigned)o.stars > ARGAND_WINDOW_BACKGROUND_NO_STARS ||
+    const ArgandGlyphStyle sampling = argand_glyph_style_or(o.sampling, ARGAND_GLYPHS_HALF_BLOCK);
+    const bool drawn = sampling == ARGAND_GLYPHS_HALF_BLOCK || sampling == ARGAND_GLYPHS_HALF_COLUMNS || sampling == ARGAND_GLYPHS_BRAILLE ||
+                       sampling == ARGAND_GLYPHS_CELL || (sampling >= ARGAND_GLYPHS_QUADRANT && sampling <= ARGAND_GLYPHS_WEDGE) || sampling == ARGAND_GLYPHS_FINEST;
+    if ((set & ~0x1ffu) || !drawn || (unsigned)o.stars > ARGAND_WINDOW_BACKGROUND_NO_STARS ||
         (unsigned)o.variant > ARGAND_WINDOW_BACKGROUND_OBSERVATORY || (unsigned)o.cell_ink > ARGAND_WINDOW_BACKGROUND_CELL_MATCH)
         return ARGAND_RESULT_INVALID_ARGUMENT;
     if (!(set & ARGAND_WINDOW_BACKGROUND_SET_SCREENS)) o.gradient_screens = .75;
@@ -421,19 +425,17 @@ static uint32_t decode(ArgandByteView g)
     return ((b[0] & 7u) << 18) | ((b[1] & 63u) << 12) | ((b[2] & 63u) << 6) | (b[3] & 63u);
 }
 
-static const ArgandSubcellLayout layouts[] = {ARGAND_SUBCELL_UPPER_LOWER, ARGAND_SUBCELL_LEFT_RIGHT, ARGAND_SUBCELL_BRAILLE, ARGAND_SUBCELL_CELL, ARGAND_SUBCELL_QUADRANTS,
-                                              ARGAND_SUBCELL_SEXTANTS, ARGAND_SUBCELL_OCTANTS, ARGAND_SUBCELL_WEDGES, ARGAND_SUBCELL_FINEST, ARGAND_SUBCELL_SHAPES};
 
 ArgandResult argand_window_background_shade(void *context, const ArgandShadeSample *s, ArgandShadeCell *out, bool *keep)
 {
     ArgandWindowBackground *b = context;
     if (!b || !s || !out || !keep) return ARGAND_RESULT_INVALID_ARGUMENT;
     b->now_us = s->now;
-    b->paint = (ArgandSubcellPaint){.layout = layouts[b->o.sampling], .sample = sample, .sample_context = b, .threshold = threshold,
+    b->paint = (ArgandSubcellPaint){.layout = argand_glyph_style_or(b->o.sampling, ARGAND_GLYPHS_HALF_BLOCK), .sample = sample, .sample_context = b, .threshold = threshold,
                                     .ink = b->palette.ink, .paper = b->palette.background};
-    const ArgandSubcellLayout layout = argand_glyph_style_layout(s->glyphs, b->paint.layout);
+    const ArgandGlyphStyle layout = argand_glyph_style_or(s->glyphs, b->paint.layout);
     ArgandResult result = argand_shade_subcells(&b->paint, s, out, keep);
-    if (result == ARGAND_RESULT_OK && layout == ARGAND_SUBCELL_CELL && b->o.cell_ink == ARGAND_WINDOW_BACKGROUND_CELL_MATCH)
+    if (result == ARGAND_RESULT_OK && layout == ARGAND_GLYPHS_CELL && b->o.cell_ink == ARGAND_WINDOW_BACKGROUND_CELL_MATCH)
         out->style.foreground = out->style.background;
     if (result != ARGAND_RESULT_OK || b->style == WARP || b->o.stars == ARGAND_WINDOW_BACKGROUND_NO_STARS) return result;
     const bool bundled = b->o.variant == ARGAND_WINDOW_BACKGROUND_OBSERVATORY;
@@ -453,7 +455,7 @@ ArgandResult argand_window_background_shade(void *context, const ArgandShadeSamp
     const bool upper = out->glyph.count == 3 && (unsigned char)out->glyph.data[2] == 0x80 && (unsigned char)out->glyph.data[1] == 0x96;
     const bool left = out->glyph.count == 3 && (unsigned char)out->glyph.data[1] == 0x96 && (unsigned char)out->glyph.data[2] == 0x8c;
     double share = 0;
-    const bool fitted = layout >= ARGAND_SUBCELL_QUADRANTS && argand_cell_glyph_share(decode(out->glyph), &share);
+    const bool fitted = argand_glyphs_fitted(layout) && argand_cell_glyph_share(decode(out->glyph), &share);
     const uint32_t bg = fitted ? mix(packed(out->style.background), packed(out->style.foreground), share, ARGAND_MIX_ROUND_WEIGHTED) : upper || left ? mix(packed(out->style.foreground), packed(out->style.background), .5, ARGAND_MIX_ROUND_WEIGHTED)
                                       : packed(out->style.background);
     const uint32_t fg = mix(bg, ink_at(&b->palette, n % 360), alpha, ARGAND_MIX_ROUND_WEIGHTED);
@@ -482,7 +484,8 @@ ArgandResult argand_window_glass_shade(void *context, const ArgandShadeSample *s
 {
     const ArgandWindowGlass *g = context;
     (void)keep;
-    if (!g || !sample || !out || !within(g->alpha, 0, 1)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!g || !sample || !out || !within(g->alpha, 0, 1) || (g->line_count && (!g->lines || !g->ink)))
+        return ARGAND_RESULT_INVALID_ARGUMENT;
     const uint32_t color = packed(g->color);
     const uint32_t below = decode(sample->below.glyph);
     uint32_t fg = packed(sample->below.style.foreground);
@@ -491,7 +494,7 @@ ArgandResult argand_window_glass_shade(void *context, const ArgandShadeSample *s
     if (below == 0x2580 || below == 0x2584 || (below >= 0x2800 && below <= 0x28ff) || (below >= 0x1cd00 && argand_cell_glyph_share(below, &share))) fg = mix(fg, color, g->alpha, ARGAND_MIX_ROUND_NEAREST);
     const uint32_t flat = flattened(below, fg, bg);
     const int32_t row = sample->position.y, column = sample->position.x - g->indent;
-    const ArgandByteView line = row >= 0 && row < 4 ? g->lines[row] : (ArgandByteView){NULL, 0};
+    const ArgandByteView line = row >= 0 && (size_t)row < g->line_count ? g->lines[row] : (ArgandByteView){NULL, 0};
     if (line.data && column >= 0 && column < (int32_t)line.count && column < (int32_t)sample->size.columns - 2 * g->indent) {
         *out = (ArgandShadeCell){.glyph = {line.data + column, 1}, .columns = 1, .style = {.foreground = rgb(packed(g->ink[row])), .background = rgb(flat)}};
     } else {

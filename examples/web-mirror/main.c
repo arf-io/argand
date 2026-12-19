@@ -200,7 +200,7 @@ int main(int argc, char **argv)
      * focus reports, so switching to the browser does not cancel its input. */
     ArgandWebHost *web = NULL;
     const ArgandWebHostOptions web_options = {
-        .port = (uint16_t)port, .title = "web-mirror", .mode = web_only ? ARGAND_WEB_HOST_DRIVE : ARGAND_WEB_HOST_MIRROR,
+        .port = (uint16_t)port, .title = "web-mirror", .mode = web_only ? ARGAND_HOST_MODE_DRIVE : ARGAND_HOST_MODE_MIRROR,
         .matte = ink.background, .motion = ARGAND_MOTION_FULL,
     };
     if (argand_web_host_open(tree, 0, NULL, &web_options, &web) != ARGAND_RESULT_OK) {
@@ -222,12 +222,16 @@ int main(int argc, char **argv)
         fflush(stdout);
         char line[16];
         if (!fgets(line, sizeof line, stdin)) return 1;
+        /* A terminal of 256 colours is written in the reference xterm palette, borrowed until the host closes. */
+        static ArgandRgba indexed[ARGAND_XTERM256_COLORS];
+        argand_xterm256_palette(indexed, ARGAND_XTERM256_COLORS);
         const ArgandPosixHostOptions options = {
             .input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = report.capabilities,
-            .matte = ink.background, .motion = ARGAND_MOTION_FULL, .output_timeout_ms = 250,
+            .palette = {indexed, ARGAND_XTERM256_COLORS}, .matte = ink.background, .motion = ARGAND_MOTION_FULL, .output_timeout_ms = 250,
             .alternate_screen = true, .hide_cursor = true, .report_focus = false, .catch_signals = true,
         };
         if (argand_posix_host_open(tree, 0, NULL, &options, &terminal) != ARGAND_RESULT_OK) {
+            fprintf(stderr, "web-mirror: cannot open the terminal\n");
             argand_web_host_destroy(web);
             return 1;
         }
@@ -264,7 +268,7 @@ int main(int argc, char **argv)
         nfds_t count = 0;
         if (terminal) fds[count++] = (struct pollfd){.fd = STDIN_FILENO, .events = POLLIN};
         if (web) {
-            ArgandWebPollFd wanted[ARGAND_WEB_HOST_MAX_POLL_FDS];
+            ArgandPollFd wanted[ARGAND_WEB_HOST_MAX_POLL_FDS];
             const size_t n = argand_web_host_poll_fds(web, wanted, ARGAND_WEB_HOST_MAX_POLL_FDS);
             for (size_t i = 0; i < n && i < ARGAND_WEB_HOST_MAX_POLL_FDS; ++i)
                 fds[count++] = (struct pollfd){wanted[i].fd, (short)((wanted[i].want_read ? POLLIN : 0) |

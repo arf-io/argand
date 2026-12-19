@@ -8,6 +8,7 @@
 extern "C" {
 #endif
 
+/* The stock number of a workspace's windows, which a zero max_windows selects. */
 enum { ARGAND_WINDOW_MAX_WINDOWS = 64 };
 
 typedef enum ArgandWindowMode { ARGAND_WINDOW_NORMAL, ARGAND_WINDOW_MINIMIZED, ARGAND_WINDOW_MAXIMIZED } ArgandWindowMode;
@@ -38,12 +39,15 @@ typedef struct ArgandWindowState {
 } ArgandWindowState;
 
 ArgandWindowOptions argand_window_options_default(void);
-/* A workspace owns up to ARGAND_WINDOW_MAX_WINDOWS direct window children.
+/* A workspace owns up to max_windows direct window children (zero, as it
+ * mounts: ARGAND_WINDOW_MAX_WINDOWS); one more is OUT_OF_RANGE.
  * Docks reserve space in insertion order; floating windows and maximized
  * windows are clipped to the remaining workspace. */
 ArgandResult argand_window_workspace_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount,
                                     ArgandCellSize preferred, ArgandNodeId *out);
 ArgandResult argand_window_workspace_set(ArgandTree *tree, ArgandNodeId node, ArgandCellSize preferred);
+/* Its most windows; fewer than it holds is OUT_OF_RANGE and changes nothing. */
+ArgandResult argand_window_workspace_set_max_windows(ArgandTree *tree, ArgandNodeId node, uint32_t max_windows);
 ArgandResult argand_window_mount(ArgandTree *tree, ArgandNodeId workspace, ArgandMountOptions mount,
                           const ArgandWindowOptions *options, ArgandNodeId *out);
 ArgandResult argand_window_set(ArgandTree *tree, ArgandNodeId node, ArgandWindowPlacement placement);

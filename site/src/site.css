@@ -153,6 +153,8 @@ code { font-size: .96em; }
 footer.site { margin-top: clamp(90px, 16vh, 170px); padding-top: 26px; padding-bottom: 60px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12px; display: flex; flex-wrap: wrap; gap: 10px 4ch; justify-content: space-between; }
 footer.site a { color: var(--text); }
 footer.site nav { display: flex; flex-wrap: wrap; gap: 6px 3ch; }
+/* What draws the site, in the top bar's colours. */
+footer.site .built { flex-basis: 100%; margin: 0; text-transform: uppercase; letter-spacing: .5em; background: linear-gradient(90deg, var(--c), var(--b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* ---- the bar over inner pages ---------------------------------------- */
 .topbar { border-bottom: 1px solid var(--line); background: var(--ink); position: sticky; top: 0; z-index: 10; }

@@ -81,9 +81,47 @@ static int replacement_and_expiry(void)
     return 0;
 }
 
+/* The actions' limit is the options': 8 when they say nothing, fewer or more when set, and the message takes any
+ * number of rows. Keys reach the twelfth action of twelve. */
+static int limits(void)
+{
+    enum { MANY = 12 };
+    ArgandNotificationAction actions[MANY];
+    static const char *const labels[MANY] = {"a","b","c","d","e","f","g","h","i","j","k","l"};
+    for (int i = 0; i < MANY; ++i) actions[i] = (ArgandNotificationAction){.id = (uint64_t)i + 1, .label = {labels[i], 1}};
+    ArgandTree *tree;
+    ArgandNodeId notice;
+    CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
+    ArgandNotificationOptions options = argand_notification_options_default();
+    options.id = 7;
+    options.message = VIEW("one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten");
+    options.message_rows = 10;
+    options.actions = actions;
+    options.action_count = ARGAND_NOTIFICATION_MAX_ACTIONS + 1;
+    const ArgandMountOptions mount = {.enabled=true,.focusable=true,.hit_testable=true};
+    CHECK(argand_notification_mount(tree,(ArgandNodeId){0},mount,&options,&notice) == ARGAND_RESULT_OUT_OF_RANGE);
+    options.action_count = ARGAND_NOTIFICATION_MAX_ACTIONS;
+    CHECK(argand_notification_mount(tree,(ArgandNodeId){0},mount,&options,&notice) == ARGAND_RESULT_OK);
+    options.max_actions = 3;
+    options.action_count = 4;
+    CHECK(argand_notification_set(tree,notice,&options) == ARGAND_RESULT_OUT_OF_RANGE);
+    options.max_actions = MANY;
+    options.action_count = MANY;
+    CHECK(argand_notification_set(tree,notice,&options) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){40,30}) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_set_focus(tree,notice) == ARGAND_RESULT_OK);
+    /* Up from nothing selected takes the last action shown. */
+    CHECK(key(tree,1,ARGAND_KEY_UP));
+    CHECK(key(tree,2,ARGAND_KEY_ENTER));
+    CHECK(take(tree,notice,ARGAND_NOTIFICATION_PERFORMED,7,MANY));
+    argand_tree_destroy(tree);
+    return 0;
+}
+
 int main(void)
 {
     CHECK(replacement_and_expiry() == 0);
+    CHECK(limits() == 0);
     ArgandTree *tree;
     ArgandNodeId workspace, card, notice, other;
     CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);

@@ -111,7 +111,7 @@
      "source": "text"
     }
    ],
-   "repaintUs": 20000,
+   "repaintUs": 16666,
    "effects": {
     "enabled": true,
     "paste": "each",

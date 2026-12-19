@@ -33,7 +33,7 @@ What does exist puts the SDK itself in the page, compiled to WebAssembly
 
 | What | C side | Page side | Built by |
 |---|---|---|---|
-| The applications (front page, Gallery, Studio, exhibit player) | the same programs as the terminal builds, with `apps/kit/ak_web.c` as their run loop | `site/src/js/host.mjs` | `node site/build.mjs` into `dist-site/` |
+| The applications (front page, Gallery, Argand Stage, exhibit player) | the same programs as the terminal builds, with `apps/kit/ak_web.c` as their run loop | `site/src/js/host.mjs` | `node site/build.mjs` into `dist-site/` |
 | The Gallery and Workshop single-file pages | `gallery/wasm/gallery.c`: a reactor exporting `gw_*` over an `ArgandScene` and the `scene_json` runner | `gallery/web/` (`argand.mjs`, `canvas.mjs`, `glyphs.mjs`, `stage.mjs`, `loop.mjs`) | `node tools/gallery/build.mjs` into `dist/` |
 | The TypeScript package `@arf-io/argand` | the SDK as a wasm32-wasi reactor | your JavaScript: "The JavaScript host owns terminal I/O" (`docs/BINDINGS.md`) | `npm run build` in `bindings/typescript` |
 
@@ -159,7 +159,7 @@ a wasm32-wasi install, `ARGAND_WASI_TOOLCHAIN`, and
   cells out; the Gallery copies command JSON with
   `navigator.clipboard.writeText`.
 - **Files.** `host.mjs` gives the module an in-memory WASI file system;
-  the Studio's library is kept in `localStorage`, and a file the program
+  Argand Stage's library is kept in `localStorage`, and a file the program
   writes can be handed to the visitor as a download.
 - **No machine data in a page.** A module in a browser has no machine to
   read, and must not pretend to. Tidewatch reads processors, memory and

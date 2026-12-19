@@ -231,11 +231,11 @@ static void scroll_and_anchor_limits(void)
     const ArgandCellSize resolved = argand_scroll_resolve(scroll, (ArgandCellSize){20,0}, (ArgandCellSize){12,UINT32_MAX});
     CHECK(resolved.columns == 0 && resolved.rows == UINT32_MAX);
     ArgandCellRect rect;
-    CHECK(argand_anchor_rect((ArgandCellSize){3,4}, (ArgandCellSize){6,1}, ARGAND_BOX_CENTER,
-                             ARGAND_BOX_END, (ArgandCellPoint){1,-2}, &rect) == ARGAND_RESULT_OK);
+    CHECK(argand_anchor_rect((ArgandCellSize){3,4}, (ArgandCellSize){6,1}, ARGAND_ALIGN_CENTER,
+                             ARGAND_ALIGN_END, (ArgandCellPoint){1,-2}, &rect) == ARGAND_RESULT_OK);
     CHECK(rect.origin.x == -1 && rect.origin.y == 1 && rect.size.columns == 6);
-    CHECK(argand_anchor_rect((ArgandCellSize){UINT32_MAX,0}, (ArgandCellSize){0}, ARGAND_BOX_END,
-                             ARGAND_BOX_START, (ArgandCellPoint){0}, &rect) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_anchor_rect((ArgandCellSize){UINT32_MAX,0}, (ArgandCellSize){0}, ARGAND_ALIGN_END,
+                             ARGAND_ALIGN_START, (ArgandCellPoint){0}, &rect) == ARGAND_RESULT_OUT_OF_RANGE);
     CHECK(rect.origin.x == -1 && rect.origin.y == 1 && rect.size.columns == 6);
 }
 

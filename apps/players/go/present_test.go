@@ -33,6 +33,17 @@ func TestPresenterWritesOnlyWhatChanged(t *testing.T) {
 	}
 	first = bytes.Clone(first)
 
+	p.invalidate()
+	p.unmarked = true
+	unmarked, err := p.frame(e.frame, e.size)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := first[len("\x1b[?2026h") : len(first)-len("\x1b[?2026l")]; !bytes.Equal(unmarked, want) {
+		t.Errorf("an unmarked frame is not the same one without its bracket: %d bytes, not %d", len(unmarked), len(want))
+	}
+	p.unmarked = false
+
 	again, err := p.frame(e.frame, e.size)
 	if err != nil {
 		t.Fatal(err)

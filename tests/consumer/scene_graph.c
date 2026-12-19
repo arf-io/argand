@@ -44,6 +44,32 @@ int main(void)
     CHECK(run(scene,"{\"op\":\"graph\",\"id\":\"g\",\"edges\":[{\"id\":9,\"source\":1,\"target\":42}]}") != ARGAND_RESULT_OK);
     CHECK(run(scene,"{\"op\":\"graph\",\"id\":\"g\",\"nodes\":[{\"id\":0}]}") != ARGAND_RESULT_OK);
     CHECK(inked(scene) > 0);
+
+    /* The limits are fields of the element, and a list past one is refused there by name. */
+    CHECK(run(scene,"{\"op\":\"graph\",\"id\":\"small\",\"parent\":\"root\",\"layout\":{\"maxNodes\":2},"
+                    "\"nodes\":[{\"id\":1},{\"id\":2},{\"id\":3}]}") != ARGAND_RESULT_OK);
+    CHECK(strstr(argand_scene_error(scene),"nodes") && strstr(argand_scene_error(scene),"3 nodes: at most 2 (layout.maxNodes)"));
+    static char doc[65536];
+    size_t at = (size_t)snprintf(doc,sizeof doc,"{\"op\":\"graph\",\"id\":\"big\",\"parent\":\"root\",%s\"nodes\":[","");
+    for (int i = 1; i <= 600; i++) at += (size_t)snprintf(doc + at,sizeof doc - at,"%s{\"id\":%d}",i > 1 ? "," : "",i);
+    snprintf(doc + at,sizeof doc - at,"]}");
+    CHECK(run(scene,doc) != ARGAND_RESULT_OK);
+    CHECK(strstr(argand_scene_error(scene),"600 nodes: at most 512 (layout.maxNodes)"));
+    char *nodes = strstr(doc,"\"nodes\"");
+    memmove(nodes + 26,nodes,strlen(nodes) + 1);
+    memcpy(nodes,"\"layout\":{\"maxNodes\":600},",26);
+    CHECK(run(scene,doc) == ARGAND_RESULT_OK);
+    char label[400];
+    snprintf(label,sizeof label,"{\"op\":\"graph\",\"id\":\"named\",\"parent\":\"root\",\"nodes\":[{\"id\":1}],\"labels\":[{\"node\":1,\"text\":\"%0257d\"}]}",0);
+    CHECK(run(scene,label) != ARGAND_RESULT_OK && strstr(argand_scene_error(scene),"257 bytes in a label: at most 256 (maxLabelBytes)"));
+    snprintf(label,sizeof label,"{\"op\":\"graph\",\"id\":\"named\",\"parent\":\"root\",\"maxLabelBytes\":300,\"maxLabelColumns\":40,"
+                                "\"nodes\":[{\"id\":1}],\"labels\":[{\"node\":1,\"text\":\"%0257d\"}]}",0);
+    CHECK(run(scene,label) == ARGAND_RESULT_OK);
+    CHECK(run(scene,"{\"op\":\"graph\",\"id\":\"spring\",\"parent\":\"root\",\"layout\":{\"kind\":\"force\",\"forceIterations\":70},"
+                    "\"nodes\":[{\"id\":1},{\"id\":2}]}") != ARGAND_RESULT_OK);
+    CHECK(strstr(argand_scene_error(scene),"70 force iterations: at most 64 (layout.maxIterations)"));
+    CHECK(run(scene,"{\"op\":\"graph\",\"id\":\"spring\",\"parent\":\"root\",\"layout\":{\"kind\":\"force\",\"forceIterations\":70,"
+                    "\"maxIterations\":70},\"nodes\":[{\"id\":1},{\"id\":2}]}") == ARGAND_RESULT_OK);
     argand_scene_destroy(scene);
     puts("scene graph ok");
     return 0;

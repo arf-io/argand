@@ -23,7 +23,7 @@ extern "C" {
  *   index     The sample index for every cell of the node.
  *   ink_opacity, fill_opacity  Multiply the sampled alpha. Zero is opaque.
  *   conversion  How sampled colors become bytes; zero is the stock rule.
- *   repaint_us  Repaint cadence under full motion; zero is every 20 ms.
+ *   repaint_us  Repaint cadence under full motion; zero is a frame (ARGAND_FRAME_US).
  *   mix       Optional: the node's fills and glyphs are written by the
  *             encoded-sRGB rule of <argand/paint_mix.h> instead of the
  *             surface's linear-light blend (see ArgandMaterialMix).

@@ -66,12 +66,14 @@ void project_clear(Project *project)
         free(project->pieces[i].fields);
         free(project->pieces[i].motion);
         free(project->pieces[i].data);
+        free(project->pieces[i].placed);
         free_parts(&project->pieces[i]);
     }
     for (int k = 0; k < project->command_count; ++k) free(project->commands[k]);
     free(project->commands);
     free(project->note);
     free(project->sources);
+    free(project->script);
     memset(project, 0, sizeof *project);
 }
 
@@ -143,6 +145,7 @@ bool project_copy(Project *to, const Project *from)
     for (int k = 0; k < from->command_count; ++k) project_command_put(to, k, from->commands[k]);
     to->note = from->note ? sj_dup(from->note) : NULL;
     to->sources = from->sources ? sj_dup(from->sources) : NULL;
+    to->script = from->script ? sj_dup(from->script) : NULL;
     for (int i = 0; i < from->count; ++i) {
         to->pieces[i].fields = sj_dup(from->pieces[i].fields ? from->pieces[i].fields : "{}");
         to->pieces[i].motion = from->pieces[i].motion ? sj_dup(from->pieces[i].motion) : NULL;
@@ -151,6 +154,7 @@ bool project_copy(Project *to, const Project *from)
         for (int k = 0; k < from->pieces[i].part_count && part_room(&to->pieces[i]); ++k)
             to->pieces[i].parts[to->pieces[i].part_count++] = sj_dup(from->pieces[i].parts[k]);
         to->pieces[i].data = from->pieces[i].data ? sj_dup(from->pieces[i].data) : NULL;
+        to->pieces[i].placed = from->pieces[i].placed ? sj_dup(from->pieces[i].placed) : NULL;
     }
     return true;
 }
@@ -257,6 +261,7 @@ void project_remove(Project *project, int index)
     free(project->pieces[index].fields);
     free(project->pieces[index].motion);
     free(project->pieces[index].data);
+    free(project->pieces[index].placed);
     free_parts(&project->pieces[index]);
     memmove(&project->pieces[index], &project->pieces[index + 1], (size_t)(project->count - index - 1) * sizeof(Piece));
     --project->count;
@@ -417,7 +422,7 @@ double project_natural_loop(const Project *project)
 /* ---- compile --------------------------------------------------------- */
 
 /* The length of the screen being compiled, in microseconds. A track the
- * Studio keyed (it has no "repeat") plays over the timeline and starts
+ * Argand Stage keyed (it has no "repeat") plays over the timeline and starts
  * again at its end, as the preview does: compiled, it gets a key at 0 and
  * one at the end holding its values, repeats as a loop, and keys past the
  * end (kept in the project, shown out of range) are left out. */
@@ -491,7 +496,7 @@ static void looped(SjBuffer *out, const ArgandJson *json, uint32_t at, int depth
     sj_puts(out, object ? "}" : "]");
 }
 
-/* text with the Studio's tracks looped; malloc'd, or a copy when there are none. */
+/* text with Argand Stage's tracks looped; malloc'd, or a copy when there are none. */
 static char *with_loops(const char *text)
 {
     if (!text || !strstr(text, "\"track\"")) return sj_dup(text ? text : "{}");
@@ -1005,6 +1010,16 @@ char *project_document(const Project *project)
     SjBuffer out = {0};
     sj_printf(&out, "{\"size\":[%d,%d],\"timeUs\":0,\"steps\":", project->columns, project->rows);
     steps(&out, project, false);
+    /* The script after the commands, as the document had it. */
+    const char *open = project->script ? strchr(project->script, '[') : NULL, *close = open ? strrchr(open, ']') : NULL;
+    const char *first = open ? open + 1 : NULL;
+    while (first && first < close && (*first == ' ' || *first == '\n' || *first == '\t' || *first == '\r')) ++first;
+    if (first && first < close && out.count && out.text[out.count - 1] == ']') {
+        --out.count;
+        sj_puts(&out, ",");
+        sj_put(&out, first, (size_t)(close - first));
+        sj_puts(&out, "]");
+    }
     sj_puts(&out, "}");
     return sj_take(&out);
 }
@@ -1024,7 +1039,8 @@ char *project_save(const Project *project)
               project->story, project->seconds,
               project->seconds_chosen ? "true" : "false", commands ? commands : "[]");
     free(commands);
-    if (project->note || project->share[0] || project->feed[0] || project->sources || project->glyphs[0] || project->colors[0]) {
+    if (project->note || project->share[0] || project->feed[0] || project->sources || project->glyphs[0] || project->colors[0] ||
+        project->script) {
         /* Before the elements, where a reader of the file meets them. */
         out.count -= strlen(",\"elements\":[");
         out.text[out.count] = 0;
@@ -1040,6 +1056,7 @@ char *project_save(const Project *project)
         if (project->colors[0]) { sj_puts(&out, ",\"colors\":"); put_text(&out, project->colors, ""); }
         if (project->feed[0]) { sj_puts(&out, ",\"feed\":"); put_text(&out, project->feed, ""); }
         if (project->sources) sj_printf(&out, ",\"sources\":%s", project->sources);
+        if (project->script) sj_printf(&out, ",\"script\":%s", project->script);
         sj_puts(&out, ",\"elements\":[");
     }
     for (int i = 0; i < project->count; ++i) {
@@ -1060,6 +1077,7 @@ char *project_save(const Project *project)
             free(parts);
         }
         if (piece->data) sj_printf(&out, ",\"data\":%s", piece->data);
+        if (piece->placed) sj_printf(&out, ",\"placed\":%s", piece->placed);
         sj_puts(&out, "}");
     }
     sj_puts(&out, "],\"timeline\":[]}");
@@ -1144,17 +1162,25 @@ static void op_of_command(const char *command, char *out, size_t capacity)
     if (!op || !sj_string(op, out, capacity)) out[0] = 0;
     free(op);
 }
+bool project_screen_value(const char *command)
+{
+    char *text = sj_get(command, "path"), path[1024] = "";
+    const bool read = text && sj_string(text, path, sizeof path);
+    free(text);
+    return read && path[0] && strncmp(path, "/studio/", 8);
+}
 
-/* What the scene and the Studio hold: pieces are elements of the vocabulary, their parts elements or resources,
- * the screen's own commands anything but elements; the colour story is one of the Studio's; a Gallery feed is
- * one this Studio has. */
+
+/* What the scene and Argand Stage hold: pieces are elements of the vocabulary, their parts elements or resources,
+ * the screen's own commands anything but elements; the colour story is one of Argand Stage's; a Gallery feed is
+ * one this Argand Stage has. */
 static bool project_meaning(const Project *project, char *why, size_t capacity)
 {
     if (!vocab_count()) { snprintf(why, capacity, "the scene's vocabulary is not loaded"); return false; }
     if (project->story < 0 || project->story >= AK_STORY_COUNT) { snprintf(why, capacity, "its colour story is out of range"); return false; }
     if (!project_glyphs_valid(project->glyphs)) { snprintf(why, capacity, "it is drawn with %s, which is no glyph style of the SDK", project->glyphs); return false; }
     if (!project_colors_valid(project->colors)) { snprintf(why, capacity, "it is shown in %s, which is no palette of the SDK", project->colors); return false; }
-    if (project->feed[0] && example_find(project->feed) < 0) { snprintf(why, capacity, "it names a Gallery feed, %s, that this Studio does not have", project->feed); return false; }
+    if (project->feed[0] && example_find(project->feed) < 0) { snprintf(why, capacity, "it names a Gallery feed, %s, that this Argand Stage does not have", project->feed); return false; }
     char op[40];
     /* What the scene holds in all: its triggers (one per rule) and its resources. */
     int rules = 0, resources = project->command_count;
@@ -1183,8 +1209,9 @@ static bool project_meaning(const Project *project, char *why, size_t capacity)
     for (int k = 0; k < project->command_count; ++k) {
         op_of_command(project->commands[k], op, sizeof op);
         const Op *known = vocab_op(op);
-        /* A resource, and nothing else: what the load checks, held to again for a project made another way. */
-        if (!known || !known->resource) { snprintf(why, capacity, "the screen holds a command of op %s, which is no resource of the scene", op); return false; }
+        /* A resource or a value, and nothing else: what the load checks, held to again for a project made another way. */
+        if (!strcmp(op, "define") && project_screen_value(project->commands[k])) continue;
+        if (!known || !known->resource) { snprintf(why, capacity, "the screen holds a command of op %s, which is no resource of the scene nor a value of its own", op); return false; }
     }
     for (int i = 0; i < project->count; ++i) {
         const Piece *piece = &project->pieces[i];
@@ -1202,7 +1229,7 @@ static bool project_meaning(const Project *project, char *why, size_t capacity)
     return true;
 }
 
-/* What the project file may hold where it is written into what the Studio generates: names without line
+/* What the project file may hold where it is written into what Argand Stage generates: names without line
  * breaks or direction controls, and ids, ops, colours, dates and feed names of their alphabets. */
 static bool project_check(const Project *project, char *why, size_t capacity)
 {
@@ -1288,6 +1315,20 @@ static bool op_held(const Op *op, bool screen)
     return screen ? op && op->resource : op && (op->element || op->resource);
 }
 
+bool project_script_step(const ArgandJson *j, uint32_t at, const char *what, char *why, size_t capacity)
+{
+    const ArgandJsonToken *step = argand_json_token(j, at);
+    char name[16] = "";
+    const uint32_t member = step->type == ARGAND_JSON_OBJECT && step->count == 1 ? argand_json_first(j, at) : ARGAND_JSON_NONE;
+    if (member != ARGAND_JSON_NONE) argand_json_string(j, member, name, sizeof name, NULL);
+    const ArgandJsonToken *value = member != ARGAND_JSON_NONE ? argand_json_token(j, member + 1) : NULL;
+    const bool ok = value && ((!strcmp(name, "advance") && value->type == ARGAND_JSON_NUMBER && value->number >= 0 && value->number <= 9007199254740992.0) ||
+                              (!strcmp(name, "render") && value->type == ARGAND_JSON_TRUE) ||
+                              ((!strcmp(name, "text") || !strcmp(name, "paste")) && value->type == ARGAND_JSON_STRING));
+    if (!ok) snprintf(why, capacity, "%s is not one of advance (microseconds), render (true), text or paste (a string)", what);
+    return ok;
+}
+
 static bool command_ok(const ArgandJson *j, uint32_t at, const char *what, bool screen, char *why, size_t capacity)
 {
     if (argand_json_token(j, at)->type != ARGAND_JSON_OBJECT) { snprintf(why, capacity, "%s is not an object", what); return false; }
@@ -1299,9 +1340,17 @@ static bool command_ok(const ArgandJson *j, uint32_t at, const char *what, bool 
     }
     const Op *op = vocab_op(name);
     if (!op) { snprintf(why, capacity, "%s is of op %s, which the scene does not have", what, name); return false; }
-    /* Only what the screen draws: resources among the screen's commands, elements and resources among a piece's
-     * parts; never a command of the scene (batch, trigger, schedule, set, reset, ...). */
-    if (!op_held(op, screen)) {
+    /* Only what the screen draws: resources and values (define) among the screen's commands, elements and resources
+     * among a piece's parts; never a command of the scene (batch, trigger, schedule, set, reset, ...). A value under
+     * /studio/ is the Stage's own, which it makes for a piece's rules. */
+    const bool value = screen && !strcmp(name, "define");
+    if (value) {
+        char path[1024] = "";
+        const uint32_t path_at = argand_json_field(j, at, "path");
+        if (path_at != ARGAND_JSON_NONE) (void)argand_json_string(j, path_at, path, sizeof path, NULL);
+        if (!path[0] || !strncmp(path, "/studio/", 8)) { snprintf(why, capacity, "%s defines a value under /studio/, or of no path, which a screen does not hold: Argand Stage keeps /studio/ for a piece's rules", what); return false; }
+    }
+    if (!value && !op_held(op, screen)) {
         snprintf(why, capacity, "%s is of op %s, which is not a resource%s of the scene", what, name, screen ? "" : " or an element");
         return false;
     }
@@ -1374,7 +1423,7 @@ static bool motion_ok(const ArgandJson *j, uint32_t at, const char *piece, char 
     return true;
 }
 
-/* A value of a member of the Studio's own data, of the kind its field says (list or one). */
+/* A value of a member of Argand Stage's own data, of the kind its field says (list or one). */
 static bool value_of_kind(const ArgandJson *j, uint32_t at, const Field *field, bool item)
 {
     const ArgandJsonToken *token = argand_json_token(j, at);
@@ -1413,7 +1462,7 @@ static bool entry_ok(const ArgandJson *j, uint32_t at, const Field *list, const 
     return true;
 }
 
-/* A piece's data: an object of live data (feeds), rules, hidden parts and the focus, each as the Studio writes it. */
+/* A piece's data: an object of live data (feeds), rules, hidden parts and the focus, each as Argand Stage writes it. */
 static bool data_ok(const ArgandJson *j, uint32_t at, const char *piece, char *why, size_t capacity)
 {
     if (argand_json_token(j, at)->type != ARGAND_JSON_OBJECT) { snprintf(why, capacity, "piece %s: its data is not an object", piece); return false; }
@@ -1510,13 +1559,22 @@ static bool text_member_at(const ArgandJson *j, uint32_t at, const char *path, c
     return value != ARGAND_JSON_NONE && argand_json_token(j, value)->type == ARGAND_JSON_STRING && argand_json_string(j, value, out, capacity, NULL) == ARGAND_RESULT_OK;
 }
 
+/* A piece's "placed": a pack's name, a component's, and the component as it was, an object. */
+static bool placed_ok(const ArgandJson *j, uint32_t at)
+{
+    char name[64];
+    return argand_json_token(j, at)->type == ARGAND_JSON_OBJECT && text_member_at(j, at, "pack", name, sizeof name) && name[0] &&
+           text_member_at(j, at, "component", name, sizeof name) && name[0] && argand_json_field(j, at, "was") != ARGAND_JSON_NONE &&
+           argand_json_token(j, argand_json_field(j, at, "was"))->type == ARGAND_JSON_OBJECT;
+}
+
 static bool project_schema(const ArgandJson *j)
 {
     const uint32_t at = argand_json_field(j, 0, "schema");
     return argand_json_string_equal(j, at, "argand.project.v2") || argand_json_string_equal(j, at, "nocturne.project.v2");  /* earlier */
 }
 
-/* Every member the Studio reads, from one parse: scalars decoded, and what it copies into what it builds (the
+/* Every member Argand Stage reads, from one parse: scalars decoded, and what it copies into what it builds (the
  * commands, and each piece's fields, motion, parts and data) checked for what it must be before it is copied. The
  * pieces' "activation" and "name" and the file's "timeline", "timeUs" and "seed" are not read. */
 static bool load_members(const ArgandJson *j, Project *loaded, char *error, size_t capacity)
@@ -1573,6 +1631,19 @@ static bool load_members(const ArgandJson *j, Project *loaded, char *error, size
     text_member_at(j, 0, "gallery.share", loaded->share, sizeof loaded->share);
     text_member_at(j, 0, "gallery.answered", loaded->share_date, sizeof loaded->share_date);
     text_member_at(j, 0, "feed", loaded->feed, sizeof loaded->feed);
+    /* A Gallery document's script: what its player does after the commands. */
+    const uint32_t script = argand_json_field(j, 0, "script");
+    if (script != ARGAND_JSON_NONE) {
+        if (argand_json_token(j, script)->type != ARGAND_JSON_ARRAY) { snprintf(error, capacity, "its script is not a list"); return false; }
+        int n = 0;
+        for (uint32_t step = argand_json_first(j, script); step != ARGAND_JSON_NONE; step = argand_json_after(j, script, step)) {
+            char what[48];
+            snprintf(what, sizeof what, "step %d of its script", ++n);
+            if (!project_script_step(j, step, what, error, capacity)) return false;
+        }
+        loaded->script = span_copy(j, script);
+        if (!loaded->script) { snprintf(error, capacity, "Out of memory."); return false; }
+    }
     /* Where the screen's files came from: a list of {id, from}. An entry whose id is no scene id, or whose label is
      * not one line of text, is dropped (it only labels where a file came from); the rest is refused. */
     const uint32_t sources = argand_json_field(j, 0, "sources");
@@ -1623,7 +1694,7 @@ static bool load_members(const ArgandJson *j, Project *loaded, char *error, size
     }
     char note[2048];
     if (text_member_at(j, 0, "note", note, sizeof note) && note[0]) {
-        /* Text the Studio shows: lines of it, and nothing that moves a terminal's cursor or reorders what it shows. */
+        /* Text Argand Stage shows: lines of it, and nothing that moves a terminal's cursor or reorders what it shows. */
         for (const unsigned char *p = (const unsigned char *)note; *p;) {
             int length;
             const uint32_t code = code_at(p, &length);
@@ -1694,8 +1765,68 @@ static bool load_members(const ArgandJson *j, Project *loaded, char *error, size
             piece->data = span_copy(j, data);
             if (!piece->data) { snprintf(error, capacity, "Out of memory."); return false; }
         }
+        /* The component it follows, written by Argand Stage from 0.3: a file from before has none. */
+        const uint32_t placed = argand_json_field(j, e, "placed");
+        if (placed != ARGAND_JSON_NONE) {
+            if (!placed_ok(j, placed)) { snprintf(error, capacity, "piece %s: what it was placed from is not a pack, a component and what that was", piece_name); return false; }
+            piece->placed = span_copy(j, placed);
+            if (!piece->placed) { snprintf(error, capacity, "Out of memory."); return false; }
+        }
     }
     return true;
+}
+
+/* Names of glyph styles that files of earlier Studios hold, in a layout, a window background's sampling or a grid, as
+ * the one list of glyph styles names them (base.h). */
+static const struct { const char *key, *was, *now; } earlier_glyphs[] = {
+    {"layout", "upper-lower", "half-block"}, {"layout", "left-right", "half-columns"}, {"layout", "quadrants", "quadrant"},
+    {"layout", "sextants", "sextant"}, {"layout", "octants", "octant"}, {"layout", "wedges", "wedge"},
+    {"sampling", "half", "half-block"}, {"sampling", "vertical", "half-columns"}, {"sampling", "quadrants", "quadrant"},
+    {"sampling", "sextants", "sextant"}, {"sampling", "octants", "octant"}, {"sampling", "wedges", "wedge"},
+    {"grid", "half", "half-block"}, {"grid", "vertical", "half-columns"}, {"grid", "cells", "cell"}, {"grid", "halves", "half-block"},
+    {"grid", "vertical-halves", "half-columns"},
+};
+
+/* text with every "key": "was" of earlier_glyphs as "key": "now"; malloc'd, or text itself when nothing was. */
+static char *glyphs_now(char *text)
+{
+    if (!text) return text;
+    SjBuffer out = {0};
+    bool any = false;
+    for (const char *at = text; *at;) {
+        size_t taken = 0;
+        for (size_t i = 0; i < sizeof earlier_glyphs / sizeof *earlier_glyphs && !taken; ++i) {
+            const size_t k = strlen(earlier_glyphs[i].key);
+            if (at[0] != '"' || strncmp(at + 1, earlier_glyphs[i].key, k) || at[1 + k] != '"') continue;
+            const char *p = at + 2 + k;
+            while (*p == ' ') ++p;
+            if (*p != ':') continue;
+            ++p;
+            while (*p == ' ') ++p;
+            const size_t w = strlen(earlier_glyphs[i].was);
+            if (*p != '"' || strncmp(p + 1, earlier_glyphs[i].was, w) || p[1 + w] != '"') continue;
+            sj_put(&out, at, (size_t)(p - at));
+            sj_printf(&out, "\"%s\"", earlier_glyphs[i].now);
+            taken = (size_t)(p - at) + w + 2;
+            any = true;
+        }
+        if (taken) at += taken;
+        else sj_put(&out, at++, 1);
+    }
+    if (!any) { free(sj_take(&out)); return text; }
+    char *now = sj_take(&out);
+    if (!now) return text;
+    free(text);
+    return now;
+}
+
+static void earlier_glyph_names(Project *p)
+{
+    for (int i = 0; i < p->count; ++i) {
+        Piece *piece = &p->pieces[i];
+        piece->fields = glyphs_now(piece->fields);
+        for (int k = 0; k < piece->part_count; ++k) piece->parts[k] = glyphs_now(piece->parts[k]);
+    }
 }
 
 bool project_load(Project *project, const char *json, char *error, size_t capacity)
@@ -1705,7 +1836,7 @@ bool project_load(Project *project, const char *json, char *error, size_t capaci
     const ArgandResult parsed = argand_json_parse(NULL, (ArgandByteView){json, strlen(json)}, &file_limits, &j, &problem);
     if (parsed == ARGAND_RESULT_ALLOCATION_FAILED) { snprintf(error, capacity, "Out of memory."); return false; }
     if (parsed != ARGAND_RESULT_OK) { snprintf(error, capacity, "not valid JSON: %s at byte %zu", problem.message, problem.offset); return false; }
-    /* No object of a project holds more members than any the Studio writes could. */
+    /* No object of a project holds more members than any Argand Stage writes could. */
     for (uint32_t t = 0; t < (uint32_t)argand_json_count(j); ++t)
         if (argand_json_token(j, t)->type == ARGAND_JSON_OBJECT && argand_json_token(j, t)->count > PROJECT_OBJECT_MEMBERS) {
             snprintf(error, capacity, "an object at byte %u has more than %d members", (unsigned)argand_json_token(j, t)->start, PROJECT_OBJECT_MEMBERS);
@@ -1720,6 +1851,7 @@ bool project_load(Project *project, const char *json, char *error, size_t capaci
         project_clear(&loaded);
         return false;
     }
+    earlier_glyph_names(&loaded);
     if (!project_check(&loaded, error, capacity) || !project_meaning(&loaded, error, capacity)) {
         project_clear(&loaded);
         return false;

@@ -4,12 +4,12 @@
  * names are (tdfiglet-fonts.txt), for the searchable list. A path is read
  *
  *   from a clone of the repository, when ARGAND_TDFIGLET names one;
- *   from the Studio's cache, ${XDG_DATA_HOME:-~/.local/share}/argand/tdfiglet;
+ *   from Argand Stage's cache, ${XDG_DATA_HOME:-~/.local/share}/argand/tdfiglet;
  *   or fetched once with the system's curl from GitHub's raw file host
  *   (ARGAND_TDFIGLET_URL replaces the address, for a mirror or a test),
  *   then kept in the cache.
  *
- * In the web page the Studio cannot fetch: it asks the page, on its output,
+ * In the web page Argand Stage cannot fetch: it asks the page, on its output,
  * with a line "argand:fetch-tdf PATH"; the page fetches the file, writes it
  * to /tdfiglet/PATH and pastes that path back, which loads it. */
 #include "studio.h"

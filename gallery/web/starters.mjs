@@ -56,6 +56,8 @@ export async function catalogueStarters(createScene, entries) {
 // callback registered (the C program reports it).
 const MESH = 'v 0 1 0 0.53 0.84 0.75\nv -1 -1 0 0.91 0.68 0.45\nv 1 -1 0 0.84 0.87 0.9\nv 0 0 1 0.6 0.6 0.9\n' +
              'f 1 2 3\nf 1 2 4\nf 2 3 4\nf 3 1 4\n';
+// The cell-art starter spells this word, and its art is as wide as the word.
+const ART_WORD = 'ARGAND';
 const EMITTER = {capacity: 64, birthsPerTick: 2, periodUs: 50000, lifetimeMinUs: 400000, lifetimeMaxUs: 900000,
                  origin: {min: [12, 4], max: [12, 4]}, velocity: {min: [-8, -4], max: [8, 4]}, birthColor: '#86d5c0', endColor: '#0b1016'};
 const ink = (foreground, background = '#18222d') => ({foreground, background});
@@ -75,8 +77,8 @@ export const NEEDS = {
     'particle-view': {width: 26, height: 9, fields: {emitter: EMITTER, paint: {glyph: '*'}}},
     'particle-effect': {width: 26, height: 9, fields: {emitter: EMITTER, paint: {glyph: '*'}}},
     'cell-art': {width: 12, height: 1,
-                 resources: [{key: 'art', op: 'art', fields: {size: {columns: 8, rows: 1},
-                                                              cells: [...'ARGAND'].map(c => [c.codePointAt(0), 0xd6dde6, 0x18222d])}}],
+                 resources: [{key: 'art', op: 'art', fields: {size: {columns: [...ART_WORD].length, rows: 1},
+                                                              cells: [...ART_WORD].map(c => [c.codePointAt(0), 0xd6dde6, 0x18222d])}}],
                  fields: {art: '$art'}},
     'model-view': {width: 30, height: 12,
                    resources: [{key: 'mesh', op: 'mesh', fields: {obj: MESH}}],

@@ -1,6 +1,6 @@
 /* A program opened as a project: the scene commands argand_scene_import reads
  * from its source, checked by a scene of their own, made into pieces. A
- * program the Studio exported carries its project in comments, and opens as
+ * program Argand Stage exported carries its project in comments, and opens as
  * that project when its scene is the one the project compiles to. The file
  * is text from a stranger: it is read, never compiled or run. */
 #include "studio.h"
@@ -59,7 +59,7 @@ static bool member_text(const char *json, const char *name, char *out, size_t ca
     return ok;
 }
 
-/* Whether two JSON texts are the same value, read as JSON: spacing and line breaks, which one Studio may write
+/* Whether two JSON texts are the same value, read as JSON: spacing and line breaks, which one Argand Stage may write
  * otherwise than another, do not count; a member, an item, a number or a character does. */
 static bool same_json(const char *a, const char *b)
 {
@@ -126,9 +126,9 @@ static void shown(const char *text, char *out, size_t capacity)
 }
 
 /* A program's carried project matched its scene, and the scene shows its pieces. Of what else it holds, the note,
- * the colour story and the timeline length are taken: the Studio shows each, and none runs. Each is named in the
+ * the colour story and the timeline length are taken: Argand Stage shows each, and none runs. Each is named in the
  * report with its value. A Gallery feed is code that runs with the screen: never taken from a program; nor is the
- * list of where its files came from. The name stays: the Studio shows it. Data the Studio does not read never gets
+ * list of where its files came from. The name stays: Argand Stage shows it. Data Argand Stage does not read never gets
  * this far: project_load refuses it. */
 static void keep_proven(Project *project, SjBuffer *report, int line)
 {
@@ -165,7 +165,7 @@ typedef struct Item {
 typedef struct Items { Item *at; int count, capacity; int *index; int index_capacity; } Items;
 
 /* How deep elements may sit inside each other below a piece's root before the import is refused: the deepest
- * the stage draws inside the Studio's own frame (126 levels are refused by the render, measured). */
+ * the stage draws inside Argand Stage's own frame (126 levels are refused by the render, measured). */
 enum { NESTING_MAX = 125 };
 
 static unsigned id_hash(const char *id)
@@ -287,7 +287,7 @@ static bool number_member(const char *json, const char *path, int *out)
     return ok;
 }
 
-/* A slot's geometry, a fixed number or the track the Studio compiled it from. */
+/* A slot's geometry, a fixed number or the track Argand Stage compiled it from. */
 static void slot_geometry(const char *slot, const char *path, const char *name, int *fixed, SjBuffer *motion)
 {
     if (number_member(slot, path, fixed)) return;
@@ -303,7 +303,7 @@ typedef struct Built { int pieces, resources, left_out; } Built;
 static bool piece_for(Project *project, const Item *root, int x, int y, int w, int h, char *why, size_t capacity)
 {
     if (!valid_id(root->id, sizeof project->pieces[0].id)) {
-        snprintf(why, capacity, "line %u: the id `%s` is longer than a Studio piece's %zu characters", root->line, root->id, sizeof project->pieces[0].id - 1);
+        snprintf(why, capacity, "line %u: the id `%s` is longer than an Argand Stage piece's %zu characters", root->line, root->id, sizeof project->pieces[0].id - 1);
         return false;
     }
     char *fields = fields_of(root->command);
@@ -316,7 +316,7 @@ static bool piece_for(Project *project, const Item *root, int x, int y, int w, i
 
 /* Each element's piece, the root it sits under, and its depth: followed up its parents once and remembered for
  * every element on the way (owner: the piece's number, -1 none, -2 not yet known). Deeper than NESTING_MAX is
- * refused: a screen nested that deep is not one the Studio can draw or edit. */
+ * refused: a screen nested that deep is not one Argand Stage can draw or edit. */
 static bool owners_of(Items *items, int *owner, char *why, size_t capacity)
 {
     int *depth = malloc((size_t)(items->count ? items->count : 1) * sizeof *depth);
@@ -340,7 +340,7 @@ static bool owners_of(Items *items, int *owner, char *why, size_t capacity)
             depth[path[i]] = base + (length - i);
         }
         if (length > NESTING_MAX || depth[k] > NESTING_MAX) {
-            snprintf(why, capacity, "line %u: elements nested more than %d deep; the Studio holds screens up to that depth", items->at[k].line, NESTING_MAX);
+            snprintf(why, capacity, "line %u: elements nested more than %d deep; Argand Stage holds screens up to that depth", items->at[k].line, NESTING_MAX);
             ok = false;
         }
     }
@@ -397,7 +397,7 @@ static bool look_taken(Project *project, const char *command)
     return true;
 }
 
-/* The project the commands make. A Studio export's own frame (__screen, __layers and a slot per piece)
+/* The project the commands make. An Argand Stage export's own frame (__screen, __layers and a slot per piece)
  * gives back the pieces where they were; otherwise each root element is a piece the size of the screen,
  * holding the elements inside it, as a Gallery screen opens. */
 static bool build(Project *project, Items *items, SjBuffer *report, Built *built, char *why, size_t capacity)
@@ -457,7 +457,7 @@ static bool build(Project *project, Items *items, SjBuffer *report, Built *built
         Item *item = &items->at[k];
         if (item->gone || item->placed) continue;
         item->placed = true;
-        if (item->resource) {
+        if (item->resource || (!strcmp(item->op, "define") && project_screen_value(item->command))) {
             if (project_command_put(project, project->command_count, item->command)) ++built->resources;
             continue;
         }
@@ -571,7 +571,7 @@ static bool nesting_within(const ArgandJson *j, uint32_t commands, char *why, si
                 if (!strcmp(table[at].id, parent)) { depth = table[at].depth + 1; break; }
         }
         if (depth > NESTING_MAX) {
-            snprintf(why, capacity, "line %d: elements nested more than %d deep; the Studio holds screens up to that depth",
+            snprintf(why, capacity, "line %d: elements nested more than %d deep; Argand Stage holds screens up to that depth",
                      (int)argand_json_token(j, argand_json_field(j, c, "line"))->number, NESTING_MAX);
             ok = false;
             break;
@@ -693,11 +693,11 @@ bool import_source(const char *name, const char *source, size_t length, Project 
                 /* Whether the public Gallery may show it is for the person who opens it to answer, not the file. */
                 project.share[0] = project.share_date[0] = 0;
                 from_project = true;
-                say(&report, "line %d: the Studio project this program carries matches its scene; opened as it was made", (int)argand_json_token(j, line_at)->number);
+                say(&report, "line %d: Argand Stage project this program carries matches its scene; opened as it was made", (int)argand_json_token(j, line_at)->number);
                 keep_proven(&project, &report, (int)argand_json_token(j, line_at)->number);
-            } else say(&report, "line %d: the Studio project this program carries does not match its scene, which was changed; read from the scene's commands",
+            } else say(&report, "line %d: Argand Stage project this program carries does not match its scene, which was changed; read from the scene's commands",
                        (int)argand_json_token(j, line_at)->number);
-        } else if (decoded) say(&report, "line %d: the Studio project this program carries is not valid (%s); read from the scene's commands",
+        } else if (decoded) say(&report, "line %d: Argand Stage project this program carries is not valid (%s); read from the scene's commands",
                                 (int)argand_json_token(j, line_at)->number, error[0] ? error : "it does not load");
         project_clear(&loaded);
         free(text);
@@ -774,7 +774,7 @@ bool import_source(const char *name, const char *source, size_t length, Project 
                 snprintf(why, capacity, "%s: line %u: the scene refuses this command: %s", base, line, argand_scene_error(check));
                 ok = false;
             }
-            /* How the screen is shown is the project's, when it was made in one of the Studio's palettes; the last one counts. */
+            /* How the screen is shown is the project's, when it was made in one of Argand Stage's palettes; the last one counts. */
             if (ok && !strcmp(op, "look") && look_taken(&project, command)) { free(expanded); free(command); continue; }
             Item *same = ok && strcmp(op, "focus") ? item_find(&items, id) : NULL;
             if (!ok) {
@@ -925,7 +925,7 @@ bool import_source(const char *name, const char *source, size_t length, Project 
     if (j) argand_json_destroy(j);
     argand_json_writer_destroy(writer);
     argand_scene_destroy(scene);
-    /* What the import made is a project the Studio can save and open again, or it is refused here, with why, rather
+    /* What the import made is a project Argand Stage can save and open again, or it is refused here, with why, rather
      * than after the person has worked on it. */
     if (ok) {
         char *saved = project_save(&project), error[200] = "";
@@ -964,7 +964,7 @@ bool studio_design_path(const char *path)
     return n > 5 && !strcmp(path + n - 5, ".json");
 }
 
-/* A design saved by the Studio, or its project.json beside an export: the screen as it was, and one line of report. */
+/* A design saved by Argand Stage, or its project.json beside an export: the screen as it was, and one line of report. */
 static bool import_design(const char *path, const char *source, Project *made, char **report, char *why, size_t capacity)
 {
     const char *slash = strrchr(path, '/'), *name = slash ? slash + 1 : path;

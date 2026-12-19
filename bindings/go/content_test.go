@@ -37,7 +37,7 @@ func TestAuthoredContentAndImages(t *testing.T) {
 		t.Fatalf("short image = %v", err)
 	}
 	image = ImageView{Pixels: []Color{color}, Size: Size{Columns: 1, Rows: 1}, Stride: 1}
-	raster, err := image.Rasterize(ImageSampling{}, Size{Columns: 3, Rows: 5}, SampleCell, owner)
+	raster, err := image.Rasterize(ImageSampling{}, Size{Columns: 3, Rows: 5}, GlyphsCell, owner)
 	mustOK(t, err)
 	defer raster.Close()
 	size, err := raster.Frame().Size()

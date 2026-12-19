@@ -1,6 +1,7 @@
 # argand-play-rust
 
-Plays a Gallery exhibit from Rust, in your whole terminal. It loads the same
+The Gallery, with Rust at the controls. This plays an exhibit in your whole
+terminal. It loads the same
 `apps/exhibits/<id>/scene.json` as every other player, runs the exhibit's feed
 (ported to Rust) and must produce the same cells as the reference player
 (`apps/players/c`): `--dump` writes a frame you can `cmp`.
@@ -37,12 +38,12 @@ P=apps/players/rust/target/release/argand-play-rust
 $P --list                              # the exhibits in ORDER, and which have a Rust feed
 $P signal                              # in a terminal; Ctrl+Q or Ctrl+C quits
 $P signal --exhibits apps/exhibits     # the exhibits directory (default: apps/exhibits, relative to the current directory)
-$P signal --size 120x36 --fps 30 --seconds 2 --dump out.cells    # headless
+$P signal --size 120x36 --fps 60 --seconds 2 --dump out.cells    # headless
 ```
 
 `--size CxR` is the first frame's size in headless mode (default 120x36; in a
 terminal the terminal's own size wins after the first frame). `--fps N`
-(default 30) and `--seconds S` (default 4) only matter headless. Giving
+(default 60) and `--seconds S` (default 4) only matter headless. Giving
 `--dump` or `--seconds` selects headless mode. `--reduced` asks for reduced
 motion. `AK_TRACE=1` prints commands the scene refuses.
 
@@ -61,8 +62,8 @@ of a wide glyph.
 The Rust player matches the C player byte for byte:
 
 ```sh
-build-apps/gallery/argand-play signal --size 120x36 --fps 30 --seconds 2 --dump c.cells
-$P signal --size 120x36 --fps 30 --seconds 2 --dump rust.cells
+build-apps/gallery/argand-play signal --size 120x36 --fps 60 --seconds 2 --dump c.cells
+$P signal --size 120x36 --fps 60 --seconds 2 --dump rust.cells
 cmp c.cells rust.cells && echo identical
 ```
 
@@ -103,7 +104,8 @@ Rebuild, then compare its dump with the C player's for the same arguments.
   does the raw mode, alternate screen, hidden cursor, bracketed paste, SGR
   mouse with motion (1003 and 1006), focus reports, input decoding (the SDK's
   decoder), resize, and presentation: one write per frame, bracketed by
-  synchronized output (`ESC[?2026h`/`l`), of only the cells that changed. It
+  synchronized output (`ESC[?2026h`/`l`; not in tmux, which paints its whole
+  pane again at the end of such a frame), of only the cells that changed. It
   restores the terminal when closed; the player closes it on every way out,
   including panics (the message is printed after the restore) and SIGINT or
   SIGTERM (exit status 128 plus the signal).

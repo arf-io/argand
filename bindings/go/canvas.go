@@ -13,9 +13,9 @@ import (
 	"unsafe"
 )
 
-// ParseSamplingMode resolves a native mode name: cell, half-block, braille, hybrid, quadrant, sextant, octant, wedge or
-// finest.
-func ParseSamplingMode(name string) (SamplingMode, error) {
+// ParseGlyphStyle resolves a style's name: as-drawn, cell, half-block, quadrant, sextant, octant, wedge, braille, finest,
+// shapes, glow, shades, shapes-sextants, hybrid, half-columns, samples or dither.
+func ParseGlyphStyle(name string) (GlyphStyle, error) {
 	if err := ensureABI(); err != nil {
 		return 0, err
 	}
@@ -23,10 +23,10 @@ func ParseSamplingMode(name string) (SamplingMode, error) {
 		return 0, InvalidArgument
 	}
 	terminated := name + "\x00"
-	var out C.ArgandSamplingMode
-	status := C.argand_sampling_mode_parse((*C.char)(unsafe.Pointer(unsafe.StringData(terminated))), &out)
+	var out C.ArgandGlyphStyle
+	status := C.argand_glyph_style_parse((*C.char)(unsafe.Pointer(unsafe.StringData(terminated))), &out)
 	runtime.KeepAlive(terminated)
-	return SamplingMode(out), check(status)
+	return GlyphStyle(out), check(status)
 }
 
 // CanvasPixel is one sample. Stamp numbers the canvas's sample writes in
@@ -65,13 +65,13 @@ func sampledCellFromNative(out C.ArgandSampledCell) SampledCell {
 		Style: styleFromNative(out.style), Owner: uint64(out.owner)}
 }
 
-func ReduceCellSamples(tile CellSamples, mode SamplingMode) (SampledCell, error) {
+func ReduceCellSamples(tile CellSamples, mode GlyphStyle) (SampledCell, error) {
 	if err := ensureABI(); err != nil {
 		return SampledCell{}, err
 	}
 	input := tile.native()
 	var out C.ArgandSampledCell
-	if err := check(C.argand_cell_sample(&input, C.ArgandSamplingMode(mode), &out)); err != nil {
+	if err := check(C.argand_cell_sample(&input, C.ArgandGlyphStyle(mode), &out)); err != nil {
 		return SampledCell{}, err
 	}
 	return sampledCellFromNative(out), nil
@@ -82,16 +82,16 @@ func ReduceCellSamples(tile CellSamples, mode SamplingMode) (SampledCell, error)
 type CellGlyphs uint32
 
 const (
-	CellGlyphsQuadrants      CellGlyphs = C.ARGAND_CELL_GLYPHS_QUADRANTS
-	CellGlyphsSextants       CellGlyphs = C.ARGAND_CELL_GLYPHS_SEXTANTS
-	CellGlyphsOctants        CellGlyphs = C.ARGAND_CELL_GLYPHS_OCTANTS
-	CellGlyphsEighths        CellGlyphs = C.ARGAND_CELL_GLYPHS_EIGHTHS
-	CellGlyphsWedges         CellGlyphs = C.ARGAND_CELL_GLYPHS_WEDGES
-	CellGlyphsFinest         CellGlyphs = C.ARGAND_CELL_GLYPHS_FINEST
-	CellGlyphsShapes         CellGlyphs = C.ARGAND_CELL_GLYPHS_SHAPES
-	CellGlyphsShades         CellGlyphs = C.ARGAND_CELL_GLYPHS_SHADES
-	CellGlyphsShapesSextants CellGlyphs = C.ARGAND_CELL_GLYPHS_SHAPES_SEXTANTS
-	CellGlyphsGlow           CellGlyphs = C.ARGAND_CELL_GLYPHS_GLOW
+	CellGlyphsQuadrants      CellGlyphs = C.ARGAND_GLYPH_SET_QUADRANTS
+	CellGlyphsSextants       CellGlyphs = C.ARGAND_GLYPH_SET_SEXTANTS
+	CellGlyphsOctants        CellGlyphs = C.ARGAND_GLYPH_SET_OCTANTS
+	CellGlyphsEighths        CellGlyphs = C.ARGAND_GLYPH_SET_EIGHTHS
+	CellGlyphsWedges         CellGlyphs = C.ARGAND_GLYPH_SET_WEDGES
+	CellGlyphsFinest         CellGlyphs = C.ARGAND_GLYPH_SET_FINEST
+	CellGlyphsShapes         CellGlyphs = C.ARGAND_GLYPH_SET_SHAPES
+	CellGlyphsShades         CellGlyphs = C.ARGAND_GLYPH_SET_SHADES
+	CellGlyphsShapesSextants CellGlyphs = C.ARGAND_GLYPH_SET_SHAPES_SEXTANTS
+	CellGlyphsGlow           CellGlyphs = C.ARGAND_GLYPH_SET_GLOW
 )
 
 // FitCell finds the character and the two colors closest to the samples of a cell, row by row from the upper left on a
@@ -237,10 +237,10 @@ func (canvas *Canvas) Border(bounds Rect, ink CanvasInk) error {
 }
 
 // Render returns a frame that owns its cells independently of the canvas.
-func (canvas *Canvas) Render(mode SamplingMode) (*OffscreenFrame, error) {
+func (canvas *Canvas) Render(mode GlyphStyle) (*OffscreenFrame, error) {
 	state := &offscreenState{}
 	if err := canvas.call(func(value *C.ArgandCanvas) C.ArgandResult {
-		return C.argand_canvas_render(value, C.ArgandSamplingMode(mode), nil, &state.native)
+		return C.argand_canvas_render(value, C.ArgandGlyphStyle(mode), nil, &state.native)
 	}); err != nil {
 		return nil, err
 	}

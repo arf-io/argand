@@ -52,7 +52,7 @@ static ArgandResult make_diagram(ArgandFrame **out)
     if (result != ARGAND_RESULT_OK) return result;
     const ArgandCanvasInk ink = {{130,170,255,255},40,NULL};
     result = argand_canvas_line(canvas,(ArgandCellPoint){0,3},(ArgandCellPoint){19,0},ink);
-    if (result == ARGAND_RESULT_OK) result = argand_canvas_render(canvas, ARGAND_SAMPLE_BRAILLE, NULL, out);
+    if (result == ARGAND_RESULT_OK) result = argand_canvas_render(canvas, ARGAND_GLYPHS_BRAILLE, NULL, out);
     argand_canvas_destroy(canvas);
     return result;
 }
@@ -95,7 +95,7 @@ static ArgandResult show(const ArgandFrameSink *sink, const ArgandFrame *text, c
     ArgandResult result = argand_frame_create(NULL,(ArgandCellSize){18,4},&frame);
     if (result != ARGAND_RESULT_OK) return result;
     result = paint_title(frame,text,diagram,shifted ? -1 : 0);
-    if (result == ARGAND_RESULT_OK) result = argand_frame_present(sink,frame,shifted ? 0 : 100000);
+    if (result == ARGAND_RESULT_OK) result = argand_frame_present(sink,frame,NULL,shifted ? 0 : 100000);
     argand_frame_destroy(frame);
     if (result == ARGAND_RESULT_OK && fflush(stdout) != 0) return ARGAND_RESULT_TRANSPORT_FAILED;
     return result;
@@ -112,7 +112,7 @@ int main(int argc, char **argv)
     if (result == ARGAND_RESULT_OK) result = make_diagram(&diagram);
     ArgandAnsiPresenter presenter = {
         .capabilities = {.color=ARGAND_COLOR_TRUECOLOR,.interactive=ansi,.utf8=true,
-                         .half_blocks=true,.braille=true,.width={ARGAND_WIDTH_ONE,ARGAND_WIDTH_TWO}},
+                         .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,.width={ARGAND_WIDTH_ONE,ARGAND_WIDTH_TWO}},
         .matte={13,17,26,255}, .write=write_bytes,.write_context=stdout
     };
     const ArgandFrameSink sink = {&presenter, argand_ansi_present};

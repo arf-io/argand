@@ -28,9 +28,16 @@ type TerminalCapabilities struct {
 }
 
 func (caps TerminalCapabilities) native() C.ArgandTerminalCapabilities {
+	var glyphs C.ArgandGlyphSet
+	if caps.HalfBlocks {
+		glyphs |= C.ARGAND_GLYPH_SET_HALF_BLOCKS
+	}
+	if caps.Braille {
+		glyphs |= C.ARGAND_GLYPH_SET_BRAILLE
+	}
 	return C.ArgandTerminalCapabilities{
 		color: C.ArgandColorMode(caps.Color), interactive: C.bool(caps.Interactive), utf8: C.bool(caps.UTF8),
-		half_blocks: C.bool(caps.HalfBlocks), braille: C.bool(caps.Braille), pointer: C.bool(caps.Pointer),
+		glyphs: glyphs, pointer: C.bool(caps.Pointer),
 		bracketed_paste: C.bool(caps.BracketedPaste), width: caps.Width.native(),
 	}
 }

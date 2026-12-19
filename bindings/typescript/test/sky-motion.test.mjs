@@ -245,7 +245,7 @@ test("a mounted backdrop flies, twinkles and schedules its own repaint", spatial
     const publish = (now, motion) => { tree.tick(now, motion); tree.publish(size); return shot(tree.frame); };
     const first = publish(0n);
     assert.ok(sameFrames(first, render(at(0n))));
-    assert.equal(tree.nextUpdate, 33333n);
+    assert.equal(tree.nextUpdate, 16666n);
     const later = publish(2000000n);
     assert.ok(sameFrames(later, render(at(2000000n))) && !sameFrames(later, first));
     publish(2500000n, "reduced");

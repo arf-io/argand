@@ -7,6 +7,7 @@
 #include "canvas_internal.h"
 #include "heap_internal.h"
 #include "math_source_internal.h"
+#include "simulation_flow_internal.h"
 
 #include <math.h>
 #include <string.h>
@@ -127,16 +128,16 @@ static inline ArgandVec3 sv_unit(const ArgandMath *math, ArgandVec3 v)
     const double l = argand_math_root(math,sv_dot(v,v));
     return l > 1e-12 ? sv_scale(v,1/l) : (ArgandVec3){0,1,0};
 }
-static inline ArgandSamplingMode sim_dictated(ArgandSamplingMode policy, ArgandSamplingMode family)
+static inline ArgandGlyphStyle sim_dictated(ArgandGlyphStyle policy, ArgandGlyphStyle family)
 {
-    return policy == ARGAND_SAMPLE_HYBRID ? family : policy;
+    return policy == ARGAND_GLYPHS_HYBRID ? family : policy;
 }
 static inline ArgandTimeUs sim_step_time(const ArgandSimulation *s, uint64_t step) { return step/s->rate*1000000+step%s->rate*1000000/s->rate; }
 
 const ArgandSimSurface *sim_surface(const ArgandSimulation *s, uint32_t id);
 const ArgandSimFlow *sim_flow(const ArgandSimulation *s, uint32_t id);
 const ArgandSimSink *sim_sink(const ArgandSimulation *s, uint32_t surface);
-ArgandResult sim_flow_at(const ArgandSimFlow *flow, ArgandTimeUs t, ArgandFlowSample *out);
+ArgandResult sim_flow_at(const ArgandSimFlow *flow, ArgandTimeUs t, FlowSampleFixed *out);
 ArgandResult sim_sink_at(const ArgandSimulation *s, const ArgandSimSink *sink, ArgandTimeUs t, double out[3]);
 ArgandResult sim_section_at(const ArgandSimulation *s, int thickness, ArgandTimeUs t, ArgandFlowSection *out, double *rate,
                             ArgandFlowSectionSample *sample);

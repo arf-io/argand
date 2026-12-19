@@ -7,7 +7,7 @@
   {
    "name": "Label",
    "group": "Text",
-   "what": "One line of text.",
+   "what": "One line of text, in your colours, that always says the latest thing you told it.",
    "words": [
     "text",
     "line",
@@ -70,7 +70,7 @@
      "settings": []
     },
     {
-     "name": "Orrery source line",
+     "name": "Fashionably Late source line",
      "words": [
       "orrery",
       "exhibit",
@@ -84,7 +84,7 @@
      "settings": []
     },
     {
-     "name": "Orrery readout names",
+     "name": "Fashionably Late readout names",
      "words": [
       "orrery",
       "exhibit",
@@ -98,7 +98,7 @@
      "settings": []
     },
     {
-     "name": "Orrery readout values",
+     "name": "Fashionably Late readout values",
      "words": [
       "orrery",
       "exhibit",
@@ -228,7 +228,7 @@
   {
    "name": "Title",
    "group": "Text",
-   "what": "A heading: larger or brighter than the text under it.",
+   "what": "A heading that stands out from the text under it, and can make an entrance.",
    "words": [
     "title",
     "heading",
@@ -275,7 +275,7 @@
      "settings": []
     },
     {
-     "name": "Orrery title",
+     "name": "Fashionably Late title",
      "words": [
       "orrery",
       "exhibit",
@@ -447,7 +447,7 @@
   {
    "name": "Paragraph",
    "group": "Text",
-   "what": "Text that wraps to a width.",
+   "what": "Text that wraps to the width it is given, emoji and double-width letters included.",
    "words": [
     "paragraph",
     "body",
@@ -540,7 +540,7 @@
   {
    "name": "Text reveal",
    "group": "Text",
-   "what": "Text that arrives: letters appear, dissolve, scramble or fall into place.",
+   "what": "Text that arrives in style: its letters appear, dissolve, unscramble or fall into place.",
    "words": [
     "reveal",
     "transition",
@@ -895,7 +895,7 @@
   {
    "name": "Coloured text",
    "group": "Text",
-   "what": "Text whose colour comes from a material: a hue that cycles, a pattern field or a palette.",
+   "what": "Text that wears a material: a hue that cycles, a moving pattern or the colours of a palette.",
    "words": [
     "colour",
     "color",
@@ -1299,7 +1299,7 @@
   {
    "name": "Digits",
    "group": "Numbers",
-   "what": "A large number made of segments, braille or blocks.",
+   "what": "A large number made of strokes, segments or blocks, for the one reading that everybody should see.",
    "words": [
     "digits",
     "number",
@@ -1467,7 +1467,7 @@
   {
    "name": "Metric tile",
    "group": "Numbers",
-   "what": "A framed tile: a caption, a number and a gauge under it.",
+   "what": "A framed tile with a caption, a number and a gauge under it. Four of them make a dashboard.",
    "words": [
     "metric",
     "tile",
@@ -1508,7 +1508,7 @@
   {
    "name": "Line chart",
    "group": "Charts",
-   "what": "A line over time.",
+   "what": "A line over time, drawn in braille dots or in blocks, that moves as your data does.",
    "words": [
     "line",
     "chart",
@@ -1615,7 +1615,7 @@
   {
    "name": "Bar chart",
    "group": "Charts",
-   "what": "Bars side by side.",
+   "what": "Bars side by side that grow by fractions of a character, so small changes show.",
    "words": [
     "bars",
     "chart",
@@ -1779,7 +1779,7 @@
   {
    "name": "Donut chart",
    "group": "Charts",
-   "what": "Shares of a whole as a ring.",
+   "what": "Shares of a whole as a ring, with room in the middle for a number.",
    "words": [
     "donut",
     "ring",
@@ -1806,7 +1806,7 @@
   {
    "name": "Pie chart",
    "group": "Charts",
-   "what": "Shares of a whole as a pie.",
+   "what": "Shares of a whole as a pie, each slice in a colour of its own.",
    "words": [
     "pie",
     "share",
@@ -1828,7 +1828,7 @@
   {
    "name": "Scatter plot",
    "group": "Charts",
-   "what": "Points placed by two values.",
+   "what": "Points placed by two values, for looking at a crowd and seeing its shape.",
    "words": [
     "scatter",
     "points",
@@ -1858,7 +1858,7 @@
   {
    "name": "Graph",
    "group": "Charts",
-   "what": "Nodes and edges, laid out.",
+   "what": "Nodes and edges that are laid out for you, in layers, in rings or by force.",
    "words": [
     "graph",
     "nodes",
@@ -1880,7 +1880,7 @@
   {
    "name": "Progress bar",
    "group": "Controls",
-   "what": "A bar filled to a value.",
+   "what": "A bar filled to a value, in eighths of a character if you like, with a ramp of your own.",
    "words": [
     "progress",
     "bar",
@@ -2103,7 +2103,7 @@
   {
    "name": "Moving bar",
    "group": "Controls",
-   "what": "A bar that moves by itself, each with a feel of its own: a bounce, a step, a slow start.",
+   "what": "A bar that moves by itself, each with a feel of its own: a bounce, a step or a slow start.",
    "words": [
     "easing",
     "ease",
@@ -2298,7 +2298,7 @@
   {
    "name": "Button",
    "group": "Controls",
-   "what": "A pressable label.",
+   "what": "A label to press, with the keyboard or the pointer, that tells your program when it was.",
    "words": [
     "button",
     "press",
@@ -2426,7 +2426,7 @@
   {
    "name": "Checkbox",
    "group": "Controls",
-   "what": "A checkable label.",
+   "what": "A label to tick, with the marks for yes and no that you choose.",
    "words": [
     "checkbox",
     "check",
@@ -2472,7 +2472,7 @@
   {
    "name": "Choice",
    "group": "Controls",
-   "what": "A list, radio group or select to choose from.",
+   "what": "Several things of which to choose one, as a list, as radio buttons or as a select.",
    "words": [
     "choice",
     "list",
@@ -2645,7 +2645,7 @@
   {
    "name": "Colour picker",
    "group": "Controls",
-   "what": "A colour to choose: typed, dragged, or taken from a palette or from what goes with another.",
+   "what": "Choose a colour by typing it, dragging it, or taking it from a palette or from what goes with another.",
    "words": [
     "colour",
     "color",
@@ -2799,7 +2799,7 @@
   {
    "name": "Colour field",
    "group": "Controls",
-   "what": "Two channels of a colour over a field.",
+   "what": "Two channels of a colour spread out over a field, to walk about in with the pointer.",
    "words": [
     "colour",
     "color",
@@ -2821,7 +2821,7 @@
   {
    "name": "Colour wheel",
    "group": "Controls",
-   "what": "Hue round a wheel, and chroma to its edge.",
+   "what": "Every hue around a wheel, with the colours growing stronger towards its edge.",
    "words": [
     "colour",
     "color",
@@ -2843,7 +2843,7 @@
   {
    "name": "Colour track",
    "group": "Controls",
-   "what": "One channel of a colour.",
+   "what": "One channel of a colour as a track to slide along, drawn in the colours you would get.",
    "words": [
     "colour",
     "color",
@@ -2866,7 +2866,7 @@
   {
    "name": "Swatches",
    "group": "Controls",
-   "what": "The colours of a palette, to take one.",
+   "what": "The colours of a palette, each there for the taking.",
    "words": [
     "colour",
     "color",
@@ -2888,7 +2888,7 @@
   {
    "name": "Spinner",
    "group": "Controls",
-   "what": "Shows that something is going on.",
+   "what": "A small thing that moves, so that people know something is going on.",
    "words": [
     "spinner",
     "wait",
@@ -2923,7 +2923,7 @@
   {
    "name": "Caret",
    "group": "Controls",
-   "what": "A blinking caret cell.",
+   "what": "The cell that blinks where you type, in the shape and the rhythm you give it.",
    "words": [
     "caret",
     "cursor",
@@ -2955,7 +2955,7 @@
   {
    "name": "Editor",
    "group": "Controls",
-   "what": "An editable text document.",
+   "what": "Text to write in, with selection, undo, pasting and, if you like, a key map of your own.",
    "words": [
     "editor",
     "text",
@@ -2977,7 +2977,7 @@
   {
    "name": "Scrollbar",
    "group": "Controls",
-   "what": "A scroll position indicator.",
+   "what": "How far along you are, and a handle to go somewhere else.",
    "words": [
     "scrollbar",
     "scroll"
@@ -2997,7 +2997,7 @@
   {
    "name": "Scroll view",
    "group": "Controls",
-   "what": "A clipped view that scrolls.",
+   "what": "A window onto something larger than itself, to scroll about in.",
    "words": [
     "scroll",
     "view",
@@ -3019,7 +3019,7 @@
   {
    "name": "Prompt",
    "group": "Writing",
-   "what": "A line you type into, over a look: a material and sometimes stars.",
+   "what": "A line to type into that can have silk, a tidepool or a field of stars behind your words.",
    "words": [
     "prompt",
     "input",
@@ -3439,7 +3439,7 @@
   {
    "name": "Panel",
    "group": "Layout",
-   "what": "A fill, optionally framed and titled, around content.",
+   "what": "A place for other things to stand, with a fill and, if you like, a frame and a title.",
    "words": [
     "panel",
     "plate",
@@ -3504,7 +3504,7 @@
   {
    "name": "Rule",
    "group": "Layout",
-   "what": "A line of glyphs.",
+   "what": "A line across the screen made of any glyphs, still or with a pattern travelling along it.",
    "words": [
     "rule",
     "line",
@@ -3572,7 +3572,7 @@
      "settings": []
     },
     {
-     "name": "Orrery scale rule",
+     "name": "Fashionably Late scale rule",
      "words": [
       "orrery",
       "exhibit",
@@ -3604,7 +3604,7 @@
   {
    "name": "Row",
    "group": "Layout",
-   "what": "A row, column or stack that lays children out.",
+   "what": "A row, a column or a stack that shares its room out among what you put in it.",
    "words": [
     "row",
     "column",
@@ -3627,7 +3627,7 @@
   {
    "name": "Cell art",
    "group": "Layout",
-   "what": "Cells drawn as art.",
+   "what": "Pictures made of cells, from ANSI art to the great lettering of TheDraw fonts.",
    "words": [
     "art",
     "cells",
@@ -3648,7 +3648,7 @@
   {
    "name": "Departures board",
    "group": "Layout",
-   "what": "Rows of a departures board that flip in.",
+   "what": "Rows like those of a station board, whose letters flip over until they say where to go.",
    "words": [
     "departures",
     "board",
@@ -3689,7 +3689,7 @@
   {
    "name": "Window",
    "group": "Windows",
-   "what": "A window and its controls.",
+   "what": "A window to move, dock and close, with whatever you like inside it.",
    "words": [
     "window",
     "workspace",
@@ -3749,7 +3749,7 @@
   {
    "name": "Window opening",
    "group": "Windows",
-   "what": "How a window arrives.",
+   "what": "The way a window arrives: out of a lamp, as a petal, through a portal, or in pieces.",
    "words": [
     "window",
     "opening",
@@ -3993,7 +3993,7 @@
   {
    "name": "Notification",
    "group": "Messages",
-   "what": "A card with a title, a message and actions.",
+   "what": "A card with a title, a message and things to press, that goes away when it is done.",
    "words": [
     "notification",
     "card",
@@ -4025,7 +4025,7 @@
   {
    "name": "Status line",
    "group": "Messages",
-   "what": "Messages posted with their own motion and lifetime.",
+   "what": "A line for passing messages, each with its own way to arrive and its own time to stay.",
    "words": [
     "status",
     "line",
@@ -4090,7 +4090,7 @@
   {
    "name": "Alert",
    "group": "Messages",
-   "what": "A status message that arrives with a text effect.",
+   "what": "A message that arrives with a text effect, so it is hard to miss.",
    "words": [
     "alert",
     "message",
@@ -4153,7 +4153,7 @@
   {
    "name": "Modal",
    "group": "Messages",
-   "what": "A layer over the content holding a card.",
+   "what": "A card on a layer above everything else, for the question that has to be answered first.",
    "words": [
     "modal",
     "dialog",
@@ -4194,7 +4194,7 @@
   {
    "name": "Background",
    "group": "Backgrounds",
-   "what": "Something that fills a window, or the whole screen behind everything: the stock window backgrounds, stage backgrounds and sky fields.",
+   "what": "Something to fill a window, or the whole screen behind everything: plasma, aurora, moire, skies and more.",
    "words": [
     "background",
     "backdrop",
@@ -4840,7 +4840,7 @@
   {
    "name": "Stars",
    "group": "Sky",
-   "what": "Twinkling stars under a camera that flies.",
+   "what": "Twinkling stars, and a camera to fly among them.",
    "words": [
     "stars",
     "starfield",
@@ -4911,7 +4911,7 @@
      "settings": []
     },
     {
-     "name": "Orrery stars",
+     "name": "Fashionably Late stars",
      "words": [],
      "from": {
       "pack": "exhibit-orrery",
@@ -4945,7 +4945,7 @@
   {
    "name": "Weather",
    "group": "Sky",
-   "what": "A weather or a firework on a layer view.",
+   "what": "Rain, embers, snow that settles, leaves or a firework, in front of your screen or behind it.",
    "words": [
     "weather",
     "fireworks",
@@ -5184,7 +5184,7 @@
   {
    "name": "Surface",
    "group": "Sky",
-   "what": "A surface field that ripples without end.",
+   "what": "A surface that ripples without end, calm enough to put words on.",
    "words": [
     "surface",
     "field",
@@ -5254,7 +5254,7 @@
   {
    "name": "Particles",
    "group": "Sky",
-   "what": "Sparks and drifting specks.",
+   "what": "Sparks and drifting specks, for a screen that could do with a little life.",
    "words": [
     "particles",
     "embers",
@@ -5315,7 +5315,7 @@
   {
    "name": "Haze",
    "group": "Sky",
-   "what": "A slow field of colour behind everything.",
+   "what": "A slow field of colour that drifts behind everything.",
    "words": [
     "haze",
     "aurora",
@@ -5365,7 +5365,7 @@
   {
    "name": "Model",
    "group": "Space",
-   "what": "A three-dimensional model turning in view.",
+   "what": "A 3D model turning in view, solid, in wire or in points. Bring an OBJ file of your own.",
    "words": [
     "model",
     "mesh",
@@ -5396,7 +5396,7 @@
   {
    "name": "Graph in space",
    "group": "Space",
-   "what": "A graph laid out and drawn in space.",
+   "what": "A graph laid out and drawn in three dimensions, to fly around.",
    "words": [
     "graph",
     "space",
@@ -5418,7 +5418,7 @@
   {
    "name": "Hung panel",
    "group": "Space",
-   "what": "A panel hung in space.",
+   "what": "A panel that hangs in space like a picture, and can be looked at from an angle.",
    "words": [
     "panel",
     "space",
@@ -5440,7 +5440,7 @@
   {
    "name": "Water",
    "group": "Space",
-   "what": "A surface simulation: a sheet of water down a slope.",
+   "what": "Water that runs down a slope, simulated step by step.",
    "words": [
     "water",
     "simulation"
@@ -5460,7 +5460,7 @@
   {
    "name": "Drawn content",
    "group": "Space",
-   "what": "Content drawn by your own code.",
+   "what": "A place where your own code draws whatever it likes.",
    "words": [
     "content",
     "custom",
@@ -5481,7 +5481,7 @@
   {
    "name": "Camera flight",
    "group": "Camera",
-   "what": "A camera that flies by itself over a sky, a layer view or a model.",
+   "what": "A camera that flies by itself, over a sky, through the weather or around a model.",
    "words": [
     "camera",
     "flight",
@@ -5887,7 +5887,7 @@
   {
    "name": "Glass",
    "group": "Effects",
-   "what": "A pane, frame, caption or shade mixed over what lies beneath it.",
+   "what": "A pane, frame, caption or shade of tinted glass, with what lies beneath it showing through.",
    "words": [
     "glass",
     "translucent",
@@ -5960,7 +5960,7 @@
   {
    "name": "Colour reduction",
    "group": "Effects",
-   "what": "Every colour on screen reduced to a small set.",
+   "what": "Every colour on the screen taken down to a small set, for the look of an older machine.",
    "words": [
     "colour",
     "color",

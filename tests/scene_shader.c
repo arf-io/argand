@@ -207,6 +207,9 @@ static void refusals(void)
         {SHADE("s", "{\"source\":\"a\",\"values\":{\"1st\":[4]}}"), "shader.values.1st"},
         {"{\"op\":\"shade\",\"id\":\"s\",\"parent\":\"page\",\"shader\":{\"source\":\"a\"},\"background\":\"aurora\"," GROUND "}", "one of"},
         {"{\"op\":\"shade\",\"id\":\"s\",\"parent\":\"page\"}", "required"},
+        {SHADE("s", "{\"source\":\"abc\",\"maxSourceBytes\":2}"), "3 bytes of source: at most 2 (maxSourceBytes)"},
+        {SHADE("s", "{\"source\":\"a\",\"maxValues\":1,\"values\":{\"a\":1,\"b\":2}}"), "2 values: at most 1 (maxValues)"},
+        {SHADE("s", "{\"source\":\"a\",\"maxComponents\":2,\"values\":{\"a\":[1,2,3]}}"), "3 numbers: at most 2 (maxComponents)"},
     };
     Painter p = {0};
     ArgandShaderPainter half = painter_of(&p);
@@ -221,6 +224,12 @@ static void refusals(void)
         REFUSED(wrong[i][0], wrong[i][1]);
         CHECK(is(1, 2, 3) && p.programs == 0);
     }
+    /* Raised, a list longer than the stock 1024 is taken. */
+    static char longer[16384];
+    size_t at = (size_t)snprintf(longer, sizeof longer, "{\"op\":\"shade\",\"id\":\"s\",\"parent\":\"page\",\"shader\":{\"source\":\"a\",\"maxComponents\":1100,\"values\":{\"a\":[");
+    for (int i = 0; i < 1100; ++i) at += (size_t)snprintf(longer + at, sizeof longer - at, i ? ",%d" : "%d", i % 10);
+    snprintf(longer + at, sizeof longer - at, "]}}," GROUND "}");
+    RUN(longer);
     end();
 }
 

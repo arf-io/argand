@@ -1,7 +1,7 @@
 # argand-play-go
 
-Plays a Gallery exhibit from Go. It loads the exhibit's `scene.json`, runs its
-Go feed (`apps/exhibits/<id>/feed.go`) and shows it in your terminal. It can
+The Gallery, with Go at the controls. This plays an exhibit in your terminal: it loads the exhibit's `scene.json`, runs its
+Go feed (`apps/exhibits/<id>/feed.go`) and shows the result. It can
 also write a frame as a list of cells without a terminal, which must match
 what the C player (`apps/players/c`) writes, cell for cell.
 
@@ -41,7 +41,7 @@ go build -C apps/players/go -tags "$ARGAND_GO_TAGS" -o argand-play-go .
 
 apps/players/go/argand-play-go --list
 apps/players/go/argand-play-go signal
-apps/players/go/argand-play-go signal --size 120x36 --fps 30 --seconds 2 --dump out.cells
+apps/players/go/argand-play-go signal --size 120x36 --fps 60 --seconds 2 --dump out.cells
 go test -C apps/players/go -tags "$ARGAND_GO_TAGS" ./...
 ```
 
@@ -54,8 +54,8 @@ it; other linkers do not know that option.
 To compare with the reference player (`argand-play`, built from `apps/players/c`):
 
 ```sh
-argand-play signal --size 120x36 --fps 30 --seconds 2 --dump ref.cells
-apps/players/go/argand-play-go signal --size 120x36 --fps 30 --seconds 2 --dump go.cells
+argand-play signal --size 120x36 --fps 60 --seconds 2 --dump ref.cells
+apps/players/go/argand-play-go signal --size 120x36 --fps 60 --seconds 2 --dump go.cells
 cmp ref.cells go.cells
 ```
 
@@ -80,8 +80,9 @@ cursor and turns on bracketed paste, focus reports and SGR mouse reporting with
 motion (1003 and 1006). Input goes through the SDK's own decoder
 (`argand.InputDecoder`) and then `Scene.Dispatch` with focus traversal;
 `SIGWINCH` resizes. Frames are paced at 60 fps. Each frame is one write,
-wrapped in `ESC[?2026h` / `ESC[?2026l`, of only the cells that changed against
-the previous frame. Colour is truecolor, xterm-256 or none, as the SDK's
+wrapped in `ESC[?2026h` / `ESC[?2026l` (not in tmux, which paints its whole pane
+again at the end of such a frame), of only the cells that changed against the
+previous frame. Colour is truecolor, xterm-256 or none, as the SDK's
 terminal probe reports. Every way out (quit keys, `SIGINT`, `SIGTERM`, `SIGHUP`,
 `SIGQUIT`, end of input, an error, a panic) leaves the alternate screen and
 restores the tty first.

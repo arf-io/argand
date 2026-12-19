@@ -8,8 +8,8 @@ mod common;
 use argand::raw;
 use argand::{
     rasterize, CompositeOptions, Lines, MeshData, MeshInstance, ModelView, NativeError, Point,
-    Points, RasterOptions, Rgba, SpatialFace, SpatialLight, SpatialMesh, SpatialProjection,
-    SpatialVertex, Texture, Tree, Vec3,
+    Points, RasterOptions, Rgba, SpatialFace, SpatialLight, SpatialMesh, SpatialObjOptions,
+    SpatialProjection, SpatialVertex, Texture, Tree, Vec3,
 };
 use argand::{Size, SpatialRaster};
 use common::*;
@@ -156,6 +156,75 @@ fn obj_strict_polygons_reject_a_nonplanar_polygon() {
     );
     let flat = "v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n";
     assert_eq!(SpatialMesh::from_obj(flat, true).unwrap().faces().len(), 2);
+}
+
+#[test]
+fn obj_number_length_is_a_setting() {
+    // 1.25 is four bytes: refused at three, read at four.
+    let triangle = "v 1.25 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    assert_eq!(
+        name(
+            SpatialMesh::from_obj_with(
+                triangle,
+                SpatialObjOptions {
+                    max_number_bytes: 3,
+                    ..Default::default()
+                }
+            )
+            .err()
+            .unwrap()
+        ),
+        "ARGAND_RESULT_OUT_OF_RANGE"
+    );
+    assert_eq!(
+        SpatialMesh::from_obj_with(
+            triangle,
+            SpatialObjOptions {
+                max_number_bytes: 4,
+                ..Default::default()
+            }
+        )
+        .unwrap()
+        .faces()
+        .len(),
+        1
+    );
+}
+
+#[test]
+fn obj_face_corners_are_a_setting() {
+    // A square of 300 corners along its edges: past the stock 256, read at 300 as 298 triangles.
+    let mut text = String::new();
+    for i in 0..300 {
+        let (side, t) = (i / 75, (i % 75) as f64 / 75.0);
+        let (x, y) = match side {
+            0 => (t, 0.0),
+            1 => (1.0, t),
+            2 => (1.0 - t, 1.0),
+            _ => (0.0, 1.0 - t),
+        };
+        text.push_str(&format!("v {x} {y} 0\n"));
+    }
+    text.push('f');
+    for i in 1..=300 {
+        text.push_str(&format!(" {i}"));
+    }
+    text.push('\n');
+    assert_eq!(
+        name(SpatialMesh::from_obj(&text, false).err().unwrap()),
+        "ARGAND_RESULT_OUT_OF_RANGE"
+    );
+    let options = SpatialObjOptions {
+        max_face_vertices: 300,
+        ..Default::default()
+    };
+    assert_eq!(
+        SpatialMesh::from_obj_with(&text, options)
+            .unwrap()
+            .faces()
+            .len(),
+        298
+    );
 }
 
 #[test]
@@ -496,7 +565,7 @@ fn the_mounted_model_view_draws_modes_hits_and_turns() {
     tree.set_model_view(&node, view).unwrap();
     tree.tick(0, raw::ARGAND_MOTION_FULL).unwrap();
     tree.publish(size).unwrap();
-    assert_eq!(tree.next_update(), Some(33_000));
+    assert_eq!(tree.next_update(), Some(16_666));
     let before = tree
         .model_view_hit(&node, Point { x: 12, y: 6 })
         .unwrap()
@@ -603,7 +672,7 @@ impl argand::Component for RasterPaint {
             &self.0,
             Point { x: 0, y: 0 },
             argand::SampleOptions {
-                mode: raw::ARGAND_SAMPLE_BRAILLE,
+                mode: raw::ARGAND_GLYPHS_BRAILLE,
                 average: raw::ARGAND_AVERAGE_LINEAR,
             },
         )
@@ -616,7 +685,7 @@ fn a_component_paints_a_raster_snapshot_and_the_snapshot_reduces_to_a_frame() {
     let raster = rasterize(view(4), &[instance(&mesh, 1, Rgba::opaque(200, 0, 0))]).unwrap();
     let frame = raster
         .frame(argand::SampleOptions {
-            mode: raw::ARGAND_SAMPLE_BRAILLE,
+            mode: raw::ARGAND_GLYPHS_BRAILLE,
             average: raw::ARGAND_AVERAGE_LINEAR,
         })
         .unwrap();

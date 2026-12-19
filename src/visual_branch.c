@@ -22,7 +22,7 @@ static ArgandResult validate_options(const ArgandVisualBranchOptions *options, A
          (options->trunk_segments < 2 || !options->branch_segments || !options->branch_reach_cells)) ||
         (motion != ARGAND_MOTION_FULL && motion != ARGAND_MOTION_REDUCED)) return ARGAND_RESULT_INVALID_ARGUMENT;
     const uint64_t count = options->trunk_segments + (uint64_t)options->branch_count * options->branch_segments;
-    if (count > ARGAND_VISUAL_BRANCH_MAX_SEGMENTS) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (count > (options->max_segments ? options->max_segments : ARGAND_VISUAL_BRANCH_MAX_SEGMENTS)) return ARGAND_RESULT_OUT_OF_RANGE;
     *total = (uint32_t)count;
     return ARGAND_RESULT_OK;
 }
@@ -102,17 +102,25 @@ static unsigned fade_alpha(unsigned alpha, ArgandTimeUs age, ArgandTimeUs lifeti
     return low;
 }
 
-ArgandResult argand_visual_branch_sample(const ArgandVisualBranchOptions *options, ArgandTimeUs now, ArgandMotionPolicy motion,
-                                         ArgandVisualBranchSegment *segments, size_t capacity, size_t *count)
+/* A segment as walked, with its parent's alpha (zero for the first) so a painter needs no earlier segment. */
+typedef ArgandResult (*SegmentVisit)(void *user, const ArgandVisualBranchSegment *segment, uint8_t parent_alpha);
+
+static uint8_t segment_alpha(unsigned alpha, bool flicker, uint64_t flicker_key, unsigned minimum, uint32_t id)
 {
-    if (!count || (!segments && capacity)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const unsigned multiplier = flicker ? minimum + argand_seed_bits(flicker_key,0,id)%(256-minimum) : 255;
+    return (uint8_t)((alpha*multiplier+127)/255);
+}
+
+/* Every segment shown at now, in id order, to visit (NULL: only check and count). A segment off the cell plane
+ * stops the walk with OUT_OF_RANGE. Nothing is kept: the limit asks for no storage. */
+static ArgandResult walk(const ArgandVisualBranchOptions *options, ArgandTimeUs now, ArgandMotionPolicy motion,
+                         SegmentVisit visit, void *user, size_t *count)
+{
     uint32_t total;
     const ArgandResult valid = validate_options(options,motion,&total);
     if (valid != ARGAND_RESULT_OK) return valid;
-    if (now < options->start_us || now-options->start_us >= options->lifetime_us) {
-        *count = 0;
-        return ARGAND_RESULT_OK;
-    }
+    *count = 0;
+    if (now < options->start_us || now-options->start_us >= options->lifetime_us) return ARGAND_RESULT_OK;
     const ArgandTimeUs age = now-options->start_us;
     const uint32_t length = revealed(options,total,age,motion);
     const bool full = motion == ARGAND_MOTION_FULL;
@@ -122,7 +130,7 @@ ArgandResult argand_visual_branch_sample(const ArgandVisualBranchOptions *option
     const BranchLine trunk = {{options->start.x,options->start.y},{options->end.x,options->end.y},options->trunk_segments};
     BranchLine line = trunk;
     uint32_t path = 0, index = 0, parent = UINT32_MAX;
-    ArgandVisualBranchSegment staged[ARGAND_VISUAL_BRANCH_MAX_SEGMENTS];
+    const unsigned minimum = options->flicker_min_alpha;
     for (uint32_t id = 0; id < length; ++id) {
         if (index == line.steps) {
             uint32_t attachment;
@@ -134,18 +142,38 @@ ArgandResult argand_visual_branch_sample(const ArgandVisualBranchOptions *option
         ArgandVisualBranchSegment segment = {.id=id,.parent_id=parent,.color=options->color};
         if (!cell_point(vertex(options,line,path,index),&segment.start) ||
             !cell_point(vertex(options,line,path,index+1),&segment.end)) return ARGAND_RESULT_OUT_OF_RANGE;
-        const unsigned minimum = options->flicker_min_alpha;
-        const unsigned multiplier = flicker ? minimum + argand_seed_bits(flicker_key,0,id)%(256-minimum) : 255;
-        segment.color.alpha = (uint8_t)((alpha*multiplier+127)/255);
-        staged[id] = segment;
+        segment.color.alpha = segment_alpha(alpha,flicker,flicker_key,minimum,id);
+        if (visit) {
+            const uint8_t parent_alpha = parent == UINT32_MAX ? 0 : segment_alpha(alpha,flicker,flicker_key,minimum,parent);
+            const ArgandResult result = visit(user,&segment,parent_alpha);
+            if (result != ARGAND_RESULT_OK) return result;
+        }
         parent = id;
         ++index;
     }
     *count = length;
+    return ARGAND_RESULT_OK;
+}
+
+static ArgandResult keep_segment(void *user, const ArgandVisualBranchSegment *segment, uint8_t parent_alpha)
+{
+    (void)parent_alpha;
+    ((ArgandVisualBranchSegment *)user)[segment->id] = *segment;
+    return ARGAND_RESULT_OK;
+}
+
+/* Checked whole first, so a failure leaves the caller's buffer as it was. */
+ArgandResult argand_visual_branch_sample(const ArgandVisualBranchOptions *options, ArgandTimeUs now, ArgandMotionPolicy motion,
+                                         ArgandVisualBranchSegment *segments, size_t capacity, size_t *count)
+{
+    if (!count || (!segments && capacity)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    size_t length;
+    ArgandResult result = walk(options,now,motion,NULL,NULL,&length);
+    if (result != ARGAND_RESULT_OK) return result;
+    *count = length;
     if (!segments) return ARGAND_RESULT_OK;
     if (capacity < length) return ARGAND_RESULT_INSUFFICIENT_BUFFER;
-    for (uint32_t i = 0; i < length; ++i) segments[i] = staged[i];
-    return ARGAND_RESULT_OK;
+    return walk(options,now,motion,keep_segment,segments,&length);
 }
 
 static void schedule_after(ArgandDeadline *deadline, ArgandTimeUs now, ArgandTimeUs delay)
@@ -187,6 +215,7 @@ typedef struct BranchPaint {
     ArgandByteView glyph;
     bool shared_start;
 } BranchPaint;
+typedef struct BranchDraw { ArgandPaintContext *paint; ArgandCellRect clip; ArgandByteView glyph; } BranchDraw;
 
 static ArgandResult paint_cell(const void *opaque, int64_t x, int64_t y)
 {
@@ -200,25 +229,26 @@ static ArgandResult paint_cell(const void *opaque, int64_t x, int64_t y)
                          (ArgandCellStyle){.foreground=segment.color});
 }
 
+static ArgandResult draw_segment(void *user, const ArgandVisualBranchSegment *segment, uint8_t parent_alpha)
+{
+    const BranchDraw *to = user;
+    if (!segment->color.alpha) return ARGAND_RESULT_OK;
+    const BranchPaint draw = {to->paint,to->clip,*segment,to->glyph,segment->parent_id != UINT32_MAX && parent_alpha};
+    return argand_line_raster(segment->start,segment->end,to->clip,paint_cell,&draw);
+}
+
 ArgandResult argand_visual_branch_draw(const ArgandVisualBranchOptions *options, ArgandPaintContext *paint, ArgandTimeUs now,
                                        ArgandMotionPolicy motion, ArgandByteView glyph, ArgandWidthPolicy width)
 {
     if (!paint) return ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandResult result = argand_particle_glyph_validate(glyph,width);
     if (result != ARGAND_RESULT_OK) return result;
-    ArgandVisualBranchSegment segments[ARGAND_VISUAL_BRANCH_MAX_SEGMENTS];
     size_t count;
-    result = argand_visual_branch_sample(options,now,motion,segments,ARGAND_VISUAL_BRANCH_MAX_SEGMENTS,&count);
+    /* Checked whole before anything is painted, as when the segments were sampled into an array first. */
+    result = walk(options,now,motion,NULL,NULL,&count);
     if (result != ARGAND_RESULT_OK) return result;
     const ArgandCellRect clip = argand_paint_clip(paint);
     if (!clip.size.columns || !clip.size.rows) return ARGAND_RESULT_OK;
-    for (size_t i = 0; i < count; ++i) {
-        const ArgandVisualBranchSegment segment = segments[i];
-        if (!segment.color.alpha) continue;
-        const bool shared_start = segment.parent_id != UINT32_MAX && segments[segment.parent_id].color.alpha;
-        const BranchPaint draw = {paint,clip,segment,glyph,shared_start};
-        result = argand_line_raster(segment.start,segment.end,clip,paint_cell,&draw);
-        if (result != ARGAND_RESULT_OK) return result;
-    }
-    return ARGAND_RESULT_OK;
+    BranchDraw draw = {paint,clip,glyph};
+    return walk(options,now,motion,draw_segment,&draw,&count);
 }

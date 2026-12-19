@@ -1,8 +1,9 @@
 # Run the code
 
 Every [component](https://argand.dev/docs/components/) on this site has a page with the code that
-draws it. This page says how to run that code in your terminal. Each tab on a
-component's page is a whole program or a whole document: copy it as it stands.
+draws it, and this page gets that code running in your own terminal, where you
+can start changing it. Each tab on a component's page is a whole program or a
+whole document, so you can copy it as it stands.
 
 Build and install the SDK first, with its optional parts:
 
@@ -48,7 +49,7 @@ this `CMakeLists.txt`:
 ```cmake
 cmake_minimum_required(VERSION 3.20)
 project(screen LANGUAGES C)
-find_package(Argand 0.1 CONFIG REQUIRED)
+find_package(Argand 0.3 CONFIG REQUIRED)
 add_executable(screen main.c)
 target_link_libraries(screen PRIVATE Argand::posix_host Argand::graph Argand::spatial Argand::simulation)
 target_compile_definitions(screen PRIVATE _POSIX_C_SOURCE=200809L _DARWIN_C_SOURCE)
@@ -87,7 +88,7 @@ Put the code in `main.go`, with
 
 ```sh
 go mod init screen
-go mod edit -require=github.com/arf-io/argand/bindings/go@v0.1.0 \
+go mod edit -require=github.com/arf-io/argand/bindings/go@v0.3.0 \
   -replace=github.com/arf-io/argand/bindings/go=/path/to/argand/bindings/go
 go mod tidy
 go run github.com/arf-io/argand/bindings/go/cmd/argand-config -prefix /path/to/install \

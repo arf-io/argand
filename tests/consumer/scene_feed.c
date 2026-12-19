@@ -355,7 +355,7 @@ static void formulas(void)
 
     /* argand-tide shades a region between its ink and paper, and moves with time. */
     scene = scene_with("[{\"op\":\"panel\",\"id\":\"under\",\"fill\":\"#203040\"},"
-                       "{\"op\":\"shade\",\"id\":\"tide\",\"parent\":\"under\",\"subcells\":{\"layout\":\"upper-lower\",\"sample\":\"argand-tide\","
+                       "{\"op\":\"shade\",\"id\":\"tide\",\"parent\":\"under\",\"subcells\":{\"layout\":\"half-block\",\"sample\":\"argand-tide\","
                        "\"ink\":\"#e0c080\",\"paper\":\"#102030\"},\"repaintUs\":66000}]");
     uint32_t colors[2][80];
     for (int pass = 0; pass < 2; ++pass) {

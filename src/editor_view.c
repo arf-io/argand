@@ -276,7 +276,7 @@ static ArgandResult validate_bindings(const ArgandEditorKeyMap *keys)
         if (argand_event_validate(&key) != ARGAND_RESULT_OK || b.action < ARGAND_EDITOR_ACTION_MOVE ||
             b.action > ARGAND_EDITOR_ACTION_REGISTER_PASTE ||
             (b.action == ARGAND_EDITOR_ACTION_MOVE &&
-             (b.move < ARGAND_EDITOR_PREVIOUS_CLUSTER || b.move > ARGAND_EDITOR_DOCUMENT_END)))
+             (b.move < ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER || b.move > ARGAND_TEXT_MOVE_DOCUMENT_END)))
             return ARGAND_RESULT_INVALID_ARGUMENT;
         if (b.action == ARGAND_EDITOR_ACTION_REGISTER_PASTE || b.action == ARGAND_EDITOR_ACTION_REGISTER_COPY) {
             if (!keys->registers) return ARGAND_RESULT_INVALID_ARGUMENT;

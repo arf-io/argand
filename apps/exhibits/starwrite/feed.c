@@ -712,7 +712,7 @@ static const char *const prompt_piece[] = {
     "ey\":\"y\",\"action\":\"command\",\"value\":\"redo\",\"modifiers\":[\"control\"]},{\"key\":\"z\",\"action\":\"command\""
     ",\"value\":\"redo\",\"modifiers\":[\"control\",\"shift\"]},{\"key\":\"f\",\"modifiers\":[\"control\"],\"action\":\"en"
     "ter\",\"nextMode\":1},{\"key\":\"f2\",\"action\":\"enter\",\"nextMode\":1}]}],\"initialMode\":",
-    "},\"repaintUs\":33000,\"readOnly\":",
+    "},\"repaintUs\":16666,\"readOnly\":",
     ",\"text\":\"",
     "\"}"};
 
@@ -1674,7 +1674,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
 
 const ExhibitSpec exhibit_starwrite = {
     .id = "starwrite", .title = "STARWRITE",
-    .line = "A journal with one plain-text file a day, under a night sky.",
+    .line = "A journal under a night sky. What you write is kept in one plain text file a day, which any editor can open.",
     .medium = "prompt \xc2\xb7 backdrop \xc2\xb7 particle-view \xc2\xb7 digits \xc2\xb7 item \xc2\xb7 text-effect \xc2\xb7 panel \xc2\xb7 button",
     .story = AK_STORY_DESERT, .document = doc_starwrite, .open = open_room, .feed = feed, .close = close_page, .input = input, .code = EXHIBIT_SOURCES_starwrite,
 };

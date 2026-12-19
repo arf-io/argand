@@ -57,12 +57,15 @@ type GraphViewColors struct {
 }
 
 // GraphViewOptions configures graph data, labels and paint. Omit Width and
-// Colors to use the native view defaults.
+// Colors to use the native view defaults. MaxLabelBytes and MaxLabelColumns
+// are the longest label; zero is the stock 256 bytes and 24 columns.
 type GraphViewOptions struct {
-	Graph  Graph
-	Labels []GraphLabel
-	Width  *WidthPolicy
-	Colors *GraphViewColors
+	Graph           Graph
+	Labels          []GraphLabel
+	Width           *WidthPolicy
+	Colors          *GraphViewColors
+	MaxLabelBytes   uint32
+	MaxLabelColumns uint32
 }
 
 func (options GraphViewOptions) native(arena *RawArena) (C.ArgandGraphViewOptions, error) {
@@ -70,7 +73,7 @@ func (options GraphViewOptions) native(arena *RawArena) (C.ArgandGraphViewOption
 	if err != nil {
 		return C.ArgandGraphViewOptions{}, err
 	}
-	if len(options.Labels) > C.ARGAND_GRAPH_MAX_NODES {
+	if len(options.Labels) > orStock(options.Graph.MaxNodes, C.ARGAND_GRAPH_MAX_NODES) {
 		return C.ArgandGraphViewOptions{}, OutOfRange
 	}
 	labels, err := nativeSlice[C.ArgandGraphLabel](arena, len(options.Labels))
@@ -78,7 +81,7 @@ func (options GraphViewOptions) native(arena *RawArena) (C.ArgandGraphViewOption
 		return C.ArgandGraphViewOptions{}, err
 	}
 	for index, label := range options.Labels {
-		if len(label.Text) > C.ARGAND_GRAPH_MAX_LABEL_BYTES {
+		if len(label.Text) > orStock(options.MaxLabelBytes, C.ARGAND_GRAPH_MAX_LABEL_BYTES) {
 			return C.ArgandGraphViewOptions{}, OutOfRange
 		}
 		text, err := arenaByteView(arena, label.Text)
@@ -90,6 +93,7 @@ func (options GraphViewOptions) native(arena *RawArena) (C.ArgandGraphViewOption
 	view := C.argand_graph_view_options_default()
 	view.data, view.layout = data, layout
 	view.labels, view.label_count = unsafe.SliceData(labels), C.size_t(len(labels))
+	view.max_label_bytes, view.max_label_columns = C.uint32_t(options.MaxLabelBytes), C.uint32_t(options.MaxLabelColumns)
 	if options.Graph.Preferred != (Size{}) {
 		view.preferred = options.Graph.Preferred.native()
 	}

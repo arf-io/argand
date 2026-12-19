@@ -5,6 +5,11 @@ Argand: a screen, a component, an effect, or a change to the SDK itself.
 It says what exists, how to find the rest, how to check your work, and what
 tends to go wrong. Everything here was run against this repository.
 
+You have a good deal to play with: 28 weathers, 36 ways for text to arrive, 43
+ways for a window to open, shaders, 3D models and a camera that can fly. Somebody
+is going to look at what you make, so make something they will enjoy, and look at
+it yourself first.
+
 If your agent loads skills, the same material is under
 [skills/](skills/README.md), split by task; start with the `argand`
 skill. This file is the single-page version.
@@ -54,7 +59,7 @@ build-scene/scene_json any.json --help-doc help.json
 text, and every registered callback. Read the fields of
 an op before you use it. [docs/SCENE.md](docs/SCENE.md) explains the model;
 [docs/COMPONENTS.md](docs/COMPONENTS.md) lists the components;
-`apps/studio/starters.json` has 137 small working fragments, one per
+`apps/studio/starters.json` has 143 small working fragments, one per
 component and effect, that you can copy fields from.
 
 The effects are in the SDK by name. Choose one with a field:
@@ -64,14 +69,14 @@ The effects are in the SDK by name. Choose one with a field:
 | Text transitions | 36 | `transition` on `text-effect` |
 | Window transitions | 43 | `transition` on a `panel-mesh` item |
 | Window backgrounds | 15 | `background` on `shade`, `windowBackground` on `backdrop` |
-| Weather | 28 | `weather` on a `layer-view` item |
+| Weather | 28 | `weather` in the `paints` of a `layer-view`; `snowglobe` and `silver-squall` go in its `draws`, and in the wrong list a weather draws nothing |
 | Sky fields | 7 | `sky` on a backdrop layer's `field` |
 | Starfields | 2 | `sky` on a backdrop layer's `stars` |
 | Prompt materials | 16 | `look` on `prompt` |
 | Pattern materials | 24 | `stock` on a `material` or `paint` resource |
 | Stage backgrounds | 12 | `stage` on `backdrop` |
 | Widget looks | 4 | the callbacks `rule-hue`, `segment-hue`, `bar-ink`, `pulse-fill` |
-| Page palettes | 8 | `<argand/page_palette.h>` |
+| Page palettes | 9 | `<argand/page_palette.h>` |
 
 The names are in `help.json` as each field's choices. The pages under
 [docs/areas/](docs/areas/README.md) describe each family.
@@ -80,8 +85,9 @@ The names are in `help.json` as each field's choices. The pages under
 
 `packs/` holds seven component packs (operations, writing, sky and
 atmosphere, windows, motion, interaction, colour picker) of ready components
-with their motion, colours from a page palette and interaction rules, among them
-camera flights to drop on a backdrop, a layer view or a model view.
+with their motion, colours from a page palette and interaction rules; a pack
+of camera flights to drop on a backdrop, a layer view or a model view; and a
+pack for each of the twelve exhibits, its screens and their pieces.
 Register a pack and place a component by name:
 
 ```sh
@@ -92,7 +98,24 @@ build-scene/scene_json screen.json --pack packs/operations.json --time 2000 --du
 {"op": "place", "pack": "operations", "component": "metric-tile", "id": "cpu", "parent": "page", "palette": "tidal"}
 ```
 
-[docs/PACKS.md](docs/PACKS.md) describes the format and the `place` op.
+In a pack of format 2 a component can name a `base` (another pack's
+component, or one of its own pack) and say only what differs; a mend in the
+base reaches every component made from it.
+
+`packs/components.json` arranges every pack entry and every Argand Stage
+starter as the components a person would name (Progress bar, Background,
+Prompt), each with its looks and what draws each one. It is the shelf of
+Argand Stage, and the quickest way to find what to place:
+
+```sh
+python3 -c "
+import json
+for c in json.load(open('packs/components.json'))['components']:
+    print(c['group'], '/', c['name'], ':', ', '.join(l['name'] for l in c['looks']))"
+```
+
+[docs/PACKS.md](docs/PACKS.md) describes the format, the `place` op and the
+arrangement.
 
 ## A simple, reserved screen
 
@@ -127,7 +150,7 @@ How to keep a screen reserved:
 - No motion unless something changed. If a value changes, a short
   transition on that value is enough.
 - Take colours from one page palette (`<argand/page_palette.h>` has
-  eight, each with the same named roles) so the screen holds together.
+  nine, each with the same named roles) so the screen holds together.
 
 ## A dynamic screen
 
@@ -140,7 +163,7 @@ element that arrives.
  {"op": "panel", "id": "screen", "fill": "#0c0d16"},
  {"op": "box", "id": "layers", "parent": "screen", "kind": "stack",
   "item": {"growColumns": true, "growRows": true}},
- {"op": "backdrop", "id": "sky", "parent": "layers", "hitTestable": false, "frameUs": 33000,
+ {"op": "backdrop", "id": "sky", "parent": "layers", "hitTestable": false, "frameUs": 16666,
   "layers": [
    {"kind": "field", "field": {"sky": "haze",
      "skyOptions": {"background": "#0c0d16", "hazeDepth": 0.7, "hazeTurnSeconds": 60}}},
@@ -157,7 +180,7 @@ element that arrives.
             {"growColumns": true}]},
  {"op": "text-effect", "id": "headline", "parent": "page", "hitTestable": false,
   "text": "ARRIVALS FROM THE OUTER LINE", "foreground": "#eeedf8",
-  "transition": "departure-board", "startUs": 0, "frameUs": 33000},
+  "transition": "departure-board", "startUs": 0, "frameUs": 16666},
  {"op": "digits", "id": "count", "parent": "page", "value": 2030, "face": "segments",
   "sampling": "braille", "stroke": 1, "foreground": "#af88bb"},
  {"op": "label", "id": "foot", "parent": "page", "text": "platforms open", "foreground": "#6d6f98"}
@@ -263,7 +286,7 @@ To make your component usable from a scene document, register an op for it
 with a table of fields (`argand_scene_register`), or register a formula by name
 (`argand_scene_register_callback`) that a stock component calls. Both are in
 [docs/SCENE.md](docs/SCENE.md). The field table gives you validation, help
-text and a form in the Studio for free.
+text and a form in Argand Stage for free.
 
 ## Extending the engine
 
@@ -275,12 +298,13 @@ An effect in the SDK has the same parts every time. Follow an existing one
    parameters are a record where zero is the stock value.
 2. Every formula inside it replaceable by the caller.
 3. A scene field with the names as choices, so the help lists them and the
-   Studio offers them.
+   Argand Stage offers them.
 4. A consumer test in `tests/consumer/`: every name resolves, the effect
    changes cells, parameters change the result, an unknown name and
    out-of-range parameters are refused, the scene field draws the same
    frame as the C call.
-5. A Studio starter, after the existing entries of its group.
+5. An Argand Stage starter, after the existing entries of its group, and a
+   look of its component in `tools/packs/components_index.py`.
 6. A paragraph and a table row in its page under `docs/areas/`.
 
 Library code calls the bundled math (`argand_sin`, `argand_cos`, `argand_hypot` and so

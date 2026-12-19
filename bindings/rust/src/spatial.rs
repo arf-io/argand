@@ -71,6 +71,19 @@ impl Drop for MeshInner {
 #[derive(Clone)]
 pub struct SpatialMesh(Rc<MeshInner>);
 
+/// How the OBJ reader reads: zero limits are the stock ones.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SpatialObjOptions {
+    /// Reject nonplanar and self-crossing polygons instead of cutting them.
+    pub strict_polygons: bool,
+    /// The longest number or index, in bytes (zero: 128). A number of any
+    /// length rounds to the nearest double.
+    pub max_number_bytes: u32,
+    /// The most corners of one face (zero: 256). Cutting a face takes time
+    /// that grows with the square of its corners or faster.
+    pub max_face_vertices: u32,
+}
+
 impl SpatialMesh {
     pub fn new(data: MeshData<'_>) -> Result<Self, NativeError> {
         ensure_abi()?;
@@ -100,8 +113,23 @@ impl SpatialMesh {
     /// `v x y z r g b` extension keep their colors. `strict_polygons` rejects
     /// nonplanar and self-crossing polygons instead of cutting them.
     pub fn from_obj(source: &str, strict_polygons: bool) -> Result<Self, NativeError> {
+        Self::from_obj_with(
+            source,
+            SpatialObjOptions {
+                strict_polygons,
+                ..SpatialObjOptions::default()
+            },
+        )
+    }
+
+    /// The same, with the reader's limits as `options` sets them.
+    pub fn from_obj_with(source: &str, options: SpatialObjOptions) -> Result<Self, NativeError> {
         ensure_abi()?;
-        let options = raw::ArgandSpatialObjOptions { strict_polygons };
+        let options = raw::ArgandSpatialObjOptions {
+            strict_polygons: options.strict_polygons,
+            max_number_bytes: options.max_number_bytes,
+            max_face_vertices: options.max_face_vertices,
+        };
         let mut handle = ptr::null_mut();
         status(unsafe {
             raw::argand_spatial_mesh_decode_obj_with(

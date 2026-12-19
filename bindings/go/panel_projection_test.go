@@ -53,7 +53,7 @@ func TestPanelLayersMaskAndRemap(t *testing.T) {
 		copiedPaint := *paint
 		err := paint.ProjectPanels([]PanelLayer{
 			{Source: frame, Region: region, Viewport: region, Pose: panelIdentity,
-				Mask: &SurfaceMask{Kind: MaskAlpha, Bounds: region, Alpha: []byte{255, 255, 0, 255}, Stride: 4}},
+				Mask: &SurfaceMask{Kind: ShapeAlpha, Bounds: region, Alpha: []byte{255, 255, 0, 255}, Stride: 4}},
 			{Source: otherHandle, Region: region, Viewport: Rect{Origin: Point{4, 0}, Size: region.Size}, Pose: panelIdentity,
 				ElapsedUs: clock, Remap: func(sample PanelSample) (PanelPixel, error) {
 					samples = append(samples, sample)

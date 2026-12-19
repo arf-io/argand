@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandSurfaceLab LANGUAGES C)
 
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS simulation)
+find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS simulation)
 add_executable(surface_lab main.c)
 target_link_libraries(surface_lab PRIVATE Argand::simulation)
 set_target_properties(surface_lab PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)

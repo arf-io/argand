@@ -16,13 +16,13 @@ Contents:
 
 ## The packages
 
-Every package is version 0.1.0 and expects C ABI 3 (`argand_abi_version()`
+Every package is version 0.3.0 and expects C ABI 3 (`argand_abi_version()`
 against `ARGAND_ABI_VERSION`, `<argand/abi.h>`). Rust, Python and Go link
 the native SDK you installed; TypeScript carries its own WebAssembly build.
 
 | Language | Get it | Build needs | Choose optional parts |
 |---|---|---|---|
-| C, C++ | `cmake --install build --prefix install`, then `find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS ...)` | a C99 compiler, CMake 3.20 | components `posix_host`, `windows_host`, `graph`, `spatial`, `simulation`; targets `Argand::<name>` |
+| C, C++ | `cmake --install build --prefix install`, then `find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS ...)` | a C99 compiler, CMake 3.20 | components `posix_host`, `windows_host`, `graph`, `spatial`, `simulation`; targets `Argand::<name>` |
 | Rust | crate `argand`, a path dependency on `bindings/rust`; in code it is `argand` | `ARGAND_SDK_PREFIX`, CMake, libclang (`LIBCLANG_PATH` if not found) | Cargo features `posix-host`, `graph`, `spatial`, `simulation` |
 | Python | the wheel `argand`, built with `pip wheel ./bindings/python` | `ARGAND_SDK_PREFIX`, CMake, a C compiler; CFFI at run time | `ARGAND_PYTHON_COMPONENTS=posix_host,graph,spatial,simulation` |
 | Go | module `github.com/arf-io/argand/bindings/go` | Go 1.23, cgo, CMake; `go run ./cmd/argand-config -prefix PREFIX` prints the cgo settings | `-components ...`; pass the printed `ARGAND_GO_TAGS` to every `go` command |
@@ -77,8 +77,8 @@ those are application code ([web.md](web.md), [window.md](window.md)).
 `scene.json` and a feed per language) in a terminal, or headless:
 
 ```sh
-build-apps/gallery/argand-play signal --size 120x36 --fps 30 --seconds 2 --dump c.cells
-apps/players/rust/target/release/argand-play-rust signal --size 120x36 --fps 30 --seconds 2 --dump rust.cells
+build-apps/gallery/argand-play signal --size 120x36 --fps 60 --seconds 2 --dump c.cells
+apps/players/rust/target/release/argand-play-rust signal --size 120x36 --fps 60 --seconds 2 --dump rust.cells
 cmp c.cells rust.cells && echo identical
 ```
 

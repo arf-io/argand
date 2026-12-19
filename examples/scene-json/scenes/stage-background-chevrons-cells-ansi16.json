@@ -44,7 +44,7 @@
    },
    "frameUs": 1000,
    "stageOptions": {
-    "grid": "cells"
+    "grid": "cell"
    }
   },
   {

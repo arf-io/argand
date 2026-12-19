@@ -1,0 +1,12 @@
+# size 80x24
+# args typed.argand.json
+# A screen whose Gallery document types and pastes over time: stepped to 1.5 s
+# (thirty steps of 0.05 s) its editor holds what was typed by then; put back to
+# the start, the scene is built again and holds only what is typed at time zero.
+wait 300
+text ..............................
+wait 300
+dump script-1.cells
+key home
+wait 300
+dump script-0.cells

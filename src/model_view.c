@@ -47,7 +47,7 @@ ArgandModelViewOptions argand_model_view_options(const ArgandSpatialMesh *mesh)
 {
     return (ArgandModelViewOptions){
         .mesh = mesh, .tint = {255,255,255,255}, .azimuth = .7, .elevation = .35,
-        .light = {.direction={.35,-.5,-.8},.ambient=.3,.view_space=true}, .sample = {.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_LINEAR}};
+        .light = {.direction={.35,-.5,-.8},.ambient=.3,.view_space=true}, .sample = {.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_LINEAR}};
 }
 
 static bool identity_requested(const ArgandSpatialTransform *transform)
@@ -205,7 +205,7 @@ static ArgandResult update(void *value, ArgandUpdateInfo info, ArgandUpdateReply
     hold(view,info.now,info.motion);
     const bool moves = view->camera || (!options->custom_camera && options->turn_per_second);
     if (!moves || info.motion != ARGAND_MOTION_FULL) return ARGAND_RESULT_OK;
-    const ArgandTimeUs step = options->frame_us ? options->frame_us : 33000;
+    const ArgandTimeUs step = options->frame_us ? options->frame_us : ARGAND_FRAME_US;
     const bool rests = view->camera && info.now > view->camera_until;
     if (!rests && step <= UINT64_MAX-info.now) reply->next = (ArgandDeadline){.scheduled=true,.at=info.now+step};
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
@@ -359,7 +359,7 @@ static ArgandResult paint(const void *value, ArgandPaintContext *context, Argand
     /* A callback, a texture or caller-owned line and point sets can change
      * without the options changing, so those frames are always drawn. */
     const bool stable = !options->shade && !options->texture && !options->line_count && !options->point_count;
-    const ArgandSamplingMode mode = argand_styled_sample(argand_paint_glyph_style(context),options->sample).mode;
+    const ArgandGlyphStyle mode = argand_styled_sample(argand_paint_glyph_style(context),options->sample).mode;
     const bool shaped = argand_sampling_shaped(mode) && argand_model_shapes_draws(options);
     if (kept && stable && !shaped && same_view(view,samples,&camera,&projection,context->owner)) {
         view->raster = kept;

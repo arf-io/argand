@@ -17,3 +17,11 @@ if(NOT AK_WEB_PAGE AND Python3_Interpreter_FOUND)
              COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/test/run.py --front $<TARGET_FILE:argand-front>)
     set_tests_properties(front_featured PROPERTIES TIMEOUT 1200)
 endif()
+
+# The lines of code that the front prints are ones that run.
+if(NOT AK_WEB_PAGE)
+    add_executable(front_samples_test test/samples.c)
+    target_link_libraries(front_samples_test PRIVATE argand_exhibits)
+    argand_app_target(front_samples_test)
+    add_test(NAME front_samples COMMAND front_samples_test)
+endif()

@@ -20,8 +20,8 @@
     exit(EXIT_FAILURE); \
 } } while (0)
 
-enum { QUADRANTS = ARGAND_CELL_GLYPHS_QUADRANTS, SEXTANTS = ARGAND_CELL_GLYPHS_SEXTANTS, OCTANTS = ARGAND_CELL_GLYPHS_OCTANTS,
-       EIGHTHS = ARGAND_CELL_GLYPHS_EIGHTHS, WEDGES = ARGAND_CELL_GLYPHS_WEDGES };
+enum { QUADRANTS = ARGAND_GLYPH_SET_QUADRANTS, SEXTANTS = ARGAND_GLYPH_SET_SEXTANTS, OCTANTS = ARGAND_GLYPH_SET_OCTANTS,
+       EIGHTHS = ARGAND_GLYPH_SET_EIGHTHS, WEDGES = ARGAND_GLYPH_SET_WEDGES };
 
 static const ArgandRgba dark = {20, 24, 48, 255}, light = {250, 190, 90, 255};
 
@@ -117,7 +117,7 @@ static void wedges(void)
             ArgandRgba samples[32];
             for (unsigned i = 0; i < 32; ++i)
                 samples[i] = inked(scalar, (i % 4 + .5) / 4 + 1e-6, (i / 4 + .5) / 8 + 1e-6) != (bool)swap ? light : dark;
-            const uint32_t sets[] = {WEDGES, 0, ARGAND_CELL_GLYPHS_FINEST | OCTANTS};
+            const uint32_t sets[] = {WEDGES, 0, ARGAND_GLYPH_SET_FINEST | OCTANTS};
             for (int s = 0; s < 3; ++s) {
                 ArgandSampledCell cell;
                 CHECK(argand_cell_fit(samples, grid, sets[s], &cell) == ARGAND_RESULT_OK);
@@ -223,9 +223,12 @@ static void refusals(void)
     before = cell;
     CHECK(argand_cell_fit(NULL, (ArgandCellSize){2, 4}, 0, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_cell_fit(samples, (ArgandCellSize){2, 4}, 0, NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
-    CHECK(argand_cell_fit(samples, (ArgandCellSize){2, 4}, 512, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
-    CHECK(argand_cell_fit(samples, (ArgandCellSize){2, 4}, ARGAND_CELL_GLYPHS_SHADES | ARGAND_CELL_GLYPHS_QUADRANTS, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
-    CHECK(argand_cell_fit(samples, (ArgandCellSize){2, 4}, ARGAND_CELL_GLYPHS_GLOW | ARGAND_CELL_GLYPHS_SHAPES, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
+    /* HALF_BLOCKS and BRAILLE say what a terminal shows; a fit refuses them, alone or with its own sets. */
+    CHECK(argand_cell_fit(samples, (ArgandCellSize){2, 4}, ARGAND_GLYPH_SET_HALF_BLOCKS, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_cell_fit(samples, (ArgandCellSize){2, 4}, ARGAND_GLYPH_SET_BRAILLE | ARGAND_GLYPH_SET_QUADRANTS, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_cell_fit(samples, (ArgandCellSize){2, 4}, 2048, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_cell_fit(samples, (ArgandCellSize){2, 4}, ARGAND_GLYPH_SET_SHADES | ARGAND_GLYPH_SET_QUADRANTS, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_cell_fit(samples, (ArgandCellSize){2, 4}, ARGAND_GLYPH_SET_GLOW | ARGAND_GLYPH_SET_SHAPES, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
     static const ArgandCellSize wrong[] = {{0, 0}, {1, 1}, {2, 1}, {2, 5}, {2, 8}, {4, 4}, {3, 8}, {8, 4}};
     for (size_t i = 0; i < sizeof wrong / sizeof *wrong; ++i) CHECK(argand_cell_fit(samples, wrong[i], 0, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(!memcmp(&cell, &before, sizeof cell));
@@ -277,7 +280,7 @@ static ArgandSampledCell shaped_in(uint32_t bright, ArgandRgba ink, ArgandRgba p
     return cell;
 }
 
-static ArgandSampledCell shaped(uint32_t bright, ArgandRgba ink, ArgandRgba paper) { return shaped_in(bright, ink, paper, ARGAND_CELL_GLYPHS_SHAPES); }
+static ArgandSampledCell shaped(uint32_t bright, ArgandRgba ink, ArgandRgba paper) { return shaped_in(bright, ink, paper, ARGAND_GLYPH_SET_SHAPES); }
 
 static bool is(const ArgandSampledCell *cell, const char *glyph) { return cell->glyph_size == strlen(glyph) && !memcmp(cell->glyph, glyph, cell->glyph_size); }
 
@@ -338,9 +341,9 @@ static void shapes(void)
         CHECK(cell.glyph_size && cell.glyph_size <= 4 && cell.style.foreground.alpha == 255 && cell.style.background.alpha == 255);
     }
     ArgandRgba samples[32] = {ink};
-    CHECK(argand_cell_fit(samples, (ArgandCellSize){4, 8}, ARGAND_CELL_GLYPHS_SHAPES | QUADRANTS, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
-    CHECK(argand_cell_fit(samples, (ArgandCellSize){4, 4}, ARGAND_CELL_GLYPHS_SHAPES, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
-    CHECK(argand_cell_fit(NULL, (ArgandCellSize){4, 8}, ARGAND_CELL_GLYPHS_SHAPES, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_cell_fit(samples, (ArgandCellSize){4, 8}, ARGAND_GLYPH_SET_SHAPES | QUADRANTS, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_cell_fit(samples, (ArgandCellSize){4, 4}, ARGAND_GLYPH_SET_SHAPES, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_cell_fit(NULL, (ArgandCellSize){4, 8}, ARGAND_GLYPH_SET_SHAPES, &cell) == ARGAND_RESULT_INVALID_ARGUMENT);
 }
 
 /* The three ways added to ShadyTerm's shapes: a mix where no shape fits, the sextants, and the glow. */
@@ -350,15 +353,15 @@ static void more_ways(void)
     /* A checkerboard of samples: no shape comes near it, so SHADES mixes the two colors half and half. */
     ArgandSampledCell cell = shaped(0x5a5a5a5au, ink, paper);
     CHECK(!is(&cell, "\xe2\x96\x92"));
-    cell = shaped_in(0x5a5a5a5au, ink, paper, ARGAND_CELL_GLYPHS_SHADES);
+    cell = shaped_in(0x5a5a5a5au, ink, paper, ARGAND_GLYPH_SET_SHADES);
     CHECK(is(&cell, "\xe2\x96\x92") && same(cell.style.foreground, ink) && same(cell.style.background, paper));
     /* A shape that fits takes no shade. */
-    cell = shaped_in(0x0000ffffu, ink, paper, ARGAND_CELL_GLYPHS_SHADES);
+    cell = shaped_in(0x0000ffffu, ink, paper, ARGAND_GLYPH_SET_SHADES);
     CHECK(is(&cell, "\xe2\x96\x80"));
     /* The left half of the top two thirds is a sextant exactly; octants come within two samples of it. */
     cell = shaped(0x00033333u, ink, paper);
     CHECK(!is(&cell, "\xf0\x9f\xac\x84"));
-    cell = shaped_in(0x00033333u, ink, paper, ARGAND_CELL_GLYPHS_SHAPES_SEXTANTS);
+    cell = shaped_in(0x00033333u, ink, paper, ARGAND_GLYPH_SET_SHAPES_SEXTANTS);
     CHECK(is(&cell, "\xf0\x9f\xac\x84") && same(cell.style.foreground, ink) && same(cell.style.background, paper));
     /* The glow: every dot of a white cell lit, on a dim copy of it; black is nothing; grey lights half the dots, brighter. */
     ArgandRgba white[32], grey[32], black[32];
@@ -367,32 +370,34 @@ static void more_ways(void)
         grey[i] = (ArgandRgba){128, 128, 128, 255};
         black[i] = (ArgandRgba){0, 0, 0, 255};
     }
-    CHECK(argand_cell_fit(white, (ArgandCellSize){4, 8}, ARGAND_CELL_GLYPHS_GLOW, &cell) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_fit(white, (ArgandCellSize){4, 8}, ARGAND_GLYPH_SET_GLOW, &cell) == ARGAND_RESULT_OK);
     CHECK(is(&cell, "\xe2\xa3\xbf") && cell.style.foreground.red == 255 && cell.style.background.red > 80 && cell.style.background.red < 110);
-    CHECK(argand_cell_fit(black, (ArgandCellSize){4, 8}, ARGAND_CELL_GLYPHS_GLOW, &cell) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_fit(black, (ArgandCellSize){4, 8}, ARGAND_GLYPH_SET_GLOW, &cell) == ARGAND_RESULT_OK);
     CHECK(is(&cell, " ") && cell.style.background.red == 0);
-    CHECK(argand_cell_fit(grey, (ArgandCellSize){4, 8}, ARGAND_CELL_GLYPHS_GLOW, &cell) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_fit(grey, (ArgandCellSize){4, 8}, ARGAND_GLYPH_SET_GLOW, &cell) == ARGAND_RESULT_OK);
     unsigned dots = 0;
     for (unsigned bits = ((unsigned char)cell.glyph[1] - 0xa0u) << 6 | ((unsigned char)cell.glyph[2] - 0x80u); bits; bits &= bits - 1) ++dots;
     CHECK(cell.glyph_size == 3 && (unsigned char)cell.glyph[0] == 0xe2 && dots == 4 && cell.style.foreground.red > 160 && cell.style.background.red < 50);
     /* The sampling modes and glyph styles have their names. */
     static const char *const names[] = {"glow", "shades", "shapes-sextants"};
     for (unsigned i = 0; i < 3; ++i) {
-        ArgandSamplingMode mode;
+        ArgandGlyphStyle mode;
         ArgandGlyphStyle style;
-        CHECK(argand_sampling_mode_parse(names[i], &mode) == ARGAND_RESULT_OK && mode == (ArgandSamplingMode)(ARGAND_SAMPLE_GLOW + i));
+        CHECK(argand_glyph_style_parse(names[i], &mode) == ARGAND_RESULT_OK && mode == (ArgandGlyphStyle)(ARGAND_GLYPHS_GLOW + i));
         CHECK(argand_glyph_style_parse(names[i], &style) == ARGAND_RESULT_OK && style == (ArgandGlyphStyle)(ARGAND_GLYPHS_GLOW + i) && !strcmp(argand_glyph_style_name(style), names[i]));
     }
 }
 
 static void modes(void)
 {
-    static const uint32_t sets[] = {QUADRANTS, SEXTANTS, OCTANTS, WEDGES, ARGAND_CELL_GLYPHS_FINEST, ARGAND_CELL_GLYPHS_SHAPES, ARGAND_CELL_GLYPHS_GLOW, ARGAND_CELL_GLYPHS_SHADES,
-                                    ARGAND_CELL_GLYPHS_SHAPES_SEXTANTS};
+    static const uint32_t sets[] = {QUADRANTS, SEXTANTS, OCTANTS, WEDGES, ARGAND_GLYPH_SET_FINEST, ARGAND_GLYPH_SET_SHAPES, ARGAND_GLYPH_SET_GLOW, ARGAND_GLYPH_SET_SHADES,
+                                    ARGAND_GLYPH_SET_SHAPES_SEXTANTS};
     static const char *const names[] = {"quadrant", "sextant", "octant", "wedge", "finest", "shapes", "glow", "shades", "shapes-sextants"};
+    static const ArgandGlyphStyle styles[] = {ARGAND_GLYPHS_QUADRANT, ARGAND_GLYPHS_SEXTANT, ARGAND_GLYPHS_OCTANT, ARGAND_GLYPHS_WEDGE, ARGAND_GLYPHS_FINEST,
+                                              ARGAND_GLYPHS_SHAPES, ARGAND_GLYPHS_GLOW, ARGAND_GLYPHS_SHADES, ARGAND_GLYPHS_SHAPES_SEXTANTS};
     for (unsigned m = 0; m < 9; ++m) {
-        ArgandSamplingMode mode;
-        CHECK(argand_sampling_mode_parse(names[m], &mode) == ARGAND_RESULT_OK && mode == (ArgandSamplingMode)(ARGAND_SAMPLE_QUADRANT + m));
+        ArgandGlyphStyle mode;
+        CHECK(argand_glyph_style_parse(names[m], &mode) == ARGAND_RESULT_OK && mode == styles[m]);
         ArgandCellSamples cell = {0};
         ArgandRgba colors[8], points[32];
         for (unsigned i = 0; i < 8; ++i) {
@@ -413,7 +418,7 @@ static void modes(void)
             CHECK(slope(NULL, &at, &points[i], &level) == ARGAND_RESULT_OK);
         }
         CHECK(argand_cell_fit(points, (ArgandCellSize){columns, rows}, sets[m], &wanted) == ARGAND_RESULT_OK);
-        ArgandSubcellPaint paint = {.layout = (ArgandSubcellLayout)(ARGAND_SUBCELL_QUADRANTS + m), .sample = slope};
+        ArgandSubcellPaint paint = {.layout = styles[m], .sample = slope};
         unsigned taken = 0;
         paint.sample_context = &taken;
         const ArgandShadeSample sample = {.size = {1, 1}};
@@ -426,15 +431,20 @@ static void modes(void)
         taken = 0;
         paint.sample = gentle;
         CHECK(argand_shade_subcells(&paint, &sample, &shaded, &keep) == ARGAND_RESULT_OK && taken == (m < 3 ? rows * 2 : 8));
-        paint.layout = (ArgandSubcellLayout)(ARGAND_SUBCELL_SHAPES_SEXTANTS + 1);
-        CHECK(argand_shade_subcells(&paint, &sample, &shaded, &keep) == ARGAND_RESULT_INVALID_ARGUMENT);
-        CHECK(argand_cell_sample(&cell, (ArgandSamplingMode)(ARGAND_SAMPLE_SHAPES_SEXTANTS + 1), &got) == ARGAND_RESULT_INVALID_ARGUMENT);
+        /* A style the part does not draw, and one that is not a style. */
+        static const ArgandGlyphStyle not_subcells[] = {ARGAND_GLYPHS_HYBRID, ARGAND_GLYPHS_SAMPLES, ARGAND_GLYPHS_DITHER, (ArgandGlyphStyle)(ARGAND_GLYPHS_DITHER + 1)};
+        for (unsigned k = 0; k < 4; ++k) {
+            paint.layout = not_subcells[k];
+            CHECK(argand_shade_subcells(&paint, &sample, &shaded, &keep) == ARGAND_RESULT_INVALID_ARGUMENT);
+        }
+        static const ArgandGlyphStyle not_samples[] = {ARGAND_GLYPHS_HALF_COLUMNS, ARGAND_GLYPHS_SAMPLES, ARGAND_GLYPHS_DITHER, (ArgandGlyphStyle)(ARGAND_GLYPHS_DITHER + 1)};
+        for (unsigned k = 0; k < 4; ++k) CHECK(argand_cell_sample(&cell, not_samples[k], &got) == ARGAND_RESULT_INVALID_ARGUMENT);
     }
-    ArgandSamplingMode mode = ARGAND_SAMPLE_CELL;
-    CHECK(argand_sampling_mode_parse("half-block", &mode) == ARGAND_RESULT_OK && mode == ARGAND_SAMPLE_HALF_BLOCK);
-    CHECK(argand_sampling_mode_parse("cell", &mode) == ARGAND_RESULT_OK && mode == ARGAND_SAMPLE_CELL);
-    static const char *const wrong[] = {"", " ", "quad", "quadrants", "cell half-block", "half-block ", "finest wedge"};
-    for (size_t i = 0; i < sizeof wrong / sizeof *wrong; ++i) CHECK(argand_sampling_mode_parse(wrong[i], &mode) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY);
+    ArgandGlyphStyle mode = ARGAND_GLYPHS_CELL;
+    CHECK(argand_glyph_style_parse("half-block", &mode) == ARGAND_RESULT_OK && mode == ARGAND_GLYPHS_HALF_BLOCK);
+    CHECK(argand_glyph_style_parse("cell", &mode) == ARGAND_RESULT_OK && mode == ARGAND_GLYPHS_CELL);
+    static const char *const wrong[] = {"", " ", "quad", "quadrants", "cell half-block", "half-block ", "finest wedge", "upper-lower", "halves"};
+    for (size_t i = 0; i < sizeof wrong / sizeof *wrong; ++i) CHECK(argand_glyph_style_parse(wrong[i], &mode) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY);
 }
 
 /* What a mix over a character sees: nothing changes for those that programs draw already. */

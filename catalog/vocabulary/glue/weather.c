@@ -21,8 +21,9 @@ typedef struct World {
     Scene scene;
     int32_t viewport_rows;
     double floor_height, floor_alpha;
-    ArgandSamplingMode floor_sampling;
+    ArgandGlyphStyle floor_sampling;
     ArgandWeatherArc arc;
+    ArgandWeatherArcPoint *arc_points;  /* The arc's points, which the arc borrows. */
     ArgandSurfaceField field;
     ArgandJson *camera;          /* The camera params: a pose or a flight, sampled per frame. */
 } World;
@@ -71,7 +72,7 @@ static ArgandResult make_world(void *user, const ArgandSceneArgs *element, const
     w->floor_alpha = floor != ARGAND_JSON_NONE ? at_number(params, floor, "alpha", .15) : .15;
     /* The floor's sampling: cell, half, braille; hybrid is half. */
     const int sampling = floor != ARGAND_JSON_NONE ? (int)at_number(params, floor, "sampling", 1) : 1;
-    w->floor_sampling = sampling == 0 ? ARGAND_SAMPLE_CELL : sampling == 2 ? ARGAND_SAMPLE_BRAILLE : ARGAND_SAMPLE_HALF_BLOCK;
+    w->floor_sampling = sampling == 0 ? ARGAND_GLYPHS_CELL : sampling == 2 ? ARGAND_GLYPHS_BRAILLE : ARGAND_GLYPHS_HALF_BLOCK;
     const uint32_t arc = argand_json_field(params, at, "arc");
     if (arc != ARGAND_JSON_NONE) {
         ArgandWeatherArc *a = &w->arc;
@@ -88,9 +89,17 @@ static ArgandResult make_world(void *user, const ArgandSceneArgs *element, const
         a->period_us = (ArgandTimeUs)(uint64_t)(at_number(params, arc, "repeatMs", 0) * 1000);
         a->start_us = (ArgandTimeUs)at_number(params, arc, "startUs", 0);
         const uint32_t points = argand_json_field(params, arc, "points");
-        for (uint32_t p = points == ARGAND_JSON_NONE ? ARGAND_JSON_NONE : argand_json_first(params, points); p != ARGAND_JSON_NONE && a->count < 32;
+        const uint32_t given = points == ARGAND_JSON_NONE || argand_json_token(params, points)->type != ARGAND_JSON_ARRAY ? 0
+                             : argand_json_token(params, points)->count;
+        if (given && !(w->arc_points = calloc(given, sizeof *w->arc_points))) {
+            argand_json_destroy(w->camera);
+            free(w);
+            return ARGAND_RESULT_ALLOCATION_FAILED;
+        }
+        a->points = w->arc_points;
+        for (uint32_t p = given ? argand_json_first(params, points) : ARGAND_JSON_NONE; p != ARGAND_JSON_NONE && a->count < given;
              p = argand_json_after(params, points, p)) {
-            ArgandWeatherArcPoint *q = &a->points[a->count++];
+            ArgandWeatherArcPoint *q = &w->arc_points[a->count++];
             uint32_t v = argand_json_first(params, p);
             for (int k = 0; k < 4 && v != ARGAND_JSON_NONE; k++, v = argand_json_after(params, p, v)) {
                 const double x = argand_json_token(params, v)->number;
@@ -225,7 +234,10 @@ static void release_world(void *user, void *instance)
 {
     (void)user;
     World *w = instance;
-    if (w) argand_json_destroy(w->camera);
+    if (w) {
+        argand_json_destroy(w->camera);
+        free(w->arc_points);
+    }
     free(w);
 }
 

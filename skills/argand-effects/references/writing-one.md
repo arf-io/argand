@@ -163,4 +163,4 @@ python3 tools/render/cells2png.py out.cells out.png
 renders the starter as a document. Then the full suites, as AGENTS.md
 lists them: `ctest --test-dir build` and, after rebuilding the
 applications against the fresh install, `ctest --test-dir build-apps`
-(the Studio's every-kind test places every starter).
+(Argand Stage's every-kind test places every starter).

@@ -149,12 +149,12 @@ static ArgandResult mount_header(FieldLog *app, ArgandNodeId layout)
 static ArgandResult mount_entry(FieldLog *app, ArgandNodeId layout)
 {
     const ArgandEditorBinding bindings[] = {
-        {.chord = {.key=ARGAND_KEY_LEFT,.modifiers=0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_EDITOR_PREVIOUS_CLUSTER, .slot = 0,.extend = false,.repeat = true},
-        {.chord = {.key=ARGAND_KEY_RIGHT,.modifiers=0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_EDITOR_NEXT_CLUSTER, .slot = 0,.extend = false,.repeat = true},
-        {.chord = {.key=ARGAND_KEY_LEFT,.modifiers=ARGAND_MOD_SHIFT}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_EDITOR_PREVIOUS_CLUSTER, .slot = 0,.extend = true,.repeat = true},
-        {.chord = {.key=ARGAND_KEY_RIGHT,.modifiers=ARGAND_MOD_SHIFT}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_EDITOR_NEXT_CLUSTER, .slot = 0,.extend = true,.repeat = true},
-        {.chord = {.key=ARGAND_KEY_HOME,.modifiers=0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_EDITOR_DOCUMENT_START, .slot = 0,.extend = false,.repeat = false},
-        {.chord = {.key=ARGAND_KEY_END,.modifiers=0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_EDITOR_DOCUMENT_END, .slot = 0,.extend = false,.repeat = false},
+        {.chord = {.key=ARGAND_KEY_LEFT,.modifiers=0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, .slot = 0,.extend = false,.repeat = true},
+        {.chord = {.key=ARGAND_KEY_RIGHT,.modifiers=0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_TEXT_MOVE_NEXT_CLUSTER, .slot = 0,.extend = false,.repeat = true},
+        {.chord = {.key=ARGAND_KEY_LEFT,.modifiers=ARGAND_MOD_SHIFT}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, .slot = 0,.extend = true,.repeat = true},
+        {.chord = {.key=ARGAND_KEY_RIGHT,.modifiers=ARGAND_MOD_SHIFT}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_TEXT_MOVE_NEXT_CLUSTER, .slot = 0,.extend = true,.repeat = true},
+        {.chord = {.key=ARGAND_KEY_HOME,.modifiers=0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_TEXT_MOVE_DOCUMENT_START, .slot = 0,.extend = false,.repeat = false},
+        {.chord = {.key=ARGAND_KEY_END,.modifiers=0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_TEXT_MOVE_DOCUMENT_END, .slot = 0,.extend = false,.repeat = false},
         {.chord = {.key=ARGAND_KEY_BACKSPACE,.modifiers=0}, .action = ARGAND_EDITOR_ACTION_DELETE_PREVIOUS, .move = 0, .slot = 0,.extend = false,.repeat = true},
         {.chord = {.key=ARGAND_KEY_DELETE,.modifiers=0}, .action = ARGAND_EDITOR_ACTION_DELETE_NEXT, .move = 0, .slot = 0,.extend = false,.repeat = true},
         {.chord = {.key='z',.modifiers=ARGAND_MOD_CONTROL}, .action = ARGAND_EDITOR_ACTION_UNDO, .move = 0, .slot = 0,.extend = false,.repeat = false},
@@ -255,8 +255,8 @@ static ArgandResult save_note(FieldLog *app)
     ArgandResult result = argand_choice_configure(app->tree,app->list,&next);
     if (result == ARGAND_RESULT_OK) result = argand_progress_set(app->tree,app->progress,capacity(app));
     if (result == ARGAND_RESULT_OK) result = argand_editor_history_add(app->draft,draft);
-    if (result == ARGAND_RESULT_OK) result = argand_editor_move(app->draft,ARGAND_EDITOR_DOCUMENT_START,false);
-    if (result == ARGAND_RESULT_OK) result = argand_editor_move(app->draft,ARGAND_EDITOR_DOCUMENT_END,true);
+    if (result == ARGAND_RESULT_OK) result = argand_editor_move(app->draft,ARGAND_TEXT_MOVE_DOCUMENT_START,false);
+    if (result == ARGAND_RESULT_OK) result = argand_editor_move(app->draft,ARGAND_TEXT_MOVE_DOCUMENT_END,true);
     if (result == ARGAND_RESULT_OK) result = argand_editor_replace_selection(app->draft,(ArgandByteView){0});
     if (result == ARGAND_RESULT_OK) result = argand_tree_invalidate(app->tree,app->entry,ARGAND_INVALIDATE_LAYOUT);
     if (result == ARGAND_RESULT_OK) result = status(app,"Note saved.");

@@ -99,13 +99,13 @@ func ResolveScroll(options ViewportOptions, viewport, content Size) (Size, error
 }
 
 // AnchorRect positions the child in parent coordinates and translates it by offset.
-func AnchorRect(parent, child Size, horizontal, vertical BoxAlign, offset Point) (Rect, error) {
+func AnchorRect(parent, child Size, horizontal, vertical Align, offset Point) (Rect, error) {
 	if err := ensureABI(); err != nil {
 		return Rect{}, err
 	}
 	var out C.ArgandCellRect
-	if err := check(C.argand_anchor_rect(parent.native(), child.native(), C.ArgandBoxAlign(horizontal),
-		C.ArgandBoxAlign(vertical), offset.native(), &out)); err != nil {
+	if err := check(C.argand_anchor_rect(parent.native(), child.native(), C.ArgandAlign(horizontal),
+		C.ArgandAlign(vertical), offset.native(), &out)); err != nil {
 		return Rect{}, err
 	}
 	return rectFromNative(out), nil

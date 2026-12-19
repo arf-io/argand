@@ -104,7 +104,7 @@ static void late(uint32_t chunk)
                AT("3", "700000", "{\"op\":\"focus\",\"id\":\"one\"}") ","
                AT("4", "60000000", "{\"op\":\"label\",\"id\":\"two\",\"text\":\"later\"}") "]") == ARGAND_RESULT_OK);
     CHECK(advance(90) == ARGAND_RESULT_OK && argand_scene_time(scene) == 90000000);
-    CHECK(error_is("schedule 2: element one: Element rejected its options; schedule 3.id: Unknown element"));
+    CHECK(error_is("schedule 2: element one: The tree's root holds one element already; give this one a parent; schedule 3.id: Unknown element"));
     CHECK(shows("later") && !shows("back") && !shows("first") && !waiting());
     CHECK(advance(91) == ARGAND_RESULT_OK && error_is(""));
     stop();

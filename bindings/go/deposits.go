@@ -10,9 +10,10 @@ static ArgandResult go_deposit_expired(void *user, size_t slot, const ArgandDepo
     return argandGoDepositExpired((uintptr_t)user, slot, (ArgandDeposit *)deposit, (ArgandDepositTile *)tile);
 }
 
-static ArgandResult go_deposits_create(uint32_t capacity, uint32_t tile_capacity, uintptr_t handle, ArgandDeposits **out)
+static ArgandResult go_deposits_create(uint32_t capacity, uint32_t tile_capacity, uint32_t max_capacity, uintptr_t handle,
+                                       ArgandDeposits **out)
 {
-    const ArgandDepositsOptions options = {capacity, tile_capacity, handle ? go_deposit_expired : NULL, (void *)handle};
+    const ArgandDepositsOptions options = {capacity, tile_capacity, handle ? go_deposit_expired : NULL, (void *)handle, max_capacity};
     return argand_deposits_create(NULL, &options, out);
 }
 */
@@ -215,6 +216,8 @@ type DepositExpired func(slot uint, deposit *Deposit, tile *DepositTile) error
 type DepositsOptions struct {
 	Capacity, TileCapacity uint32
 	Expired                DepositExpired
+	// MaxCapacity is the most either capacity may be; zero: DepositMax.
+	MaxCapacity uint32
 }
 
 // Deposits owns the native store of settled particles. Copies share one owner.
@@ -237,7 +240,7 @@ func NewDeposits(options DepositsOptions) (*Deposits, error) {
 		state.handle = cgo.NewHandle(&callbackTarget{owner: &state.callback, phase: "deposit expiry", call: options.Expired})
 	}
 	if err := check(C.go_deposits_create(C.uint32_t(options.Capacity), C.uint32_t(options.TileCapacity),
-		C.uintptr_t(state.handle), &state.native)); err != nil {
+		C.uint32_t(options.MaxCapacity), C.uintptr_t(state.handle), &state.native)); err != nil {
 		if state.handle != 0 {
 			state.handle.Delete()
 		}

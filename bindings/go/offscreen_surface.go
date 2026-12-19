@@ -107,7 +107,7 @@ func (surface Surface) Child(placement Rect, mask *SurfaceMask) (Surface, error)
 			return err
 		}
 		var alpha []byte
-		if mask != nil && mask.Kind == MaskAlpha {
+		if mask != nil && mask.Kind == ShapeAlpha {
 			alpha = append(alpha, mask.Alpha...)
 		}
 		view.frame, view.parent, view.mask.alpha = nil, nil, nil

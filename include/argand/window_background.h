@@ -90,12 +90,6 @@ ArgandResult argand_window_palette_ink(const ArgandWindowPalette *palette, doubl
  * axis by axis_pitch + t * second_axis_speed, take the style's scalar p, and
  * look up (p + t * gradient_speed + gradient_phase) / gradient_screens in
  * the ramp. Sines are argand_series_sin, or argand_sin in the observatory variant. */
-typedef enum ArgandWindowBackgroundSampling {
-    ARGAND_WINDOW_BACKGROUND_HALF, ARGAND_WINDOW_BACKGROUND_VERTICAL, ARGAND_WINDOW_BACKGROUND_BRAILLE, ARGAND_WINDOW_BACKGROUND_CELL,
-    /* The sub-cell layouts of shade.h with these names. */
-    ARGAND_WINDOW_BACKGROUND_QUADRANTS, ARGAND_WINDOW_BACKGROUND_SEXTANTS, ARGAND_WINDOW_BACKGROUND_OCTANTS, ARGAND_WINDOW_BACKGROUND_WEDGES,
-    ARGAND_WINDOW_BACKGROUND_FINEST
-} ArgandWindowBackgroundSampling;
 
 typedef enum ArgandWindowBackgroundStars { ARGAND_WINDOW_BACKGROUND_TWINKLE, ARGAND_WINDOW_BACKGROUND_NO_STARS } ArgandWindowBackgroundStars;
 
@@ -135,7 +129,7 @@ typedef enum ArgandWindowBackgroundCellInk { ARGAND_WINDOW_BACKGROUND_CELL_INK, 
  * its hashed hue at most 0.7 over the color the cell reads as. */
 typedef struct ArgandWindowBackgroundOptions {
     uint32_t set;                   /* ArgandWindowBackgroundSet bits. */
-    ArgandWindowBackgroundSampling sampling;
+    ArgandGlyphStyle sampling;      /* HALF_BLOCK (AS_DRAWN), HALF_COLUMNS, BRAILLE, CELL, QUADRANT, SEXTANT, OCTANT, WEDGE or FINEST */
     ArgandWindowBackgroundStars stars;
     double gradient_screens, gradient_angle, gradient_speed, gradient_phase, pivot_x, pivot_y, axis_pitch;
     double rotation_speed, second_axis_speed, star_density;
@@ -144,10 +138,9 @@ typedef struct ArgandWindowBackgroundOptions {
     ArgandWindowBackgroundCellInk cell_ink;
 } ArgandWindowBackgroundOptions;
 
-typedef struct ArgandWindowBackgroundInfo { const char *name, *description; } ArgandWindowBackgroundInfo;
 
 size_t argand_window_background_count(void);
-ArgandResult argand_window_background_info(size_t index, ArgandWindowBackgroundInfo *out);
+ArgandResult argand_window_background_info(size_t index, ArgandNameInfo *out);
 ArgandResult argand_window_background_find(const char *name, size_t *index);
 
 typedef struct ArgandWindowBackground ArgandWindowBackground;
@@ -166,16 +159,18 @@ ArgandResult argand_window_background_shade(void *context, const ArgandShadeSamp
 /* ---- Glass ----------------------------------------------------------------
  *
  * A translucent pane over what lies beneath, with a line of text on each of
- * its first four rows: the background mixes toward color by alpha (half
+ * its first line_count rows: the background mixes toward color by alpha (half
  * blocks and braille tint their ink as well), the cell is flattened to the
  * color it reads as, and the text, indented by indent columns on each side,
  * is drawn in its row's ink. Mixes are a + (b - a) * t, rounded to nearest.
- * Lines are ASCII; the record and its lines are borrowed while drawn. */
+ * Lines are ASCII; the record, its lines and their inks are borrowed while
+ * drawn. A count with no lines or no inks is refused. */
 typedef struct ArgandWindowGlass {
     ArgandRgba color;
     double alpha;                   /* 0..1 */
-    ArgandByteView lines[4];
-    ArgandRgba ink[4];
+    const ArgandByteView *lines;    /* line_count lines, from the top row down. */
+    const ArgandRgba *ink;          /* line_count inks, one a line. */
+    size_t line_count;
     int32_t indent;
 } ArgandWindowGlass;
 /* The ArgandCellShade drawing glass: context is a const ArgandWindowGlass. */

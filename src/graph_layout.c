@@ -8,6 +8,9 @@ ARGAND_DECLARE_ALIGNMENT(ArgandGraphLayout);
 ARGAND_DECLARE_ALIGNMENT(ArgandGraphPlacement);
 ARGAND_DECLARE_ALIGNMENT(ArgandGraphEdge);
 ARGAND_DECLARE_ALIGNMENT(GraphArc);
+ARGAND_DECLARE_ALIGNMENT(ArgandPoint);
+typedef uint32_t GraphCount;
+ARGAND_DECLARE_ALIGNMENT(GraphCount);
 
 static int order_nodes(const void *a, const void *b)
 {
@@ -79,12 +82,19 @@ static ArgandResult validate_records(ArgandGraphLayout *layout, ArgandGraphData 
 }
 
 /* Keep undirected links out of rank constraints. When a directed cycle
- * has no ready vertex, pick the lowest remaining ID and retain its rank. */
-static void layered(ArgandGraphLayout *layout)
+ * has no ready vertex, pick the lowest remaining ID and retain its rank.
+ * The counts for every node come from the layout's allocator. */
+static ArgandResult layered(ArgandGraphLayout *layout)
 {
-    uint16_t incoming[ARGAND_GRAPH_MAX_NODES] = {0}, rank[ARGAND_GRAPH_MAX_NODES] = {0};
-    uint16_t rows[ARGAND_GRAPH_MAX_NODES] = {0}, next_row[ARGAND_GRAPH_MAX_NODES] = {0};
-    bool placed[ARGAND_GRAPH_MAX_NODES] = {0};
+    const size_t n = layout->node_count;
+    if (!n) return ARGAND_RESULT_OK;
+    if (n > SIZE_MAX / (4 * sizeof(GraphCount) + sizeof(bool))) return ARGAND_RESULT_OUT_OF_RANGE;
+    const size_t bytes = n * (4 * sizeof(GraphCount) + sizeof(bool));
+    GraphCount *work = argand_allocate(&layout->allocator, bytes, ARGAND_ALIGNMENT(GraphCount));
+    if (!work) return ARGAND_RESULT_ALLOCATION_FAILED;
+    memset(work, 0, bytes);
+    GraphCount *incoming = work, *rank = work + n, *rows = work + 2 * n, *next_row = work + 3 * n;
+    bool *placed = (bool *)(void *)(work + 4 * n);
     size_t last_rank = 0;
     for (size_t i = 0; i < layout->edge_count; ++i) {
         const GraphArc arc = layout->arcs[i];
@@ -108,7 +118,7 @@ static void layered(ArgandGraphLayout *layout)
             const GraphArc arc = layout->arcs[i];
             if (!layout->edges[i].directed || arc.source != node || placed[arc.target]) continue;
             --incoming[arc.target];
-            if (rank[arc.target] <= rank[node]) rank[arc.target] = (uint16_t)(rank[node] + 1);
+            if (rank[arc.target] <= rank[node]) rank[arc.target] = rank[node] + 1;
         }
     }
     for (size_t i = 0; i < layout->node_count; ++i) {
@@ -119,6 +129,8 @@ static void layered(ArgandGraphLayout *layout)
             rows[r] > 1 ? (double)row / (rows[r] - 1) : .5
         };
     }
+    argand_release(&layout->allocator, work, bytes, ARGAND_ALIGNMENT(GraphCount));
+    return ARGAND_RESULT_OK;
 }
 
 static void radial(ArgandGraphLayout *layout)
@@ -173,15 +185,21 @@ static void force_step(ArgandGraphLayout *layout, ArgandPoint *changes, double m
     }
 }
 
-static void force(ArgandGraphLayout *layout, uint32_t steps)
+static ArgandResult force(ArgandGraphLayout *layout, uint32_t steps)
 {
     radial(layout);
-    ArgandPoint changes[ARGAND_GRAPH_MAX_NODES];
+    const size_t n = layout->node_count;
+    if (!n) return ARGAND_RESULT_OK;
+    if (n > SIZE_MAX / sizeof(ArgandPoint)) return ARGAND_RESULT_OUT_OF_RANGE;
+    ArgandPoint *changes = argand_allocate(&layout->allocator, n * sizeof(*changes), ARGAND_ALIGNMENT(ArgandPoint));
+    if (!changes) return ARGAND_RESULT_ALLOCATION_FAILED;
     for (uint32_t step = 0; step < steps; ++step) {
-        memset(changes, 0, layout->node_count * sizeof(*changes));
+        memset(changes, 0, n * sizeof(*changes));
         const double movement = .075 * (double)(steps - step) / steps;
         force_step(layout, changes, movement);
     }
+    argand_release(&layout->allocator, changes, n * sizeof(*changes), ARGAND_ALIGNMENT(ArgandPoint));
+    return ARGAND_RESULT_OK;
 }
 
 void argand_graph_layout_retain(ArgandGraphLayout *layout)
@@ -222,8 +240,11 @@ ArgandResult argand_graph_layout_create(const ArgandAllocator *provided, ArgandG
     if (!out || !argand_allocator_get(provided, &allocator) ||
         options.kind < ARGAND_GRAPH_LAYERED || options.kind > ARGAND_GRAPH_FORCE)
         return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (data.node_count > ARGAND_GRAPH_MAX_NODES || data.edge_count > ARGAND_GRAPH_MAX_EDGES ||
-        (options.kind == ARGAND_GRAPH_FORCE && options.force_iterations > ARGAND_GRAPH_MAX_ITERATIONS))
+    const uint32_t max_nodes = options.max_nodes ? options.max_nodes : ARGAND_GRAPH_MAX_NODES;
+    const uint32_t max_edges = options.max_edges ? options.max_edges : ARGAND_GRAPH_MAX_EDGES;
+    const uint32_t max_iterations = options.max_iterations ? options.max_iterations : ARGAND_GRAPH_MAX_ITERATIONS;
+    if (data.node_count > max_nodes || data.edge_count > max_edges ||
+        (options.kind == ARGAND_GRAPH_FORCE && options.force_iterations > max_iterations))
         return ARGAND_RESULT_OUT_OF_RANGE;
     if ((data.node_count && !data.nodes) || (data.edge_count && !data.edges))
         return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -239,10 +260,15 @@ ArgandResult argand_graph_layout_create(const ArgandAllocator *provided, ArgandG
         return result;
     }
 
+    const uint32_t steps = options.force_iterations ? options.force_iterations : max_iterations < 24 ? max_iterations : 24;
     switch (options.kind) {
-    case ARGAND_GRAPH_LAYERED: layered(layout); break;
+    case ARGAND_GRAPH_LAYERED: result = layered(layout); break;
     case ARGAND_GRAPH_RADIAL: radial(layout); break;
-    case ARGAND_GRAPH_FORCE: force(layout, options.force_iterations ? options.force_iterations : 24); break;
+    case ARGAND_GRAPH_FORCE: result = force(layout, steps); break;
+    }
+    if (result != ARGAND_RESULT_OK) {
+        argand_graph_layout_destroy(layout);
+        return result;
     }
     *out = layout;
     return ARGAND_RESULT_OK;

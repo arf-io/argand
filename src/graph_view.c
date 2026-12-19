@@ -14,8 +14,9 @@ typedef struct GraphView {
     ArgandGraphHit selection;
 } GraphView;
 
+/* tag: 0 nothing, 1 to the node count a node, and past them an edge. */
 typedef struct GraphCell {
-    uint16_t tag, cluster;
+    uint32_t tag, cluster;
     char glyph;                       /* Zero for label leads and continuations. */
 } GraphCell;
 
@@ -34,7 +35,7 @@ ARGAND_DECLARE_ALIGNMENT(GraphCell);
 typedef ArgandTextLayout *GraphLabelLayout;
 ARGAND_DECLARE_ALIGNMENT(GraphLabelLayout);
 
-enum { EDGE_TAG = ARGAND_GRAPH_MAX_NODES + 1, CONTINUATION = UINT16_MAX };
+#define CONTINUATION UINT32_MAX
 
 ArgandGraphViewOptions argand_graph_view_options_default(void)
 {
@@ -45,11 +46,12 @@ ArgandGraphViewOptions argand_graph_view_options_default(void)
     };
 }
 
-static ArgandGraphHit decode_tag(const GraphPaint *map, uint16_t tag)
+static ArgandGraphHit decode_tag(const GraphPaint *map, uint32_t tag)
 {
+    const size_t nodes = map->layout->node_count;
     if (!tag) return (ArgandGraphHit){0};
-    if (tag < EDGE_TAG) return (ArgandGraphHit){.kind = ARGAND_GRAPH_HIT_NODE, .id = map->layout->nodes[tag-1].id};
-    return (ArgandGraphHit){.kind = ARGAND_GRAPH_HIT_EDGE, .id = map->layout->edges[tag-EDGE_TAG].id};
+    if (tag <= nodes) return (ArgandGraphHit){.kind = ARGAND_GRAPH_HIT_NODE, .id = map->layout->nodes[tag-1].id};
+    return (ArgandGraphHit){.kind = ARGAND_GRAPH_HIT_EDGE, .id = map->layout->edges[tag-nodes-1].id};
 }
 
 static bool same_hit(ArgandGraphHit left, ArgandGraphHit right)
@@ -63,6 +65,7 @@ static bool valid_selection(const ArgandGraphLayout *layout, ArgandGraphHit valu
     case ARGAND_GRAPH_HIT_NONE: return !value.id;
     case ARGAND_GRAPH_HIT_NODE: return argand_graph_find_node(layout, value.id) != SIZE_MAX;
     case ARGAND_GRAPH_HIT_EDGE: return argand_graph_find_edge(layout, value.id) != SIZE_MAX;
+    case ARGAND_GRAPH_HIT_OVERLAY: return false;   /* a graph view has no overlays */
     }
     return false;
 }
@@ -92,7 +95,13 @@ static ArgandResult build_view(GraphView *view, const ArgandGraphViewOptions *op
         (options->width.ambiguous != ARGAND_WIDTH_ONE && options->width.ambiguous != ARGAND_WIDTH_TWO) ||
         (options->width.emoji != ARGAND_WIDTH_ONE && options->width.emoji != ARGAND_WIDTH_TWO))
         return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (options->label_count > ARGAND_GRAPH_MAX_NODES) return ARGAND_RESULT_OUT_OF_RANGE;
+    const uint32_t max_nodes = options->layout.max_nodes ? options->layout.max_nodes : ARGAND_GRAPH_MAX_NODES;
+    const uint32_t max_bytes = options->max_label_bytes ? options->max_label_bytes : ARGAND_GRAPH_MAX_LABEL_BYTES;
+    const uint32_t max_columns = options->max_label_columns ? options->max_label_columns : ARGAND_GRAPH_MAX_LABEL_COLUMNS;
+    if (options->label_count > max_nodes) return ARGAND_RESULT_OUT_OF_RANGE;
+    /* Every node and edge is tagged in the cells, after zero, in 32 bits. */
+    if (options->data.node_count > UINT32_MAX - 1 || options->data.edge_count > UINT32_MAX - 1 - options->data.node_count)
+        return ARGAND_RESULT_OUT_OF_RANGE;
     const ArgandAllocator *allocator = view->allocator.allocate ? &view->allocator : NULL;
     ArgandResult result = argand_graph_layout_create(allocator, options->data, options->layout, &view->layout);
     if (result != ARGAND_RESULT_OK) return result;
@@ -107,13 +116,13 @@ static ArgandResult build_view(GraphView *view, const ArgandGraphViewOptions *op
     if (!view->labels) return ARGAND_RESULT_ALLOCATION_FAILED;
     memset(view->labels, 0, count * sizeof(*view->labels));
     const ArgandTextLayoutOptions layout = {
-        .width=options->width, .bounds={.columns={.min=0,.max=ARGAND_GRAPH_MAX_LABEL_COLUMNS,.bounded=true}, .rows={.min=0,.max=1,.bounded=true}},
-        .align=ARGAND_TEXT_ALIGN_START, .wrap=ARGAND_WRAP_NONE, .base_direction=ARGAND_DIRECTION_AUTO,
+        .width=options->width, .bounds={.columns={.min=0,.max=max_columns,.bounded=true}, .rows={.min=0,.max=1,.bounded=true}},
+        .align=ARGAND_ALIGN_START, .wrap=ARGAND_WRAP_NONE, .base_direction=ARGAND_DIRECTION_AUTO,
         .tab_stop=4, .ellipsis=true
     };
     for (size_t i = 0; i < options->label_count; ++i) {
         const ArgandGraphLabel label = options->labels[i];
-        if (label.text.count > ARGAND_GRAPH_MAX_LABEL_BYTES) return ARGAND_RESULT_OUT_OF_RANGE;
+        if (label.text.count > max_bytes) return ARGAND_RESULT_OUT_OF_RANGE;
         const size_t index = argand_graph_find_node(view->layout, label.node);
         if (index == SIZE_MAX || view->labels[index]) return ARGAND_RESULT_INVALID_ARGUMENT;
         ArgandText *text = NULL;
@@ -190,7 +199,7 @@ static ArgandCellPoint marker(const GraphPaint *map, size_t node)
 
 typedef struct EdgeStroke {
     GraphPaint *map;
-    uint16_t tag;
+    uint32_t tag;
     char glyph, arrow;
     bool vertical;
     int64_t arrow_at;
@@ -252,7 +261,7 @@ static void draw_edges(GraphPaint *map)
     for (size_t i = 0; i < map->layout->edge_count; ++i) {
         const GraphArc arc = map->layout->arcs[i];
         const ArgandCellPoint a = marker(map, arc.source), b = marker(map, arc.target);
-        EdgeStroke stroke = {.map=map,.tag=(uint16_t)(EDGE_TAG+i)};
+        EdgeStroke stroke = {.map=map,.tag=(uint32_t)(map->layout->node_count+1+i)};
         const bool directed = map->layout->edges[i].directed;
         if (arc.source == arc.target) stroke_loop(&stroke,a,directed);
         else stroke_edge(&stroke,a,b,directed);
@@ -264,7 +273,7 @@ static void draw_markers(GraphPaint *map)
     for (size_t i = 0; i < map->layout->node_count; ++i) {
         const ArgandCellPoint p = marker(map, i);
         GraphCell *cell = map_cell(map,p.x,p.y);
-        if (cell) *cell = (GraphCell){.tag=(uint16_t)(i+1),
+        if (cell) *cell = (GraphCell){.tag=(uint32_t)(i+1),
                                      .glyph=map->layout->nodes[i].pinned ? '@' : 'o'};
     }
 }
@@ -275,7 +284,7 @@ static bool label_room(const GraphPaint *map, const ArgandSurfaceView *surface,
     for (uint32_t i = 0; i < columns; ++i) {
         const GraphCell *cell = map_cell(map, x+i, y);
         double coverage;
-        if (!cell || (cell->tag && cell->tag < EDGE_TAG) ||
+        if (!cell || (cell->tag && cell->tag <= map->layout->node_count) ||
             argand_surface_coverage(surface,(ArgandCellPoint){(int32_t)(x+i),(int32_t)y},&coverage) != ARGAND_RESULT_OK ||
             coverage <= 0) return false;
     }
@@ -289,14 +298,14 @@ static void draw_labels(const GraphView *view, GraphPaint *map, const ArgandSurf
         const ArgandCellPoint p = marker(map, i);
         const ArgandTextLayout *layout = view->labels[i];
         const size_t clusters = argand_text_layout_cluster_count(layout);
-        const uint16_t tag = (uint16_t)(i+1);
+        const uint32_t tag = (uint32_t)(i+1);
         for (size_t j = 0; j < clusters; ++j) {
             ArgandClusterView glyph;
             if (argand_text_layout_cluster(layout, j, &glyph) != ARGAND_RESULT_OK) continue;
             const int64_t x = (int64_t)p.x + 2 + glyph.position.x, y = p.y;
             if (!label_room(map,surface,x,y,glyph.columns)) continue;
             for (uint32_t k = 0; k < glyph.columns; ++k)
-                *map_cell(map,x+k,y) = (GraphCell){tag,(uint16_t)(k ? CONTINUATION : j),0};
+                *map_cell(map,x+k,y) = (GraphCell){tag,(uint32_t)(k ? CONTINUATION : j),0};
         }
     }
 }

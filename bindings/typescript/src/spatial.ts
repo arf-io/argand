@@ -289,7 +289,7 @@ function projectionPointer(arena: RawArena, projection: SpatialProjection, failu
 }
 
 function screenSlot(arena: RawArena, screen: SpatialScreen): number {
-  const type = "ArgandSpatialScreen", slot = arena.value(type);
+  const type = "ArgandPoint", slot = arena.value(type);
   arena.setFloat64(field(arena, slot, type, "x"), screen.x);
   arena.setFloat64(field(arena, slot, type, "y"), screen.y);
   return slot;
@@ -297,7 +297,7 @@ function screenSlot(arena: RawArena, screen: SpatialScreen): number {
 
 function readProjected(arena: RawArena, address: number): SpatialProjected {
   const type = "ArgandSpatialProjected";
-  const screenType = "ArgandSpatialScreen", screen = field(arena, address, type, "screen");
+  const screenType = "ArgandPoint", screen = field(arena, address, type, "screen");
   return { screen: { x: readDouble(arena, screen, screenType, "x"), y: readDouble(arena, screen, screenType, "y") },
     depth: readDouble(arena, address, type, "depth") };
 }

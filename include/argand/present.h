@@ -2,6 +2,7 @@
 #define ARGAND_PRESENT_H
 
 #include <argand/color.h>
+#include <argand/damage.h>
 #include <argand/frame.h>
 
 #ifdef __cplusplus
@@ -12,7 +13,8 @@ typedef enum ArgandColorMode { ARGAND_COLOR_MONO, ARGAND_COLOR_INDEXED, ARGAND_C
 
 typedef struct ArgandTerminalCapabilities {
     ArgandColorMode color;
-    bool interactive, utf8, half_blocks, braille, pointer, bracketed_paste;
+    bool interactive, utf8, pointer, bracketed_paste;
+    ArgandGlyphSet glyphs;         /* HALF_BLOCKS and BRAILLE: what the terminal shows (base.h). */
     ArgandWidthPolicy width;
 } ArgandTerminalCapabilities;
 
@@ -21,13 +23,18 @@ enum { ARGAND_XTERM256_COLORS = 256 };
  * with a custom palette can supply those entries directly instead. */
 ArgandResult argand_xterm256_palette(ArgandRgba *colors, size_t count);
 
+/* A sink shows frames. `damage` (damage.h) says what changed since the frame before: NULL, or any reason
+ * but PARTIAL, means every cell. A sink that ignores it and shows every cell is always right. */
 typedef struct ArgandFrameSink {
     void *context;
-    ArgandResult (*present)(void *context, const ArgandFrame *frame, ArgandTimeUs now);
+    ArgandResult (*present)(void *context, const ArgandFrame *frame, const ArgandDamageView *damage, ArgandTimeUs now);
 } ArgandFrameSink;
 
-/* The sink borrows the frame during the call. The caller owns clock and I/O. */
-ArgandResult argand_frame_present(const ArgandFrameSink *sink, const ArgandFrame *frame, ArgandTimeUs now);
+/* The sink borrows the frame and the damage during the call. The caller owns clock and I/O. Damage with a
+ * reason past ARGAND_DAMAGE_GAP, more than ARGAND_DAMAGE_RECTS rectangles, or a count without rectangles is
+ * refused before the sink is called. */
+ArgandResult argand_frame_present(const ArgandFrameSink *sink, const ArgandFrame *frame, const ArgandDamageView *damage,
+                                  ArgandTimeUs now);
 
 typedef ArgandResult (*ArgandOutputWrite)(void *context, ArgandByteView bytes);
 
@@ -41,9 +48,11 @@ typedef struct ArgandAnsiPresenter {
 
 /* Compatible with ArgandFrameSink.present. Context points to an ArgandAnsiPresenter.
  * Interactive output clears and addresses the display. Noninteractive
- * output writes plain rows. Write callbacks must consume the entire slice
- * before returning success. Transport failures can leave partial output. */
-ArgandResult argand_ansi_present(void *context, const ArgandFrame *frame, ArgandTimeUs now);
+ * output writes plain rows. Every cell is written whatever the damage says;
+ * damage that argand_frame_present would refuse is refused here too. Write
+ * callbacks must consume the entire slice before returning success.
+ * Transport failures can leave partial output. */
+ArgandResult argand_ansi_present(void *context, const ArgandFrame *frame, const ArgandDamageView *damage, ArgandTimeUs now);
 
 /* A differential presenter. It remembers what the terminal shows and writes
  * only the cells that changed, each resolved exactly as argand_ansi_present
@@ -56,6 +65,8 @@ typedef struct ArgandAnsiDiff ArgandAnsiDiff;
 typedef struct ArgandAnsiDiffStats {
     uint64_t frames, bytes, cells_changed, runs;   /* totals since create */
     size_t last_bytes, last_cells_changed;         /* the latest present */
+    uint64_t rows_kept;                            /* rows taken as they were because the damage left them alone */
+    size_t last_rows_kept;
 } ArgandAnsiDiffStats;
 ArgandResult argand_ansi_diff_create(const ArgandAllocator *allocator, ArgandAnsiDiff **out);
 void argand_ansi_diff_destroy(ArgandAnsiDiff *diff);
@@ -63,6 +74,10 @@ void argand_ansi_diff_destroy(ArgandAnsiDiff *diff);
  * did not present, after another writer drew on the terminal, or after re-entering the alternate screen. */
 void argand_ansi_diff_invalidate(ArgandAnsiDiff *diff);
 /* Present `frame` through `presenter`, writing only what changed since the last successful present.
+ * `damage`, which may be NULL, is the frame's damage (damage.h) from the tree that made it: when it is
+ * PARTIAL and its generation follows the one this differ showed last, a row no rectangle touches is taken
+ * as it was, without reading the frame. Any other damage, or none, compares every cell. Damage that does
+ * not describe this frame against the one shown last gives a wrong picture: pass NULL when unsure.
  * Interactive output goes to the write callback in one call per frame, as cursor-addressed runs with
  * colour changes only where they change; with `synchronized` it is bracketed by DEC 2026. Nothing
  * changed writes nothing. The first present, and the first after an invalidation, a frame size change
@@ -70,7 +85,7 @@ void argand_ansi_diff_invalidate(ArgandAnsiDiff *diff);
  * Attributes stay set between frames. Noninteractive presenters get argand_ansi_present's plain rows in
  * one call. Any failure leaves the statistics unchanged and makes the next present a full repaint. */
 ArgandResult argand_ansi_diff_present(ArgandAnsiDiff *diff, const ArgandAnsiPresenter *presenter, const ArgandFrame *frame,
-                                      bool synchronized);
+                                      const ArgandDamageView *damage, bool synchronized);
 /* How far a color may be from the cell's own, in levels of 255 in each channel, where that saves a
  * write: a cell that is that near to what it shows already is left, and one that is written takes the
  * color that is set already if that is as near. Zero, as created, shows every color exactly; more than

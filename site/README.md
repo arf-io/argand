@@ -17,29 +17,29 @@ name only the steps that changed: `sdk`, `apps`, `catalogue`, `pages`.
 |---|---|---|
 | `/` | The front: one program from the top of the page to the bottom, which goes from scene to scene as the page is scrolled, with the Gallery's exhibits running in it | `apps/front` and `apps/players/c` as WebAssembly, `site/pages.mjs` |
 | `/gallery/` | The Gallery, in the whole window | `apps/gallery` as WebAssembly |
-| `/studio/` | The Studio, in the whole window | `apps/studio` as WebAssembly |
-| `/docs/components/`, `/docs/bar-chart/`, … | Every component, running, with its looks, its settings and its code in six forms | `packs/`, the Studio's starters and the SDK's own vocabulary, through `site/components.mjs` |
+| `/stage/` | Argand Stage, in the whole window (`/studio/`, its address before, sends you there) | `apps/studio` as WebAssembly |
+| `/docs/components/`, `/docs/bar-chart/`, … | Every component, running, with its looks, its settings and its code in six forms | `packs/`, Argand Stage's starters and the SDK's own vocabulary, through `site/components.mjs` |
 | `/docs/…` | The documentation | the repository's Markdown, listed in `DOCS` in `site/pages.mjs` |
 | `/catalogue/`, `/workshop/` | Every catalogue entry live; the scene composer | `tools/gallery/build.mjs pages` |
 
-Nothing on the site is a recording of the SDK. The front, the Gallery and the Studio are the C programs under
+Nothing on the site is a recording of the SDK. The front, the Gallery and Argand Stage are the C programs under
 `apps/`, compiled for wasm32-wasi with `apps/kit/ak_web.c` as their run
 loop, and `site/src/js/host.mjs` is the page's half: a small WASI host, the
 frame loop, and the browser's input turned into SDK events. A program that
-writes a file (the Studio saving or exporting) hands the page a download.
+writes a file (Argand Stage saving or exporting) hands the page a download.
 
-The Studio keeps its library in the browser's IndexedDB. On `/studio/`, a
+Argand Stage keeps its library in the browser's IndexedDB. On `/stage/`, a
 Wavefront OBJ file chosen with "open a file" or dropped on the stage is
 written into the program's files as `/models/<name>` and its path pasted
-into the Studio, as a terminal pastes the path of a dragged file; the file
-is kept in IndexedDB and handed to the Studio again after a reload. Nothing
+into Argand Stage, as a terminal pastes the path of a dragged file; the file
+is kept in IndexedDB and handed to Argand Stage again after a reload. Nothing
 is sent anywhere with it.
 
 TheDraw fonts of the [tdfiglet](https://github.com/arf-io/tdfiglet)
-collection are not part of the site. When a visitor picks one in the Studio
+collection are not part of the site. When a visitor picks one in Argand Stage
 (for example `fonts/fraktur.tdf`), the page fetches that one file from
 GitHub's raw file host and keeps it in IndexedDB beside the library. For
-that, and only that, the Studio page's Content-Security-Policy is
+that, and only that, Argand Stage page's Content-Security-Policy is
 `connect-src 'self' https://raw.githubusercontent.com`: no other host can be
 reached, and every other page keeps `connect-src 'self'`. `node site/test/studio-files.mjs dist-site` serves the built site itself,
 with a local stand-in for the raw file host, and checks the export, the model
@@ -84,11 +84,11 @@ hero is text.
   its own.
 - `src/js/host.mjs`: one application on one canvas. `src/js/files.mjs`: the
   files it reads and writes, and the ones the browser keeps. `src/js/site.mjs`:
-  starts the stages as they near the viewport, the code tabs, the Studio's
+  starts the stages as they near the viewport, the code tabs, Argand Stage's
   demonstration. `src/site.css`: the colours are the app kit's Velvet
   Circuitry story.
 - `components.mjs`: every component with its looks, each a whole small screen,
-  made by the SDK (`argand-play --expand`) from `packs/` and the Studio's
+  made by the SDK (`argand-play --expand`) from `packs/` and Argand Stage's
   starters. `src/js/program.mjs`: a screen as a JSON document and as a program
   in C, Rust, Go, Python and TypeScript. `src/js/live.mjs`: starts the pictures
   of the documentation as they come near the window.

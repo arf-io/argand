@@ -60,3 +60,7 @@ class GraphLayoutTests(unittest.TestCase):
             layout([GraphNode(1)], [GraphEdge(1, 9)])
         with self.assertRaises(ValueError):
             layout([GraphNode(i + 1) for i in range(600)])
+        placed, _ = layout([GraphNode(i + 1) for i in range(600)], options=LayoutOptions(max_nodes=600))
+        self.assertEqual(len(placed), 600)
+        with self.assertRaises(ValueError):
+            layout([GraphNode(i + 1) for i in range(3)], options=LayoutOptions(max_nodes=2))

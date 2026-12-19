@@ -121,7 +121,7 @@ ArgandFrame *exhibit_picture(const Exhibit *exhibit)
 {
     if (!exhibit->frame || exhibit->failed) return NULL;
     const ArgandCellSize size = argand_frame_size(exhibit->frame);
-    ArgandContentCell *cells = malloc(((size_t)size.columns * size.rows + 1) * sizeof *cells);
+    ArgandPlacedGlyph *cells = malloc(((size_t)size.columns * size.rows + 1) * sizeof *cells);
     ArgandFrame *picture = NULL;
     size_t count = 0;
     bool ok = cells != NULL;
@@ -130,7 +130,7 @@ ArgandFrame *exhibit_picture(const Exhibit *exhibit)
             ArgandCellView cell;
             ok = argand_frame_cell(exhibit->frame, (ArgandCellPoint){x, y}, &cell) == ARGAND_RESULT_OK;
             if (!ok || (cell.glyph_columns && (cell.lead.x != x || cell.lead.y != y))) continue;
-            cells[count++] = (ArgandContentCell){.position = {x, y}, .glyph = cell.glyph, .columns = cell.glyph_columns,
+            cells[count++] = (ArgandPlacedGlyph){.position = {x, y}, .glyph = cell.glyph, .columns = cell.glyph_columns,
                                                  .style = cell.style, .owner = cell.owner};
         }
     if (ok && argand_frame_from_cells(NULL, size, cells, count, &picture) != ARGAND_RESULT_OK) picture = NULL;

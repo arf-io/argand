@@ -9,6 +9,7 @@ extern "C" {
 #endif
 
 typedef uint64_t ArgandGraphId;   /* Zero is reserved. Node and edge IDs have separate namespaces. */
+/* The stock limits of a graph, which a zero max_nodes, max_edges and max_iterations select. */
 enum { ARGAND_GRAPH_MAX_NODES = 512, ARGAND_GRAPH_MAX_EDGES = 4096, ARGAND_GRAPH_MAX_ITERATIONS = 64 };
 
 typedef struct ArgandGraphNode {
@@ -28,14 +29,17 @@ typedef struct ArgandGraphData {
 typedef enum ArgandGraphLayoutKind { ARGAND_GRAPH_LAYERED, ARGAND_GRAPH_RADIAL, ARGAND_GRAPH_FORCE } ArgandGraphLayoutKind;
 typedef struct ArgandGraphLayoutOptions {
     ArgandGraphLayoutKind kind;
-    uint32_t force_iterations;   /* Zero selects 24 steps. Ignored by other layouts. */
+    uint32_t force_iterations;   /* Zero selects 24 steps, or max_iterations when fewer. Ignored by other layouts. */
+    /* The most it takes, each zero for its stock value: 512 nodes, 4096 edges and 64 force iterations. A graph
+     * past one is OUT_OF_RANGE. The layered and force layouts take time with the square of the nodes. */
+    uint32_t max_nodes, max_edges, max_iterations;
 } ArgandGraphLayoutOptions;
 
 typedef ArgandGraphNode ArgandGraphPlacement;
 typedef struct ArgandGraphLayout ArgandGraphLayout;
 
 /* Builds an owned snapshot from the supplied records. Parallel edges,
- * self loops and cycles are valid. Positions and edge records are sorted
+ * self loops and cycles are valid. Its working memory comes from the allocator. Positions and edge records are sorted
  * by ID; input order has no effect. Errors leave the output untouched. */
 ArgandResult argand_graph_layout_create(const ArgandAllocator *allocator, ArgandGraphData data,
                                         ArgandGraphLayoutOptions options, ArgandGraphLayout **out);
@@ -45,6 +49,7 @@ void argand_graph_layout_destroy(ArgandGraphLayout *layout);
 const ArgandGraphPlacement *argand_graph_layout_nodes(const ArgandGraphLayout *layout, size_t *count);
 const ArgandGraphEdge *argand_graph_layout_edges(const ArgandGraphLayout *layout, size_t *count);
 
+/* The stock limits of a label, which a zero max_label_bytes and max_label_columns select. */
 enum { ARGAND_GRAPH_MAX_LABEL_BYTES = 256, ARGAND_GRAPH_MAX_LABEL_COLUMNS = 24 };
 typedef struct ArgandGraphLabel { ArgandGraphId node; ArgandByteView text; } ArgandGraphLabel;
 typedef struct ArgandGraphViewOptions {
@@ -55,8 +60,11 @@ typedef struct ArgandGraphViewOptions {
     ArgandWidthPolicy width;
     ArgandCellSize preferred;
     ArgandRgba node, pinned, edge, selected, background;
+    /* The longest label, zero for the stock values: 256 bytes and 24 columns, past which it ends in an ellipsis.
+     * A label past its bytes is OUT_OF_RANGE. */
+    uint32_t max_label_bytes, max_label_columns;
 } ArgandGraphViewOptions;
-typedef enum ArgandGraphHitKind { ARGAND_GRAPH_HIT_NONE, ARGAND_GRAPH_HIT_NODE, ARGAND_GRAPH_HIT_EDGE } ArgandGraphHitKind;
+/* ArgandGraphHitKind is in base.h: a graph view gives NONE, NODE or EDGE. */
 typedef struct ArgandGraphHit { ArgandGraphHitKind kind; ArgandGraphId id; } ArgandGraphHit;
 enum { ARGAND_INTENT_GRAPH_SELECTION = 0x4e470001 };
 

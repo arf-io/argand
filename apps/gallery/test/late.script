@@ -1,0 +1,72 @@
+# exhibit orrery
+# size 120x36
+# Fashionably Late: each of the twelve is called by a key and makes its entrance, then the ways to draw one, the empty
+# floor between two, a press and a drag, and the show, which waits while somebody is using the screen.
+wait 3200
+dump late-0.cells
+key n
+wait 2700
+dump late-1.cells
+key n
+wait 2700
+dump late-2.cells
+key n
+wait 2700
+dump late-3.cells
+key n
+wait 2700
+dump late-4.cells
+key n
+wait 2700
+dump late-5.cells
+key n
+wait 2700
+dump late-6.cells
+key n
+wait 2700
+dump late-7.cells
+key n
+wait 2700
+dump late-8.cells
+key n
+wait 2700
+dump late-9.cells
+key n
+wait 2700
+dump late-10.cells
+key n
+wait 2700
+dump late-11.cells
+key n
+wait 2700
+dump late-12.cells
+key p
+wait 2700
+dump late-back.cells
+key 2
+wait 100
+dump late-wire.cells
+key 3
+wait 100
+dump late-points.cells
+key 1
+key n
+wait 800
+dump late-between.cells
+key n
+key n
+wait 2700
+dump late-three.cells
+click 60 18
+wait 2700
+dump late-press.cells
+drag 60 18 90 18
+wait 2700
+dump late-drag.cells
+wait 12000
+dump late-used.cells
+key r
+wait 4000
+dump late-reset.cells
+wait 7500
+dump late-show.cells

@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from argand import CallError, NativeError, Tree, available_components
 from argand.blend import Composite
-from argand.canvas import SampleAverage, SampleOptions, SamplingMode
+from argand.canvas import SampleAverage, SampleOptions, GlyphStyle
 from argand.raw import lib
 from support import publish
 
@@ -29,6 +29,16 @@ def wall(depth, vertex_colors=None, face_colors=None):
                 ((-9, 9, -depth), (0, 1))]
     return Mesh.create(vertices, [((0, 1, 2), 10), ((0, 2, 3), 11)], vertex_colors=vertex_colors,
                        face_colors=face_colors)
+
+
+
+def traced_square(count):
+    """count points around the unit square's edges, a quarter on each."""
+    side = count // 4
+    for i in range(count):
+        edge, t = divmod(i, side)
+        t /= side
+        yield [(t, 0), (1, t), (1 - t, 1), (0, 1 - t)][edge]
 
 
 class MeshColorTests(unittest.TestCase):
@@ -65,6 +75,20 @@ class MeshColorTests(unittest.TestCase):
         Mesh.from_obj(quad).close()
         with self.assertRaises(NativeError):
             Mesh.from_obj("v 0 0 0\nv 1 1 0\nv 1 0 0\nv 0 1 0\nf 1 2 3 4\n", strict_polygons=True)
+        # The longest number is a setting: 1.25 is four bytes.
+        triangle = "v 1.25 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
+        with self.assertRaises(NativeError) as refused:
+            Mesh.from_obj(triangle, max_number_bytes=3)
+        self.assertEqual(refused.exception.code, lib.ARGAND_RESULT_OUT_OF_RANGE)
+        Mesh.from_obj(triangle, max_number_bytes=4).close()
+        # So is the most corners of a face: a square traced by 300 points along its edges.
+        square = "".join(f"v {x} {y} 0\n" for x, y in traced_square(300)) + "f " + " ".join(str(i) for i in range(1, 301)) + "\n"
+        with self.assertRaises(NativeError) as refused:
+            Mesh.from_obj(square)
+        self.assertEqual(refused.exception.code, lib.ARGAND_RESULT_OUT_OF_RANGE)
+        mesh = Mesh.from_obj(square, max_face_vertices=300)
+        self.assertEqual(len(mesh.data().faces), 298)
+        mesh.close()
 
 
 class LayerLineAndLightTests(unittest.TestCase):
@@ -150,7 +174,7 @@ class LayerLineAndLightTests(unittest.TestCase):
                 self.assertEqual((raster.size, raster.cell_size), ((8, 8), (4, 2)))
                 hit = raster.cell_hit((1, 1))
                 self.assertEqual(hit.sample.object_id, 1)
-                with raster.frame(SampleOptions(SamplingMode.CELL, SampleAverage.SRGB)) as frame:
+                with raster.frame(SampleOptions(GlyphStyle.CELL, SampleAverage.SRGB)) as frame:
                     self.assertEqual(frame.size, (4, 2))
                     self.assertEqual(frame.cell((1, 1)).background[0], 200)
         moved = Transform.create(translation=(1, 2, 3)).point((1, 1, 1))
@@ -202,7 +226,7 @@ class ModelViewTests(unittest.TestCase):
             tree.set_model_view(node, turning)
             tree.tick(0)
             publish(tree, *size)
-            self.assertEqual(tree.next_update, 33000)
+            self.assertEqual(tree.next_update, 16666)
             before = tree.model_view_hit(node, (12, 6)).sample.depth
             tree.tick(700000)
             publish(tree, *size)

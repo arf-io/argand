@@ -233,7 +233,7 @@ static ArgandRgba tinted(uint32_t with, double t)
 
 static ArgandLayerTag tag(uint32_t owner)
 {
-    return (ArgandLayerTag){.owner=owner,.role=ARGAND_LAYER_DETAIL,.priority=2,.sampling=ARGAND_SAMPLE_BRAILLE};
+    return (ArgandLayerTag){.owner=owner,.role=ARGAND_LAYER_DETAIL,.priority=2,.sampling=ARGAND_GLYPHS_BRAILLE};
 }
 
 static ArgandResult particle(ArgandLayerRaster *r, const ArgandLayerCamera *view, const WeatherVolume *v, const ArgandParticleState *p,
@@ -305,7 +305,7 @@ ArgandResult argand_weather_volume_tiles_(WeatherStepped *s, const WeatherScene 
     size_t slots = 0, count = 0;
     ArgandResult r = argand_deposits_capacity(s->deposits,&slots,&count);
     const ArgandLayerCamera view = argand_weather_layer_camera_(scene);
-    const ArgandLayerTag owner = {.owner=TILE_OWNER,.role=ARGAND_LAYER_FILL,.priority=0,.sampling=ARGAND_SAMPLE_HALF_BLOCK};
+    const ArgandLayerTag owner = {.owner=TILE_OWNER,.role=ARGAND_LAYER_FILL,.priority=0,.sampling=ARGAND_GLYPHS_HALF_BLOCK};
     const double size = s->volume.cell_size, y = s->volume.floor+.008;
     for (size_t i = 0; r == ARGAND_RESULT_OK && i < count; ++i) {
         bool used;

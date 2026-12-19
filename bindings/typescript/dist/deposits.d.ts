@@ -58,6 +58,8 @@ export interface DepositsOptions {
     /** Zero or omission selects 512 deposits and 256 tiles. */
     readonly capacity?: number;
     readonly tileCapacity?: number;
+    /** The most either capacity may be; zero or omission: 4096. */
+    readonly maxCapacity?: number;
     /** Sees each entry retention removes, before it goes. A thrown cause stops the advance. */
     expired?(slot: number, entry: {
         readonly deposit?: StoredDeposit;

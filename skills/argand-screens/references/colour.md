@@ -63,7 +63,7 @@ moving ground:
 {"op": "paint", "id": "haze", "kind": "palette",
  "field": {"pattern": "aurora", "scaleX": 100, "scaleY": 34, "rotation": "swing", "rotationPeriodUs": 30000000, "swingDegrees": 16},
  "palette": {"colors": ["#061118", "#08161e", "#0a1921", "#061118"], "address": "reflect"}},
-{"op": "material", "id": "haze-mat", "fill": "haze", "repaintUs": 100000},
+{"op": "material", "id": "haze-mat", "fill": "haze", "repaintUs": 16666},
 {"op": "panel", "id": "screen", "fill": "#061118", "material": "haze-mat"}
 ```
 

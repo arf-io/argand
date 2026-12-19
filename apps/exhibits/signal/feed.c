@@ -8,7 +8,7 @@
 
 static void feed(Exhibit *exhibit, ArgandTimeUs now)
 {
-    if (exhibit->last_feed && now - exhibit->last_feed < 90000) return;
+    if (exhibit->last_feed && now - exhibit->last_feed < ARGAND_FRAME_US) return;
     exhibit->last_feed = now;
     const double t = (double)now / 1e6;
 
@@ -41,7 +41,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
 
 const ExhibitSpec exhibit_signal = {
     .id = "signal", .title = "SIGNAL DESK",
-    .line = "Invented traffic, charted about ten times a second.",
+    .line = "A control desk for a network that does not exist. Its wave, bars and big digits all move sixty times a second.",
     .medium = "panel \xc2\xb7 plot (braille line, half-block bars) \xc2\xb7 digits \xc2\xb7 progress \xc2\xb7 paint",
     .story = AK_STORY_DESERT, .document = doc_signal, .feed = feed, .code = EXHIBIT_SOURCES_signal,
 };

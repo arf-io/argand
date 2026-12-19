@@ -1,7 +1,7 @@
 # size 120x36
 # Work that is not saved is asked about before it is put away. Once a person
 # has changed a screen, opening a sample, importing a program, opening or
-# restoring a library screen and leaving the Studio each ask first: save and
+# restoring a library screen and leaving Argand Stage each ask first: save and
 # go on, go on without saving, or stay. A click beside the question and
 # Ctrl+Q are not answers; a click on an answer is one. Saving a screen that has
 # no file yet asks its name first. A path dropped on the

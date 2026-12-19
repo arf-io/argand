@@ -88,7 +88,7 @@ ArgandResult electrical_samples(const Scene *scene, int profile);
 void electrical_commands(int profile, FILE *out);
 
 /* The visible floor guide at height h, alpha and sampling. */
-ArgandResult floor_draw(ArgandLayerRaster *raster, const ArgandLayerCamera *view, double h, double alpha, ArgandSamplingMode sampling);
+ArgandResult floor_draw(ArgandLayerRaster *raster, const ArgandLayerCamera *view, double h, double alpha, ArgandGlyphStyle sampling);
 
 void atlas_floor_setup(Scene *scene);
 ArgandResult atlas_floor_samples(const Scene *scene, int profile);

@@ -71,6 +71,16 @@ impl Deposits {
         tile_capacity: u32,
         expired: Option<Box<ExpiredFn>>,
     ) -> Result<Self, NativeError> {
+        Self::with_limit(capacity, tile_capacity, 0, expired)
+    }
+
+    /// The same with the most either capacity may be (zero: `ARGAND_DEPOSIT_MAX`).
+    pub fn with_limit(
+        capacity: u32,
+        tile_capacity: u32,
+        max_capacity: u32,
+        expired: Option<Box<ExpiredFn>>,
+    ) -> Result<Self, NativeError> {
         ensure_abi()?;
         let mut state = Box::new(State {
             expired,
@@ -81,6 +91,7 @@ impl Deposits {
             tile_capacity,
             expired: state.expired.is_some().then_some(expired_trampoline as _),
             user: ptr::from_mut(&mut *state).cast(),
+            max_capacity,
         };
         let mut handle = ptr::null_mut();
         status(unsafe { raw::argand_deposits_create(ptr::null(), &options, &mut handle) })?;
