@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en" class="dx" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
+<script src="../../js/theme.js?v=e1b420297094"></script>
+<title>Component and host contracts | Argand</title>
+<meta name="description" content="The order of events between a component, the tree and its host, and what happens on failure.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Component and host contracts | Argand">
+<meta property="og:description" content="The order of events between a component, the tree and its host, and what happens on failure.">
+<meta property="og:url" content="https://argand.dev/docs/component-protocol/">
+<link rel="canonical" href="https://argand.dev/docs/component-protocol/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
+</head>
+<body class="dx-body">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="topbar"><div class="inner">
+<button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+</div></header>
+<div class="dx-layout has-toc" data-docs="../">
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/" aria-current="page">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<main class="dx-main" id="content" tabindex="-1">
+<p class="dx-eyebrow">Underneath</p>
+<article class="prose">
+<h1 id="component-and-host-contracts">Component and host contracts</h1>
+<p>This is the full agreement between a component, the tree and the host that
+shows it: who owns what, what happens in which order, and what happens when
+something fails. You need it when you write a host, or a component that does
+something unusual. For an ordinary component, the
+<a href="../../docs/custom-component/">tutorial</a> and the
+<a href="../../docs/contracts/#component-tree-and-publication">component tree contract</a> are
+enough. The <a href="https://github.com/arf-io/argand/blob/main/docs/component-contracts.json">component catalog</a> lists public component
+families, operations and capability IDs.</p>
+<h2 id="identity-ownership-and-errors"><a class="anchor" href="#identity-ownership-and-errors">Identity, ownership, and errors</a></h2>
+<p>A tree holds one root and an ordered list of children per node. The application
+creates the tree and serializes all operations on it. Independent trees may run
+on different threads. There is no implicit current tree, context, terminal, or
+allocator.</p>
+<p>A mounted reference names its live tree, slot and nonzero generation. A null
+reference denotes no parent, focus, or owner as applicable. Passing a reference
+from another live tree is an error. A detached slot's old references are stale,
+including when the slot is reused. A generation never wraps into an issued
+reference. Retire exhausted slots and report capacity failure if no new slot
+can be allocated. All references cease to be usable when their tree is destroyed.
+An application model ID is separate and may link different mounted instances
+over time.</p>
+<p>Mount validates the callback descriptor, state/lifetime policy, prospective
+parent, capacity, and remaining identities before publishing the node. The tree
+copies the descriptor. A successful mount takes one lifetime obligation for the
+state pointer. With a dispose callback, the tree calls it exactly once after
+detach. Its implementation releases owned resources and may free the state.
+A null dispose callback means the caller lends the state and keeps it live
+through detach or tree destruction. The caller retains full responsibility on
+failure, including for any derived component or configure-time resources.
+A node has exactly one parent while mounted. Move/reparent validates membership
+and rejects cycles before changing the working child lists. A move preserves
+identity and state. The new parent path becomes available for routing with
+the frame that publishes the corresponding geometry.</p>
+<p>Allocating objects take a caller-supplied allocator or a documented default.
+An allocator has paired allocation/free calls, caller context, and a documented
+alignment guarantee. It remains live until the last object using it is released.
+Check counts, size arithmetic and alignment first. Distinguish invalid input,
+out-of-range arithmetic, allocation failure, insufficient caller buffer, stale
+reference, wrong phase and unavailable capability. Keep the animation/motion
+status values and validation behavior stable as the common status API grows.
+C callers must provide accessible, correctly aligned records and arrays. Use
+lengths for text and buffers, including empty buffers.</p>
+<p>A failed operation leaves caller output parameters and committed SDK state
+unchanged unless the operation explicitly reports a required size or committed
+progress. For example, a transport failure can occur after some bytes were
+sent. The terminal adapter reports failure, invalidates its previous-frame
+cache and performs cleanup through its ownership path. Callback phases below
+define what the tree can commit and what consumer code owns.</p>
+<h2 id="coordinate-and-text-model"><a class="anchor" href="#coordinate-and-text-model">Coordinate and text model</a></h2>
+<ul>
+<li>The origin is top-left, x increases right and y increases down. Points are
+signed 32-bit cell coordinates. Widths and heights are unsigned 32-bit cell
+counts. Rectangles are half-open. A zero extent has empty coverage. Negative
+origins are valid. Compute rectangle edges and changes of origin with checked
+wider arithmetic. An operation requiring an unrepresentable origin returns
+out-of-range before publication.</li>
+<li>Constraints are independent min/max cell counts per axis with an explicit
+unbounded maximum. A finite max below min is invalid. Measure returns
+preferred dimensions within the constraint and supports empty constraints.
+A child may need clipping when the parent arranges it below its intrinsic
+size. Containers own distribution and shrinking policy.</li>
+<li>Layout publishes child rectangles relative to the parent. Paint coordinates
+are local to the mounted node. The effective clip intersects the frame,
+ancestor clips and the node's paint bounds, in root coordinates. A mask
+narrows the coverage further. Offset and scroll change child placement
+without moving the parent's viewport. Pointer location is in signed root
+cells, with the local position derived from the target's committed layout.</li>
+<li>UTF-8 storage validates scalar encoding and rejects malformed input before
+mutating owned text. Borrowed text is valid for its declared borrow. Text
+layout tracks logical byte spans and stable cluster IDs. In unchanged
+clusters outside the resegmented edit neighborhood, IDs survive insertion
+and deletion. IDs are invalidated if cluster content or boundaries change.
+Visual order is recorded separately from source identity. Round-trip hit
+results use cluster boundaries and a leading/trailing affinity, including
+for RTL clusters.</li>
+<li>Measurement uses a version-pinned Unicode data set and an explicit terminal
+policy. Ambiguous-width text and emoji presentation each select a width of
+one or two. Resolve emoji presentation for the entire cluster first.
+For text presentation, East Asian fullwidth/wide text uses two cells, and
+ambiguous text follows the selected ambiguity policy. Other printable
+text uses one cell. Unicode presentation selectors and joiners act at
+cluster level. An isolated mark
+renders with a visible one-cell fallback base. Marks joined to a base do
+not add cells. CRLF, CR, LF, VT, FF, NEL, LS and PS break lines. Tabs advance
+to the next positive configured column stop. Default-ignorable scalars
+contribute zero cells. Bidi formatting controls still participate in layout.
+Other nonprinting controls use a one-cell visible replacement. The
+<a href="../../docs/contracts/#terminal-glyph-width">terminal glyph width contract</a> records
+the Unicode version and exact policy.</li>
+<li>Wrapping and ellipsis keep whole glyph clusters. An empty area emits no
+cells. If a line can fit zero copies of a cluster or ellipsis marker, emit no
+portion of it. A tab may cover several cells and has one logical source span.
+A wide glyph's leading cell owns the cluster. Its continuation supplies the
+same owner and leading-cell coordinates to hit lookup. A borrowed cell or
+glyph view expires on frame mutation or destruction. Copy it to keep it.</li>
+</ul>
+<p>A frame contains the SDK-owned cell values and the immutable glyph storage
+those values reference. Setting a wide glyph, clearing it, or replacing it
+changes the two-cell glyph footprint together. If a write to a visible
+continuation would require altering a lead outside the effective clip, skip
+the glyph mutation. Direct frame setting starts at a lead or empty cell.
+Clearing can start at a continuation and removes the whole glyph.
+When surface composition would clip an incoming wide glyph, it may blend
+covered background channels. Preserve any existing complete destination glyph
+whose footprint cannot be changed inside the clip. Shrinking a frame removes
+glyphs with an incomplete footprint, then safely releases their cluster
+references. Allocation failure preserves the old frame and borrowed views.</p>
+<p>The <strong>semantic owner</strong> identifies the visible contribution at a cell within a
+frame's owner namespace. A zero token means no owner. A fully transparent
+source cannot replace the previous owner. Background-only paint keeps an
+existing visible glyph's owner. An explicit glyph erase or replacement resolves
+ownership with the corresponding visible coverage operation. An opaque blank
+may own its background when no visible glyph remains. Compositing an
+independent surface requires mapping its owner tokens into the destination
+namespace before publication. Pointer routing uses a separate hit policy over
+the same ordered, clipped geometry. An interactive blank control can receive
+input, and a decorative glyph may decline it.</p>
+<h2 id="component-callbacks-and-frame-publication"><a class="anchor" href="#component-callbacks-and-frame-publication">Component callbacks and frame publication</a></h2>
+<p>Built-ins and extension components use the same callback descriptor and public
+context functions. A callback may use its state pointer and the context for
+that invocation. Borrowed contexts, input strings, scratch buffers and paint
+views expire when the callback returns. Reserve private storage before
+publishing changes if an operation can fail. Consumer code owns its external
+side effects. The tree cannot roll back mutations of caller memory or
+application I/O.</p>
+<div class="table"><table><thead><tr><th>Phase</th><th>Inputs and result</th><th>Allowed effects</th></tr></thead><tbody><tr><td>Measure</td><td>Constraints in local cells, preferred size as output</td><td>Inspect state and measure direct children via the context. Pure with respect to geometry and time.</td></tr><tr><td>Layout</td><td>Assigned local size and already measured child sizes</td><td>Submit one placement per participating direct child. A failed pass preserves the previous published geometry.</td></tr><tr><td>Update</td><td>Host-supplied time and elapsed microseconds</td><td>Mutate component state, request invalidation and specify or clear the next update deadline.</td></tr><tr><td>Paint</td><td>Published candidate geometry, read-only state, bounded paint context</td><td>Draw through the context. The tree stages the resulting frame. Painting never advances time or dispatches input.</td></tr><tr><td>Event</td><td>Normalized input, phase and local coordinates where applicable</td><td>Update local gesture or control state. Return routing decisions, invalidation, and explicit focus/capture requests.</td></tr><tr><td>Dispose</td><td>The mounted instance state after it has been detached</td><td>Release owned state. The tree delivers no further callbacks for this mount.</td></tr></tbody></table></div>
+<p>Mount requires measure, layout and paint callbacks. A paint-free component may
+return success without drawing, and a leaf may use an empty successful layout.
+Update, event and dispose are optional. Callback success results that exceed
+the phase bounds cause a contract error. The application defers structural commands
+until the outer SDK call has returned. Tree mount, move, remove, dispatch,
+tick and frame publication invoked reentrantly return wrong-phase.
+Phase-specific child measurement/placement and paint are allowed through their
+respective contexts.</p>
+<p>A parent measures and places each child it elects to arrange. Children are
+painted in insertion order within equal z-order. Layout can specify a different
+z-order without changing focus traversal. A child omitted by its parent is
+unplaced for that frame, receives no paint or hit test, and becomes ineligible
+for focus and capture on publication. A viewport derives its effective scroll
+offset from its requested offset and candidate content/viewport extents. The
+effective offset publishes with its child placements. A frame consists of a
+coherent geometry, ancestor paths and cell snapshot. Measure, layout, and
+paint errors keep that whole snapshot and preserve pending invalidations.
+If there is no previous frame, the host has nothing to present. Removal and
+explicit cancellation can proceed when frame publication fails. A snapshot
+is eligible for routing only when every reference on the selected path is
+still live. If removal retires an old-path ancestor of a moved node, that
+node stays mounted at its new working parent and its old route becomes
+ineligible immediately.</p>
+<p>The host advances time using unsigned integer monotonic microseconds.
+Admit a tick only if its time is at least the tree's last admitted timestamp.
+Once the tick passes validation, record its timestamp before running any
+callbacks. That watermark remains advanced even if an update fails. The
+first update for a mount receives zero elapsed time. Later callbacks receive
+the time since that node's last successful update. A retry at the watermark
+can resume a failed component without rewinding the tree clock. Each tick
+calls a due component at most once, skipping
+removed or stale generations. A returned deadline no later than this tick
+becomes eligible on the next tick, preventing a self-rescheduling loop in
+one call. An update failure preserves that node's previous deadline and last
+successful time. Earlier successful callbacks in the same tick remain
+committed. The host sees the earliest eligible deadline or an explicit
+absence when none remain. The tree never sleeps.</p>
+<p>Invalidation is paint or layout. Layout invalidation also requests a repaint
+and may propagate size changes through ancestors. A late event may dirty the
+tree for the next frame. A successful frame clears the invalidations it
+processed.</p>
+<p>A paint invalidation made with <code>argand_tree_invalidate</code> names the node whose
+paint changed. When every invalidation since the last frame is one of those,
+the publish may paint the named nodes alone, over what the frame already
+holds, instead of painting the tree. Name every node whose paint changed: a
+node that was not named keeps the cells of its last paint. An invalidation
+from an update reply, an application's component's event reply or a property
+an application defined names no node and paints the tree, as does a layout
+invalidation and a publish with nothing invalidated. So does a stock
+component, except those listed here, whose setters, properties and event
+replies name their own node: the progress bar, the scroll bar, the button, the item, the checkbox, the choice,
+and a label's colours. With such a node the publish also paints every node the
+tree cannot follow, because it may draw from the value the program has just
+set: an application's own components, and stock components with a callback or
+a paint hook of the application's. Setting one of these components, or a
+label, to what it already holds does nothing: no invalidation, no publish,
+and a press or a focus in progress stays. A program that wants a frame
+painted says so with <code>argand_tree_invalidate</code>. A paint can run twice in one publish:
+when a node painted alone turns out to read the frame, or to change cells
+outside its clip, what it did is put back and the tree is painted. A paint
+therefore does not advance state of its own. The host supplies new terminal
+bounds at resize. Host time and motion policy are explicit; reduced motion
+lets the component settle a transition and stop requesting ticks.</p>
+<h2 id="input-focus-and-capture"><a class="anchor" href="#input-focus-and-capture">Input, focus and capture</a></h2>
+<p>A normalized event carries a kind and caller-supplied timestamp in monotonic
+microseconds. Queued input may carry older timestamps and dispatch never
+advances playback time. Key chords include key identity, modifiers,
+press/repeat state and no implicit text
+insertion. Text and bracketed paste carry validated UTF-8 independently.
+Pointer events carry a pointer ID, location when known, button change and
+current button state. Wheel carries signed deltas with declared cell units.
+Resize supplies the new cell dimensions to host layout, and cancellation
+includes a reason. An invalid event is rejected before opening a route.</p>
+<p>Hit testing walks the committed, visible geometry front to back in reverse
+paint order, applying clip, mask, interactivity and enabled state.
+Key, text and paste events route to the current focus. There is no component
+target for these events if focus is empty. A captured pointer routes to its
+owner even outside that owner's clip. Capture is tracked independently per
+pointer. Focus and capture require a live, enabled, placed node with nonempty
+effective bounds at publication and a live committed ancestor path.
+Focus additionally requires a focusable node. A focus change sends loss to
+the previous owner and then target-only focus gain to the newly focused node
+after the new focus has been set.</p>
+<p>Routing snapshots the path before callbacks. It calls ancestor preview in
+root-to-parent order, the target once, and ancestor bubble in parent-to-root
+order. A consume response stops this route and suppresses its default action.
+This is independent of whether a callback requested focus or capture.
+Only the target can return a request to take focus or to take/release capture
+for the current pointer. The application can also set focus between SDK calls.
+Apply valid requests after a successful dispatch, even if its target consumed
+the event. A later failing callback cancels staged focus/capture requests.
+Previously successful invalidations and consumer state changes remain in
+effect. Focus traversal searches eligible nodes in tree preorder using each
+sibling list's insertion order. It wraps on an unconsumed traversal chord if
+the host enabled traversal.
+The host handles reserved shortcuts before dispatch. A reserved chord is
+never supplied to component callbacks or consumed by SDK defaults. The host
+also withholds any text it derives from the same reserved chord.</p>
+<p>Starting capture requires an active gesture. An owner can renew its own
+capture. An attempt to replace an active owner fails and leaves it intact.
+A request to release capture from a component that does not hold it does
+nothing: the press may have gone to a component that has closed since.
+A pointer release uses the capture and path at dispatch start. A final
+release always ends capture. If the owner was skipped or failed its
+release callback, clear ownership and send it a target-only cancellation
+with <code>ARGAND_CANCEL_ROUTE_INTERRUPTED</code>, even when other buttons remain down.
+A later bubble error after a successful owner callback still ends capture
+and needs no extra cancellation. A final release cannot acquire capture.
+The dispatch status still reports callback failures after this cleanup.</p>
+<p>Explicit early release, focus/capture loss or removal cancels the current
+captured gesture. Suppress its remaining drag/button events until all
+buttons are released. A subsequent fresh gesture can hit any eligible
+component. A host pointer cancellation terminates only that pointer's
+gesture and capture. Host-session cancellation terminates all the attached
+tree's pointer gestures and clears keyboard focus. Both cancellations run
+through terminal cleanup before any ordinary route.</p>
+<p>Consumers can drain application intents outside callbacks. An intent carries
+a source reference, kind and either counted bytes or typed fields. The SDK
+owns a copy of enqueued payloads. A removed source remains a historical identifier.
+Application handlers validate a reference before addressing a live component.
+The event context stages a callback's successful intent output together with
+that callback's result. If the context cannot reserve the required space, it
+reports failure and publishes none of that callback's staged intents.
+See <a href="../../docs/contracts/#event-rules-and-typed-intents">event rules and typed intents</a>
+for phase matching, typed derivation, and queue borrowing.</p>
+<p>The component tree owns focus, capture and dispatch eligibility records so
+it can retire them in the same operation that publishes layout or removes
+a subtree. Event routing supplies selection policy and reads the tree's
+committed path and eligibility services. Tree publication and removal use a
+common input-state transition and emit typed loss events through the
+component callback protocol. They require only the shared event types.</p>
+<p>On focus loss, loss of route eligibility or subtree removal, first clear the
+affected focus and capture records. An ineligible path cannot receive new
+routes. Emit one target-only pointer cancellation
+per affected active capture, in ascending pointer-ID order, then target-only
+focus loss. These notifications cannot request another route or block
+teardown. Removal also clears deadlines and invalidates public lookup of the
+subtree before notifications. After notifications, dispose descendants before
+ancestors, visiting siblings in insertion order. A replacement is a new
+mount and receives a new generation. Events already delivered are never
+automatically replayed.</p>
+<h2 id="terminal-ownership-and-fallback"><a class="anchor" href="#terminal-ownership-and-fallback">Terminal ownership and fallback</a></h2>
+<p>The application selects a frame sink and supplies capabilities, or explicitly
+opens a platform adapter that acquires terminal input/output modes. Exactly
+one owner controls an interactive terminal session. The adapter uses an
+acquisition and restoration path that knows which modes were changed. Restore
+them on normal exit, input/output error and explicit host cancellation.
+Platform adapters specify the signals they can safely catch and how the main
+loop finishes cleanup. The component tree has no terminal handles.</p>
+<p>Capabilities identify color mode (truecolor, indexed, monochrome), available
+glyph modes (including ASCII), input modes, and whether the sink is
+interactive. Width policy and reduced motion are separate negotiated or
+caller-chosen values. Enabling a requested unavailable mode reports an explicit
+unsupported-capability result. When a fallback has been selected, substitute
+configured glyph/paint modes deterministically while preserving semantic
+ownership and layout policy. A width-policy change invalidates text layout.
+Noninteractive output emits a logical frame with no terminal mode changes or
+cursor movement. Text and application payloads cannot enter the terminal
+control-output path. Trusted adapter operations generate control bytes.</p>
+<p>The POSIX adapter offers a descriptor check and capability suggestions that
+the application can override. It reports output capability separately from
+eligibility to open an interactive input session. Applications embedding
+Argand can present directly through the frame sink. <a href="../../docs/contracts/#terminal-capability-report-and-output-fallback">Terminal capability contract</a></p>
+<p>See the <a href="../../docs/packages/">package graph</a> and the
+<a href="https://github.com/arf-io/argand/blob/main/docs/component-contract.schema.json">machine-readable component contract</a>.</p>
+</article>
+<p class="dx-source"><a class="dx-edit" href="https://github.com/arf-io/argand/blob/main/docs/COMPONENT-PROTOCOL.md"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg>Edit this page</a><span>This page is <code>docs/COMPONENT-PROTOCOL.md</code> in the repository.</span></p>
+<nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-prev" href="../../docs/contracts/" rel="prev"><span class="dx-pager-label"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 6 10l6 6"/></svg>Previous</span><span class="dx-pager-title">Public contracts</span></a><a class="dx-next" href="../../docs/abi/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">C ABI</span></a></nav>
+</main>
+<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#identity-ownership-and-errors">Identity, ownership, and errors</a></li><li class="l2"><a href="#coordinate-and-text-model">Coordinate and text model</a></li><li class="l2"><a href="#component-callbacks-and-frame-publication">Component callbacks and frame publication</a></li><li class="l2"><a href="#input-focus-and-capture">Input, focus and capture</a></li><li class="l2"><a href="#terminal-ownership-and-fallback">Terminal ownership and fallback</a></li></ul></nav></div>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+
+<script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
+</body>
+</html>

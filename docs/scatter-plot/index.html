@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en" class="dx" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
+<script src="../../js/theme.js?v=e1b420297094"></script>
+<title>Scatter plot | Argand</title>
+<meta name="description" content="Points placed by two values.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Scatter plot | Argand">
+<meta property="og:description" content="Points placed by two values.">
+<meta property="og:url" content="https://argand.dev/docs/scatter-plot/">
+<link rel="canonical" href="https://argand.dev/docs/scatter-plot/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
+</head>
+<body class="dx-body">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="topbar"><div class="inner">
+<button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+</div></header>
+<div class="dx-layout has-toc" data-docs="../">
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part" open><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/" aria-current="page">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<main class="dx-main" id="content" tabindex="-1">
+<p class="dx-eyebrow">Charts</p>
+<article class="prose">
+<h1>Scatter plot</h1>
+<p>Points placed by two values.</p>
+<section class="cx" data-component="looks.json" aria-label="Scatter plot, running">
+<div class="stage"><canvas tabindex="0" role="img" aria-label="Scatter plot, running"></canvas><p class="poster">Starting&hellip;</p></div>
+<div class="cx-bar"><label>Drawn with<select data-glyphs disabled><option value="" selected>as it was made</option><option value="cell">whole cells</option><option value="half-block">half blocks</option><option value="quadrant">quarter blocks</option><option value="sextant">sextants</option><option value="octant">octants</option><option value="wedge">wedges</option><option value="braille">braille dots</option><option value="finest">the finest the terminal has</option><option value="shapes">the best shape for each cell</option><option value="glow">glow</option><option value="shades">shaded blocks</option><option value="shapes-sextants">the best shape, with sextants</option></select></label><label>Colours<select data-colors disabled><option value="velvet">Velvet Circuitry</option><option value="tidal">Tidal Glass</option><option value="copper">Copper Causeway</option><option value="pearl">Pearl Cascade</option><option value="ember">Ember Hearth</option><option value="moss">Moss Lantern</option><option value="dusk">Dusk Orchid</option><option value="frost">Frost Signal</option><option value="desert" selected>Desert Night</option></select></label><button type="button" data-again disabled>Play again</button></div>
+<div class="cx-looks" role="group" aria-label="Looks"><button type="button" data-pick="scatter-drifting" aria-pressed="true" disabled>Scatter: drifting</button><button type="button" data-pick="scatter" aria-pressed="false" disabled>Scatter</button></div>
+<h2 id="code">Code</h2>
+<p>This draws what runs above. <a href="../../docs/run/">Run the code</a> says how to start it in each language.</p>
+<div class="codegroup" role="group" aria-label="The same screen in JSON, C, Rust, Go, Python, TypeScript">
+<div class="code" data-lang="json" data-tab="json" data-code="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">{
+  <span class="tok-s">"title"</span>: <span class="tok-s">"Scatter: drifting"</span>,
+  <span class="tok-s">"size"</span>: [<span class="tok-n">36</span>, <span class="tok-n">14</span>],
+  <span class="tok-s">"steps"</span>: [
+    {<span class="tok-s">"op"</span>: <span class="tok-s">"panel"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"fill"</span>: <span class="tok-s">"#120a13"</span>},
+    {
+      <span class="tok-s">"op"</span>: <span class="tok-s">"box"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"middle"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"kind"</span>: <span class="tok-s">"stack"</span>,
+      <span class="tok-s">"horizontal"</span>: <span class="tok-s">"center"</span>, <span class="tok-s">"vertical"</span>: <span class="tok-s">"center"</span>,
+      <span class="tok-s">"item"</span>: {
+        <span class="tok-s">"columns"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">30</span>, <span class="tok-s">"max"</span>: <span class="tok-n">30</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>},
+        <span class="tok-s">"rows"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">10</span>, <span class="tok-s">"max"</span>: <span class="tok-n">10</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>}
+      }
+    },
+    {
+      <span class="tok-s">"op"</span>: <span class="tok-s">"plot"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"scatter-drifting"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"middle"</span>,
+      <span class="tok-s">"kind"</span>: <span class="tok-s">"scatter"</span>, <span class="tok-s">"sampling"</span>: <span class="tok-s">"braille"</span>, <span class="tok-s">"foreground"</span>: <span class="tok-s">"#c465f5"</span>,
+      <span class="tok-s">"autoX"</span>: <span class="tok-k">true</span>, <span class="tok-s">"domain"</span>: {<span class="tok-s">"y"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">0</span>, <span class="tok-s">"max"</span>: <span class="tok-n">10</span>}},
+      <span class="tok-s">"data"</span>: [
+        {
+          <span class="tok-s">"x"</span>: <span class="tok-n">1</span>,
+          <span class="tok-s">"y"</span>: {
+            <span class="tok-s">"expression"</span>: {
+              <span class="tok-s">"wave"</span>: {
+                <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">7000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">2</span>,
+                <span class="tok-s">"max"</span>: <span class="tok-n">7</span>, <span class="tok-s">"phase"</span>: <span class="tok-n">0.1111111111111111</span>
+              }
+            }
+          }
+        },
+        {
+          <span class="tok-s">"x"</span>: <span class="tok-n">2</span>,
+          <span class="tok-s">"y"</span>: {
+            <span class="tok-s">"expression"</span>: {
+              <span class="tok-s">"wave"</span>: {
+                <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">8000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">3</span>,
+                <span class="tok-s">"max"</span>: <span class="tok-n">8</span>, <span class="tok-s">"phase"</span>: <span class="tok-n">0.2222222222222222</span>
+              }
+            }
+          }
+        },
+        {
+          <span class="tok-s">"x"</span>: <span class="tok-n">3</span>,
+          <span class="tok-s">"y"</span>: {
+            <span class="tok-s">"expression"</span>: {
+              <span class="tok-s">"wave"</span>: {
+                <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">9000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">1</span>,
+                <span class="tok-s">"max"</span>: <span class="tok-n">9</span>, <span class="tok-s">"phase"</span>: <span class="tok-n">0.3333333333333333</span>
+              }
+            }
+          }
+        },
+        {
+          <span class="tok-s">"x"</span>: <span class="tok-n">4</span>,
+          <span class="tok-s">"y"</span>: {
+            <span class="tok-s">"expression"</span>: {
+              <span class="tok-s">"wave"</span>: {
+                <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">10000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">2</span>,
+                <span class="tok-s">"max"</span>: <span class="tok-n">6</span>, <span class="tok-s">"phase"</span>: <span class="tok-n">0.4444444444444444</span>
+              }
+            }
+          }
+        },
+        {
+          <span class="tok-s">"x"</span>: <span class="tok-n">5</span>,
+          <span class="tok-s">"y"</span>: {
+            <span class="tok-s">"expression"</span>: {
+              <span class="tok-s">"wave"</span>: {
+                <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">6000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">3</span>,
+                <span class="tok-s">"max"</span>: <span class="tok-n">7</span>, <span class="tok-s">"phase"</span>: <span class="tok-n">0.5555555555555556</span>
+              }
+            }
+          }
+        },
+        {
+          <span class="tok-s">"x"</span>: <span class="tok-n">6</span>,
+          <span class="tok-s">"y"</span>: {
+            <span class="tok-s">"expression"</span>: {
+              <span class="tok-s">"wave"</span>: {
+                <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">7000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">1</span>,
+                <span class="tok-s">"max"</span>: <span class="tok-n">8</span>, <span class="tok-s">"phase"</span>: <span class="tok-n">0.6666666666666666</span>
+              }
+            }
+          }
+        },
+        {
+          <span class="tok-s">"x"</span>: <span class="tok-n">7</span>,
+          <span class="tok-s">"y"</span>: {
+            <span class="tok-s">"expression"</span>: {
+              <span class="tok-s">"wave"</span>: {
+                <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">8000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">2</span>,
+                <span class="tok-s">"max"</span>: <span class="tok-n">9</span>, <span class="tok-s">"phase"</span>: <span class="tok-n">0.7777777777777778</span>
+              }
+            }
+          }
+        },
+        {
+          <span class="tok-s">"x"</span>: <span class="tok-n">8</span>,
+          <span class="tok-s">"y"</span>: {
+            <span class="tok-s">"expression"</span>: {
+              <span class="tok-s">"wave"</span>: {
+                <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">9000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">3</span>,
+                <span class="tok-s">"max"</span>: <span class="tok-n">6</span>, <span class="tok-s">"phase"</span>: <span class="tok-n">0.8888888888888888</span>
+              }
+            }
+          }
+        },
+        {
+          <span class="tok-s">"x"</span>: <span class="tok-n">9</span>,
+          <span class="tok-s">"y"</span>: {
+            <span class="tok-s">"expression"</span>: {
+              <span class="tok-s">"wave"</span>: {
+                <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">10000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">1</span>,
+                <span class="tok-s">"max"</span>: <span class="tok-n">7</span>, <span class="tok-s">"phase"</span>: <span class="tok-n">1</span>
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+</code></pre></div>
+<div class="code" data-lang="c" data-tab="c" data-code="c"><div class="code-head"><span class="code-lang">C</span></div><pre tabindex="0"><code class="language-c"><span class="tok-k">#define</span> ARGAND_APP_IMPLEMENTATION
+<span class="tok-k">#include</span> <span class="tok-s">"argand_app.h"</span>
+
+<span class="tok-k">static</span> <span class="tok-k">const</span> <span class="tok-k">char</span> scene[] =
+    <span class="tok-s">"[\n"</span>
+    <span class="tok-s">"  {\"op\": \"panel\", \"id\": \"screen\", \"fill\": \"#120a13\"},\n"</span>
+    <span class="tok-s">"  {\n"</span>
+    <span class="tok-s">"    \"op\": \"box\", \"id\": \"middle\", \"parent\": \"screen\",\n"</span>
+    <span class="tok-s">"    \"kind\": \"stack\", \"horizontal\": \"center\",\n"</span>
+    <span class="tok-s">"    \"vertical\": \"center\",\n"</span>
+    <span class="tok-s">"    \"item\": {\n"</span>
+    <span class="tok-s">"      \"columns\": {\"min\": 30, \"max\": 30, \"bounded\": true},\n"</span>
+    <span class="tok-s">"      \"rows\": {\"min\": 10, \"max\": 10, \"bounded\": true}\n"</span>
+    <span class="tok-s">"    }\n"</span>
+    <span class="tok-s">"  },\n"</span>
+    <span class="tok-s">"  {\n"</span>
+    <span class="tok-s">"    \"op\": \"plot\", \"id\": \"scatter-drifting\", \"parent\": \"middle\",\n"</span>
+    <span class="tok-s">"    \"kind\": \"scatter\", \"sampling\": \"braille\",\n"</span>
+    <span class="tok-s">"    \"foreground\": \"#c465f5\", \"autoX\": true,\n"</span>
+    <span class="tok-s">"    \"domain\": {\"y\": {\"min\": 0, \"max\": 10}},\n"</span>
+    <span class="tok-s">"    \"data\": [\n"</span>
+    <span class="tok-s">"      {\n"</span>
+    <span class="tok-s">"        \"x\": 1,\n"</span>
+    <span class="tok-s">"        \"y\": {\n"</span>
+    <span class="tok-s">"          \"expression\": {\n"</span>
+    <span class="tok-s">"            \"wave\": {\n"</span>
+    <span class="tok-s">"              \"shape\": \"sine\", \"periodUs\": 7000000, \"min\": 2,\n"</span>
+    <span class="tok-s">"              \"max\": 7, \"phase\": 0.1111111111111111\n"</span>
+    <span class="tok-s">"            }\n"</span>
+    <span class="tok-s">"          }\n"</span>
+    <span class="tok-s">"        }\n"</span>
+    <span class="tok-s">"      },\n"</span>
+    <span class="tok-s">"      {\n"</span>
+    <span class="tok-s">"        \"x\": 2,\n"</span>
+    <span class="tok-s">"        \"y\": {\n"</span>
+    <span class="tok-s">"          \"expression\": {\n"</span>
+    <span class="tok-s">"            \"wave\": {\n"</span>
+    <span class="tok-s">"              \"shape\": \"sine\", \"periodUs\": 8000000, \"min\": 3,\n"</span>
+    <span class="tok-s">"              \"max\": 8, \"phase\": 0.2222222222222222\n"</span>
+    <span class="tok-s">"            }\n"</span>
+    <span class="tok-s">"          }\n"</span>
+    <span class="tok-s">"        }\n"</span>
+    <span class="tok-s">"      },\n"</span>
+    <span class="tok-s">"      {\n"</span>
+    <span class="tok-s">"        \"x\": 3,\n"</span>
+    <span class="tok-s">"        \"y\": {\n"</span>
+    <span class="tok-s">"          \"expression\": {\n"</span>
+    <span class="tok-s">"            \"wave\": {\n"</span>
+    <span class="tok-s">"              \"shape\": \"sine\", \"periodUs\": 9000000, \"min\": 1,\n"</span>
+    <span class="tok-s">"              \"max\": 9, \"phase\": 0.3333333333333333\n"</span>
+    <span class="tok-s">"            }\n"</span>
+    <span class="tok-s">"          }\n"</span>
+    <span class="tok-s">"        }\n"</span>
+    <span class="tok-s">"      },\n"</span>
+    <span class="tok-s">"      {\n"</span>
+    <span class="tok-s">"        \"x\": 4,\n"</span>
+    <span class="tok-s">"        \"y\": {\n"</span>
+    <span class="tok-s">"          \"expression\": {\n"</span>
+    <span class="tok-s">"            \"wave\": {\n"</span>
+    <span class="tok-s">"              \"shape\": \"sine\", \"periodUs\": 10000000, \"min\": 2,\n"</span>
+    <span class="tok-s">"              \"max\": 6, \"phase\": 0.4444444444444444\n"</span>
+    <span class="tok-s">"            }\n"</span>
+    <span class="tok-s">"          }\n"</span>
+    <span class="tok-s">"        }\n"</span>
+    <span class="tok-s">"      },\n"</span>
+    <span class="tok-s">"      {\n"</span>
+    <span class="tok-s">"        \"x\": 5,\n"</span>
+    <span class="tok-s">"        \"y\": {\n"</span>
+    <span class="tok-s">"          \"expression\": {\n"</span>
+    <span class="tok-s">"            \"wave\": {\n"</span>
+    <span class="tok-s">"              \"shape\": \"sine\", \"periodUs\": 6000000, \"min\": 3,\n"</span>
+    <span class="tok-s">"              \"max\": 7, \"phase\": 0.5555555555555556\n"</span>
+    <span class="tok-s">"            }\n"</span>
+    <span class="tok-s">"          }\n"</span>
+    <span class="tok-s">"        }\n"</span>
+    <span class="tok-s">"      },\n"</span>
+    <span class="tok-s">"      {\n"</span>
+    <span class="tok-s">"        \"x\": 6,\n"</span>
+    <span class="tok-s">"        \"y\": {\n"</span>
+    <span class="tok-s">"          \"expression\": {\n"</span>
+    <span class="tok-s">"            \"wave\": {\n"</span>
+    <span class="tok-s">"              \"shape\": \"sine\", \"periodUs\": 7000000, \"min\": 1,\n"</span>
+    <span class="tok-s">"              \"max\": 8, \"phase\": 0.6666666666666666\n"</span>
+    <span class="tok-s">"            }\n"</span>
+    <span class="tok-s">"          }\n"</span>
+    <span class="tok-s">"        }\n"</span>
+    <span class="tok-s">"      },\n"</span>
+    <span class="tok-s">"      {\n"</span>
+    <span class="tok-s">"        \"x\": 7,\n"</span>
+    <span class="tok-s">"        \"y\": {\n"</span>
+    <span class="tok-s">"          \"expression\": {\n"</span>
+    <span class="tok-s">"            \"wave\": {\n"</span>
+    <span class="tok-s">"              \"shape\": \"sine\", \"periodUs\": 8000000, \"min\": 2,\n"</span>
+    <span class="tok-s">"              \"max\": 9, \"phase\": 0.7777777777777778\n"</span>
+    <span class="tok-s">"            }\n"</span>
+    <span class="tok-s">"          }\n"</span>
+    <span class="tok-s">"        }\n"</span>
+    <span class="tok-s">"      },\n"</span>
+    <span class="tok-s">"      {\n"</span>
+    <span class="tok-s">"        \"x\": 8,\n"</span>
+    <span class="tok-s">"        \"y\": {\n"</span>
+    <span class="tok-s">"          \"expression\": {\n"</span>
+    <span class="tok-s">"            \"wave\": {\n"</span>
+    <span class="tok-s">"              \"shape\": \"sine\", \"periodUs\": 9000000, \"min\": 3,\n"</span>
+    <span class="tok-s">"              \"max\": 6, \"phase\": 0.8888888888888888\n"</span>
+    <span class="tok-s">"            }\n"</span>
+    <span class="tok-s">"          }\n"</span>
+    <span class="tok-s">"        }\n"</span>
+    <span class="tok-s">"      },\n"</span>
+    <span class="tok-s">"      {\n"</span>
+    <span class="tok-s">"        \"x\": 9,\n"</span>
+    <span class="tok-s">"        \"y\": {\n"</span>
+    <span class="tok-s">"          \"expression\": {\n"</span>
+    <span class="tok-s">"            \"wave\": {\n"</span>
+    <span class="tok-s">"              \"shape\": \"sine\", \"periodUs\": 10000000, \"min\": 1,\n"</span>
+    <span class="tok-s">"              \"max\": 7, \"phase\": 1\n"</span>
+    <span class="tok-s">"            }\n"</span>
+    <span class="tok-s">"          }\n"</span>
+    <span class="tok-s">"        }\n"</span>
+    <span class="tok-s">"      }\n"</span>
+    <span class="tok-s">"    ]\n"</span>
+    <span class="tok-s">"  }\n"</span>
+    <span class="tok-s">"]\n"</span>;
+
+<span class="tok-k">int</span> <span class="tok-f">main</span>(<span class="tok-k">int</span> argc, <span class="tok-k">char</span> **argv)
+{
+    <span class="tok-k">return</span> <span class="tok-f">argand_app_main</span>(argc, argv, <span class="tok-s">"Scatter: drifting"</span>, scene, <span class="tok-k">NULL</span>, <span class="tok-n">36</span>, <span class="tok-n">14</span>, <span class="tok-k">NULL</span>, <span class="tok-k">NULL</span>);
+}
+</code></pre></div>
+<div class="code" data-lang="rust" data-tab="rust" data-code="rust"><div class="code-head"><span class="code-lang">Rust</span></div><pre tabindex="0"><code class="language-rust"><span class="tok-k">mod</span> argand_app;
+
+<span class="tok-k">use</span> argand::Size;
+
+<span class="tok-k">const</span> SCENE: &amp;str = r##<span class="tok-s">"[
+</span>  {<span class="tok-s">"op"</span>: <span class="tok-s">"panel"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"fill"</span>: <span class="tok-s">"#120a13"</span>},
+  {
+    <span class="tok-s">"op"</span>: <span class="tok-s">"box"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"middle"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"kind"</span>: <span class="tok-s">"stack"</span>,
+    <span class="tok-s">"horizontal"</span>: <span class="tok-s">"center"</span>, <span class="tok-s">"vertical"</span>: <span class="tok-s">"center"</span>,
+    <span class="tok-s">"item"</span>: {
+      <span class="tok-s">"columns"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">30</span>, <span class="tok-s">"max"</span>: <span class="tok-n">30</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>},
+      <span class="tok-s">"rows"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">10</span>, <span class="tok-s">"max"</span>: <span class="tok-n">10</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>}
+    }
+  },
+  {
+    <span class="tok-s">"op"</span>: <span class="tok-s">"plot"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"scatter-drifting"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"middle"</span>,
+    <span class="tok-s">"kind"</span>: <span class="tok-s">"scatter"</span>, <span class="tok-s">"sampling"</span>: <span class="tok-s">"braille"</span>, <span class="tok-s">"foreground"</span>: <span class="tok-s">"#c465f5"</span>,
+    <span class="tok-s">"autoX"</span>: <span class="tok-k">true</span>, <span class="tok-s">"domain"</span>: {<span class="tok-s">"y"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">0</span>, <span class="tok-s">"max"</span>: <span class="tok-n">10</span>}},
+    <span class="tok-s">"data"</span>: [
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">1</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">7000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">2</span>, <span class="tok-s">"max"</span>: <span class="tok-n">7</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.1111111111111111</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">2</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">8000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">3</span>, <span class="tok-s">"max"</span>: <span class="tok-n">8</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.2222222222222222</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">3</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">9000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">1</span>, <span class="tok-s">"max"</span>: <span class="tok-n">9</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.3333333333333333</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">4</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">10000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">2</span>, <span class="tok-s">"max"</span>: <span class="tok-n">6</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.4444444444444444</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">5</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">6000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">3</span>, <span class="tok-s">"max"</span>: <span class="tok-n">7</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.5555555555555556</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">6</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">7000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">1</span>, <span class="tok-s">"max"</span>: <span class="tok-n">8</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.6666666666666666</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">7</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">8000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">2</span>, <span class="tok-s">"max"</span>: <span class="tok-n">9</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.7777777777777778</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">8</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">9000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">3</span>, <span class="tok-s">"max"</span>: <span class="tok-n">6</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.8888888888888888</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">9</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">10000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">1</span>, <span class="tok-s">"max"</span>: <span class="tok-n">7</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">1</span>
+            }
+          }
+        }
+      }
+    ]
+  }
+]<span class="tok-s">"##;
+</span>
+<span class="tok-k">fn</span> <span class="tok-f">main</span>() -&gt; std::process::ExitCode {
+    <span class="tok-k">let</span> size = Size { columns: <span class="tok-n">36</span>, rows: <span class="tok-n">14</span> };
+    argand_app::App::<span class="tok-f">new</span>(<span class="tok-s">"Scatter: drifting"</span>, SCENE, <span class="tok-s">""</span>, size).<span class="tok-f">run</span>()
+}
+</code></pre></div>
+<div class="code" data-lang="go" data-tab="go" data-code="go"><div class="code-head"><span class="code-lang">Go</span></div><pre tabindex="0"><code class="language-go"><span class="tok-k">package</span> main
+
+<span class="tok-k">import</span> (
+	<span class="tok-s">"os"</span>
+
+	argand <span class="tok-s">"github.com/arf-io/argand/bindings/go"</span>
+)
+
+<span class="tok-k">const</span> scene = <span class="tok-s">`[
+  {"op": "panel", "id": "screen", "fill": "#120a13"},
+  {
+    "op": "box", "id": "middle", "parent": "screen", "kind": "stack",
+    "horizontal": "center", "vertical": "center",
+    "item": {
+      "columns": {"min": 30, "max": 30, "bounded": true},
+      "rows": {"min": 10, "max": 10, "bounded": true}
+    }
+  },
+  {
+    "op": "plot", "id": "scatter-drifting", "parent": "middle",
+    "kind": "scatter", "sampling": "braille", "foreground": "#c465f5",
+    "autoX": true, "domain": {"y": {"min": 0, "max": 10}},
+    "data": [
+      {
+        "x": 1,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 7000000, "min": 2, "max": 7,
+              "phase": 0.1111111111111111
+            }
+          }
+        }
+      },
+      {
+        "x": 2,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 8000000, "min": 3, "max": 8,
+              "phase": 0.2222222222222222
+            }
+          }
+        }
+      },
+      {
+        "x": 3,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 9000000, "min": 1, "max": 9,
+              "phase": 0.3333333333333333
+            }
+          }
+        }
+      },
+      {
+        "x": 4,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 10000000, "min": 2, "max": 6,
+              "phase": 0.4444444444444444
+            }
+          }
+        }
+      },
+      {
+        "x": 5,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 6000000, "min": 3, "max": 7,
+              "phase": 0.5555555555555556
+            }
+          }
+        }
+      },
+      {
+        "x": 6,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 7000000, "min": 1, "max": 8,
+              "phase": 0.6666666666666666
+            }
+          }
+        }
+      },
+      {
+        "x": 7,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 8000000, "min": 2, "max": 9,
+              "phase": 0.7777777777777778
+            }
+          }
+        }
+      },
+      {
+        "x": 8,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 9000000, "min": 3, "max": 6,
+              "phase": 0.8888888888888888
+            }
+          }
+        }
+      },
+      {
+        "x": 9,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 10000000, "min": 1, "max": 7,
+              "phase": 1
+            }
+          }
+        }
+      }
+    ]
+  }
+]`</span>
+
+<span class="tok-k">func</span> <span class="tok-f">main</span>() {
+	app := &amp;App{Title: <span class="tok-s">"Scatter: drifting"</span>, Steps: scene, Size: argand.Size{Columns: <span class="tok-n">36</span>, Rows: <span class="tok-n">14</span>}}
+	os.<span class="tok-f">Exit</span>(app.<span class="tok-f">Main</span>(os.Args[<span class="tok-n">1</span>:]))
+}
+</code></pre></div>
+<div class="code" data-lang="python" data-tab="python" data-code="python"><div class="code-head"><span class="code-lang">Python</span></div><pre tabindex="0"><code class="language-python"><span class="tok-k">import</span> sys
+
+<span class="tok-k">from</span> argand_app <span class="tok-k">import</span> App
+
+SCENE = r<span class="tok-s">"""[
+  {"op": "panel", "id": "screen", "fill": "#120a13"},
+  {
+    "op": "box", "id": "middle", "parent": "screen", "kind": "stack",
+    "horizontal": "center", "vertical": "center",
+    "item": {
+      "columns": {"min": 30, "max": 30, "bounded": true},
+      "rows": {"min": 10, "max": 10, "bounded": true}
+    }
+  },
+  {
+    "op": "plot", "id": "scatter-drifting", "parent": "middle",
+    "kind": "scatter", "sampling": "braille", "foreground": "#c465f5",
+    "autoX": true, "domain": {"y": {"min": 0, "max": 10}},
+    "data": [
+      {
+        "x": 1,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 7000000, "min": 2, "max": 7,
+              "phase": 0.1111111111111111
+            }
+          }
+        }
+      },
+      {
+        "x": 2,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 8000000, "min": 3, "max": 8,
+              "phase": 0.2222222222222222
+            }
+          }
+        }
+      },
+      {
+        "x": 3,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 9000000, "min": 1, "max": 9,
+              "phase": 0.3333333333333333
+            }
+          }
+        }
+      },
+      {
+        "x": 4,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 10000000, "min": 2, "max": 6,
+              "phase": 0.4444444444444444
+            }
+          }
+        }
+      },
+      {
+        "x": 5,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 6000000, "min": 3, "max": 7,
+              "phase": 0.5555555555555556
+            }
+          }
+        }
+      },
+      {
+        "x": 6,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 7000000, "min": 1, "max": 8,
+              "phase": 0.6666666666666666
+            }
+          }
+        }
+      },
+      {
+        "x": 7,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 8000000, "min": 2, "max": 9,
+              "phase": 0.7777777777777778
+            }
+          }
+        }
+      },
+      {
+        "x": 8,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 9000000, "min": 3, "max": 6,
+              "phase": 0.8888888888888888
+            }
+          }
+        }
+      },
+      {
+        "x": 9,
+        "y": {
+          "expression": {
+            "wave": {
+              "shape": "sine", "periodUs": 10000000, "min": 1, "max": 7,
+              "phase": 1
+            }
+          }
+        }
+      }
+    ]
+  }
+]"""</span>
+
+<span class="tok-k">if</span> __name__ == <span class="tok-s">"__main__"</span>:
+    sys.<span class="tok-f">exit</span>(<span class="tok-f">App</span>(<span class="tok-s">"Scatter: drifting"</span>, SCENE, <span class="tok-s">""</span>, <span class="tok-n">36</span>, <span class="tok-n">14</span>).<span class="tok-f">main</span>(sys.argv[<span class="tok-n">1</span>:]))
+</code></pre></div>
+<div class="code" data-lang="typescript" data-tab="typescript" data-code="typescript"><div class="code-head"><span class="code-lang">TypeScript</span></div><pre tabindex="0"><code class="language-typescript"><span class="tok-k">import</span> { run } <span class="tok-k">from</span> <span class="tok-s">"./argand_app.ts"</span>;
+
+<span class="tok-k">const</span> scene = [
+  {<span class="tok-s">"op"</span>: <span class="tok-s">"panel"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"fill"</span>: <span class="tok-s">"#120a13"</span>},
+  {
+    <span class="tok-s">"op"</span>: <span class="tok-s">"box"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"middle"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"kind"</span>: <span class="tok-s">"stack"</span>,
+    <span class="tok-s">"horizontal"</span>: <span class="tok-s">"center"</span>, <span class="tok-s">"vertical"</span>: <span class="tok-s">"center"</span>,
+    <span class="tok-s">"item"</span>: {
+      <span class="tok-s">"columns"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">30</span>, <span class="tok-s">"max"</span>: <span class="tok-n">30</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>},
+      <span class="tok-s">"rows"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">10</span>, <span class="tok-s">"max"</span>: <span class="tok-n">10</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>}
+    }
+  },
+  {
+    <span class="tok-s">"op"</span>: <span class="tok-s">"plot"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"scatter-drifting"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"middle"</span>,
+    <span class="tok-s">"kind"</span>: <span class="tok-s">"scatter"</span>, <span class="tok-s">"sampling"</span>: <span class="tok-s">"braille"</span>, <span class="tok-s">"foreground"</span>: <span class="tok-s">"#c465f5"</span>,
+    <span class="tok-s">"autoX"</span>: <span class="tok-k">true</span>, <span class="tok-s">"domain"</span>: {<span class="tok-s">"y"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">0</span>, <span class="tok-s">"max"</span>: <span class="tok-n">10</span>}},
+    <span class="tok-s">"data"</span>: [
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">1</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">7000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">2</span>, <span class="tok-s">"max"</span>: <span class="tok-n">7</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.1111111111111111</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">2</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">8000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">3</span>, <span class="tok-s">"max"</span>: <span class="tok-n">8</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.2222222222222222</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">3</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">9000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">1</span>, <span class="tok-s">"max"</span>: <span class="tok-n">9</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.3333333333333333</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">4</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">10000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">2</span>, <span class="tok-s">"max"</span>: <span class="tok-n">6</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.4444444444444444</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">5</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">6000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">3</span>, <span class="tok-s">"max"</span>: <span class="tok-n">7</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.5555555555555556</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">6</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">7000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">1</span>, <span class="tok-s">"max"</span>: <span class="tok-n">8</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.6666666666666666</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">7</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">8000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">2</span>, <span class="tok-s">"max"</span>: <span class="tok-n">9</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.7777777777777778</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">8</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">9000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">3</span>, <span class="tok-s">"max"</span>: <span class="tok-n">6</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">0.8888888888888888</span>
+            }
+          }
+        }
+      },
+      {
+        <span class="tok-s">"x"</span>: <span class="tok-n">9</span>,
+        <span class="tok-s">"y"</span>: {
+          <span class="tok-s">"expression"</span>: {
+            <span class="tok-s">"wave"</span>: {
+              <span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">10000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">1</span>, <span class="tok-s">"max"</span>: <span class="tok-n">7</span>,
+              <span class="tok-s">"phase"</span>: <span class="tok-n">1</span>
+            }
+          }
+        }
+      }
+    ]
+  }
+];
+
+process.exitCode = <span class="tok-k">await</span> <span class="tok-f">run</span>({
+  title: <span class="tok-s">"Scatter: drifting"</span>, steps: JSON.<span class="tok-f">stringify</span>(scene), live: <span class="tok-s">""</span>, columns: <span class="tok-n">36</span>, rows: <span class="tok-n">14</span>,
+});
+</code></pre></div>
+</div>
+<p data-pack>This look comes with the SDK, in a <a href="../../docs/packs/">pack</a>. Where the pack is registered, one command places it: <code>{&quot;op&quot;:&quot;place&quot;,&quot;pack&quot;:&quot;operations&quot;,&quot;component&quot;:&quot;scatter&quot;,&quot;id&quot;:&quot;scatter&quot;}</code></p>
+</section>
+<h2 id="settings">Settings</h2>
+<h3 id="plot"><code>plot</code></h3><p>Bars, pie, donut, scatter, line or edges on a sampled grid.</p><p>Its C functions are <code>argand_plot_mount</code> and <code>argand_plot_set</code>.</p>
+<div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>kind</code></td><td><code>bars</code> <code>pie</code> <code>donut</code> <code>scatter</code> <code>line</code> <code>edges</code></td><td>bars, pie, donut, scatter, line, or edges (pairs of points joined).</td></tr><tr><td><code>data</code></td><td>list of object</td><td>Samples: bars and pies read y, edges take endpoint pairs.</td></tr><tr><td><code>dataLimit</code></td><td>integer, 0 to 65536</td><td>Use only this many data points; zero uses all.</td></tr><tr><td><code>sampleStride</code></td><td>integer, 0 to 65536</td><td>Use every nth point; zero or one uses every point.</td></tr><tr><td><code>domain</code></td><td>object</td><td>The span of x and y the plot shows.</td></tr><tr><td><code>autoX</code></td><td>boolean</td><td>Fit x to the data instead of the domain.</td></tr><tr><td><code>autoY</code></td><td>boolean</td><td>Fit y to the data instead of the domain.</td></tr><tr><td><code>baseline</code></td><td>number</td><td>Bars extend from this value to each point's y.</td></tr><tr><td><code>holeRatio</code></td><td>number, 0 to 1</td><td>A donut's inner radius as a share of the outer; zero is 0.5.</td></tr><tr><td><code>cellAspect</code></td><td>number, 0 to 16</td><td>A cell's width over its height; zero is 0.5.</td></tr><tr><td><code>equalUnits</code></td><td>boolean</td><td>One unit of x is as long as one of y on screen.</td></tr><tr><td><code>sampleColors</code></td><td>boolean</td><td>Each point keeps its own color instead of the foreground.</td></tr><tr><td><code>ascii</code></td><td>boolean</td><td>Draw with ASCII characters (braille sampling ignored).</td></tr><tr><td><code>sampling</code></td><td><code>cell</code> <code>half-block</code> <code>braille</code> <code>hybrid</code> <code>quadrant</code> <code>sextant</code> <code>octant</code> <code>wedge</code> <code>finest</code> <code>shapes</code> <code>glow</code> <code>shades</code> <code>shapes-sextants</code></td><td>How samples become cells: whole cells, half blocks, braille dots, or a mix of half blocks and braille.</td></tr><tr><td><code>preferred</code></td><td>object</td><td>The size the plot asks for.</td></tr><tr><td><code>foreground</code></td><td>color</td><td>The color of the marks.</td></tr><tr><td><code>background</code></td><td>color</td><td>The color behind the marks.</td></tr><tr><td><code>reveal</code></td><td>object</td><td>The plot uncovered over time: a wipe, or bars growing.</td></tr><tr><td><code>barFill</code></td><td>number, 0 to 1</td><td>The share of its slot each bar covers, 0 to 1; zero is 0.8.</td></tr><tr><td><code>barGap</code></td><td>integer, 0 to 65535</td><td>Sample columns cut from the trailing edge of a wide bar.</td></tr><tr><td><code>barSnap</code></td><td>boolean</td><td>Slots are whole sample columns, packed from the leading edge.</td></tr><tr><td><code>startDegrees</code></td><td>number</td><td>Where the first slice begins, clockwise from twelve o'clock.</td></tr><tr><td><code>sweepDegrees</code></td><td>number</td><td>The arc the slices share; zero is 360.</td></tr><tr><td><code>visibleDegrees</code></td><td>number</td><td>The arc drawn from the start; zero draws the whole sweep.</td></tr><tr><td><code>counterclockwise</code></td><td>boolean</td><td>Slices run counterclockwise.</td></tr><tr><td><code>rimInset</code></td><td>number</td><td>Sample columns cut from the outer radius.</td></tr><tr><td><code>sampleCenters</code></td><td>boolean</td><td>Map the domain onto sample centers, so both ends land on a sample.</td></tr><tr><td><code>marker</code></td><td><code>point</code> <code>plus</code></td><td>A scatter mark: a point or a plus.</td></tr><tr><td><code>average</code></td><td><code>linear</code> <code>srgb</code> <code>srgb-floor</code> <code>oklab</code> <code>oklch</code> <code>hsl</code> <code>last</code></td><td>How samples sharing a cell are averaged into its color.</td></tr><tr><td><code>barHorizontal</code></td><td>boolean</td><td>Bars run left to right.</td></tr><tr><td><code>radius</code></td><td>number</td><td>Outer radius in sample columns; zero fits the box.</td></tr><tr><td><code>center</code></td><td>list of number</td><td>[x, y] circle center in cells, with a radius.</td></tr><tr><td><code>turn</code></td><td>callback</td><td>Slice turn at an offset: ArgandResult (*)(void *, ArgandPoint, double *).</td></tr><tr><td><code>lineRule</code></td><td><code>rounded</code> <code>bresenham</code> <code>cut-bresenham</code></td><td>How lines choose their samples: rounded along the major axis, Bresenham, or cut to the view first and then Bresenham.</td></tr><tr><td><code>ground</code></td><td>object</td><td>What the samples are drawn over: the background, or what lies beneath.</td></tr><tr><td><code>cellRule</code></td><td><code>mean</code> <code>block</code></td><td>Cell sampling: mean writes a space over the mean of a tile; block writes a full block in the covered samples' mean.</td></tr><tr><td><code>ink</code></td><td>callback</td><td>Per-sample ink: ArgandResult (*)(void *, const ArgandPlotInkAt *, ArgandRgba *).</td></tr><tr><td><code>inkRepaintUs</code></td><td>integer</td><td>Repaint this often for a moving ink, in microseconds; zero repaints only on change.</td></tr><tr><td><code>samplePaint</code></td><td>object</td><td>A paint for every lit sample, in place of the point colors.</td></tr></tbody></table></div>
+<details><summary><code>data</code> 3 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>data[].x</code></td><td>number</td><td>The point's x, in the domain's units.</td></tr><tr><td><code>data[].y</code></td><td>number</td><td>The point's y, in the domain's units.</td></tr><tr><td><code>data[].color</code></td><td>color</td><td>Used with sampleColors.</td></tr></tbody></table></div></details>
+
+
+<details><summary><code>domain</code> 2 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>domain.x</code></td><td>object</td><td>The span of x the plot shows.</td></tr><tr><td><code>domain.y</code></td><td>object</td><td>The span of y the plot shows.</td></tr></tbody></table></div><details><summary><code>domain.x</code> 2 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>domain.x.min</code></td><td>number</td><td>The least x shown.</td></tr><tr><td><code>domain.x.max</code></td><td>number</td><td>The greatest x shown.</td></tr></tbody></table></div></details><details><summary><code>domain.y</code> 2 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>domain.y.min</code></td><td>number</td><td>The least y shown.</td></tr><tr><td><code>domain.y.max</code></td><td>number</td><td>The greatest y shown.</td></tr></tbody></table></div></details></details>
+
+
+
+
+
+
+
+
+
+<details><summary><code>preferred</code> 2 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>preferred.columns</code></td><td>integer, 0 to 65535</td><td>Columns the element asks for; zero takes what it is given.</td></tr><tr><td><code>preferred.rows</code></td><td>integer, 0 to 65535</td><td>Rows the element asks for; zero takes what it is given.</td></tr></tbody></table></div></details>
+
+
+<details><summary><code>reveal</code> 4 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>reveal.startUs</code></td><td>integer</td><td>When the reveal starts, in microseconds of the element's clock.</td></tr><tr><td><code>reveal.durationUs</code></td><td>integer</td><td>How long the reveal takes, in microseconds; zero shows everything at once.</td></tr><tr><td><code>reveal.easing</code></td><td><code>linear</code> <code>ease-in</code> <code>ease-out</code> <code>ease-in-out</code> <code>smooth</code> <code>smoother</code> <code>sine</code> <code>step-start</code> <code>step-end</code> <code>cubic-in-out</code> <code>bounce-out</code></td><td>How the reveal speeds up and slows down over its duration.</td></tr><tr><td><code>reveal.style</code></td><td><code>wipe</code> <code>grow</code></td><td>wipe uncovers from the leading edge; grow raises bars from the baseline (pies and donuts always sweep).</td></tr></tbody></table></div></details>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<details><summary><code>ground</code> 3 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>ground.kind</code></td><td><code>fill</code> <code>beneath</code></td><td>Fill the ground, or let what lies beneath show.</td></tr><tr><td><code>ground.inkAlpha</code></td><td>number</td><td>How strongly each covered sample's ink lies over its ground, 0 to 1; zero is 1.</td></tr><tr><td><code>ground.mix</code></td><td>object</td><td>How the ink mixes over the ground beneath (with ground beneath).</td></tr></tbody></table></div><details><summary><code>ground.mix</code> 4 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>ground.mix.ink</code></td><td><code>keep</code> <code>tinted</code> <code>all</code></td><td>Whether the glyphs beneath take the new color's tint: keep their ink, tint only glyphs that shade a cell, or tint all.</td></tr><tr><td><code>ground.mix.erase</code></td><td><code>none</code> <code>text</code> <code>all</code></td><td>What the new color removes beneath it: nothing, text (glyphs that are not decorative), or every glyph.</td></tr><tr><td><code>ground.mix.rounding</code></td><td><code>nearest</code> <code>truncate-permille</code></td><td>How a channel moves toward the new color by a coverage: nearest (floor(c + (t - c) a + 1/2)) or in whole permille, truncated.</td></tr><tr><td><code>ground.mix.width</code></td><td>object</td><td>How wide the glyphs beneath are measured; absent measures every glyph as one column.</td></tr></tbody></table></div><details><summary><code>ground.mix.width</code> 2 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>ground.mix.width.ambiguous</code></td><td>integer, 1 to 2<br>at first <code>1</code></td><td>Columns of East Asian ambiguous characters.</td></tr><tr><td><code>ground.mix.width.emoji</code></td><td>integer, 1 to 2<br>at first <code>2</code></td><td>Columns of emoji presentation.</td></tr></tbody></table></div></details></details></details>
+
+
+
+<details><summary><code>samplePaint</code> 5 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>samplePaint.paint</code></td><td>resource</td><td>Colors every lit sample.</td></tr><tr><td><code>samplePaint.origin</code></td><td>list of number</td><td>[x, y] of the node's (0, 0) in the paint's space.</td></tr><tr><td><code>samplePaint.index</code></td><td>number</td><td>The paint index the samples are taken at.</td></tr><tr><td><code>samplePaint.conversion</code></td><td>object</td><td>How the paint's colors become bytes.</td></tr><tr><td><code>samplePaint.repaintUs</code></td><td>integer</td><td>Repaint the samples this often, in microseconds; zero paints them once.</td></tr></tbody></table></div><details><summary><code>samplePaint.conversion</code> 4 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>samplePaint.conversion.gamut</code></td><td><code>clip</code> <code>reduce-chroma</code> <code>reject</code></td><td>Outside what sRGB shows: clip, reduce chroma until it fits, or reject the color.</td></tr><tr><td><code>samplePaint.conversion.rounding</code></td><td><code>encoded</code> <code>linear</code></td><td>How a channel becomes a byte: encoded (the nearest byte) or linear (the byte nearest in linear light).</td></tr><tr><td><code>samplePaint.conversion.chromaSteps</code></td><td>integer, 0 to 255</td><td>Bisection steps of reduce-chroma; zero is 40, and fewer stop at a slightly lower chroma.</td></tr><tr><td><code>samplePaint.conversion.trig</code></td><td><code>stock</code> <code>table</code> <code>bundled</code></td><td>The sine and cosine that turn an OKLCH hue into OKLab axes: the stock ones, a table, or the bundled functions.</td></tr></tbody></table></div></details></details>
+<p>Every element also takes the settings that <a href="../../docs/scene/">scene documents</a> describe for all of them: its place in the tree, its states and its style rules.</p>
+</article>
+<nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-prev" href="../../docs/pie-chart/" rel="prev"><span class="dx-pager-label"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 6 10l6 6"/></svg>Previous</span><span class="dx-pager-title">Pie chart</span></a><a class="dx-next" href="../../docs/graph/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">Graph</span></a></nav>
+</main>
+<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#code">Code</a></li><li class="l2"><a href="#settings">Settings</a></li><li class="l3"><a href="#plot">plot</a></li></ul></nav></div>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+
+<script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
+<script type="module" src="../../js/live.mjs?v=d611f53a7c72"></script>
+</body>
+</html>

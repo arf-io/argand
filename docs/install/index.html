@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en" class="dx" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
+<script src="../../js/theme.js?v=e1b420297094"></script>
+<title>Install and compatibility | Argand</title>
+<meta name="description" content="Install the SDK, choose the optional parts, check your platform, and fix a setup that fails.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Install and compatibility | Argand">
+<meta property="og:description" content="Install the SDK, choose the optional parts, check your platform, and fix a setup that fails.">
+<meta property="og:url" content="https://argand.dev/docs/install/">
+<link rel="canonical" href="https://argand.dev/docs/install/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
+</head>
+<body class="dx-body">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="topbar"><div class="inner">
+<button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+</div></header>
+<div class="dx-layout has-toc" data-docs="../">
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/" aria-current="page">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<main class="dx-main" id="content" tabindex="-1">
+<p class="dx-eyebrow">Start</p>
+<article class="prose">
+<h1 id="install-and-compatibility">Install and compatibility</h1>
+<p>Install the SDK into a directory of its own, a prefix, and point your project
+at it. The prefix holds the C headers, the static libraries, the CMake files
+and the licences, for one operating system, processor and compiler. Rust,
+Python and Go use the same prefix. TypeScript does not need it: its npm
+package brings the library as WebAssembly.
+<a href="../../docs/bindings/">Language packages and what each covers</a></p>
+<h2 id="build-and-install-the-native-sdk"><a class="anchor" href="#build-and-install-the-native-sdk">Build and install the native SDK</a></h2>
+<p>From the SDK source directory, run the Release build, tests and install
+into a fresh prefix. The same commands work with CMake's single- and
+multi-configuration generators. The example below uses a POSIX shell.
+On Windows, pass an absolute prefix appropriate to your shell.</p>
+<div class="code" data-lang="sh"><div class="code-head"><span class="code-lang">Shell</span></div><pre tabindex="0"><code class="language-sh">cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release --config Release --parallel
+ctest --test-dir build-release -C Release --output-on-failure
+cmake --install build-release --config Release --prefix <span class="tok-s">"$PWD/argand-install"</span>
+</code></pre></div>
+<p>Configure the downstream project with <code>CMAKE_PREFIX_PATH</code> set to that
+prefix. Request the components the application needs.</p>
+<div class="code" data-lang="cmake"><div class="code-head"><span class="code-lang">CMake</span></div><pre tabindex="0"><code class="language-cmake"><span class="tok-k">find_package</span>(Argand CONFIG REQUIRED COMPONENTS argand)
+<span class="tok-k">target_link_libraries</span>(my_app PRIVATE Argand::argand)
+</code></pre></div>
+<div class="table"><table><thead><tr><th>Installed component</th><th>CMake target</th><th>Scope</th></tr></thead><tbody><tr><td><code>argand</code></td><td><code>Argand::argand</code></td><td>Portable component tree, frames, input decoding, controls, animation, text and presentation.</td></tr><tr><td><code>gpu</code></td><td><code>Argand::gpu</code></td><td>A painter for shaders: OpenGL ES 3 through EGL, found while the program runs. Where a computer has neither, as on macOS and Windows, it opens nothing and the shader's fallback is shown.</td></tr><tr><td><code>posix_host</code></td><td><code>Argand::posix_host</code></td><td>POSIX tty ownership and polling.</td></tr><tr><td><code>web_host</code></td><td><code>Argand::web_host</code></td><td>A tree served to browsers on a loopback address (POSIX; needs Python 3 to build).</td></tr><tr><td><code>gtk_host</code></td><td><code>Argand::gtk_host</code></td><td>A tree shown in a GTK 4 window (needs GTK 4 development files at build time, and the consumer's own <code>find_package</code> finds <code>gtk4</code> through pkg-config to use it).</td></tr><tr><td><code>windows_host</code></td><td><code>Argand::windows_host</code></td><td>Win32 console ownership and polling.</td></tr><tr><td><code>graph</code></td><td><code>Argand::graph</code></td><td>Graph layout, views and matching public types.</td></tr><tr><td><code>spatial</code></td><td><code>Argand::spatial</code></td><td>Geometry, transforms, cameras, clipping, meshes and surface contact.</td></tr><tr><td><code>simulation</code></td><td><code>Argand::simulation</code></td><td>Surface and fluid simulation. Requires <code>spatial</code>.</td></tr></tbody></table></div>
+<p>The default native build includes the extensions and the terminal adapter
+available for its target. To install just the portable core, configure a
+separate build directory and prefix with these options.</p>
+<div class="code" data-lang="sh"><div class="code-head"><span class="code-lang">Shell</span></div><pre tabindex="0"><code class="language-sh">cmake -S . -B build-minimal -DCMAKE_BUILD_TYPE=Release \
+  -DARGAND_BUILD_GRAPH=OFF -DARGAND_BUILD_SPATIAL=OFF \
+  -DARGAND_BUILD_SIMULATION=OFF -DARGAND_BUILD_GPU=OFF \
+  -DARGAND_BUILD_POSIX_HOST=OFF \
+  -DARGAND_BUILD_WEB_HOST=OFF -DARGAND_BUILD_GTK_HOST=OFF \
+  -DARGAND_BUILD_WINDOWS_HOST=OFF
+</code></pre></div>
+<p>The package also sets <code>Argand_C_COMPILER_ID</code>, CMake's id of the C compiler
+that built the installed libraries (<code>GNU</code>, <code>Clang</code>, <code>AppleClang</code> and so on).
+It is an addition to the variables the package set before; none was removed or
+renamed. A consumer of an SDK built with <code>-DARGAND_SANITIZE=ON</code> reads it to
+link the sanitizer runtime that matches the archives: the Rust binding's build
+script does. Only the variable is published. The Rust crate writes its own copy
+into its build directory, which is not part of the install.</p>
+<p><code>Argand_INSTALLED_COMPONENTS</code> reports the package contents. Use
+<code>OPTIONAL_COMPONENTS</code> to probe an optional feature, then test for its
+imported target before linking. Use a fresh destination when switching
+from a complete install to a minimal one so that installed files describe
+the selected build. <a href="../../docs/packages/">Dependency table</a></p>
+<h2 id="runtime-and-source-compatibility"><a class="anchor" href="#runtime-and-source-compatibility">Runtime and source compatibility</a></h2>
+<p>Match the application to the installed headers and libraries. Before 1.0,
+each minor version of the CMake package is a line of its own: a program that
+asks for 0.1 takes an installed 0.1.x and not 0.2. From 1.0 on the package
+uses same-major compatibility, with the installed version at least as recent
+as the request: a program that asks for 1.0 takes an installed 1.1. A version-free
+<code>find_package</code> resolves the selected prefix. It is appropriate when the
+application already pins that prefix.</p>
+<p>For a binary adapter, compare <code>argand_abi_version()</code> with the installed
+<code>ARGAND_ABI_VERSION</code> before creating handles. The current ABI version is
+<code>3</code>. Public declarations and documented behavior are the compatibility
+surface. A native calling-contract break requires a new ABI version.
+Keep handles, callback storage, and borrowed frame or text views within
+the lifetime rules of their originating SDK. Serialize access to each
+native object. <a href="../../docs/abi/">ABI and lifetime guide</a></p>
+<p>Unicode behavior uses the SDK's pinned Unicode data. Applications can query
+<code>argand_unicode_version()</code> in C. Treat grapheme boundaries, bidi ordering and
+terminal widths as properties of the selected SDK data and width policy.
+Persist application text as counted UTF-8 and application state in a
+documented format for that state. <a href="../../docs/contracts/#terminal-text-layout-and-caret-mapping">Text contracts</a></p>
+<h2 id="platform-qualification"><a class="anchor" href="#platform-qualification">Platform qualification</a></h2>
+<p>An ABI 3 release archive records its source commit, ABI, target, compiler
+and installed components in <code>BUILD-INFO.json</code>. Use the receipts for that
+commit to check the tested profiles and terminal paths. The CMake project
+and language package versions are separate from the native ABI number.</p>
+<div class="table"><table><thead><tr><th>Target</th><th>ABI 3 validation</th></tr></thead><tbody><tr><td>macOS arm64</td><td>Build both native profiles and run the relocated C/C++ consumers. The complete profile includes the POSIX tty tests.</td></tr><tr><td>Linux arm64 and x86_64</td><td>Qualify GNU libc and musl separately. Match the architecture, libc and profile of the archive to the runtime.</td></tr><tr><td>Windows x86_64</td><td>Native MSVC builds and installed consumers run on Windows 11. The complete profile supports Windows Terminal and the inbox Console Host. The <a href="../../docs/windows-console-test/">foreground checks</a> cover Unicode paste, pointer input, scrollback and console shutdown. MinGW produces PE/COFF binaries.</td></tr><tr><td>wasm32-wasi</td><td>The TypeScript reactor runs in a WebAssembly host with caller-supplied I/O. The Gallery also compares browser renders with native output.</td></tr></tbody></table></div>
+<p>On Linux, use a wheel built for the environment's architecture, Python
+version and C library. Choose the terminal color and width policy for the
+actual display. POSIX capability suggestions use the supplied terminal
+hints. Windows uses native console records and VT output, with pointer
+delivery depending on the console's input settings. <a href="../../docs/contracts/#posix-terminal-host">POSIX host contract</a> · <a href="../../docs/windows-host/">Windows host contract</a></p>
+<p>Monochrome output retains glyphs and drops cell colors. Use a text or
+glyph cue for state such as focus, selection or a draft caret when the
+terminal reports monochrome. Field Log's footer illustrates this approach.
+<a href="../../docs/quickstart/">Field Log quickstart</a></p>
+<h2 id="resolve-common-setup-problems"><a class="anchor" href="#resolve-common-setup-problems">Resolve common setup problems</a></h2>
+<div class="table"><table><thead><tr><th>Symptom</th><th>What to check</th></tr></thead><tbody><tr><td>CMake finds another SDK installation</td><td>Configure in a fresh downstream build directory with the absolute <code>CMAKE_PREFIX_PATH</code> of the selected SDK. Check the imported targets and <code>Argand_INSTALLED_COMPONENTS</code>.</td></tr><tr><td>CMake reports a required component missing</td><td>Select that component when building the SDK and install into a fresh prefix. A portable-core consumer can ask CMake to discover optional components without requiring them.</td></tr><tr><td>A binding uses an old header or archive</td><td>Point Python and Rust at the current <code>ARGAND_SDK_PREFIX</code> and rebuild. Rerun Go's <code>argand-config</code> and apply its generated build flags.</td></tr><tr><td>Rust cannot generate declarations</td><td>Set <code>LIBCLANG_PATH</code> to the directory containing the compatible libclang and confirm that CMake resolves the SDK for the Cargo target.</td></tr><tr><td>Python cannot preprocess the SDK headers on Windows</td><td>Start an x64 Visual Studio developer shell with the Windows SDK and select a matching C SDK prefix.</td></tr><tr><td>TypeScript loads the wrong module</td><td>Use the module bytes associated with the installed JavaScript package and load them through its documented host API.</td></tr><tr><td>A terminal glyph clips or shows a replacement</td><td>Check the negotiated width and glyph capabilities. Use plain, monochrome or indexed presentation for the capabilities the host reports.</td></tr></tbody></table></div>
+<p>Installed SDK files include the Apache 2.0 license, its NOTICE file and the Unicode license. The TypeScript
+package also carries the notices for its linked WASI runtime. Keep the
+notices with redistributed SDK artifacts. <a href="https://github.com/arf-io/argand/blob/main/LICENSE">Apache 2.0 license</a> · <a href="https://github.com/arf-io/argand/blob/main/NOTICE">NOTICE</a> · <a href="https://github.com/arf-io/argand/blob/main/unicode/17.0.0/LICENSE.txt">Unicode data notice</a></p>
+</article>
+<p class="dx-source"><a class="dx-edit" href="https://github.com/arf-io/argand/blob/main/docs/COMPATIBILITY.md"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg>Edit this page</a><span>This page is <code>docs/COMPATIBILITY.md</code> in the repository.</span></p>
+<nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-prev" href="../../docs/quickstart/" rel="prev"><span class="dx-pager-label"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 6 10l6 6"/></svg>Previous</span><span class="dx-pager-title">Quickstart</span></a><a class="dx-next" href="../../docs/releases/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">Release builds</span></a></nav>
+</main>
+<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#build-and-install-the-native-sdk">Build and install the native SDK</a></li><li class="l2"><a href="#runtime-and-source-compatibility">Runtime and source compatibility</a></li><li class="l2"><a href="#platform-qualification">Platform qualification</a></li><li class="l2"><a href="#resolve-common-setup-problems">Resolve common setup problems</a></li></ul></nav></div>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+
+<script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
+</body>
+</html>

@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en" class="dx" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
+<script src="../../js/theme.js?v=e1b420297094"></script>
+<title>Scenes: a screen from JSON commands | Argand</title>
+<meta name="description" content="Describe a screen in JSON commands, then change it by sending more.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Scenes: a screen from JSON commands | Argand">
+<meta property="og:description" content="Describe a screen in JSON commands, then change it by sending more.">
+<meta property="og:url" content="https://argand.dev/docs/scene/">
+<link rel="canonical" href="https://argand.dev/docs/scene/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
+</head>
+<body class="dx-body">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="topbar"><div class="inner">
+<button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+</div></header>
+<div class="dx-layout has-toc" data-docs="../">
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/" aria-current="page">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<main class="dx-main" id="content" tabindex="-1">
+<p class="dx-eyebrow">Build</p>
+<article class="prose">
+<h1 id="scenes-a-screen-from-json-commands">Scenes: a screen from JSON commands</h1>
+<p>With <code>&lt;argand/scene.h&gt;</code> you build a screen by sending it JSON commands, and
+change it by sending more. The first command with an <code>id</code> makes a part, and a
+later one with the same <code>id</code> changes it. The scene keeps the tree, the values
+the parts read, the rules that fire when a value changes, the commands set
+for later and the events that came in. The JSON reader and writer
+(<code>&lt;argand/json.h&gt;</code>) and the expressions (<code>&lt;argand/expression.h&gt;</code>) can also
+be used on their own.</p>
+<p>The value layer (<code>define</code>, <code>set</code>, <code>bind</code>, <code>remove-value</code>, <code>trigger</code>,
+<code>remove-trigger</code>, <code>schedule</code>, <code>cancel-schedule</code>, <code>batch</code>, <code>emit-intent</code>,
+<code>ack-intent</code>) is described below. The component vocabulary is
+the SDK's own: one element op per stock component, with fields that mirror
+the component's options record, and resource ops for the objects elements
+share (art, fonts, palettes, paints, materials, frames, meshes, images).</p>
+<h2 id="using-a-scene"><a class="anchor" href="#using-a-scene">Using a scene</a></h2>
+<div class="code" data-lang="c" data-tab="c"><div class="code-head"><span class="code-lang">C</span></div><pre tabindex="0"><code class="language-c">ArgandScene *scene;
+<span class="tok-f">argand_scene_create</span>(<span class="tok-k">NULL</span>, <span class="tok-k">NULL</span>, &amp;scene);          <span class="tok-c">/* zero options: stock limits, 120 value steps/s */</span>
+<span class="tok-f">argand_scene_register_stock</span>(scene);               <span class="tok-c">/* value layer + stock components */</span>
+<span class="tok-f">argand_scene_register_spatial</span>(scene);             <span class="tok-c">/* optional: model view, 3D graph, backdrop, layer view */</span>
+<span class="tok-f">argand_scene_register_simulation</span>(scene);          <span class="tok-c">/* optional: the simulation view (simulation library) */</span>
+<span class="tok-f">argand_scene_command</span>(scene, (ArgandByteView){json, length});   <span class="tok-c">/* one object or an array: one transaction */</span>
+<span class="tok-f">argand_scene_advance</span>(scene, now_us, ARGAND_MOTION_FULL);
+<span class="tok-f">argand_scene_render</span>(scene, (ArgandCellSize){<span class="tok-n">80</span>, <span class="tok-n">24</span>}, &amp;frame);
+<span class="tok-f">argand_scene_dispatch</span>(scene, &amp;event, key_text, <span class="tok-k">NULL</span>, &amp;routed);
+<span class="tok-f">argand_scene_info</span>(scene, writer);  <span class="tok-f">argand_scene_help</span>(scene, writer);
+<span class="tok-f">argand_scene_snapshot</span>(scene, writer);  <span class="tok-f">argand_scene_restore</span>(scene, bytes);
+</code></pre></div>
+<p><code>examples/scene-json</code> is a standalone runner that feeds a document of steps to
+a scene and renders or dumps it.</p>
+<h2 id="elements"><a class="anchor" href="#elements">Elements</a></h2>
+<p>An element op creates an element the first time an <code>id</code> is used. Later
+commands with the same <code>id</code> update it, and their fields replace the
+authored ones. A <code>null</code> on a nullable field resets it to its default.
+A panel shows the fill it was given last: its own <code>fill</code> lies over its
+material's, and a later command with a <code>material</code> that fills drops it.
+Common fields:
+<code>id</code> (1 to 63 of <code>A-Z a-z 0-9 _ - .</code>), <code>parent</code> (fixed at creation, absent
+mounts at the tree root, which holds one element), <code>role</code>, <code>enabled</code>,
+<code>focusable</code>, <code>hitTestable</code>, <code>ownColors</code> (the element and what is in it keep
+their colours when the scene is shown through a colour map, as a swatch
+must), <code>paintHook</code> (a registered paint hook) and <code>material</code> (a material
+resource, exclusive with <code>paintHook</code>).
+<code>{&quot;op&quot;:&quot;remove&quot;,&quot;id&quot;:...}</code> removes an element and its descendants.
+<code>{&quot;op&quot;:&quot;focus&quot;,&quot;id&quot;:...}</code> moves focus to an element at the next render:
+to its node, or, when that node takes no focus, to the first node inside
+it that does (a prompt with a <code>look</code> focuses its input row).</p>
+<p><code>{&quot;op&quot;:&quot;look&quot;,&quot;glyphs&quot;:&quot;braille&quot;,&quot;made&quot;:&quot;desert&quot;,&quot;colors&quot;:&quot;tidal&quot;}</code> says how
+the whole scene is shown. <code>glyphs</code> is what its pictures are drawn with (3D
+views, simulations, plots, big digits, layers, skies, shades), whatever each
+of them asks for: text and borders stay. <code>colors</code> shows it in the colors of
+another palette, every role of <code>made</code>, the palette it was made in, as the
+same role there; each is a page palette by name or a shipped palette by id,
+and they are given together. A look replaces the one before, so
+<code>{&quot;op&quot;:&quot;look&quot;}</code> shows the scene as it was made. A scene that says nothing of
+it leaves both to the host (<code>argand_tree_set_glyph_style</code>,
+<code>argand_tree_set_color_map</code>), and what the host sets after a look stays until
+the next one that differs. <code>reset</code> ends it, and a snapshot holds it.</p>
+<p>A later command for an existing element updates the node through the
+component's setter: node, focus and pressed state are kept. A node is
+mounted again only when the component kind changes (or, for <code>content</code>, the
+content's shape). Property-backed fields the command leaves unchanged keep
+the value input gave them.</p>
+<p>Absent fields read as the zero value of the C record, exactly as a
+zero-initialized options struct. Colors in particular are transparent when
+absent. Colors are <code>&quot;#rrggbb&quot;</code>, <code>&quot;#rrggbbaa&quot;</code>, <code>0xRRGGBB</code> as a number, or
+<code>{&quot;space&quot;:&quot;oklch&quot;,&quot;channels&quot;:[l,c,h],&quot;alpha&quot;:1,&quot;gamut&quot;:&quot;clip&quot;}</code>.</p>
+<p><strong>Any element field, at any depth, may be <code>{&quot;expression&quot;: E}</code></strong>, where E is a
+data expression. Besides values it can read <code>{&quot;time&quot;:&quot;us&quot;|&quot;ms&quot;|&quot;s&quot;}</code>,
+<code>{&quot;element&quot;:id,&quot;property&quot;:&quot;text|value|checked|selected|offset|foreground|background&quot;}</code>
+(a live node property) and <code>{&quot;element&quot;:id,&quot;field&quot;:name}</code> (another element's
+resolved field). E has at most 31 steps, eight deep, where a step is an
+operator, a number or anything read. The scene settles after each command, advance and
+dispatch: it re-resolves every element with expressions, and realizes again
+each element whose resolved fields changed. A field declared with a
+<code>property</code> id is written through <code>argand_tree_properties_apply</code> when it is the
+only kind of change. Otherwise the op's apply updates the node, through the
+component's setter or by mounting again.</p>
+<h3 id="motion-as-data"><a class="anchor" href="#motion-as-data">Motion as data</a></h3>
+<p>Two more leaves move numbers with the scene clock, so a document animates
+without a callback and plays the same in every binding:</p>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">{<span class="tok-s">"track"</span>: {<span class="tok-s">"keys"</span>: [{<span class="tok-s">"atUs"</span>: <span class="tok-n">0</span>, <span class="tok-s">"value"</span>: <span class="tok-n">4</span>, <span class="tok-s">"easing"</span>: <span class="tok-s">"ease-out"</span>},
+                    {<span class="tok-s">"atUs"</span>: <span class="tok-n">600000</span>, <span class="tok-s">"value"</span>: <span class="tok-n">30</span>}],
+           <span class="tok-s">"repeat"</span>: <span class="tok-s">"once"</span>, <span class="tok-s">"startUs"</span>: <span class="tok-n">0</span>}}
+{<span class="tok-s">"wave"</span>: {<span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">4000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">0.2</span>, <span class="tok-s">"max"</span>: <span class="tok-n">0.8</span>, <span class="tok-s">"phase"</span>: <span class="tok-n">0</span>, <span class="tok-s">"startUs"</span>: <span class="tok-n">0</span>}}
+</code></pre></div>
+<ul>
+<li><strong><code>track</code></strong> is a keyframe track: 1 to 64 keys in strictly ascending
+<code>atUs</code> (absent is zero). A key's <code>easing</code> shapes the segment that starts
+at it (the easing names of every other field: <code>linear</code>, <code>ease-in</code>,
+<code>ease-out</code>, <code>ease-in-out</code>, <code>smooth</code>, <code>smoother</code>, <code>sine</code>, <code>step-start</code>,
+<code>step-end</code>, <code>cubic-in-out</code>, <code>bounce-out</code>). Before the first key the track
+holds its value. <code>repeat</code> is <code>once</code> (hold the last value), <code>loop</code> or
+<code>ping-pong</code>. <code>startUs</code> is the scene time the keys count from, so a
+command sent at scene time T with <code>startUs: T</code> starts a motion now.</li>
+<li><strong><code>wave</code></strong> oscillates between <code>min</code> (default 0) and <code>max</code> (default 1)
+with period <code>periodUs</code>: <code>sine</code> (starting at <code>min</code>), <code>triangle</code>, <code>saw</code>
+(rising) or <code>square</code>. <code>phase</code> is in turns.</li>
+</ul>
+<p>Both yield numbers, so they compose with the numeric operators
+(<code>{&quot;round&quot;: {&quot;track&quot;: ...}}</code> for an integer field, <code>{&quot;add&quot;: [...]}</code> to
+offset one motion by another) and can drive any field at any depth: a
+progress value, a box <code>padding.left</code> (position), a plot sample, an OKLCH
+channel of a color. In an element's color, and in each color of a color
+list, every channel and the <code>alpha</code> of the object form may be an expression
+of its own, so a color is keyed as numbers are:
+<code>{&quot;space&quot;:&quot;oklch&quot;,&quot;channels&quot;:[{&quot;expression&quot;:{&quot;track&quot;:...}},0.12,{&quot;expression&quot;:{&quot;track&quot;:...}}],&quot;alpha&quot;:1}</code>
+resolves to a plain color at each settle. Resource colors hold still.
+Unknown members, an empty or unordered key list and a
+zero period are refused when the command is validated. Snapshots carry the
+expressions, so restored scenes keep moving
+(<code>tests/consumer/scene_motion.c</code>).</p>
+<p>Data and art are kept apart. Glyph ramps, patterns, border sets, marks,
+colors, averaging rules and chart options are fields, and so are the SDK's
+stock effects: a <code>text-effect</code> names one of its 36 transitions with
+<code>transition</code> and its parameters with <code>transitionOptions</code>, and a
+<code>panel-mesh</code> item names one of its 43 window transitions the same way, a
+<code>shade</code> names one of its 15 window backgrounds or draws its glass, a
+<code>backdrop</code> flies its warp starfield over a window background (in the
+workspace or observatory variant), a backdrop layer names one of its 7 sky
+fields with <code>field.sky</code> or one of its 2 sky starfields with <code>stars.sky</code>, and
+<code>skyOptions</code>, wherever backdrop layers are taken, a <code>backdrop</code> names one
+of its 12 stage backgrounds with <code>stage</code> and its members with
+<code>stageOptions</code>, a <code>color-reduction</code> element reduces every frame to the
+16-colour or 256-colour palette or <code>colors</code> of its own while it exists, a
+<code>paint</code> resource names one of its 4 stage inks with <code>stageInk</code> and
+<code>stageInkOptions</code>, a <code>digits</code> element takes the stage face with
+<code>&quot;face&quot;: &quot;stage&quot;</code>, and a
+<code>layer-view</code> draw or paint item names one of its 28 weathers with <code>weather</code>
+and <code>weatherOptions</code> or one of its 4 surface fields with <code>surfaceField</code> and
+<code>surfaceFieldOptions</code>, in place of a <code>formula</code>, and a <code>prompt</code> names one of
+its 16 prompt materials with <code>look</code> and changes its members with
+<code>lookOptions</code> (the element becomes a prompt surface; focus on it reaches
+the input row), and a <code>material</code> resource names one of its 24 stock
+materials with <code>stock</code> and its parameters and pattern members with
+<code>stockOptions</code> (a <code>paint</code> resource takes the same two fields for the
+stock ink alone); the material's other fields, when present, then
+replace the stock's.
+The stock vocabulary registers eight callbacks itself, marked <code>&quot;stock&quot;: true</code>
+in <code>argand_scene_help</code>: <code>caret-breathe</code> (<code>argand_caret_breathe</code>) for a caret's
+<code>style</code>; the widget looks of <code>&lt;argand/widget_look.h&gt;</code>: <code>rule-hue</code> and
+<code>pulse-fill</code> for a <code>paintHook</code>, <code>segment-hue</code> for a digits <code>ink</code> and
+<code>bar-ink</code> for a plot <code>ink</code>, each taking its record's members as <code>params</code>;
+and three formulas: <code>argand-weave</code> (a <code>content</code> provider: a slow
+interference field in braille), <code>argand-sway</code> (a <code>panel-mesh</code> formula: a
+texture hung from its top edge, swinging with the element's <code>clock</code>) and
+<code>argand-tide</code> (a shade's subcell <code>sample</code>: bands drifting between its
+<code>ink</code> and <code>paper</code>).
+An application that registers one of these names replaces it. Other formulas are
+callbacks that the application registers by name with
+<code>argand_scene_register_callback</code>: a paint hook (<code>ARGAND_SCENE_CALLBACK_PAINT_HOOK</code>),
+a digits ink, or a <code>FUNCTION</code> with a signature string that another op
+interprets. Documents name them, as <code>&quot;name&quot;</code> or
+<code>{&quot;callback&quot;: name, &quot;params&quot;: {...}}</code>. A callback with <code>make</code> gets the
+params and the element's resolved fields at each realization and returns
+an instance, which its function receives; <code>release</code> frees it after the next
+successful realization or on removal. Providers (signatures such as
+<code>panel-mesh</code>, <code>backdrop-field</code>, <code>backdrop-stars</code>, <code>layer-draw</code>,
+<code>layer-paint</code>, <code>text-effect</code>, <code>camera-math</code>, <code>particle-program</code>) fill the
+callback members of the component's record from their instance.</p>
+<h2 id="component-packs"><a class="anchor" href="#component-packs">Component packs</a></h2>
+<p>A component pack is a named, versioned set of ready components in this
+vocabulary: commands with their resources, colours named by page palette
+role, parameters and interaction rules. <code>argand_scene_register_pack</code> keeps a
+pack beside the model (like an op, never in a snapshot) and the <code>place</code>
+command op makes one of its components, or merges a motion component into
+an element that is there. <a href="../../docs/packs/">PACKS.md</a> has the format and the
+packs that ship in <code>packs/</code>.</p>
+<h2 id="resources"><a class="anchor" href="#resources">Resources</a></h2>
+<p>A resource op (<code>ARGAND_SCENE_OP_RESOURCE</code>) makes a shared object under an <code>id</code>.
+Fields of type <code>resource</code> name one; the op reads it with
+<code>argand_scene_context_resource</code>. Rules:</p>
+<ul>
+<li>create dependencies before consumers: a field naming a missing resource,
+or one of the wrong kind, fails validation;</li>
+<li>remove consumers before resources: <code>remove-resource</code> of a resource that
+an element or another resource names fails;</li>
+<li>a command for an existing id replaces the object when only elements
+consume it, and those elements are realized again in the same
+transaction (or the whole command rolls back); a resource other
+resources depend on cannot be replaced;</li>
+<li>objects are refcounted, so a consumer's old realization keeps its object
+until it is replaced.</li>
+</ul>
+<p><code>reset</code> returns the scene to its initial state: no values, rules,
+schedules, events, elements or resources, and a fresh tree.</p>
+<h2 id="values-rules-and-the-clock"><a class="anchor" href="#values-rules-and-the-clock">Values, rules and the clock</a></h2>
+<p>Values are numbers (within +-1e12), booleans, strings or JSON (4095 bytes,
+128 tokens, 8 levels). A formula that reads the clock (<code>{&quot;time&quot;:&quot;us&quot;}</code>), or
+a value such a formula wrote, may go past 1e12: its result may be as large
+as the clock, 2^53 - 1. A value can be bound to an element field
+(<code>&quot;binding&quot;:{&quot;element&quot;:id,&quot;field&quot;:name}</code>): each write sets that field, and a
+write the field rejects fails the transaction.</p>
+<p>Time advances in steps of <code>1/steps_per_second</code> (stock 120):
+<code>step(t) = ((t+1)*hz - 1) / 1e6</code> and <code>timeUs(step) = step*1e6/hz</code>, in exact
+integers. The latest scene time is 2^53 - 1 microseconds (285 years), the
+last one a JSON number holds exactly; <code>argand_scene_advance</code> returns
+<code>ARGAND_RESULT_OUT_OF_RANGE</code> after it. A scene can therefore run for as long as
+its machine is up, and something with a period looks the same on its
+thousandth day as on its first. Absolute times (<code>atUs</code>, <code>startUs</code>) have the
+same limit; durations and periods keep their own.
+<code>argand_scene_advance</code> runs these steps in order:</p>
+<ol>
+<li>Each step runs the due scheduled commands, ordered by <code>atUs</code> then by
+registration, and then one value tick. With
+<code>ArgandSceneOptions.advance_chunk_steps</code> set (the catalog vocabulary uses 240),
+every chunk of that many steps commits on its own, so a failure in a
+later chunk keeps the earlier ones; otherwise the advance is one
+transaction.</li>
+<li>After the last step, one more tick runs at the exact target time.</li>
+<li>Then the tree ticks.</li>
+</ol>
+<p>Steps that can do nothing are passed over in one go, with the same result
+as running them: the scene knows when the next scheduled command is due and
+when a rule's debounce or cooldown ends. So an advance over a long time
+(a machine that slept) costs what the changes in it cost, not what its
+steps would. Two kinds of rule are still run at every step of the jump: one
+whose guard reads the time, a wave or a track, and a level rule with no
+cooldown, which fires at each of them. They cost seconds for each day
+passed over (a day is 10.4 million steps at 120 a second). With
+<code>advance_chunk_steps</code> and an element that follows the time, each chunk of a
+jump still commits.</p>
+<p>A tick evaluates every trigger in slot order against a copy of the values
+taken before the tick, so there are no cascades within a tick. A tick:</p>
+<ul>
+<li>applies Schmitt hysteresis per condition leaf, and debounce and cooldown;</li>
+<li>applies the rising, falling, change and level edges;</li>
+<li>consumes events once per rule;</li>
+<li>writes the rule's target, with set or increment, from a constant, the
+event value or an expression;</li>
+<li>runs the rule's <code>commands</code> (an extension) without a nested tick.</li>
+</ul>
+<p>A rule may name a part that is hidden, that is, an element the scene does
+not have now. The rest of the change happens in every case:</p>
+<ul>
+<li><code>remove</code> changes nothing, so &quot;show this page, hide the others&quot; works
+whichever page is shown;</li>
+<li><code>focus</code> changes nothing;</li>
+<li>an element command without a <code>parent</code>, in a scene that has its root, sets
+fields of the hidden part. They are kept, the last value of each field,
+and given to the part when a command makes it, over what that command
+says. They are given once: hidden and shown again, the part is as it was
+written;</li>
+<li>an element command whose <code>parent</code> is hidden shows a part inside a hidden
+page. It is kept too, and runs at the end of the change that shows the
+page, after the page's own commands; when those make the part themselves,
+as the commands of the Studio and of packs do, it is not needed. A
+<code>remove</code> of the part before then takes it back.</li>
+</ul>
+<p>A part may refuse what was kept once it is made. The change that shows it
+then fails, with the reason, and the next one that shows it leaves that out.</p>
+<p>Sent by the host, each of these is an error.</p>
+<p>Each of these other paths runs one tick right away:</p>
+<ul>
+<li><code>set</code></li>
+<li><code>emit-intent</code></li>
+<li><code>argand_scene_dispatch</code>, whose control intents become events named
+<code>/element/&lt;id&gt;/&lt;activated|checkbox-changed|...&gt;</code>; intents from nodes the
+host mounted become <code>/host/&lt;name&gt;/&lt;what&gt;</code> when the host named the node
+(<code>argand_scene_name_node</code>), else <code>/host/node/&lt;what&gt;</code> with payload
+<code>{slot, generation}</code></li>
+</ul>
+<p><code>batch</code> defers to one tick at its end. With <code>&quot;unless&quot;: &quot;&lt;element&gt;&quot;</code> it runs
+only while the scene has no such element: a rule that shows a part wraps the
+part's commands in one, and showing a part that is shown changes nothing.</p>
+<h2 id="live-data"><a class="anchor" href="#live-data">Live data</a></h2>
+<p><code>&lt;argand/scene_feed.h&gt;</code> writes live values into a scene from a list
+that is itself data, so a document and its data travel together:</p>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">[{<span class="tok-s">"op"</span>: <span class="tok-s">"progress"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"cpu"</span>, <span class="tok-s">"field"</span>: <span class="tok-s">"value"</span>, <span class="tok-s">"source"</span>: <span class="tok-s">"walk"</span>, <span class="tok-s">"min"</span>: <span class="tok-n">10</span>, <span class="tok-s">"max"</span>: <span class="tok-n">90</span>, <span class="tok-s">"step"</span>: <span class="tok-n">6</span>, <span class="tok-s">"intervalUs"</span>: <span class="tok-n">400000</span>, <span class="tok-s">"round"</span>: <span class="tok-k">true</span>},
+ {<span class="tok-s">"op"</span>: <span class="tok-s">"label"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"time"</span>, <span class="tok-s">"field"</span>: <span class="tok-s">"text"</span>, <span class="tok-s">"source"</span>: <span class="tok-s">"clock"</span>, <span class="tok-s">"format"</span>: <span class="tok-s">"%a %H:%M:%S"</span>, <span class="tok-s">"intervalUs"</span>: <span class="tok-n">1000000</span>}]
+</code></pre></div>
+<p><code>argand_scene_feeds_create</code> reads the list and refuses one with an unknown
+source or a missing <code>op</code>, <code>id</code> or <code>field</code>; <code>argand_scene_feeds_run</code> sends, as
+ordinary commands, every write that is due at the given scene time. The
+sources are seeded random walks, series and bars, a clock, a counter, a
+cycle of lines, a log of templated lines (filtered by what is typed into
+another element), status-area messages, and <code>follow</code>, which writes the
+line chosen by another element's selection. The library reads no clock:
+the clock source shows <code>wall_seconds</code> from the options, shifted by
+<code>utc_offset_seconds</code>, plus the scene's time, so two hosts that call
+<code>argand_scene_feeds_run</code> at the same times show the same values. The writes of
+an entry fall on a grid of <code>intervalUs</code> from its first one. A frame that
+comes late writes once and does not move the grid, and after a pause of any
+length there is one write, not one for each interval missed. The Studio's
+preview and every program it exports run their live data this way.</p>
+<p>A text effect or any element with a <code>startUs</code> can play again as its value
+is written. <code>&quot;restart&quot;</code> says when:</p>
+<div class="table"><table><thead><tr><th><code>restart</code></th><th>The effect starts</th></tr></thead><tbody><tr><td>absent or <code>false</code></td><td>once, when the element appears</td></tr><tr><td><code>true</code></td><td>at every write, whether the value changed or not: give it an <code>intervalUs</code> longer than the effect</td></tr><tr><td><code>&quot;change&quot;</code></td><td>at the first write, and then only when the value differs from the one written before</td></tr></tbody></table></div>
+<p>A clock that shows minutes and is read every 100 ms takes <code>&quot;change&quot;</code>: with
+<code>true</code> its effect would begin again ten times a second and the words would
+never appear.</p>
+<h2 id="importing-a-program"><a class="anchor" href="#importing-a-program">Importing a program</a></h2>
+<p><code>argand_scene_import(scene, name, source, writer)</code> reads the source of a program
+in C, Rust, Go, Python or TypeScript and writes the scene commands in its
+string literals, in the order they are written. The language is the
+extension of <code>name</code>: <code>.c .h .rs .go .py .ts .mts .tsx</code>. The source is never
+compiled, run or evaluated. Each language's literals are decoded as that
+language decodes them: C escapes and adjacent literals, Rust raw strings and
+<code>concat!</code>, Go back-quoted strings, Python prefixes, triple quotes and
+f-strings, and TypeScript templates. Literals joined with <code>+</code> are read as one.
+C text the compiler never reads is not read either: a <code>//</code> comment carried
+on by a backslash at the end of its line, and <code>#if 0</code> blocks up to their
+<code>#else</code>, <code>#elif</code> or <code>#endif</code>. The text may be any bytes, and nothing past
+its length is read.</p>
+<p>A literal that reads as JSON is one of these:</p>
+<ul>
+<li>a command: an object with an <code>op</code>, or an array of them (a transaction);</li>
+<li>a scene document: an object with <code>steps</code>, whose <code>size</code> is reported;</li>
+<li>live data: an array whose entries all have <code>field</code> and <code>source</code>
+(<a href="#live-data">Live data</a>);</li>
+<li>a component pack: an object with <code>&quot;format&quot;: &quot;argand.pack.v1&quot;</code>.</li>
+</ul>
+<p>A part put together at run time is set aside. That includes a <code>printf</code>,
+<code>fmt.Sprintf</code>, <code>format!</code>, <code>%</code> or <code>.format</code> placeholder, a variable joined
+with <code>+</code>, and a template's or f-string's <code>{...}</code>. When the file gives that
+name exactly one literal value, the value is used and listed under
+<code>assumed</code>. Otherwise computed text is shown as <code>…</code>, a computed value is left
+out so the element takes its default, and either is listed under <code>unread</code>,
+with its line:</p>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">{<span class="tok-s">"language"</span>: <span class="tok-s">"go"</span>,
+ <span class="tok-s">"commands"</span>: [{<span class="tok-s">"line"</span>: <span class="tok-n">22</span>, <span class="tok-s">"command"</span>: {<span class="tok-s">"op"</span>: <span class="tok-s">"label"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"hint"</span>, <span class="tok-s">"text"</span>: <span class="tok-s">"capacity …%"</span>}}],
+ <span class="tok-s">"feeds"</span>: [], <span class="tok-s">"packs"</span>: [],
+ <span class="tok-s">"unread"</span>: [{<span class="tok-s">"line"</span>: <span class="tok-n">22</span>, <span class="tok-s">"what"</span>: <span class="tok-s">"the text of label `hint` is computed (from `load`); shown as `…`"</span>}],
+ <span class="tok-s">"assumed"</span>: [], <span class="tok-s">"typed"</span>: [], <span class="tok-s">"calls"</span>: <span class="tok-n">3</span>}
+</code></pre></div>
+<p>Each of <code>unread</code>, <code>assumed</code> and <code>typed</code> lists at most 1,000 entries. A last
+note says how many more there were (<code>calls</code> counts every <code>argand_</code> call).
+Strings and templates nested more than 256 deep make the rest of the file
+one computed part, with a note.</p>
+<p>A text passed to a function of the program's own that has <code>%</code> placeholders
+and values after it is read as a format, and that is listed under <code>assumed</code>
+too. A program the Studio exported carries its project in comments, as
+base64 between <code>argand-project-base64 begin</code> and <code>end</code>. The import
+returns that project's text under <code>project</code>. The Studio opens it when the
+project's scene is the one the file's literals hold.</p>
+<p>A call of the typed API that an op of the scene stands for (each op's
+<code>realizes</code> in <code>argand_scene_help</code>, such as <code>argand_label_mount</code> for <code>label</code>) is
+listed under <code>typed</code> with its line and op. Its arguments are not read, so
+a program that builds its tree with typed calls imports none of it yet.</p>
+<p>The commands are not run. Check them with <code>argand_scene_command</code> on a scene of
+your own: the line of each command says where a refusal comes from. The
+import refuses, with <code>INVALID_ARGUMENT</code> and <code>argand_scene_error</code>, these cases:</p>
+<ul>
+<li>a name with another extension;</li>
+<li>a file over <code>ARGAND_SCENE_IMPORT_BYTES</code> (16 MiB);</li>
+<li>a NUL byte or invalid UTF-8;</li>
+<li>a command that is not valid JSON (<code>line N: ...</code>);</li>
+<li>a file with no scene commands and no Argand calls;</li>
+<li>a file past what the reader holds: more than 1,048,576 names, literals
+and marks, more than 524,288 parts of strings (each format placeholder
+is one), or strings over more than 1,048,576 lines (<code>line N: ...</code>);</li>
+<li>an object with more than 4,096 members (<code>line N: ...</code>);</li>
+<li>a literal holding private-use characters of all three ranges the reader
+marks computed parts with (U+E000, U+F0000 and U+100000 on), beside a
+computed part. A private-use character is otherwise text like any other,
+also when its bytes or its escape are split between two literals.</li>
+</ul>
+<p>Running out of memory is <code>ALLOCATION_FAILED</code>, never a refusal and never an
+OK with less read: the test fails each allocation in turn, alone and with
+every one after it.</p>
+<p>The Debug tests allow 10 s for each of nine 16 MiB import fixtures, or
+100 s with the sanitizers. The fixtures include a hole, a format or a
+typed call on every line, and brackets that never close.</p>
+<p>The JSON parser and scene importer also check two large objects. Both tests
+allow 10 s for 500,000 members and 5 s for 100,000 keys chosen to collide.
+With the sanitizers these limits are 100 s and 50 s, respectively. In the
+original measurement the scene importer refused the two commands in 0.93 s
+and 0.17 s. CTest runs each timed consumer serially.</p>
+<p>Repeated keys are found by sorting an object's keys, so no choice of keys
+makes the reader slower. The reviewer's 28 hostile files of up to 16 MiB
+each took at most 0.59 s. Memory is bounded by the caps above more than by
+the file's size. The most the reader held was 147 MiB, for 16 MiB of one
+array, and 141 MiB in
+the test's memory cases, against a bound of 192 MiB. A 1 MiB literal
+whose every part is a placeholder takes 55 MB: the caps allow about
+524,000 such parts.</p>
+<h3 id="in-the-studio"><a class="anchor" href="#in-the-studio">In the Studio</a></h3>
+<p><code>argand-studio --import FILE</code> opens a program as a project. With
+<code>--export DIR</code> it writes the project as programs in all five languages
+without opening the Studio. In the Studio, <code>I</code> opens the import sheet,
+which takes a path and lists what the last import read and each line it
+could not read, until another project is opened. A file dropped on the
+terminal, or picked or dropped on the Studio page, is imported the same
+way. The Studio checks the commands in a scene of its own first, 200 to a
+transaction, and one at a time only to find the line of one the scene
+refuses. Then it says which line and why, and the open project is left as
+it was. Every refusal names the file. Each root element becomes a piece
+holding the elements inside it.
+Elements nested more than 125 deep below a piece's root are refused with
+the line, because the stage does not draw deeper. A screen is checked in
+the scene as one transaction. A piece with more parts than one transaction
+holds is refused with the scene's reason, never opened without them. A
+stack of 1,810 one-line labels fits; 1,820 do not. A <code>place</code> command becomes
+the component's parts, with its rules. A screen saved to the library never
+replaces another of the same name: it is saved beside it as <code>NAME-2</code> and so
+on. The import ends by saving the project it made and opening that again,
+as a save and an undo will. A project that cannot be saved is refused
+there, with the reason.</p>
+<p>A screen is 4 to 4,000 columns, 2 to 2,000 rows and at most 1,048,576
+cells. That holds for an import, a <code>project.json</code> and the screen's form
+alike. At that size the Studio holds about 130 MB and draws a frame in
+2.6 s. On the reviewer's 48 hostile programs for the Studio,
+<code>--import --export</code> took at most 3.96 s and 79 MiB. Its four programs of
+12,500 to 100,000 keys chosen to collide took at most 0.24 s.</p>
+<p>A program's carried project is opened only when it loads as a
+<code>project.json</code> does (below) and compiles to the program's own scene and
+live data. Then the Studio keeps:</p>
+<ul>
+<li>its pieces, their parts, rules and hidden parts;</li>
+<li>the screen's size and colour, and its name;</li>
+<li>its note, its colour story, and a timeline length the person chose.
+The report says that each of these was taken, with its value. The Studio
+always leaves out, and says so:</li>
+<li>a Gallery feed, because that is code that runs with the screen;</li>
+<li>the list of where its files came from;</li>
+<li>the Gallery answer.
+A carried project that does not load is not used. The program is then
+read from its scene commands, and the report gives the reason.</li>
+</ul>
+<p>A <code>project.json</code>, opened directly or carried, is read in one parse.
+Everything the Studio copies into what it builds is checked for its type
+and for the members it may hold before it is copied:</p>
+<ul>
+<li>the screen's commands, and a piece's parts, are lists of commands of an
+op the scene has. A screen command is a resource, and a part is an
+element or a resource. A command of the scene (<code>batch</code>, <code>trigger</code>,
+<code>schedule</code>, <code>set</code>, <code>reset</code> and the rest) is held nowhere.
+<code>argand-studio --check-ops</code> lists every op with where it may be held.
+Its id, and an element's parent, are scene ids. Its other members are
+fields of its op, and none of them holds a command, an object with an
+<code>op</code>;</li>
+<li>a piece's fields are an object of its op's fields, without <code>op</code>, <code>id</code>
+or <code>parent</code>, none holding a command. The piece's command is built from
+these members one by one;</li>
+<li>its motion is an object of <code>x</code>, <code>y</code>, <code>width</code> and <code>height</code>, each an
+object holding no command;</li>
+<li>its data is an object of <code>feeds</code>, <code>rules</code>, <code>hidden</code> and <code>focus</code>. Live
+data and rules hold only the members the Studio's form lists, each of
+its kind. <code>hidden</code> is a list of scene ids, and <code>focus</code> is a scene id.
+A rule's typed value is a number only when it is a JSON number.
+The file is also refused, with the reason, when:</li>
+<li>it is not valid JSON, a repeated key among them, or an object of it has
+more than 4,096 members;</li>
+<li>its name holds a control, a line or paragraph separator, a bidi control,
+a byte order mark or a slash;</li>
+<li>its pieces are not elements;</li>
+<li>its colour, story or Gallery feed is not one this Studio has;</li>
+<li>its screen is out of the size above;</li>
+<li>a place or size is past 1,000,000 cells, or the timeline length is
+outside 0.5 to 3,600 s;</li>
+<li>it holds more than the scene does: 32 rules in all and 256 resources in
+all, the screen's own commands and the pieces' resource parts together
+(the stock capacities of a scene);</li>
+<li>it holds more than it may list: 4,096 sources, and per piece 256 lists
+of live data, 32 rules and 256 hidden parts.
+A file at all these bounds opens and exports in 0.40 s.
+Each source is an object of <code>id</code> and <code>from</code>, both text.
+A source label that is not one line is dropped. Whether the public Gallery
+may show a screen is the person's answer: it is kept only for a file in
+the library, and never taken from a program.</li>
+</ul>
+<p>A program exported by a Studio from before projects were carried has
+nothing in its comments, so it is read from its scene commands. So is
+one whose carried project is not valid or no longer matches. The frames
+are the same, but rules, parts that start hidden and a Gallery screen's
+feed come back only through the export's <code>project.json</code>. A program whose
+scene uses a field the scene has since changed, such as a paint's <code>solid</code>
+written as a colour where it is now an object, is refused with the
+scene's message and its line, as any other command the scene refuses.</p>
+<p>Every program the Studio exports carries its project, and <code>export</code> also
+writes each program as one file with its runtime in <code>single/</code> (<code>NAME.c</code>,
+<code>.rs</code>, <code>.go</code>, <code>.py</code>, <code>.ts</code>). One of those files and the language's binding
+are enough to build it, and the file imports back to the same project.
+Exported again, it gives the same files, byte for byte, when the project
+has no Gallery feed and no list of where its files came from.</p>
+<p>A program leaves its project out when carrying it would take the program
+past 16 MiB, the import's limit. How large a project that is depends on
+what it holds. For the six samples and the signal desk (4 to 15 KB of
+project), the largest program is 2.7 to 3.0 times the project file. For
+projects that are mostly one model's mesh, the measured ratio is 2.4.
+A 5.7 MiB project of that kind was carried in a 13.6 MiB program, and a
+7.1 MiB one was not. Without its project, <code>export</code> writes the programs
+and says so. <code>--import</code> then reads their scene commands, which give the
+same frames but not what only the project holds: rules, parts that start
+hidden, the timeline's length, the note and a Gallery screen's feed. A
+program over 16 MiB even without its project is refused by <code>--import</code>.</p>
+<p><code>tests/consumer/scene_import.c</code> reads programs in all five languages: the
+Studio's exports, programs written by hand, the Gallery's signal desk feed
+and literals made to mislead a reader. It also covers:</p>
+<ul>
+<li>files cut at every byte;</li>
+<li>each allocation failing in turn;</li>
+<li>private-use characters;</li>
+<li>the time and memory bounds.
+<code>--fuzz</code> runs 3,000 mutated programs per language from fixed seeds, each
+from a buffer of its exact length, and checks that the output of every
+one read is valid JSON.</li>
+</ul>
+<h2 id="input-and-time-as-commands"><a class="anchor" href="#input-and-time-as-commands">Input and time as commands</a></h2>
+<p>A host that speaks only JSON sends input through <code>argand_scene_command</code> too.
+These are top-level commands; each runs once its transaction has
+committed, in order, exactly as <code>argand_scene_dispatch</code> and <code>argand_scene_advance</code>
+would, and a failed transaction runs none of them.</p>
+<div class="table"><table><thead><tr><th>Command</th><th>Fields</th></tr></thead><tbody><tr><td><code>pointer</code></td><td><code>kind</code> (<code>down</code>, <code>move</code>, <code>up</code>, <code>cancel</code>), <code>x</code>, <code>y</code> in cells of the last rendered frame, <code>button</code>, <code>held</code> (a move with the button held is a drag), <code>modifiers</code>, <code>id</code></td></tr><tr><td><code>wheel</code></td><td><code>x</code>, <code>y</code>, <code>dx</code>, <code>dy</code>, <code>modifiers</code></td></tr><tr><td><code>key</code></td><td><code>key</code> (a name such as <code>backspace</code>, or one character), <code>modifiers</code>, <code>state</code> (<code>press</code>, <code>repeat</code>, <code>release</code>), <code>text</code> (what the key types, if anything)</td></tr><tr><td><code>text</code>, <code>paste</code></td><td><code>text</code>, at most 512 bytes a command</td></tr><tr><td><code>time</code></td><td><code>us</code>, the scene time to advance to; <code>motion</code> (<code>full</code>, <code>reduced</code>)</td></tr></tbody></table></div>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">[{<span class="tok-s">"op"</span>: <span class="tok-s">"pointer"</span>, <span class="tok-s">"kind"</span>: <span class="tok-s">"down"</span>, <span class="tok-s">"x"</span>: <span class="tok-n">4</span>, <span class="tok-s">"y"</span>: <span class="tok-n">1</span>}, {<span class="tok-s">"op"</span>: <span class="tok-s">"pointer"</span>, <span class="tok-s">"kind"</span>: <span class="tok-s">"up"</span>, <span class="tok-s">"x"</span>: <span class="tok-n">4</span>, <span class="tok-s">"y"</span>: <span class="tok-n">1</span>},
+ {<span class="tok-s">"op"</span>: <span class="tok-s">"text"</span>, <span class="tok-s">"text"</span>: <span class="tok-s">"hello"</span>}, {<span class="tok-s">"op"</span>: <span class="tok-s">"key"</span>, <span class="tok-s">"key"</span>: <span class="tok-s">"enter"</span>}, {<span class="tok-s">"op"</span>: <span class="tok-s">"time"</span>, <span class="tok-s">"us"</span>: <span class="tok-n">1500000</span>}]
+</code></pre></div>
+<h2 id="style-rules"><a class="anchor" href="#style-rules">Style rules</a></h2>
+<p><code>style-rule</code> overrides element fields while its guard holds:</p>
+<ul>
+<li><strong>Selector.</strong> It selects elements by <code>op</code>, plus optional <code>id</code>, <code>role</code>, and
+<code>states</code> (<code>selected</code>, <code>checked</code>, <code>focused</code>, read from the live node;
+<code>hovered</code> and <code>pressed</code>, true for the element nearest above the tree's
+hover or press node).</li>
+<li><strong>Values.</strong> Each style member is a literal of the field's type, or
+<code>{&quot;path&quot;,&quot;inputMin&quot;,&quot;inputMax&quot;,&quot;outputMin&quot;,&quot;outputMax&quot;}</code>, which maps a
+number value onto a number field.</li>
+<li><strong>Priority.</strong> Per field, the highest <code>priority</code> wins, and a later slot
+wins a tie.</li>
+<li><strong>Guard.</strong> The guard is a condition tree (<code>when</code>) or a boolean expression
+(<code>whenExpression</code>). It is evaluated when the scene settles.</li>
+<li><strong>Validation.</strong> Styled values go through the field's own validation.</li>
+</ul>
+<h2 id="transactions"><a class="anchor" href="#transactions">Transactions</a></h2>
+<p><code>argand_scene_command</code>, <code>argand_scene_advance</code> and <code>argand_scene_dispatch</code> each run as
+one transaction:</p>
+<ol>
+<li>The commands run against a deep copy of the model.</li>
+<li>Elements are reconciled into the tree (sync).</li>
+<li>The copy is committed.</li>
+</ol>
+<p>If a command fails, the tree is not touched. If a realization fails, every
+element the sync touched is realized again from its committed fields. Nodes
+created only by the trial are removed. Removals are applied only at commit.
+On any failure, info, snapshot and frame are byte-identical to before, and
+<code>argand_scene_error</code> reports <code>&quot;&lt;path&gt;: &lt;reason&gt;&quot;</code>. The path is a command path
+such as <code>$[2].fill</code>, or <code>element &lt;id&gt;.field</code> for a realization error.</p>
+<p><code>schedule</code> validates its command on a throwaway copy, realized and then
+rolled back, against the current state. A scheduled command never
+stops the time. One that removes an element that is gone by the time it
+falls due does nothing. Any other that is refused then is dropped, with all
+it did, and the advance goes on: <code>argand_scene_advance</code> returns success, and
+until the next command, event or advance <code>argand_scene_error</code> gives
+<code>schedule &lt;id&gt;: &lt;reason&gt;</code>, or <code>schedule &lt;id&gt;.&lt;path&gt;: &lt;reason&gt;</code> (several are
+separated by <code>; </code>). A program that reads only results sees nothing; one that
+reads the error after each advance sees each refusal once. A rule or a
+formula that fails by itself still fails the advance.</p>
+<p>Snapshots are JSON. A snapshot holds:</p>
+<ul>
+<li>the model: values in their slots, rules with their runtime state and the
+per-leaf condition state, schedules, events, and element records in
+creation order; also <code>hidden</code>, what rules said of hidden parts, as
+commands, when there is any;</li>
+<li>the live component state that input changed: property-backed fields,
+editor text and carets (an op's <code>save</code>/<code>load</code>), and focus;</li>
+<li>resources, as their commands in creation order.</li>
+</ul>
+<p><code>argand_scene_restore</code> treats the snapshot as hostile JSON. It realizes the
+snapshot in a fresh tree, which replaces the old one only on success. That
+is how time goes backward. <code>argand_scene_tree</code> returns the new tree afterwards.</p>
+<h2 id="adding-vocabulary"><a class="anchor" href="#adding-vocabulary">Adding vocabulary</a></h2>
+<p>Everything is table driven. To add an op, call <code>argand_scene_register</code> with an
+<code>ArgandSceneOp</code>:</p>
+<div class="code" data-lang="c" data-tab="c"><div class="code-head"><span class="code-lang">C</span></div><pre tabindex="0"><code class="language-c"><span class="tok-k">static</span> <span class="tok-k">const</span> ArgandSceneField gauge_fields[] = {
+    {<span class="tok-s">"value"</span>, ARGAND_SCENE_NUMBER, ARGAND_SCENE_BOUNDED, <span class="tok-n">0</span>, <span class="tok-n">1</span>, <span class="tok-k">NULL</span>, <span class="tok-k">NULL</span>, <span class="tok-s">"Fill fraction."</span>, <span class="tok-k">NULL</span>, <span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0</span>},
+    {<span class="tok-s">"face"</span>,  ARGAND_SCENE_OBJECT, <span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-k">NULL</span>, <span class="tok-k">NULL</span>, <span class="tok-s">"Colors."</span>, style_fields, <span class="tok-n">2</span>, <span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0</span>},
+    {<span class="tok-s">"ink"</span>,   ARGAND_SCENE_CALLBACK, <span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-s">"paint-hook"</span>, <span class="tok-k">NULL</span>, <span class="tok-s">"Optional art."</span>, <span class="tok-k">NULL</span>, <span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0</span>, <span class="tok-n">0</span>},
+};
+<span class="tok-k">static</span> ArgandResult <span class="tok-f">gauge</span>(ArgandSceneContext *c, <span class="tok-k">const</span> ArgandSceneArgs *a, <span class="tok-k">void</span> *user)
+{
+    MyGaugeOptions o = {<span class="tok-f">argand_scene_number</span>(<span class="tok-f">argand_scene_get</span>(a, <span class="tok-s">"value"</span>)) <span class="tok-c">/* ... */</span>};
+    ArgandNodeId node = <span class="tok-f">argand_scene_context_node</span>(c);           <span class="tok-c">/* zero on first realization */</span>
+    <span class="tok-k">if</span> (node.tree) <span class="tok-k">return</span> <span class="tok-f">my_gauge_set</span>(<span class="tok-f">argand_scene_context_tree</span>(c), node, &amp;o);
+    ArgandResult r = <span class="tok-f">my_gauge_mount</span>(<span class="tok-f">argand_scene_context_tree</span>(c), <span class="tok-f">argand_scene_context_parent</span>(c),
+                                <span class="tok-f">argand_scene_context_mount</span>(c), &amp;o, &amp;node);
+    <span class="tok-k">return</span> r ? r : <span class="tok-f">argand_scene_context_bind</span>(c, node);
+}
+<span class="tok-f">argand_scene_register</span>(scene, &amp;(ArgandSceneOp){<span class="tok-s">"gauge"</span>, <span class="tok-s">"A gauge."</span>, ARGAND_SCENE_OP_ELEMENT,
+                                      gauge_fields, <span class="tok-n">3</span>, <span class="tok-k">NULL</span>, gauge, <span class="tok-k">NULL</span>, <span class="tok-n">0</span>});
+</code></pre></div>
+<p>How the table is used:</p>
+<ul>
+<li><strong>Validation.</strong> Every command is validated against the table before
+<code>apply</code> runs. Unknown fields, type, range, choice, required members, item
+counts, element and callback references are all checked.</li>
+<li><strong>Defaults.</strong> Fallbacks fill the normalized arguments.</li>
+<li><strong>Help.</strong> The same table generates <code>argand_scene_help</code>.</li>
+<li><strong>Cross-field rules.</strong> &quot;a OR b&quot;, &quot;x requires y&quot; and similar rules go in
+the optional <code>check</code> callback.</li>
+<li><strong>Command ops.</strong> <code>ARGAND_SCENE_OP_COMMAND</code> runs inside the transaction. It
+can run other commands with <code>argand_scene_context_command</code>, so an
+op of another vocabulary can be written as a translation to scene ops
+(the catalog vocabulary in <code>catalog/</code> does this).</li>
+</ul>
+<p>Registering an existing name replaces the op; stock ops are no exception.
+<code>argand_scene_unregister</code> removes an op that no element uses.</p>
+<p>Field types are number, integer, boolean, string, choice, color, glyph,
+element, path, json, object (a member table), map (any keys, one value
+type), tuple (an array of exactly <code>field_count</code> items, item k described by
+<code>fields[k]</code>), expression, condition, command, callback and resource (the id
+of a resource made by one of the ops in <code>choices</code>). Flags are required,
+list, dynamic, nullable and bounded. A field's <code>property</code> id lets the scene
+write it as a node property.</p>
+<p>An op also declares <code>realizes</code> (the public mount function it wraps, which
+<code>tests/consumer/scene_vocabulary.c</code> checks against the headers), optional
+<code>save</code>/<code>load</code> for live state that has no property, and <code>collect</code>, run after
+dispatch to emit events from component state (<code>argand_scene_context_emit</code>).</p>
+<p>Libraries outside the core register their own ops the same way, from
+their own library, against the public API:
+<code>argand_scene_register_graph</code> (<code>&lt;argand/scene_graph.h&gt;</code>),
+<code>argand_scene_register_spatial</code> (<code>&lt;argand/scene_spatial.h&gt;</code>) and
+<code>argand_scene_register_simulation</code> (<code>&lt;argand/scene_simulation.h&gt;</code>: the
+<code>simulation-view</code> element, a whole surface simulation as data, whose running
+state snapshots carry).</p>
+<p>What an op can use from its context:</p>
+<ul>
+<li><code>argand_scene_context_lookup</code> finds another element's node by id.</li>
+<li><code>argand_scene_context_authored_time</code> is the scene time of the last command that
+changed the element's fields. An advance realizes elements once, at its
+end; an op whose component keeps time-dependent state (the simulation
+view) applies a change scheduled within the advance at that time.</li>
+<li><code>argand_scene_context_memory</code>, with a release callback, gives an element
+memory that persists across realizations. The editor op keeps its
+<code>ArgandEditor</code> there.</li>
+<li><code>argand_scene_context_keep</code> keeps memory for one realization (text and
+arrays a component borrows).</li>
+<li><code>argand_scene_context_instance</code> returns a callback field's instance;
+<code>argand_scene_context_resource</code> and <code>argand_scene_context_provide</code> read and make
+resources.</li>
+</ul>
+<h2 id="invariants-and-their-tests"><a class="anchor" href="#invariants-and-their-tests">Invariants and their tests</a></h2>
+<div class="table"><table><thead><tr><th>Invariant</th><th>Test</th></tr></thead><tbody><tr><td>A failed command, batch or late realization leaves info, snapshot and frame byte-identical</td><td><code>tests/consumer/scene.c</code> (rollback blocks)</td></tr><tr><td>Malformed and hostile JSON is rejected with a located error and changes nothing</td><td><code>scene.c</code> hostile list, <code>tests/consumer/json.c</code></td></tr><tr><td>Exact numbers in and out</td><td><code>tests/consumer/json.c</code> (decimal conversion and number formatting)</td></tr><tr><td>Expressions and conditions evaluate over typed values and payload paths</td><td><code>tests/consumer/expression.c</code></td></tr><tr><td>Updates keep node, focus and pressed state; rollback restores input-made live state</td><td><code>tests/consumer/scene_layer.c</code> (setters, rollback)</td></tr><tr><td>Resources: dependencies first, consumers removed first, replacement re-realizes consumers, nothing leaks, snapshots restore them</td><td><code>scene_layer.c</code> (resources)</td></tr><tr><td>Reset equals a new scene; a chunked advance keeps committed chunks</td><td><code>scene_layer.c</code> (reset, chunks)</td></tr><tr><td>Hover and pressed selectors follow the pointer; editor text survives a snapshot; host intents are delivered</td><td><code>scene_layer.c</code></td></tr><tr><td>Every public mount function has an op; help lists every op and field</td><td><code>tests/consumer/scene_vocabulary.c</code></td></tr><tr><td>The scene documents in <code>examples/scene-json/scenes</code> render the same cells as the C examples they describe</td><td><code>tools/scenes/check_documents.py</code> (52 documents)</td></tr><tr><td>A text-effect's <code>transition</code> field paints the frames <code>argand_text_transition_create</code> does, for every option</td><td><code>tests/consumer/text_transition.c</code></td></tr><tr><td>A panel-mesh item's <code>transition</code> field draws the frames <code>argand_window_transition_mesh</code> does, for every option</td><td><code>tests/consumer/window_transition.c</code></td></tr><tr><td>A shade's <code>background</code> and <code>glass</code> and a backdrop's <code>windowBackground</code> draw the frames the C calls do</td><td><code>tests/consumer/window_background.c</code></td></tr><tr><td>A backdrop layer's <code>sky</code> and <code>skyOptions</code>, and a window background's <code>variant</code> and <code>cellInk</code>, draw the frames <code>argand_sky_layers</code> and <code>argand_window_background_warp</code> do</td><td><code>tests/consumer/sky.c</code></td></tr><tr><td>A layer-view item's <code>weather</code> and <code>surfaceField</code> draw the frames <code>argand_weather_draw</code>, <code>argand_weather_paint</code> and the surface field calls do</td><td><code>tests/consumer/weather.c</code></td></tr><tr><td>A material or paint resource's <code>stock</code> and <code>stockOptions</code> draw the frames <code>argand_material_stock</code> does</td><td><code>tests/consumer/pattern_material.c</code></td></tr><tr><td>The editor a <code>prompt</code> or <code>editor</code> element creates keeps 256 undo records: Control+Z and Control+Y (or Control+Shift+Z) through the conventional keys and the <code>undo</code> and <code>redo</code> actions of a key map or modal mode undo and redo; a <code>draft</code> or a restored snapshot starts a new history, and a snapshot does not hold the history</td><td><code>tests/consumer/scene_undo.c</code></td></tr><tr><td>A prompt's <code>look</code> and <code>lookOptions</code> draw the frames <code>argand_prompt_surface_mount</code> does, update in place, switch between a look and a plain prompt, and take typing through focus</td><td><code>tests/consumer/prompt_look.c</code></td></tr><tr><td>A simulation-view keeps its running state through a failed transaction, lands scheduled changes at their time, and resumes from a snapshot exactly</td><td><code>tests/consumer/simulation_view.c</code></td></tr><tr><td>Packs register, place in a palette, roll back, keep their rules apart, merge into a target, survive reset and restore and stay out of snapshots</td><td><code>tests/consumer/scene_pack.c</code>, <code>scene_pack_shipped.c</code></td></tr><tr><td>A program's scene commands are read without running it: every literal form of five languages, the lines of commands and of what could not be read, the Studio's exports to their scene document, and each refusal</td><td><code>tests/consumer/scene_import.c</code></td></tr><tr><td>Op override, unregister and op composition</td><td><code>scene.c</code></td></tr><tr><td>A snapshot taken mid-run and restored into a fresh scene continues identically; a failed restore changes nothing; restore seeks back</td><td><code>scene.c</code></td></tr><tr><td>Element expressions re-evaluate on values, time and element state; bindings write element fields</td><td><code>scene.c</code></td></tr><tr><td>The widget documents in <code>examples/scene-json/widgets</code> render the same cells as <code>widget_sheet</code> (38 of 38)</td><td><code>tools/scenes/check_documents.py</code></td></tr></tbody></table></div>
+</article>
+<p class="dx-source"><a class="dx-edit" href="https://github.com/arf-io/argand/blob/main/docs/SCENE.md"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg>Edit this page</a><span>This page is <code>docs/SCENE.md</code> in the repository.</span></p>
+<nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-prev" href="../../docs/custom-component/" rel="prev"><span class="dx-pager-label"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 6 10l6 6"/></svg>Previous</span><span class="dx-pager-title">A custom component</span></a><a class="dx-next" href="../../docs/packs/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">Component packs</span></a></nav>
+</main>
+<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#using-a-scene">Using a scene</a></li><li class="l2"><a href="#elements">Elements</a></li><li class="l3"><a href="#motion-as-data">Motion as data</a></li><li class="l2"><a href="#component-packs">Component packs</a></li><li class="l2"><a href="#resources">Resources</a></li><li class="l2"><a href="#values-rules-and-the-clock">Values, rules and the clock</a></li><li class="l2"><a href="#live-data">Live data</a></li><li class="l2"><a href="#importing-a-program">Importing a program</a></li><li class="l3"><a href="#in-the-studio">In the Studio</a></li><li class="l2"><a href="#input-and-time-as-commands">Input and time as commands</a></li><li class="l2"><a href="#style-rules">Style rules</a></li><li class="l2"><a href="#transactions">Transactions</a></li><li class="l2"><a href="#adding-vocabulary">Adding vocabulary</a></li><li class="l2"><a href="#invariants-and-their-tests">Invariants and their tests</a></li></ul></nav></div>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+
+<script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
+</body>
+</html>

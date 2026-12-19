@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en" class="dx" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
+<script src="../../js/theme.js?v=e1b420297094"></script>
+<title>Workshop projects: argand.project.v2 | Argand</title>
+<meta name="description" content="The JSON file that the Workshop saves, loads and exports from.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Workshop projects: argand.project.v2 | Argand">
+<meta property="og:description" content="The JSON file that the Workshop saves, loads and exports from.">
+<meta property="og:url" content="https://argand.dev/docs/workshop-projects/">
+<link rel="canonical" href="https://argand.dev/docs/workshop-projects/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
+</head>
+<body class="dx-body">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="topbar"><div class="inner">
+<button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+</div></header>
+<div class="dx-layout has-toc" data-docs="../">
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/" aria-current="page">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<main class="dx-main" id="content" tabindex="-1">
+<p class="dx-eyebrow">Applications</p>
+<article class="prose">
+<h1 id="workshop-projects-argandprojectv2">Workshop projects: <code>argand.project.v2</code></h1>
+<p>The Workshop saves what you make as a plain JSON file. There is no code in
+it: it names the callbacks it needs, and the program that loads it has to
+have them. <code>gallery/web/project.mjs</code>
+validates, imports, exports and compiles projects for the Workshop, the
+program exports and the tests.</p>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">{
+ <span class="tok-s">"schema"</span>: <span class="tok-s">"argand.project.v2"</span>,
+ <span class="tok-s">"name"</span>: <span class="tok-s">"Launch console"</span>,
+ <span class="tok-s">"viewport"</span>: {<span class="tok-s">"columns"</span>: <span class="tok-n">72</span>, <span class="tok-s">"rows"</span>: <span class="tok-n">22</span>},
+ <span class="tok-s">"background"</span>: <span class="tok-s">"#0b1016"</span>,
+ <span class="tok-s">"timeUs"</span>: <span class="tok-n">400000</span>,
+ <span class="tok-s">"seed"</span>: <span class="tok-n">2030</span>,
+ <span class="tok-s">"commands"</span>: [{<span class="tok-s">"op"</span>: <span class="tok-s">"define"</span>, <span class="tok-s">"path"</span>: <span class="tok-s">"/level"</span>, <span class="tok-s">"value"</span>: <span class="tok-n">35</span>}],
+ <span class="tok-s">"elements"</span>: [
+  {<span class="tok-s">"id"</span>: <span class="tok-s">"fuel"</span>, <span class="tok-s">"op"</span>: <span class="tok-s">"progress"</span>, <span class="tok-s">"name"</span>: <span class="tok-s">"Fuel"</span>, <span class="tok-s">"x"</span>: <span class="tok-n">4</span>, <span class="tok-s">"y"</span>: <span class="tok-n">10</span>, <span class="tok-s">"width"</span>: <span class="tok-n">30</span>, <span class="tok-s">"height"</span>: <span class="tok-n">1</span>,
+   <span class="tok-s">"fields"</span>: {<span class="tok-s">"value"</span>: {<span class="tok-s">"expression"</span>: {<span class="tok-s">"path"</span>: <span class="tok-s">"/level"</span>}}, <span class="tok-s">"maximum"</span>: <span class="tok-n">100</span>},
+   <span class="tok-s">"activation"</span>: []}
+ ],
+ <span class="tok-s">"timeline"</span>: [{<span class="tok-s">"timeUs"</span>: <span class="tok-n">300000</span>, <span class="tok-s">"command"</span>: {<span class="tok-s">"op"</span>: <span class="tok-s">"set"</span>, <span class="tok-s">"path"</span>: <span class="tok-s">"/level"</span>, <span class="tok-s">"value"</span>: <span class="tok-n">80</span>}}]
+}
+</code></pre></div>
+<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>schema</code></td><td>Always <code>&quot;argand.project.v2&quot;</code>.</td></tr><tr><td><code>name</code></td><td>Display name; also names the exported program.</td></tr><tr><td><code>viewport</code></td><td><code>columns</code> 4–512 and <code>rows</code> 2–256: the frame size.</td></tr><tr><td><code>background</code></td><td><code>&quot;#rrggbb&quot;</code> (or <code>#rrggbbaa</code>), the screen fill.</td></tr><tr><td><code>timeUs</code></td><td>The time the project is shown and exported at, in microseconds.</td></tr><tr><td><code>seed</code></td><td>Kept from v1 for round trips. The scene layer has no global seed: seeds belong to the ops that take one.</td></tr><tr><td><code>commands</code></td><td>Scene commands that run before the elements: values (<code>define</code>), resources (<code>mesh</code>, <code>art</code>, <code>material</code>...), style rules, triggers.</td></tr><tr><td><code>elements</code></td><td>Ordered, bottom to top. Each element is one element op of the registry.</td></tr><tr><td><code>timeline</code></td><td><code>{timeUs, command}</code> in time order. Each command runs when the scene reaches its time.</td></tr><tr><td><code>vocabulary</code></td><td>Optional. <code>&quot;scene&quot;</code> (the default) or <code>&quot;catalog&quot;</code>: the catalog command vocabulary (see <a href="#catalog-projects">Catalog projects</a>).</td></tr><tr><td><code>old</code></td><td>Catalog projects only: <code>{prompt, initialPromptText?, final, resources}</code> of the v1 project, kept as they were.</td></tr></tbody></table></div>
+<p>An element:</p>
+<div class="table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><code>id</code></td><td>1–63 of <code>A-Z a-z 0-9 _ - .</code>, unique. Ids ending <code>__at</code>, and <code>__screen</code> and <code>__layers</code>, are reserved.</td></tr><tr><td><code>op</code></td><td>An element op from the registry's help document, such as <code>label</code>, <code>plot</code> or <code>status-area</code>.</td></tr><tr><td><code>name</code></td><td>Display name.</td></tr><tr><td><code>x</code>, <code>y</code>, <code>width</code>, <code>height</code></td><td>Cell geometry. The element gets exactly <code>width</code> × <code>height</code> cells at <code>x</code>, <code>y</code>.</td></tr><tr><td><code>fields</code></td><td>The op's fields, exactly as the op takes them in a scene command. Any field may be an <code>{&quot;expression&quot;: ...}</code>. <code>id</code> and <code>parent</code> are owned by the project.</td></tr><tr><td><code>activation</code></td><td>Commands that run when the element raises <code>activated</code>, for example a button press.</td></tr><tr><td><code>parent</code></td><td>Optional: an earlier element this one goes into, for ops placed by their parent (a <code>window</code> in a <code>workspace</code>, a <code>modal-layer</code> on a <code>modal-stack</code>, a label in a layer). Such an element gets no slot; it moves, resizes, reorders, duplicates and is deleted with its root, and keeps the root's geometry.</td></tr><tr><td><code>appearance</code></td><td>Catalog projects only: the v1 element's <code>foreground</code>, <code>background</code>, <code>opacity</code>, <code>border</code>.</td></tr></tbody></table></div>
+<h2 id="compiling-to-a-scene-document"><a class="anchor" href="#compiling-to-a-scene-document">Compiling to a scene document</a></h2>
+<p><code>compileProject</code> returns <code>{size, timeUs, steps}</code>, the same document shape the
+scene-json runner and the Gallery play. The steps are:</p>
+<ol>
+<li>
+<p><code>{&quot;op&quot;: &quot;panel&quot;, &quot;id&quot;: &quot;__screen&quot;, &quot;fill&quot;: background}</code></p>
+</li>
+<li>
+<p><code>{&quot;op&quot;: &quot;box&quot;, &quot;id&quot;: &quot;__layers&quot;, &quot;parent&quot;: &quot;__screen&quot;, &quot;kind&quot;: &quot;stack&quot;, ...}</code>. This box spans the viewport and layers its children.</p>
+</li>
+<li>
+<p>The project's <code>commands</code>.</p>
+</li>
+<li>
+<p>For each element, in order:</p>
+<ul>
+<li>a slot <code>{&quot;op&quot;: &quot;box&quot;, &quot;id&quot;: &quot;&lt;id&gt;__at&quot;, &quot;parent&quot;: &quot;__layers&quot;, &quot;kind&quot;: &quot;stack&quot;, &quot;padding&quot;: {&quot;left&quot;: x, &quot;top&quot;: y}, &quot;item&quot;: &lt;width × height exactly&gt;}</code></li>
+<li>then <code>{&quot;op&quot;: &lt;op&gt;, &quot;id&quot;: &lt;id&gt;, &quot;parent&quot;: &quot;&lt;id&gt;__at&quot;, ...fields}</code></li>
+</ul>
+<p>This is how the widget documents place their widgets. An element with a
+<code>parent</code> gets no slot: <code>{&quot;op&quot;: &lt;op&gt;, &quot;id&quot;: &lt;id&gt;, &quot;parent&quot;: &lt;parent&gt;, ...fields}</code>.</p>
+</li>
+<li>
+<p>Activation. If any element has activation:</p>
+<ul>
+<li>first <code>{&quot;op&quot;: &quot;define&quot;, &quot;path&quot;: &quot;/__activation&quot;, &quot;value&quot;: 1}</code></li>
+<li>then, per element with activation, <code>{&quot;op&quot;: &quot;trigger&quot;, &quot;id&quot;: 60000 + index, &quot;source&quot;: &quot;/__activation&quot;, &quot;threshold&quot;: 0, &quot;event&quot;: &quot;/element/&lt;id&gt;/activated&quot;, &quot;commands&quot;: activation}</code></li>
+</ul>
+<p>An event trigger fires while its source condition holds, so the source is a constant that always holds. At most 5,535 elements can carry activation.</p>
+</li>
+<li>
+<p>For each timeline event: <code>{&quot;advance&quot;: timeUs}</code>, then its command.</p>
+</li>
+</ol>
+<p>A document plays the way the runner plays one. Steps run until an advance
+beyond the sample time; then the scene advances to the sample time. The
+Workshop applies every edit in a fresh trial scene and adopts the edit only
+when every step succeeds. A failure names the element and keeps the
+previous project.</p>
+<h2 id="placing-every-element-op"><a class="anchor" href="#placing-every-element-op">Placing every element op</a></h2>
+<p>The palette lists every element op of the registry, and every one can be
+placed. Most start from their catalogue look (<code>starters.mjs</code> plays each widget
+document and takes its subject's fields) or from their required fields. The
+ops that cannot stand on their fields alone have a starter in <code>NEEDS</code>
+(<code>starters.mjs</code>) that creates what they need:</p>
+<div class="table"><table><thead><tr><th>Op</th><th>Placed with</th></tr></thead><tbody><tr><td><code>cell-art</code></td><td>an <code>art</code> resource (project command)</td></tr><tr><td><code>model-view</code></td><td>a <code>mesh</code> resource (a small tetrahedron, OBJ with vertex colours) and lit, sampled faces</td></tr><tr><td><code>window</code></td><td>a <code>workspace</code> parent element</td></tr><tr><td><code>modal-layer</code></td><td>a <code>modal-stack</code> parent element and a <code>label</code> inside the layer</td></tr><tr><td><code>window-chrome</code>, <code>particle-view</code>, <code>particle-effect</code></td><td>fields that draw (controls with ink; an emitter with a capacity, lifetime and colours)</td></tr><tr><td><code>shade</code></td><td>the <code>window-glass</code> cell shade (a stream callback)</td></tr><tr><td><code>content</code></td><td>the <code>window-glass-content</code> panel-content provider (a stream callback, <code>examples/scene-json/streams/window.c</code>)</td></tr></tbody></table></div>
+<p>Resource ids are fresh (<code>&lt;element&gt;-art1</code>, ...). The <code>content</code> and <code>shade</code>
+examples need stream callbacks. The TypeScript export includes these callbacks
+in the module. The C export needs the callback registered by its host. The
+Python, Go and Rust exports show which callbacks prevent export.</p>
+<h2 id="catalog-projects"><a class="anchor" href="#catalog-projects">Catalog projects</a></h2>
+<p>A project with <code>&quot;vocabulary&quot;: &quot;catalog&quot;</code> is in the catalog command
+vocabulary (<code>catalog/</code>). It is how an <code>argand.project.v1</code> project opens
+unchanged:</p>
+<ul>
+<li>Elements are the v1 component kinds (all 29: the 18 widget kinds and
+<code>window</code>, <code>emitter</code>, <code>field</code>, <code>text-transition</code>, <code>graph-node</code>, <code>area</code>,
+<code>indicator</code>, <code>mesh</code>, <code>surface</code>, <code>cell-art</code>, <code>stage-component</code>), with ids
+<code>e&lt;v1 id&gt;</code>, the v1 geometry, <code>fields</code> = the v1 <code>props</code>, the v1
+<code>appearance</code> and <code>activation</code> = the v1 <code>events.activate</code>.</li>
+<li><code>commands</code>, <code>timeline</code> and <code>old.final</code> are catalog commands; <code>old.prompt</code>
+and <code>old.initialPromptText</code> are the v1 prompt.</li>
+<li><code>compileProject</code> compiles it as the v1 format defines it
+(reset to the seed, resize, the catalog's default world, materials 1 and 2, the
+base commands, the prompt and draft, each element's commands with its
+appearance folded into materials, the timeline up to <code>timeUs</code> as <code>time</code>
+ops, the final commands), then later timeline events as advances. The
+result is <code>{vocabulary: &quot;catalog&quot;, seed, size, timeUs, steps}</code>, the document
+shape of <code>catalog/scenes/</code>; it plays in a catalog scene
+(<code>gw_create_catalog</code>). Every command goes to the vocabulary as it is: the
+Workshop translates none, so a project draws more as the vocabulary's ops
+land.</li>
+<li>The vocabulary does not take every op yet. The Workshop plays the rest
+and lists the rejected steps (Project tab, &quot;Not drawn yet&quot;). An edit is
+adopted unless it brings a failure reason the project did not already show.</li>
+<li>The inspector shows the catalog op's field table from the catalog scene's help
+(<code>widget</code> for the widget kinds, <code>window</code>, <code>emitter</code>, <code>text</code>, <code>node</code>, ...) and
+the appearance; v1 activation runs from the inspector as one <code>batch</code>.</li>
+<li><strong>Export v1</strong> writes <code>argand.project.v1</code> back: an imported v1
+project exports byte for byte as the file it was. The JSON export and import
+keep it as v2. C, Python, Go and Rust exports refuse it (the installed SDK
+and its bindings have no catalog vocabulary); the TypeScript export plays it on
+the module and reports the rejected commands on stderr (<code>--strict</code> exits 1).</li>
+</ul>
+<p><code>gallery/test/projects/catalog-{signal-desk,flight-deck,tidal-console}.v1.json</code>
+are three v1 presets, kept byte for byte.</p>
+<h2 id="importing-argandprojectv1"><a class="anchor" href="#importing-argandprojectv1">Importing <code>argand.project.v1</code></a></h2>
+<p>A v1 project in the v1 schema's own shape (<code>width</code>, <code>height</code>, <code>geometry</code>,
+<code>props</code>, <code>events</code>, <code>prompt</code>) opens in the catalog vocabulary, as above. With
+<strong>Import v1 projects as stock components</strong> checked (or a v1 project in the
+flat shape), the importer instead translates widgets to stock ops. It reads:</p>
+<ul>
+<li><code>name</code>, <code>seed</code>, <code>timeUs</code></li>
+<li>the viewport from <code>viewport</code> (<code>{width, height}</code>, <code>{columns, rows}</code> or
+<code>[columns, rows]</code>) or from top-level <code>width</code> and <code>height</code></li>
+<li><code>background</code>, a 24-bit integer</li>
+<li><code>commands</code>, <code>timeline</code></li>
+<li>elements with <code>id</code>, <code>kind</code>, <code>name</code>, and their geometry either flat (<code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>) or in <code>geometry</code></li>
+<li>element properties from <code>properties</code> or <code>props</code></li>
+<li>element activation from <code>activation</code> or <code>events.activate</code></li>
+</ul>
+<p>Catalog commands and v1 component kinds are not the scene vocabulary,
+so the import carries over what has a meaning here and reports the rest.
+<strong>It never guesses.</strong></p>
+<ul>
+<li><strong>Element ids.</strong> A v1 id <code>n</code> becomes element <code>e&lt;n&gt;</code>.</li>
+<li><strong>Defaults are reported.</strong> Whenever the importer substitutes a value, it
+adds a note: a viewport outside 4–512 × 2–256 becomes 80 × 24, a
+background that is not a colour becomes <code>#0b1016</code>, a negative or
+missing coordinate becomes 0, and a missing size becomes 1.</li>
+<li><strong>Widget kinds.</strong> The 18 v1 widget kinds (<code>text</code>, <code>box</code>, <code>rule</code>, <code>button</code>,
+..., <code>scrollbar</code>) take their op and starting fields from the catalogue's
+widget documents, so an imported button looks like the catalogue's
+button.</li>
+<li><strong>Properties carried over.</strong>
+<ul>
+<li><code>text</code> sets <code>label</code> or <code>text</code>, or the first entry of a <code>choice</code>.</li>
+<li><code>value</code> is scaled from <code>min</code>..<code>max</code> onto <code>progress.maximum</code>.</li>
+<li><code>data</code> becomes plot points.</li>
+<li><code>enabled</code> is carried as it is.</li>
+<li><code>active</code> sets <code>cursor.visible</code>.</li>
+</ul>
+</li>
+<li><strong>Properties reported, not carried.</strong> <code>material</code>, <code>backgroundMaterial</code>,
+<code>alpha</code>, <code>padding</code> and <code>border</code> are indices into the catalog's
+material table and adapter options. The element keeps its catalogue look.</li>
+<li><strong>Commands.</strong> An <code>environment</code> command's <code>background</code> becomes the
+project background. Every other command, timeline command and
+activation command is reported and left out, and so is v1 prompt text.</li>
+<li><strong>Other kinds.</strong> The v1 non-widget kinds have no stock counterpart; they
+are reported and left out. Importing in the catalog vocabulary keeps them.</li>
+</ul>
+<p>The Workshop's Project tab lists the import notes. The export test imports
+two v1 projects from <code>gallery/test/projects/</code>, builds each as C and compares
+it:</p>
+<ul>
+<li><code>status-board.v1.json</code>, in the v1 schema's <code>geometry</code>/<code>props</code>/<code>events</code> shape</li>
+<li><code>flight-deck.v1.json</code>, in the flat <code>x</code>/<code>y</code>/<code>properties</code>/<code>activation</code> shape</li>
+</ul>
+<h2 id="exports"><a class="anchor" href="#exports">Exports</a></h2>
+<p>The Workshop's Code tab generates the programs (<code>gallery/web/codegen.mjs</code>):</p>
+<ul>
+<li><strong>C:</strong> <code>main.c</code> and <code>CMakeLists.txt</code>.
+<ul>
+<li><code>find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial graph simulation)</code> loads the installed SDK. The scene registers the stock, spatial, graph and simulation vocabularies.</li>
+<li>The program feeds the compiled steps to <code>ArgandScene</code> and renders.</li>
+<li><code>--time MS</code> selects the render time. <code>--dump PATH</code> writes <code>x y scalar fg bg</code>
+per cell. A terminal receives styled ANSI, and redirected output uses plain text.</li>
+</ul>
+</li>
+<li><strong>TypeScript:</strong> <code>main.ts</code> with the Workshop's <code>argand.mjs</code> loader and <code>argand.wasm</code>.
+<ul>
+<li>Run it with <code>node main.ts</code> for styled terminal output, or import
+<code>createScene</code> in a page.</li>
+</ul>
+</li>
+<li><strong>Python, Go and Rust</strong> use the installed Argand 3 bindings.
+<ul>
+<li>Keep the generated program, any build manifest and <code>scene.json</code> together.
+The README gives the commands for the installed packages.</li>
+<li><code>--time MS</code> selects a nonnegative whole millisecond. The runner applies
+scene steps up to that time, including events at the selected instant.
+The default is the time in the project.</li>
+<li><code>--dump PATH</code> writes the same <code>x</code>, <code>y</code>, scalar, foreground and background
+columns the Workshop uses. Cells with multiple Unicode scalars use U+FFFD
+in the dump. Terminal output preserves the actual glyph text.</li>
+</ul>
+</li>
+</ul>
+<p>Each export includes <code>project.json</code> with the complete authored project for
+re-import. <code>scene.json</code> in the Python, Go and Rust exports contains the compiled
+commands those programs run.</p>
+<p>The Code tab identifies callback fields that need a host. Choose TypeScript
+for the callbacks packaged with the Workshop, or remove those fields for
+Python, Go or Rust. The generated C program can register them before running
+the scene steps. The starting demo uses stock components and runs in all five
+languages.</p>
+<p>Every export includes <code>project.json</code>, which reopens in the Workshop.</p>
+</article>
+<p class="dx-source"><a class="dx-edit" href="https://github.com/arf-io/argand/blob/main/gallery/PROJECT.md"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg>Edit this page</a><span>This page is <code>gallery/PROJECT.md</code> in the repository.</span></p>
+<nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-prev" href="../../docs/catalogue/" rel="prev"><span class="dx-pager-label"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 6 10l6 6"/></svg>Previous</span><span class="dx-pager-title">Catalogue and Workshop</span></a><a class="dx-next" href="../../docs/catalog-vocabulary/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">Catalog command vocabulary</span></a></nav>
+</main>
+<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#compiling-to-a-scene-document">Compiling to a scene document</a></li><li class="l2"><a href="#placing-every-element-op">Placing every element op</a></li><li class="l2"><a href="#catalog-projects">Catalog projects</a></li><li class="l2"><a href="#importing-argandprojectv1">Importing argand.project.v1</a></li><li class="l2"><a href="#exports">Exports</a></li></ul></nav></div>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+
+<script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
+</body>
+</html>

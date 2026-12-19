@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en" class="dx" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
+<script src="../../js/theme.js?v=e1b420297094"></script>
+<title>Component packs | Argand</title>
+<meta name="description" content="Place finished gauges, prompts and titles by name, and write packs of your own.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Component packs | Argand">
+<meta property="og:description" content="Place finished gauges, prompts and titles by name, and write packs of your own.">
+<meta property="og:url" content="https://argand.dev/docs/packs/">
+<link rel="canonical" href="https://argand.dev/docs/packs/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
+</head>
+<body class="dx-body">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="topbar"><div class="inner">
+<button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+</div></header>
+<div class="dx-layout has-toc" data-docs="../">
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/" aria-current="page">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<main class="dx-main" id="content" tabindex="-1">
+<p class="dx-eyebrow">Build</p>
+<article class="prose">
+<h1 id="component-packs">Component packs</h1>
+<p>A pack is a set of finished pieces you can place by name: a CPU gauge, a
+prompt, a title that writes itself. Each comes with its movement, its colours
+(from a page palette you choose) and what it does when somebody uses it, and
+takes parameters such as its label. A pack is one JSON file with a name and a
+version, so it works anywhere a scene does: in C, in the four bindings and in
+the Studio.</p>
+<p>The packs that ship with Argand are in <a href="https://github.com/arf-io/argand/tree/main/packs"><code>packs/</code></a> and are
+installed to <code>share/argand/packs</code>.
+What every entry is made of, as a list and a tree, is in <a href="https://github.com/arf-io/argand/blob/main/docs/PACK-CONTENTS.md">PACK-CONTENTS.md</a>.</p>
+<h2 id="using-a-pack"><a class="anchor" href="#using-a-pack">Using a pack</a></h2>
+<div class="code" data-lang="c" data-tab="c"><div class="code-head"><span class="code-lang">C</span></div><pre tabindex="0"><code class="language-c"><span class="tok-f">argand_scene_register_pack</span>(scene, (ArgandByteView){pack_json, pack_length});
+<span class="tok-f">argand_scene_command</span>(scene, <span class="tok-f">json</span>(<span class="tok-s">"{\"op\": \"place\", \"pack\": \"operations\", \"component\": \"cpu-gauge\","</span>
+                             <span class="tok-s">" \"id\": \"cpu\", \"parent\": \"page\", \"palette\": \"tidal\","</span>
+                             <span class="tok-s">" \"params\": {\"label\": \"CPU\"}}"</span>));
+</code></pre></div>
+<ul>
+<li><code>argand_scene_register_pack(scene, bytes)</code> reads a pack and keeps a copy. A
+pack with the name of a registered pack replaces it. A pack is vocabulary,
+like an op or a callback: it is not part of the scene model, so snapshots
+never contain packs, <code>reset</code> and <code>restore</code> keep them, and a transaction
+that fails does not touch them. It returns <code>WRONG_PHASE</code> while a
+transaction is open and <code>INVALID_ARGUMENT</code>, with <code>argand_scene_error</code>
+explaining, for a document that is not a valid pack.</li>
+<li><code>argand_scene_unregister_pack(scene, name)</code> forgets one. Elements placed from
+it stay: once placed they are ordinary elements.</li>
+<li><code>argand_scene_pack_put(scene, pack, component)</code> puts one component (as a
+pack of format 2 holds it) into the pack of that name, in place of one of
+the same name, and makes the pack when there is none.
+<code>argand_scene_pack_remove(scene, pack, component)</code> takes one out; a pack
+left with none is unregistered. <code>argand_scene_pack_write(scene, pack, writer)</code> writes the pack's document, to keep in a file and register
+another day. A put that is refused changes no pack, and the library opens
+no file. The bindings have <code>pack_put</code>, <code>pack_remove</code> and <code>pack_write</code>
+(<code>PackPut</code> in Go, <code>packPut</code> in TypeScript).</li>
+<li><code>argand_scene_make_component(scene, request, writer)</code> writes a component
+made from an element of the scene and everything inside it, ready for
+<code>pack_put</code>: the palette's colours as its roles, the element's ids as
+<code>$id</code>, text that begins with <code>$</code> as <code>$$</code>, and the resources its parts name.
+The request is <code>{&quot;element&quot;, &quot;name&quot;}</code> with, if wanted, <code>title</code>,
+<code>description</code>, <code>palette</code> (velvet when none is named), <code>size</code> (the
+element's on the screen when none is given), <code>params</code>
+(<code>{&quot;NAME&quot;: {&quot;part&quot;: &quot;$id-...&quot;, &quot;field&quot;: &quot;text&quot;, &quot;help&quot;: &quot;...&quot;}}</code>, each with
+the field's value now as its default), <code>rules</code>, <code>hidden</code>, and <code>base</code>
+(<code>{&quot;pack&quot;, &quot;component&quot;}</code>): with a base, only what differs from that
+component at its defaults is written, as <code>parts</code>, <code>commands</code> and
+<code>without</code>. The bindings have <code>make_component</code> (<code>MakeComponent</code>,
+<code>makeComponent</code>).</li>
+<li><code>{&quot;op&quot;: &quot;place&quot;, ...}</code> is a command op. It places one component in the
+same transaction as the commands around it, so a place that fails changes
+nothing.</li>
+<li><code>argand_scene_expand(scene, request, writer)</code> writes what <code>place</code> would run,
+without running it (see <a href="#expanding">Expanding</a>). The Studio places
+components this way, so it can edit every part afterwards.</li>
+<li><code>argand_scene_help</code> lists the registered packs under <code>&quot;packs&quot;</code> (only when at
+least one is registered): each pack's name, title, version and
+description, and each component's name, title, description, size,
+parameters with their defaults and help, the element kinds it can be
+applied to, and whether it stands on its own.</li>
+</ul>
+<h3 id="place"><a class="anchor" href="#place"><code>place</code></a></h3>
+<div class="table"><table><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>pack</code></td><td>string, required</td><td>The registered pack's name.</td></tr><tr><td><code>component</code></td><td>string, required</td><td>The component's name within the pack.</td></tr><tr><td><code>id</code></td><td>string, required</td><td>The id of the component's root element. Every other element and resource it makes gets an id that begins with this id and <code>-</code>.</td></tr><tr><td><code>parent</code></td><td>element</td><td>The element the root goes in; absent, it mounts at the tree root.</td></tr><tr><td><code>target</code></td><td>element</td><td>Apply the component to this existing element instead of making a new one (camera flights and other motion).</td></tr><tr><td><code>palette</code></td><td>choice</td><td>One of the nine page palettes (<code>&lt;argand/page_palette.h&gt;</code>): <code>velvet</code> (the default), <code>tidal</code>, <code>copper</code>, <code>pearl</code>, <code>ember</code>, <code>moss</code>, <code>dusk</code>, <code>frost</code>, <code>desert</code>.</td></tr><tr><td><code>params</code></td><td>object</td><td>Values for the component's parameters; absent ones take their defaults.</td></tr><tr><td><code>parts</code></td><td>object</td><td>Part id (<code>$id</code>, <code>$id-...</code>) to the fields that differ, merged as a component made from it merges them (see <a href="#format-2-components-made-from-components">Format 2</a>). A part it does not have is refused by name.</td></tr></tbody></table></div>
+<p>A place without <code>target</code> refuses an id that an element or a resource
+already has, so a component cannot overwrite another by accident.</p>
+<h2 id="in-the-studio"><a class="anchor" href="#in-the-studio">In the Studio</a></h2>
+<p><code>p</code>, or the packs button, opens the packs: every component of every pack,
+filtered by typing, with what it is, what it applies to and its rules, and
+the component itself running in the screen's palette. Enter places it at
+the centre of the stage as a piece whose parts and rules are edited on the
+desk like any other; with a backdrop, a layer view or a model view
+selected, Enter flies that one with a camera flight instead, and Tab
+places the flight on its own. Ctrl+S in the sheet saves the selected
+piece as a component of your own pack, <code>my-components</code>, in the library
+(<code>packs/my-components.json</code>): its colours written as palette roles and its
+ids as <code>$id</code>, so it re-themes and places again like the shipped ones.
+<code>argand-studio --check-packs</code> places every component in two palettes,
+compares each with what the place op draws in the same screen, and applies
+every flight to a backdrop, a layer view and a model view.</p>
+<h2 id="the-format-version-1"><a class="anchor" href="#the-format-version-1">The format, version 1</a></h2>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">{
+  <span class="tok-s">"format"</span>: <span class="tok-s">"argand.pack.v1"</span>,
+  <span class="tok-s">"name"</span>: <span class="tok-s">"operations"</span>,
+  <span class="tok-s">"title"</span>: <span class="tok-s">"Operations"</span>,
+  <span class="tok-s">"version"</span>: <span class="tok-s">"1.0.0"</span>,
+  <span class="tok-s">"description"</span>: <span class="tok-s">"Gauges, charts, status areas and alerts for a screen that watches something."</span>,
+  <span class="tok-s">"components"</span>: [
+    {
+      <span class="tok-s">"name"</span>: <span class="tok-s">"cpu-gauge"</span>,
+      <span class="tok-s">"title"</span>: <span class="tok-s">"CPU gauge"</span>,
+      <span class="tok-s">"description"</span>: <span class="tok-s">"A labelled bar that breathes between two loads."</span>,
+      <span class="tok-s">"size"</span>: [<span class="tok-n">30</span>, <span class="tok-n">2</span>],
+      <span class="tok-s">"params"</span>: {<span class="tok-s">"label"</span>: {<span class="tok-s">"default"</span>: <span class="tok-s">"CPU"</span>, <span class="tok-s">"help"</span>: <span class="tok-s">"The word over the bar."</span>}},
+      <span class="tok-s">"commands"</span>: [
+        {<span class="tok-s">"op"</span>: <span class="tok-s">"box"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"$id"</span>, <span class="tok-s">"kind"</span>: <span class="tok-s">"column"</span>, <span class="tok-s">"items"</span>: [{<span class="tok-s">"growColumns"</span>: <span class="tok-k">true</span>}, {<span class="tok-s">"growColumns"</span>: <span class="tok-k">true</span>}]},
+        {<span class="tok-s">"op"</span>: <span class="tok-s">"label"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"$id-label"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"$id"</span>, <span class="tok-s">"text"</span>: <span class="tok-s">"$(label)"</span>, <span class="tok-s">"foreground"</span>: <span class="tok-s">"$dim"</span>},
+        {<span class="tok-s">"op"</span>: <span class="tok-s">"progress"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"$id-bar"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"$id"</span>, <span class="tok-s">"maximum"</span>: <span class="tok-n">100</span>,
+         <span class="tok-s">"value"</span>: {<span class="tok-s">"expression"</span>: {<span class="tok-s">"wave"</span>: {<span class="tok-s">"shape"</span>: <span class="tok-s">"sine"</span>, <span class="tok-s">"periodUs"</span>: <span class="tok-n">6000000</span>, <span class="tok-s">"min"</span>: <span class="tok-n">30</span>, <span class="tok-s">"max"</span>: <span class="tok-n">70</span>}}},
+         <span class="tok-s">"filled"</span>: {<span class="tok-s">"foreground"</span>: <span class="tok-s">"$a"</span>, <span class="tok-s">"background"</span>: <span class="tok-s">"$deep"</span>}, <span class="tok-s">"remaining"</span>: {<span class="tok-s">"foreground"</span>: <span class="tok-s">"$line"</span>, <span class="tok-s">"background"</span>: <span class="tok-s">"$deep"</span>}}
+      ],
+      <span class="tok-s">"rules"</span>: [],
+      <span class="tok-s">"preview"</span>: {<span class="tok-s">"size"</span>: [<span class="tok-n">34</span>, <span class="tok-n">4</span>], <span class="tok-s">"atUs"</span>: <span class="tok-n">1500000</span>}
+    }
+  ]
+}
+</code></pre></div>
+<div class="table"><table><thead><tr><th>Member</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>format</code></td><td>yes</td><td><code>&quot;argand.pack.v1&quot;</code>.</td></tr><tr><td><code>name</code></td><td>yes</td><td><code>a-z 0-9 -</code>, up to the scene's <code>packs.names</code> (255 bytes); how <code>place</code> names the pack.</td></tr><tr><td><code>title</code>, <code>description</code></td><td>yes</td><td>What a person browsing packs reads.</td></tr><tr><td><code>version</code></td><td>yes</td><td>Text, such as <code>&quot;1.0.0&quot;</code>; a pack registered again under its name replaces the old one whatever the version.</td></tr><tr><td><code>components</code></td><td>yes</td><td>1 to 1024 components with different names.</td></tr></tbody></table></div>
+<p>A component:</p>
+<div class="table"><table><thead><tr><th>Member</th><th>Required</th><th>Meaning</th></tr></thead><tbody><tr><td><code>name</code></td><td>yes</td><td><code>a-z 0-9 -</code>, up to <code>packs.names</code>, unique in the pack.</td></tr><tr><td><code>title</code>, <code>description</code></td><td>yes</td><td>What it is and what it does.</td></tr><tr><td><code>size</code></td><td>yes</td><td><code>[columns, rows]</code>, 1 to 1000 each: the cells it is made for. The Studio gives the placed piece this size and previews it at this size.</td></tr><tr><td><code>params</code></td><td>no</td><td>Parameter name (<code>a-z A-Z 0-9 -</code>, up to <code>packs.names</code>) to <code>{&quot;default&quot;: value, &quot;help&quot;: text}</code>. The default is required and is any JSON value.</td></tr><tr><td><code>commands</code></td><td>one of these two</td><td>Scene commands: element and resource ops only. Exactly one is an element with <code>&quot;id&quot;: &quot;$id&quot;</code>, the root, and it has no <code>parent</code>. Every other command has an id that begins <code>$id-</code>; an element among them names its parent (<code>$id</code> or another part). Resources come before what names them, as in any document.</td></tr><tr><td><code>targets</code></td><td>one of these two</td><td>Element op name to a fields object: what to merge into an existing element of that kind when the component is placed with <code>target</code>. Objects merge member by member; any other value replaces.</td></tr><tr><td><code>rules</code></td><td>no</td><td>Interaction rules (below).</td></tr><tr><td><code>hidden</code></td><td>no</td><td>Ids of element parts (<code>$id-...</code>) that are not made when the component is placed; a <code>show</code> rule makes them.</td></tr><tr><td><code>preview</code></td><td>no</td><td><code>{&quot;size&quot;: [columns, rows], &quot;atUs&quot;: time}</code>: how to show it in a browser of packs (stock: its <code>size</code>, at 1.5 s).</td></tr></tbody></table></div>
+<p>A component with both <code>commands</code> and <code>targets</code> stands on its own and can
+also be applied: a camera flight is a starfield flying that flight, and the
+same flight merged into a backdrop you already have.</p>
+<h3 id="tokens"><a class="anchor" href="#tokens">Tokens</a></h3>
+<p>Substitution is done on string values of the parsed document, never on keys
+and never inside text, so a label reading &quot;$identity&quot; or &quot;cost: $5&quot; cannot
+be changed by accident. A string that begins with <code>$</code> must be one of these;
+anything else is refused when the pack is registered. Write <code>$$</code> to begin a
+string with a literal <code>$</code>.</p>
+<div class="table"><table><thead><tr><th>String</th><th>Becomes</th></tr></thead><tbody><tr><td><code>&quot;$id&quot;</code>, <code>&quot;$id-…&quot;</code></td><td>The placed id, then the rest: <code>&quot;$id-bar&quot;</code> placed as <code>cpu</code> is <code>&quot;cpu-bar&quot;</code>.</td></tr><tr><td><code>&quot;$ink&quot;</code>, <code>&quot;$deep&quot;</code>, <code>&quot;$raised&quot;</code>, <code>&quot;$line&quot;</code>, <code>&quot;$faint&quot;</code>, <code>&quot;$dim&quot;</code>, <code>&quot;$text&quot;</code>, <code>&quot;$bright&quot;</code>, <code>&quot;$a&quot;</code> … <code>&quot;$e&quot;</code>, <code>&quot;$good&quot;</code>, <code>&quot;$warn&quot;</code>, <code>&quot;$bad&quot;</code></td><td>That role of the chosen page palette, as <code>&quot;#rrggbb&quot;</code>.</td></tr><tr><td><code>&quot;$role/hh&quot;</code>, such as <code>&quot;$deep/c0&quot;</code></td><td>The role with two hex digits of alpha: <code>&quot;#rrggbbc0&quot;</code>.</td></tr><tr><td><code>&quot;$(name)&quot;</code></td><td>The parameter's value, whatever its type: <code>&quot;$(value)&quot;</code> with the value 62 is the number 62.</td></tr><tr><td><code>&quot;$$…&quot;</code></td><td>The same string with one <code>$</code> fewer.</td></tr></tbody></table></div>
+<p>Colours written as page palette roles are what make a component re-theme:
+the same component placed with <code>&quot;palette&quot;: &quot;ember&quot;</code> draws in ember.</p>
+<h3 id="rules"><a class="anchor" href="#rules">Rules</a></h3>
+<p>A rule is what an element does when one of its events arrives. It has the
+same shape as the Studio's rules:</p>
+<div class="table"><table><thead><tr><th>Member</th><th>Meaning</th></tr></thead><tbody><tr><td><code>when</code></td><td>The event's name: <code>activated</code>, <code>checkbox-changed</code>, <code>selection-changed</code>, <code>input-effect</code> and the others an element raises (<code>/element/&lt;id&gt;/&lt;when&gt;</code>).</td></tr><tr><td><code>source</code></td><td>The element that raises it; stock the root.</td></tr><tr><td><code>do</code></td><td><code>set</code> (a field of the target; a hidden target has it when it is next shown), <code>show</code> (make a hidden part and the parts inside it; nothing when it is shown), <code>hide</code> (remove the target; nothing when it is hidden), <code>focus</code> (focus the target; nothing when it is hidden).</td></tr><tr><td><code>target</code></td><td>The element acted on; stock the root.</td></tr><tr><td><code>field</code></td><td>For <code>set</code>: the field, a dotted path for a member of an object (<code>style.foreground</code>).</td></tr><tr><td><code>value</code></td><td>For <code>set</code>: a string, number or boolean.</td></tr><tr><td><code>from</code></td><td>For <code>set</code>: <code>event-value</code>, <code>event-text</code> or <code>event-time</code> to write the event's value, the <code>text</code> of its payload or its time instead of <code>value</code>.</td></tr></tbody></table></div>
+<p><code>place</code> turns each rule into a scene <code>trigger</code> on the event, with ids it
+takes from the top of the trigger range (65535 down) that no rule of the
+scene holds, and values under <code>/pack/&lt;id&gt;/</code>. A scene made with stock
+options holds 32 rules and 64 values, so count them when a screen holds
+many interactive components (<code>ArgandSceneOptions.triggers</code> and <code>.values</code> raise
+both).</p>
+<h2 id="format-2-components-made-from-components"><a class="anchor" href="#format-2-components-made-from-components">Format 2: components made from components</a></h2>
+<p>A pack of <code>&quot;format&quot;: &quot;argand.pack.v2&quot;</code> holds the components of format 1, and
+components made from another one, their <strong>base</strong>, that say only what differs.
+What a component sets wins; what it does not set comes from its base. A mend
+in the base reaches every component made from it.</p>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">{
+  <span class="tok-s">"name"</span>: <span class="tok-s">"memory-gauge"</span>,
+  <span class="tok-s">"title"</span>: <span class="tok-s">"Memory gauge"</span>,
+  <span class="tok-s">"description"</span>: <span class="tok-s">"The gauge in the third accent."</span>,
+  <span class="tok-s">"base"</span>: {<span class="tok-s">"pack"</span>: <span class="tok-s">"operations"</span>, <span class="tok-s">"component"</span>: <span class="tok-s">"cpu-gauge"</span>},
+  <span class="tok-s">"params"</span>: {<span class="tok-s">"label"</span>: {<span class="tok-s">"default"</span>: <span class="tok-s">"MEMORY"</span>}},
+  <span class="tok-s">"parts"</span>: {
+    <span class="tok-s">"$id-bar"</span>: {<span class="tok-s">"filled"</span>: {<span class="tok-s">"foreground"</span>: <span class="tok-s">"$c"</span>}},
+    <span class="tok-s">"$id-label"</span>: {<span class="tok-s">"foreground"</span>: <span class="tok-k">null</span>}
+  }
+}
+</code></pre></div>
+<div class="table"><table><thead><tr><th>Member</th><th>With a base</th></tr></thead><tbody><tr><td><code>name</code>, <code>title</code>, <code>description</code></td><td>Required, its own.</td></tr><tr><td><code>base</code></td><td><code>{&quot;component&quot;}</code> in the same pack, or <code>{&quot;pack&quot;, &quot;component&quot;}</code>.</td></tr><tr><td><code>params</code></td><td>Merged by name: a parameter of the base can get another <code>default</code> or <code>help</code>; a new one needs a <code>default</code>.</td></tr><tr><td><code>parts</code></td><td>Part id to the fields that differ. Objects merge member by member; a list, an expression or any other value replaces the whole value; <code>null</code> takes the base's setting away, so that the op's own default holds. A part keeps its <code>op</code>, <code>id</code> and <code>parent</code>. A part you do not name is the base's, as it is.</td></tr><tr><td><code>commands</code></td><td>Parts that are added. Each id begins with <code>$id-</code> and is not one of the base's; the root stays the base's.</td></tr><tr><td><code>without</code></td><td>Parts of the base that are left out, each with everything inside it. Its entry in its box's <code>items</code> goes with it, so the parts after it keep theirs. The root cannot be left out.</td></tr><tr><td><code>size</code>, <code>preview</code>, <code>hidden</code>, <code>rules</code></td><td>Replace the base's whole; absent, the base's hold.</td></tr><tr><td><code>targets</code></td><td>Merged by element op, then member by member.</td></tr></tbody></table></div>
+<p>A component with a base is worked out into an ordinary component when its
+pack is registered, and again whenever a pack is registered or unregistered,
+so placing it costs no more than placing one written out. What it makes is
+checked as any component is: a rule that acts on a part that was left out,
+or a token for a parameter nobody declares, is refused in the same words.</p>
+<ul>
+<li>A base whose pack is not registered yet: the pack is taken, <code>help</code> lists the
+component with <code>&quot;waits&quot;</code>, and placing it is refused with what it waits for.
+It works as soon as that pack comes.</li>
+<li>A base that changes so that the component no longer fits it (a part it
+changes is gone): the new pack is taken, <code>help</code> lists the component with
+<code>&quot;broken&quot;</code> and the reason, and placing it is refused with that reason. What
+was placed before stays as it is.</li>
+<li>A component that is made from itself, through any number of others, is
+refused with the names along the way. A chain may be as long as the scene's
+<code>packs.chain</code> allows (64 when it says nothing).</li>
+</ul>
+<p><code>help</code> names the base of each component made from another (<code>&quot;base&quot;: &quot;operations/cpu-gauge&quot;</code>).</p>
+<h2 id="limits"><a class="anchor" href="#limits">Limits</a></h2>
+<p>Every limit of a pack is the scene's, in <code>ArgandSceneOptions.packs</code>
+(<code>ArgandPackLimits</code>), where a zero member is the stock value:</p>
+<div class="table"><table><thead><tr><th>Member</th><th>Stock</th><th>What it bounds</th></tr></thead><tbody><tr><td><code>document</code></td><td>16 MiB, 2^21 tokens, depth 40</td><td>The text of a pack, and of a component worked out from its base.</td></tr><tr><td><code>components</code></td><td>1024</td><td>Components in one pack.</td></tr><tr><td><code>size</code></td><td>1000</td><td>The columns and the rows of a component's <code>size</code>.</td></tr><tr><td><code>chain</code></td><td>64</td><td>Components made one from another, below the one placed.</td></tr><tr><td><code>names</code></td><td>255 bytes</td><td>The names of packs, components and parameters.</td></tr></tbody></table></div>
+<p>The bindings have the same: <code>SceneOptions(packs=PackLimits(...))</code> in Python,
+<code>SceneOptions{Packs: PackLimits{...}}</code> in Go, <code>{packs: {...}}</code> in TypeScript
+and <code>SceneOptions { packs: PackLimits { .. } }</code> in Rust. Names are made of
+<code>a-z</code>, <code>0-9</code> and <code>-</code> (parameters also <code>A-Z</code>).</p>
+<h2 id="expanding"><a class="anchor" href="#expanding">Expanding</a></h2>
+<p><code>argand_scene_expand(scene, request, writer)</code> takes the fields of <code>place</code> (with
+<code>parts</code>), and <code>targetOp</code> (the op of the element named by <code>target</code>) in place
+of looking the target up, and writes:</p>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">{<span class="tok-s">"pack"</span>: <span class="tok-s">"operations"</span>, <span class="tok-s">"component"</span>: <span class="tok-s">"cpu-gauge"</span>, <span class="tok-s">"root"</span>: <span class="tok-s">"cpu"</span>, <span class="tok-s">"size"</span>: [<span class="tok-n">30</span>, <span class="tok-n">2</span>],
+ <span class="tok-s">"commands"</span>: [...], <span class="tok-s">"hidden"</span>: [...], <span class="tok-s">"rules"</span>: [...], <span class="tok-s">"fields"</span>: {...}}
+</code></pre></div>
+<p><code>commands</code> are the component's commands with every token replaced, hidden
+parts included; <code>hidden</code> names the parts <code>place</code> leaves out; <code>rules</code> are
+the rules with their ids replaced, not yet turned into triggers; <code>fields</code>
+(present with <code>targetOp</code>) is what <code>place</code> merges into the target. It reads
+nothing of the scene's model, so it can be called at any time outside a
+transaction.</p>
+<p>With <code>&quot;origins&quot;: true</code> it also says, for every field of every part, who set
+it: <code>&quot;here&quot;</code> (the request's <code>parts</code>), or the component of the chain that
+did, as <code>pack/component</code>:</p>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json"><span class="tok-s">"origins"</span>: {<span class="tok-s">"mem-bar"</span>: {<span class="tok-s">"value"</span>: <span class="tok-s">"here"</span>, <span class="tok-s">"filled.foreground"</span>: <span class="tok-s">"operations/memory-gauge"</span>, <span class="tok-s">"maximum"</span>: <span class="tok-s">"operations/cpu-gauge"</span>}}
+</code></pre></div>
+<h2 id="the-colour-pickers-pack"><a class="anchor" href="#the-colour-pickers-pack">The colour picker's pack</a></h2>
+<p><code>packs/color_picker.json</code> (pack <code>color-picker</code>) has ten entries. Five are the
+whole picker in one of its forms: a sheet, a wheel, a column, a strip, and the
+sheet with web colours. Five are built from its pieces, to be changed: a field
+with its tracks, a wheel with its tracks, a palette chooser that redraws a
+sample screen, a colour story (ground, text and accent, each a picker that
+colours a card) and a swatch that opens the picker over the page. The
+<a href="../../docs/widgets-and-prompts/#the-colour-picker">colour picker</a> is also a
+component of its own; the pack is for a picker that should look or behave
+another way.</p>
+<h2 id="exhibit-packs"><a class="anchor" href="#exhibit-packs">Exhibit packs</a></h2>
+<p>Each exhibit in <a href="https://github.com/arf-io/argand/blob/main/apps/exhibits/ORDER"><code>apps/exhibits/ORDER</code></a> has a pack of
+its own, <code>exhibit-&lt;id&gt;</code>, held in <code>packs/exhibit_&lt;id&gt;.json</code> (a C symbol cannot
+hold a hyphen, and the Studio embeds a pack by its file name). They are
+written by <code>tools/packs/exhibit_packs.py</code>, called from <code>make_packs.py</code>, out of
+the exhibit's own <code>scene.json</code>: when an exhibit changes, <code>make_packs.py --check</code> (test <code>packs_current</code>) fails until the pack is written again.</p>
+<p>Every pack holds the exhibit at three sizes of piece, named by the size:</p>
+<div class="table"><table><thead><tr><th>Name begins</th><th>What it is</th></tr></thead><tbody><tr><td><code>whole-screen</code></td><td>The whole screen, as the exhibit draws it.</td></tr><tr><td><code>section-</code></td><td>One region of it with everything inside: a framed panel with its chart, a list with its style, the header, a footer. Sections can hold sections.</td></tr><tr><td><code>piece-</code></td><td>One element, with the resources it uses: one plot, one animated title, one list style, one bar, a backdrop.</td></tr></tbody></table></div>
+<p>The pack format has no member for &quot;part of&quot;, and none was added. The
+description of every entry says it instead: <code>Part of: whole-screen &gt; section-board.</code> names the entries it sits in, from the whole down, and
+<code>Element: board.</code> names the element of the exhibit it is cut from. The check
+in <code>make_packs.py</code> reads both back and tests them against <code>scene.json</code>: the
+element is in the exhibit, every part is the same op under the same parent as
+in the exhibit and lies inside the element, and the element of each entry lies
+inside the element of the entry it is part of. <code>tests/consumer/scene_pack_shipped.c</code>
+tests the shape: one whole, sections and pieces by name, and a chain of names
+of entries in the same pack that begins at the whole.</p>
+<p>Colours that are roles of the exhibit's story are written as page palette
+roles (<code>$ink</code>, <code>$a</code>, <code>$deep/cc</code> ...), so each entry takes the palette it is
+placed in. A colour that is no role stays as it is: a haze's two mid tones,
+fully transparent backgrounds, and the colours inside text (an OBJ mesh).</p>
+<p>Nothing needs the exhibit's program. The pieces that the program fills with
+data run on their own: numbers move by <code>wave</code> and <code>track</code> expressions, plot
+samples are expressions or a fixed series, text is a sample line, a board is
+filled with sample rows that flip in. Where the program registers a formula,
+the entry uses a stock effect that gives the same kind of picture: glyph
+stars in place of Starwrite's sky formula, a mesh made in the pack in place
+of the Orrery's, a continuous ember emitter in place of the one the program
+fires, and the stock lattice in place of the Orrery's warm stars. Parts that
+only mean something to the program (its input provider, the ring emitters of
+Starwrite, the inspection mark of Tidewatch) are not in the pack.</p>
+<div class="table"><table><thead><tr><th>Exhibit</th><th>Pack</th><th>Whole</th><th>Sections</th><th>Pieces</th></tr></thead><tbody><tr><td>Signal desk</td><td><code>exhibit-signal</code></td><td>1</td><td>6</td><td>8</td></tr><tr><td>Orrery</td><td><code>exhibit-orrery</code></td><td>1</td><td>2</td><td>7</td></tr><tr><td>Departures board</td><td><code>exhibit-departures</code></td><td>1</td><td>7</td><td>8</td></tr><tr><td>Starwrite</td><td><code>exhibit-starwrite</code></td><td>1</td><td>3</td><td>7</td></tr><tr><td>Prompt materials</td><td><code>exhibit-prompts</code></td><td>1</td><td>4</td><td>8</td></tr><tr><td>Oblique sky</td><td><code>exhibit-oblique</code></td><td>1</td><td>3</td><td>7</td></tr><tr><td>Page palettes</td><td><code>exhibit-palettes</code></td><td>1</td><td>6</td><td>8</td></tr><tr><td>Night radio</td><td><code>exhibit-radio</code></td><td>1</td><td>5</td><td>11</td></tr><tr><td>Writing room</td><td><code>exhibit-writing</code></td><td>1</td><td>4</td><td>6</td></tr><tr><td>Tidewatch</td><td><code>exhibit-tidewatch</code></td><td>1</td><td>7</td><td>11</td></tr><tr><td>Palette ramps</td><td><code>exhibit-ramps</code></td><td>1</td><td>4</td><td>3</td></tr><tr><td>Logbook</td><td><code>exhibit-logbook</code></td><td>1</td><td>6</td><td>3</td></tr></tbody></table></div>
+<h2 id="camera-flights"><a class="anchor" href="#camera-flights">Camera flights</a></h2>
+<p><code>packs/flights.json</code> holds 19 flight plans of the scene vocabulary: push in, pull out, crane up, dolly sideways, orbit (level, high, low), spiral in and out, figure of eight, slalom, barrel roll, dive and recover, whip pan, reveal from behind, slow drift, handheld sway, square circuit and landing approach. The seven flights of <code>motion.json</code> stay where they are. The entries are made by <code>tools/packs/flights.py</code>.</p>
+<p>Each entry flies a star sky when placed on its own. Each also has <code>targets</code> for the three ops whose camera takes a flight: <code>backdrop</code> and <code>layer-view</code> (the <code>view.camera.flight</code> field) and, for a <code>model-view</code>, the move written as the azimuth, elevation and distance that give the same look (a model view has no flight field; it takes those three). Speed, sweep, period and closing rate are parameters where the plan's field is a number.</p>
+<p>Made only from the plan steps <code>cruise</code>, <code>turn</code>, <code>climb</code>, <code>dive</code>, <code>roll</code> and <code>orbit</code>, the <code>cruise</code> and <code>orbit</code> plans, the <code>heading</code> of a cruise plan, the <code>yaw</code>, <code>pitch</code> and <code>roll</code> of a step, <code>repeat</code>, and the eased profile. A step has no field for a path through points, so a flight through given points is built from legs and turns (the square circuit). A chase, a crane and a dolly exist as camera rigs, which follow input and have no clock, so they are not flights here.</p>
+<h2 id="components-and-looks"><a class="anchor" href="#components-and-looks">Components and looks</a></h2>
+<p>The shelf of the Studio and the packs name the same things more than once: sixteen prompts are on the shelf and in <code>writing</code>, a window background is a shelf field, a framed window and a stage. <a href="https://github.com/arf-io/argand/blob/main/packs/components.json"><code>packs/components.json</code></a> arranges every starter of <code>apps/studio/starters.json</code> and every entry of every pack as components, each once, with its looks. It only arranges: nothing is removed from the starters or the packs, so old projects and packs keep working. It is written by <code>tools/packs/components_index.py</code> and read by the Studio's component window and by the documentation.</p>
+<ul>
+<li><strong>Component.</strong> One thing a person would name: Prompt, Progress bar, Bar chart, Background. A line chart, a donut and a scatter plot are different representations and each is a component; so are a title and a paragraph. Colour, speed and sampling never make a component.</li>
+<li><strong>Look.</strong> A way of showing the component that differs in style or feeling: a braille gauge and a solid one, a dissolve and a glyph rain, an orbit and a whip pan, a plasma and an aurora background. Every look has its own name, unique inside its component, and its <code>from</code>: the starter (<code>{&quot;starter&quot;: &quot;Label&quot;}</code>) or the pack entry (<code>{&quot;pack&quot;: &quot;writing&quot;, &quot;entry&quot;: &quot;prompt-iris&quot;}</code>) that draws it. <code>words</code> are what a person might search for. A Background look also says what it <code>fills</code>: one window, or the whole screen.</li>
+<li><strong>Same.</strong> <code>same</code> lists entries that draw what <code>from</code> draws. They were found by placing both at three moments and comparing the cells, not by title. Where the glyphs agree and only the colours differ (a pack prompt takes the page palette, the starter's stock look has its own colours), the pack entry is the <code>from</code>.</li>
+<li><strong>Setting.</strong> A variant of a look that differs only in colour, speed, size or the sample it shows (&quot;Comet stitch&quot; has one, &quot;As a paragraph&quot;). A setting has a name and a <code>from</code>, and is found by that name, but is not a look. Two things that share a routine and feel different are two looks: a bar that bounces and a bar that starts slowly run the same code.</li>
+<li><strong>Screens.</strong> Whole screens and the sections of the exhibit packs are arrangements of components, so they are not components: they are listed under <code>screens</code> with their exhibit. Each piece of an exhibit is a look of the component it shows.</li>
+</ul>
+<p><code>make_packs.py --check</code> (the test <code>packs_current</code>) fails when an entry or a starter is missing from the index or is in it twice, when a source does not exist, when two components or two looks of one component share a name, when a component has no group, no line or no look, or when <code>components.json</code> differs from what <code>components_index.py</code> writes. That every source draws is covered by the tests that place them: <code>scene_pack_shipped</code> for pack entries and the Studio's starter test for starters.</p>
+<h2 id="contents-and-tree"><a class="anchor" href="#contents-and-tree">Contents and tree</a></h2>
+<p><a href="https://github.com/arf-io/argand/blob/main/docs/PACK-CONTENTS.md">PACK-CONTENTS.md</a> lists, for every entry of every shipped pack, what it is made of. It is generated, never typed: <code>tools/packs/contents.py</code> reads the pack files and the scene vocabulary of the library (the JSON that <code>scene_json --help-doc</code> writes) and the test <code>pack_contents_current</code> fails when the document differs.</p>
+<div class="code" data-lang="sh"><div class="code-head"><span class="code-lang">Shell</span></div><pre tabindex="0"><code class="language-sh">python3 tools/packs/contents.py --vocabulary vocabulary.json packs/exhibit_signal.json   <span class="tok-c"># text, every part of the tree</span>
+python3 tools/packs/contents.py --vocabulary vocabulary.json --json packs/flights.json   <span class="tok-c"># the same for a program</span>
+python3 tools/packs/contents.py --vocabulary vocabulary.json --markdown docs/PACK-CONTENTS.md
+</code></pre></div>
+<p>How it is worked out:</p>
+<ul>
+<li><strong>Parts.</strong> A command is a part when its op is an element op in the vocabulary. The parts are counted by op, and each op is named by the first sentence of its help in the vocabulary, cut where it starts to explain (&quot;Pressable label&quot;, &quot;Row, column or stack layout&quot;), with the op's name beside it when they differ.</li>
+<li><strong>Tree.</strong> A part is a child of the part named by its <code>parent</code>. The part with no parent is the root, <code>$id</code>. Children are in the order of the commands. Each line is the part's id (with the tokens still in it) and its op. The document shows the first 14 parts of an entry and says how many more there are; the tool prints all.</li>
+<li><strong>Resources.</strong> Commands of resource ops (<code>paint</code>, <code>material</code>, <code>mesh</code>, <code>image</code>, <code>frame</code>, fonts and the like) are not in the tree: they are listed apart with their title and the number of commands that name them by id.</li>
+<li><strong>Hidden parts.</strong> A part in the component's <code>hidden</code> list is shown with <code>[hidden]</code>; its children carry <code>[inside a hidden part]</code>. They are in the tree because the commands hold them, but <code>place</code> does not make them until a <code>show</code> rule does. The entry also says so in a line of its own, and the rules are listed.</li>
+<li><strong>Materials, transitions, effects and scenery.</strong> Collected by name from the commands: a stock material named by a <code>look</code> or the <code>stock</code> of a <code>material</code> op, a <code>paint</code> by its kind and pattern, a <code>transition</code>, a text or glyph <code>effect</code>, a <code>reveal</code> style, the kinds of <code>fillEffects</code> and <code>inkEffects</code>, a particle <code>emitter</code>, a camera <code>flight</code>, the kinds of expression (<code>wave</code>, <code>track</code> and the like), a <code>paintHook</code>, and the stock <code>sky</code>, <code>stage</code>, <code>weather</code>, <code>surfaceField</code> and <code>windowBackground</code> that an element names. A name that is a token (<code>$...</code>) is a parameter and is not listed.</li>
+<li><strong>Rules, parameters, targets.</strong> Copied from the component: each rule as &quot;when ... from ...: do target.field&quot;, each parameter with its default, and the ops the entry can be dropped on.</li>
+</ul>
+<p>The exhibit packs have no <code>partOf</code> member (see above), so the tree of a whole screen, its sections and its pieces is the one in each entry's description (&quot;Part of: ...&quot;); the tree here is the tree of one entry's own parts.</p>
+<h2 id="tests"><a class="anchor" href="#tests">Tests</a></h2>
+<div class="table"><table><thead><tr><th>Invariant</th><th>Test</th></tr></thead><tbody><tr><td>A pack registers, lists in help, places, draws in the colours of the palette named, and a failed place changes nothing</td><td><code>tests/consumer/scene_pack.c</code></td></tr><tr><td>Malformed packs, unknown tokens, undeclared parameters, ids without the <code>$id</code> prefix, unknown packs and components, a used id, and a target of a kind the component does not take are refused</td><td><code>tests/consumer/scene_pack.c</code></td></tr><tr><td>Two placements of one interactive component get their own rules and answer their own input</td><td><code>tests/consumer/scene_pack.c</code></td></tr><tr><td>Packs survive reset and restore, never enter a snapshot, and refuse to register during a transaction</td><td><code>tests/consumer/scene_pack.c</code></td></tr><tr><td>Every shipped pack registers, every component places in every palette and draws, and the palettes give different frames</td><td><code>tests/consumer/scene_pack.c</code> (<code>packs/</code>)</td></tr><tr><td>Every exhibit pack has one whole screen, sections and pieces by name, and each entry names an exhibit element and the entries it is part of; the element and the chain agree with the exhibit's <code>scene.json</code></td><td><code>tools/packs/make_packs.py --check</code> (<code>packs_current</code>) and <code>tests/consumer/scene_pack_shipped.c</code></td></tr><tr><td>Every starter and pack entry is in <code>packs/components.json</code> once, every look resolves, and no two components or looks of one component share a name</td><td><code>packs_current</code> (<code>tools/packs/components_index.py</code>)</td></tr><tr><td><code>docs/PACK-CONTENTS.md</code> is what <code>tools/packs/contents.py</code> writes from the packs and the library's vocabulary</td><td><code>pack_contents_current</code> (after <code>pack_vocabulary</code>)</td></tr><tr><td>Every entry of every pack has a preview whose moment draws more than a background, and one that moves differs between two moments</td><td><code>tests/consumer/scene_pack_shipped.c</code></td></tr><tr><td>The Studio places every shipped component in two palettes, and the frame it draws equals <code>place</code> in the same screen, cell for cell; every flight applies to a backdrop, a layer view and a model view</td><td><code>apps/studio/test</code> (<code>packs</code>)</td></tr><tr><td>The Studio's packs sheet opens, places, applies a flight to a selected backdrop and saves the selection as a component of your own</td><td><code>apps/studio/test</code> (<code>pack_sheet</code>)</td></tr></tbody></table></div>
+</article>
+<p class="dx-source"><a class="dx-edit" href="https://github.com/arf-io/argand/blob/main/docs/PACKS.md"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg>Edit this page</a><span>This page is <code>docs/PACKS.md</code> in the repository.</span></p>
+<nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-prev" href="../../docs/scene/" rel="prev"><span class="dx-pager-label"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 6 10l6 6"/></svg>Previous</span><span class="dx-pager-title">Scene documents</span></a><a class="dx-next" href="../../docs/controls/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">Control reference</span></a></nav>
+</main>
+<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#using-a-pack">Using a pack</a></li><li class="l3"><a href="#place">place</a></li><li class="l2"><a href="#in-the-studio">In the Studio</a></li><li class="l2"><a href="#the-format-version-1">The format, version 1</a></li><li class="l3"><a href="#tokens">Tokens</a></li><li class="l3"><a href="#rules">Rules</a></li><li class="l2"><a href="#format-2-components-made-from-components">Format 2: components made from components</a></li><li class="l2"><a href="#limits">Limits</a></li><li class="l2"><a href="#expanding">Expanding</a></li><li class="l2"><a href="#the-colour-pickers-pack">The colour picker's pack</a></li><li class="l2"><a href="#exhibit-packs">Exhibit packs</a></li><li class="l2"><a href="#camera-flights">Camera flights</a></li><li class="l2"><a href="#components-and-looks">Components and looks</a></li><li class="l2"><a href="#contents-and-tree">Contents and tree</a></li><li class="l2"><a href="#tests">Tests</a></li></ul></nav></div>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+
+<script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
+</body>
+</html>

@@ -1,0 +1,564 @@
+<!doctype html>
+<html lang="en" class="dx" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
+<script src="../../js/theme.js?v=e1b420297094"></script>
+<title>Argand for TypeScript and WebAssembly | Argand</title>
+<meta name="description" content="One package for Node and the browser, with the library inside it as WebAssembly.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Argand for TypeScript and WebAssembly | Argand">
+<meta property="og:description" content="One package for Node and the browser, with the library inside it as WebAssembly.">
+<meta property="og:url" content="https://argand.dev/docs/typescript/">
+<link rel="canonical" href="https://argand.dev/docs/typescript/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
+</head>
+<body class="dx-body">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="topbar"><div class="inner">
+<button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+</div></header>
+<div class="dx-layout has-toc" data-docs="../">
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/" aria-current="page">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<main class="dx-main" id="content" tabindex="-1">
+<p class="dx-eyebrow">Languages</p>
+<article class="prose">
+<h1 id="argand-for-typescript-and-webassembly">Argand for TypeScript and WebAssembly</h1>
+<p>Use Argand from TypeScript or JavaScript, in Node or in a browser. The
+library comes with the package as a WebAssembly module, so there is nothing
+native to install.</p>
+<p>The package is already built, in <code>dist/</code>. To build it again you need Node,
+CMake, a WASI C toolchain, and Argand 0.1 installed for <code>wasm32-wasi</code> with
+that same toolchain.</p>
+<div class="code" data-lang="sh"><div class="code-head"><span class="code-lang">Shell</span></div><pre tabindex="0"><code class="language-sh"><span class="tok-k">cd</span> bindings/typescript
+npm ci
+ARGAND_SDK_PREFIX=/path/to/wasi-install \
+ARGAND_WASI_NOTICE_DIR=/path/to/runtime-notices \
+ARGAND_WASI_TOOLCHAIN=/path/to/wasi-toolchain.cmake npm run build
+npm test
+npm pack
+</code></pre></div>
+<p><code>dist/</code> holds the JavaScript, the declarations and <code>argand.wasm</code>, and it is
+committed, so the package and the TypeScript programs the Studio exports run
+without a WebAssembly toolchain. After changing the SDK or this binding,
+build it again with the commands above and commit the result.</p>
+<p><code>tools/wasi/toolchain.cmake</code> in the SDK repository builds both the WASI
+SDK install and this bridge with zig. When several zig builds share a
+machine, point <code>ZIG_GLOBAL_CACHE_DIR</code> at a private directory so a
+concurrent build cannot remove the runtime objects a link needs.</p>
+<p>The package includes JavaScript, TypeScript declarations and the
+WebAssembly module. It includes the Unicode license from the installed
+C SDK. Set <code>ARGAND_UNICODE_LICENSE</code> if the SDK uses a custom license
+location. Packaging checks for the runtime notices. Point
+<code>ARGAND_WASI_NOTICE_DIR</code> to the notices for the selected toolchain's
+linked runtime libraries when preparing the distributable.
+Load the module bytes with the loader appropriate to the
+host, then call <code>loadArgand</code>. The loader uses WebAssembly, Web Crypto,
+and the standard UTF-8 encoders and decoders.</p>
+<div class="code" data-lang="ts" data-tab="typescript"><div class="code-head"><span class="code-lang">TypeScript</span></div><pre tabindex="0"><code class="language-ts"><span class="tok-k">import</span> { loadArgand } <span class="tok-k">from</span> <span class="tok-s">"@arf-io/argand"</span>;
+
+<span class="tok-k">const</span> sdk = <span class="tok-k">await</span> <span class="tok-f">loadArgand</span>(wasmBytes);
+<span class="tok-k">const</span> text = sdk.<span class="tok-f">createText</span>(<span class="tok-s">"👩‍💻"</span>);
+<span class="tok-k">try</span> {
+  console.<span class="tok-f">log</span>(text.<span class="tok-f">cluster</span>(<span class="tok-n">0</span>));
+} <span class="tok-k">finally</span> {
+  text.<span class="tok-f">close</span>();
+}
+</code></pre></div>
+<p><code>Text</code> owns counted UTF-8 in the native instance. Grapheme spans use byte
+offsets. The value can contain embedded zero bytes and leading U+FEFF.
+The binding refuses malformed bytes and unpaired UTF-16 surrogates.
+Read the stable result number and its native identifier from
+<code>NativeError</code>. Separate loader calls create separate native instances.</p>
+<p>Use <code>sdk.lineBreaks</code>, <code>sdk.scriptRuns</code> and <code>sdk.createBidi</code> for
+Unicode analysis with UTF-8 byte offsets, including when the input
+is a JavaScript string. Inspect logical scalars with <code>bidi.scalar</code>.
+Use <code>bidi.reorderLine</code> on a half-open byte range within one paragraph
+for visual order and mirrored scalars. Close the analysis when
+finished. <code>sdk.unicodeVersion</code> reports the loaded data version.</p>
+<p><code>sdk.measureGlyph</code> reports a single grapheme's width and presentation.
+Use <code>sdk.layoutText</code> with counted UTF-8, or <code>sdk.createTextLayout</code>
+to snapshot a <code>Text</code> and retain its cluster IDs. Layouts own their
+source, glyphs and geometry. Inspect visual entries with
+<code>layout.cluster</code>, and use <code>layout.hit</code> and <code>layout.caretPosition</code>
+to map between grid edges and UTF-8 byte carets. Close the layout
+when finished.</p>
+<p>For example, <code>sdk.layoutText(&quot;ab cd&quot;, { wrap: &quot;word&quot;, bounds: { columns: { min: 0, max: 4 }, rows: { min: 0 } } })</code> wraps at byte
+offset 3. A leading caret maps to the second row, and a trailing
+caret at the same byte maps to the first row.</p>
+<p>Draw the layout with <code>surface.paintText</code> or <code>paint.paintText</code> in a
+mounted paint callback. Supply a base style and optional byte spans.
+The last span containing the first byte of a cluster supplies its
+style. Attach solid, gradient or palette <code>PaintSource</code> values to a
+style to sample either color channel in layout coordinates. Use
+opacity one for full opacity. <code>sdk.samplePaint</code> and
+<code>sdk.samplePaintRGBA</code> accept the same caller clock and motion
+policy. A failed draw preserves the destination. Mounted draws use
+the component owner.</p>
+<p>Use <code>sdk.compositeColor</code> for continuous straight-alpha channels or
+<code>sdk.compositeRGBA</code> for quantized output. Omitted options select normal
+source-over in linear sRGB. In a partial options object, an omitted <code>space</code>
+also selects linear sRGB. Set <code>space: ColorSpace.srgb</code> for encoded sRGB.
+Set a blend mode, Porter–Duff operator,
+color space and gamut policy as needed. Give dissolve a <code>bigint</code> seed
+and sample index. The parse helpers accept native canonical lowercase
+names.</p>
+<p><code>sdk.defaultRippleField</code> and <code>sdk.defaultWaveField</code> return descriptors
+for <code>sampleField</code>, <code>fieldColor</code> and <code>fieldDeadline</code>. Supply continuous
+coordinates and a <code>bigint</code> clock in microseconds. In a mounted paint
+callback, <code>paint.drawField</code> samples solid or palette backgrounds at
+cell centers inside the component's clip.
+A per-cell error leaves earlier field cells painted if the callback
+handles the error and returns success.</p>
+<p>Use <code>surface.paintTextEffect</code> or <code>paint.paintTextEffect</code> with a
+<code>TextEffect</code> for reveal, hide, scramble, flipboard, and trails.
+Pass elapsed microseconds as a <code>bigint</code>. A synchronous transform
+receives owned sample data and a pose. Return a new pose, or return
+<code>undefined</code> or zero to keep it. A nonzero signed native status
+refuses the draw and is returned verbatim on <code>NativeError</code>.
+Use <code>sdk.textPoseMotion</code> and <code>sdk.textPoseNoise</code> to compose
+offsets and hue. A thrown transform cause is available on
+<code>CallError</code>. Reduced motion skips transforms and draws the settled
+effect. Closing a layout during a transform invalidates later calls
+and lets the admitted draw finish.</p>
+<p>Use <code>createTree</code> for an owned native component tree. Mount a stock box
+and its labels, then call <code>publish</code> with a cell size. Read individual
+cells from <code>frame</code>. The frame expires when another publication succeeds
+or the tree closes. Node references belong to the tree that issued them.
+Use <code>tree.sameNode(delivery.target, mountedNode)</code> to compare references from
+dispatch, focus, hit tests or geometry with a mounted node. These operations
+may return fresh objects for the same native node. The comparison checks the
+issuing tree, slot and generation. It returns false if either reference is
+absent. Matching references may still refer to a removed node.
+Call <code>close</code> on the tree and any owned text when finished.</p>
+<p>Use <code>mountComponent</code> to provide synchronous TypeScript callbacks for
+measurement, layout, update, painting, events, and disposal. Advance the
+tree with <code>tick</code> using an explicit microsecond <code>bigint</code>. Callback contexts
+expire on return. A thrown cause reaches the originating call in
+<code>CallError</code>. Focus notification failures can accompany a committed focus
+change, so a <code>CallError</code> can have an empty native error.</p>
+<p>Dispatch normalized input with an explicit time and an optional
+reserved-key policy. An admitted callback failure includes its delivery
+report in <code>DispatchError</code>. The host can read and pop copied intents.
+<code>writeTerminalRows</code> streams the visible glyphs of a published frame to
+a line-oriented host. Use individual frame cells for style-aware output.</p>
+<p>Mount lists, radio groups and selects with <code>tree.mountChoice</code>. The tree
+copies the entries and labels. Omit <code>selected</code> for no selection and call
+<code>tree.setChoice(node)</code> to clear it. Decode a queued stock-control intent
+with <code>sdk.decodeControlIntent</code>. Selection changes from user input carry
+the index as a <code>bigint</code>. Programmatic setters update state directly.</p>
+<p>Mount a card with <code>tree.mountNotification</code> and a nonzero <code>bigint</code> ID. The
+tree copies the title, message and action labels. <code>expiresAt</code> uses the
+same absolute microsecond clock as <code>tree.tick</code>. Omit expiry and actions
+and set <code>dismissible: false</code> for a persistent status card. Read
+<code>tree.notification</code> for status and selection. Decode the owned item from
+<code>tree.peekEventIntent()</code> with <code>sdk.decodeNotificationIntent</code>. Expiry and
+<code>tree.dismissNotification</code> change state without queuing an intent.</p>
+<p><code>tree.mountCursor</code> and <code>tree.mountWait</code> accept caller-timed phases in
+microseconds. A zero phase leaves the indicator steady. Scheduled ticks
+under reduced motion paint phase zero. Read current normalized values with
+<code>tree.scrollbar</code> and <code>tree.progress</code>, and read a held pointer press with
+<code>tree.buttonPressed</code>.</p>
+<p>Use <code>tree.applyProperties</code> for atomic property writes and
+<code>tree.createBindingGraph</code> to combine inputs, pre-commit property reads and
+computed values. A compute function receives copied values and returns one
+typed property value or a nonzero signed native result. An exception or
+asynchronous return fails the application with a <code>CallError</code>. Removing a
+referenced node makes its graph stale before compute runs. Close the graph
+explicitly, even if the tree has closed.</p>
+<p><code>tree.configureSchedule</code> sets capacity. <code>tree.scheduleBatch</code> copies its
+assignments, including text. <code>tree.nextScheduled</code> gives the earliest
+deadline and <code>tree.runSchedule</code> runs due batches in deadline and
+registration order up to a caller-supplied budget. Use microsecond
+<code>bigint</code> timestamps on the same caller clock. If a batch fails, it is
+consumed and <code>ScheduleError.report</code> identifies it.</p>
+<p>In a routed event callback, use <code>event.emitFields</code> to stage typed fields or
+<code>event.applyRules</code> to match an <code>EventKind</code> and <code>EventPhase</code> and derive an
+intent from current properties. Predicates and derivations receive copied
+properties and an owned snapshot of the normalized input. They return a
+value or a nonzero signed native result synchronously. A failed rule
+discards the enclosing callback's staged intents, even if the callback
+catches the failure. <code>tree.peekEventIntent</code> copies the head of the same
+FIFO used by <code>tree.popIntent</code>.</p>
+<p>Use <code>tree.subscribeIntent</code> and <code>tree.deliverIntents</code> for explicit delivery
+of committed intents. The caller supplies a budget for FIFO items.
+Matching receivers run synchronously in registration order. Delivery
+ignores an ordinary return value. <code>IntentDeliveryError.delivered</code> reports
+the number consumed if a receiver throws or returns a promise. Canceling the subscription, removing its owner, or
+closing the tree releases the receiver. Other live subscriptions can
+receive previously committed intents from a removed source.</p>
+<p>Create sheets with <code>sdk.createStyleSheet</code> and pass them in declaration
+order. Override rules win first, then selector specificity, then later
+declarations. Use <code>bigint</code> for caller-defined roles, regions, state
+masks and cluster IDs. <code>sdk.resolveStyle</code> returns an owned property
+value when there is a match. <code>tree.applyStyles</code> uses the tree's current
+ancestry and updates matching targets in one transaction.</p>
+<p>Pass sheets to <code>surface.paintStyledText</code> or <code>paint.paintStyledText</code> to
+overlay foreground and background on visible Unicode clusters. Selector
+ranges use byte offsets in the original UTF-8 source, and character
+intervals use Unicode scalars. A winning color replaces the channel's
+procedural paint. Call <code>close</code> on each sheet when finished.</p>
+<p>Use <code>tree.defineProperties</code> to attach typed properties to a node with
+no property table. Each descriptor declares its ID, value kind and read
+callback, and can request layout or paint invalidation. Omit <code>finish</code>
+for a read-only property. An optional synchronous <code>prepare</code> can return
+<code>{ prepared: value }</code> to pass that value to <code>finish</code>, or return a
+nonzero native result to refuse the write. <code>finish</code> receives a commit
+flag and must complete synchronously. Do all fallible work in
+<code>prepare</code>. A thrown finish callback is reported on the originating
+call through <code>CallError</code>, and the native transaction continues.
+<code>tree.properties</code> lists metadata in declaration order for stock and
+custom nodes.</p>
+<p>Use <code>tree.captureState</code> with an ordered list of writable properties.
+<code>snapshot.bytes</code> returns a copy of the versioned binary encoding, and
+<code>sdk.importStateSnapshot</code> validates and copies a <code>Uint8Array</code>.
+<code>tree.restoreState</code> uses a corresponding list of live destinations
+with the same property IDs and types. A snapshot can outlive its source
+tree. If any destination rejects a value, the restore leaves all
+properties as they were. Call <code>close</code> on each snapshot when finished.</p>
+<p>Use <code>editor.setHistoryLimit</code> and <code>editor.addHistory</code> to store submitted
+history separately from undo. <code>editor.historyEntry(0)</code> reads the newest
+entry. Stepping forward past it restores the draft and its selection.
+<code>editor.handleKey</code> uses an explicit map of normalized chords and repeat
+policies. Create an owned register bank with <code>sdk.createEditorRegisters</code>
+to use copy and paste actions. A register read copies UTF-8 text and
+returns whether the slot is occupied. Close the editor and bank after use.
+Use <code>NamedKey</code> and <code>KeyModifier</code> for named keys and modifier masks.
+A handled chord validates its matched action.</p>
+<p>Mount an editor with <code>tree.mountEditorView</code>. Set <code>submitOnEnter</code> to
+emit a submission intent, or pair a read-only editor with <code>scrollKeys</code>
+for a keyboard reader. <code>tree.scrollEditorView</code> requests an offset and
+<code>tree.editorViewOffset</code> reads the clamped value after publication.
+Mount the editor under a panel to frame it.</p>
+<p>The view copies keys and styles and retains the editor and optional
+register bank from the same SDK instance. Closing a handle makes its
+standalone methods stale while the view keeps its native resource until
+removal or tree close. Shared resources can be used by one tree operation
+at a time. Calls made during a conflicting borrow report <code>WRONG_PHASE</code>.
+Invalidate each affected view for layout after direct text changes or
+for paint after direct selection changes, then republish.</p>
+<p>Plot options include sampling mode, per-axis automatic domains, data
+limit, sample stride and caller-timed reveal. Bars space entries uniformly
+along the x-axis. Use <code>sdk.projectPlot</code>
+for continuous cell-edge coordinates and <code>sdk.clipPlotSegment</code> for
+directed clipping. Display signed fixed-point integers as <code>bigint</code>
+with <code>tree.mountDigits</code> and <code>tree.setDigits</code>.</p>
+<p>Use <code>sdk.ease</code> for a normalized fraction and <code>sdk.sampleKeyframes</code> for
+a track of values. Put the first key at zero and later keys in strictly
+increasing order. A key's easing applies to its outgoing segment. Track
+time and key times are unsigned microsecond <code>bigint</code> values.</p>
+<p><code>sdk.createPlayback</code> starts local time at zero on the supplied host
+clock. Use <code>elapsed</code> to sample a track or spring. Calls to <code>pause</code>,
+<code>resume</code>, <code>seek</code> and <code>cancel</code> return a new playback snapshot.
+<code>sdk.createSpring</code> initializes a segment with caller-selected
+tolerances. Use <code>sample(nowUs, true)</code> for reduced motion and
+<code>retarget</code> to make a new segment with a velocity policy from
+<code>RetargetPolicy</code>. Playback snapshots and springs need no cleanup.</p>
+<p><code>sdk.createTimeline</code> compiles a flat group of tween clips. Use
+<code>sdk.createTimelineTree</code> for nested sequence and parallel groups,
+per-node delays, and tween, keyframe or seeded random sources.
+The compiled timeline owns copies of its keys and timing edits.
+Read ascending channel IDs through <code>channelCount</code> and <code>channelAt</code>.
+Close the timeline after use. <code>sdk.limitTrackRate</code>, <code>sdk.mapTrackTime</code>,
+<code>sdk.sampleRandomTrack</code> and <code>sdk.scheduleTrack</code> also work independently
+of a timeline.</p>
+<p>Use <code>sdk.pathLength</code> and <code>sdk.samplePath</code> to move through continuous
+coordinates. A sample reports position, travel tangent and the
+distance resolved under the path's boundary policy. Use
+<code>sdk.projectPanelPoint</code> to map a point through anchor-relative
+scaling and rotation, then translation. Set scale to <code>{ x: 1, y: 1 }</code>
+and opacity to one for an identity pose. <code>sdk.samplePanelPose</code>
+samples a transition on caller-owned microsecond time, or selects
+its authored target under the <code>&quot;reduced&quot;</code> policy.</p>
+<p>Inside a custom paint callback, <code>paint.projectPanels</code> projects
+frame crops into viewport-local clips. Sources can be published tree
+frames or offscreen frames from the same loaded SDK. A layer can
+borrow the destination tree's prior publication. The call holds its
+sources through completion.
+Reentrant access to the borrowed trees or active paint context
+reports <code>WRONG_PHASE</code>. A layer can supply a fixed viewport-local
+<code>SurfaceMask</code> and a synchronous <code>remap</code> that returns a source point
+and opacity for each sample. The call copies the mask bytes before
+sampling. A thrown remap cause reaches <code>CallError</code> and preserves
+the prior paint output, so the component can handle it and continue.
+The mounted component owns all contributions.</p>
+<p>Use <code>sdk.createOffscreenFrame</code> for an owned mutable frame. It exposes
+current cells and physical backgrounds, including their separate
+owner tokens. It supports resize, grapheme placement and clear.
+Close the frame when done.</p>
+<p><code>sdk.frameFromCells</code> copies glyph and background descriptors in array order.
+Use zero columns, an empty glyph and transparent black foreground for a
+background-only cell. <code>sdk.sampleImage</code> reads a straight RGBA8 image at
+normalized coordinates. <code>sdk.rasterizeImage</code> samples onto a physical grid
+and returns an owned frame. Supply row stride in pixels, including padding.
+Each call reads the current pixel array. Close each resulting frame when done.</p>
+<p><code>frame.surface()</code> captures a root view. <code>surface.child</code> captures
+parent-local bounds and copies any alpha samples. A view clips against
+the current frame after resize and keeps its captured bounds. The view
+can fill, draw or erase glyphs and compose source layers with
+<code>compose</code> or <code>projectPanels</code>. Layers clear, share or map owner tokens.
+Offscreen sources may alias the destination and sample its pre-call
+cells. Owners and times use unsigned <code>bigint</code> values. A failed owner
+map or remap rolls back the batch, and reentry on a borrowed frame
+reports <code>WRONG_PHASE</code>. Close the owning frame to expire its views.</p>
+<p><code>sdk.createParticleEmitter</code> copies a seeded schedule. Use <code>sample</code> for
+the live particles within its presentation capacity, <code>particle</code> to inspect
+one birth independently of that capacity, and <code>trail</code> for its recent path.
+Clocks and IDs are <code>bigint</code>. <code>deadline</code> reports the next update under the
+caller-selected motion policy. Close the emitter when done. Returned
+samples are independent copies.
+<code>tree.mountParticleView</code> copies the authored emitter and one-cell glyph
+settings into a clocked leaf. <code>paint.drawParticles</code> draws an owned emitter
+through a custom component's clip. Reduced motion keeps birth and expiry
+timing while drawing stationary particles without trails.</p>
+<p><code>sdk.createDeposits</code> owns the one deposit store of <code>&lt;argand/deposit.h&gt;</code>:
+matter that settled on a floor, on surface triangles or in cells. Set
+per-surface rules with <code>setRules</code>, <code>add</code> deposits at an explicit <code>bigint</code>
+time (the outcome reports stored, merged, tiled or rejected and the slot),
+and <code>advance</code> to remove what retention has run out. An optional <code>expired</code>
+callback sees each entry before it goes; a thrown cause stops the advance
+and reaches the caller in <code>CallError</code>. <code>sdk.depositFade</code> gives an entry's
+opacity. Close the store when finished.</p>
+<p><code>sdk.sampleVisualBranch</code> samples seeded, parent-linked segments at an
+explicit microsecond time. <code>VisualBranchNoParent</code> marks the root.
+<code>sdk.visualBranchDeadline</code> reports the next update, and
+<code>paint.drawVisualBranch</code> draws in a custom component using a one-cell glyph.</p>
+<p>Glyph skins come from the C constructors: <code>sdk.glyph</code> validates one
+single-column cluster, and <code>sdk.glyphRamp</code>, <code>glyphPattern</code>, <code>borderGlyphs</code>
+and <code>defaultControlMarks</code> return the stock sets. Progress, scrollbar,
+cursor, wait, rule, panel and control options take ramps, glyphs,
+patterns, border strokes and marks; stock bars, tracks and cursors are
+block and line glyphs, and <code>ascii: true</code> selects ASCII ones. Getters
+report a new field only when it differs from its stock value.</p>
+<p><code>tree.setPaintHook</code> restyles, augments or replaces what one node draws:
+<code>glyph</code> and <code>fill</code> callbacks return a change or <code>false</code> to drop the write,
+<code>before</code> and <code>after</code> receive a <code>Paint</code>, <code>blend</code> decides each cell, and
+<code>repaintUs</code> repaints on a cadence. <code>surface.withTap</code> taps a view and its
+children until closed. Panels take a <code>background</code> cell shade, and
+<code>paint.shade</code> and <code>surface.shade</code> rewrite a region from what is drawn.
+Replacement glyph bytes live with the registration. A node's callbacks
+are released when the node is set again, removed or its tree closes; a
+thrown cause fails the frame and reaches <code>publish</code> in <code>CallError</code>.
+Plots take bar, pie, marker, ground, cell and line rules, a host <code>ink</code>,
+a <code>turn</code> rule and a <code>samplePaint</code>; digits take faces, padding, glyphs,
+text, a host segment <code>ink</code> and a host <code>cells</code> face.</p>
+<p><code>canvas.depthClear</code> gives a canvas a depth plane; <code>canvas.fragment</code> draws
+one sample through a <code>DepthRule</code> with an optional host <code>blend</code>.
+<code>sdk.reduceCellSamples</code>, <code>canvas.render</code> and <code>canvas.cell</code> take sample
+averages, cell rules and contrast coverage.</p>
+<p>Meshes carry vertex and face colors, <code>decodeOBJ</code> takes <code>strictPolygons</code>,
+and <code>rasterize</code> takes depth-tested lines and points, a flat light,
+translucent layers, a composite and a fragment <code>shade</code>.
+<code>tree.mountModelView</code> mounts the stock model view, starting from the
+recommended options of <code>argand_model_view_options</code>; it keeps its mesh alive
+until the node is set again or removed, even after the mesh handle closes.
+<code>tree.modelViewHit</code> reads the fragment under a cell.</p>
+<p><code>sdk.createScene</code> drives the JSON scene layer with the stock vocabulary
+of every linked library. <code>command</code> runs one transaction and throws
+<code>SceneError</code> with the scene's <code>where: why</code> explanation; <code>advance</code>,
+<code>render</code>, <code>dispatch</code>, <code>info</code>, <code>help</code>, <code>snapshot</code> and <code>restore</code> follow
+<code>docs/SCENE.md</code>. A rendered frame expires at the next call that changes
+the scene. <code>registerOp</code> adds a command, element or resource op whose
+<code>apply</code> runs in TypeScript: read arguments with <code>args.get(name)</code>, run
+other commands with <code>context.command</code>, refuse with <code>context.fail(at, message)</code>, and realize an element with <code>context.label</code> or
+<code>context.native</code>. <code>registerCallback</code> names a paint hook or digits ink
+that documents refer to. Op <code>check</code>, <code>collect</code>, <code>save</code> and <code>load</code> are
+available only through <code>sdk.raw</code>.</p>
+<p><code>scene.setShaderPainter</code> has the scene's shaders and 3D models drawn by a
+graphics processor and shown in characters. In a browser:</p>
+<div class="code" data-lang="ts" data-tab="typescript"><div class="code-head"><span class="code-lang">TypeScript</span></div><pre tabindex="0"><code class="language-ts"><span class="tok-k">import</span> { Painter } <span class="tok-k">from</span> <span class="tok-s">"@arf-io/argand/webgl"</span>;
+
+scene.<span class="tok-f">setShaderPainter</span>(<span class="tok-k">new</span> <span class="tok-f">Painter</span>());
+scene.glyphStyle = <span class="tok-s">"shapes"</span>; <span class="tok-c">// Its 3D models too.</span>
+</code></pre></div>
+<p><code>new Painter()</code> throws where there is no WebGL 2. Without a painter a
+shader shows what its element names beside it, and the SDK draws the
+models itself. Elsewhere give it a <code>ShaderPainter</code> of your own: <code>compile</code>,
+<code>draw</code> and <code>release</code>, and for models <code>load</code>, <code>drawModel</code> and <code>unload</code>.</p>
+<p><code>tree.mountModalStack</code> and <code>pushModal</code> stack modal layers with backdrop
+shades; <code>dismissModal</code>, <code>modalDepth</code> and <code>modalTop</code> manage them.
+<code>tree.mountStatusArea</code> and <code>postStatus</code> show timed, scrolling, fading
+messages. An optional synchronous <code>ink</code> callback receives the message ID,
+cluster index, node-local cell, caller time and current tint. Return a
+tint to recolor that glyph, or return <code>undefined</code> to keep its tint.
+<code>sdk.createCellLayer</code>, <code>sdk.mixRgba</code> and <code>sdk.flattenGlyph</code>
+expose cell layers and the shared mix rules. <code>sdk.math</code> is the bundled
+deterministic math. <code>sdk.decodeAnsiArt</code>, <code>tree.mountCellArt</code> and
+<code>sdk.decodePalettes</code> load assets. <code>sdk.spatial</code> adds camera poses,
+<code>layoutGraph3D</code> and <code>createLayerRaster</code>. <code>tree.mountSimulationView</code>
+mounts the stock simulation scene: its options are plain data written
+member by member from the compiled C layouts, with camelCase names for
+the C members and C constant names for enumerations.</p>
+<p><code>tree.mountColorPicker</code> mounts the color picker: whole, in one of its forms,
+or one piece alone, with your own words, palettes and colors. Without
+options it is all of it. <code>tree.pickedColor</code> reads the color in the space it
+is chosen in, and <code>sdk.decodeColorPickerIntent</code> says what a person did.
+<code>sdk.parseColor</code> and <code>formatColor</code> read and write a color as it is typed,
+<code>oklch 0.72 0.11 250</code>.</p>
+<div class="code" data-lang="ts" data-tab="typescript"><div class="code-head"><span class="code-lang">TypeScript</span></div><pre tabindex="0"><code class="language-ts"><span class="tok-k">const</span> node = tree.<span class="tok-f">mountColorPicker</span>(sdk.<span class="tok-f">parseColor</span>(<span class="tok-s">"#59b8b0"</span>), { form: <span class="tok-s">"wheel"</span> },
+  { enabled: <span class="tok-k">true</span>, focusable: <span class="tok-k">true</span>, hitTestable: <span class="tok-k">true</span> });
+</code></pre></div>
+<p><code>sdk.pagePalettes</code> are the SDK's own pages of sixteen colors,
+<code>sdk.shippedPalettes</code> the named palettes that come with it, and
+<code>sdk.makePagePalette</code> makes a page of any colors. <code>tree.setColorMap</code> shows
+a whole tree in another palette (<code>sdk.createColorStory</code>), and
+<code>tree.glyphStyle = &quot;braille&quot;</code> draws all of its pictures with other
+characters.</p>
+<p><code>tree.setMaterial</code> paints a mounted node's ink and fill from paint
+sources. Its <code>indexStep</code> and <code>fillIndexStep</code> walk the sample index along
+the node's glyphs and fill cells, so a <code>channels</code> paint (tracks built
+with <code>paintTrackConstant</code>, <code>perIndex</code> and <code>hueStep</code>) steps a hue along a
+label. <code>inkComposite</code> and <code>fillComposite</code> blend the node's writes with
+what lies beneath, and <code>inkEffects</code> and <code>fillEffects</code> apply
+<code>ColorEffectKind</code> lists. <code>sdk.applyColorEffects</code>, <code>colorEffectsValid</code>
+and <code>parseColorEffect</code> evaluate the same effects on one color, and
+<code>sdk.samplePaintIndexRGBA</code> samples a paint at an index. The node keeps
+the paints, composites and effect lists.</p>
+<p><code>tree.mountPrompt</code> and <code>setPrompt</code> also take <code>fillPaint</code>,
+<code>selectionPaint</code> and <code>inkPaint</code> sampled at <code>paintOrigin</code>, <code>fillIndexRows</code>,
+<code>inkIndex</code> and <code>inkIndexStep</code>, <code>stars</code> beneath the text and <code>bareMarks</code>.
+<code>sdk.twinkleLevel</code> and <code>twinkleValid</code> evaluate a twinkle;
+<code>sdk.sampleCellStars</code> and <code>cellStarsValid</code> are the stock twinkling cells
+a prompt and a backdrop draw.</p>
+<p>With the spatial component, <code>sdk.spatial.flightPose</code> and
+<code>flightDuration</code> evaluate a steps, cruise or orbit flight plan.
+<code>sdk.spatial.renderBackdrop</code> renders data-only backdrop layers (a stock
+starfield with a style and a drift, or stock cell stars) into a new
+offscreen frame, and <code>tree.mountBackdrop</code> and <code>setBackdrop</code> mount them.
+A view with a <code>flight</code> samples its plan at every render, with
+<code>exposureUs</code> for trails, so a mounted backdrop with no <code>repaintUs</code> that
+flies, twinkles or drifts repaints 30 times a second
+(<code>sdk.spatial.backdropAnimates</code>). Field layers, callback starfields and
+paint layers remain in <code>sdk.raw</code>.</p>
+<p>Run <code>node examples/signal.mjs</code> after building. Enter <code>+</code> or <code>-</code> to
+change the level and <code>q</code> to quit. The host supplies the input, clock
+and output pipe.</p>
+<p><code>node examples/widget-looks.mjs &lt;progress|rule|digits|donut&gt; &lt;default|active&gt;</code>
+draws stock widgets dressed by their options: a braille progress
+meter, the travelling rule hued by a paint hook, segment digits inked per
+segment and a donut. <code>node examples/widget-looks.mjs model</code> mounts the model
+view of a colored cube and requires the spatial module. With <code>--dump PATH</code>
+both write the cell dump of
+<code>examples/widget-sheet --dump</code> and <code>examples/model-view --dump</code>; the test
+suite checks that they match the C examples' output.</p>
+<h2 id="optional-native-modules"><a class="anchor" href="#optional-native-modules">Optional native modules</a></h2>
+<p>The WASM build links the optional graph, spatial and simulation targets
+that are present in the installed WASI prefix. Inspect
+<code>sdk.availableComponents</code> before using those modules. Calls to an
+unavailable module report <code>ARGAND_RESULT_UNSUPPORTED_CAPABILITY</code>.</p>
+<div class="code" data-lang="ts" data-tab="typescript"><div class="code-head"><span class="code-lang">TypeScript</span></div><pre tabindex="0"><code class="language-ts"><span class="tok-k">const</span> tree = sdk.<span class="tok-f">createTree</span>();
+<span class="tok-k">try</span> {
+  <span class="tok-k">const</span> parent = tree.<span class="tok-f">mountBox</span>(<span class="tok-s">"column"</span>);
+  tree.<span class="tok-f">mountLabel</span>(<span class="tok-s">"Trail connections"</span>, { parent });
+  <span class="tok-k">if</span> (sdk.availableComponents.<span class="tok-f">includes</span>(<span class="tok-s">"graph"</span>)) {
+    <span class="tok-k">const</span> graph = {
+      nodes: [{ id: <span class="tok-n">1n</span> }, { id: <span class="tok-n">2n</span> }],
+      edges: [{ id: <span class="tok-n">1n</span>, source: <span class="tok-n">1n</span>, target: <span class="tok-n">2n</span>, directed: <span class="tok-k">true</span> }],
+    };
+    <span class="tok-k">const</span> view = tree.<span class="tok-f">mountGraph</span>(graph, { parent, focusable: <span class="tok-k">true</span> });
+    tree.<span class="tok-f">setGraph</span>(view, { ...graph, layout: <span class="tok-s">"radial"</span> });
+  }
+  tree.<span class="tok-f">publish</span>({ columns: <span class="tok-n">36</span>, rows: <span class="tok-n">12</span> });
+} <span class="tok-k">finally</span> {
+  tree.<span class="tok-f">close</span>();
+}
+</code></pre></div>
+<p>Graph records are copied by the mount and setter. Graph IDs are unsigned
+64-bit <code>bigint</code> values. Call <code>tree.remove</code> to dispose a mounted graph before
+closing the tree. Use <code>sdk.spatial</code> for vector operations, affine
+transforms, 3D paths, cameras, clipping and picking. Start a transform
+with <code>defaultTransformOptions</code>. Apply it to a point or a direction and
+use <code>compose(outer, inner)</code> to apply the inner transform first. Convert
+world coordinates to view coordinates with <code>toView</code>. In view space
+depth is minus Z. Projection maps the frustum to screen coordinates
+increasing right and up from −1 to +1.</p>
+<p><code>project</code>, <code>clipSegment</code> and <code>pick</code> return <code>undefined</code> on a miss.
+<code>clipTriangle</code> returns an empty array when the clipped polygon is empty.
+Clip vertices carry weights for the original inputs, and a hit carries
+the original triangle index and unsigned 64-bit <code>bigint</code> IDs.
+<code>sdk.spatial.createPath</code> copies the polyline. Sample signed distance
+with the selected <code>Repeat</code> boundary and close the path when finished.</p>
+<p>Use <code>sdk.spatial.createMesh</code> for indexed triangles and <code>decodeOBJ</code> for
+counted Wavefront OBJ. A mesh's <code>data()</code> returns copies.
+<code>sdk.spatial.rasterize</code> draws ordered instances with optional transforms,
+camera and textures. Supply an opaque white tint to use a texture's own
+colors. Samples carry geometric coverage, UVs, depth and unsigned
+<code>bigint</code> object and primitive IDs and owner tokens. The snapshot remains
+usable after you close the input meshes.</p>
+<p>Use <code>raster.cellHit</code> to retrieve the covered sample closest to a terminal
+cell center, or <code>raster.frame</code> to create an independently owned offscreen
+frame. In a mounted paint callback, <code>paint.paintRaster</code> draws through the
+component's clip with its mount owner. Close the raster and any frames
+when finished.</p>
+<p><code>sdk.spatial.surfacePose</code> maps time-zero world placement to signed
+elapsed seconds. <code>sampleSurface</code> returns instantaneous position and
+velocity. <code>sweepPoint</code> finds the earliest contact with translating
+triangles, including coplanar entry, and returns <code>undefined</code> on a miss.
+Exact time ties retain input order.</p>
+<p><code>sampleWater</code> takes caller-owned wave modes, world X/Z and seconds.
+<code>sampleFlow</code> evaluates serial stages at unsigned <code>bigint</code> microseconds
+and returns inlet and outlet ports plus retained volume. Use
+<code>flowSectionPoint</code> to move a dry vertex along a unit depth direction.
+<code>emitSpray</code> produces a value batch from the offered volume and caller
+seed. <code>sampleSpray</code> evaluates one drop at caller time and returns
+<code>undefined</code> before birth or at expiry. IDs, seeds and times retain all
+64 bits as <code>bigint</code> values.</p>
+<p><code>stepSurfaceTransport</code> advances a caller-defined water, foam and heat
+network by an explicit <code>bigint</code> interval in microseconds. Use the
+<code>&quot;drain&quot;</code> destination for outlets. Each successful step returns copied
+cells and the external budget, so the original cells can be reused.</p>
+<p><code>createHull</code> copies a convex boundary in body space. Use <code>immersePlane</code>
+for infinite water and <code>immerseWater</code> for a finite triangle patch. Pass
+the immersion to <code>hullBuoyancy</code> and apply the returned force and torque
+with <code>stepFloatingBody</code>. Use <code>floatingBodyTransform</code> to place the body
+in world space. Close the hull when finished. <code>exchangeLinearDrag</code> and
+<code>exchangeAngularDrag</code> report the updated pair velocities, impulse and
+dissipated energy for one interval.</p>
+<h2 id="native-api"><a class="anchor" href="#native-api">Native API</a></h2>
+<p>Use <code>sdk.raw</code> to call the public C functions linked into the installed
+WASM module. It reports native signatures, constants, record sizes and
+field offsets. The native easing API evaluates normalized progress
+through ordinary WASM value slots.</p>
+<div class="code" data-lang="ts" data-tab="typescript"><div class="code-head"><span class="code-lang">TypeScript</span></div><pre tabindex="0"><code class="language-ts"><span class="tok-k">const</span> sample = sdk.raw.<span class="tok-f">withArena</span>(arena =&gt; {
+  <span class="tok-k">const</span> easing = arena.<span class="tok-f">value</span>(<span class="tok-s">"ArgandEasing"</span>);
+  arena.<span class="tok-f">setUnsigned</span>(easing, sdk.raw.<span class="tok-f">size</span>(<span class="tok-s">"ArgandEasing"</span>), sdk.raw.<span class="tok-f">constant</span>(<span class="tok-s">"ARGAND_LINEAR"</span>)!);
+  <span class="tok-k">const</span> progress = arena.<span class="tok-f">value</span>(<span class="tok-s">"double"</span>);
+  arena.<span class="tok-f">setFloat64</span>(progress, <span class="tok-n">0.25</span>);
+  <span class="tok-k">const</span> output = arena.<span class="tok-f">value</span>(<span class="tok-s">"double"</span>);
+  <span class="tok-k">const</span> pointer = arena.<span class="tok-f">value</span>(<span class="tok-s">"pointer"</span>);
+  arena.<span class="tok-f">setPointer</span>(pointer, output);
+  <span class="tok-k">const</span> status = arena.<span class="tok-f">call</span>(<span class="tok-s">"argand_ease"</span>, easing, progress, pointer);
+  <span class="tok-k">if</span> (arena.<span class="tok-f">unsigned</span>(status, sdk.raw.<span class="tok-f">size</span>(<span class="tok-s">"ArgandStatus"</span>)) !== <span class="tok-n">0n</span>) {
+    <span class="tok-k">throw</span> <span class="tok-k">new</span> <span class="tok-f">Error</span>(<span class="tok-s">"Native easing failed"</span>);
+  }
+  <span class="tok-k">return</span> arena.<span class="tok-f">float64</span>(output);
+});
+</code></pre></div>
+<p><code>tree.withNative</code> lends the native tree synchronously and adopts stock
+nodes returned by a native mount. Keep using managed <code>publish</code> and
+<code>close</code> for a managed tree. <code>sdk.raw.callbacks</code> supplies native
+function addresses and opaque contexts for C callback contracts.
+Close each registration after its native borrowers are destroyed.
+Temporary records expire with their arena. Follow the C ownership and
+pointer contracts for native resources and borrowed values.</p>
+</article>
+<p class="dx-source"><a class="dx-edit" href="https://github.com/arf-io/argand/blob/main/bindings/typescript/README.md"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg>Edit this page</a><span>This page is <code>bindings/typescript/README.md</code> in the repository.</span></p>
+<nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-prev" href="../../docs/rust/" rel="prev"><span class="dx-pager-label"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 6 10l6 6"/></svg>Previous</span><span class="dx-pager-title">Rust</span></a><a class="dx-next" href="../../docs/python/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">Python</span></a></nav>
+</main>
+<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#optional-native-modules">Optional native modules</a></li><li class="l2"><a href="#native-api">Native API</a></li></ul></nav></div>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+
+<script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
+</body>
+</html>

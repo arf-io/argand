@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en" class="dx" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
+<script src="../../js/theme.js?v=e1b420297094"></script>
+<title>Exhibits | Argand</title>
+<meta name="description" content="Make a Gallery screen from one JSON document and the code that feeds it.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Exhibits | Argand">
+<meta property="og:description" content="Make a Gallery screen from one JSON document and the code that feeds it.">
+<meta property="og:url" content="https://argand.dev/docs/exhibits/">
+<link rel="canonical" href="https://argand.dev/docs/exhibits/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
+</head>
+<body class="dx-body">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="topbar"><div class="inner">
+<button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+</div></header>
+<div class="dx-layout has-toc" data-docs="../">
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/" aria-current="page">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<main class="dx-main" id="content" tabindex="-1">
+<p class="dx-eyebrow">Applications</p>
+<article class="prose">
+<h1 id="exhibits">Exhibits</h1>
+<p>An exhibit is one screen that does something and can be used. It hangs in the
+Gallery, and the Studio can open it and export it.</p>
+<div class="code" data-lang="text"><div class="code-head"><span class="code-lang">Text</span></div><pre tabindex="0"><code>apps/exhibits/&lt;id&gt;/
+  scene.json   the document: scene commands over the SDK's components
+  feed.c       its ExhibitSpec, its live data, and any formulas it registers
+  feed.rs  feed.go  feed.py  feed.ts  feed.wasm.mjs   the same code, per language, which the Gallery shows
+apps/exhibits/ORDER   what hangs, one id per line, in order
+</code></pre></div>
+<p><code>&lt;id&gt;</code> is lowercase letters, digits and underscores. Adding a directory and
+a line to <code>ORDER</code> is all it takes; the build embeds the document and the
+sources and generates the list.</p>
+<h2 id="the-document"><a class="anchor" href="#the-document">The document</a></h2>
+<p><code>scene.json</code> is <code>{&quot;size&quot;: [columns, rows], &quot;timeUs&quot;: N, &quot;steps&quot;: [commands]}</code>,
+the format <code>examples/scene-json</code> runs. Every command is in the SDK's scene
+vocabulary (<a href="../../docs/scene/">docs/SCENE.md</a>); list the vocabulary with</p>
+<div class="code" data-lang="sh"><div class="code-head"><span class="code-lang">Shell</span></div><pre tabindex="0"><code class="language-sh">build-scene/scene_json FILE --help-doc help.json      <span class="tok-c"># every op and field</span>
+build-scene/scene_json apps/exhibits/&lt;id&gt;/scene.json --time <span class="tok-n">2000</span> --dump out.cells
+python3 tools/render/cells2png.py out.cells out.png --cell <span class="tok-n">9x</span>1<span class="tok-n">9</span>
+</code></pre></div>
+<p>Rules that keep a document usable everywhere:</p>
+<ul>
+<li><strong>It must lay out at any size</strong> from 72 x 22 to 240 x 70: the hall shows it
+small and stepping in gives it the window. Use <code>box</code> rows and columns
+with <code>growColumns</code>/<code>growRows</code> and bounded side columns, never absolute
+positions. Render at 80x24, 120x36 and 200x56 before calling it done.</li>
+<li><strong>Data and formulas stay apart.</strong> Colours, glyphs, ramps and timings are
+fields. Anything computed per cell or per frame is a callback the feed
+registers by name with <code>argand_scene_register_callback</code>.</li>
+<li><strong>Time comes from the scene.</strong> Animate with <code>{&quot;expression&quot;: {&quot;time&quot;: &quot;s&quot;}}</code>,
+text effects, particle emitters, rule patterns and paint tracks, or from
+the feed. Never from a wall clock inside a formula.</li>
+</ul>
+<h2 id="how-a-person-changes-it"><a class="anchor" href="#how-a-person-changes-it">How a person changes it</a></h2>
+<p>F4, in the hall and in every room, opens a sheet with three choices for the
+piece in front: what its pictures are drawn with (half blocks, sextants,
+wedges, braille and so on), a palette, and the sixteen colours of that palette,
+each of which opens the SDK's colour picker. A changed palette is kept as one
+of the person's own. Each piece has a look of its own, kept in <code>looks.json</code> in
+the Gallery's data folder. <code>argand-play</code> has the same sheet.</p>
+<p>An exhibit does nothing for this. The SDK shows its tree through a colour map
+made from the exhibit's <code>.story</code> (its page palette) to the one chosen, and in
+the glyph style chosen. Two things follow for a document:</p>
+<ul>
+<li><strong>Draw in the colours of your <code>.story</code>.</strong> They go to the same role of
+another palette exactly; a colour between two of them follows both.</li>
+<li><strong>Mark what must keep its colours</strong> with <code>&quot;ownColors&quot;: true</code>: swatches, a
+chart of palettes. Everything inside that element keeps them too.</li>
+</ul>
+<p>Leave F4 to the Gallery.</p>
+<h2 id="the-code-that-supplies-the-data"><a class="anchor" href="#the-code-that-supplies-the-data">The code that supplies the data</a></h2>
+<p><code>feed.c</code> defines <code>const ExhibitSpec exhibit_&lt;id&gt;</code> (see
+<a href="https://github.com/arf-io/argand/blob/main/apps/exhibits/signal/feed.c">signal/feed.c</a>). Its <code>feed(exhibit, now)</code> runs before every
+frame with the scene's own time and sends commands with
+<code>exhibit_command(exhibit, &quot;&lt;json&gt;&quot;, ...)</code>. A command for an existing <code>id</code>
+merges into the element, so a feed sends only what changed. Throttle to
+what the data needs (10 Hz is plenty for a chart) with <code>exhibit-&gt;last_feed</code>.</p>
+<p><code>input(exhibit, event)</code>, when set, sees every event before the scene does
+and returns true to keep it from the scene: for keys a screen binds
+whatever element has the focus (page up and down in a room whose prompt
+holds the focus). It runs between frames, so it records what it wants and
+the feed sends the commands with the scene's time.</p>
+<p><code>open</code> runs before the document loads: register callbacks and allocate
+<code>exhibit-&gt;data</code> there; free it in <code>close</code>. Real data (the system, files, a
+clock) is read in the feed, never faked when the real thing is available.</p>
+<p>The front (<code>apps/front</code>) shows exhibits too. In a terminal, <code>argand-front</code>
+hangs two at a time, drawn by lot from all of them, and changes one every so
+often; an exhibit that should not be shown there says <code>.not_featured = true</code>.
+The site's front page has a row of six, named in <code>apps/front/page.c</code>, and they
+take turns in the middle.</p>
+<p>Run one exhibit without the hall:</p>
+<div class="code" data-lang="sh"><div class="code-head"><span class="code-lang">Shell</span></div><pre tabindex="0"><code class="language-sh">cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH=$PWD/install &amp;&amp; cmake --build build-apps
+build-apps/gallery/argand-gallery --exhibit &lt;id&gt; --inside                 <span class="tok-c"># in a terminal</span>
+build-apps/gallery/argand-gallery --exhibit &lt;id&gt; --inside --size <span class="tok-n">120x</span>3<span class="tok-n">6</span> --seconds <span class="tok-n">3</span> --dump out.cells
+build-apps/gallery/argand-gallery --exhibit &lt;id&gt; --inside --script steps.txt   <span class="tok-c"># wait/key/text/click/drag/dump</span>
+AK_TRACE=<span class="tok-n">1</span> ...                                                                 <span class="tok-c"># print refused commands</span>
+</code></pre></div>
+<h2 id="the-look"><a class="anchor" href="#the-look">The look</a></h2>
+<p>Argand is movement and colour first: a quiet dark room in which light,
+type and data move. An exhibit is judged by its rendered frames.</p>
+<ul>
+<li>
+<p><strong>One colour story per exhibit</strong>, named in its spec. Use only that
+story's colours (hex below), at most three accents on screen at once,
+and keep large areas at <code>ink</code>/<code>deep</code>. Type has four weights: <code>faint</code>
+for furniture, <code>dim</code> for labels, <code>text</code> for content, <code>bright</code> for the
+one thing that matters.</p>
+<div class="table"><table><thead><tr><th>story</th><th>ink</th><th>deep</th><th>raised</th><th>line</th><th>faint</th><th>dim</th><th>text</th><th>bright</th><th>a</th><th>b</th><th>c</th><th>d</th><th>e</th></tr></thead><tbody><tr><td><code>AK_STORY_VELVET</code></td><td>0c0d16</td><td>11121d</td><td>191a2a</td><td>2a2b42</td><td>3c3e5a</td><td>6d6f90</td><td>b7b8d2</td><td>eeedf8</td><td>647795</td><td>af88bb</td><td>69a9a5</td><td>b89477</td><td>7f73ad</td></tr><tr><td><code>AK_STORY_TIDAL</code></td><td>061118</td><td>0a1921</td><td>0f232e</td><td>1b3845</td><td>2d505e</td><td>5a8491</td><td>a7cbd2</td><td>e6f6f5</td><td>3a7d9c</td><td>59b8b0</td><td>8fd6c2</td><td>d9c08a</td><td>4d6fa3</td></tr><tr><td><code>AK_STORY_COPPER</code></td><td>110c0a</td><td>19120f</td><td>231914</td><td>3a2a21</td><td>574132</td><td>92725b</td><td>d6baa4</td><td>f7ece2</td><td>b5653a</td><td>d99a5b</td><td>e7c88f</td><td>7fa39a</td><td>8d5a6b</td></tr><tr><td><code>AK_STORY_PEARL</code></td><td>0d0e11</td><td>131519</td><td>1b1e24</td><td>2f333b</td><td>464b56</td><td>7b8290</td><td>c3c8d2</td><td>f4f5f8</td><td>9aa7c7</td><td>d7b9c9</td><td>bfd8d2</td><td>e3d3b0</td><td>a99fc9</td></tr><tr><td><code>AK_STORY_EMBER</code></td><td>140b0c</td><td>1c1012</td><td>27161a</td><td>402429</td><td>5e383e</td><td>9a6a70</td><td>dcc0c2</td><td>fbeeee</td><td>c8553d</td><td>e08a4f</td><td>f0c27b</td><td>8fb3a6</td><td>a45a7a</td></tr><tr><td><code>AK_STORY_MOSS</code></td><td>0b100c</td><td>10170f</td><td>172117</td><td>273826</td><td>3d543b</td><td>6f8c6a</td><td>bdd2b6</td><td>eef6ea</td><td>6f9a5b</td><td>a9c46c</td><td>d8cf8a</td><td>6aa7a0</td><td>9a86b8</td></tr><tr><td><code>AK_STORY_DUSK</code></td><td>100c16</td><td>17111f</td><td>21192c</td><td>382a48</td><td>54416a</td><td>8b77a6</td><td>cfc2e2</td><td>f6f0fc</td><td>8f6fc2</td><td>d07fa8</td><td>f0a98a</td><td>6fa3c9</td><td>b9a4e8</td></tr><tr><td><code>AK_STORY_FROST</code></td><td>0a0e14</td><td>0e141c</td><td>141c27</td><td>223042</td><td>34485f</td><td>6884a3</td><td>b9cde2</td><td>f0f6fc</td><td>6fa8dc</td><td>9fc9e8</td><td>d8e8f2</td><td>8fd0c4</td><td>a3a0dc</td></tr></tbody></table></div>
+<p>The stories are the SDK's page palettes (<code>&lt;argand/page_palette.h&gt;</code>).
+Write colours as these hex values: when a visitor picks another palette
+in the hall, every one of them is redrawn as the same role of that
+palette (a colour that is not a role stays as it is, and a colour sent as
+a number is never recoloured).</p>
+<p>good <code>7fd1a6</code>, warn <code>e2b46a</code>, bad <code>e07a86</code> (velvet; each palette has its own).</p>
+</li>
+<li>
+<p><strong>Space is a material.</strong> One-cell margins inside panels, a blank row
+between groups, titles in letter-spaced capitals (<code>&quot;S I G N A L&quot;</code>),
+labels in small capitals on the frame (<code>&quot; THROUGHPUT &quot;</code>). Rounded frames
+in <code>line</code>, never bright borders. No boxes inside boxes inside boxes.</p>
+</li>
+<li>
+<p><strong>Subcell first.</strong> Lines and curves in braille, bars and gradients in
+half blocks and eighths, big numbers in <code>digits</code>, lettering in <code>tdf-text</code>
+or <code>outline-text</code>. Plain ASCII art is the look of 1985; avoid it.</p>
+</li>
+<li>
+<p><strong>Everything arrives.</strong> Text inks in (<code>text-effect</code>), charts reveal
+(<code>reveal</code>), values glide rather than jump. Motion is slow and continuous;
+nothing blinks, flashes or bounces for attention.</p>
+</li>
+<li>
+<p><strong>It works.</strong> Keys and the pointer do what the hint row says. Focus is
+visible. An empty or loading state is designed, not accidental.</p>
+</li>
+</ul>
+</article>
+<p class="dx-source"><a class="dx-edit" href="https://github.com/arf-io/argand/blob/main/apps/exhibits/README.md"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg>Edit this page</a><span>This page is <code>apps/exhibits/README.md</code> in the repository.</span></p>
+<nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-prev" href="../../docs/python/" rel="prev"><span class="dx-pager-label"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 6 10l6 6"/></svg>Previous</span><span class="dx-pager-title">Python</span></a><a class="dx-next" href="../../docs/catalogue/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">Catalogue and Workshop</span></a></nav>
+</main>
+<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#the-document">The document</a></li><li class="l2"><a href="#how-a-person-changes-it">How a person changes it</a></li><li class="l2"><a href="#the-code-that-supplies-the-data">The code that supplies the data</a></li><li class="l2"><a href="#the-look">The look</a></li></ul></nav></div>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+
+<script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
+</body>
+</html>

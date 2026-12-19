@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en" class="dx" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
+<script src="../../js/theme.js?v=e1b420297094"></script>
+<title>Model | Argand</title>
+<meta name="description" content="A three-dimensional model turning in view.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Model | Argand">
+<meta property="og:description" content="A three-dimensional model turning in view.">
+<meta property="og:url" content="https://argand.dev/docs/model/">
+<link rel="canonical" href="https://argand.dev/docs/model/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
+</head>
+<body class="dx-body">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="topbar"><div class="inner">
+<button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+</div></header>
+<div class="dx-layout has-toc" data-docs="../">
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part" open><summary>Space</summary><ul><li><a href="../../docs/model/" aria-current="page">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<main class="dx-main" id="content" tabindex="-1">
+<p class="dx-eyebrow">Space</p>
+<article class="prose">
+<h1>Model</h1>
+<p>A three-dimensional model turning in view.</p>
+<section class="cx" data-component="looks.json" aria-label="Model, running">
+<div class="stage"><canvas tabindex="0" role="img" aria-label="Model, running"></canvas><p class="poster">Starting&hellip;</p></div>
+<div class="cx-bar"><label>Drawn with<select data-glyphs disabled><option value="" selected>as it was made</option><option value="cell">whole cells</option><option value="half-block">half blocks</option><option value="quadrant">quarter blocks</option><option value="sextant">sextants</option><option value="octant">octants</option><option value="wedge">wedges</option><option value="braille">braille dots</option><option value="finest">the finest the terminal has</option><option value="shapes">the best shape for each cell</option><option value="glow">glow</option><option value="shades">shaded blocks</option><option value="shapes-sextants">the best shape, with sextants</option></select></label><label>Colours<select data-colors disabled><option value="velvet">Velvet Circuitry</option><option value="tidal">Tidal Glass</option><option value="copper">Copper Causeway</option><option value="pearl">Pearl Cascade</option><option value="ember">Ember Hearth</option><option value="moss">Moss Lantern</option><option value="dusk">Dusk Orchid</option><option value="frost">Frost Signal</option><option value="desert" selected>Desert Night</option></select></label><button type="button" data-again disabled>Play again</button></div>
+<div class="cx-looks" role="group" aria-label="Looks"><button type="button" data-pick="model" aria-pressed="true" disabled>Model</button><button type="button" data-pick="turning-knot" aria-pressed="false" disabled>Turning knot</button></div>
+<h2 id="code">Code</h2>
+<p>This draws what runs above. <a href="../../docs/run/">Run the code</a> says how to start it in each language.</p>
+<div class="codegroup" role="group" aria-label="The same screen in JSON, C, Rust, Go, Python, TypeScript">
+<div class="code" data-lang="json" data-tab="json" data-code="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">{
+  <span class="tok-s">"title"</span>: <span class="tok-s">"Model"</span>,
+  <span class="tok-s">"size"</span>: [<span class="tok-n">40</span>, <span class="tok-n">18</span>],
+  <span class="tok-s">"steps"</span>: [
+    {<span class="tok-s">"op"</span>: <span class="tok-s">"panel"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"fill"</span>: <span class="tok-s">"#120a13"</span>},
+    {
+      <span class="tok-s">"op"</span>: <span class="tok-s">"box"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"middle"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"kind"</span>: <span class="tok-s">"stack"</span>,
+      <span class="tok-s">"horizontal"</span>: <span class="tok-s">"center"</span>, <span class="tok-s">"vertical"</span>: <span class="tok-s">"center"</span>,
+      <span class="tok-s">"item"</span>: {
+        <span class="tok-s">"columns"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">34</span>, <span class="tok-s">"max"</span>: <span class="tok-n">34</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>},
+        <span class="tok-s">"rows"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">14</span>, <span class="tok-s">"max"</span>: <span class="tok-n">14</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>}
+      }
+    },
+    {
+      <span class="tok-s">"op"</span>: <span class="tok-s">"mesh"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"model-mesh"</span>,
+      <span class="tok-s">"obj"</span>: <span class="tok-s">"v 0 1.2 0\nv 1 0 1\nv 1 0 -1\nv -1 0 -1\nv -1 0 1\nv 0 -1.2 0\nf 1 2 3\nf 1 3 4\nf 1 4 5\nf 1 5 2\nf 6 3 2\nf 6 4 3\nf 6 5 4\nf 6 2 5\n"</span>
+    },
+    {
+      <span class="tok-s">"op"</span>: <span class="tok-s">"model-view"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"model"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"middle"</span>,
+      <span class="tok-s">"mesh"</span>: <span class="tok-s">"model-mesh"</span>,
+      <span class="tok-s">"azimuth"</span>: {<span class="tok-s">"expression"</span>: {<span class="tok-s">"multiply"</span>: [{<span class="tok-s">"time"</span>: <span class="tok-s">"s"</span>}, <span class="tok-n">0.4</span>]}},
+      <span class="tok-s">"elevation"</span>: <span class="tok-n">0.32</span>, <span class="tok-s">"distance"</span>: <span class="tok-n">4.4</span>, <span class="tok-s">"draw"</span>: <span class="tok-s">"faces-and-wire"</span>,
+      <span class="tok-s">"tint"</span>: <span class="tok-s">"#ff8b3d"</span>, <span class="tok-s">"wire"</span>: <span class="tok-s">"#fff1ea"</span>,
+      <span class="tok-s">"sample"</span>: {<span class="tok-s">"mode"</span>: <span class="tok-s">"braille"</span>},
+      <span class="tok-s">"light"</span>: {<span class="tok-s">"direction"</span>: [<span class="tok-n">0.4</span>, <span class="tok-n">0.8</span>, <span class="tok-n">0.5</span>], <span class="tok-s">"ambient"</span>: <span class="tok-n">0.35</span>},
+      <span class="tok-s">"frameUs"</span>: <span class="tok-n">33000</span>, <span class="tok-s">"clock"</span>: {<span class="tok-s">"expression"</span>: {<span class="tok-s">"time"</span>: <span class="tok-s">"s"</span>}}
+    }
+  ]
+}
+</code></pre></div>
+<div class="code" data-lang="c" data-tab="c" data-code="c"><div class="code-head"><span class="code-lang">C</span></div><pre tabindex="0"><code class="language-c"><span class="tok-k">#define</span> ARGAND_APP_SPATIAL
+<span class="tok-k">#define</span> ARGAND_APP_IMPLEMENTATION
+<span class="tok-k">#include</span> <span class="tok-s">"argand_app.h"</span>
+
+<span class="tok-k">static</span> <span class="tok-k">const</span> <span class="tok-k">char</span> scene[] =
+    <span class="tok-s">"[\n"</span>
+    <span class="tok-s">"  {\"op\": \"panel\", \"id\": \"screen\", \"fill\": \"#120a13\"},\n"</span>
+    <span class="tok-s">"  {\n"</span>
+    <span class="tok-s">"    \"op\": \"box\", \"id\": \"middle\", \"parent\": \"screen\",\n"</span>
+    <span class="tok-s">"    \"kind\": \"stack\", \"horizontal\": \"center\",\n"</span>
+    <span class="tok-s">"    \"vertical\": \"center\",\n"</span>
+    <span class="tok-s">"    \"item\": {\n"</span>
+    <span class="tok-s">"      \"columns\": {\"min\": 34, \"max\": 34, \"bounded\": true},\n"</span>
+    <span class="tok-s">"      \"rows\": {\"min\": 14, \"max\": 14, \"bounded\": true}\n"</span>
+    <span class="tok-s">"    }\n"</span>
+    <span class="tok-s">"  },\n"</span>
+    <span class="tok-s">"  {\n"</span>
+    <span class="tok-s">"    \"op\": \"mesh\", \"id\": \"model-mesh\",\n"</span>
+    <span class="tok-s">"    \"obj\": \"v 0 1.2 0\\nv 1 0 1\\nv 1 0 -1\\nv -1 0 -1\\nv -1 0 1\\nv 0 -1.2 0\\nf 1 2 3\\nf 1 3 4\\nf 1 4 5\\nf 1 5 2\\nf 6 3 2\\nf 6 4 3\\nf 6 5 4\\nf 6 2 5\\n\"\n"</span>
+    <span class="tok-s">"  },\n"</span>
+    <span class="tok-s">"  {\n"</span>
+    <span class="tok-s">"    \"op\": \"model-view\", \"id\": \"model\", \"parent\": \"middle\",\n"</span>
+    <span class="tok-s">"    \"mesh\": \"model-mesh\",\n"</span>
+    <span class="tok-s">"    \"azimuth\": {\n"</span>
+    <span class="tok-s">"      \"expression\": {\"multiply\": [{\"time\": \"s\"}, 0.4]}\n"</span>
+    <span class="tok-s">"    },\n"</span>
+    <span class="tok-s">"    \"elevation\": 0.32, \"distance\": 4.4,\n"</span>
+    <span class="tok-s">"    \"draw\": \"faces-and-wire\", \"tint\": \"#ff8b3d\",\n"</span>
+    <span class="tok-s">"    \"wire\": \"#fff1ea\", \"sample\": {\"mode\": \"braille\"},\n"</span>
+    <span class="tok-s">"    \"light\": {\"direction\": [0.4, 0.8, 0.5], \"ambient\": 0.35},\n"</span>
+    <span class="tok-s">"    \"frameUs\": 33000, \"clock\": {\"expression\": {\"time\": \"s\"}}\n"</span>
+    <span class="tok-s">"  }\n"</span>
+    <span class="tok-s">"]\n"</span>;
+
+<span class="tok-k">int</span> <span class="tok-f">main</span>(<span class="tok-k">int</span> argc, <span class="tok-k">char</span> **argv)
+{
+    <span class="tok-k">return</span> <span class="tok-f">argand_app_main</span>(argc, argv, <span class="tok-s">"Model"</span>, scene, <span class="tok-k">NULL</span>, <span class="tok-n">40</span>, <span class="tok-n">18</span>, <span class="tok-k">NULL</span>, <span class="tok-k">NULL</span>);
+}
+</code></pre></div>
+<div class="code" data-lang="rust" data-tab="rust" data-code="rust"><div class="code-head"><span class="code-lang">Rust</span></div><pre tabindex="0"><code class="language-rust"><span class="tok-k">mod</span> argand_app;
+
+<span class="tok-k">use</span> argand::Size;
+
+<span class="tok-k">const</span> SCENE: &amp;str = r##<span class="tok-s">"[
+</span>  {<span class="tok-s">"op"</span>: <span class="tok-s">"panel"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"fill"</span>: <span class="tok-s">"#120a13"</span>},
+  {
+    <span class="tok-s">"op"</span>: <span class="tok-s">"box"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"middle"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"kind"</span>: <span class="tok-s">"stack"</span>,
+    <span class="tok-s">"horizontal"</span>: <span class="tok-s">"center"</span>, <span class="tok-s">"vertical"</span>: <span class="tok-s">"center"</span>,
+    <span class="tok-s">"item"</span>: {
+      <span class="tok-s">"columns"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">34</span>, <span class="tok-s">"max"</span>: <span class="tok-n">34</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>},
+      <span class="tok-s">"rows"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">14</span>, <span class="tok-s">"max"</span>: <span class="tok-n">14</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>}
+    }
+  },
+  {
+    <span class="tok-s">"op"</span>: <span class="tok-s">"mesh"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"model-mesh"</span>,
+    <span class="tok-s">"obj"</span>: <span class="tok-s">"v 0 1.2 0\nv 1 0 1\nv 1 0 -1\nv -1 0 -1\nv -1 0 1\nv 0 -1.2 0\nf 1 2 3\nf 1 3 4\nf 1 4 5\nf 1 5 2\nf 6 3 2\nf 6 4 3\nf 6 5 4\nf 6 2 5\n"</span>
+  },
+  {
+    <span class="tok-s">"op"</span>: <span class="tok-s">"model-view"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"model"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"middle"</span>,
+    <span class="tok-s">"mesh"</span>: <span class="tok-s">"model-mesh"</span>,
+    <span class="tok-s">"azimuth"</span>: {<span class="tok-s">"expression"</span>: {<span class="tok-s">"multiply"</span>: [{<span class="tok-s">"time"</span>: <span class="tok-s">"s"</span>}, <span class="tok-n">0.4</span>]}},
+    <span class="tok-s">"elevation"</span>: <span class="tok-n">0.32</span>, <span class="tok-s">"distance"</span>: <span class="tok-n">4.4</span>, <span class="tok-s">"draw"</span>: <span class="tok-s">"faces-and-wire"</span>,
+    <span class="tok-s">"tint"</span>: <span class="tok-s">"#ff8b3d"</span>, <span class="tok-s">"wire"</span>: <span class="tok-s">"#fff1ea"</span>, <span class="tok-s">"sample"</span>: {<span class="tok-s">"mode"</span>: <span class="tok-s">"braille"</span>},
+    <span class="tok-s">"light"</span>: {<span class="tok-s">"direction"</span>: [<span class="tok-n">0.4</span>, <span class="tok-n">0.8</span>, <span class="tok-n">0.5</span>], <span class="tok-s">"ambient"</span>: <span class="tok-n">0.35</span>},
+    <span class="tok-s">"frameUs"</span>: <span class="tok-n">33000</span>, <span class="tok-s">"clock"</span>: {<span class="tok-s">"expression"</span>: {<span class="tok-s">"time"</span>: <span class="tok-s">"s"</span>}}
+  }
+]<span class="tok-s">"##;
+</span>
+<span class="tok-k">fn</span> <span class="tok-f">main</span>() -&gt; std::process::ExitCode {
+    <span class="tok-k">let</span> size = Size { columns: <span class="tok-n">40</span>, rows: <span class="tok-n">18</span> };
+    argand_app::App::<span class="tok-f">new</span>(<span class="tok-s">"Model"</span>, SCENE, <span class="tok-s">""</span>, size).<span class="tok-f">run</span>()
+}
+</code></pre></div>
+<div class="code" data-lang="go" data-tab="go" data-code="go"><div class="code-head"><span class="code-lang">Go</span></div><pre tabindex="0"><code class="language-go"><span class="tok-k">package</span> main
+
+<span class="tok-k">import</span> (
+	<span class="tok-s">"os"</span>
+
+	argand <span class="tok-s">"github.com/arf-io/argand/bindings/go"</span>
+)
+
+<span class="tok-k">const</span> scene = <span class="tok-s">`[
+  {"op": "panel", "id": "screen", "fill": "#120a13"},
+  {
+    "op": "box", "id": "middle", "parent": "screen", "kind": "stack",
+    "horizontal": "center", "vertical": "center",
+    "item": {
+      "columns": {"min": 34, "max": 34, "bounded": true},
+      "rows": {"min": 14, "max": 14, "bounded": true}
+    }
+  },
+  {
+    "op": "mesh", "id": "model-mesh",
+    "obj": "v 0 1.2 0\nv 1 0 1\nv 1 0 -1\nv -1 0 -1\nv -1 0 1\nv 0 -1.2 0\nf 1 2 3\nf 1 3 4\nf 1 4 5\nf 1 5 2\nf 6 3 2\nf 6 4 3\nf 6 5 4\nf 6 2 5\n"
+  },
+  {
+    "op": "model-view", "id": "model", "parent": "middle",
+    "mesh": "model-mesh",
+    "azimuth": {"expression": {"multiply": [{"time": "s"}, 0.4]}},
+    "elevation": 0.32, "distance": 4.4, "draw": "faces-and-wire",
+    "tint": "#ff8b3d", "wire": "#fff1ea", "sample": {"mode": "braille"},
+    "light": {"direction": [0.4, 0.8, 0.5], "ambient": 0.35},
+    "frameUs": 33000, "clock": {"expression": {"time": "s"}}
+  }
+]`</span>
+
+<span class="tok-k">func</span> <span class="tok-f">main</span>() {
+	app := &amp;App{Title: <span class="tok-s">"Model"</span>, Steps: scene, Size: argand.Size{Columns: <span class="tok-n">40</span>, Rows: <span class="tok-n">18</span>}}
+	os.<span class="tok-f">Exit</span>(app.<span class="tok-f">Main</span>(os.Args[<span class="tok-n">1</span>:]))
+}
+</code></pre></div>
+<div class="code" data-lang="python" data-tab="python" data-code="python"><div class="code-head"><span class="code-lang">Python</span></div><pre tabindex="0"><code class="language-python"><span class="tok-k">import</span> sys
+
+<span class="tok-k">from</span> argand_app <span class="tok-k">import</span> App
+
+SCENE = r<span class="tok-s">"""[
+  {"op": "panel", "id": "screen", "fill": "#120a13"},
+  {
+    "op": "box", "id": "middle", "parent": "screen", "kind": "stack",
+    "horizontal": "center", "vertical": "center",
+    "item": {
+      "columns": {"min": 34, "max": 34, "bounded": true},
+      "rows": {"min": 14, "max": 14, "bounded": true}
+    }
+  },
+  {
+    "op": "mesh", "id": "model-mesh",
+    "obj": "v 0 1.2 0\nv 1 0 1\nv 1 0 -1\nv -1 0 -1\nv -1 0 1\nv 0 -1.2 0\nf 1 2 3\nf 1 3 4\nf 1 4 5\nf 1 5 2\nf 6 3 2\nf 6 4 3\nf 6 5 4\nf 6 2 5\n"
+  },
+  {
+    "op": "model-view", "id": "model", "parent": "middle",
+    "mesh": "model-mesh",
+    "azimuth": {"expression": {"multiply": [{"time": "s"}, 0.4]}},
+    "elevation": 0.32, "distance": 4.4, "draw": "faces-and-wire",
+    "tint": "#ff8b3d", "wire": "#fff1ea", "sample": {"mode": "braille"},
+    "light": {"direction": [0.4, 0.8, 0.5], "ambient": 0.35},
+    "frameUs": 33000, "clock": {"expression": {"time": "s"}}
+  }
+]"""</span>
+
+<span class="tok-k">if</span> __name__ == <span class="tok-s">"__main__"</span>:
+    sys.<span class="tok-f">exit</span>(<span class="tok-f">App</span>(<span class="tok-s">"Model"</span>, SCENE, <span class="tok-s">""</span>, <span class="tok-n">40</span>, <span class="tok-n">18</span>).<span class="tok-f">main</span>(sys.argv[<span class="tok-n">1</span>:]))
+</code></pre></div>
+<div class="code" data-lang="typescript" data-tab="typescript" data-code="typescript"><div class="code-head"><span class="code-lang">TypeScript</span></div><pre tabindex="0"><code class="language-typescript"><span class="tok-k">import</span> { run } <span class="tok-k">from</span> <span class="tok-s">"./argand_app.ts"</span>;
+
+<span class="tok-k">const</span> scene = [
+  {<span class="tok-s">"op"</span>: <span class="tok-s">"panel"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"fill"</span>: <span class="tok-s">"#120a13"</span>},
+  {
+    <span class="tok-s">"op"</span>: <span class="tok-s">"box"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"middle"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"screen"</span>, <span class="tok-s">"kind"</span>: <span class="tok-s">"stack"</span>,
+    <span class="tok-s">"horizontal"</span>: <span class="tok-s">"center"</span>, <span class="tok-s">"vertical"</span>: <span class="tok-s">"center"</span>,
+    <span class="tok-s">"item"</span>: {
+      <span class="tok-s">"columns"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">34</span>, <span class="tok-s">"max"</span>: <span class="tok-n">34</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>},
+      <span class="tok-s">"rows"</span>: {<span class="tok-s">"min"</span>: <span class="tok-n">14</span>, <span class="tok-s">"max"</span>: <span class="tok-n">14</span>, <span class="tok-s">"bounded"</span>: <span class="tok-k">true</span>}
+    }
+  },
+  {
+    <span class="tok-s">"op"</span>: <span class="tok-s">"mesh"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"model-mesh"</span>,
+    <span class="tok-s">"obj"</span>: <span class="tok-s">"v 0 1.2 0\nv 1 0 1\nv 1 0 -1\nv -1 0 -1\nv -1 0 1\nv 0 -1.2 0\nf 1 2 3\nf 1 3 4\nf 1 4 5\nf 1 5 2\nf 6 3 2\nf 6 4 3\nf 6 5 4\nf 6 2 5\n"</span>
+  },
+  {
+    <span class="tok-s">"op"</span>: <span class="tok-s">"model-view"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"model"</span>, <span class="tok-s">"parent"</span>: <span class="tok-s">"middle"</span>,
+    <span class="tok-s">"mesh"</span>: <span class="tok-s">"model-mesh"</span>,
+    <span class="tok-s">"azimuth"</span>: {<span class="tok-s">"expression"</span>: {<span class="tok-s">"multiply"</span>: [{<span class="tok-s">"time"</span>: <span class="tok-s">"s"</span>}, <span class="tok-n">0.4</span>]}},
+    <span class="tok-s">"elevation"</span>: <span class="tok-n">0.32</span>, <span class="tok-s">"distance"</span>: <span class="tok-n">4.4</span>, <span class="tok-s">"draw"</span>: <span class="tok-s">"faces-and-wire"</span>,
+    <span class="tok-s">"tint"</span>: <span class="tok-s">"#ff8b3d"</span>, <span class="tok-s">"wire"</span>: <span class="tok-s">"#fff1ea"</span>, <span class="tok-s">"sample"</span>: {<span class="tok-s">"mode"</span>: <span class="tok-s">"braille"</span>},
+    <span class="tok-s">"light"</span>: {<span class="tok-s">"direction"</span>: [<span class="tok-n">0.4</span>, <span class="tok-n">0.8</span>, <span class="tok-n">0.5</span>], <span class="tok-s">"ambient"</span>: <span class="tok-n">0.35</span>},
+    <span class="tok-s">"frameUs"</span>: <span class="tok-n">33000</span>, <span class="tok-s">"clock"</span>: {<span class="tok-s">"expression"</span>: {<span class="tok-s">"time"</span>: <span class="tok-s">"s"</span>}}
+  }
+];
+
+process.exitCode = <span class="tok-k">await</span> <span class="tok-f">run</span>({
+  title: <span class="tok-s">"Model"</span>, steps: JSON.<span class="tok-f">stringify</span>(scene), live: <span class="tok-s">""</span>, columns: <span class="tok-n">40</span>, rows: <span class="tok-n">18</span>,
+});
+</code></pre></div>
+</div>
+<p data-pack hidden>This look comes with the SDK, in a <a href="../../docs/packs/">pack</a>. Where the pack is registered, one command places it: <code></code></p>
+</section>
+<h2 id="settings">Settings</h2>
+<h3 id="model-view"><code>model-view</code></h3><p>A view of one mesh with extra lines and points, from an orbit, a fixed camera or a flight. It needs <code>mesh</code>.</p><p>Its C functions are <code>argand_model_view_mount</code> and <code>argand_model_view_set</code>.</p>
+<div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>mesh</code></td><td>resource</td><td>The mesh resource the view draws.</td></tr><tr><td><code>preferred</code></td><td>object</td><td>Cells to ask for on an axis the parent leaves unbounded; zero is 40 by 20. A bounded axis fills.</td></tr><tr><td><code>transform</code></td><td>object</td><td>The model's pose: a matrix and translation, or scale, rotation and translation about a pivot; zero is identity.</td></tr><tr><td><code>tint</code></td><td>color</td><td>Zero alpha selects opaque white.</td></tr><tr><td><code>background</code></td><td>color</td><td>The color behind the model; absent leaves what lies beneath.</td></tr><tr><td><code>wire</code></td><td>color</td><td>Edge and point color for the wire and point draws; absent takes the mesh's vertex colors, or the tint.</td></tr><tr><td><code>texture</code></td><td>resource</td><td>An image resource mapped onto the mesh by its texture coordinates.</td></tr><tr><td><code>textureSampling</code></td><td>object</td><td>How the texture is read.</td></tr><tr><td><code>draw</code></td><td><code>faces</code> <code>wire</code> <code>faces-and-wire</code> <code>points</code></td><td>Shaded faces, edges only, faces with their edges over them, or vertices only.</td></tr><tr><td><code>customCamera</code></td><td>boolean</td><td>Use the camera and projection given here instead of the orbit that frames the mesh; not with a flight.</td></tr><tr><td><code>orthographic</code></td><td>boolean</td><td>A fitted orthographic projection instead of perspective.</td></tr><tr><td><code>camera</code></td><td>object</td><td>With customCamera: where the camera is and its orthonormal basis.</td></tr><tr><td><code>projection</code></td><td>object</td><td>With customCamera: the projection.</td></tr><tr><td><code>azimuth</code></td><td>number</td><td>Turn about the vertical axis, in radians.</td></tr><tr><td><code>elevation</code></td><td>number, -1.5707963267948966 to 1.5707963267948966</td><td>Height of the eye above the horizon, in radians, -pi/2 to pi/2.</td></tr><tr><td><code>distance</code></td><td>number</td><td>Eye distance from the mesh centre, in mesh units; zero fits the mesh in view.</td></tr><tr><td><code>fieldOfView</code></td><td>number, 0 to 2.99</td><td>Field of view across the narrower side, in radians, below 3; zero selects 0.7.</td></tr><tr><td><code>turnPerSecond</code></td><td>number</td><td>Azimuth added per second, in radians.</td></tr><tr><td><code>flight</code></td><td>object</td><td>A flight plan the camera flies by itself, as a backdrop's does, in the mesh's units: sampled at every paint at the tree time minus flightStartUs. It takes the place of azimuth, elevation, distance and turnPerSecond, which are the view's again when it is null; with customCamera it is refused.</td></tr><tr><td><code>flightStartUs</code></td><td>integer</td><td>When the flight starts, in microseconds of the tree's clock; the camera waits at its origin until then.</td></tr><tr><td><code>frameUs</code></td><td>integer</td><td>How often it repaints while it turns or flies, in microseconds; zero is 33 ms.</td></tr><tr><td><code>light</code></td><td>object</td><td>A flat light; a zero direction leaves colors unlit.</td></tr><tr><td><code>pointRadius</code></td><td>number</td><td>Radius of points, in samples.</td></tr><tr><td><code>sample</code></td><td>object</td><td>How the raster's samples become cells.</td></tr><tr><td><code>lines</code></td><td>list of object</td><td>Extra polylines drawn with the mesh, in world space.</td></tr><tr><td><code>points</code></td><td>list of object</td><td>Extra points drawn with the mesh, in world space.</td></tr><tr><td><code>pointsFormula</code></td><td>callback</td><td>Point sets from a formula at the scene time.</td></tr><tr><td><code>layers</code></td><td>integer, 0 to 16</td><td>Fragments kept per sample; zero is the raster's stock.</td></tr><tr><td><code>composite</code></td><td>object</td><td>How the drawing mixes with what lies beneath.</td></tr><tr><td><code>shade</code></td><td>callback</td><td>Replaces each fragment's color.</td></tr><tr><td><code>clock</code></td><td>number</td><td>Any value; an expression of time realizes the element at every settle.</td></tr></tbody></table></div>
+<details><summary><code>preferred</code> 2 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>preferred.columns</code></td><td>integer, 0 to 65535</td><td>Columns the element asks for; zero takes what it is given.</td></tr><tr><td><code>preferred.rows</code></td><td>integer, 0 to 65535</td><td>Rows the element asks for; zero takes what it is given.</td></tr></tbody></table></div></details>
+<details><summary><code>transform</code> 6 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>transform.linear</code></td><td>tuple</td><td>Three rows of the linear part.</td></tr><tr><td><code>transform.translation</code></td><td>tuple</td><td>Added to every point after the matrix, in world units.</td></tr><tr><td><code>transform.pivot</code></td><td>tuple</td><td>With scale, rotationAxis or rotationRadians: scale, rotate about the pivot, then translate.</td></tr><tr><td><code>transform.scale</code></td><td>tuple</td><td>Scale on each axis before rotating; zero on every axis is 1.</td></tr><tr><td><code>transform.rotationAxis</code></td><td>tuple</td><td>The axis the rotation turns about; zero is no rotation.</td></tr><tr><td><code>transform.rotationRadians</code></td><td>number</td><td>How far to turn about the axis, in radians.</td></tr></tbody></table></div></details>
+
+
+
+
+<details><summary><code>textureSampling</code> 3 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>textureSampling.filter</code></td><td><code>nearest</code> <code>bilinear</code></td><td>How texels are read: nearest, or bilinear between their centers.</td></tr><tr><td><code>textureSampling.horizontal</code></td><td><code>pad</code> <code>repeat</code> <code>reflect</code></td><td>Across, past the texture's edge: clamp, repeat or mirror.</td></tr><tr><td><code>textureSampling.vertical</code></td><td><code>pad</code> <code>repeat</code> <code>reflect</code></td><td>Down, past the texture's edge: clamp, repeat or mirror.</td></tr></tbody></table></div></details>
+
+
+
+<details><summary><code>camera</code> 7 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>camera.position</code></td><td>tuple</td><td>Where the camera is.</td></tr><tr><td><code>camera.right</code></td><td>tuple</td><td>The camera's right vector.</td></tr><tr><td><code>camera.up</code></td><td>tuple</td><td>The camera's up vector.</td></tr><tr><td><code>camera.backward</code></td><td>tuple</td><td>The camera's backward vector: it looks the other way.</td></tr><tr><td><code>camera.tolerance</code></td><td>number</td><td>How far the basis may be from orthonormal; zero is 64 machine epsilons.</td></tr><tr><td><code>camera.target</code></td><td>tuple</td><td>With target, the camera looks at it from position (argand_spatial_camera_look_at) and the basis is derived.</td></tr><tr><td><code>camera.upHint</code></td><td>tuple</td><td>Up hint of a look-at camera; absent is +y.</td></tr></tbody></table></div></details>
+<details><summary><code>projection</code> 5 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>projection.kind</code></td><td><code>perspective</code> <code>orthographic</code></td><td>Perspective, or orthographic.</td></tr><tr><td><code>projection.halfWidth</code></td><td>number</td><td>Half the view's width: a slope at depth one in perspective, world units in orthographic.</td></tr><tr><td><code>projection.halfHeight</code></td><td>number</td><td>Half the view's height, the same way.</td></tr><tr><td><code>projection.near</code></td><td>number</td><td>The nearest depth drawn.</td></tr><tr><td><code>projection.far</code></td><td>number</td><td>The farthest depth drawn.</td></tr></tbody></table></div></details>
+
+
+
+
+
+<details><summary><code>flight</code> 18 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>flight.kind</code></td><td><code>steps</code> <code>cruise</code> <code>orbit</code></td><td>steps flies a script of manoeuvres; cruise travels along a heading; orbit circles a target looking at it.</td></tr><tr><td><code>flight.origin</code></td><td>object</td><td>The pose the flight starts from.</td></tr><tr><td><code>flight.steps</code></td><td>list of object</td><td>The manoeuvres of a steps flight, in order; the last pose holds after them unless repeat.</td></tr><tr><td><code>flight.profile</code></td><td><code>constant-rate</code> <code>eased</code></td><td>constant-rate turns at constant rates; eased shapes each step's rates by easing.</td></tr><tr><td><code>flight.easing</code></td><td><code>linear</code> <code>ease-in</code> <code>ease-out</code> <code>ease-in-out</code> <code>smooth</code> <code>smoother</code> <code>sine</code> <code>step-start</code> <code>step-end</code> <code>cubic-in-out</code> <code>bounce-out</code></td><td>Eased profile: how each step's rates rise and fall.</td></tr><tr><td><code>flight.quadrature</code></td><td>integer, 0 to 65536</td><td>Eased profile: Simpson intervals that integrate the path (even); zero is 32.</td></tr><tr><td><code>flight.pitchMin</code></td><td>number</td><td>Eased profile: the least pitch, in degrees, when it differs from pitchMax.</td></tr><tr><td><code>flight.pitchMax</code></td><td>number</td><td>Eased profile: the greatest pitch, in degrees.</td></tr><tr><td><code>flight.cruiseSpeed</code></td><td>number</td><td>Cruise: world units a second along the heading.</td></tr><tr><td><code>flight.heading</code></td><td>boolean</td><td>Cruise along headingYaw and headingPitch instead of the origin's heading.</td></tr><tr><td><code>flight.headingYaw</code></td><td>number</td><td>Cruise heading: yaw, in degrees.</td></tr><tr><td><code>flight.headingPitch</code></td><td>number</td><td>Cruise heading: pitch, in degrees.</td></tr><tr><td><code>flight.orbit</code></td><td>object</td><td>Orbit: the circle the camera flies round its target.</td></tr><tr><td><code>flight.targetOffset</code></td><td>tuple</td><td>Moves every orbit step's target by this, in world units.</td></tr><tr><td><code>flight.look</code></td><td>tuple</td><td>A head turn (yaw, pitch, roll in degrees) added after the flight.</td></tr><tr><td><code>flight.lookPitchMin</code></td><td>number</td><td>The least pitch after the head turn, when it differs from lookPitchMax.</td></tr><tr><td><code>flight.lookPitchMax</code></td><td>number</td><td>The greatest pitch after the head turn.</td></tr><tr><td><code>flight.repeat</code></td><td>boolean</td><td>Steps flight: play the steps again from the pose they reached, indefinitely. Each pass is the first moved by the motion the first made (any rotation and translation), so any pass may repeat; its angles are the orientation's own, wrapped. Nothing for a cruise or orbit flight, which goes on by itself.</td></tr></tbody></table></div><details><summary><code>flight.origin</code> 4 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>flight.origin.position</code></td><td>tuple</td><td>Where the flight starts, in world units.</td></tr><tr><td><code>flight.origin.yaw</code></td><td>number</td><td>The heading the flight starts on, in degrees.</td></tr><tr><td><code>flight.origin.pitch</code></td><td>number</td><td>The pitch the flight starts at, in degrees.</td></tr><tr><td><code>flight.origin.roll</code></td><td>number</td><td>The roll the flight starts with, in degrees.</td></tr></tbody></table></div></details><details><summary><code>flight.steps</code> 15 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>flight.steps[].kind</code></td><td><code>cruise</code> <code>turn</code> <code>climb</code> <code>dive</code> <code>roll</code> <code>orbit</code></td><td>The manoeuvre: cruise straight, turn, climb, dive, roll, or orbit a target. A step of no duration is a jump.</td></tr><tr><td><code>flight.steps[].durationUs</code></td><td>integer</td><td>How long the manoeuvre takes, in microseconds.</td></tr><tr><td><code>flight.steps[].speed</code></td><td>number</td><td>World units a second during the manoeuvre.</td></tr><tr><td><code>flight.steps[].degrees</code></td><td>number</td><td>The turn's yaw change, a climb or dive's pitch change, a roll's roll, or an orbit's sweep (zero: a full circle).</td></tr><tr><td><code>flight.steps[].bank</code></td><td>number</td><td>A coordinated turn banks this many degrees; the constant-rate profile leans into the turn, the eased one banks as given (negative leans left).</td></tr><tr><td><code>flight.steps[].coordinated</code></td><td>boolean</td><td>Bank into a turn along a half sine.</td></tr><tr><td><code>flight.steps[].target</code></td><td>tuple</td><td>Orbit step: the point circled.</td></tr><tr><td><code>flight.steps[].radius</code></td><td>number</td><td>Orbit step: the distance it approaches.</td></tr><tr><td><code>flight.steps[].approachRate</code></td><td>number</td><td>Orbit step: how fast it closes on radius, as a multiple of progress.</td></tr><tr><td><code>flight.steps[].aimRate</code></td><td>number</td><td>Orbit step: how fast the view turns toward the target.</td></tr><tr><td><code>flight.steps[].growth</code></td><td>number</td><td>Orbit step: the radius grows by this times progress.</td></tr><tr><td><code>flight.steps[].bob</code></td><td>number</td><td>Orbit step: a vertical bob of this many degrees along a half sine.</td></tr><tr><td><code>flight.steps[].yaw</code></td><td>number</td><td>A further yaw change over the step, in degrees (positive turns right), made with the kind's own; a coordinated step with yaw banks into it. On an orbit step it turns the view away from the target.</td></tr><tr><td><code>flight.steps[].pitch</code></td><td>number</td><td>A further pitch change over the step, in degrees (positive climbs), made with the kind's own; past the vertical the camera loops. On an orbit step it tilts the view away from the target.</td></tr><tr><td><code>flight.steps[].roll</code></td><td>number</td><td>A further roll over the step, in degrees, made with the kind's own. On an orbit step it rolls the view as it orbits.</td></tr></tbody></table></div></details><details><summary><code>flight.orbit</code> 7 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>flight.orbit.law</code></td><td><code>stable</code> <code>escape</code> <code>falling</code></td><td>stable keeps the radius; escape widens it by radialRate a second; falling shrinks it exponentially, down to minRadius.</td></tr><tr><td><code>flight.orbit.target</code></td><td>tuple</td><td>The point circled.</td></tr><tr><td><code>flight.orbit.periodSeconds</code></td><td>number</td><td>Seconds a turn of the orbit takes.</td></tr><tr><td><code>flight.orbit.radialRate</code></td><td>number</td><td>How fast the radius changes (escape, falling). A negative rate makes a falling orbit's radius grow without bound: the scene refuses it when its pose leaves its range at the start or at the largest time it checks, so a small negative rate can be accepted.</td></tr><tr><td><code>flight.orbit.minRadius</code></td><td>number</td><td>A falling orbit's least radius.</td></tr><tr><td><code>flight.orbit.bank</code></td><td>number</td><td>The roll the camera eases into, in degrees.</td></tr><tr><td><code>flight.orbit.bankSeconds</code></td><td>number</td><td>Seconds to ease into the bank; zero is one.</td></tr></tbody></table></div></details></details>
+
+
+<details><summary><code>light</code> 3 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>light.direction</code></td><td>tuple</td><td>Travel direction; zero leaves colors unlit.</td></tr><tr><td><code>light.ambient</code></td><td>number, 0 to 1</td><td>Light every face gets, 0 to 1.</td></tr><tr><td><code>light.viewSpace</code></td><td>boolean</td><td>The light's direction is in the camera's space, so it follows the camera; otherwise in world space.</td></tr></tbody></table></div></details>
+
+<details><summary><code>sample</code> 2 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>sample.mode</code></td><td><code>cell</code> <code>half-block</code> <code>braille</code> <code>hybrid</code> <code>quadrant</code> <code>sextant</code> <code>octant</code> <code>wedge</code> <code>finest</code> <code>shapes</code> <code>glow</code> <code>shades</code> <code>shapes-sextants</code></td><td>How samples become cells: whole cells, half blocks, braille dots, or a mix.</td></tr><tr><td><code>sample.average</code></td><td><code>linear</code> <code>srgb</code> <code>srgb-floor</code> <code>oklab</code> <code>oklch</code> <code>hsl</code> <code>last</code></td><td>How the samples behind a cell are averaged into its color.</td></tr></tbody></table></div></details>
+<details><summary><code>lines</code> 8 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>lines[].points</code></td><td>list of tuple</td><td>Consecutive pairs, or a strip.</td></tr><tr><td><code>lines[].colors</code></td><td>list of color</td><td>One per point.</td></tr><tr><td><code>lines[].color</code></td><td>color</td><td>The line's color.</td></tr><tr><td><code>lines[].strip</code></td><td>boolean</td><td>Join the points in one strip; otherwise they pair up as separate segments.</td></tr><tr><td><code>lines[].depthBias</code></td><td>number</td><td>Pulls the line toward the camera so it wins against faces at its depth.</td></tr><tr><td><code>lines[].transform</code></td><td>object</td><td>The line's own pose.</td></tr><tr><td><code>lines[].objectId</code></td><td>integer</td><td>The id a hit on the line reports.</td></tr><tr><td><code>lines[].owner</code></td><td>integer</td><td>The layer owner its fragments are tagged with.</td></tr></tbody></table></div><details><summary><code>lines[].transform</code> 6 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>lines[].transform.linear</code></td><td>tuple</td><td>Three rows of the linear part.</td></tr><tr><td><code>lines[].transform.translation</code></td><td>tuple</td><td>Added to every point after the matrix, in world units.</td></tr><tr><td><code>lines[].transform.pivot</code></td><td>tuple</td><td>With scale, rotationAxis or rotationRadians: scale, rotate about the pivot, then translate.</td></tr><tr><td><code>lines[].transform.scale</code></td><td>tuple</td><td>Scale on each axis before rotating; zero on every axis is 1.</td></tr><tr><td><code>lines[].transform.rotationAxis</code></td><td>tuple</td><td>The axis the rotation turns about; zero is no rotation.</td></tr><tr><td><code>lines[].transform.rotationRadians</code></td><td>number</td><td>How far to turn about the axis, in radians.</td></tr></tbody></table></div></details></details>
+<details><summary><code>points</code> 9 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>points[].points</code></td><td>list of tuple</td><td>Where the points are.</td></tr><tr><td><code>points[].colors</code></td><td>list of color</td><td>One per point.</td></tr><tr><td><code>points[].color</code></td><td>color</td><td>The points' color.</td></tr><tr><td><code>points[].radius</code></td><td>number</td><td>Samples.</td></tr><tr><td><code>points[].worldRadius</code></td><td>number</td><td>Each point's radius in world units.</td></tr><tr><td><code>points[].depthBias</code></td><td>number</td><td>Pulls the points toward the camera so they win against faces at their depth.</td></tr><tr><td><code>points[].transform</code></td><td>object</td><td>The points' own pose.</td></tr><tr><td><code>points[].objectId</code></td><td>integer</td><td>The id a hit on the points reports.</td></tr><tr><td><code>points[].owner</code></td><td>integer</td><td>The layer owner their fragments are tagged with.</td></tr></tbody></table></div><details><summary><code>points[].transform</code> 6 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>points[].transform.linear</code></td><td>tuple</td><td>Three rows of the linear part.</td></tr><tr><td><code>points[].transform.translation</code></td><td>tuple</td><td>Added to every point after the matrix, in world units.</td></tr><tr><td><code>points[].transform.pivot</code></td><td>tuple</td><td>With scale, rotationAxis or rotationRadians: scale, rotate about the pivot, then translate.</td></tr><tr><td><code>points[].transform.scale</code></td><td>tuple</td><td>Scale on each axis before rotating; zero on every axis is 1.</td></tr><tr><td><code>points[].transform.rotationAxis</code></td><td>tuple</td><td>The axis the rotation turns about; zero is no rotation.</td></tr><tr><td><code>points[].transform.rotationRadians</code></td><td>number</td><td>How far to turn about the axis, in radians.</td></tr></tbody></table></div></details></details>
+
+
+<details><summary><code>composite</code> 7 settings</summary><div class="table"><table><thead><tr><th>Setting</th><th>Takes</th><th>What it does</th></tr></thead><tbody><tr><td><code>composite.blend</code></td><td><code>normal</code> <code>multiply</code> <code>screen</code> <code>overlay</code> <code>darken</code> <code>lighten</code> <code>color-dodge</code> <code>color-burn</code> <code>hard-light</code> <code>soft-light</code> <code>difference</code> <code>exclusion</code> <code>hue</code> <code>saturation</code> <code>color</code> <code>luminosity</code> <code>add</code> <code>subtract</code> <code>divide</code> <code>linear-burn</code> <code>linear-light</code> <code>vivid-light</code> <code>pin-light</code> <code>hard-mix</code> <code>darker-color</code> <code>lighter-color</code> <code>dissolve</code></td><td>The blend mode the drawing mixes with what lies beneath.</td></tr><tr><td><code>composite.operation</code></td><td><code>source-over</code> <code>source</code> <code>destination</code> <code>clear</code> <code>source-in</code> <code>source-out</code> <code>source-atop</code> <code>destination-over</code> <code>destination-in</code> <code>destination-out</code> <code>destination-atop</code> <code>xor</code> <code>lighter</code></td><td>The Porter-Duff operation: source over and the others.</td></tr><tr><td><code>composite.space</code></td><td><code>srgb</code> <code>linear-srgb</code> <code>hsl</code> <code>hsv</code> <code>oklab</code> <code>oklch</code> <code>cmyk</code></td><td>The space the mix happens in: encoded sRGB or linear light.</td></tr><tr><td><code>composite.gamut</code></td><td><code>clip</code> <code>reduce-chroma</code> <code>reject</code></td><td>What becomes of a mixed color outside sRGB.</td></tr><tr><td><code>composite.hue</code></td><td><code>shorter</code> <code>longer</code> <code>increasing</code> <code>decreasing</code></td><td>The hue path a mix in a polar space takes.</td></tr><tr><td><code>composite.seed</code></td><td>integer</td><td>Seeds the dissolve blend's noise.</td></tr><tr><td><code>composite.sampleIndex</code></td><td>integer</td><td>The sample the dissolve blend keys its noise by.</td></tr></tbody></table></div></details>
+
+
+<p>Every element also takes the settings that <a href="../../docs/scene/">scene documents</a> describe for all of them: its place in the tree, its states and its style rules.</p>
+</article>
+<nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-prev" href="../../docs/haze/" rel="prev"><span class="dx-pager-label"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 6 10l6 6"/></svg>Previous</span><span class="dx-pager-title">Haze</span></a><a class="dx-next" href="../../docs/graph-in-space/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">Graph in space</span></a></nav>
+</main>
+<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#code">Code</a></li><li class="l2"><a href="#settings">Settings</a></li><li class="l3"><a href="#model-view">model-view</a></li></ul></nav></div>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+
+<script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
+<script type="module" src="../../js/live.mjs?v=d611f53a7c72"></script>
+</body>
+</html>

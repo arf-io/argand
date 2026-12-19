@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#120a13">
+<title>Argand: interfaces, charts, 3D and shaders in terminal characters</title>
+<meta name="description" content="A C library that draws interfaces, charts, 3D models and shaders in terminal characters, with bindings for Rust, Go, Python and TypeScript.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Argand: interfaces, charts, 3D and shaders in terminal characters">
+<meta property="og:description" content="A C library that draws interfaces, charts, 3D models and shaders in terminal characters, with bindings for Rust, Go, Python and TypeScript.">
+<meta property="og:url" content="https://argand.dev/">
+<link rel="canonical" href="https://argand.dev/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="site.css?v=5400f4e1710e">
+<link rel="modulepreload" href="js/glyph-geometry.mjs?v=4700e06ffd7e">
+<link rel="modulepreload" href="js/glyphs.mjs?v=25c9fe085106">
+<link rel="modulepreload" href="js/canvas.mjs?v=326b2266464c">
+<link rel="modulepreload" href="js/files.mjs?v=a24d40c61dd9">
+<link rel="modulepreload" href="js/painter.mjs?v=846668be4925">
+<link rel="modulepreload" href="js/host.mjs?v=00f42fd4e63c">
+<link rel="modulepreload" href="js/layers.mjs?v=b542f75ca904">
+<link rel="modulepreload" href="js/player.mjs?v=efef007ba677">
+<link rel="modulepreload" href="js/front.mjs?v=fd2555c98b7e">
+<link rel="modulepreload" href="js/demo.mjs?v=db944526fe13">
+<link rel="modulepreload" href="js/downloads.mjs?v=da0d529235c0">
+<link rel="modulepreload" href="js/console.mjs?v=dbdd9aa0feff">
+<link rel="preload" as="fetch" type="application/wasm" crossorigin href="wasm/front.wasm?v=bda9cab309af">
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<div class="story">
+<div class="stage interactive" data-app="front" ><canvas tabindex="0" role="img" aria-label="A terminal program that moves as you scroll: the word Argand over a desert at night, then drawing methods, running programs, the components, the Studio, code, a recorded build, and where to go next. The text that follows says the same. Up and Down move between stops, V changes the characters it is drawn with, Enter gives the keys to the program on screen and Escape takes them back."></canvas><p class="poster">A R G A N D</p></div>
+</div>
+<main id="content" class="said">
+<h1>Argand</h1>
+<p>Argand is a C library that draws interfaces, charts, 3D models and shaders in terminal characters. It has bindings for Rust, Go, Python and TypeScript.</p>
+<nav aria-label="Main"><a href="gallery/">Gallery</a> <a href="studio/">Studio</a> <a href="docs/">Documentation</a> <a href="https://github.com/arf-io/argand">Source on GitHub</a></nav>
+<section id="pictures" aria-labelledby="pictures-h">
+<h2 id="pictures-h">It is all text</h2>
+<p>Everything in this window, the sun included, is characters with two colours each. Argand samples the picture at up to 32 points a cell and keeps the character that fits best.</p>
+<h3>Half blocks</h3>
+<p>The half block splits a cell into two pixels, one above the other. The text colour paints one and the background colour paints the other.</p>
+<h3>Sextants</h3>
+<p>Unicode 13 added characters that cut a cell into six parts, two across and three down. A curve gets three steps in the height of one line of text.</p>
+<h3>Wedges</h3>
+<p>A wedge cuts its cell along a slant, and a curve seen up close is a row of slants. Check the rim of the sun.</p>
+<h3>Glow</h3>
+<p>ShadyTerm's signature style: eight braille dots a cell, lit by ordered dithering, over a dim, blurred copy of the picture. The blur is the glow.</p>
+<h3>Shades</h3>
+<p>Where no shape fits the picture, Argand mixes the two colours of the cell with a shade block. There are three of those, at a quarter, a half and three quarters.</p>
+</section>
+<section id="programs" aria-labelledby="programs-h">
+<h2 id="programs-h">Get started quick with the included exhibits</h2>
+<p>The SDK comes with 12 finished programs and the source of each. Six of them run on this page: click one and it takes your keys and your pointer. Start from the one that is nearest to what you want to build.</p>
+<h3>Orrery</h3>
+<p>This trefoil knot has 1320 vertices. Turn it with the arrow keys, zoom with + and -, and press 2 to see the wireframe.</p>
+<p><a href="gallery/#orrery">Orrery in the Gallery</a></p>
+<h3>Signal desk</h3>
+<p>Invented traffic, charted about ten times a second. The line is plotted in braille dots and the bars in half blocks, so both move in steps smaller than a cell.</p>
+<p><a href="gallery/#signal">Signal desk in the Gallery</a></p>
+<h3>Prompts</h3>
+<p>Argand has 16 looks for an input line. Choose one from the list and type in it. The screen also shows the scene command that asks for it.</p>
+<p><a href="gallery/#prompts">Prompts in the Gallery</a></p>
+<h3>Departures</h3>
+<p>The board runs on your clock and serves places that do not exist. When a departure is due, its row scrambles out and the rest move up. Some are delayed.</p>
+<p><a href="gallery/#departures">Departures in the Gallery</a></p>
+<h3>Night radio</h3>
+<p>A small sequencer writes eight tunes as it plays them, and the bars follow the notes. There is no sound. Press the right arrow for the next tune.</p>
+<p><a href="gallery/#radio">Night radio in the Gallery</a></p>
+<h3>Oblique sky</h3>
+<p>Stars stream past the camera at a slant. Drag to look around. The up and down arrows pick one of nine settings, and left and right change it.</p>
+<p><a href="gallery/#oblique">Oblique sky in the Gallery</a></p>
+</section>
+<section id="parts" aria-labelledby="parts-h">
+<h2 id="parts-h">Text</h2>
+<p>Titles that flip like a departures board, paragraphs that wrap to their window and digits that count up. A line of text can arrive or leave in any of 36 named ways.</p>
+<p><a href="docs/components/">All components, running, with their code</a></p>
+<h3>Charts</h3>
+<p>Lines, bars, scatter plots, donuts and graphs of nodes. They draw in braille dots or half blocks, so a line moves in steps smaller than a cell. Feed one a new reading and only what changed is drawn.</p>
+<p><a href="docs/components/">All components, running, with their code</a></p>
+<h3>Controls</h3>
+<p>Buttons, checkboxes, choices, prompts and a colour wheel. Click the screen and try them: they take the keyboard and the pointer, here as in a terminal.</p>
+<p><a href="docs/components/">All components, running, with their code</a></p>
+<h3>Windows</h3>
+<p>Windows float, dock and stack, and there are 43 ways to open and close them. These are genie, petal, venetian, shard, origami and vortex fold.</p>
+<p><a href="docs/components/">All components, running, with their code</a></p>
+<h3>Skies</h3>
+<p>Stars that stream past a camera, fields of colour that drift behind your text, and 28 named weathers. Flakes and sparks can settle on what they land on, and a gust throws them up again.</p>
+<p><a href="docs/components/">All components, running, with their code</a></p>
+<h3>3d</h3>
+<p>Models you can turn, a graph you can fly around, panels that hang in space and a camera that follows a flight plan. All of it ends up as characters.</p>
+<p><a href="docs/components/">All components, running, with their code</a></p>
+</section>
+<section id="shaders" aria-labelledby="shaders-h">
+<h2 id="shaders-h">Shaders</h2>
+<p>Write GLSL the way Shadertoy does, with a mainImage function, and Argand draws it in characters. Your program can feed it live values through uniforms, up to 64 of them.</p>
+<h3>Backgrounds</h3>
+<p>A shader can fill a panel, a window or the whole screen. A terminal program needs OpenGL ES 3 for that. Where there is none, as on macOS and Windows, your fallback is drawn.</p>
+</section>
+<section id="motion" aria-labelledby="motion-h">
+<h2 id="motion-h">Motion</h2>
+<p>Springs, tweens, keyframes and paths run on a clock that your program supplies, so it can draw any moment again exactly. Text can arrive by any of 36 named transitions.</p>
+</section>
+<section id="studio" aria-labelledby="studio-h">
+<h2 id="studio-h">Studio</h2>
+<p>Click a part to place it, drag it into position and set its values along a timeline. Export gives you the screen and a program that plays it, in each of five languages.</p>
+<p><a href="studio/">Open the Studio</a></p>
+</section>
+<section id="languages" aria-labelledby="languages-h">
+<h2 id="languages-h">Five languages</h2>
+<p>The layout of Signal Desk is one JSON file. A feed sends it data, and the longest of the five is 61 lines. The C, Rust, Go and Python players write identical frames.</p>
+<div role="tabpanel" id="feed-c" aria-label="C"><h3>C</h3><pre><code><span class="tok-c">/* Signal Desk: the feed. A feed only ever sends scene commands, so it reads
+ * the same in every language: build some JSON, hand it to the scene. */</span>
+<span class="tok-k">#include</span> <span class="tok-s">"exhibit_embed.h"</span>
+
+<span class="tok-k">#include</span> &lt;argand/numeric.h&gt;
+
+<span class="tok-k">#include</span> &lt;stdio.h&gt;
+
+<span class="tok-k">static</span> <span class="tok-k">void</span> <span class="tok-f">feed</span>(Exhibit *exhibit, ArgandTimeUs now)
+{
+    <span class="tok-k">if</span> (exhibit-&gt;last_feed &amp;&amp; now - exhibit-&gt;last_feed &lt; <span class="tok-n">90000</span>) <span class="tok-k">return</span>;
+    exhibit-&gt;last_feed = now;
+    <span class="tok-k">const</span> <span class="tok-k">double</span> t = (<span class="tok-k">double</span>)now / <span class="tok-n">1e6</span>;
+
+    <span class="tok-c">/* A rolling window of throughput: 72 samples of layered noise. */</span>
+    <span class="tok-k">char</span> wave[<span class="tok-n">4096</span>];
+    <span class="tok-k">int</span> n = <span class="tok-n">0</span>;
+    <span class="tok-k">for</span> (<span class="tok-k">int</span> i = <span class="tok-n">0</span>; i &lt; <span class="tok-n">72</span>; ++i) {
+        <span class="tok-k">const</span> <span class="tok-k">double</span> x = t * <span class="tok-n">0.9</span> + i * <span class="tok-n">0.11</span>;
+        <span class="tok-k">const</span> <span class="tok-k">double</span> y = <span class="tok-n">6.0</span> + <span class="tok-n">3.2</span> * <span class="tok-f">ak_noise</span>(x, <span class="tok-n">0.0</span>, <span class="tok-n">0.0</span>) + <span class="tok-n">1.6</span> * <span class="tok-f">ak_noise</span>(x * <span class="tok-n">3.1</span>, <span class="tok-n">4.0</span>, <span class="tok-n">0.0</span>) + <span class="tok-n">0.5</span> * <span class="tok-f">argand_sin</span>(x * <span class="tok-n">2.0</span>);
+        n += <span class="tok-f">snprintf</span>(wave + n, <span class="tok-k">sizeof</span> wave - (size_t)n, <span class="tok-s">"%s{\"x\":%d,\"y\":%.3f}"</span>, i ? <span class="tok-s">","</span> : <span class="tok-s">""</span>, i, y);
+    }
+
+    <span class="tok-k">char</span> bars[<span class="tok-n">512</span>];
+    <span class="tok-k">static</span> <span class="tok-k">const</span> <span class="tok-k">char</span> *<span class="tok-k">const</span> colors[<span class="tok-n">6</span>] = {<span class="tok-s">"#f0434f"</span>, <span class="tok-s">"#c465f5"</span>, <span class="tok-s">"#ff8b3d"</span>, <span class="tok-s">"#ff5c9e"</span>, <span class="tok-s">"#8a5be8"</span>, <span class="tok-s">"#f0434f"</span>};
+    n = <span class="tok-n">0</span>;
+    <span class="tok-k">for</span> (<span class="tok-k">int</span> i = <span class="tok-n">0</span>; i &lt; <span class="tok-n">6</span>; ++i)
+        n += <span class="tok-f">snprintf</span>(bars + n, <span class="tok-k">sizeof</span> bars - (size_t)n, <span class="tok-s">"%s{\"y\":%.2f,\"color\":\"%s\"}"</span>, i ? <span class="tok-s">","</span> : <span class="tok-s">""</span>,
+                      <span class="tok-n">2.0</span> + <span class="tok-n">7.0</span> * <span class="tok-f">ak_noise</span>(t * <span class="tok-n">0.35</span> + i * <span class="tok-n">1.7</span>, i * <span class="tok-n">3.3</span>, <span class="tok-n">0.0</span>), colors[i]);
+
+    <span class="tok-k">const</span> <span class="tok-k">double</span> latency = <span class="tok-n">96.0</span> + <span class="tok-n">60.0</span> * <span class="tok-f">ak_noise</span>(t * <span class="tok-n">0.5</span>, <span class="tok-n">9.0</span>, <span class="tok-n">0.0</span>);
+    <span class="tok-k">const</span> <span class="tok-k">int</span> load = (<span class="tok-k">int</span>)(<span class="tok-n">35.0</span> + <span class="tok-n">55.0</span> * <span class="tok-f">ak_noise</span>(t * <span class="tok-n">0.2</span>, <span class="tok-n">2.0</span>, <span class="tok-n">0.0</span>));
+    <span class="tok-f">exhibit_command</span>(exhibit,
+        <span class="tok-s">"[{\"op\":\"plot\",\"id\":\"wave\",\"data\":[%s]},"</span>
+        <span class="tok-s">"{\"op\":\"plot\",\"id\":\"bars\",\"data\":[%s]},"</span>
+        <span class="tok-s">"{\"op\":\"digits\",\"id\":\"lat\",\"value\":%d},"</span>
+        <span class="tok-s">"{\"op\":\"progress\",\"id\":\"load\",\"value\":%d},"</span>
+        <span class="tok-s">"{\"op\":\"label\",\"id\":\"hint\",\"text\":\"capacity %d%%   \\u00b7   p50 %.1f ms\"}]"</span>,
+        wave, bars, (<span class="tok-k">int</span>)(latency * <span class="tok-n">10.0</span>), load, load, latency);
+}
+
+<span class="tok-k">const</span> ExhibitSpec exhibit_signal = {
+    .id = <span class="tok-s">"signal"</span>, .title = <span class="tok-s">"SIGNAL DESK"</span>,
+    .line = <span class="tok-s">"Invented traffic, charted about ten times a second."</span>,
+    .medium = <span class="tok-s">"panel \xc2\xb7 plot (braille line, half-block bars) \xc2\xb7 digits \xc2\xb7 progress \xc2\xb7 paint"</span>,
+    .story = AK_STORY_DESERT, .document = doc_signal, .feed = feed, .code = EXHIBIT_SOURCES_signal,
+};
+</code></pre></div>
+<div role="tabpanel" id="feed-rs" aria-label="Rust"><h3>Rust</h3><pre><code><span class="tok-c">//! Signal Desk: the feed. A feed only ever sends scene commands, so it reads</span>
+<span class="tok-c">//! the same in every language: build some JSON, hand it to the scene.</span>
+<span class="tok-c">//! This is feed.c, line for line.</span>
+<span class="tok-k">use</span> <span class="tok-k">crate</span>::feeds::Feed;
+<span class="tok-k">use</span> <span class="tok-k">crate</span>::kit::noise;
+<span class="tok-k">use</span> argand::{math, Scene, SceneError};
+<span class="tok-k">use</span> std::fmt::Write;
+
+<span class="tok-k">const</span> COLORS: [&amp;str; <span class="tok-n">6</span>] = [
+    <span class="tok-s">"#f0434f"</span>, <span class="tok-s">"#c465f5"</span>, <span class="tok-s">"#ff8b3d"</span>, <span class="tok-s">"#ff5c9e"</span>, <span class="tok-s">"#8a5be8"</span>, <span class="tok-s">"#f0434f"</span>,
+];
+
+<span class="tok-k">struct</span> Signal {
+    last_feed: u64,
+}
+
+<span class="tok-k">pub</span> <span class="tok-k">fn</span> <span class="tok-f">feed</span>() -&gt; Box&lt;<span class="tok-k">dyn</span> Feed&gt; {
+    Box::<span class="tok-f">new</span>(Signal { last_feed: <span class="tok-n">0</span> })
+}
+
+<span class="tok-k">impl</span> Feed <span class="tok-k">for</span> Signal {
+    <span class="tok-k">fn</span> <span class="tok-f">feed</span>(&amp;<span class="tok-k">mut</span> <span class="tok-k">self</span>, scene: &amp;<span class="tok-k">mut</span> Scene, now: u64) -&gt; Result&lt;(), SceneError&gt; {
+        <span class="tok-k">if</span> <span class="tok-k">self</span>.last_feed != <span class="tok-n">0</span> &amp;&amp; now.<span class="tok-f">wrapping_sub</span>(<span class="tok-k">self</span>.last_feed) &lt; <span class="tok-n">90000</span> {
+            <span class="tok-k">return</span> <span class="tok-f">Ok</span>(());
+        }
+        <span class="tok-k">self</span>.last_feed = now;
+        <span class="tok-k">let</span> t = now <span class="tok-k">as</span> f64 / <span class="tok-n">1e6</span>;
+
+        <span class="tok-c">// A rolling window of throughput: 72 samples of layered noise.</span>
+        <span class="tok-k">let</span> <span class="tok-k">mut</span> wave = String::<span class="tok-f">new</span>();
+        <span class="tok-k">for</span> i <span class="tok-k">in</span> <span class="tok-n">0.</span>.<span class="tok-n">72</span> {
+            <span class="tok-k">let</span> x = t * <span class="tok-n">0.9</span> + i <span class="tok-k">as</span> f64 * <span class="tok-n">0.11</span>;
+            <span class="tok-k">let</span> y = <span class="tok-n">6.0</span>
+                + <span class="tok-n">3.2</span> * <span class="tok-f">noise</span>(x, <span class="tok-n">0.0</span>, <span class="tok-n">0.0</span>)
+                + <span class="tok-n">1.6</span> * <span class="tok-f">noise</span>(x * <span class="tok-n">3.1</span>, <span class="tok-n">4.0</span>, <span class="tok-n">0.0</span>)
+                + <span class="tok-n">0.5</span> * math::<span class="tok-f">sin</span>(x * <span class="tok-n">2.0</span>);
+            <span class="tok-k">let</span> comma = <span class="tok-k">if</span> i &gt; <span class="tok-n">0</span> { <span class="tok-s">","</span> } <span class="tok-k">else</span> { <span class="tok-s">""</span> };
+            <span class="tok-k">let</span> _ = write!(wave, <span class="tok-s">"{comma}{{\"x\":{i},\"y\":{y:.3}}}"</span>);
+        }
+
+        <span class="tok-k">let</span> <span class="tok-k">mut</span> bars = String::<span class="tok-f">new</span>();
+        <span class="tok-k">for</span> (i, color) <span class="tok-k">in</span> COLORS.<span class="tok-f">iter</span>().<span class="tok-f">enumerate</span>() {
+            <span class="tok-k">let</span> y = <span class="tok-n">2.0</span> + <span class="tok-n">7.0</span> * <span class="tok-f">noise</span>(t * <span class="tok-n">0.35</span> + i <span class="tok-k">as</span> f64 * <span class="tok-n">1.7</span>, i <span class="tok-k">as</span> f64 * <span class="tok-n">3.3</span>, <span class="tok-n">0.0</span>);
+            <span class="tok-k">let</span> comma = <span class="tok-k">if</span> i &gt; <span class="tok-n">0</span> { <span class="tok-s">","</span> } <span class="tok-k">else</span> { <span class="tok-s">""</span> };
+            <span class="tok-k">let</span> _ = write!(bars, <span class="tok-s">"{comma}{{\"y\":{y:.2},\"color\":\"{color}\"}}"</span>);
+        }
+
+        <span class="tok-k">let</span> latency = <span class="tok-n">96.0</span> + <span class="tok-n">60.0</span> * <span class="tok-f">noise</span>(t * <span class="tok-n">0.5</span>, <span class="tok-n">9.0</span>, <span class="tok-n">0.0</span>);
+        <span class="tok-k">let</span> load = (<span class="tok-n">35.0</span> + <span class="tok-n">55.0</span> * <span class="tok-f">noise</span>(t * <span class="tok-n">0.2</span>, <span class="tok-n">2.0</span>, <span class="tok-n">0.0</span>)) <span class="tok-k">as</span> i32;
+        <span class="tok-k">let</span> digits = (latency * <span class="tok-n">10.0</span>) <span class="tok-k">as</span> i32;
+        scene.<span class="tok-f">command</span>(&amp;format!(
+            <span class="tok-s">"[{{\"op\":\"plot\",\"id\":\"wave\",\"data\":[{wave}]}},\
+             {{\"op\":\"plot\",\"id\":\"bars\",\"data\":[{bars}]}},\
+             {{\"op\":\"digits\",\"id\":\"lat\",\"value\":{digits}}},\
+             {{\"op\":\"progress\",\"id\":\"load\",\"value\":{load}}},\
+             {{\"op\":\"label\",\"id\":\"hint\",\"text\":\"capacity {load}%   \\u00b7   p50 {latency:.1} ms\"}}]"</span>
+        ))
+    }
+}
+</code></pre></div>
+<div role="tabpanel" id="feed-go" aria-label="Go"><h3>Go</h3><pre><code><span class="tok-c">// Signal Desk: the feed. A feed only ever sends scene commands, so it reads</span>
+<span class="tok-c">// the same in every language: build some JSON, hand it to the scene.</span>
+<span class="tok-k">package</span> signal
+
+<span class="tok-k">import</span> (
+	<span class="tok-s">"fmt"</span>
+	<span class="tok-s">"strings"</span>
+
+	<span class="tok-s">"github.com/arf-io/argand/apps/players/go/feed"</span>
+	<span class="tok-s">"github.com/arf-io/argand/apps/players/go/kit"</span>
+	argand <span class="tok-s">"github.com/arf-io/argand/bindings/go"</span>
+)
+
+<span class="tok-k">func</span> <span class="tok-f">init</span>() { feed.<span class="tok-f">Register</span>(<span class="tok-s">"signal"</span>, <span class="tok-k">func</span>() feed.Feed { <span class="tok-k">return</span> &amp;signal{} }) }
+
+<span class="tok-k">type</span> signal <span class="tok-k">struct</span> {
+	lastFeed uint64
+}
+
+<span class="tok-k">func</span> (*signal) <span class="tok-f">Open</span>(*argand.Scene) error { <span class="tok-k">return</span> <span class="tok-k">nil</span> }
+<span class="tok-k">func</span> (*signal) <span class="tok-f">Close</span>()                     {}
+
+<span class="tok-k">var</span> colors = [<span class="tok-n">6</span>]string{<span class="tok-s">"#f0434f"</span>, <span class="tok-s">"#c465f5"</span>, <span class="tok-s">"#ff8b3d"</span>, <span class="tok-s">"#ff5c9e"</span>, <span class="tok-s">"#8a5be8"</span>, <span class="tok-s">"#f0434f"</span>}
+
+<span class="tok-k">func</span> (s *signal) <span class="tok-f">Feed</span>(scene *argand.Scene, now uint64) error {
+	<span class="tok-k">if</span> s.lastFeed != <span class="tok-n">0</span> &amp;&amp; now-s.lastFeed &lt; <span class="tok-n">90000</span> {
+		<span class="tok-k">return</span> <span class="tok-k">nil</span>
+	}
+	s.lastFeed = now
+	t := <span class="tok-f">float64</span>(now) / <span class="tok-n">1e6</span>
+
+	<span class="tok-c">// A rolling window of throughput: 72 samples of layered noise.</span>
+	<span class="tok-k">var</span> wave strings.Builder
+	<span class="tok-k">for</span> i := <span class="tok-n">0</span>; i &lt; <span class="tok-n">72</span>; i++ {
+		x := t*<span class="tok-n">0.9</span> + <span class="tok-f">float64</span>(i)*<span class="tok-n">0.11</span>
+		y := <span class="tok-n">6.0</span> + <span class="tok-n">3.2</span>*kit.<span class="tok-f">Noise</span>(x, <span class="tok-n">0.0</span>, <span class="tok-n">0.0</span>) + <span class="tok-n">1.6</span>*kit.<span class="tok-f">Noise</span>(x*<span class="tok-n">3.1</span>, <span class="tok-n">4.0</span>, <span class="tok-n">0.0</span>) + <span class="tok-n">0.5</span>*kit.<span class="tok-f">Sin</span>(x*<span class="tok-n">2.0</span>)
+		<span class="tok-k">if</span> i &gt; <span class="tok-n">0</span> {
+			wave.<span class="tok-f">WriteString</span>(<span class="tok-s">","</span>)
+		}
+		fmt.<span class="tok-f">Fprintf</span>(&amp;wave, <span class="tok-s">`{"x":%d,"y":%.3f}`</span>, i, y)
+	}
+
+	<span class="tok-k">var</span> bars strings.Builder
+	<span class="tok-k">for</span> i := <span class="tok-n">0</span>; i &lt; <span class="tok-n">6</span>; i++ {
+		<span class="tok-k">if</span> i &gt; <span class="tok-n">0</span> {
+			bars.<span class="tok-f">WriteString</span>(<span class="tok-s">","</span>)
+		}
+		fmt.<span class="tok-f">Fprintf</span>(&amp;bars, <span class="tok-s">`{"y":%.2f,"color":"%s"}`</span>,
+			<span class="tok-n">2.0</span>+<span class="tok-n">7.0</span>*kit.<span class="tok-f">Noise</span>(t*<span class="tok-n">0.35</span>+<span class="tok-f">float64</span>(i)*<span class="tok-n">1.7</span>, <span class="tok-f">float64</span>(i)*<span class="tok-n">3.3</span>, <span class="tok-n">0.0</span>), colors[i])
+	}
+
+	latency := <span class="tok-n">96.0</span> + <span class="tok-n">60.0</span>*kit.<span class="tok-f">Noise</span>(t*<span class="tok-n">0.5</span>, <span class="tok-n">9.0</span>, <span class="tok-n">0.0</span>)
+	load := <span class="tok-f">int</span>(<span class="tok-n">35.0</span> + <span class="tok-n">55.0</span>*kit.<span class="tok-f">Noise</span>(t*<span class="tok-n">0.2</span>, <span class="tok-n">2.0</span>, <span class="tok-n">0.0</span>))
+	<span class="tok-k">return</span> scene.<span class="tok-f">Command</span>(fmt.<span class="tok-f">Sprintf</span>(
+		<span class="tok-s">`[{"op":"plot","id":"wave","data":[%s]},`</span>+
+			<span class="tok-s">`{"op":"plot","id":"bars","data":[%s]},`</span>+
+			<span class="tok-s">`{"op":"digits","id":"lat","value":%d},`</span>+
+			<span class="tok-s">`{"op":"progress","id":"load","value":%d},`</span>+
+			<span class="tok-s">`{"op":"label","id":"hint","text":"capacity %d%%   ·   p50 %.1f ms"}]`</span>,
+		wave.<span class="tok-f">String</span>(), bars.<span class="tok-f">String</span>(), <span class="tok-f">int</span>(latency*<span class="tok-n">10.0</span>), load, load, latency))
+}
+</code></pre></div>
+<div role="tabpanel" id="feed-py" aria-label="Python"><h3>Python</h3><pre><code><span class="tok-s">"""Signal Desk: the feed. A feed only ever sends scene commands, so it reads
+the same in every language: build some JSON, hand it to the scene."""</span>
+<span class="tok-k">from</span> kit <span class="tok-k">import</span> ak_noise
+
+<span class="tok-k">import</span> argand.numeric <span class="tok-k">as</span> numeric
+
+COLORS = [<span class="tok-s">"#f0434f"</span>, <span class="tok-s">"#c465f5"</span>, <span class="tok-s">"#ff8b3d"</span>, <span class="tok-s">"#ff5c9e"</span>, <span class="tok-s">"#8a5be8"</span>, <span class="tok-s">"#f0434f"</span>]
+
+
+<span class="tok-k">class</span> State:
+    last_feed = <span class="tok-n">0</span>
+
+
+<span class="tok-k">def</span> <span class="tok-f">open</span>(scene: object) -&gt; State:
+    <span class="tok-k">return</span> <span class="tok-f">State</span>()
+
+
+<span class="tok-k">def</span> <span class="tok-f">feed</span>(scene: object, now_us: int, state: State) -&gt; <span class="tok-k">None</span>:
+    <span class="tok-k">if</span> state.last_feed <span class="tok-k">and</span> now_us - state.last_feed &lt; <span class="tok-n">90000</span>:
+        <span class="tok-k">return</span>
+    state.last_feed = now_us
+    t = now_us / <span class="tok-n">1e6</span>
+
+    <span class="tok-c"># A rolling window of throughput: 72 samples of layered noise.</span>
+    samples = []
+    <span class="tok-k">for</span> i <span class="tok-k">in</span> <span class="tok-f">range</span>(<span class="tok-n">72</span>):
+        x = t * <span class="tok-n">0.9</span> + i * <span class="tok-n">0.11</span>
+        y = <span class="tok-n">6.0</span> + <span class="tok-n">3.2</span> * <span class="tok-f">ak_noise</span>(x, <span class="tok-n">0.0</span>, <span class="tok-n">0.0</span>) + <span class="tok-n">1.6</span> * <span class="tok-f">ak_noise</span>(x * <span class="tok-n">3.1</span>, <span class="tok-n">4.0</span>, <span class="tok-n">0.0</span>) + <span class="tok-n">0.5</span> * numeric.<span class="tok-f">sin</span>(x * <span class="tok-n">2.0</span>)
+        samples.<span class="tok-f">append</span>(<span class="tok-s">'{"x":%d,"y":%.3f}'</span> % (i, y))
+    wave = <span class="tok-s">","</span>.<span class="tok-f">join</span>(samples)
+
+    bars = <span class="tok-s">","</span>.<span class="tok-f">join</span>(<span class="tok-s">'{"y":%.2f,"color":"%s"}'</span> % (<span class="tok-n">2.0</span> + <span class="tok-n">7.0</span> * <span class="tok-f">ak_noise</span>(t * <span class="tok-n">0.35</span> + i * <span class="tok-n">1.7</span>, i * <span class="tok-n">3.3</span>, <span class="tok-n">0.0</span>), COLORS[i])
+                    <span class="tok-k">for</span> i <span class="tok-k">in</span> <span class="tok-f">range</span>(<span class="tok-n">6</span>))
+
+    latency = <span class="tok-n">96.0</span> + <span class="tok-n">60.0</span> * <span class="tok-f">ak_noise</span>(t * <span class="tok-n">0.5</span>, <span class="tok-n">9.0</span>, <span class="tok-n">0.0</span>)
+    load = <span class="tok-f">int</span>(<span class="tok-n">35.0</span> + <span class="tok-n">55.0</span> * <span class="tok-f">ak_noise</span>(t * <span class="tok-n">0.2</span>, <span class="tok-n">2.0</span>, <span class="tok-n">0.0</span>))
+    scene.<span class="tok-f">command</span>(
+        <span class="tok-s">'[{"op":"plot","id":"wave","data":[%s]},'</span>
+        <span class="tok-s">'{"op":"plot","id":"bars","data":[%s]},'</span>
+        <span class="tok-s">'{"op":"digits","id":"lat","value":%d},'</span>
+        <span class="tok-s">'{"op":"progress","id":"load","value":%d},'</span>
+        <span class="tok-s">'{"op":"label","id":"hint","text":"capacity %d%%   \\u00b7   p50 %.1f ms"}]'</span>
+        % (wave, bars, <span class="tok-f">int</span>(latency * <span class="tok-n">10.0</span>), load, load, latency))
+</code></pre></div>
+<div role="tabpanel" id="feed-ts" aria-label="TypeScript"><h3>TypeScript</h3><pre><code><span class="tok-c">/* Signal Desk: the feed. A feed only ever sends scene commands, so it reads
+ * the same in every language: build some JSON, hand it to the scene. */</span>
+<span class="tok-k">import</span> { fixed, noise, <span class="tok-k">type</span> FeedMath, <span class="tok-k">type</span> FeedScene } <span class="tok-k">from</span> <span class="tok-s">"../../players/typescript/src/kit.js"</span>;
+
+<span class="tok-k">export</span> <span class="tok-k">const</span> title = <span class="tok-s">"SIGNAL DESK"</span>;
+<span class="tok-k">export</span> <span class="tok-k">const</span> line = <span class="tok-s">"Invented traffic, charted about ten times a second."</span>;
+
+<span class="tok-k">interface</span> State {
+  math: FeedMath;
+  lastFeed: bigint;
+}
+
+<span class="tok-k">const</span> colors = [<span class="tok-s">"#f0434f"</span>, <span class="tok-s">"#c465f5"</span>, <span class="tok-s">"#ff8b3d"</span>, <span class="tok-s">"#ff5c9e"</span>, <span class="tok-s">"#8a5be8"</span>, <span class="tok-s">"#f0434f"</span>];
+
+<span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">open</span>(_scene: FeedScene, math: FeedMath): State {
+  <span class="tok-k">return</span> { math, lastFeed: <span class="tok-n">0n</span> };
+}
+
+<span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">feed</span>(scene: FeedScene, now: bigint, state: State): <span class="tok-k">void</span> {
+  <span class="tok-k">if</span> (state.lastFeed &amp;&amp; now - state.lastFeed &lt; <span class="tok-n">90000n</span>) <span class="tok-k">return</span>;
+  state.lastFeed = now;
+  <span class="tok-k">const</span> t = <span class="tok-f">Number</span>(now) / <span class="tok-n">1e6</span>;
+
+  <span class="tok-c">/* A rolling window of throughput: 72 samples of layered noise. */</span>
+  <span class="tok-k">let</span> wave = <span class="tok-s">""</span>;
+  <span class="tok-k">for</span> (<span class="tok-k">let</span> i = <span class="tok-n">0</span>; i &lt; <span class="tok-n">72</span>; ++i) {
+    <span class="tok-k">const</span> x = t * <span class="tok-n">0.9</span> + i * <span class="tok-n">0.11</span>;
+    <span class="tok-k">const</span> y = <span class="tok-n">6.0</span> + <span class="tok-n">3.2</span> * <span class="tok-f">noise</span>(x, <span class="tok-n">0.0</span>, <span class="tok-n">0.0</span>) + <span class="tok-n">1.6</span> * <span class="tok-f">noise</span>(x * <span class="tok-n">3.1</span>, <span class="tok-n">4.0</span>, <span class="tok-n">0.0</span>) + <span class="tok-n">0.5</span> * state.math.<span class="tok-f">sin</span>(x * <span class="tok-n">2.0</span>);
+    wave += <span class="tok-s">`${i ? "," : ""}{"x":${i},"y":${fixed(y, 3)}}`</span>;
+  }
+
+  <span class="tok-k">let</span> bars = <span class="tok-s">""</span>;
+  <span class="tok-k">for</span> (<span class="tok-k">let</span> i = <span class="tok-n">0</span>; i &lt; <span class="tok-n">6</span>; ++i)
+    bars += <span class="tok-s">`${i ? "," : ""}{"y":${fixed(2.0 + 7.0 * noise(t * 0.35 + i * 1.7, i * 3.3, 0.0), 2)},"color":"${colors[i]}"}`</span>;
+
+  <span class="tok-k">const</span> latency = <span class="tok-n">96.0</span> + <span class="tok-n">60.0</span> * <span class="tok-f">noise</span>(t * <span class="tok-n">0.5</span>, <span class="tok-n">9.0</span>, <span class="tok-n">0.0</span>);
+  <span class="tok-k">const</span> load = Math.<span class="tok-f">trunc</span>(<span class="tok-n">35.0</span> + <span class="tok-n">55.0</span> * <span class="tok-f">noise</span>(t * <span class="tok-n">0.2</span>, <span class="tok-n">2.0</span>, <span class="tok-n">0.0</span>));
+  scene.<span class="tok-f">command</span>(
+    <span class="tok-s">`[{"op":"plot","id":"wave","data":[${wave}]},`</span> +
+    <span class="tok-s">`{"op":"plot","id":"bars","data":[${bars}]},`</span> +
+    <span class="tok-s">`{"op":"digits","id":"lat","value":${Math.trunc(latency * 10.0)}},`</span> +
+    <span class="tok-s">`{"op":"progress","id":"load","value":${load}},`</span> +
+    <span class="tok-s">`{"op":"label","id":"hint","text":"capacity ${load}%   \\u00b7   p50 ${fixed(latency, 1)} ms"}]`</span>);
+}
+</code></pre></div>
+<p><a href="docs/bindings/">Compare the bindings</a></p>
+</section>
+<section id="build" aria-labelledby="build-h">
+<h2 id="build-h">Build argand now</h2>
+<p>You need a C99 compiler and CMake 3.20 or newer. The last command builds the library, the Gallery and the Studio, on a screen drawn by the library it has just built. The one beside this was recorded, and plays at its own speed.</p>
+<pre><code>git clone https://github.com/arf-io/argand
+cd argand
+./build-argand-now</code></pre>
+</section>
+<section id="humans" aria-labelledby="humans-h">
+<h2 id="humans-h">Made for humans</h2>
+<p>A quickstart that ends in a working program, and a page for every component with the component running on it, beside the code that draws it. Here is a short example, and what it draws.</p>
+<ul><li><a href="docs/quickstart/">Quickstart</a>: A note-keeping program in C.</li><li><a href="docs/components/">Components</a>: Every one, beside its code.</li><li><a href="docs/example-widget-sheet/">Examples</a>: Small programs to change.</li><li><a href="docs/bindings/">Bindings</a>: Rust, Go, Python and TypeScript.</li><li><a href="docs/areas/">Reference</a>: Each part of the library.</li></ul>
+</section>
+<section id="agents" aria-labelledby="agents-h">
+<h2 id="agents-h">Made for agents</h2>
+<p>The repository has skills that a coding agent loads when it needs them: how to compose a screen, feed it live data and check the picture it made. skills/install.sh puts them where Claude, Codex and Gemini look.</p>
+<ul><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand/SKILL.md">argand</a>: Where to begin, and which of the others to load.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-screens/SKILL.md">argand-screens</a>: Compose a screen that holds at every size.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-live-data/SKILL.md">argand-live-data</a>: Feed a screen, keep its history, test it.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-effects/SKILL.md">argand-effects</a>: Choose a stock effect, or write one.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-components/SKILL.md">argand-components</a>: Use components and packs, or add your own.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-hosts/SKILL.md">argand-hosts</a>: A terminal, a window, a web page; five languages.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-contributing/SKILL.md">argand-contributing</a>: Change the SDK itself, and get it merged.</li><li><a href="docs/llms/">LLMs.md</a>: The whole SDK in one page, for a model.</li><li><a href="docs/agents/">AGENTS.md</a>: Build, test and report in this repository.</li><li><a href="docs/claude/">CLAUDE.md</a>: What Claude needs on top of that.</li><li><a href="docs/gemini/">GEMINI.md</a>: The same, for Gemini.</li><li><a href="docs/contributing/">CONTRIBUTING.md</a>: What a pull request needs.</li></ul>
+</section>
+<section id="end" aria-labelledby="end-h">
+<h2 id="end-h">Start here</h2>
+<p>Argand is open source, under the Apache License 2.0.</p>
+<ul><li><a href="gallery/">Gallery</a>: Twelve programs you can use.</li><li><a href="studio/">Studio</a>: Build a screen in the browser.</li><li><a href="docs/">Documentation</a>: Start with the quickstart.</li><li><a href="https://github.com/arf-io/argand">GitHub</a>: The source, and where to report a bug.</li><li><a href="https://arf.io">ARF.io</a>: Augment Research Foundry, who make it.</li><li><a href="docs/license/">Apache 2.0</a>: The licence, in full.</li></ul>
+<p>&copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V.</p>
+</section>
+</main>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="gallery/">Gallery</a><a href="studio/">Studio</a><a href="docs/">Docs</a><a href="catalogue/">Catalogue</a><a href="workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+<script type="module" src="js/site.mjs?v=0ad0149bfd90"></script>
+</body>
+</html>

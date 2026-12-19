@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" class="dx" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#120a13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
+<script src="../../js/theme.js?v=e1b420297094"></script>
+<title>Text effect recipes | Argand</title>
+<meta name="description" content="Effects for a line of text, from a fade per character to the 36 named transitions.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Text effect recipes | Argand">
+<meta property="og:description" content="Effects for a line of text, from a fade per character to the 36 named transitions.">
+<meta property="og:url" content="https://argand.dev/docs/text-recipes/">
+<link rel="canonical" href="https://argand.dev/docs/text-recipes/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
+</head>
+<body class="dx-body">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="topbar"><div class="inner">
+<button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+</div></header>
+<div class="dx-layout" data-docs="../">
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/" aria-current="page">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<main class="dx-main" id="content" tabindex="-1">
+<p class="dx-eyebrow">Build</p>
+<article class="prose">
+<h1 id="text-effect-recipes">Text effect recipes</h1>
+<p>These are effects you put together yourself. For the 36 that come ready, by
+name, go to <a href="#the-36-named-transitions">stock transitions</a>. An effect paints a text
+layout, the same one you measured with. For each frame set
+<code>ArgandTextPaintOptions.elapsed_us</code> to how long it has been running, say whether
+motion is full or reduced, and paint. Inside a component's paint callback, use
+<code>argand_paint_text_effect</code>.</p>
+<p>This reveal gives each visible grapheme a 75 ms fade, with starts 24 ms
+apart in logical reading order. While the fade runs, the accent glyphs
+rotate every 15 ms. A grapheme with no matching-width accent keeps its
+authored glyph.</p>
+<div class="code" data-lang="c" data-tab="c"><div class="code-head"><span class="code-lang">C</span></div><pre tabindex="0"><code class="language-c"><span class="tok-k">#include</span> &lt;argand/text_effect.h&gt;
+
+ArgandResult <span class="tok-f">paint_title</span>(<span class="tok-k">const</span> ArgandSurfaceView *surface, <span class="tok-k">const</span> ArgandTextLayout *layout,
+                     ArgandTimeUs elapsed, ArgandMotionPolicy motion)
+{
+    <span class="tok-k">static</span> <span class="tok-k">const</span> ArgandByteView alphabet[] = {{<span class="tok-s">"*"</span>, <span class="tok-n">1</span>}, {<span class="tok-s">"+"</span>, <span class="tok-n">1</span>}, {<span class="tok-s">"."</span>, <span class="tok-n">1</span>}};
+    <span class="tok-k">const</span> ArgandTextEffect effect = {
+        .duration_us = <span class="tok-n">75000</span>,
+        .schedule = {.stagger_us = <span class="tok-n">24000</span>},
+        .opacity_easing = ARGAND_EASE_OUT,
+        .glyphs = {ARGAND_TEXT_FLIPBOARD, alphabet, <span class="tok-n">3</span>, <span class="tok-n">15000</span>, <span class="tok-n">0</span>},
+        .seed = <span class="tok-n">42</span>
+    };
+    <span class="tok-k">const</span> ArgandTextPaintOptions paint = {
+        .base = {.color = {.foreground = {<span class="tok-n">218</span>, <span class="tok-n">221</span>, <span class="tok-n">224</span>, <span class="tok-n">255</span>}}},
+        .elapsed_us = elapsed,
+        .motion = motion
+    };
+    <span class="tok-k">return</span> <span class="tok-f">argand_text_effect_paint</span>(surface, (ArgandCellPoint){<span class="tok-n">2</span>, <span class="tok-n">1</span>}, layout, &amp;paint, &amp;effect);
+}
+</code></pre></div>
+<p>Set <code>visibility</code> to <code>ARGAND_TEXT_HIDE</code> to run an exit, and schedule its start
+from the caller's clock. A trail example is <code>.trails = {2, 16000, .5}</code>,
+which draws history layers 16 ms apart.</p>
+<h2 id="the-36-named-transitions"><a class="anchor" href="#the-36-named-transitions">The 36 named transitions</a></h2>
+<p><code>&lt;argand/text_transition.h&gt;</code> holds 36 stock transitions, selected by
+name. Each is an ordinary effect record over public options, which is what
+<code>argand_text_transition_effect</code> returns:</p>
+<div class="code" data-lang="c" data-tab="c"><div class="code-head"><span class="code-lang">C</span></div><pre tabindex="0"><code class="language-c"><span class="tok-k">const</span> ArgandTextEffect effect = {
+    .visibility = hide ? ARGAND_TEXT_HIDE : ARGAND_TEXT_REVEAL,
+    .seed = seed,
+    .trails = {.count = trail_length, .decay = <span class="tok-n">1</span>, .mode = ARGAND_TEXT_TRAIL_ECHO},
+    .transform = argand_text_transition_transform,   <span class="tok-c">/* the per-transition pose formula */</span>
+    .context = run,
+    .schedule_hook = argand_text_transition_schedule, <span class="tok-c">/* delay and duration per cluster, unquantized */</span>
+    .transform_all = <span class="tok-k">true</span>,           <span class="tok-c">/* poses before onset and after settling too */</span>
+    .ink = ARGAND_TEXT_INK_FLATTEN,      <span class="tok-c">/* opaque encoded-sRGB ink over the cell's apparent color */</span>
+    .rounding = ARGAND_TEXT_ROUND_HALF_UP,
+};
+</code></pre></div>
+<p>How they are built (profile 0 is <code>ARGAND_TEXT_TRANSITION_SCATTERED</code>, profile 1
+<code>ARGAND_TEXT_TRANSITION_SEQUENCED</code>):</p>
+<ul>
+<li><strong>Clock.</strong> The schedule hook returns <code>start_us</code> and <code>duration_us</code> from the
+transition's formula. That is <code>delay + floor(rank / batch) * stagger</code>, plus a
+seeded jitter for profile 0, and the duration divided (profile 0) or
+multiplied (profile 1) by a seeded variation. The transform reads
+<code>sample-&gt;progress</code> as raw progress and <code>sample-&gt;age_us</code> as the time since
+onset. It eases progress itself, with smooth easing (<code>ARGAND_SMOOTH</code>) as the
+default.</li>
+<li><strong>Seeded unit.</strong> <code>argand_hash32(seed ^ ((index + 1) * 0x9e3779b9)) / 2^32</code>.
+The index is the code-point index, and a newline takes one.</li>
+<li><strong>Phases.</strong> With <code>transform_all</code>, the transform sees <code>ARGAND_DELAYED</code>,
+<code>ARGAND_RUNNING</code> and <code>ARGAND_FINISHED</code>.
+<ul>
+<li>A finished cluster settles at opacity 1 (show) or 0 (hide). For
+profile 0 it keeps its hue <code>index * hueSpread</code>.</li>
+<li>Before onset, profile 0 hides already show their substituted glyphs.
+Profile 1 hides show the authored glyph in place.</li>
+</ul>
+</li>
+<li><strong>Echo trails.</strong> For skyfall, constellation, prism-weave, comet-stitch
+and orbital, layer n moves by <code>(-wind * .15 * n, -/+ .45 * n)</code> and its
+opacity is multiplied by <code>away / (n + 2)</code>.</li>
+<li><strong>Color.</strong> The base foreground is the options' ink, stock
+OKLCH(.76, .08, 190), which is <code>0x71c2bc</code>. The hue shift
+rotates OKLab a/b by a table sine and cosine, and the transform
+passes the result as the pose's <code>recolor</code> color. Opacity then mixes that
+color into the backdrop.
+<ul>
+<li>The table is <code>round(sin(2πi/4096) · 2^30)</code>, linearly interpolated.</li>
+<li>The conversion uses <code>argand_color_convert</code> and <code>argand_color_to_rgba_quantized</code>
+with chroma reduction and <code>ARGAND_QUANTIZE_LINEAR</code>.</li>
+<li><code>ARGAND_TEXT_HUE_OKLAB</code> with <code>ARGAND_QUANTIZE_LINEAR</code> does the same rotation with
+libm trigonometry, which can round one channel differently.</li>
+</ul>
+</li>
+</ul>
+<p><a href="https://github.com/arf-io/argand/blob/main/docs/recipes/text.tsv"><code>recipes/text.tsv</code></a> lists the per-identity formula for each
+algorithm and profile. In it, <code>r</code> and <code>b</code> are seeded
+units, <code>p</code> is eased progress, <code>raw</code> is linear progress and <code>away</code> is <code>1 - p</code>
+for show or <code>p</code> for hide.</p>
+<div class="table"><table><thead><tr><th>Catalogue reference</th><th align="right">Algorithm / profile</th></tr></thead><tbody><tr><td><code>text/direct-ink</code></td><td align="right">0 / 0</td></tr><tr><td><code>text/ink-dissolve</code></td><td align="right">1 / 0</td></tr><tr><td><code>text/glyph-rain</code></td><td align="right">2 / 0</td></tr><tr><td><code>text/cipher-resolve</code></td><td align="right">3 / 0</td></tr><tr><td><code>text/station-board</code></td><td align="right">4 / 0</td></tr><tr><td><code>text/ribbon-left</code></td><td align="right">5 / 0</td></tr><tr><td><code>text/ribbon-right</code></td><td align="right">6 / 0</td></tr><tr><td><code>text/travelling-line</code></td><td align="right">7 / 0</td></tr><tr><td><code>text/satellite-type</code></td><td align="right">8 / 0</td></tr><tr><td><code>text/star-map-type</code></td><td align="right">9 / 0</td></tr><tr><td><code>text/prism-stitch</code></td><td align="right">10 / 0</td></tr><tr><td><code>text/gravity-loom</code></td><td align="right">11 / 0</td></tr><tr><td><code>text/scanline-type</code></td><td align="right">12 / 0</td></tr><tr><td><code>text/elastic-type</code></td><td align="right">13 / 0</td></tr><tr><td><code>text/keystep</code></td><td align="right">14 / 0</td></tr><tr><td><code>text/curtain-type</code></td><td align="right">15 / 0</td></tr><tr><td><code>text/glyph-fall</code></td><td align="right">16 / 0</td></tr><tr><td><code>text/ash-type</code></td><td align="right">17 / 0</td></tr><tr><td><code>text/instant-ink</code></td><td align="right">0 / 1</td></tr><tr><td><code>text/velvet-dissolve</code></td><td align="right">1 / 1</td></tr><tr><td><code>text/skyfall-type</code></td><td align="right">2 / 1</td></tr><tr><td><code>text/static-resolve</code></td><td align="right">3 / 1</td></tr><tr><td><code>text/departure-board</code></td><td align="right">4 / 1</td></tr><tr><td><code>text/weft-left</code></td><td align="right">5 / 1</td></tr><tr><td><code>text/weft-right</code></td><td align="right">6 / 1</td></tr><tr><td><code>text/rising-ink</code></td><td align="right">18 / 1</td></tr><tr><td><code>text/falling-ink</code></td><td align="right">16 / 1</td></tr><tr><td><code>text/ticker-type</code></td><td align="right">7 / 1</td></tr><tr><td><code>text/iris-type</code></td><td align="right">19 / 1</td></tr><tr><td><code>text/constellation-type</code></td><td align="right">9 / 1</td></tr><tr><td><code>text/prism-weave</code></td><td align="right">20 / 1</td></tr><tr><td><code>text/ink-tide</code></td><td align="right">21 / 1</td></tr><tr><td><code>text/comet-stitch</code></td><td align="right">22 / 1</td></tr><tr><td><code>text/orbital-type</code></td><td align="right">8 / 1</td></tr><tr><td><code>text/folded-type</code></td><td align="right">23 / 1</td></tr><tr><td><code>text/zipper-type</code></td><td align="right">24 / 1</td></tr></tbody></table></div>
+<p>The <a href="../../docs/contracts/#animated-text-effects">animated text contract</a> defines
+sampling, grapheme width, clipping and settlement. The <a href="https://github.com/arf-io/argand/blob/main/tests/consumer/text_effect.c">installed text effect
+consumer</a> exercises recipes in both mounted and
+surface paint paths, and the <a href="https://github.com/arf-io/argand/blob/main/tests/consumer/text_effect_options.c">options consumer</a>
+covers the options above.</p>
+</article>
+<p class="dx-source"><a class="dx-edit" href="https://github.com/arf-io/argand/blob/main/docs/TEXT-RECIPES.md"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg>Edit this page</a><span>This page is <code>docs/TEXT-RECIPES.md</code> in the repository.</span></p>
+<nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-prev" href="../../docs/controls/" rel="prev"><span class="dx-pager-label"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 6 10l6 6"/></svg>Previous</span><span class="dx-pager-title">Control reference</span></a><a class="dx-next" href="../../docs/panel-recipes/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">Panel transition recipes</span></a></nav>
+</main>
+</div>
+<footer class="site">
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+</footer>
+
+<script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
+</body>
+</html>
