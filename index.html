@@ -6,113 +6,239 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#120a13">
-<title>Argand: interfaces, charts, 3D and shaders in terminal characters</title>
-<meta name="description" content="A C library that draws interfaces, charts, 3D models and shaders in terminal characters, with bindings for Rust, Go, Python and TypeScript.">
+<title>Argand: a playful terminal, with charts, 3D, weather and shaders in characters</title>
+<meta name="description" content="Fold windows like origami, let it snow behind a progress bar, fly a camera through the stars, all in terminal characters. A C library with bindings for Rust, Go, Python and TypeScript.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Argand">
-<meta property="og:title" content="Argand: interfaces, charts, 3D and shaders in terminal characters">
-<meta property="og:description" content="A C library that draws interfaces, charts, 3D models and shaders in terminal characters, with bindings for Rust, Go, Python and TypeScript.">
+<meta property="og:title" content="Argand: a playful terminal, with charts, 3D, weather and shaders in characters">
+<meta property="og:description" content="Fold windows like origami, let it snow behind a progress bar, fly a camera through the stars, all in terminal characters. A C library with bindings for Rust, Go, Python and TypeScript.">
 <meta property="og:url" content="https://argand.dev/">
 <link rel="canonical" href="https://argand.dev/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="site.css?v=4bedafb5a4a2">
 <link rel="modulepreload" href="js/glyph-geometry.mjs?v=4700e06ffd7e">
 <link rel="modulepreload" href="js/glyphs.mjs?v=25c9fe085106">
 <link rel="modulepreload" href="js/canvas.mjs?v=326b2266464c">
-<link rel="modulepreload" href="js/files.mjs?v=a24d40c61dd9">
+<link rel="modulepreload" href="js/files.mjs?v=4b061c02fcbe">
 <link rel="modulepreload" href="js/painter.mjs?v=846668be4925">
-<link rel="modulepreload" href="js/host.mjs?v=00f42fd4e63c">
+<link rel="modulepreload" href="js/host.mjs?v=6c2ba85fdd73">
 <link rel="modulepreload" href="js/layers.mjs?v=b542f75ca904">
-<link rel="modulepreload" href="js/player.mjs?v=efef007ba677">
-<link rel="modulepreload" href="js/front.mjs?v=fd2555c98b7e">
-<link rel="modulepreload" href="js/demo.mjs?v=db944526fe13">
-<link rel="modulepreload" href="js/downloads.mjs?v=da0d529235c0">
+<link rel="modulepreload" href="js/player.mjs?v=d8db689abe01">
+<link rel="modulepreload" href="js/front.mjs?v=3ceebb7a598f">
+<link rel="modulepreload" href="js/demo.mjs?v=a84ec35148b7">
+<link rel="modulepreload" href="js/downloads.mjs?v=79034a6fb827">
 <link rel="modulepreload" href="js/console.mjs?v=dbdd9aa0feff">
-<link rel="preload" as="fetch" type="application/wasm" crossorigin href="wasm/front.wasm?v=bda9cab309af">
+<link rel="preload" as="fetch" type="application/wasm" crossorigin href="wasm/front.wasm?v=b39c03dad778">
 </head>
 <body>
 <a class="skip" href="#content">Skip to the content</a>
 <div class="story">
-<div class="stage interactive" data-app="front" ><canvas tabindex="0" role="img" aria-label="A terminal program that moves as you scroll: the word Argand over a desert at night, then drawing methods, running programs, the components, the Studio, code, a recorded build, and where to go next. The text that follows says the same. Up and Down move between stops, V changes the characters it is drawn with, Enter gives the keys to the program on screen and Escape takes them back."></canvas><p class="poster">A R G A N D</p></div>
+<div class="stage interactive" data-app="front" ><canvas tabindex="0" role="img" aria-label="A terminal program that moves as you scroll: the word Argand over a desert at night, then drawing methods, running programs, the components, Argand Stage, code, a recorded build, and where to go next. The text that follows says the same. Up and Down move between stops, V changes the characters it is drawn with, Enter gives the keys to the program on screen and Escape takes them back."></canvas><p class="poster">A R G A N D</p></div>
 </div>
 <main id="content" class="said">
 <h1>Argand</h1>
-<p>Argand is a C library that draws interfaces, charts, 3D models and shaders in terminal characters. It has bindings for Rust, Go, Python and TypeScript.</p>
-<nav aria-label="Main"><a href="gallery/">Gallery</a> <a href="studio/">Studio</a> <a href="docs/">Documentation</a> <a href="https://github.com/arf-io/argand">Source on GitHub</a></nav>
+<p>Argand is a C library that fills a terminal with interfaces, charts, 3D models and shaders, all of them drawn in characters. The same program runs in a terminal, in a window and in a web page such as this one, and there are bindings for Rust, Go, Python and TypeScript. It's fun, seriously, and there is a good deal to play with before you write a line of code.</p>
+<nav aria-label="Main"><a href="gallery/">Gallery</a> <a href="stage/">Argand Stage</a> <a href="docs/">Documentation</a> <a href="https://github.com/arf-io/argand">Source on GitHub</a></nav>
 <section id="pictures" aria-labelledby="pictures-h">
 <h2 id="pictures-h">It is all text</h2>
-<p>Everything in this window, the sun included, is characters with two colours each. Argand samples the picture at up to 32 points a cell and keeps the character that fits best.</p>
+<p>Everything in this window is made of characters, the sun included. Argand looks at the picture behind a cell at up to 32 points, compares it with the shapes a font can draw, and sets down the character and the two colours that come closest. Press V and the whole page is drawn again in another set of characters, programs and all.</p>
+<pre aria-label="C"><code>argand_tree_set_glyph_style(tree,
+    ARGAND_GLYPHS_SHAPES);</code></pre>
+<p>Glyph styles: A program chooses one for its whole tree, or one for a single chart: cell, half-block, quadrant, sextant, octant, wedge, braille, finest, shapes, glow or shades.</p>
 <h3>Half blocks</h3>
-<p>The half block splits a cell into two pixels, one above the other. The text colour paints one and the background colour paints the other.</p>
+<p>The half block fills the upper half of its cell. Argand paints that half in the text colour and the rest in the background colour, which makes two nearly square pixels out of one character, and a picture of 80 by 48 out of an 80 by 24 terminal. The IBM PC had this character in 1981, and it still draws a very decent sun.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;plot&quot;, &quot;id&quot;: &quot;bars&quot;,
+ &quot;kind&quot;: &quot;bars&quot;, &quot;autoY&quot;: true,
+ &quot;sampling&quot;: &quot;half-block&quot;,
+ &quot;foreground&quot;: &quot;#ff5c9e&quot;, &quot;data&quot;:
+ [{&quot;y&quot;: 3}, {&quot;y&quot;: 7}, {&quot;y&quot;: 5}]}</code></pre>
+<p>A whole chart: These five lines are all there is to a bar chart. The bars grow in halves of a row, and the scale follows the tallest one.</p>
 <h3>Sextants</h3>
-<p>Unicode 13 added characters that cut a cell into six parts, two across and three down. A curve gets three steps in the height of one line of text.</p>
+<p>A sextant cuts its cell into six blocks, two across and three down. These characters come from teletext, the pages of news and weather that a television could call up, and Unicode 13 made room for them in 2020. Compared with half blocks the sun has half again as many steps in its height and twice as many in its width, so its rim looks rounder.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;digits&quot;, &quot;id&quot;: &quot;time&quot;,
+ &quot;text&quot;: &quot;23:41&quot;,
+ &quot;face&quot;: &quot;segments&quot;,
+ &quot;sampling&quot;: &quot;sextant&quot;,
+ &quot;foreground&quot;: &quot;#ff8b3d&quot;}</code></pre>
+<p>Big digits: Numbers are drawn with strokes, in seven segments or out of blocks, and in any glyph style. They can count, wipe in, and change colour from one segment to the next.</p>
 <h3>Wedges</h3>
-<p>A wedge cuts its cell along a slant, and a curve seen up close is a row of slants. Check the rim of the sun.</p>
-<h3>Glow</h3>
-<p>ShadyTerm's signature style: eight braille dots a cell, lit by ordered dithering, over a dim, blurred copy of the picture. The blur is the glow.</p>
-<h3>Shades</h3>
-<p>Where no shape fits the picture, Argand mixes the two colours of the cell with a shade block. There are three of those, at a quarter, a half and three quarters.</p>
+<p>A wedge cuts its cell with a slanted edge and gives each side a colour of its own. Seen from close by, a curve is a row of short slants, and a wedge has just the slant for it. Follow the rim of the sun with your eye, and each cell along it holds the edge that lies nearest to the curve. A 3D model can be drawn in wedges too, which does wonders for its outline.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;plot&quot;, &quot;id&quot;: &quot;pie&quot;,
+ &quot;kind&quot;: &quot;pie&quot;, &quot;sampling&quot;: &quot;wedge&quot;,
+ &quot;sampleColors&quot;: true, &quot;data&quot;: [
+  {&quot;y&quot;: 5, &quot;color&quot;: &quot;#ff8b3d&quot;},
+  {&quot;y&quot;: 3, &quot;color&quot;: &quot;#c465f5&quot;}]}</code></pre>
+<p>A pie: Wedges are at their best on something round. Change &quot;pie&quot; to &quot;donut&quot; and the middle opens.</p>
+<h3>Braille</h3>
+<p>Unicode has 256 braille characters, one for every way to raise some of eight dots, so a cell can hold eight points of a picture. Here ordered dithering decides which of them are lit, and a dim, blurred copy of the picture fills the space in between. Braille is splendid for charts as well, because a line made of dots can climb by a quarter of a row.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;plot&quot;, &quot;id&quot;: &quot;tide&quot;,
+ &quot;kind&quot;: &quot;line&quot;, &quot;autoX&quot;: true,
+ &quot;sampling&quot;: &quot;braille&quot;,
+ &quot;foreground&quot;: &quot;#ff8b3d&quot;,
+ &quot;autoY&quot;: true, &quot;data&quot;: [
+  {&quot;x&quot;: 0}, {&quot;x&quot;: 1, &quot;y&quot;: 9},
+  {&quot;x&quot;: 2, &quot;y&quot;: 4}]}</code></pre>
+<p>A line in dots: Send the same id again with new points and the line moves. Signal Desk, a little further down, does that sixty times a second.</p>
+<h3>Alpha channels</h3>
+<p>Where no shape fits the picture, as in the glow around the sun, Argand takes a shade block, which mixes the two colours of a cell at a quarter, a half or three quarters. It gives a grid of solid cells something very like an alpha channel. Your own colours have a real one, so a pane of tinted glass can lie over whatever is beneath it.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;shade&quot;, &quot;id&quot;: &quot;pane&quot;,
+ &quot;glass&quot;: {
+  &quot;color&quot;: &quot;#c465f5&quot;,
+  &quot;alpha&quot;: 0.3}}</code></pre>
+<p>Glass: This is a pane of violet glass. Put it over anything, a chart, a starfield or a form, and what lies behind shows through it.</p>
 </section>
 <section id="programs" aria-labelledby="programs-h">
 <h2 id="programs-h">Get started quick with the included exhibits</h2>
-<p>The SDK comes with 12 finished programs and the source of each. Six of them run on this page: click one and it takes your keys and your pointer. Start from the one that is nearest to what you want to build.</p>
-<h3>Orrery</h3>
-<p>This trefoil knot has 1320 vertices. Turn it with the arrow keys, zoom with + and -, and press 2 to see the wireframe.</p>
-<p><a href="gallery/#orrery">Orrery in the Gallery</a></p>
+<p>The SDK comes with 12 finished programs and the source of every one. Six of them run on this page: click one and it takes your keys, your wheel and your pointer, and Esc gives them back. When you have found the one that is nearest to what you would like to build, copy it and start taking it apart.</p>
+<p>In the Gallery: The other six are Starwrite, a diary that keeps one plain text file a day; Tidewatch, which watches the computer it runs on; Logbook, which follows a log while it grows; the Writing Room, where a page arrives by ten transitions; and Palettes and Page Palettes, for anybody who can spend an afternoon on colour.</p>
+<h3>Fashionably late</h3>
+<p>Twelve 3D models, made of nothing but characters, and eleven of them have an excuse. The top hat was held up by a rabbit, the cocktail came by way of the bar, and the other red shoe is still on the stairs. Drag a model or use the arrow keys to go around it, press N for the next arrival, and 1, 2 or 3 to see it solid, as a wireframe or as points.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;model-view&quot;, &quot;id&quot;: &quot;model&quot;,
+ &quot;mesh&quot;: &quot;top-hat&quot;,
+ &quot;draw&quot;: &quot;wire&quot;,
+ &quot;azimuth&quot;: 0.6, &quot;elevation&quot;: 0.35,
+ &quot;turnPerSecond&quot;: 0.4}</code></pre>
+<p>Your own model: Start it in a terminal with ARGAND_OBJ=your.obj and your model makes the first entrance. The stars behind it turn a fifth as far as the camera does, and that is where the depth comes from.</p>
+<p><a href="gallery/#orrery">Fashionably late in the Gallery</a></p>
 <h3>Signal desk</h3>
-<p>Invented traffic, charted about ten times a second. The line is plotted in braille dots and the bars in half blocks, so both move in steps smaller than a cell.</p>
+<p>A control desk for a network that does not exist. Sixty times a second the program sends five short commands in one batch, and the wave, the bars, the latency and the load all move with them. The wave is drawn in braille dots and the bars in half blocks, so both glide in steps smaller than a character. The feed behind it is 47 lines of C.</p>
+<pre aria-label="JSON"><code>[{&quot;op&quot;: &quot;digits&quot;, &quot;id&quot;: &quot;lat&quot;,
+  &quot;value&quot;: 1341},
+ {&quot;op&quot;: &quot;progress&quot;, &quot;id&quot;: &quot;load&quot;,
+  &quot;value&quot;: 62}]</code></pre>
+<p>One batch: The first command with an id makes a part, and a later one changes it. What stands in one array happens together or not at all, so a screen is never half up to date.</p>
 <p><a href="gallery/#signal">Signal desk in the Gallery</a></p>
 <h3>Prompts</h3>
-<p>Argand has 16 looks for an input line. Choose one from the list and type in it. The screen also shows the scene command that asks for it.</p>
+<p>An input line can be an event. Argand has 16 looks for one, among them a field of stars, diagonal silk, a tidepool and a nebula that drifts behind your words, and each is a single name in a single command. Choose one from the list and type into it. Under the prompt you can read the command that asks for the look you are using.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;prompt&quot;, &quot;id&quot;: &quot;stage&quot;,
+ &quot;look&quot;: &quot;nebula&quot;}</code></pre>
+<p>Sixteen names: black-creme, lavender-hush, sage-embers, liquid-linen, diagonal-silk, tidepool, iris, dusk-plasma, nebula, chromatic-type, quiet-machinery, small-pocket, pearl-signal, split-light, braille-field and plasma-360.</p>
 <p><a href="gallery/#prompts">Prompts in the Gallery</a></p>
 <h3>Departures</h3>
-<p>The board runs on your clock and serves places that do not exist. When a departure is due, its row scrambles out and the rest move up. Some are delayed.</p>
+<p>A station board for places you will not find on a map. It runs on your own clock, and when a departure is due its row scrambles out, the others move up and a new one flips into place letter by letter. Every cell that changes is one command with a starting time, and Argand plays the rest. Some departures are delayed, as on any real board.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;text-effect&quot;, &quot;id&quot;: &quot;r0d&quot;,
+ &quot;text&quot;: &quot;VELA LIGHTHOUSE&quot;,
+ &quot;startUs&quot;: 4000000, &quot;effect&quot;:
+ {&quot;visibility&quot;: &quot;reveal&quot;, &quot;glyphs&quot;:
+  {&quot;kind&quot;: &quot;flipboard&quot;, &quot;alphabet&quot;:
+   [&quot;A&quot;, &quot;V&quot;], &quot;intervalUs&quot;: 42000},
+  &quot;durationUs&quot;: 900000}}</code></pre>
+<p>The short way: On a screen of your own, &quot;transition&quot;: &quot;departure-board&quot; does all of that with one name. Write &quot;cipher-resolve&quot; instead and the letters decipher themselves.</p>
 <p><a href="gallery/#departures">Departures in the Gallery</a></p>
 <h3>Night radio</h3>
-<p>A small sequencer writes eight tunes as it plays them, and the bars follow the notes. There is no sound. Press the right arrow for the next tune.</p>
+<p>A radio station that makes up its own programme. A small sequencer writes eight tunes while it plays them, with chords, a bass and a melody, and 32 bars show the notes from 55 Hz up to 7 kHz. There is no sound, so it will not wake anybody. Press the right arrow for the next tune, and the title and the whole background change with it.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;backdrop&quot;, &quot;id&quot;: &quot;room&quot;,
+ &quot;stage&quot;: &quot;moire&quot;}</code></pre>
+<p>Stage backgrounds: One word changes the whole room: solid, linear, diagonal, wave, rotating-linear, plasma, concentric, moire, aurora, interference, chevrons or diamond.</p>
 <p><a href="gallery/#radio">Night radio in the Gallery</a></p>
 <h3>Oblique sky</h3>
-<p>Stars stream past the camera at a slant. Drag to look around. The up and down arrows pick one of nine settings, and left and right change it.</p>
+<p>The whole sky is one command: a field of haze, a lattice of stars, and a camera that looks along a slant while the stars stream past and leave their trails. Drag it to look around. The up and down arrows choose one of nine settings and the left and right arrows change it, and then the program sends the same command again with a new number in it.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;backdrop&quot;, &quot;id&quot;: &quot;sky&quot;,
+ &quot;frameUs&quot;: 16666, &quot;layers&quot;: [
+  {&quot;kind&quot;: &quot;field&quot;,
+   &quot;field&quot;: {&quot;sky&quot;: &quot;haze&quot;}},
+  {&quot;kind&quot;: &quot;stars&quot;,
+   &quot;stars&quot;: {&quot;sky&quot;: &quot;source&quot;}}]}</code></pre>
+<p>Nine settings: Heading, slant, speed, streak, density, twinkle, haze, hue turn and roam. Space holds the camera, H hides the panel, and R puts everything back.</p>
 <p><a href="gallery/#oblique">Oblique sky in the Gallery</a></p>
 </section>
 <section id="parts" aria-labelledby="parts-h">
 <h2 id="parts-h">Text</h2>
-<p>Titles that flip like a departures board, paragraphs that wrap to their window and digits that count up. A line of text can arrive or leave in any of 36 named ways.</p>
+<p>Titles flip over like a departures board, digits count up, colours run through a line, and a whole paragraph can weave itself together out of loose letters. A line of text can arrive or leave in any of 36 named ways, and you choose one by writing its name. Accented letters, wide characters and emoji always travel in one piece.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;text-effect&quot;, &quot;id&quot;: &quot;title&quot;,
+ &quot;text&quot;: &quot;Good evening, night owls&quot;,
+ &quot;foreground&quot;: &quot;#ff8b3d&quot;,
+ &quot;transition&quot;: &quot;comet-stitch&quot;,
+ &quot;frameUs&quot;: 16666}</code></pre>
+<p>Some of the 36: glyph-rain, station-board, satellite-type, star-map-type, gravity-loom, elastic-type, curtain-type, ash-type, iris-type, ink-tide, orbital-type, folded-type, zipper-type and prism-weave.</p>
 <p><a href="docs/components/">All components, running, with their code</a></p>
 <h3>Charts</h3>
-<p>Lines, bars, scatter plots, donuts and graphs of nodes. They draw in braille dots or half blocks, so a line moves in steps smaller than a cell. Feed one a new reading and only what changed is drawn.</p>
+<p>Bars, donuts, lines, scatter plots, and graphs that work out for themselves where their nodes should go. Argand draws them in braille dots or half blocks, so a reading can move by a fraction of a character and a slow change looks slow. Send a chart new data whenever you have some, and only the cells that changed travel to the terminal.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;plot&quot;, &quot;id&quot;: &quot;seats&quot;,
+ &quot;kind&quot;: &quot;donut&quot;, &quot;holeRatio&quot;: 0.6,
+ &quot;sampling&quot;: &quot;braille&quot;,
+ &quot;sampleColors&quot;: true, &quot;data&quot;: [
+  {&quot;y&quot;: 5, &quot;color&quot;: &quot;#ff8b3d&quot;},
+  {&quot;y&quot;: 3, &quot;color&quot;: &quot;#c465f5&quot;}]}</code></pre>
+<p>What else it plots: bars, pie, donut, scatter, line and edges, in any glyph style. A chart can be uncovered from one side, grow from its baseline or sweep open.</p>
 <p><a href="docs/components/">All components, running, with their code</a></p>
 <h3>Controls</h3>
-<p>Buttons, checkboxes, choices, prompts and a colour wheel. Click the screen and try them: they take the keyboard and the pointer, here as in a terminal.</p>
+<p>Buttons, checkboxes, radio buttons, a colour wheel, and a prompt with a nebula behind it. They are all live, so click the screen and try them with the keyboard or the pointer, exactly as you would in a terminal. Each control is drawn in the glyphs and colours that you give it, and your program receives a typed event when somebody uses one.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;button&quot;, &quot;id&quot;: &quot;book&quot;,
+ &quot;label&quot;: &quot;Book a seat&quot;}</code></pre>
+<p>Rules in the scene: A scene can answer a control by itself. A rule in the same document watches a value and runs other commands when it crosses a threshold, so a small tool needs hardly any program around it.</p>
 <p><a href="docs/components/">All components, running, with their code</a></p>
 <h3>Windows</h3>
-<p>Windows float, dock and stack, and there are 43 ways to open and close them. These are genie, petal, venetian, shard, origami and vortex fold.</p>
+<p>Windows float, dock and stack, and there are 43 ways to open and close them. The six here are genie, petal, venetian, shard, origami and vortex fold. Argand lays the finished window on a mesh and bends the mesh, so the text in it is folded, poured or scattered along with everything else and ends up exactly where it belongs.</p>
+<pre aria-label="C"><code>argand_window_transition_create(
+    NULL, &quot;origami&quot;, 2030,
+    &amp;options, &amp;window);</code></pre>
+<p>Some of the 43: lamp-genie, shard-burst, concertina, portal-fold, orbital-bloom, venetian, ribbon-unfurl, circle-bloom, spring-pop, fragment-scatter, origami, vortex-fold, petal-bloom and gravity-well.</p>
 <p><a href="docs/components/">All components, running, with their code</a></p>
 <h3>Skies</h3>
-<p>Stars that stream past a camera, fields of colour that drift behind your text, and 28 named weathers. Flakes and sparks can settle on what they land on, and a gust throws them up again.</p>
+<p>The SDK has 28 named weathers, and stars and slow fields of colour to put behind your own screen. The snow globe is one of them: its flakes are simulated at 120 steps a second, settle on the floor in drifts and can be thrown up again. You ask for it by name, and a progress bar looks very festive in front of it.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;layer-view&quot;, &quot;id&quot;: &quot;globe&quot;,
+ &quot;draws&quot;: [{&quot;weather&quot;: &quot;snowglobe&quot;,
+  &quot;weatherOptions&quot;: {
+   &quot;repeatUs&quot;: 6000000, &quot;camera&quot;:
+   {&quot;position&quot;: [0, 8, 40],
+    &quot;yaw&quot;: 0, &quot;pitch&quot;: 0},
+   &quot;emitter&quot;: [0, 14, 0]}}]}</code></pre>
+<p>Some of the 28: silver-squall is simulated as well and goes in &quot;draws&quot; too. The others are painted and go in &quot;paints&quot;, among them rain-threads, leaf-ribbon, lantern-motes, copper-cinders, chrysanthemum and storm-volume.</p>
 <p><a href="docs/components/">All components, running, with their code</a></p>
 <h3>3d</h3>
-<p>Models you can turn, a graph you can fly around, panels that hang in space and a camera that follows a flight plan. All of it ends up as characters.</p>
+<p>Models you can turn, a graph you can fly around, panels that hang in space, and a camera that follows a flight plan. The plan is a list of manoeuvres such as cruise, climb, turn and roll, each with the time it takes, and Argand works out where the camera is at every moment. A barrel roll is one step of it, and a loop is another.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;model-view&quot;, &quot;id&quot;: &quot;fly&quot;,
+ &quot;mesh&quot;: &quot;knot&quot;, &quot;flight&quot;: {
+  &quot;kind&quot;: &quot;steps&quot;, &quot;repeat&quot;: true,
+  &quot;origin&quot;: {&quot;position&quot;: [0, 0, 9]},
+  &quot;steps&quot;: [{&quot;kind&quot;: &quot;roll&quot;,
+   &quot;degrees&quot;: 360,
+   &quot;durationUs&quot;: 9000000}]}}</code></pre>
+<p>A barrel roll: This one flies the camera around its own axis in front of a model, again and again. The same plan steers a starfield, and the stars leave trails.</p>
 <p><a href="docs/components/">All components, running, with their code</a></p>
 </section>
 <section id="shaders" aria-labelledby="shaders-h">
 <h2 id="shaders-h">Shaders</h2>
-<p>Write GLSL the way Shadertoy does, with a mainImage function, and Argand draws it in characters. Your program can feed it live values through uniforms, up to 64 of them.</p>
+<p>If you have ever lost an evening to Shadertoy, you already know how this works. Write a mainImage function in GLSL and Argand draws the result in characters, with iTime, iResolution and iMouse where you expect them. Your program can feed it up to 64 named values. The desert and the lights in this sky are one such shader, and your scrolling moves its camera.</p>
+<pre aria-label="GLSL"><code>void mainImage(out vec4 c, vec2 p) {
+    vec2 uv = p / iResolution.xy;
+    float t = .5 + .5 * sin(iTime);
+    c = vec4(uv, t, 1.);
+}</code></pre>
+<p>Bring your own: The shader finds the time, the date, the pointer and four channels of noise where Shadertoy has them. Outlines stay sharp, because the characters follow the edges in the picture.</p>
 <h3>Backgrounds</h3>
-<p>A shader can fill a panel, a window or the whole screen. A terminal program needs OpenGL ES 3 for that. Where there is none, as on macOS and Windows, your fallback is drawn.</p>
+<p>A shader can fill a panel, a window or the whole screen, with your text on top of it, and the passage you are flying through is one. In a terminal it needs OpenGL ES 3. Where there is none, as on macOS and Windows, Argand draws a fallback that you choose. The 12 stage backgrounds and 15 window backgrounds need no graphics processor at all.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;shade&quot;, &quot;id&quot;: &quot;back&quot;,
+ &quot;background&quot;: &quot;aurora&quot;,
+ &quot;repaintUs&quot;: 16666}</code></pre>
+<p>Window backgrounds: linear, double-axis, wave, plasma, caustics, vortex, contours, aurora, woven, moire, tunnel, diamond, bilinear, checker and warp.</p>
 </section>
 <section id="motion" aria-labelledby="motion-h">
 <h2 id="motion-h">Motion</h2>
-<p>Springs, tweens, keyframes and paths run on a clock that your program supplies, so it can draw any moment again exactly. Text can arrive by any of 36 named transitions.</p>
+<p>Springs, tweens, keyframes and paths all run on a clock that your program hands over. Argand never looks at the time by itself, so any moment can be drawn again exactly, and you can pause an animation, step through it, record it or test it like any other function. The lines on this screen come and go by 18 of the 36 text transitions, with the name under each.</p>
+<pre aria-label="JSON"><code>{&quot;op&quot;: &quot;progress&quot;, &quot;id&quot;: &quot;tide&quot;,
+ &quot;maximum&quot;: 100, &quot;filled&quot;:
+ {&quot;foreground&quot;: &quot;#ff8b3d&quot;}, &quot;value&quot;:
+ {&quot;expression&quot;: {&quot;round&quot;: {&quot;wave&quot;: {
+   &quot;shape&quot;: &quot;sine&quot;, &quot;min&quot;: 10,
+   &quot;max&quot;: 90, &quot;periodUs&quot;: 4000000
+ }}}}}</code></pre>
+<p>A bar that breathes: Any field of any part can be an expression like this one, and then it moves by itself. This bar rises and falls every four seconds for as long as you care to watch.</p>
 </section>
 <section id="studio" aria-labelledby="studio-h">
-<h2 id="studio-h">Studio</h2>
-<p>Click a part to place it, drag it into position and set its values along a timeline. Export gives you the screen and a program that plays it, in each of five languages.</p>
-<p><a href="studio/">Open the Studio</a></p>
+<h2 id="studio-h">Argand stage</h2>
+<p>Argand Stage is a drawing board for all of this, in the browser or in your terminal. Click a part to place it, drag it to where you want it, and set its values along a timeline until it moves the way you had in mind. Export gives you the screen as JSON and a program that plays it, in C, Rust, Go, Python or TypeScript.</p>
+<pre aria-label="Shell"><code>build-apps/studio/argand-stage</code></pre>
+<p>Starting points: The shelf is full of parts and effects to place, the packs add finished pieces that bring their own motion, and all 12 exhibits open there too, ready to be rearranged.</p>
+<p><a href="stage/">Open Argand Stage</a></p>
 </section>
 <section id="languages" aria-labelledby="languages-h">
 <h2 id="languages-h">Five languages</h2>
-<p>The layout of Signal Desk is one JSON file. A feed sends it data, and the longest of the five is 61 lines. The C, Rust, Go and Python players write identical frames.</p>
+<p>Signal Desk once more, this time from the inside. Its layout is one JSON file, and here is the feed that keeps it moving, written in five languages. The shortest has 43 lines and the longest 61. The C, Rust, Go and Python players draw identical frames, byte for byte, so you can choose the language you enjoy and lose nothing.</p>
+<pre aria-label="Shell"><code>build-apps/gallery/argand-play \
+    signal --serve</code></pre>
+<p>The player: This runs Signal Desk in your terminal, and --serve shows it in your browser at the same time. The players in Rust, Go and Python are in apps/players.</p>
 <div role="tabpanel" id="feed-c" aria-label="C"><h3>C</h3><pre><code><span class="tok-c">/* Signal Desk: the feed. A feed only ever sends scene commands, so it reads
  * the same in every language: build some JSON, hand it to the scene. */</span>
 <span class="tok-k">#include</span> <span class="tok-s">"exhibit_embed.h"</span>
@@ -123,7 +249,7 @@
 
 <span class="tok-k">static</span> <span class="tok-k">void</span> <span class="tok-f">feed</span>(Exhibit *exhibit, ArgandTimeUs now)
 {
-    <span class="tok-k">if</span> (exhibit-&gt;last_feed &amp;&amp; now - exhibit-&gt;last_feed &lt; <span class="tok-n">90000</span>) <span class="tok-k">return</span>;
+    <span class="tok-k">if</span> (exhibit-&gt;last_feed &amp;&amp; now - exhibit-&gt;last_feed &lt; ARGAND_FRAME_US) <span class="tok-k">return</span>;
     exhibit-&gt;last_feed = now;
     <span class="tok-k">const</span> <span class="tok-k">double</span> t = (<span class="tok-k">double</span>)now / <span class="tok-n">1e6</span>;
 
@@ -156,7 +282,7 @@
 
 <span class="tok-k">const</span> ExhibitSpec exhibit_signal = {
     .id = <span class="tok-s">"signal"</span>, .title = <span class="tok-s">"SIGNAL DESK"</span>,
-    .line = <span class="tok-s">"Invented traffic, charted about ten times a second."</span>,
+    .line = <span class="tok-s">"A control desk for a network that does not exist. Its wave, bars and big digits all move sixty times a second."</span>,
     .medium = <span class="tok-s">"panel \xc2\xb7 plot (braille line, half-block bars) \xc2\xb7 digits \xc2\xb7 progress \xc2\xb7 paint"</span>,
     .story = AK_STORY_DESERT, .document = doc_signal, .feed = feed, .code = EXHIBIT_SOURCES_signal,
 };
@@ -183,7 +309,7 @@
 
 <span class="tok-k">impl</span> Feed <span class="tok-k">for</span> Signal {
     <span class="tok-k">fn</span> <span class="tok-f">feed</span>(&amp;<span class="tok-k">mut</span> <span class="tok-k">self</span>, scene: &amp;<span class="tok-k">mut</span> Scene, now: u64) -&gt; Result&lt;(), SceneError&gt; {
-        <span class="tok-k">if</span> <span class="tok-k">self</span>.last_feed != <span class="tok-n">0</span> &amp;&amp; now.<span class="tok-f">wrapping_sub</span>(<span class="tok-k">self</span>.last_feed) &lt; <span class="tok-n">90000</span> {
+        <span class="tok-k">if</span> <span class="tok-k">self</span>.last_feed != <span class="tok-n">0</span> &amp;&amp; now.<span class="tok-f">wrapping_sub</span>(<span class="tok-k">self</span>.last_feed) &lt; <span class="tok-n">16666</span> { <span class="tok-c">// a frame at 60 a second</span>
             <span class="tok-k">return</span> <span class="tok-f">Ok</span>(());
         }
         <span class="tok-k">self</span>.last_feed = now;
@@ -246,7 +372,7 @@
 <span class="tok-k">var</span> colors = [<span class="tok-n">6</span>]string{<span class="tok-s">"#f0434f"</span>, <span class="tok-s">"#c465f5"</span>, <span class="tok-s">"#ff8b3d"</span>, <span class="tok-s">"#ff5c9e"</span>, <span class="tok-s">"#8a5be8"</span>, <span class="tok-s">"#f0434f"</span>}
 
 <span class="tok-k">func</span> (s *signal) <span class="tok-f">Feed</span>(scene *argand.Scene, now uint64) error {
-	<span class="tok-k">if</span> s.lastFeed != <span class="tok-n">0</span> &amp;&amp; now-s.lastFeed &lt; <span class="tok-n">90000</span> {
+	<span class="tok-k">if</span> s.lastFeed != <span class="tok-n">0</span> &amp;&amp; now-s.lastFeed &lt; <span class="tok-n">16666</span> { <span class="tok-c">// a frame at 60 a second</span>
 		<span class="tok-k">return</span> <span class="tok-k">nil</span>
 	}
 	s.lastFeed = now
@@ -301,7 +427,7 @@ COLORS = [<span class="tok-s">"#f0434f"</span>, <span class="tok-s">"#c465f5"</s
 
 
 <span class="tok-k">def</span> <span class="tok-f">feed</span>(scene: object, now_us: int, state: State) -&gt; <span class="tok-k">None</span>:
-    <span class="tok-k">if</span> state.last_feed <span class="tok-k">and</span> now_us - state.last_feed &lt; <span class="tok-n">90000</span>:
+    <span class="tok-k">if</span> state.last_feed <span class="tok-k">and</span> now_us - state.last_feed &lt; <span class="tok-n">16666</span>:  <span class="tok-c"># a frame at 60 a second</span>
         <span class="tok-k">return</span>
     state.last_feed = now_us
     t = now_us / <span class="tok-n">1e6</span>
@@ -332,7 +458,7 @@ COLORS = [<span class="tok-s">"#f0434f"</span>, <span class="tok-s">"#c465f5"</s
 <span class="tok-k">import</span> { fixed, noise, <span class="tok-k">type</span> FeedMath, <span class="tok-k">type</span> FeedScene } <span class="tok-k">from</span> <span class="tok-s">"../../players/typescript/src/kit.js"</span>;
 
 <span class="tok-k">export</span> <span class="tok-k">const</span> title = <span class="tok-s">"SIGNAL DESK"</span>;
-<span class="tok-k">export</span> <span class="tok-k">const</span> line = <span class="tok-s">"Invented traffic, charted about ten times a second."</span>;
+<span class="tok-k">export</span> <span class="tok-k">const</span> line = <span class="tok-s">"A control desk for a network that does not exist. Its wave, bars and big digits all move sixty times a second."</span>;
 
 <span class="tok-k">interface</span> State {
   math: FeedMath;
@@ -346,7 +472,7 @@ COLORS = [<span class="tok-s">"#f0434f"</span>, <span class="tok-s">"#c465f5"</s
 }
 
 <span class="tok-k">export</span> <span class="tok-k">function</span> <span class="tok-f">feed</span>(scene: FeedScene, now: bigint, state: State): <span class="tok-k">void</span> {
-  <span class="tok-k">if</span> (state.lastFeed &amp;&amp; now - state.lastFeed &lt; <span class="tok-n">90000n</span>) <span class="tok-k">return</span>;
+  <span class="tok-k">if</span> (state.lastFeed &amp;&amp; now - state.lastFeed &lt; <span class="tok-n">16666n</span>) <span class="tok-k">return</span>; <span class="tok-c">// a frame at 60 a second</span>
   state.lastFeed = now;
   <span class="tok-k">const</span> t = <span class="tok-f">Number</span>(now) / <span class="tok-n">1e6</span>;
 
@@ -376,32 +502,42 @@ COLORS = [<span class="tok-s">"#f0434f"</span>, <span class="tok-s">"#c465f5"</s
 </section>
 <section id="build" aria-labelledby="build-h">
 <h2 id="build-h">Build argand now</h2>
-<p>You need a C99 compiler and CMake 3.20 or newer. The last command builds the library, the Gallery and the Studio, on a screen drawn by the library it has just built. The one beside this was recorded, and plays at its own speed.</p>
+<p>Three commands build the library, the Gallery and Argand Stage, and there is a screen to watch while they work. The script makes the library first and shows the rest of the build with it. It needs a C compiler and CMake 3.20, and offers to fetch what your computer is missing. What plays here is a recording of one such build, at its own speed.</p>
+<p>While you wait: Before it begins, the script compares your source with the latest release and can show you what differs. Add --test and it runs all the tests as well.</p>
 <pre><code>git clone https://github.com/arf-io/argand
 cd argand
 ./build-argand-now</code></pre>
 </section>
 <section id="humans" aria-labelledby="humans-h">
 <h2 id="humans-h">Made for humans</h2>
-<p>A quickstart that ends in a working program, and a page for every component with the component running on it, beside the code that draws it. Here is a short example, and what it draws.</p>
-<ul><li><a href="docs/quickstart/">Quickstart</a>: A note-keeping program in C.</li><li><a href="docs/components/">Components</a>: Every one, beside its code.</li><li><a href="docs/example-widget-sheet/">Examples</a>: Small programs to change.</li><li><a href="docs/bindings/">Bindings</a>: Rust, Go, Python and TypeScript.</li><li><a href="docs/areas/">Reference</a>: Each part of the library.</li></ul>
+<p>The quickstart ends with a program of your own that works, a small note-keeper. Every component has a page where it runs beside the code that draws it, so you can watch a thing move before you decide to use it. The Night Festival on this screen, with its donut, its ticket counter and its button, is six commands of JSON.</p>
+<ul><li><a href="docs/quickstart/">Quickstart</a>: Build a note-keeper in C.</li><li><a href="docs/components/">Components</a>: Each one running, with code.</li><li><a href="docs/example-widget-sheet/">Examples</a>: Small programs to take apart.</li><li><a href="docs/bindings/">Bindings</a>: Rust, Go, Python, TypeScript.</li><li><a href="docs/areas/">Reference</a>: Every part of the library.</li></ul>
 </section>
 <section id="agents" aria-labelledby="agents-h">
 <h2 id="agents-h">Made for agents</h2>
-<p>The repository has skills that a coding agent loads when it needs them: how to compose a screen, feed it live data and check the picture it made. skills/install.sh puts them where Claude, Codex and Gemini look.</p>
-<ul><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand/SKILL.md">argand</a>: Where to begin, and which of the others to load.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-screens/SKILL.md">argand-screens</a>: Compose a screen that holds at every size.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-live-data/SKILL.md">argand-live-data</a>: Feed a screen, keep its history, test it.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-effects/SKILL.md">argand-effects</a>: Choose a stock effect, or write one.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-components/SKILL.md">argand-components</a>: Use components and packs, or add your own.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-hosts/SKILL.md">argand-hosts</a>: A terminal, a window, a web page; five languages.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-contributing/SKILL.md">argand-contributing</a>: Change the SDK itself, and get it merged.</li><li><a href="docs/llms/">LLMs.md</a>: The whole SDK in one page, for a model.</li><li><a href="docs/agents/">AGENTS.md</a>: Build, test and report in this repository.</li><li><a href="docs/claude/">CLAUDE.md</a>: What Claude needs on top of that.</li><li><a href="docs/gemini/">GEMINI.md</a>: The same, for Gemini.</li><li><a href="docs/contributing/">CONTRIBUTING.md</a>: What a pull request needs.</li></ul>
+<p>Coding agents are welcome here. The repository has seven skills for them, and an agent loads one when its task comes up: composing a screen, feeding it live data, choosing an effect, writing a component. The first one teaches it to render the screen and look at the picture. skills/install.sh puts them where Claude, Codex and Gemini look.</p>
+<pre aria-label="Shell"><code>skills/install.sh --project .</code></pre>
+<p>How an agent looks: An agent can draw any moment of a screen at any size, as text or as a picture, and play keys and clicks from a script. That way it has seen its own work before it shows it to you.</p>
+<ul><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand/SKILL.md">argand</a>: Where to begin, and what to load.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-screens/SKILL.md">argand-screens</a>: Compose a screen for every size.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-live-data/SKILL.md">argand-live-data</a>: Feed a screen, rewind it, test it.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-effects/SKILL.md">argand-effects</a>: Choose an effect, or invent one.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-components/SKILL.md">argand-components</a>: Place a component, or write one.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-hosts/SKILL.md">argand-hosts</a>: Terminal, window, web page.</li><li><a href="https://github.com/arf-io/argand/blob/main/skills/argand-contributing/SKILL.md">argand-contributing</a>: Change the SDK and get it merged.</li><li><a href="docs/llms/">LLMs.md</a>: The whole SDK on one page.</li><li><a href="docs/agents/">AGENTS.md</a>: How to build, test and report.</li><li><a href="docs/claude/">CLAUDE.md</a>: A few things more, for Claude.</li><li><a href="docs/gemini/">GEMINI.md</a>: The same, for Gemini.</li><li><a href="docs/contributing/">CONTRIBUTING.md</a>: What to put in a pull request.</li></ul>
+</section>
+<section id="itself" aria-labelledby="itself-h">
+<h2 id="itself-h">Built with argand</h2>
+<p>This page is a terminal program. It was compiled to WebAssembly, and what you see is its grid of cells, painted on a canvas. The window here runs the whole page once more at its own smaller size and strolls from stop to stop by itself. Click it and the arrow keys move it. It does not open a third page inside the second, which is probably for the best.</p>
+<pre aria-label="Shell"><code>build-apps/front/argand-front</code></pre>
+<p>In your terminal: The same front opens in a terminal, where two of the exhibits hang in it and change places with the others from time to time.</p>
 </section>
 <section id="end" aria-labelledby="end-h">
 <h2 id="end-h">Start here</h2>
-<p>Argand is open source, under the Apache License 2.0.</p>
-<ul><li><a href="gallery/">Gallery</a>: Twelve programs you can use.</li><li><a href="studio/">Studio</a>: Build a screen in the browser.</li><li><a href="docs/">Documentation</a>: Start with the quickstart.</li><li><a href="https://github.com/arf-io/argand">GitHub</a>: The source, and where to report a bug.</li><li><a href="https://arf.io">ARF.io</a>: Augment Research Foundry, who make it.</li><li><a href="docs/license/">Apache 2.0</a>: The licence, in full.</li></ul>
+<p>Argand is open source, under the Apache License 2.0, and there is plenty in it to take apart. Open a program, build a screen of your own, and tell us what you would like it to do next. Come play with us!</p>
+<ul><li><a href="gallery/">Gallery</a>: Play with twelve programs.</li><li><a href="stage/">Argand Stage</a>: Draw a screen of your own.</li><li><a href="docs/">Documentation</a>: Begin with the quickstart.</li><li><a href="https://github.com/arf-io/argand">GitHub</a>: The source and the issues.</li><li><a href="https://arf.io">ARF.io</a>: The workshop behind it.</li><li><a href="docs/license/">Apache 2.0</a>: The licence, in full.</li></ul>
 <p>&copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V.</p>
 </section>
 </main>
 <footer class="site">
-<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="licences/alfa-slab-one.txt">Alfa Slab One</a></p>
-<nav aria-label="Footer"><a href="gallery/">Gallery</a><a href="studio/">Studio</a><a href="docs/">Docs</a><a href="catalogue/">Catalogue</a><a href="workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+<p class="built">Argand is built with Argand</p>
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.3.0">Argand SDK 0.3.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="gallery/">Gallery</a><a href="stage/">Argand Stage</a><a href="docs/">Docs</a><a href="catalogue/">Catalogue</a><a href="workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
 </footer>
-<script type="module" src="js/site.mjs?v=0ad0149bfd90"></script>
+<script type="module" src="js/site.mjs?v=15ebd20927c7"></script>
 </body>
 </html>

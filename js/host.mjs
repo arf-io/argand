@@ -7,7 +7,7 @@
 // in-memory file system so fopen works), the frame loop, and the browser's
 // input turned into the SDK's events. One module instance per application.
 import {CellCanvas} from './canvas.mjs?v=326b2266464c';
-import {Files} from './files.mjs?v=a24d40c61dd9';
+import {Files} from './files.mjs?v=4b061c02fcbe';
 import {painterImports} from './painter.mjs?v=846668be4925';
 
 export {Files};
@@ -24,7 +24,7 @@ export const KEY = {
 const MOD = {SHIFT: 1, ALT: 2, CONTROL: 4, SUPER: 8};
 
 // The directories of its files that a program keeps in this browser, by its name and its stage's data attributes:
-// the Studio's library (and the models dropped on its page), and the Gallery's journal.
+// Argand Stage's library (and the models dropped on its page), and the Gallery's journal.
 export function keptDirectories(app, data = {}) {
     if (app === 'studio') return ['/library', '/tdfiglet', ...(data.models ? ['/models'] : [])];
     if (app === 'gallery') return ['/journal', '/gallery'];

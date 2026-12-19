@@ -9,66 +9,93 @@
 <meta name="theme-color" content="#fcfcfe" media="(prefers-color-scheme: light)">
 <script src="../../js/theme.js?v=e1b420297094"></script>
 <title>Argand | Argand</title>
-<meta name="description" content="What the library contains, how to build it, and a complete program in one page.">
+<meta name="description" content="What is in the library, how to build it, and a useful program that fits on one page.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Argand">
 <meta property="og:title" content="Argand | Argand">
-<meta property="og:description" content="What the library contains, how to build it, and a complete program in one page.">
+<meta property="og:description" content="What is in the library, how to build it, and a useful program that fits on one page.">
 <meta property="og:url" content="https://argand.dev/docs/overview/">
 <link rel="canonical" href="https://argand.dev/docs/overview/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="../../site.css?v=5400f4e1710e">
+<link rel="stylesheet" href="../../site.css?v=4bedafb5a4a2">
 <link rel="stylesheet" href="../../docs.css?v=f45b734863e3">
 </head>
 <body class="dx-body">
 <a class="skip" href="#content">Skip to the content</a>
 <header class="topbar"><div class="inner">
 <button type="button" class="dx-btn dx-menu" data-docs-menu aria-controls="dx-nav" aria-expanded="false" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg><span class="sr-only">Documentation menu</span></button><a class="mark" href="../../">ARGAND</a><span class="where">Docs</span>
-<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
+<nav aria-label="Site"><a href="../../gallery/">Gallery</a><a href="../../stage/">Stage</a><a href="../../docs/" aria-current="page">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav><button type="button" class="dx-btn dx-find" data-docs-search aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.2 13.2 3.8 3.8"/></svg><span class="dx-find-label">Search</span><kbd data-docs-key>Ctrl K</kbd></button><button type="button" class="dx-btn dx-theme" data-docs-theme aria-label="Switch between dark and light theme" hidden><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="3.6"/><path d="M10 2.2v2M10 15.8v2M2.2 10h2M15.8 10h2M4.5 4.5l1.4 1.4M14.1 14.1l1.4 1.4M4.5 15.5l1.4-1.4M14.1 5.9l1.4-1.4"/></svg><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16.2 11.6A6.4 6.4 0 0 1 8.4 3.8a6.4 6.4 0 1 0 7.8 7.8z"/></svg></button>
 </div></header>
 <div class="dx-layout has-toc" data-docs="../">
-<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/" aria-current="page">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../studio/">Studio</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
+<nav class="dx-nav" id="dx-nav" aria-label="Documentation"><p class="dx-group">Start</p><ul><li><a href="../../docs/overview/" aria-current="page">Overview</a></li><li><a href="../../docs/quickstart/">Quickstart</a></li><li><a href="../../docs/install/">Install and compatibility</a></li><li><a href="../../docs/releases/">Release builds</a></li></ul><p class="dx-group">Components</p><ul><li><a href="../../docs/components/">All components</a></li><li><a href="../../docs/run/">Run the code</a></li></ul><details class="dx-part"><summary>Text</summary><ul><li><a href="../../docs/label/">Label</a></li><li><a href="../../docs/title/">Title</a></li><li><a href="../../docs/paragraph/">Paragraph</a></li><li><a href="../../docs/text-reveal/">Text reveal</a></li><li><a href="../../docs/coloured-text/">Coloured text</a></li></ul></details><details class="dx-part"><summary>Numbers</summary><ul><li><a href="../../docs/digits/">Digits</a></li><li><a href="../../docs/metric-tile/">Metric tile</a></li></ul></details><details class="dx-part"><summary>Charts</summary><ul><li><a href="../../docs/line-chart/">Line chart</a></li><li><a href="../../docs/bar-chart/">Bar chart</a></li><li><a href="../../docs/donut-chart/">Donut chart</a></li><li><a href="../../docs/pie-chart/">Pie chart</a></li><li><a href="../../docs/scatter-plot/">Scatter plot</a></li><li><a href="../../docs/graph/">Graph</a></li></ul></details><details class="dx-part"><summary>Controls</summary><ul><li><a href="../../docs/progress-bar/">Progress bar</a></li><li><a href="../../docs/moving-bar/">Moving bar</a></li><li><a href="../../docs/button/">Button</a></li><li><a href="../../docs/checkbox/">Checkbox</a></li><li><a href="../../docs/choice/">Choice</a></li><li><a href="../../docs/colour-picker/">Colour picker</a></li><li><a href="../../docs/colour-field/">Colour field</a></li><li><a href="../../docs/colour-wheel/">Colour wheel</a></li><li><a href="../../docs/colour-track/">Colour track</a></li><li><a href="../../docs/swatches/">Swatches</a></li><li><a href="../../docs/spinner/">Spinner</a></li><li><a href="../../docs/caret/">Caret</a></li><li><a href="../../docs/editor/">Editor</a></li><li><a href="../../docs/scrollbar/">Scrollbar</a></li><li><a href="../../docs/scroll-view/">Scroll view</a></li></ul></details><details class="dx-part"><summary>Writing</summary><ul><li><a href="../../docs/prompt/">Prompt</a></li></ul></details><details class="dx-part"><summary>Layout</summary><ul><li><a href="../../docs/panel/">Panel</a></li><li><a href="../../docs/rule/">Rule</a></li><li><a href="../../docs/row/">Row</a></li><li><a href="../../docs/cell-art/">Cell art</a></li><li><a href="../../docs/departures-board/">Departures board</a></li></ul></details><details class="dx-part"><summary>Windows</summary><ul><li><a href="../../docs/window/">Window</a></li><li><a href="../../docs/window-opening/">Window opening</a></li></ul></details><details class="dx-part"><summary>Messages</summary><ul><li><a href="../../docs/notification/">Notification</a></li><li><a href="../../docs/status-line/">Status line</a></li><li><a href="../../docs/alert/">Alert</a></li><li><a href="../../docs/modal/">Modal</a></li></ul></details><details class="dx-part"><summary>Backgrounds</summary><ul><li><a href="../../docs/background/">Background</a></li></ul></details><details class="dx-part"><summary>Sky</summary><ul><li><a href="../../docs/stars/">Stars</a></li><li><a href="../../docs/weather/">Weather</a></li><li><a href="../../docs/surface/">Surface</a></li><li><a href="../../docs/particles/">Particles</a></li><li><a href="../../docs/haze/">Haze</a></li></ul></details><details class="dx-part"><summary>Space</summary><ul><li><a href="../../docs/model/">Model</a></li><li><a href="../../docs/graph-in-space/">Graph in space</a></li><li><a href="../../docs/hung-panel/">Hung panel</a></li><li><a href="../../docs/water/">Water</a></li><li><a href="../../docs/drawn-content/">Drawn content</a></li></ul></details><details class="dx-part"><summary>Camera</summary><ul><li><a href="../../docs/camera-flight/">Camera flight</a></li></ul></details><details class="dx-part"><summary>Effects</summary><ul><li><a href="../../docs/glass/">Glass</a></li><li><a href="../../docs/colour-reduction/">Colour reduction</a></li></ul></details><p class="dx-group">Build</p><ul><li><a href="../../docs/modules/">Module catalog</a></li><li><a href="../../docs/custom-component/">A custom component</a></li><li><a href="../../docs/scene/">Scene documents</a></li><li><a href="../../docs/packs/">Component packs</a></li><li><a href="../../docs/controls/">Control reference</a></li><li><a href="../../docs/text-recipes/">Text effect recipes</a></li><li><a href="../../docs/panel-recipes/">Panel transition recipes</a></li></ul><p class="dx-group">Languages</p><ul><li><a href="../../docs/bindings/">Language bindings</a></li><li><a href="../../docs/go/">Go</a></li><li><a href="../../docs/rust/">Rust</a></li><li><a href="../../docs/typescript/">TypeScript</a></li><li><a href="../../docs/python/">Python</a></li></ul><p class="dx-group">Applications</p><ul><li><a href="../../docs/exhibits/">Writing an exhibit</a></li><li><a href="../../docs/catalogue/">Catalogue and Workshop</a></li><li><a href="../../docs/workshop-projects/">Workshop projects</a></li><li><a href="../../docs/catalog-vocabulary/">Catalog command vocabulary</a></li><li><a href="../../docs/player-go/">Go player</a></li><li><a href="../../docs/player-rust/">Rust player</a></li><li><a href="../../docs/player-python/">Python player</a></li></ul><p class="dx-group">Examples</p><ul><li><a href="../../docs/example-widget-sheet/">Widget sheet</a></li><li><a href="../../docs/example-stage-sheet/">Stage sheet</a></li><li><a href="../../docs/example-mixed-materials/">Mixed materials</a></li><li><a href="../../docs/example-scenic-art/">Scenic art</a></li><li><a href="../../docs/example-model-view/">Model view</a></li><li><a href="../../docs/example-model-bench/">Model bench</a></li><li><a href="../../docs/example-camera-sky/">Camera and sky</a></li><li><a href="../../docs/example-graph-3d/">Graph in space</a></li><li><a href="../../docs/example-surface-flow-float/">Surface, flow and float</a></li><li><a href="../../docs/example-surface-lab/">Surface lab</a></li><li><a href="../../docs/example-scene-gallery/">Scene gallery</a></li></ul><p class="dx-group">By area</p><ul><li><a href="../../docs/areas/">Reference by area</a></li><li><a href="../../docs/text-transitions/">Text transitions</a></li><li><a href="../../docs/windows/">Windows</a></li><li><a href="../../docs/widgets-and-prompts/">Widgets and prompts</a></li><li><a href="../../docs/plots/">Plots</a></li><li><a href="../../docs/graphs/">Graphs</a></li><li><a href="../../docs/spatial/">Spatial and 3D</a></li><li><a href="../../docs/camera/">Camera and backdrops</a></li><li><a href="../../docs/stage/">Stage components</a></li><li><a href="../../docs/weather-and-particles/">Weather and particles</a></li><li><a href="../../docs/simulation/">Simulation</a></li><li><a href="../../docs/simulation-view/">Simulation view</a></li><li><a href="../../docs/assets/">Assets</a></li><li><a href="../../docs/scenes/">Declarative scenes</a></li><li><a href="../../docs/catalogue-screens/">Catalogue screens</a></li></ul><p class="dx-group">Contribute</p><ul><li><a href="../../docs/contributing/">Contributing</a></li><li><a href="../../docs/llms/">For language models</a></li><li><a href="../../docs/agents/">For agents</a></li><li><a href="../../docs/claude/">For Claude</a></li><li><a href="../../docs/gemini/">For Gemini</a></li><li><a href="../../docs/license/">Licence</a></li></ul><p class="dx-group">Underneath</p><ul><li><a href="../../docs/contracts/">Public contracts</a></li><li><a href="../../docs/component-protocol/">Component and host contracts</a></li><li><a href="../../docs/abi/">C ABI</a></li><li><a href="../../docs/abi-changes/">Changes since the first release</a></li><li><a href="../../docs/packages/">Package dependencies</a></li><li><a href="../../docs/windows-host/">Windows console host</a></li><li><a href="../../docs/binding-replay/">Binding replay test</a></li><li><a href="../../docs/windows-console-test/">Windows console test</a></li><li><a href="../../docs/site/">This site</a></li></ul><div class="dx-site"><p class="dx-group">The site</p><ul><li><a href="../../gallery/">Gallery</a></li><li><a href="../../stage/">Stage</a></li><li><a href="../../docs/">Docs</a></li><li><a href="../../catalogue/">Catalogue</a></li><li><a href="../../workshop/">Workshop</a></li><li><a href="https://github.com/arf-io/argand">Source</a></li></ul></div></nav>
 <main class="dx-main" id="content" tabindex="-1">
 <p class="dx-eyebrow">Start</p>
 <article class="prose">
 <h1 id="argand">Argand</h1>
-<p>Argand is a C library for making terminal programs. It gives you buttons,
-lists, an editor, charts, graphs, 3D models and skies of moving stars, and
-you put them together in rows, columns, stacks and windows. It also does the
-work underneath: it lays out text (emoji, double-width and right-to-left
-text too), moves things, mixes colours and sends a terminal only what
-changed. The same program can run in a terminal, in a
-window and in a browser.</p>
-<p>Version 0.1.0 uses native ABI 3, and there are bindings for Go, Rust,
+<p>Argand turns a terminal into a place for interfaces, charts, 3D models,
+weather and shaders, and it draws all of them in characters. It is a C library
+with bindings for Rust, Go, Python and TypeScript, and the program you write
+with it runs in a terminal, in a window and in a web page.</p>
+<p>It's fun, seriously. You can fold a window away like origami, let it snow
+behind a progress bar, or give an input line a nebula that drifts behind the
+words. It's seriously fun, too: Argand lays out emoji, double-width and
+right-to-left text, moves everything on a clock that your program controls, and
+sends the terminal only the cells that changed.</p>
+<p>A whole bar chart looks like this:</p>
+<div class="code" data-lang="json"><div class="code-head"><span class="code-lang">JSON</span></div><pre tabindex="0"><code class="language-json">{<span class="tok-s">"steps"</span>: [
+  {<span class="tok-s">"op"</span>: <span class="tok-s">"plot"</span>, <span class="tok-s">"id"</span>: <span class="tok-s">"bars"</span>, <span class="tok-s">"kind"</span>: <span class="tok-s">"bars"</span>, <span class="tok-s">"autoY"</span>: <span class="tok-k">true</span>,
+   <span class="tok-s">"sampling"</span>: <span class="tok-s">"half-block"</span>, <span class="tok-s">"sampleColors"</span>: <span class="tok-k">true</span>, <span class="tok-s">"data"</span>: [
+     {<span class="tok-s">"y"</span>: <span class="tok-n">3</span>, <span class="tok-s">"color"</span>: <span class="tok-s">"#ff8b3d"</span>},
+     {<span class="tok-s">"y"</span>: <span class="tok-n">7</span>, <span class="tok-s">"color"</span>: <span class="tok-s">"#ff5c9e"</span>},
+     {<span class="tok-s">"y"</span>: <span class="tok-n">5</span>, <span class="tok-s">"color"</span>: <span class="tok-s">"#c465f5"</span>}]}
+]}
+</code></pre></div>
+<p>Save it as <code>bars.json</code>, <a href="#build-it">build Argand</a>, and look at it with
+<code>build-apps/gallery/argand-play bars.json</code>. Then change <code>bars</code> to <code>donut</code>, or
+<code>half-block</code> to <code>braille</code>, and look again.</p>
+<p>Version 0.3.0 uses native ABI 3, and there are bindings for Go, Rust,
 TypeScript and Python.</p>
+<p>Until 1.0 a minor release may still change the C interface, and
+<a href="../../docs/abi-changes/">the change notes</a> say how. From 1.0 it holds through
+the 1.x releases: a minor release adds functions, and adds members only at the
+end of a record, where zero keeps what the record did before. A program written
+for 1.0 will build against every later 1.x (<a href="../../docs/abi/">C ABI</a>,
+<a href="../../docs/install/">compatibility</a>).</p>
 <p><a href="https://argand.dev/">Try it in your browser</a> · <a href="../../docs/quickstart/">Quickstart</a> · <a href="../../docs/install/">Install and compatibility</a> · <a href="../../docs/bindings/">Language bindings</a></p>
 <h2 id="see-it-running"><a class="anchor" href="#see-it-running">See it running</a></h2>
-<p><strong><a href="https://argand.dev/">argand.dev</a></strong> runs the SDK in
-your browser: the same C programs you build here, compiled to WebAssembly.
-<a href="https://argand.dev/docs/components/">Every component</a> has a page
-there where it runs, with its looks, its settings and the code that draws it in
-JSON, C, Rust, Go, Python and TypeScript.</p>
-<p>The <a href="https://argand.dev/gallery/">Gallery</a> is a hall of running
-screens to walk through (<a href="https://github.com/arf-io/argand/tree/main/apps/gallery">apps/gallery</a>).</p>
+<p>You can play with all of this before you install anything.
+<strong><a href="https://argand.dev/">argand.dev</a></strong> runs the same C programs that you build
+here, compiled to WebAssembly. Its front page is a terminal program
+(<a href="https://github.com/arf-io/argand/tree/main/apps/front">apps/front</a>) that flies over a desert at night while you scroll,
+and every part of it is drawn in characters, the sun included. Press V there
+and the whole page is drawn again in another set of them.</p>
+<p><a href="https://argand.dev/docs/components/">Every component</a> has a page where it
+runs, with its looks, its settings and the code that draws it in JSON, C, Rust,
+Go, Python and TypeScript, so you can change a thing and watch what happens
+before you decide to use it.</p>
+<p>The <a href="https://argand.dev/gallery/">Gallery</a> is a hall with twelve finished
+programs in it (<a href="https://github.com/arf-io/argand/tree/main/apps/gallery">apps/gallery</a>). Walk along it with the arrow
+keys and press Enter to step into one.</p>
 <figure class="cx-figure cx-wide"><div class="stage" data-live="gallery"><canvas tabindex="0" role="img" aria-label="gallery, running"></canvas><p class="poster">Starting&hellip;</p></div></figure>
-<p>Each screen, an exhibit, is a JSON document and the code that gives it its data
-(<a href="../../docs/exhibits/">apps/exhibits</a>). In the hall, the digits 1 to 9
-redraw all of them in one of the SDK's page palettes, and 0 gives each its own
-colours again. Signal Desk's data comes from C, Rust, Go, Python or TypeScript;
+<p>Each program in the hall is an exhibit: a JSON document for the screen, and a
+little code that gives it its data (<a href="../../docs/exhibits/">apps/exhibits</a>).
+All of them are there to be taken apart. In the hall the digits 1 to 9 redraw
+every one in one of the SDK's page palettes, and 0 gives each its own colours
+again.</p>
+<div class="table"><table><thead><tr><th>Exhibit</th><th>What it is</th></tr></thead><tbody><tr><td>Signal Desk</td><td>A control desk for a network that does not exist. Sixty times a second its program sends five short commands in one batch, and a wave, six bars, a latency and a load all move with them.</td></tr><tr><td>Fashionably Late</td><td>Twelve 3D models that arrive one after another, eleven of them with an excuse. Turn them with the arrow keys, see them solid, in wire or in points, and press N for the next. With <code>ARGAND_OBJ=your.obj</code> your own model comes first.</td></tr><tr><td>Departures</td><td>A station board on your own clock, for towns that you will not find on a map. Each departure flips into place letter by letter.</td></tr><tr><td>Starwrite</td><td>A journal under a night sky. What you write is kept in one plain text file a day, which any editor can open.</td></tr><tr><td>Prompt Materials</td><td>Sixteen looks for an input line, from a field of stars to a nebula. Choose one and type in it. The settings behind it are beside it, with the one scene command that asks for it.</td></tr><tr><td>Oblique Sky</td><td>Stars that stream at a slant over a coloured haze. Nine settings change it while it runs: heading, slant, speed, streak, density, twinkle, haze depth, hue turn and camera roam.</td></tr><tr><td>Page Palettes</td><td>One small screen in nine sets of colours, with the job that each colour does.</td></tr><tr><td>Palettes</td><td>Forty-eight palettes, each as swatches, a ramp, a field of plasma and a chart.</td></tr><tr><td>Night Radio</td><td>Eight tunes that a small sequencer writes while it plays them. You see the notes and there is no sound, so it will not wake anybody. Each tune has a background of its own and a way for its title to arrive.</td></tr><tr><td>Writing Room</td><td>Write a draft, then set it in type. The text arrives by one of ten transitions.</td></tr><tr><td>Tidewatch</td><td>Your computer's processors, memory, load, network and disk, read twice a second. The arrow keys and the wheel go back through past readings. A web page cannot read your computer, so there the readings are made up, and it says so.</td></tr><tr><td>Logbook</td><td>A log that you can search while it grows. In a browser it reads the console.</td></tr></tbody></table></div>
+<p>The data of Signal Desk can come from C, Rust, Go, Python or TypeScript.
 <a href="https://github.com/arf-io/argand/tree/main/apps/players">apps/players</a> plays it from the first four, and the frames they
-write are the same byte for byte. The other exhibits play in the C player. Six
-of them:</p>
-<div class="table"><table><thead><tr><th>Exhibit</th><th>What it is</th></tr></thead><tbody><tr><td>Prompt Materials</td><td>Sixteen looks for a prompt. Choose one and type in it; the settings behind it and the scene command that asks for it are beside it.</td></tr><tr><td>Oblique Sky</td><td>Stars streaming at a slant over a coloured haze. Nine settings change it while it runs: heading, slant, speed, streak, density, twinkle, haze depth, hue turn and camera roam.</td></tr><tr><td>Page Palettes</td><td>One small screen in nine sets of colours, and what each colour is for.</td></tr><tr><td>Night Radio</td><td>Eight tunes a small sequencer writes as it plays. You see the notes; there is no sound. Each tune has a background and a way for its title to arrive.</td></tr><tr><td>Writing Room</td><td>Write a draft, then set it in type. The text arrives by one of ten transitions.</td></tr><tr><td>Tidewatch</td><td>This machine's processors, memory, load, network and disk, read twice a second. The arrow keys and the wheel go back through past readings. A web page cannot read your machine, so there the readings are made up, and it says so.</td></tr></tbody></table></div>
-<p>The <a href="https://argand.dev/studio/">Studio</a> is for making a screen by
+write are the same byte for byte. The other exhibits play in the C player.</p>
+<p>The <a href="https://argand.dev/stage/">Argand Stage</a> is for making a screen by
 hand (<a href="https://github.com/arf-io/argand/tree/main/apps/studio">apps/studio</a>).</p>
 <figure class="cx-figure cx-wide"><div class="stage" data-live="studio"><canvas tabindex="0" role="img" aria-label="studio, running"></canvas><p class="poster">Starting&hellip;</p></div></figure>
 <p>You place parts, set their values, move them on a timeline, and export the
 screen with a program that plays it in C, Rust, Go, Python or TypeScript. It
 also opens a program in any of those languages that sends scene commands, by
-reading it, not running it: <code>argand-studio --import FILE</code>
+reading it, not running it: <code>argand-stage --import FILE</code>
 (<a href="../../docs/scene/#importing-a-program">Importing a program</a>).</p>
 <p><a href="../../docs/site/">site/</a> builds the web pages.</p>
-<p>In a terminal the programs are <code>argand-gallery</code>, <code>argand-studio</code> and
+<p>All of this runs in a terminal as well. The programs are <code>argand-gallery</code>, <code>argand-stage</code> and
 <code>argand-front</code>:</p>
 <div class="code" data-lang="sh"><div class="code-head"><span class="code-lang">Shell</span></div><pre tabindex="0"><code class="language-sh">./build-argand-now                                <span class="tok-c"># builds the SDK and all three</span>
 ./build-apps/gallery/argand-gallery
@@ -77,19 +104,29 @@ reading it, not running it: <code>argand-studio --import FILE</code>
 </code></pre></div>
 <h2 id="examples-to-run"><a class="anchor" href="#examples-to-run">Examples to run</a></h2>
 <p>The <a href="../../docs/catalogue/">Catalogue and Workshop</a> are two web pages, one HTML
-file each, with the SDK inside them as WebAssembly. The Catalogue plays
-every component and effect with its settings beside it. In the Workshop you
-put them together and export a program.
-<code>node tools/gallery/build.mjs</code> writes both pages to <code>dist/</code>.</p>
+file each, with the whole SDK inside them as WebAssembly. The Catalogue plays
+every component and effect with its settings beside it, and in the Workshop you
+put them together and export a program. <code>node tools/gallery/build.mjs</code> writes
+both pages to <code>dist/</code>, and they work without a server.</p>
 <h3 id="you-decide-how-it-looks"><a class="anchor" href="#you-decide-how-it-looks">You decide how it looks</a></h3>
-<p>A component has no look of its own. Glyphs, palettes, colour formulas and
-presets are values you pass in, as options, skins, paint hooks and
-callbacks. These examples each build a whole look that way, using only the
-public API.</p>
+<p>No component insists on a look. Its glyphs, palettes, colour formulas and
+presets are values that you pass in, as options, skins, paint hooks and
+callbacks, and the stock looks are made in the same way. A picture from your
+own palette with your own glyphs is as close at hand as any of ours. These
+examples each build a whole look with nothing but the public API, and they make
+good places to start stealing from.</p>
 <div class="cx-row"><figure class="cx-figure"><div class="stage" data-live="look" data-looks="../../docs/model/looks.json" data-look="turning-knot"><canvas tabindex="0" role="img" aria-label="Model: turning knot, running"></canvas><p class="poster">Starting&hellip;</p></div><figcaption><a href="../../docs/model/#turning-knot">Model: turning knot, with its code</a></figcaption></figure><figure class="cx-figure"><div class="stage" data-live="look" data-looks="../../docs/background/looks.json" data-look="palette-field"><canvas tabindex="0" role="img" aria-label="Background: palette field, running"></canvas><p class="poster">Starting&hellip;</p></div><figcaption><a href="../../docs/background/#palette-field">Background: palette field, with its code</a></figcaption></figure><figure class="cx-figure"><div class="stage" data-live="look" data-looks="../../docs/weather/looks.json" data-look="starburst"><canvas tabindex="0" role="img" aria-label="Weather: starburst, running"></canvas><p class="poster">Starting&hellip;</p></div><figcaption><a href="../../docs/weather/#starburst">Weather: starburst, with its code</a></figcaption></figure><figure class="cx-figure"><div class="stage" data-live="look" data-looks="../../docs/window-opening/looks.json" data-look="portal"><canvas tabindex="0" role="img" aria-label="Window opening: portal, running"></canvas><p class="poster">Starting&hellip;</p></div><figcaption><a href="../../docs/window-opening/#portal">Window opening: portal, with its code</a></figcaption></figure></div>
 <div class="table"><table><thead><tr><th>Example</th><th>What it draws</th></tr></thead><tbody><tr><td><a href="../../docs/example-widget-sheet/">widget-sheet</a></td><td>19 kinds of widget, each dressed by its options and a paint hook</td></tr><tr><td><a href="../../docs/example-mixed-materials/">mixed-materials</a></td><td>A 160 × 52 screen of donuts in three samplings, a progress bar, a braille line and text over a wave background</td></tr><tr><td><a href="../../docs/example-stage-sheet/">stage-sheet</a></td><td>14 stage node kinds, status areas, the SDK's stage backgrounds and 16- or 256-colour reductions</td></tr><tr><td><a href="../../docs/example-scenic-art/">scenic-art</a></td><td>Five landscapes from world-space art, drawn into the depth canvas or the SDK's own 3D raster</td></tr><tr><td><a href="../../docs/example-model-view/">model-view</a></td><td>Any OBJ model, as faces, lines, both or points</td></tr><tr><td><a href="https://github.com/arf-io/argand/blob/main/examples/text-transitions/main.c">text-transitions</a></td><td>The SDK's 36 stock text transitions, every parameter on the command line</td></tr><tr><td><a href="https://github.com/arf-io/argand/blob/main/examples/window-catalog/main.c">window-catalog</a></td><td>The SDK's 43 stock window transitions in three scenes, its 15 window backgrounds, title-bar chrome and a modal layer</td></tr><tr><td><a href="https://github.com/arf-io/argand/blob/main/examples/weather-catalog/main.c">weather-catalog</a></td><td>The SDK's 28 stock weathers, 4 surface fields and electrical arcs</td></tr><tr><td><a href="../../docs/example-camera-sky/">camera-sky</a></td><td>Camera rigs, flight plans, and skies composed from the SDK's 7 sky fields, 2 starfields and 15 window backgrounds</td></tr><tr><td><a href="https://github.com/arf-io/argand/blob/main/examples/prompt-catalog/main.c">prompt-catalog</a></td><td>Prompt presentations, caret styles, typing effects, status areas, vim-style editing and the SDK's 16 stock prompt materials</td></tr><tr><td><a href="../../docs/example-surface-flow-float/">surface-flow-float</a></td><td>Waves, flowing water, foam, deposits and things that float</td></tr><tr><td><a href="../../docs/example-graph-3d/">graph-3d</a></td><td>A work graph laid out and drawn in 3D with cards, an inspector and stars</td></tr><tr><td><a href="https://github.com/arf-io/argand/blob/main/examples/asset-lab/main.c">asset-lab</a></td><td>TheDraw and TrueType lettering, cell art, palettes and the SDK's 24 stock materials</td></tr><tr><td><a href="https://github.com/arf-io/argand/blob/main/examples/scene-json/main.c">scene-json</a></td><td>22 of the example screens and 38 widget states as JSON documents</td></tr></tbody></table></div>
-<p>One setting chooses what a picture is drawn with: whole cells, half blocks,
-sextants, braille and more. Open this one's page and change it:</p>
+<p>Then there is the question of which characters a picture is drawn with, and it
+is a single setting. Whole cells give you the chunky look of an old computer,
+half blocks give you nearly square pixels, braille gives you eight dots in a
+cell, and <code>shapes</code> compares the picture with the forms that a font can draw and
+takes the closest. The setting is <code>ArgandGlyphStyle</code> (<code>&lt;argand/base.h&gt;</code>), the
+same values wherever a picture becomes cells (canvases, backdrops, skies, stage
+grids, window backgrounds and shading), and the same names in a scene:
+<code>cell</code>, <code>half-block</code>, <code>half-columns</code>, <code>quadrant</code>, <code>sextant</code>, <code>octant</code>, <code>wedge</code>,
+<code>braille</code>, <code>finest</code>, <code>shapes</code>, <code>shapes-sextants</code>, <code>shades</code>, <code>glow</code>, <code>samples</code>,
+<code>dither</code>, <code>hybrid</code> and <code>as-drawn</code>. Open the page of this donut and try them:</p>
 <figure class="cx-figure"><div class="stage" data-live="look" data-looks="../../docs/donut-chart/looks.json" data-look="donut"><canvas tabindex="0" role="img" aria-label="Donut chart: donut, running"></canvas><p class="poster">Starting&hellip;</p></div><figcaption><a href="../../docs/donut-chart/#donut">Donut chart: donut, with its code</a></figcaption></figure>
 <p>Where to set it:</p>
 <ul>
@@ -125,7 +162,7 @@ SHA-256 of every file. If they differ it says so, and can show you the files
 and their lines, side by side or one above the other. <code>./build-argand-now --diff</code> does only that, and <code>--no-check</code> leaves it out. The check finds a
 source that was changed or damaged on its way to you. It cannot protect you
 from a copy whose <code>build-argand-now</code> was changed too.</p>
-<p>This sets up, builds and installs the SDK, builds the Gallery and the Studio
+<p>This sets up, builds and installs the SDK, builds the Gallery and Argand Stage
 with it, and shows all of that on a screen drawn with the SDK it is building.
 Run it again after a change: it does only what is left. <code>--test</code> builds and
 runs the tests too, <code>--plain</code> writes lines, and <code>--help</code> lists the rest. The
@@ -136,12 +173,14 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ./build/argand_disk
 </code></pre></div>
-<p>The last line runs <a href="https://github.com/arf-io/argand/blob/main/examples/disk.c">examples/disk.c</a>, which tells you how
-full the disk is:</p>
+<p>The last line runs <a href="https://github.com/arf-io/argand/blob/main/examples/disk.c">examples/disk.c</a>, a small program that
+does something useful. It tells you how full the disk is:</p>
 <div class="code" data-lang="text"><div class="code-head"><span class="code-lang">Text</span></div><pre tabindex="0"><code class="language-text">disk  █████▋                                        14.6 of 16.8 GB left
 </code></pre></div>
-<p>This is all of it. The screen is four commands in JSON: a row, and in it a
-label, a bar that takes the room that is left, and another label.</p>
+<p>Here is all of it. The screen is four commands in JSON: a row, and in it a
+label, a bar that takes the room that is left, and another label. The bar grows
+in eighths of a character, so it can show a difference that a row of <code>#</code> signs
+would round away.</p>
 <div class="code" data-lang="c" data-tab="c"><div class="code-head"><span class="code-lang">C</span></div><pre tabindex="0"><code class="language-c"><span class="tok-c">/* How full is the disk? Prints one line and leaves: argand_disk [DIRECTORY] */</span>
 <span class="tok-k">#define</span> _XOPEN_SOURCE <span class="tok-n">700</span>
 <span class="tok-k">#include</span> &lt;argand/abi.h&gt;
@@ -182,7 +221,7 @@ label, a bar that takes the room that is left, and another label.</p>
     <span class="tok-k">if</span> (result == ARGAND_RESULT_OK) result = <span class="tok-f">argand_scene_register_stock</span>(scene);
     <span class="tok-k">if</span> (result == ARGAND_RESULT_OK) result = <span class="tok-f">argand_scene_command</span>(scene, (ArgandByteView){screen, <span class="tok-f">strlen</span>(screen)});
     <span class="tok-k">if</span> (result == ARGAND_RESULT_OK) result = <span class="tok-f">argand_scene_render</span>(scene, (ArgandCellSize){<span class="tok-n">72</span>, <span class="tok-n">1</span>}, &amp;frame);
-    <span class="tok-k">if</span> (result == ARGAND_RESULT_OK) result = <span class="tok-f">argand_ansi_present</span>(&amp;out, frame, <span class="tok-n">0</span>);
+    <span class="tok-k">if</span> (result == ARGAND_RESULT_OK) result = <span class="tok-f">argand_ansi_present</span>(&amp;out, frame, <span class="tok-k">NULL</span>, <span class="tok-n">0</span>);
     <span class="tok-k">if</span> (result != ARGAND_RESULT_OK) <span class="tok-f">fprintf</span>(stderr, <span class="tok-s">"argand_disk: %s\n"</span>, <span class="tok-f">argand_result_name</span>((int32_t)result));
     <span class="tok-f">argand_scene_destroy</span>(scene);
     <span class="tok-k">return</span> result != ARGAND_RESULT_OK;
@@ -190,11 +229,99 @@ label, a bar that takes the room that is left, and another label.</p>
 </code></pre></div>
 <p><code>./build/argand_motion --animate</code> shows movement: two labels on paths of
 their own and a progress bar, for six seconds. Ctrl+C stops it and puts your
-terminal back. With a number of milliseconds instead, it prints the one
-picture for that moment.</p>
+terminal back. Give it a number of milliseconds instead, and it prints the one
+picture for that moment. Every animation in Argand can do that, because your
+program hands over the time: you can stop it, step through it and test it.</p>
+<h2 id="one-program-in-five-languages"><a class="anchor" href="#one-program-in-five-languages">One program in five languages</a></h2>
+<p>Use the language you enjoy. The Signal meter is a component of its own, a row
+of twelve cells under a label, which <code>+</code> and <code>-</code> raise and lower and <code>q</code> ends.
+It is written once in each language, and given the same keys all five print the
+same frames, byte for byte. The TypeScript and Python tests check theirs
+against the C program's.</p>
+<div class="table"><table><thead><tr><th>Language</th><th>Program</th><th>Run it</th></tr></thead><tbody><tr><td>C</td><td><a href="https://github.com/arf-io/argand/blob/main/examples/signal-c/signal.c">examples/signal-c</a></td><td><code>cmake -S examples/signal-c -B build-signal -DCMAKE_PREFIX_PATH=&quot;$PWD/install&quot; &amp;&amp; cmake --build build-signal &amp;&amp; build-signal/argand_signal</code></td></tr><tr><td>Rust</td><td><a href="https://github.com/arf-io/argand/blob/main/bindings/rust/examples/signal.rs">bindings/rust/examples/signal.rs</a></td><td><code>cargo run --manifest-path bindings/rust/Cargo.toml --example signal</code></td></tr><tr><td>Go</td><td><a href="https://github.com/arf-io/argand/blob/main/bindings/go/examples/signal/main.go">bindings/go/examples/signal</a></td><td><code>go run -tags &quot;$ARGAND_GO_TAGS&quot; ./examples/signal</code>, in <code>bindings/go</code>, after <a href="../../docs/go/">argand-config</a></td></tr><tr><td>Python</td><td><a href="https://github.com/arf-io/argand/blob/main/bindings/python/examples/signal_meter.py">bindings/python/examples/signal_meter.py</a></td><td><code>python bindings/python/examples/signal_meter.py</code></td></tr><tr><td>TypeScript</td><td><a href="https://github.com/arf-io/argand/blob/main/bindings/typescript/examples/signal.mjs">bindings/typescript/examples/signal.mjs</a></td><td><code>node examples/signal.mjs</code>, in <code>bindings/typescript</code></td></tr></tbody></table></div>
+<p>This is the Python one, all of it. A component says how big it wants to be,
+paints itself, and answers keys; the tree does the rest.</p>
+<div class="code" data-lang="python" data-tab="python"><div class="code-head"><span class="code-lang">Python</span></div><pre tabindex="0"><code class="language-python"><span class="tok-s">"""A keyboard-controlled signal meter built using the installed wheel."""</span>
+
+<span class="tok-k">import</span> sys
+
+<span class="tok-k">from</span> argand <span class="tok-k">import</span> Component, Input, Tree
+<span class="tok-k">from</span> argand.raw <span class="tok-k">import</span> lib
+
+
+WIDTH = <span class="tok-n">12</span>
+INK = (<span class="tok-n">100</span>, <span class="tok-n">230</span>, <span class="tok-n">190</span>, <span class="tok-n">255</span>)
+BACKGROUND = (<span class="tok-n">24</span>, <span class="tok-n">32</span>, <span class="tok-n">46</span>, <span class="tok-n">255</span>)
+
+
+<span class="tok-k">class</span> <span class="tok-f">SignalMeter</span>(Component):
+    <span class="tok-k">def</span> <span class="tok-f">__init__</span>(self):
+        self.level = <span class="tok-n">4</span>
+
+    <span class="tok-k">def</span> <span class="tok-f">measure</span>(self, context, limits):
+        <span class="tok-k">return</span> WIDTH, <span class="tok-n">1</span>
+
+    <span class="tok-k">def</span> <span class="tok-f">paint</span>(self, context, assigned):
+        <span class="tok-k">for</span> column <span class="tok-k">in</span> <span class="tok-f">range</span>(<span class="tok-f">min</span>(WIDTH, assigned[<span class="tok-n">0</span>])):
+            glyph = <span class="tok-s">"#"</span> <span class="tok-k">if</span> column &lt; self.level <span class="tok-k">else</span> <span class="tok-s">"."</span>
+            context.<span class="tok-f">glyph</span>((column, <span class="tok-n">0</span>), glyph, <span class="tok-n">1</span>, INK, BACKGROUND)
+
+    <span class="tok-k">def</span> <span class="tok-f">event</span>(self, event):
+        key = event.key
+        <span class="tok-k">if</span> key <span class="tok-k">is</span> <span class="tok-k">None</span> <span class="tok-k">or</span> key[<span class="tok-n">2</span>] != lib.ARGAND_KEY_PRESS:
+            <span class="tok-k">return</span>
+        <span class="tok-k">if</span> key[<span class="tok-n">0</span>] == <span class="tok-f">ord</span>(<span class="tok-s">"+"</span>):
+            self.level = <span class="tok-f">min</span>(WIDTH, self.level + <span class="tok-n">1</span>)
+        <span class="tok-k">elif</span> key[<span class="tok-n">0</span>] == <span class="tok-f">ord</span>(<span class="tok-s">"-"</span>):
+            self.level = <span class="tok-f">max</span>(<span class="tok-n">0</span>, self.level - <span class="tok-n">1</span>)
+        <span class="tok-k">else</span>:
+            <span class="tok-k">return</span>
+        event.<span class="tok-f">consume</span>()
+        event.<span class="tok-f">invalidate</span>()
+
+
+<span class="tok-k">def</span> <span class="tok-f">render</span>(tree):
+    tree.<span class="tok-f">publish</span>(WIDTH, <span class="tok-n">2</span>)
+    frame = tree.frame
+    width, height = frame.size
+    <span class="tok-k">for</span> row <span class="tok-k">in</span> <span class="tok-f">range</span>(height):
+        column = <span class="tok-n">0</span>
+        line = []
+        <span class="tok-k">while</span> column &lt; width:
+            cell = frame.<span class="tok-f">cell</span>((column, row))
+            line.<span class="tok-f">append</span>(cell.glyph <span class="tok-k">if</span> cell.columns <span class="tok-k">else</span> <span class="tok-s">" "</span>)
+            column += <span class="tok-f">max</span>(<span class="tok-n">1</span>, cell.columns)
+        <span class="tok-f">print</span>(<span class="tok-s">""</span>.<span class="tok-f">join</span>(line), flush=<span class="tok-k">True</span>)
+
+
+<span class="tok-k">def</span> <span class="tok-f">main</span>():
+    <span class="tok-k">with</span> <span class="tok-f">Tree</span>() <span class="tok-k">as</span> tree:
+        root = tree.<span class="tok-f">mount_box</span>(kind=lib.ARGAND_BOX_LAYOUT_COLUMN)
+        tree.<span class="tok-f">mount_label</span>(<span class="tok-s">"Signal level"</span>, parent=root, foreground=INK, background=BACKGROUND)
+        meter = tree.<span class="tok-f">mount</span>(<span class="tok-f">SignalMeter</span>(), parent=root, focusable=<span class="tok-k">True</span>, hit_testable=<span class="tok-k">False</span>)
+        now = <span class="tok-n">0</span>
+        tree.<span class="tok-f">tick</span>(now)
+        <span class="tok-f">render</span>(tree)
+        tree.<span class="tok-f">set_focus</span>(meter)
+        <span class="tok-k">for</span> line <span class="tok-k">in</span> sys.stdin:
+            key = line[:<span class="tok-n">1</span>]
+            <span class="tok-k">if</span> key == <span class="tok-s">"q"</span>:
+                <span class="tok-k">break</span>
+            <span class="tok-k">if</span> key <span class="tok-k">in</span> (<span class="tok-s">"+"</span>, <span class="tok-s">"-"</span>):
+                now += <span class="tok-n">50_000</span>
+                tree.<span class="tok-f">tick</span>(now)
+                tree.<span class="tok-f">dispatch</span>(now, Input.<span class="tok-f">key</span>(key))
+                <span class="tok-f">render</span>(tree)
+
+
+<span class="tok-k">if</span> __name__ == <span class="tok-s">"__main__"</span>:
+    <span class="tok-f">main</span>()
+</code></pre></div>
 <h2 id="what-is-in-it"><a class="anchor" href="#what-is-in-it">What is in it</a></h2>
-<p>Each entry names the header to include, then its contract, which says
-exactly how it behaves, and a program in this repository that uses it.</p>
+<p>Quite a lot, so this is a list to wander through. Each entry names the header
+to include, then its contract, which says exactly how it behaves, and a program
+in this repository that uses it. The <a href="https://argand.dev/docs/components/">components' pages</a>
+show most of it running.</p>
 <h3 id="time-and-movement"><a class="anchor" href="#time-and-movement">Time and movement</a></h3>
 <ul>
 <li><code>&lt;argand/animation.h&gt;</code> and <code>&lt;argand/motion.h&gt;</code>: tweens, keyframes,
@@ -301,7 +428,9 @@ colours would, or in a palette of your own.
 <a href="https://github.com/arf-io/argand/blob/main/tests/consumer/color_reduction.c">Example</a></li>
 </ul>
 <h3 id="skies-weather-and-backgrounds"><a class="anchor" href="#skies-weather-and-backgrounds">Skies, weather and backgrounds</a></h3>
-<p>Weather, skies and stage backgrounds are in <code>Argand::spatial</code>.</p>
+<p>This is where the snow globe lives. All of it is asked for by name, and it runs
+behind your own screen or in a panel of it. Weather, skies and stage backgrounds
+are in <code>Argand::spatial</code>.</p>
 <ul>
 <li><code>&lt;argand/particle.h&gt;</code> and <code>&lt;argand/particle_effect.h&gt;</code>: particles with
 trails, and ready bursts, nova, glitter, rain, snow, embers, leaves, sparks,
@@ -334,6 +463,39 @@ braille. <a href="../../docs/contracts/#stage-backgrounds">Stage backgrounds</a>
 digits four cells by five.
 <a href="../../docs/contracts/#stage-inks-and-the-stage-digit-face">Stage inks</a></li>
 </ul>
+<h3 id="sending-only-what-changed"><a class="anchor" href="#sending-only-what-changed">Sending only what changed</a></h3>
+<ul>
+<li><code>&lt;argand/damage.h&gt;</code>: every publish of a tree has a generation and its
+damage: up to eight rectangles (<code>ARGAND_DAMAGE_RECTS</code>) that hold every cell
+that changed, or the reason the whole frame was painted, such as a resize,
+a layout change or a post-process. The terminal differ
+(<code>argand_ansi_diff_present</code>) and the POSIX, GTK and web hosts read it and
+keep the rows it leaves alone, and a frame sink (<code>ArgandFrameSink</code>) is given
+it with each frame. A quiet screen sends nothing.
+<a href="https://github.com/arf-io/argand/blob/main/tests/consumer/damage.c">Example</a> ·
+<a href="../../docs/abi-changes/">What changed in the interface since the first release</a></li>
+</ul>
+<h3 id="packs-and-the-colour-picker"><a class="anchor" href="#packs-and-the-colour-picker">Packs, and the colour picker</a></h3>
+<ul>
+<li><a href="../../docs/packs/">Component packs</a>: finished pieces placed by name, such as a
+gauge, a prompt or a title that writes itself, each with its movement, its
+colours from a page palette, and what it does when somebody uses it. A pack
+is one JSON file, so it works in C, in the four bindings and in Argand Stage.</li>
+<li><code>&lt;argand/color_picker.h&gt;</code>: one colour, chosen in any of seven colour spaces,
+on a field of two channels or a wheel, with a track for each channel, the
+colour typed as <code>#rrggbb</code> or in words, the colours that go with it, and
+palettes to take one from. It is a component
+(<code>argand_color_picker_view_mount</code>), an object for a program that paints its
+own pages, and a pack of ten entries (<code>packs/color_picker.json</code>) for a
+picker that should look or behave another way.</li>
+</ul>
+<h3 id="limits-you-choose"><a class="anchor" href="#limits-you-choose">Limits you choose</a></h3>
+<p>Every limit the library keeps is an option with a default, and a record of
+zeroes gives the defaults. <code>ArgandSceneOptions</code> sets how many values,
+triggers, schedules, elements and resources a scene holds, how deep and long
+its JSON may be, and how long an id or an event path is (256 bytes when it
+says nothing). <code>ArgandStoreOptions</code> sets the longest path in a value store
+(1024 bytes when it says nothing).</p>
 <h3 id="keeping-a-screen-up-to-date"><a class="anchor" href="#keeping-a-screen-up-to-date">Keeping a screen up to date</a></h3>
 <ul>
 <li><code>&lt;argand/scene.h&gt;</code>: a whole screen from JSON commands, as in the program
@@ -361,7 +523,7 @@ bring it back.
 <div class="code" data-lang="sh"><div class="code-head"><span class="code-lang">Shell</span></div><pre tabindex="0"><code class="language-sh">cmake --install build --prefix <span class="tok-s">"$PWD/install"</span>
 </code></pre></div>
 <p>In your project's <code>CMakeLists.txt</code>:</p>
-<div class="code" data-lang="cmake"><div class="code-head"><span class="code-lang">CMake</span></div><pre tabindex="0"><code class="language-cmake"><span class="tok-k">find_package</span>(Argand <span class="tok-n">0.1</span> CONFIG REQUIRED)
+<div class="code" data-lang="cmake"><div class="code-head"><span class="code-lang">CMake</span></div><pre tabindex="0"><code class="language-cmake"><span class="tok-k">find_package</span>(Argand <span class="tok-n">0.3</span> CONFIG REQUIRED)
 <span class="tok-k">target_link_libraries</span>(my_app PRIVATE Argand::argand)
 </code></pre></div>
 <p>and configure it with <code>-DCMAKE_PREFIX_PATH=/absolute/path/to/install</code>. The
@@ -369,7 +531,7 @@ installed package has the headers, a static library, its CMake files, and the
 licences of the SDK and of the Unicode data. It builds from this
 checkout alone.</p>
 <p>Two more parts are separate. For 3D (cameras, meshes, projection, picking, contact), ask for <code>spatial</code>:</p>
-<div class="code" data-lang="cmake"><div class="code-head"><span class="code-lang">CMake</span></div><pre tabindex="0"><code class="language-cmake"><span class="tok-k">find_package</span>(Argand <span class="tok-n">0.1</span> CONFIG REQUIRED COMPONENTS spatial)
+<div class="code" data-lang="cmake"><div class="code-head"><span class="code-lang">CMake</span></div><pre tabindex="0"><code class="language-cmake"><span class="tok-k">find_package</span>(Argand <span class="tok-n">0.3</span> CONFIG REQUIRED COMPONENTS spatial)
 <span class="tok-k">target_link_libraries</span>(my_app PRIVATE Argand::spatial)
 </code></pre></div>
 <p><a href="../../docs/contracts/#spatial-transforms-paths-and-cameras">Spatial contract</a>
@@ -397,13 +559,17 @@ cmake --build build-sanitize
 ctest --test-dir build-sanitize --output-on-failure
 </code></pre></div>
 <h2 id="components-of-your-own"><a class="anchor" href="#components-of-your-own">Components of your own</a></h2>
-<p>A component is a few callbacks: how big it wants to be, how to draw it, what
-to do with a key or a click, and when it next needs to change. The ones in
-the library are made the same way, with <code>&lt;argand/component.h&gt;</code>. Start with the
+<p>Sooner or later you will want something that is not in the library, and that is
+where it becomes yours. A component is a few callbacks: how big it wants to be,
+how to draw it, what to do with a key or a click, and when it next needs to
+change. The ones in the library are made the same way, with
+<code>&lt;argand/component.h&gt;</code>, so yours can do all that they can. Start with the
 <a href="../../docs/custom-component/">custom component tutorial</a>; the rules are in the
 <a href="../../docs/contracts/#component-tree-and-publication">component contract</a>, and
 <a href="https://github.com/arf-io/argand/blob/main/tests/consumer/component.c">an animated one</a> is in the tests.</p>
 <h2 id="where-a-program-can-run"><a class="anchor" href="#where-a-program-can-run">Where a program can run</a></h2>
+<p>You write the program once. What shows it is a host, and you can give it more
+than one at the same time.</p>
 <ul>
 <li><strong>A terminal.</strong> Link <code>Argand::posix_host</code> and include
 <code>&lt;argand/posix_host.h&gt;</code>. Open the host with what the terminal can do and
@@ -438,8 +604,37 @@ them with a host of your own.</li>
 <a href="../../docs/quickstart/">quickstart</a> builds Field Log, which has an input line, a
 list, a progress bar, a page to scroll and a component of its own. The
 <a href="../../docs/controls/">control reference</a> has the keys.</p>
+<h2 id="roadmap"><a class="anchor" href="#roadmap">Roadmap</a></h2>
+<ul>
+<li><strong>0.3</strong>, this release: Argand Stage, the drawing program that was called the
+Studio. What you place follows its component when that changes, the desk shows
+which component in a chain set each value, and your own components stand on
+the shelf beside the ones they are made from. Most limits are settings with a
+stock value. The exhibit with one model has twelve, each with an entrance and
+an excuse. And in tmux a screen sends only what changed.
+<a href="../../docs/abi-changes/">What changed since the first release</a>.</li>
+<li><strong>0.x</strong>: point releases on the way to 1.0, each with its changes noted.</li>
+<li><strong>1.0</strong>: the C interface settled for the 1.x releases, once the rest is in.
+The limits still fixed inside the library become settings too. A program
+chooses its renderer. And the interface is checked against what later releases
+need (inputs, worlds, renderers), so each can be added to it without changing
+what is there.</li>
+<li><strong>1.1</strong>: the everyday parts screens keep asking for, and the gaps people and
+agents using Argand report. The application kit publishes only when
+something changed, and the TypeScript binding's page presenter uploads only
+the cells that changed.</li>
+<li><strong>1.2</strong>: native renderers. A tree drawn by the graphics processor, through
+OpenGL, Vulkan, Metal and Direct3D 11, or by WebGPU and WebGL2 in a browser,
+and reduced to cells for a terminal. The renderer joins each host's options
+at the end of the record, so 1.0 programs keep building.</li>
+<li><strong>Later</strong>: point releases for the rest. Two aims measure the renderer: a
+first-person 3D game and a world of blocks, drawn in cells at the speed a
+terminal can show them.</li>
+</ul>
+<p>Report what you need at <a href="https://github.com/arf-io/argand/issues">https://github.com/arf-io/argand/issues</a>.</p>
 <h2 id="contributing"><a class="anchor" href="#contributing">Contributing</a></h2>
-<p>People and agents are both welcome. A pull request needs tests that show the
+<p>Come play with us! People and agents are both welcome, and we would love to see
+what you make. A pull request needs tests that show the
 change works and that it refuses bad input, at least 70% line coverage of
 what changed, and checks that pass; <a href="../../docs/contributing/">CONTRIBUTING.md</a> has
 the details. <a href="../../docs/llms/">LLMs.md</a> is a guide for language
@@ -455,6 +650,7 @@ knowledge as agent skills, split by task and installed with the SDK. Report bugs
 <li><a href="../../docs/modules/">Component catalog</a></li>
 <li><a href="../../docs/scene/">JSON scene layer</a></li>
 <li><a href="../../docs/packs/">Component packs</a></li>
+<li><a href="../../docs/abi-changes/">Changes to the C interface since the first release</a></li>
 <li><a href="../../docs/areas/">Reference by area</a></li>
 <li><a href="../../docs/contracts/">Public contracts</a></li>
 <li><a href="../../docs/bindings/">Language bindings</a></li>
@@ -464,13 +660,14 @@ knowledge as agent skills, split by task and installed with the SDK. Report bugs
 <p class="dx-source"><a class="dx-edit" href="https://github.com/arf-io/argand/blob/main/README.md"><svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg>Edit this page</a><span>This page is <code>README.md</code> in the repository.</span></p>
 <nav class="dx-pager" aria-label="Previous and next pages"><a class="dx-next" href="../../docs/quickstart/" rel="next"><span class="dx-pager-label">Next<svg class="ico" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 6 6-6 6"/></svg></span><span class="dx-pager-title">Quickstart</span></a></nav>
 </main>
-<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#see-it-running">See it running</a></li><li class="l2"><a href="#examples-to-run">Examples to run</a></li><li class="l3"><a href="#you-decide-how-it-looks">You decide how it looks</a></li><li class="l2"><a href="#build-it">Build it</a></li><li class="l2"><a href="#what-is-in-it">What is in it</a></li><li class="l3"><a href="#time-and-movement">Time and movement</a></li><li class="l3"><a href="#text">Text</a></li><li class="l3"><a href="#parts-for-a-screen">Parts for a screen</a></li><li class="l3"><a href="#drawing-and-colour">Drawing and colour</a></li><li class="l3"><a href="#skies-weather-and-backgrounds">Skies, weather and backgrounds</a></li><li class="l3"><a href="#keeping-a-screen-up-to-date">Keeping a screen up to date</a></li><li class="l2"><a href="#use-it-in-your-own-project">Use it in your own project</a></li><li class="l2"><a href="#components-of-your-own">Components of your own</a></li><li class="l2"><a href="#where-a-program-can-run">Where a program can run</a></li><li class="l2"><a href="#contributing">Contributing</a></li><li class="l2"><a href="#documentation">Documentation</a></li></ul></nav></div>
+<nav class="dx-toc" aria-label="On this page"><p class="dx-toc-title">On this page</p><ul><li class="l2"><a href="#see-it-running">See it running</a></li><li class="l2"><a href="#examples-to-run">Examples to run</a></li><li class="l3"><a href="#you-decide-how-it-looks">You decide how it looks</a></li><li class="l2"><a href="#build-it">Build it</a></li><li class="l2"><a href="#one-program-in-five-languages">One program in five languages</a></li><li class="l2"><a href="#what-is-in-it">What is in it</a></li><li class="l3"><a href="#time-and-movement">Time and movement</a></li><li class="l3"><a href="#text">Text</a></li><li class="l3"><a href="#parts-for-a-screen">Parts for a screen</a></li><li class="l3"><a href="#drawing-and-colour">Drawing and colour</a></li><li class="l3"><a href="#skies-weather-and-backgrounds">Skies, weather and backgrounds</a></li><li class="l3"><a href="#sending-only-what-changed">Sending only what changed</a></li><li class="l3"><a href="#packs-and-the-colour-picker">Packs, and the colour picker</a></li><li class="l3"><a href="#limits-you-choose">Limits you choose</a></li><li class="l3"><a href="#keeping-a-screen-up-to-date">Keeping a screen up to date</a></li><li class="l2"><a href="#use-it-in-your-own-project">Use it in your own project</a></li><li class="l2"><a href="#components-of-your-own">Components of your own</a></li><li class="l2"><a href="#where-a-program-can-run">Where a program can run</a></li><li class="l2"><a href="#roadmap">Roadmap</a></li><li class="l2"><a href="#contributing">Contributing</a></li><li class="l2"><a href="#documentation">Documentation</a></li></ul></nav></div>
 <footer class="site">
-<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.1.0">Argand SDK 0.1.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
-<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../studio/">Studio</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
+<p class="built">Argand is built with Argand</p>
+<p><a href="https://github.com/arf-io/argand/releases/tag/Argand-v0.3.0">Argand SDK 0.3.0</a> &middot; Apache License 2.0 &middot; &copy; 2026 Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V. &middot; Headings in <a href="../../licences/alfa-slab-one.txt">Alfa Slab One</a></p>
+<nav aria-label="Footer"><a href="../../gallery/">Gallery</a><a href="../../stage/">Argand Stage</a><a href="../../docs/">Docs</a><a href="../../catalogue/">Catalogue</a><a href="../../workshop/">Workshop</a><a href="https://github.com/arf-io/argand">Source</a></nav>
 </footer>
 
 <script type="module" src="../../js/docs.mjs?v=ac860944abd3"></script>
-<script type="module" src="../../js/live.mjs?v=d611f53a7c72"></script>
+<script type="module" src="../../js/live.mjs?v=902582d001f5"></script>
 </body>
 </html>

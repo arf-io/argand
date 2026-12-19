@@ -8,7 +8,7 @@
 //   {input: ['key' | 'text' | 'pointer' | 'wheel', ...]}   what App's own method of that name takes; answered only by
 //                                                      {ended: true}, when the program has left
 //   {failed: text}                                     instead of either, and then nothing more
-import {App, Files} from './host.mjs?v=00f42fd4e63c';
+import {App, Files} from './host.mjs?v=6c2ba85fdd73';
 
 const INPUT = new Set(['key', 'text', 'pointer', 'wheel']);
 

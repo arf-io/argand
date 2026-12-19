@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://raw.githubusercontent.com; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#120a13">
+<title>Argand Stage</title>
+<meta name="description" content="Build a terminal screen in the browser: place the parts, animate them on a timeline and export a program in C, Rust, Go, Python or TypeScript.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Argand">
+<meta property="og:title" content="Argand Stage">
+<meta property="og:description" content="Build a terminal screen in the browser: place the parts, animate them on a timeline and export a program in C, Rust, Go, Python or TypeScript.">
+<meta property="og:url" content="https://argand.dev/studio/">
+<link rel="canonical" href="https://argand.dev/studio/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23120a13'/%3E%3Cpath d='M7 25L16 7l9 18M10.5 18.5h11' fill='none' stroke='%23ff8b3d' stroke-width='2.6' stroke-dasharray='1.2 2.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../site.css?v=4bedafb5a4a2">
+</head>
+<body class="app">
+<a class="skip" href="#content">Skip to the content</a>
+<main id="content">
+<div class="stage interactive" data-app="studio" data-keys="page" data-wheel="always" data-tab data-tray="tray" data-models="model-file" data-min-columns="80" data-min-rows="24"><canvas tabindex="0" role="img" aria-label="The Argand Stage, with a shelf of parts, a stage to place them on, a panel of their settings and a timeline. Press the question mark for help."></canvas><p class="poster">Loading Argand Stage</p></div>
+<div class="sr-only"><h1>Argand Stage</h1><p>Argand Stage is a terminal program for building terminal screens. Click a part on the shelf to place it in the middle of the stage. Open <strong>samples</strong> to start from one of six complete screens.</p><p>Save keeps a screen in this browser&rsquo;s library. Export downloads one zip file with the scene document and a program in each of C, Rust, Go, Python and TypeScript. Saved screens can be downloaded from the bottom right of the window.</p><p>To bring in a file, choose <strong>open a file</strong> at the bottom right or drop it on Argand Stage. Your files stay in your browser.</p><ul><li>A Wavefront OBJ file (up to 6 MiB) becomes a Model on the screen. The browser keeps it across reloads, and a saved screen carries it.</li><li>A program in C, Rust, Go, Python or TypeScript (up to 16 MiB) is read and never run. Argand Stage opens the scene commands it finds, and the import sheet (press I) lists each line it could not read. A program that Argand Stage exported opens as its original project.</li><li>A screen saved as a .json file opens as a project.</li><li>A TheDraw font (.tdf) becomes a font of the screen. If a setting that asks for a file is selected, the file goes there.</li></ul><p><a href="../">Back to Argand</a></p></div>
+</main>
+<a class="way-out" href="../">&larr; argand</a>
+<div class="tray" id="tray" aria-label="Files Argand Stage wrote" aria-live="polite"></div>
+<label class="models">open a file<input type="file" id="model-file" hidden></label>
+<script type="module" src="../js/site.mjs?v=15ebd20927c7"></script>
+</body>
+</html>

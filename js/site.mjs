@@ -1,10 +1,10 @@
 // What the pages do: start the Argand applications on their stages,
 // switch code tabs, and hand a full-window application its files.
-import {App, Stage, Files, keptDirectories} from './host.mjs?v=00f42fd4e63c';
-import {Front} from './front.mjs?v=fd2555c98b7e';
+import {App, Stage, Files, keptDirectories} from './host.mjs?v=6c2ba85fdd73';
+import {Front} from './front.mjs?v=3ceebb7a598f';
 import {Console} from './console.mjs?v=dbdd9aa0feff';
-import {tray} from './downloads.mjs?v=da0d529235c0';
-import {demo} from './demo.mjs?v=db944526fe13';
+import {tray} from './downloads.mjs?v=79034a6fb827';
+import {demo} from './demo.mjs?v=a84ec35148b7';
 
 // Before any stage starts, so that what starting says is heard too. The
 // Gallery's Logbook reads it; nothing of it is stored or sent.
@@ -12,7 +12,7 @@ const heard = new Console().listen(window);
 
 const here = new URL('.', import.meta.url);          // .../js/
 const root = new URL('..', here);                    // the site's root
-const VERSIONS = {"front":"bda9cab309af","gallery":"a176ad139027","studio":"5d6b2673f22e","play":"25c1cab7a733","parts":"8eede11d8f36"};                     // filled by the build: a hash of each program's content
+const VERSIONS = {"front":"b39c03dad778","gallery":"44d77b0cc773","studio":"2249a41b6334","play":"e772d7e4134d","parts":"90b09c3b826a"};                     // filled by the build: a hash of each program's content
 const wasm = name => new URL(`wasm/${name}.wasm${VERSIONS[name] ? `?v=${VERSIONS[name]}` : ''}`, root).href;
 
 const number = (el, name, fallback) => (el.dataset[name] === undefined ? fallback : Number(el.dataset[name]));
@@ -23,7 +23,7 @@ const number = (el, name, fallback) => (el.dataset[name] === undefined ? fallbac
 //        data-cell="9" data-columns="170" data-rows="50" data-min-columns="132"
 //        data-demo="studio"><canvas></canvas><p class="poster">…</p></div>
 // It starts when it nears the viewport and runs while it is on screen.
-// A stage that only demonstrates (the Studio on the front page) takes no keys
+// A stage that only demonstrates (Argand Stage on the front page) takes no keys
 // and no wheel, and the page lays a link over it that opens the application
 // in the whole window, so no click reaches the application either.
 async function start(el) {
@@ -47,7 +47,7 @@ async function start(el) {
             return;
         }
         const files = new Files();
-        // The Studio's library lives in this browser, and so do the models dropped on its page.
+        // Argand Stage's library lives in this browser, and so do the models dropped on its page.
         // The Gallery's journal (Starwrite) is kept here too: nothing a person writes leaves the browser.
         const kept = keptDirectories(el.dataset.app, el.dataset);
         if (kept.length) await files.persist(...kept);
@@ -93,11 +93,11 @@ function stages() {
 }
 
 // TheDraw fonts of the tdfiglet collection, by their path in its repository:
-// the Studio asks on its output ("argand:fetch-tdf fonts/NAME.tdf"), the
+// Argand Stage asks on its output ("argand:fetch-tdf fonts/NAME.tdf"), the
 // page fetches the file from GitHub's raw file host (the only address the
 // page's Content-Security-Policy lets it reach besides itself), writes it to
 // /tdfiglet/PATH, keeps it in this browser and pastes that path back, which
-// loads it. A failed fetch pastes the path anyway and the Studio says why.
+// loads it. A failed fetch pastes the path anyway and Argand Stage says why.
 // ?tdfiglet=/PATH/ reads them from this site instead (a test's mirror).
 const TDFIGLET = 'https://raw.githubusercontent.com/arf-io/tdfiglet/master/';
 const ASKS = 'argand:fetch-tdf ';
@@ -135,18 +135,18 @@ export function drawn(stage, frames) {
 }
 
 // Files of one's own: a file picked, or dropped on the stage, is written into
-// the application's files and its path pasted into the Studio, as a terminal
+// the application's files and its path pasted into Argand Stage, as a terminal
 // pastes the path of a file dragged onto it. A Wavefront OBJ file goes under
-// /models and the Studio reads it into a Model; it is kept in this browser
-// (IndexedDB), and after a reload the page hands the last one to the Studio
+// /models and Argand Stage reads it into a Model; it is kept in this browser
+// (IndexedDB), and after a reload the page hands the last one to Argand Stage
 // again; a screen saved to the library carries its model with it. A program
 // in C, Rust, Go, Python or TypeScript, or a design (.json), goes under
-// /imports and the Studio opens it as a project, reading it without running
+// /imports and Argand Stage opens it as a project, reading it without running
 // it. Any other file goes under /files: the row of the desk that asks for one
-// takes it, or the Studio says that nothing does. Nothing leaves the browser.
+// takes it, or Argand Stage says that nothing does. Nothing leaves the browser.
 const LAST = 'argand-studio-last-model';
 const PROGRAM = /\.(c|h|rs|go|py|ts|mts|tsx|json)$/i;
-// The Studio says how large a file may be; more than this is not read for it to say so.
+// Argand Stage says how large a file may be; more than this is not read for it to say so.
 const MOST = 64 * 1024 * 1024;
 
 function models(el, app, files, input) {
@@ -167,7 +167,7 @@ function models(el, app, files, input) {
     };
     let last = null;
     try { last = localStorage.getItem(LAST); } catch { /* no storage: nothing to show again */ }
-    // Once the Studio has drawn itself: a path it is given before that goes nowhere, and on a busy machine the first
+    // Once Argand Stage has drawn itself: a path it is given before that goes nowhere, and on a busy machine the first
     // frames come later than any fixed pause.
     if (last && files.get(last)) drawn(el.stage, 3).then(() => app.text(last, true));
     el.addEventListener('dragover', event => {

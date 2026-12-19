@@ -6,15 +6,15 @@
 //
 // and [data-component], a component's page, where the look, what it is drawn with and its colours are chosen, and the code
 // beside the picture follows. What runs is the document that the code shows.
-import {App, Stage, compile} from './host.mjs?v=00f42fd4e63c';
-import {Files} from './files.mjs?v=a24d40c61dd9';
+import {App, Stage, compile} from './host.mjs?v=6c2ba85fdd73';
+import {Files} from './files.mjs?v=4b061c02fcbe';
 import {LANGUAGES, document as documentOf, withLook} from './program.mjs?v=524549ad6f4f';
 import {highlight} from './highlight.mjs?v=d76c31261e43';
 
 const $ = (selector, from = document) => from.querySelector(selector);
 const $$ = (selector, from = document) => [...from.querySelectorAll(selector)];
 const root = new URL(document.documentElement.dataset.root ?? '../../', location.href);
-const VERSIONS = {"front":"bda9cab309af","gallery":"a176ad139027","studio":"5d6b2673f22e","play":"25c1cab7a733","parts":"8eede11d8f36"};
+const VERSIONS = {"front":"b39c03dad778","gallery":"44d77b0cc773","studio":"2249a41b6334","play":"e772d7e4134d","parts":"90b09c3b826a"};
 const programs = new Map(), fetched = new Map();
 const once = (map, key, make) => { if (!map.has(key)) map.set(key, make()); return map.get(key); };
 const program = name => once(programs, name, () => compile(new URL(`wasm/${name}.wasm${VERSIONS[name] ? `?v=${VERSIONS[name]}` : ''}`, root)));
