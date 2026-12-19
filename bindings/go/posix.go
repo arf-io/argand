@@ -22,8 +22,8 @@ func ProbeTerminal(inputFD, outputFD int32) (TerminalReport, error) {
 	caps := out.capabilities
 	return TerminalReport{
 		InputTTY: bool(out.input_tty), OutputTTY: bool(out.output_tty), HostAvailable: bool(out.host_available),
-		Interactive: bool(caps.interactive), UTF8: bool(caps.utf8), HalfBlocks: bool(caps.half_blocks),
-		Braille: bool(caps.braille), Pointer: bool(caps.pointer), BracketedPaste: bool(caps.bracketed_paste),
+		Interactive: bool(caps.interactive), UTF8: bool(caps.utf8), HalfBlocks: caps.glyphs&C.ARGAND_GLYPH_SET_HALF_BLOCKS != 0,
+		Braille: caps.glyphs&C.ARGAND_GLYPH_SET_BRAILLE != 0, Pointer: bool(caps.pointer), BracketedPaste: bool(caps.bracketed_paste),
 		ColorMode: uint32(caps.color), AmbiguousWidth: uint32(caps.width.ambiguous), EmojiWidth: uint32(caps.width.emoji),
 	}, err
 }

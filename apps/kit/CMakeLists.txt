@@ -1,6 +1,6 @@
 # The Argand app kit: a static library on the installed SDK.
 #
-# Built two ways. As part of apps/ (add_subdirectory), for the Studio, the
+# Built two ways. As part of apps/ (add_subdirectory), for Argand Stage, the
 # Gallery and the Front. Or on its own, to install it as the ArgandKit
 # package beside the SDK, for applications outside this repository:
 #   cmake -S apps/kit -B build-kit -DCMAKE_PREFIX_PATH=/path/to/argand-install
@@ -24,10 +24,10 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
     endif()
     if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
         set(AK_WEB_PAGE ON)
-        find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial)
+        find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial)
     else()
         set(AK_WEB_PAGE OFF)
-        find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS spatial posix_host OPTIONAL_COMPONENTS web_host gpu)
+        find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial posix_host OPTIONAL_COMPONENTS web_host gpu)
     endif()
     set(AK_KIT_INSTALL ON)
 else()

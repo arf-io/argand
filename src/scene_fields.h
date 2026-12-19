@@ -29,8 +29,8 @@ extern const ArgandSceneField style_fields[2], insets_fields[4], width_fields[2]
 ArgandCellStyle style_of(ArgandSceneArg o);
 ArgandBoxInsets insets_of(ArgandSceneArg o);
 ArgandWidthPolicy width_of(ArgandSceneArg o);
-ArgandGlyphPattern pattern_of(ArgandSceneArg o);
-ArgandGlyphRamp ramp_of(ArgandSceneArg o);
+ArgandResult pattern_of(ArgandSceneContext *c, ArgandSceneArg o, ArgandGlyphPattern *out);
+ArgandResult ramp_of(ArgandSceneContext *c, ArgandSceneArg o, ArgandGlyphRamp *out);
 ArgandBorderGlyphs border_of(ArgandSceneArg o);
 ArgandExtentRange extent_of(ArgandSceneArg o);
 ArgandBoxItem box_item_of(ArgandSceneArg o);
@@ -46,7 +46,7 @@ ArgandResult scene_register_views(ArgandScene *scene);
 ArgandResult scene_page_palette(ArgandSceneContext *c, const char *field, ArgandSceneArg name, ArgandPagePalette *out);
 /* scene_shader.c: the shader of a shade element, whose options already say what is shown where it cannot be drawn. The
  * options are then those of the shader, with that as its fallback. */
-extern const ArgandSceneField scene_shader_fields[6];
+extern const ArgandSceneField scene_shader_fields[9];
 ArgandResult scene_shader_of(ArgandSceneContext *c, ArgandSceneArg arg, ArgandShadeViewOptions *options);
 /* scene_picker.c */
 ArgandResult scene_register_pickers(ArgandScene *scene);

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandGraph3d LANGUAGES C)
 
-find_package(Argand 0.1 CONFIG REQUIRED COMPONENTS argand spatial)
+find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS argand spatial)
 
 add_executable(graph_3d main.c graph3d_art.c)
 target_link_libraries(graph_3d PRIVATE Argand::spatial)

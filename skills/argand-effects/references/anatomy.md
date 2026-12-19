@@ -3,7 +3,7 @@
 Contents: [the six parts](#the-six-parts) · [1. the header](#1-the-header) ·
 [2. replaceable formulas](#2-replaceable-formulas) ·
 [3. the scene field](#3-the-scene-field) · [4. the consumer test](#4-the-consumer-test) ·
-[5. the Studio starter](#5-the-studio-starter) · [6. the docs row](#6-the-docs-row) ·
+[5. Argand Stage starter](#5-argand-stage-starter) · [6. the docs row](#6-the-docs-row) ·
 [the build and the bindings](#the-build-and-the-bindings) ·
 [two shapes of constructor](#two-shapes-of-constructor)
 
@@ -16,15 +16,15 @@ Open the files beside this page; the names below are the ones in them.
 | Implementation | `src/sky.c`, `src/sky_internal.h` |
 | Scene field | `src/scene_spatial.c`: `SKY_FIELDS`, `sky_option_fields`, `stock_sky`, `scene_backdrop_layers` |
 | Consumer test | `tests/consumer/sky.c`, registered in `CMakeLists.txt` as `sky` |
-| Studio starters | `apps/studio/starters.json`, group `SKY` |
+| Argand Stage starters | `apps/studio/starters.json`, group `SKY` |
 | Docs | `docs/areas/camera.md` |
 
 ## The six parts
 
 LLMs.md, "Extending the engine", names them: a header that lists and
 builds by name with a parameters record where zero is stock; every formula
-replaceable; a scene field with the names as choices; a consumer test; a
-Studio starter after its group; a paragraph and a row in `docs/areas/`.
+replaceable; a scene field with the names as choices; a consumer test; an
+Argand Stage starter after its group; a paragraph and a row in `docs/areas/`.
 
 ## 1. The header
 
@@ -36,7 +36,7 @@ Studio starter after its group; a paragraph and a row in `docs/areas/`.
   checks the code against it, and the test checks a sample of the haze
   against it (`haze_level_at` in the test).
 - **Lists the names.** `argand_sky_count()`, `argand_sky_info(index, &info)`
-  (`ArgandSkyInfo` is `name` and `description`) and `argand_sky_find(name,
+  (`ArgandNameInfo` is `name` and `description`) and `argand_sky_find(name,
   &index)`, which returns `ARGAND_RESULT_INVALID_ARGUMENT` for an unknown name.
 - **Builds one by name.** `argand_sky_create(allocator, name, options, &sky)`,
   `argand_sky_destroy`, and `argand_sky_update(sky, options)`, which validates as
@@ -47,7 +47,7 @@ Studio starter after its group; a paragraph and a row in `docs/areas/`.
   comment above the record lists each member's stock value and range
   ("haze_depth 0.6, 0..1"); out of range or not finite is refused.
 
-In `src/sky.c` the names are one table, `fields[]` of `ArgandSkyInfo`, and the
+In `src/sky.c` the names are one table, `fields[]` of `ArgandNameInfo`, and the
 listing functions read it. `argand_sky_init_` does the validation in one
 place: unknown `set` bits (`set & ~0x3ffffu`) and enum values out of range
 are `ARGAND_RESULT_INVALID_ARGUMENT`; numbers outside their range or not
@@ -139,19 +139,24 @@ window background: the observatory variant changes the field and flies its own s
 sky scene fields: a layer's sky and the window background's variant and cell ink draw the C calls' frames (18 of 18), bad input is refused, and help lists all 7 fields and both starfields
 ```
 
-## 5. The Studio starter
+## 5. Argand Stage starter
 
 `apps/studio/starters.json` is one array; each entry has `group`, `label`,
 `op`, `mark`, `hint`, `width`, `height`, `fields` and optionally `parts`
 (resources it needs, ids starting `$id`). Colours are tokens (`$ink`,
-`$text`, `$a`) that the Studio resolves to its current palette
+`$text`, `$a`) that Argand Stage resolves to its current palette
 (`starter_resolve` in `apps/studio/vocab.c`). The newest sky, "Haze sky",
 is the last entry of the `SKY` block: new starters go after the existing
-entries of their group, because scripted tests click fixed shelf rows
-(`click 8 35` in `apps/studio/test/demo.script`). The every-kind test in
-`apps/studio/test/run.py` also finds each starter by typing its label or
-hint into the shelf filter, so a new label or hint must be the first
-match for itself.
+entries of their group, because the shelf's filter lists them in that
+order. The shelf itself lists `packs/components.json`, where a starter
+is a look of a component: arrange the new one in
+`tools/packs/components_index.py` (the Haze sky is the `same` of the
+Haze field's look in `backgrounds()`), after that component's looks,
+and run the script. Scripted tests click fixed rows of that list
+(`click 8 27` in `apps/studio/test/demo.script` places the Progress
+bar). The every-kind test in `apps/studio/test/run.py` also finds each
+starter by typing its label or hint into the shelf filter, so a new
+label or hint must be the first match for itself.
 
 ## 6. The docs row
 

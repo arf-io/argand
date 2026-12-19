@@ -1,7 +1,7 @@
 # Widget Sheet
 
-Look at any of 19 kinds of widget by itself, resting or in use, and try the
-options that change how it looks. They are made from the SDK's own
+A fitting room for widgets. Take any of 19 kinds by itself, resting or in use, and
+try on the options that change how it looks. They are made from the SDK's own
 components: label, panel, rule, button, item, cursor, progress, plot, digits,
 checkbox, choice and scrollbar. The widget is drawn at column 8, row 5 of an
 80 × 24 frame.

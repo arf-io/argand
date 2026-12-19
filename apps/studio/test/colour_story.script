@@ -1,6 +1,6 @@
 # size 120x36
 # args story.argand.json
-# 1 to 8 give the Studio and the pieces placed next other colours: it says so,
+# 1 to 8 give Argand Stage and the pieces placed next other colours: it says so,
 # marks the screen as changed, and undo and redo take the colours along. The
 # story's colours in the colour picker say whose they are and what a click on
 # one is for, and the one that is kept is said.

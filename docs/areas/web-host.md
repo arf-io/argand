@@ -1,6 +1,8 @@
 # Web host
 
-The web host shows a tree in a browser on the same machine and takes the
+Start a terminal program with the web host in it, open the address it gives you,
+and the same program is in your browser, keys and pointer included. The web host
+shows a tree in a browser on the same machine and takes the
 browser's keyboard, text, paste, pointer and wheel input back, from the
 same process. It listens on a loopback address (127.0.0.1 by default) over
 HTTP and WebSocket and serves one self-contained page, which draws the
@@ -37,7 +39,8 @@ configure step finds Python 3 (it generates the page from
 | `view_only` | input allowed | Discards every browser's input except the lead's `resize`. |
 | `size`, `min_size`, `max_size` | follow the first browser; 20x6; 400x120 | DRIVE only; at most 1024x512 and 50,000 cells on the wire. |
 | `matte`, `motion` | black, full motion | As the terminal host's. |
-| `max_clients` | 8 | At most 16. |
+| `max_clients` | 8 | Browsers at once. |
+| `max_pending` | 64 | HTTP connections not yet a browser's; at capacity a new one replaces the earliest. |
 | `reserved_key`, `after_input` | none | As the terminal host's callbacks; a failure drops that event only. |
 
 ## Security in brief
@@ -82,7 +85,7 @@ address. A tab that has connected can reload and reconnect without one.
 
 ```c
 ArgandWebHost *web = NULL;
-const ArgandWebHostOptions web_options = {.title = "My app", .mode = ARGAND_WEB_HOST_MIRROR};
+const ArgandWebHostOptions web_options = {.title = "My app", .mode = ARGAND_HOST_MODE_MIRROR};
 argand_web_host_open(tree, 0, NULL, &web_options, &web);
 printf("open %s\n", argand_web_host_url(web));   /* on the terminal, before the alternate screen */
 /* then open the POSIX host with report_focus = false, and each frame: */
@@ -119,6 +122,6 @@ ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:8800:127.0.0.1:8800 the-host
 | `web_host_unit` | SHA-1, HMAC-SHA-1 and the RFC 6455 accept vector; every refusal of `open`; zeroed options give TOKEN on 127.0.0.1; `::1` is IPv6-only; a fresh address per call; the same chord from the terminal decoder and from a browser reaches the tree as the same key and text (15 chords); `SIGPIPE` stays at its default and a reset peer does not kill the process; an encode failure is returned and recovered from; a complete page reaches a loopback reader alongside 9, 24 and 64 backpressured socketpairs, with oldest-first replacement at capacity |
 | `web_host_wire` | Over loopback sockets: the page and its headers, hello and full frame against the tree, glyph and colour rules, secrets and sessions (a token per admission, one connection at a time, retired after 64 newer ones), nothing ahead of the 101, a burst of 100 connections, a page header that does not fit, pongs that do not keep a slot, a hello shared while clients are dropped, the application's callbacks, deadlines with connections, a page sent in parts and the page deadline, address expiry, the request grammar and check order, `Host` and `Origin`, head deadlines, the admitted-browser limit, `EMFILE`, input round trips and every dropped input, WebSocket framing and close codes, 1 MiB in 10,000 fragments with pings, fairness, queue limits, a non-reader dropped 5 s after its last progress, the lead passed on, view-only, error isolation, re-entrancy, pointer cancels, bytes before authentication, close, and a mirror beside a POSIX host on a pseudoterminal in both step orders, where a focus-out report the terminal was not asked for is ignored; no secret in any log or response |
 | `web_host_page` | The committed `src/web_host_page.html` is what the generator makes, and the generator refuses imports and exports it cannot inline |
-| `kit_serve` (applications) | The Gallery and the Studio with `--serve` and `--web-only` on a pseudoterminal; `--web-only` with no terminal exits 2 and writes no address; the refused ports |
+| `kit_serve` (applications) | The Gallery and Argand Stage with `--serve` and `--web-only` on a pseudoterminal; `--web-only` with no terminal exits 2 and writes no address; the refused ports |
 
 Run the real-browser fixture against an installed SDK example with `python3 -I tests/consumer/web_host_browser.py /path/to/web-mirror`. It checks that Chromium displays a frame and that a keypress reaches the application.

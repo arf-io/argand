@@ -524,8 +524,13 @@ def frame_area_and_unchanged():
     with Host("size=240x70") as host:
         c = connected(host)
         c.pump(steps=5)
+        before = host.counters()
         report = host.step(100, 1000)
         assert report["bytes"] == 0 and not report["broadcast"], report
+        # Steps that find the generation the clients have already take the grid as it was, without reading the frame.
+        after = host.counters()
+        assert after["grids_copied"] - before["grids_copied"] >= 1, (before, after)
+        print("     grids copied", after["grids_copied"] - before["grids_copied"], "rows kept", after["rows_kept"])
         c.shut()
 
 
@@ -774,6 +779,17 @@ def connected_browser_limit():
         assert Client(host).upgrade(f"?t={s}")[0] == 503
         a.shut()
         b.shut()
+
+
+@check
+def connected_browser_limit_raised():
+    """max_clients is a setting past the 16 it was held to: 20 browsers at once, and the 21st is refused."""
+    with Host("size=40x12", "clients=20") as host:
+        browsers = [connected(host) for _ in range(20)]
+        _, s = host.url()
+        assert Client(host).upgrade(f"?t={s}")[0] == 503
+        for browser in browsers:
+            browser.shut()
 
 
 @check

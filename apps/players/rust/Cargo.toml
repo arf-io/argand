@@ -12,7 +12,7 @@ name = "argand-play-rust"
 path = "src/main.rs"
 
 [dependencies]
-argand = { version = "2", path = "../../../bindings/rust", features = ["graph", "spatial", "simulation", "posix-host"] }
+argand = { path = "../../../bindings/rust", features = ["graph", "spatial", "simulation", "posix-host"] }
 
 [profile.release]
 debug = false

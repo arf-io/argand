@@ -30,7 +30,24 @@ static void def_free(const ArgandAllocator *a, SimDefinition *d)
 }
 
 static bool finite3(ArgandVec3 v) { return isfinite(v.x) && isfinite(v.y) && isfinite(v.z); }
-static bool valid_sampling(ArgandSamplingMode m) { return argand_sampling_valid(m); }
+static bool valid_sampling(ArgandGlyphStyle m) { return argand_sampling_valid(m); }
+
+/* A limit as set, or its stock value. */
+static uint32_t most(uint32_t set, uint32_t stock) { return set ? set : stock; }
+
+/* Past a limit of the definition's (OUT_OF_RANGE), checked before anything else is. */
+static bool past_limits(const ArgandSimulationOptions *o)
+{
+    const ArgandSimLimits *l = &o->limits;
+    const uint32_t deposits = most(l->max_deposits, ARGAND_DEPOSIT_MAX);
+    if (o->triangle_count > most(l->max_triangles, ARGAND_SIM_MAX_TRIANGLES) || o->flow_count > most(l->max_flows, ARGAND_SIM_MAX_FLOWS) ||
+        o->sink_count > most(l->max_sinks, ARGAND_SIM_MAX_SINKS) || o->particle_capacity > most(l->max_particles, ARGAND_SIM_MAX_PARTICLES) ||
+        o->deposit_capacity > deposits || o->tile_capacity > deposits) return true;
+    for (size_t i = 0; i < o->surface_count; ++i) if (o->surfaces[i].wave_count > most(l->max_waves, ARGAND_WATER_MAX_WAVES)) return true;
+    for (size_t i = 0; i < o->thickness_count; ++i) if (o->thickness[i].change_count > most(l->max_changes, ARGAND_SIM_MAX_CHANGES)) return true;
+    for (size_t i = 0; i < o->emitter_count; ++i) if (o->emitters[i].collider_count > most(l->max_colliders, ARGAND_SIM_MAX_COLLIDERS)) return true;
+    return false;
+}
 
 static ArgandResult validate(const ArgandSimulationOptions *o)
 {
@@ -39,10 +56,9 @@ static ArgandResult validate(const ArgandSimulationOptions *o)
         (o->thickness_count && !o->thickness) || (o->flow_count && !o->flows) || (o->sink_count && !o->sinks) ||
         (o->body_count && !o->bodies) || (o->emitter_count && !o->emitters) ||
         (o->environment_count && !o->environment)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (o->triangle_count > ARGAND_SIM_MAX_TRIANGLES || o->surface_count > ARGAND_SIM_MAX_SURFACES ||
-        o->flow_count > ARGAND_SIM_MAX_FLOWS || o->sink_count > ARGAND_SIM_MAX_SINKS || o->body_count > ARGAND_SIM_MAX_BODIES ||
-        o->emitter_count > ARGAND_SIM_MAX_EMITTERS || o->thickness_count > ARGAND_SIM_MAX_SURFACES ||
-        o->particle_capacity > ARGAND_SIM_MAX_PARTICLES) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (o->surface_count > ARGAND_SIM_MAX_SURFACES || o->body_count > ARGAND_SIM_MAX_BODIES ||
+        o->emitter_count > ARGAND_SIM_MAX_EMITTERS || o->thickness_count > ARGAND_SIM_MAX_SURFACES || past_limits(o))
+        return ARGAND_RESULT_OUT_OF_RANGE;
     if (!argand_math_valid(&o->math) || !argand_math_valid(&o->wave_math) || !valid_sampling(o->sampling) ||
         !valid_sampling(o->mesh_sampling) || !valid_sampling(o->floor.sampling) || !isfinite(o->quantum) ||
         o->quantum < 0 || !isfinite(o->limit) || o->limit < 0) return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -53,8 +69,7 @@ static ArgandResult validate(const ArgandSimulationOptions *o)
     }
     for (size_t i = 0; i < o->surface_count; ++i) {
         const ArgandSimSurface *q = &o->surfaces[i];
-        if (!q->id || q->id > ARGAND_SIM_MAX_SURFACES || (q->wave_count && !q->waves) || q->wave_count > ARGAND_WATER_MAX_WAVES)
-            return ARGAND_RESULT_INVALID_ARGUMENT;
+        if (!q->id || q->id > ARGAND_SIM_MAX_SURFACES || (q->wave_count && !q->waves)) return ARGAND_RESULT_INVALID_ARGUMENT;
         for (size_t j = 0; j < i; ++j) if (o->surfaces[j].id == q->id) return ARGAND_RESULT_INVALID_ARGUMENT;
         if (q->flow && !(q->reference_flux > 0)) return ARGAND_RESULT_INVALID_ARGUMENT;
     }
@@ -76,8 +91,7 @@ static ArgandResult validate(const ArgandSimulationOptions *o)
         const ArgandSimThickness *v = &o->thickness[i];
         size_t k = 0;
         while (k < o->surface_count && o->surfaces[k].id != v->surface) ++k;
-        if (k == o->surface_count || !o->surfaces[k].flow || (v->change_count && !v->changes) ||
-            v->change_count > ARGAND_SIM_MAX_CHANGES) return ARGAND_RESULT_INVALID_ARGUMENT;
+        if (k == o->surface_count || !o->surfaces[k].flow || (v->change_count && !v->changes)) return ARGAND_RESULT_INVALID_ARGUMENT;
         for (size_t j = 0; j < i; ++j) if (o->thickness[j].surface == v->surface) return ARGAND_RESULT_INVALID_ARGUMENT;
     }
     for (size_t i = 0; i < o->sink_count; ++i) {
@@ -102,8 +116,7 @@ static ArgandResult validate(const ArgandSimulationOptions *o)
     for (size_t i = 0; i < o->emitter_count; ++i) {
         const ArgandSimEmitter *e = &o->emitters[i];
         if (!e->id || e->shape > ARGAND_SIM_SHAPE_ELLIPSOID || e->contact > ARGAND_SIM_CONTACT_SPLASH ||
-            e->ending > ARGAND_SIM_ENDING_DISPERSE || (e->collider_count && !e->colliders) ||
-            e->collider_count > ARGAND_SIM_MAX_COLLIDERS || !valid_sampling(e->sampling) || !isfinite(e->rate) ||
+            e->ending > ARGAND_SIM_ENDING_DISPERSE || (e->collider_count && !e->colliders) || !valid_sampling(e->sampling) || !isfinite(e->rate) ||
             e->rate < 0 || (e->rate > 0 && e->count) || e->life_max_us < e->life_min_us || e->size_max < e->size_min ||
             (e->spray_flow && !(e->particle_volume > 0))) return ARGAND_RESULT_INVALID_ARGUMENT;
         for (size_t j = 0; j < i; ++j) if (o->emitters[j].id == e->id) return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -226,7 +239,7 @@ const ArgandSimSink *sim_sink(const ArgandSimulation *s, uint32_t surface)
 
 /* The flow's rate history as inputs, with extra stages appended. */
 static ArgandResult flow_sample(const ArgandSimFlow *f, const ArgandFlowStage *extra, size_t extra_count, ArgandTimeUs t,
-                                ArgandFlowSample *out)
+                                FlowSampleFixed *out)
 {
     ArgandFlowStage stages[ARGAND_FLOW_MAX_STAGES];
     ArgandFlowInput inputs[ARGAND_SIM_MAX_RATES];
@@ -238,10 +251,10 @@ static ArgandResult flow_sample(const ArgandSimFlow *f, const ArgandFlowStage *e
                                       .rate=f->rates[k].rate};
     const ArgandFlow flow = {.stages=stages,.stage_count=f->stage_count+extra_count,.inputs=inputs,.input_count=f->rate_count,
                              .method=f->method,.series_terms=f->series_terms,.scaling_norm=f->scaling_norm};
-    return argand_flow_sample(&flow,t,out);
+    return argand_flow_sample_fixed_(&flow,t,out);
 }
 
-ArgandResult sim_flow_at(const ArgandSimFlow *flow, ArgandTimeUs t, ArgandFlowSample *out)
+ArgandResult sim_flow_at(const ArgandSimFlow *flow, ArgandTimeUs t, FlowSampleFixed *out)
 {
     return flow_sample(flow,NULL,0,t,out);
 }
@@ -252,7 +265,7 @@ static ArgandResult sink_raw(const ArgandSimulation *s, const ArgandSimSink *k, 
                              double *stored)
 {
     (void)s;
-    ArgandFlowSample sample;
+    FlowSampleFixed sample;
     const ArgandFlowStage evaporation = {.transit_us=0,.residence_us=k->evaporation_us};
     ArgandResult r = flow_sample(f,&evaporation,k->evaporation_us ? 1 : 0,t,&sample);
     if (r) return r;
@@ -276,7 +289,7 @@ ArgandResult sim_sink_at(const ArgandSimulation *s, const ArgandSimSink *k, Arga
             const ArgandSimFlow unit = {.stages=(const ArgandFlowStage[]){{.transit_us=0,.residence_us=k->evaporation_us}},.stage_count=1,
                                         .rates=(const ArgandSimRate[]){{.at_us=0,.rate=1}},.rate_count=1,.method=f->method,
                                         .series_terms=f->series_terms,.scaling_norm=f->scaling_norm};
-            ArgandFlowSample decay;
+            FlowSampleFixed decay;
             r = flow_sample(&unit,NULL,0,t >= k->created_us ? t-k->created_us : 0,&decay);
             if (r) return r;
             stored = sv_clamp(stored-first_stored*(1-decay.ports[1].rate),0,received);
@@ -302,7 +315,7 @@ ArgandResult sim_section_at(const ArgandSimulation *s, int index, ArgandTimeUs t
             if (v->changes[i].width) section.width = v->changes[i].width;
             if (v->changes[i].speed) section.speed = v->changes[i].speed;
         }
-    ArgandFlowSample flow;
+    FlowSampleFixed flow;
     ArgandResult r = sim_flow_at(f,t,&flow);
     if (!r && sample) r = argand_flow_section_sample(&section,flow.ports[q->flow_stage+1].rate,sample);
     if (r) return r;
@@ -367,7 +380,7 @@ static ArgandResult build_mesh(const ArgandAllocator *a, const SimDefinition *d,
         for (size_t i = 0; i < d->o.triangle_count; ++i) sources += d->triangles[i].surface == d->thickness[v].surface;
         capacity += sources*7;
     }
-    if (capacity > ARGAND_SIM_MAX_TRIANGLES) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (capacity > most(d->o.limits.max_triangles, ARGAND_SIM_MAX_TRIANGLES)) return ARGAND_RESULT_OUT_OF_RANGE;
     SimTriangle *mesh = capacity ? argand_heap_zalloc(a,capacity*sizeof(SimTriangle)) : NULL;
     if (capacity && !mesh) return ARGAND_RESULT_ALLOCATION_FAILED;
     for (size_t i = 0; i < n; ++i) mesh[i] = (SimTriangle){.t=d->triangles[i],.thickness=-1};
@@ -780,7 +793,7 @@ static uint64_t scheduled_limit(const ArgandSimEmitter *e) { return e->rate > 0 
 static ArgandResult spray_due(const ArgandSimulation *s, const ArgandSimEmitter *e, ArgandTimeUs time, uint64_t *out)
 {
     const ArgandSimFlow *f = sim_flow(s,e->spray_flow);
-    ArgandFlowSample now, first;
+    FlowSampleFixed now, first;
     ArgandResult r = sim_flow_at(f,time,&now);
     double initial = 0;
     if (!r && e->spray_us) {
@@ -1358,16 +1371,22 @@ ArgandResult argand_simulation_create(const ArgandAllocator *allocator, const Ar
     s->capacity = options->particle_capacity ? options->particle_capacity : 2048;
     s->quantum = options->quantum ? options->quantum : 65536;
     s->limit = options->quantum ? options->limit : 32760;
-    s->contact_normal = argand_heap_zalloc(&resolved,s->capacity*sizeof(ArgandVec3));
-    s->contact_used = argand_heap_zalloc(&resolved,s->capacity*sizeof(bool));
+    /* Raised, a capacity may be more than a 32-bit size holds. */
+    const size_t normal_bytes = (size_t)s->capacity*sizeof(ArgandVec3);
+    if (normal_bytes/sizeof(ArgandVec3) == s->capacity) {
+        s->contact_normal = argand_heap_zalloc(&resolved,normal_bytes);
+        s->contact_used = argand_heap_zalloc(&resolved,s->capacity*sizeof(bool));
+    }
     r = s->contact_normal && s->contact_used ? ARGAND_RESULT_OK : ARGAND_RESULT_ALLOCATION_FAILED;
     if (!r) r = argand_deposits_create(argand_allocator_arg(&resolved),&(ArgandDepositsOptions){.capacity=options->deposit_capacity ? options->deposit_capacity : 512,
-                                                                  .tile_capacity=options->tile_capacity ? options->tile_capacity : 256},
+                                                                  .tile_capacity=options->tile_capacity ? options->tile_capacity : 256,
+                                                                  .max_capacity=options->limits.max_deposits},
                                    &s->deposits);
     if (!r) {
         s->program = (ArgandParticleProgram){.context=s,.birth=program_birth,.spawn=program_spawn,.integrate=program_integrate};
         ArgandParticleEmitterOptions o = argand_particle_emitter_options_default();
         o.capacity = s->capacity;
+        o.max_capacity = s->capacity;   /* the view's own limit, which may be past the emitter's stock one */
         o.program = &s->program;
         o.stepping = (ArgandParticleStepping){.rate=s->rate,.quantum=s->quantum,.limit=s->limit};
         r = argand_particle_emitter_create(argand_allocator_arg(&resolved),&o,&s->particles);
@@ -1552,9 +1571,12 @@ ArgandResult argand_simulation_body_state(const ArgandSimulation *s, uint32_t id
 
 ArgandResult argand_simulation_flow_state(const ArgandSimulation *s, uint32_t id, ArgandTimeUs at, ArgandFlowSample *out)
 {
-    if (!s || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!s || !argand_flow_sample_storage_valid_(out)) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandSimFlow *f = sim_flow(s,id);
-    return f ? sim_flow_at(f,at,out) : ARGAND_RESULT_OUT_OF_RANGE;
+    if (!f) return ARGAND_RESULT_OUT_OF_RANGE;
+    FlowSampleFixed sample;
+    const ArgandResult r = sim_flow_at(f,at,&sample);
+    return r == ARGAND_RESULT_OK ? argand_flow_sample_copy_(&sample,out) : r;
 }
 
 ArgandResult argand_simulation_sink_state(const ArgandSimulation *s, uint32_t surface, ArgandTimeUs at, double out[3])

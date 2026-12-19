@@ -65,9 +65,6 @@ func ExchangeHeat(stores ThermalPair, conductance float64, elapsedUs uint64) (Th
 
 // SampleWater evaluates the selected native wave modes at caller time.
 func SampleWater(waves []WaterWave, x, z, seconds float64) (WaterSample, error) {
-	if len(waves) > C.ARGAND_WATER_MAX_WAVES {
-		return WaterSample{}, OutOfRange
-	}
 	native := make([]C.ArgandWaterWave, len(waves))
 	for index, wave := range waves {
 		native[index] = C.ArgandWaterWave{amplitude: C.double(wave.Amplitude),

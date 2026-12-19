@@ -1,7 +1,7 @@
 // Small _cran
 //
-// Made in Argand Studio. The scene is data: change it here, or reopen
-// project.json in the Studio. feed() is where your own data comes in.
+// Made in Argand Stage. The scene is data: change it here, or reopen
+// project.json in Argand Stage. feed() is where your own data comes in.
 import type { Scene } from "@arf-io/argand";
 import { run } from "./nocturne_app.ts";
 
@@ -29,8 +29,8 @@ function feed(stage: Scene, now: bigint): void {
 
 process.exitCode = await run({ title: "Small \u00e9cran", steps: scene, live, columns: 40, rows: 12, feed });
 
-// The Studio project this program was made from, as base64, so that
-// argand-studio --import opens the program as the project it was made
+// Argand Stage project this program was made from, as base64, so that
+// argand-stage --import opens the program as the project it was made
 // from. The program does not read it. If the scene above is changed, the
 // import reads the scene's commands instead.
 // nocturne-project-base64 begin

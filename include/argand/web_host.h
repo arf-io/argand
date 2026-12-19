@@ -19,7 +19,7 @@ typedef struct ArgandWebHost ArgandWebHost;
  * terminal host) ticks and publishes; the web host only shows the frame
  * and delivers input. Zero is DRIVE; a caller that also runs a terminal
  * host must choose MIRROR. */
-typedef enum ArgandWebHostMode { ARGAND_WEB_HOST_DRIVE, ARGAND_WEB_HOST_MIRROR } ArgandWebHostMode;
+/* The mode is an ArgandHostMode (base.h). */
 
 /* TOKEN (zero): a browser needs the address argand_web_host_url returns. OPEN:
  * any local user or process on this machine can watch the screen and type
@@ -33,7 +33,7 @@ typedef struct ArgandWebHostOptions {
     const char *bind_address;   /* NULL: "127.0.0.1"; an IPv4 127.0.0.0/8 or IPv6 "::1" literal */
     uint16_t port;              /* 0: a free port; 80 is refused */
     const char *title;          /* the page title; NULL: empty */
-    ArgandWebHostMode mode;
+    ArgandHostMode mode;
     ArgandWebHostAccess access;
     bool view_only;             /* discard every browser's input except the lead's resize */
     /* DRIVE sizing. A zero size follows the first browser's window; zero
@@ -42,13 +42,16 @@ typedef struct ArgandWebHostOptions {
     ArgandCellSize size, min_size, max_size;
     ArgandRgba matte;           /* RGB beneath transparent frame colours */
     ArgandMotionPolicy motion;  /* DRIVE ticks with this policy */
-    uint32_t max_clients;       /* zero: 8; at most 16 browsers at once */
+    uint32_t max_clients;       /* browsers at once; zero: 8 */
     /* Optional, as the POSIX host's: called for a reserved chord, and after
      * each delivered browser event. A failure drops that event only. */
     ArgandWebReservedKey reserved_key;
     void *reserved_context;
     ArgandWebAfterInput after_input;
     void *input_context;
+    /* HTTP connections not yet a browser's, kept while they arrive; zero:
+     * ARGAND_WEB_HOST_PENDING_LIMIT. A full pool closes its oldest. */
+    uint32_t max_pending;
 } ArgandWebHostOptions;
 
 typedef struct ArgandWebStep {
@@ -62,12 +65,15 @@ typedef struct ArgandWebStep {
     uint64_t bytes_sent;
 } ArgandWebStep;
 
-/* One listener plus all pending HTTP connections and connected browsers. */
+/* The stock max_pending; 16 browsers, which max_clients was held to before
+ * it was a setting alone; and the descriptors of a host with no more of
+ * either: one listener plus its pending HTTP connections and browsers. A
+ * host given more has more: argand_web_host_poll_fds returns the total.
+ * Past INT_MAX - 1 either setting is OUT_OF_RANGE. */
 #define ARGAND_WEB_HOST_PENDING_LIMIT 64
 #define ARGAND_WEB_HOST_CLIENT_LIMIT 16
 #define ARGAND_WEB_HOST_MAX_POLL_FDS (1 + ARGAND_WEB_HOST_PENDING_LIMIT + ARGAND_WEB_HOST_CLIENT_LIMIT)
 
-typedef struct ArgandWebPollFd { int fd; bool want_read, want_write; } ArgandWebPollFd;
 
 /* Validate and copy the options, draw the key material and listen. The
  * caller lends the tree until close and serializes every call on it. */
@@ -94,7 +100,7 @@ const char *argand_web_host_url(ArgandWebHost *host);
 ArgandResult argand_web_host_step(ArgandWebHost *host, ArgandTimeUs now, const ArgandDispatchPolicy *policy, ArgandWebStep *out);
 
 /* Descriptors to wait on: fills at most capacity records, returns the total. */
-size_t argand_web_host_poll_fds(const ArgandWebHost *host, ArgandWebPollFd *fds, size_t capacity);
+size_t argand_web_host_poll_fds(const ArgandWebHost *host, ArgandPollFd *fds, size_t capacity);
 /* The time by which step should run next; false when nothing is due. */
 bool argand_web_host_deadline(const ArgandWebHost *host, ArgandTimeUs *out);
 

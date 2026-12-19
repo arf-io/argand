@@ -24,19 +24,30 @@ import (
 	"unsafe"
 )
 
-type SurfaceMaskKind uint32
+// Shape is an outline: a window's shape takes ShapeRectangle to ShapePolygon; a
+// surface's mask takes ShapeRectangle, ShapeRounded, ShapeEllipse, ShapeDiamond
+// and ShapeAlpha, a mask of its own.
+type Shape uint32
 
 const (
-	MaskRectangle        SurfaceMaskKind = C.ARGAND_MASK_RECTANGLE
-	MaskEllipse          SurfaceMaskKind = C.ARGAND_MASK_ELLIPSE
-	MaskDiamond          SurfaceMaskKind = C.ARGAND_MASK_DIAMOND
-	MaskRoundedRectangle SurfaceMaskKind = C.ARGAND_MASK_ROUNDED_RECTANGLE
-	MaskAlpha            SurfaceMaskKind = C.ARGAND_MASK_ALPHA
+	ShapeRectangle Shape = C.ARGAND_SHAPE_RECTANGLE
+	ShapeRounded   Shape = C.ARGAND_SHAPE_ROUNDED
+	ShapeEllipse   Shape = C.ARGAND_SHAPE_ELLIPSE
+	ShapeHexagon   Shape = C.ARGAND_SHAPE_HEXAGON
+	ShapeDiamond   Shape = C.ARGAND_SHAPE_DIAMOND
+	ShapeCapsule   Shape = C.ARGAND_SHAPE_CAPSULE
+	ShapeTicket    Shape = C.ARGAND_SHAPE_TICKET
+	ShapeSquircle  Shape = C.ARGAND_SHAPE_SQUIRCLE
+	ShapePetal     Shape = C.ARGAND_SHAPE_PETAL
+	ShapeWave      Shape = C.ARGAND_SHAPE_WAVE
+	ShapeCloud     Shape = C.ARGAND_SHAPE_CLOUD
+	ShapePolygon   Shape = C.ARGAND_SHAPE_POLYGON
+	ShapeAlpha     Shape = C.ARGAND_SHAPE_ALPHA
 )
 
 // SurfaceMask clips a layer in viewport-local cells. Alpha is row-major.
 type SurfaceMask struct {
-	Kind   SurfaceMaskKind
+	Kind   Shape
 	Bounds Rect
 	Radius float64
 	Alpha  []byte
@@ -56,7 +67,7 @@ func (mask *SurfaceMask) native(arena *RawArena) (*C.ArgandSurfaceMask, error) {
 	if err != nil {
 		return nil, err
 	}
-	record[0] = C.ArgandSurfaceMask{kind: C.ArgandSurfaceMaskKind(mask.Kind), bounds: mask.Bounds.native(),
+	record[0] = C.ArgandSurfaceMask{kind: C.ArgandShape(mask.Kind), bounds: mask.Bounds.native(),
 		radius: C.double(mask.Radius), alpha: (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(alpha))),
 		stride: C.size_t(mask.Stride), count: C.size_t(len(alpha))}
 	return &record[0], nil

@@ -1,7 +1,7 @@
 // The front page.
 //
 // The front (apps/front) is a terminal program as long as the page: one window, which stays while the page is scrolled and
-// is told how far. Its ground, its headings and its text are cells. The exhibits and the Studio hang in the places it keeps for them, each a terminal of its own with cells of its own size, its program in a thread of its
+// is told how far. Its ground, its headings and its text are cells. The exhibits and Argand Stage hang in the places it keeps for them, each a terminal of its own with cells of its own size, its program in a thread of its
 // own. They are drawn one over another on one canvas (layers.mjs), or, where the browser has no WebGL2, on one each.
 import {App, Files, KEY, Stage, button, buttons, compile, modifiers} from './host.mjs';
 import {CellCanvas} from './canvas.mjs';
@@ -19,6 +19,9 @@ const NARROW = 92;                                  // columns of the front belo
 const WAKE_MS = 3000;                               // how long one at the side runs before it rests: until it has drawn itself
 
 let made = 0;                                      // how many exhibits this page has begun
+
+// What a program that hangs on the front is started with: an exhibit's name, a screen of components' document, or nothing.
+export const argsOf = (id, scene) => id === 'studio' ? [] : id === 'front' ? ['--tour'] : scene ? ['/scene.json'] : [id];
 
 // One exhibit, running: its thread, its clock and the cells it last sent.
 class Running {
@@ -169,7 +172,7 @@ export class Front extends Stage {
     grid() {
         const pixel = window.devicePixelRatio || 1, box = this.el.getBoundingClientRect();
         const width = this.box?.width ?? Math.round(box.width * pixel), height = this.box?.height ?? Math.round(box.height * pixel);
-        const css = box.width < 600 ? 7 : box.width < 900 ? 8 : 9.6, cell = cellPixels(css, pixel);
+        const css = box.width < 600 ? 7 : box.width < 900 ? 7 : 7.2, cell = cellPixels(css, pixel);
         const columns = Math.max(8, Math.floor(width / cell)), rows = Math.max(4, Math.min(160, Math.floor(height / (cell * 2))));
         return {pixel, width, height, unit: cell, cell: cell / pixel, columns, rows, x: this.layers ? Math.floor((width - columns * cell) / 2) : 0, y: 0};
     }
@@ -259,7 +262,7 @@ export class Front extends Stage {
             const cell = Math.max(2, Math.floor(Math.min(width / scene.size[0], height / scene.size[1] / 2)));
             return {cell, columns: Math.max(scene.size[0], Math.floor(width / cell)), rows: Math.max(scene.size[1], Math.floor(height / cell / 2))};
         }
-        // The Studio demonstrates itself at the size its demonstration was made for.
+        // Argand Stage demonstrates itself at the size its demonstration was made for.
         if (id === 'studio') return {cell: Math.max(2, 2 * Math.floor(Math.min(width / STUDIO[0], height / STUDIO[1] / 2) / 2)), columns: STUDIO[0], rows: STUDIO[1]};
         let cell = cellPixels(pixel < 1.75 ? 6 : 5, pixel);
         while (cell > 4 && width / cell < FEWEST_COLUMNS) cell -= 2;
@@ -322,17 +325,18 @@ export class Front extends Stage {
         const name = id.slice(6);
         return this.parts.get(columns < NARROW ? `${name}-narrow` : name) ?? null;
     }
-    // The program a name is in, asked for the first time it is wanted: null until it has come.
+    // The program a name is in, asked for the first time it is wanted: null until it has come. The front hangs in a window
+    // of itself too, as the same program, which goes from part to part by itself there (--tour).
     moduleOf(id) {
         this.modules ??= new Map();
-        const url = id === 'studio' ? this.urls.studio : this.urls.play;
+        const url = id === 'studio' ? this.urls.studio : id === 'front' ? this.urls.front : this.urls.play;
         if (!this.modules.has(url)) {
             this.modules.set(url, null);
             compile(url).then(module => this.modules.set(url, module), error => console.warn('argand:', error));
         }
         return this.modules.get(url);
     }
-    // The Studio works by itself for as long as it hangs here.
+    // Argand Stage works by itself for as long as it hangs here.
     async demonstrate(running) {
         const app = {pointer: (...a) => running.give('pointer', ...a), key: (...a) => running.give('key', ...a), text: (...a) => running.give('text', ...a)};
         const stage = {app, get visible() { return running.asked; }};
@@ -362,7 +366,7 @@ export class Front extends Stage {
                 const module = this.moduleOf(id);
                 if (!module) continue;
                 const rest = this.resting.findIndex(r => r.id === id && r.scene === (scene ?? null));
-                running = rest >= 0 ? this.resting.splice(rest, 1)[0] : new Running(id, module, this.layers ? new CellLayer(this.layers) : new CellSheet(this.el), id === 'studio' ? [] : scene ? ['/scene.json'] : [id], scene ?? null);
+                running = rest >= 0 ? this.resting.splice(rest, 1)[0] : new Running(id, module, this.layers ? new CellLayer(this.layers) : new CellSheet(this.el), argsOf(id, scene), scene ?? null);
                 if (id === 'studio') this.demonstrate(running);
                 this.slots.set(slot, running);
             }

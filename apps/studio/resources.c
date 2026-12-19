@@ -458,7 +458,7 @@ void file_unseen(const char *path, const char *reason, char *why, size_t capacit
 {
 #ifdef AK_WEB_PAGE
     (void)path; (void)reason;
-    snprintf(why, capacity, "This page cannot see files on your machine. Drop the file on the Studio, or choose it with the button at the bottom right.");
+    snprintf(why, capacity, "This page cannot see files on your machine. Drop the file on Argand Stage, or choose it with the button at the bottom right.");
 #else
     snprintf(why, capacity, "Cannot read %s: %s.", path, reason);
 #endif
@@ -519,7 +519,7 @@ char *file_base64(const char *path, char *why, size_t capacity, size_t *bytes)
     return out;
 }
 
-/* ---- the Studio's actions -------------------------------------------- */
+/* ---- Argand Stage's actions -------------------------------------------- */
 
 void resource_select(Studio *studio, int index)
 {

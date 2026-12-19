@@ -43,6 +43,22 @@ typedef struct ArgandPaletteRamp {
 ArgandResult argand_gradient_sample(const ArgandGradient *gradient, double coordinate, ArgandColor *out);
 ArgandResult argand_palette_sample(const ArgandPaletteRamp *ramp, double coordinate, ArgandColor *out);
 
+/* How a pattern turns its field into colour: a pattern material
+ * (pattern_material.h) and a prompt material (prompt_material.h) take all
+ * three. */
+typedef enum ArgandPatternColor {
+    ARGAND_PATTERN_COLOR_PALETTE, ARGAND_PATTERN_COLOR_HUE_WHEEL, ARGAND_PATTERN_COLOR_RGB_SINE
+} ArgandPatternColor;
+
+/* A field a material draws. A pattern material (pattern_material.h) takes
+ * every one; a prompt material (prompt_material.h) SOLID to PLASMA. Each
+ * header gives its formula for each. */
+typedef enum ArgandPattern {
+    ARGAND_PATTERN_SOLID, ARGAND_PATTERN_LINEAR, ARGAND_PATTERN_DIAGONAL, ARGAND_PATTERN_WAVE, ARGAND_PATTERN_ROTATING_LINEAR,
+    ARGAND_PATTERN_PLASMA, ARGAND_PATTERN_CONCENTRIC, ARGAND_PATTERN_MOIRE, ARGAND_PATTERN_AURORA, ARGAND_PATTERN_INTERFERENCE,
+    ARGAND_PATTERN_CHEVRONS, ARGAND_PATTERN_DIAMOND
+} ArgandPattern;
+
 typedef enum ArgandPaintPattern {
     ARGAND_PAINT_LINEAR,
     ARGAND_PAINT_RADIAL,
@@ -58,16 +74,17 @@ typedef enum ArgandPaintPattern {
     ARGAND_PAINT_UNIFORM
 } ArgandPaintPattern;
 
-typedef enum ArgandPaintRotation {
-    ARGAND_PAINT_FIXED, ARGAND_PAINT_SPIN, ARGAND_PAINT_SWING
-} ArgandPaintRotation;
+/* How a pattern's angle moves: a paint sample's and a pattern material's. */
+typedef enum ArgandPatternTurn {
+    ARGAND_PATTERN_TURN_FIXED, ARGAND_PATTERN_TURN_SPIN, ARGAND_PATTERN_TURN_SWING
+} ArgandPatternTurn;
 
 typedef struct ArgandPaintField {
     ArgandPaintPattern pattern;
     double origin_x, origin_y;
     double scale_x, scale_y;
     double angle_degrees;
-    ArgandPaintRotation rotation;
+    ArgandPatternTurn rotation;
     ArgandTimeUs rotation_period_us;
     double swing_degrees;
     bool reverse_rotation;
@@ -172,11 +189,12 @@ typedef struct ArgandPaintSampler {
  * and the sampled color keeps (1 - saturation_falloff)^d of its chroma and
  * (1 - brightness_falloff)^d of its lightness, in OKLCH. Falloffs are
  * shares in [0, 1]; all zero, or mode NONE, leaves the paint as it is. */
-typedef enum ArgandPaintFocusMode {
-    ARGAND_PAINT_FOCUS_NONE, ARGAND_PAINT_FOCUS_ROW, ARGAND_PAINT_FOCUS_COLUMN, ARGAND_PAINT_FOCUS_RADIAL, ARGAND_PAINT_FOCUS_DIAGONAL
-} ArgandPaintFocusMode;
+/* Where a pattern falls off from: a paint sample's focus and a pattern material's. */
+typedef enum ArgandPatternFocus {
+    ARGAND_PATTERN_FOCUS_NONE, ARGAND_PATTERN_FOCUS_ROW, ARGAND_PATTERN_FOCUS_COLUMN, ARGAND_PATTERN_FOCUS_RADIAL, ARGAND_PATTERN_FOCUS_DIAGONAL
+} ArgandPatternFocus;
 typedef struct ArgandPaintFocus {
-    ArgandPaintFocusMode mode;
+    ArgandPatternFocus mode;
     double center_x, center_y;
     double speed_falloff, saturation_falloff, brightness_falloff;
     double reach;

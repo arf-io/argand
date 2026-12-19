@@ -72,7 +72,7 @@ static void in_c(void)
     OK(argand_tree_tick(tree, 0, ARGAND_MOTION_FULL));
     OK(argand_tree_publish(tree, SIZE));
     /* No cadence was given: a prompt with a material repaints by itself. */
-    CHECK(argand_tree_next_update(tree).scheduled && argand_tree_next_update(tree).at == 33333);
+    CHECK(argand_tree_next_update(tree).scheduled && argand_tree_next_update(tree).at == ARGAND_FRAME_US);
 
     /* The ink steps along the characters: every cluster has the next hue. */
     ArgandRgba expected, previous = {0};

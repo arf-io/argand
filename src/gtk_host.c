@@ -8,6 +8,7 @@
  * closed and the host freed only at the end of a step or outside one, never
  * from inside a GTK callback or a handler of the window's own input. */
 #define _POSIX_C_SOURCE 200809L
+#include <argand/damage.h>
 #include <argand/gtk_host.h>
 
 #include <argand/blend.h>
@@ -729,8 +730,39 @@ static ArgandResult present_frame(ArgandGtkHost *host, const ArgandFrame *frame,
     ArgandRgba matte = host->options.matte;
     matte.alpha = 255;
     const uint32_t matte_rgb = rgb_of(matte);
+    /* The tree's damage: a generation the window shows already needs no reading, and the next one only its rows. */
+    ArgandDamageView damage = {0};
+    const bool known = host->tree && argand_tree_damage(host->tree, &damage) == ARGAND_RESULT_OK && damage.generation;
+    const bool same_shape = host->presented_once && !host->stale_all && size.columns == host->columns &&
+                            size.rows == host->rows && host->matte == matte_rgb && host->generation;
+    if (known && same_shape && damage.generation == host->generation) {
+        ++host->stats.frames_unread;
+        return ARGAND_RESULT_OK;
+    }
+    const bool keep = known && same_shape && damage.reason == ARGAND_DAMAGE_PARTIAL && damage.generation == host->generation + 1;
     size_t glyph_used = 0;
-    for (uint32_t y = 0; y < size.rows; ++y)
+    for (uint32_t y = 0; y < size.rows; ++y) {
+        bool untouched = keep;
+        for (size_t r = 0; untouched && r < damage.count; ++r)
+            untouched = !((int64_t)y >= damage.rects[r].origin.y &&
+                          (int64_t)y < (int64_t)damage.rects[r].origin.y + damage.rects[r].size.rows && damage.rects[r].size.columns);
+        if (untouched) {
+            /* The row as the window has it, glyph bytes and all. */
+            for (uint32_t x = 0; x < size.columns; ++x) {
+                GtkCell cell = host->cells[(size_t)y * size.columns + x];
+                if (cell.glyph_length) {
+                    if (!grow(host, (void **)&host->scratch_glyphs, &host->scratch_glyph_capacity,
+                              glyph_used + cell.glyph_length, 1, 1, glyph_used))
+                        return ARGAND_RESULT_ALLOCATION_FAILED;
+                    memcpy(host->scratch_glyphs + glyph_used, host->glyphs + cell.glyph_offset, cell.glyph_length);
+                    cell.glyph_offset = (uint32_t)glyph_used;
+                    glyph_used += cell.glyph_length;
+                }
+                host->scratch[(size_t)y * size.columns + x] = cell;
+            }
+            ++host->stats.rows_kept;
+            continue;
+        }
         for (uint32_t x = 0; x < size.columns; ++x) {
             GtkCell next = {.fg = matte_rgb, .bg = matte_rgb};
             ArgandCellView view;
@@ -762,6 +794,7 @@ static ArgandResult present_frame(ArgandGtkHost *host, const ArgandFrame *frame,
             }
             host->scratch[(size_t)y * size.columns + x] = next;
         }
+    }
     size_t changed = 0;
     if (!argand_gtk_host_reserve_rows(host, size.rows)) return ARGAND_RESULT_ALLOCATION_FAILED;
     if (size.columns != host->columns || size.rows != host->rows || !host->presented_once) {
@@ -780,6 +813,7 @@ static ArgandResult present_frame(ArgandGtkHost *host, const ArgandFrame *frame,
     }
     if (host->matte != matte_rgb) host->stale_all = true;
     host->matte = matte_rgb;
+    host->generation = known ? damage.generation : 0;
     if (!changed) return ARGAND_RESULT_OK;
     /* The scratch cells become the window's; the old ones are next scratch. */
     GtkCell *cells = host->cells;
@@ -992,7 +1026,7 @@ static ArgandResult close_window(ArgandGtkHost *host)
     host->open = false;
     ArgandResult result = ARGAND_RESULT_OK;
     cancel_pointer(host, ARGAND_CANCEL_HOST);
-    if (host->options.mode == ARGAND_GTK_HOST_DRIVE) {
+    if (host->options.mode == ARGAND_HOST_MODE_DRIVE) {
         const ArgandEvent cancel = {.kind = ARGAND_EVENT_HOST_CANCEL, .at = host->time, .data.reason = ARGAND_CANCEL_HOST};
         ArgandDispatchResult ignored;
         result = argand_tree_dispatch(host->tree, &cancel, (ArgandByteView){0}, NULL, &ignored);
@@ -1072,7 +1106,7 @@ ArgandResult argand_gtk_host_open(ArgandTree *tree, ArgandTimeUs now, const Arga
     *out = NULL;
     const ArgandGtkHostOptions *o = options;
     /* The refusals: an enumerator or number the host cannot act on. */
-    if ((o->mode != ARGAND_GTK_HOST_DRIVE && o->mode != ARGAND_GTK_HOST_MIRROR) ||
+    if ((o->mode != ARGAND_HOST_MODE_DRIVE && o->mode != ARGAND_HOST_MODE_MIRROR) ||
         (o->close != ARGAND_GTK_CLOSE_REPORT && o->close != ARGAND_GTK_CLOSE_WINDOW) ||
         (o->motion != ARGAND_MOTION_FULL && o->motion != ARGAND_MOTION_REDUCED) ||
         !positive_or_zero(o->font_size) || !positive_or_zero(o->scale) || !isfinite(o->wheel_scale))
@@ -1209,7 +1243,7 @@ ArgandResult argand_gtk_host_step(ArgandGtkHost *host, ArgandTimeUs now, const A
     host->time = now;
     paste_give_up_stalled(host, now);
     ArgandGtkStep step = {0};
-    const bool drive = host->options.mode == ARGAND_GTK_HOST_DRIVE;
+    const bool drive = host->options.mode == ARGAND_HOST_MODE_DRIVE;
     ArgandResult result = ARGAND_RESULT_OK;
 
     pump(host);
@@ -1323,7 +1357,7 @@ static gint query_context(ArgandGtkHost *host, GPollFD **fds, gint *timeout)
     return filled;
 }
 
-size_t argand_gtk_host_poll_fds(ArgandGtkHost *host, ArgandGtkPollFd *fds, size_t capacity)
+size_t argand_gtk_host_poll_fds(ArgandGtkHost *host, ArgandPollFd *fds, size_t capacity)
 {
     if (!host || !host->open) return 0;
     GPollFD *polled;
@@ -1340,7 +1374,7 @@ size_t argand_gtk_host_poll_fds(ArgandGtkHost *host, ArgandGtkPollFd *fds, size_
             write = write || (polled[j].events & G_IO_OUT) != 0;
         }
         if (!first) continue;
-        if (n < capacity && fds) fds[n] = (ArgandGtkPollFd){polled[i].fd, read, write};
+        if (n < capacity && fds) fds[n] = (ArgandPollFd){polled[i].fd, read, write};
         ++n;
     }
     argand_gtk_host_free(host, polled, (size_t)count * sizeof(GPollFD));
@@ -1353,7 +1387,7 @@ bool argand_gtk_host_deadline(ArgandGtkHost *host, ArgandTimeUs now, ArgandTimeU
     bool any = false;
     ArgandTimeUs best = 0;
 #define CONSIDER(at) do { const ArgandTimeUs t_ = (at); if (!any || t_ < best) { best = t_; any = true; } } while (0)
-    const bool drive = host->options.mode == ARGAND_GTK_HOST_DRIVE;
+    const bool drive = host->options.mode == ARGAND_HOST_MODE_DRIVE;
     /* What a step has to do whatever the clock says: input to deliver, a close to report, events that were dropped,
      * a paint to retry, a held press or key to let go of, a window that something else destroyed. */
     if (host->queue_count || host->close_requested || host->dropped_events || host->paint_failed || host->resync || host->gone)

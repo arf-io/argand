@@ -107,14 +107,13 @@ def present(scene):
             "color": lib.ARGAND_COLOR_TRUECOLOR,
             "interactive": terminal,
             "utf8": True,
-            "half_blocks": True,
-            "braille": True,
+            "glyphs": lib.ARGAND_GLYPH_SET_HALF_BLOCKS | lib.ARGAND_GLYPH_SET_BRAILLE,
             "width": {"ambiguous": lib.ARGAND_WIDTH_ONE, "emoji": lib.ARGAND_WIDTH_TWO},
         },
         "write": write,
     })
     try:
-        scene.tree.call_native(None, lambda tree, _: lib.argand_ansi_present(presenter, lib.argand_tree_frame(tree), 0))
+        scene.tree.call_native(None, lambda tree, _: lib.argand_ansi_present(presenter, lib.argand_tree_frame(tree), ffi.NULL, 0))
     except NativeError:
         if write_errors:
             raise write_errors[0] from None
@@ -133,12 +132,12 @@ def main():
         from argand import NativeError, abi_version, available_components
         from argand.scene import Scene
     except ImportError as error:
-        parser.exit(1, f"{parser.prog}: install the Argand 0.1.0 Python wheel: {error}\n")
+        parser.exit(1, f"{parser.prog}: install the Argand 0.3.0 Python wheel: {error}\n")
     try:
         missing = sorted(set(REQUIRED_COMPONENTS).difference(available_components()))
         if abi_version() != 3 or missing:
             details = f" (missing: {', '.join(missing)})" if missing else ""
-            raise ValueError(f"install the complete Argand 0.1.0 Python wheel{details}")
+            raise ValueError(f"install the complete Argand 0.3.0 Python wheel{details}")
         size, time, steps = load_scene(Path(__file__).with_name("scene.json"))
         with Scene(spatial=True, graph=True, simulation=True) as scene:
             play(scene, steps, time if args.time is None else args.time)
@@ -156,10 +155,10 @@ if __name__ == "__main__":
 `;
     const readme = `# ${name} (Python)
 
-Install the complete Argand 0.1.0 Python wheel for your platform. The wheel
+Install the complete Argand 0.3.0 Python wheel for your platform. The wheel
 must include the graph, spatial and simulation components.
 
-    python -m pip install /path/to/argand-0.1.0-<platform>.whl
+    python -m pip install /path/to/argand-0.3.0-<platform>.whl
     python main.py
     python main.py --time 500 --dump cells.tsv
 

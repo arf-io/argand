@@ -16,7 +16,7 @@ static ArgandVec3 unit(ArgandVec3 v)
 }
 static double clamp(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-static ArgandLayerInk ink(uint32_t color, double alpha, uint32_t owner, ArgandLayerRole role, ArgandSamplingMode sampling)
+static ArgandLayerInk ink(uint32_t color, double alpha, uint32_t owner, ArgandLayerRole role, ArgandGlyphStyle sampling)
 {
     return (ArgandLayerInk){.color=RGB(color),.alpha=alpha,.tag={.owner=owner,.role=role,.priority=(uint8_t)(role == ARGAND_LAYER_FILL ? 0 : 2),.sampling=sampling}};
 }
@@ -58,7 +58,7 @@ static ArgandVec3 leaf_vertex(const Leaf *l, double x, double y)
  * midrib and three pairs of veins. A braille leaf's blade keeps its own
  * dot gaps; another sampling draws it as a cell fill. */
 static ArgandResult draw_leaf(ArgandLayerRaster *r, const ArgandLayerCamera *view, const Leaf *l, uint32_t color, double alpha,
-                              uint32_t shape, const Emitter *e, ArgandSamplingMode sampling, uint32_t owner, bool two_sided)
+                              uint32_t shape, const Emitter *e, ArgandGlyphStyle sampling, uint32_t owner, bool two_sided)
 {
     const bool back = l->normal ? dot(*l->normal,sub(view->position,l->center)) < 0 :
                                   argand_table_cos(l->roll)*argand_table_cos(l->pitch) < 0;
@@ -66,7 +66,7 @@ static ArgandResult draw_leaf(ArgandLayerRaster *r, const ArgandLayerCamera *vie
         if (!two_sided) return ARGAND_RESULT_OK;
         color = mix_rgb(color,0xbcaa7c,e->back_tint);
     }
-    const bool braille = sampling == ARGAND_SAMPLE_BRAILLE;
+    const bool braille = sampling == ARGAND_GLYPHS_BRAILLE;
     ArgandVec3 previous = {0};
     for (int k = 0; k <= 32; ++k) {
         const double a = k*360.0/32, lobe = shape == 1 ? (.8+.28*argand_table_cos(a*5)) : 1;
@@ -79,7 +79,7 @@ static ArgandResult draw_leaf(ArgandLayerRaster *r, const ArgandLayerCamera *vie
             const ArgandVec3 blade[3] = {l->center,previous,v};
             TRY(argand_layer_raster_triangle(r,view,blade,ink(mix_rgb(color,0x221712,.4),alpha*e->surface_alpha,owner,
                                                               braille ? ARGAND_LAYER_BLADE : ARGAND_LAYER_FILL,
-                                                              braille ? ARGAND_SAMPLE_BRAILLE : ARGAND_SAMPLE_CELL)));
+                                                              braille ? ARGAND_GLYPHS_BRAILLE : ARGAND_GLYPHS_CELL)));
         }
         previous = v;
     }
@@ -227,7 +227,7 @@ static ArgandResult weather_paint(void *user, const ArgandSimParticleDraw *draw)
     const double age = d->age, life = d->life;
     double fade = d->fade;
     const uint32_t owner = d->tag.owner;
-    const ArgandSamplingMode sampling = d->tag.sampling;
+    const ArgandGlyphStyle sampling = d->tag.sampling;
     const ArgandVec3 pos = p->position, velocity = p->velocity;
     uint32_t color = hex(d->emitter->color);
     const double trail_s = d->emitter->trail_us/1e6;
@@ -319,7 +319,7 @@ ArgandResult weather_cores(void *user, const ArgandSimulation *simulation, Argan
         if (!e || e->algorithm != BURST || e->best.simulation != simulation || e->best.raster != raster ||
             e->best.step != step || e->best.core <= 0) continue;
         const double alpha = se->alpha*e->best.core*e->best.ending;
-        const ArgandSamplingMode sampling = se->sampling == ARGAND_SAMPLE_HYBRID ? ARGAND_SAMPLE_BRAILLE : se->sampling;
+        const ArgandGlyphStyle sampling = se->sampling == ARGAND_GLYPHS_HYBRID ? ARGAND_GLYPHS_BRAILLE : se->sampling;
         if (!result)
             result = argand_layer_raster_point(raster,camera,se->position,.5+se->radius*.15*e->best.core,
                                                ink(mix_rgb(hex(se->color),0xffffff,.8),alpha,0x20000000u|(e->best.slot+1),ARGAND_LAYER_DETAIL,sampling));

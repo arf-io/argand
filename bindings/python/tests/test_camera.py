@@ -10,10 +10,10 @@ from support import publish
 if "spatial" not in available_components():
     raise unittest.SkipTest("spatial omitted from this wheel")
 
-from argand.backdrop import BackdropGrid, BackdropView, FieldLayer, render
+from argand.backdrop import GlyphStyle, BackdropView, FieldLayer, render
 from argand.camera import (CameraPose, CameraRig, RigInput, RigKind, RigMode, dolly, fit, move, turn,
                              wrap_degrees)
-from argand.canvas import SampleAverage, SamplingMode
+from argand.canvas import SampleAverage, GlyphStyle
 from argand.numeric import Math
 
 
@@ -90,7 +90,7 @@ class BackdropTests(unittest.TestCase):
     def layer(self, **options):
         defaults = dict(scalar=lambda sample: sample.x + sample.width / 2,
                         color=lambda scalar: self.RED if scalar % 1 < .5 else self.BLUE,
-                        threshold=lambda x, y, dot: .5, grid=BackdropGrid.SAMPLES, sampling=SamplingMode.HALF_BLOCK,
+                        threshold=lambda x, y, dot: .5, grid=GlyphStyle.SAMPLES, sampling=GlyphStyle.HALF_BLOCK,
                         average=SampleAverage.SRGB)
         defaults.update(options)
         return FieldLayer(**defaults)
@@ -100,20 +100,20 @@ class BackdropTests(unittest.TestCase):
             cell = frame.cell((2, 1))
             self.assertEqual((cell.glyph, cell.foreground[:3]), ("▀", (100, 0, 100)))
         left_dots = lambda pixels: sum(1 << k for k, p in enumerate(pixels) if p[0])
-        with render([self.layer(sampling=SamplingMode.BRAILLE, contrast=left_dots)], self.VIEW) as frame:
+        with render([self.layer(sampling=GlyphStyle.BRAILLE, contrast=left_dots)], self.VIEW) as frame:
             cell = frame.cell((0, 0))
             self.assertEqual((cell.glyph, cell.foreground, cell.background), (chr(0x2800 + 1 + 2 + 4 + 64), self.RED, self.BLUE))
-        with render([self.layer(grid=BackdropGrid.VERTICAL)], self.VIEW) as frame:
+        with render([self.layer(grid=GlyphStyle.HALF_COLUMNS)], self.VIEW) as frame:
             cell = frame.cell((1, 0))
             self.assertEqual((cell.glyph, cell.foreground, cell.background), ("▌", self.RED, self.BLUE))
-        with render([self.layer(grid=BackdropGrid.HALF)], self.VIEW) as frame:
+        with render([self.layer(grid=GlyphStyle.HALF_BLOCK)], self.VIEW) as frame:
             self.assertEqual(frame.cell((3, 1)).foreground, self.BLUE)
-        with render([self.layer(grid=BackdropGrid.CELL)], self.VIEW) as frame:
+        with render([self.layer(grid=GlyphStyle.CELL)], self.VIEW) as frame:
             self.assertEqual((frame.cell((0, 0)).glyph, frame.cell((0, 0)).background), (" ", self.BLUE))
-        with render([self.layer(grid=BackdropGrid.DITHER)], self.VIEW) as frame:
+        with render([self.layer(grid=GlyphStyle.DITHER)], self.VIEW) as frame:
             self.assertEqual(frame.cell((2, 0)).glyph, chr(0x2800 + 8 + 16 + 32 + 128))
         with self.assertRaises(NativeError) as refused:
-            render([self.layer(grid=BackdropGrid.DITHER, threshold=None)], self.VIEW)
+            render([self.layer(grid=GlyphStyle.DITHER, threshold=None)], self.VIEW)
         self.assertEqual(refused.exception.code, lib.ARGAND_RESULT_INVALID_ARGUMENT)
 
         def broken(sample):
@@ -124,14 +124,14 @@ class BackdropTests(unittest.TestCase):
         self.assertEqual(failed.exception.callbacks[0].phase, "backdrop scalar")
 
     def test_mounted_backdrop_repaints_and_releases_callbacks(self):
-        layer = self.layer(grid=BackdropGrid.CELL, color=lambda scalar: (int(scalar * 40), 0, 0, 255))
+        layer = self.layer(grid=GlyphStyle.CELL, color=lambda scalar: (int(scalar * 40), 0, 0, 255))
         with Tree() as tree:
             node = tree.mount_backdrop([layer], BackdropView((4, 2)), repaint_us=100)
             tree.tick(0)
             publish(tree, 4, 2)
             self.assertEqual(tree.next_update, 100)
             self.assertEqual(tree.frame.cell((1, 0)).background[0], 60)
-            tree.set_backdrop(node, [self.layer(grid=BackdropGrid.CELL, color=lambda scalar: self.BLUE)],
+            tree.set_backdrop(node, [self.layer(grid=GlyphStyle.CELL, color=lambda scalar: self.BLUE)],
                               BackdropView((4, 2)))
             publish(tree, 4, 2)
             self.assertEqual(tree.frame.cell((1, 0)).background[:3], (0, 0, 200))

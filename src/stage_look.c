@@ -41,11 +41,11 @@ static const char *const descriptions[] = {
 
 size_t argand_stage_ink_count(void) { return sizeof names / sizeof *names; }
 
-ArgandResult argand_stage_ink_info(size_t index, ArgandStageInkInfo *out)
+ArgandResult argand_stage_ink_info(size_t index, ArgandNameInfo *out)
 {
     if (!out) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (index >= argand_stage_ink_count()) return ARGAND_RESULT_OUT_OF_RANGE;
-    *out = (ArgandStageInkInfo){names[index], descriptions[index]};
+    *out = (ArgandNameInfo){names[index], descriptions[index]};
     return ARGAND_RESULT_OK;
 }
 

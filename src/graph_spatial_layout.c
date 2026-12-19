@@ -677,7 +677,8 @@ ArgandResult argand_graph_spatial_layout(const ArgandAllocator *provided, const 
         options->axis > ARGAND_GRAPH_SPATIAL_ACROSS || (options->kind == ARGAND_GRAPH_SPATIAL_CALLBACK && !options->place) ||
         !argand_math_valid(&options->math))
         return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (data->node_count > ARGAND_GRAPH_SPATIAL_MAX_NODES || data->edge_count > ARGAND_GRAPH_SPATIAL_MAX_EDGES)
+    if (data->node_count > (options->max_nodes ? options->max_nodes : ARGAND_GRAPH_SPATIAL_MAX_NODES) ||
+        data->edge_count > (options->max_edges ? options->max_edges : ARGAND_GRAPH_SPATIAL_MAX_EDGES))
         return ARGAND_RESULT_OUT_OF_RANGE;
     for (size_t i = 0; i < data->node_count; i++) {
         const ArgandGraphSpatialNode *node = &data->nodes[i];

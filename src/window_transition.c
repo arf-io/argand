@@ -79,7 +79,7 @@ struct ArgandWindowTransition {
     const Identity *identity;
     uint32_t seed;
     ArgandWindowTransitionOptions o;    /* Stock values resolved; polygon points at points. */
-    ArgandPoint points[ARGAND_WINDOW_POLYGON_MAX];
+    ArgandPoint *points;                /* polygon_count points, in the same block just after the transition */
     double visibility;
     /* The camera and pose of the current program. */
     Vec right, up, forward, eye;
@@ -554,14 +554,15 @@ ArgandResult argand_window_transition_find(const char *name, size_t *index)
 
 static bool within(double v, double lo, double hi) { return isfinite(v) && v >= lo && v <= hi; }
 
-static ArgandResult resolve(const ArgandWindowTransitionOptions *given, ArgandWindowTransitionOptions *o, ArgandPoint points[ARGAND_WINDOW_POLYGON_MAX])
+/* The options with stock values filled in, checked; the polygon still points at the caller's points. */
+static ArgandResult resolve(const ArgandWindowTransitionOptions *given, ArgandWindowTransitionOptions *o)
 {
     static const ArgandWindowTransitionOptions stock = {0};
     *o = given ? *given : stock;
     const uint32_t set = o->set;
     if (set & ~0xffu) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if ((unsigned)o->geometry > ARGAND_WINDOW_GEOMETRY_TEXEL || (unsigned)o->shape > ARGAND_WINDOW_SHAPE_POLYGON) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (o->geometry != ARGAND_WINDOW_GEOMETRY_TEXEL && o->shape > ARGAND_WINDOW_SHAPE_WAVE) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if ((unsigned)o->geometry > ARGAND_WINDOW_GEOMETRY_TEXEL || (unsigned)o->shape > ARGAND_SHAPE_POLYGON) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (o->geometry != ARGAND_WINDOW_GEOMETRY_TEXEL && o->shape > ARGAND_SHAPE_WAVE) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (!within(o->width, 0, 2147483647.0) || !within(o->height, 0, 2147483647.0)) return ARGAND_RESULT_OUT_OF_RANGE;
     if (!o->width) o->width = 30;
     if (!o->height) o->height = 14;
@@ -598,32 +599,52 @@ static ArgandResult resolve(const ArgandWindowTransitionOptions *given, ArgandWi
         !within(c->position.x, -big, big) || !within(c->position.y, -big, big) || !within(c->position.z, -big, big) ||
         !within(c->yaw, -big, big) || !within(c->pitch, -big, big) || !within(c->roll, -big, big))
         return ARGAND_RESULT_OUT_OF_RANGE;
-    if (o->shape == ARGAND_WINDOW_SHAPE_POLYGON) {
-        if (!o->polygon || o->polygon_count < 3 || o->polygon_count > ARGAND_WINDOW_POLYGON_MAX) return ARGAND_RESULT_INVALID_ARGUMENT;
-        for (size_t i = 0; i < o->polygon_count; i++) {
+    if (o->shape == ARGAND_SHAPE_POLYGON) {
+        if (!o->polygon || o->polygon_count < 3) return ARGAND_RESULT_INVALID_ARGUMENT;
+        const size_t most = o->max_polygon_points ? o->max_polygon_points : ARGAND_WINDOW_POLYGON_MAX;
+        if (o->polygon_count > most || o->polygon_count > (SIZE_MAX - sizeof(ArgandWindowTransition)) / sizeof(ArgandPoint))
+            return ARGAND_RESULT_OUT_OF_RANGE;
+        for (size_t i = 0; i < o->polygon_count; i++)
             if (!within(o->polygon[i].x, -big, big) || !within(o->polygon[i].y, -big, big)) return ARGAND_RESULT_OUT_OF_RANGE;
-            points[i] = o->polygon[i];
-        }
     } else {
         o->polygon_count = 0;
+        o->polygon = NULL;
     }
-    o->polygon = points;
     return ARGAND_RESULT_OK;
 }
 
-size_t argand_window_transition_size_(void) { return sizeof(ArgandWindowTransition); }
+/* A transition and its polygon are one block: the points follow the record. */
+static size_t block_bytes(const ArgandWindowTransitionOptions *resolved)
+{
+    return sizeof(ArgandWindowTransition) + resolved->polygon_count * sizeof(ArgandPoint);
+}
+
+static void lay_out(ArgandWindowTransition *t, size_t index, uint32_t seed, const ArgandWindowTransitionOptions *resolved)
+{
+    memset(t, 0, sizeof *t);
+    t->o = *resolved;
+    t->points = (ArgandPoint *)(t + 1);
+    for (size_t i = 0; i < resolved->polygon_count; i++) t->points[i] = resolved->polygon[i];
+    t->o.polygon = t->points;
+    t->identity = &identities[index];
+    t->seed = seed;
+}
+
+size_t argand_window_transition_size_(const ArgandWindowTransitionOptions *options)
+{
+    ArgandWindowTransitionOptions o;
+    return resolve(options, &o) ? sizeof(ArgandWindowTransition) : block_bytes(&o);
+}
 
 ArgandResult argand_window_transition_init_(void *memory, const char *name, uint32_t seed, const ArgandWindowTransitionOptions *options)
 {
     size_t index;
+    ArgandWindowTransitionOptions o;
     if (!memory) return ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandResult r = argand_window_transition_find(name, &index);
+    if (!r) r = resolve(options, &o);
     if (r) return r;
-    ArgandWindowTransition *t = memory;
-    memset(t, 0, sizeof *t);
-    if ((r = resolve(options, &t->o, t->points))) return r;
-    t->identity = &identities[index];
-    t->seed = seed;
+    lay_out(memory, index, seed, &o);
     return ARGAND_RESULT_OK;
 }
 
@@ -633,15 +654,17 @@ ArgandResult argand_window_transition_create(const ArgandAllocator *allocator, c
     ArgandAllocator a;
     if (!out || !argand_allocator_get(allocator, &a)) return ARGAND_RESULT_INVALID_ARGUMENT;
     *out = NULL;
-    ArgandWindowTransition probe;
-    ArgandResult r = argand_window_transition_init_(&probe, name, seed, options);
+    size_t index;
+    ArgandWindowTransitionOptions o;
+    ArgandResult r = argand_window_transition_find(name, &index);
+    if (!r) r = resolve(options, &o);
     if (r) return r;
-    ArgandWindowTransition *t = argand_allocate(&a, sizeof *t, 8);
+    const size_t bytes = block_bytes(&o);
+    ArgandWindowTransition *t = argand_allocate(&a, bytes, 8);
     if (!t) return ARGAND_RESULT_ALLOCATION_FAILED;
-    *t = probe;
-    t->o.polygon = t->points;
+    lay_out(t, index, seed, &o);
     t->allocator = a;
-    t->bytes = sizeof *t;
+    t->bytes = bytes;
     *out = t;
     return ARGAND_RESULT_OK;
 }

@@ -247,6 +247,20 @@ static int branch_timing(void)
     options.branch_reach_cells = UINT32_MAX;
     CHECK(argand_visual_branch_sample(&options,UINT64_MAX,ARGAND_MOTION_REDUCED,&head,1,&count) == ARGAND_RESULT_OUT_OF_RANGE);
     CHECK(head.id == 999 && count == 256);
+
+    /* The limit is a setting, and asks for no storage: a branch of 600 segments samples whole. */
+    static ArgandVisualBranchSegment many[600];
+    ArgandVisualBranchOptions tall = argand_visual_branch_options_default();
+    tall.trunk_segments = 400;
+    tall.branch_count = 4;
+    tall.branch_segments = 50;
+    tall.end = (ArgandCellPoint){400,40};
+    CHECK(argand_visual_branch_sample(&tall,tall.start_us,ARGAND_MOTION_REDUCED,NULL,0,&count) == ARGAND_RESULT_OUT_OF_RANGE);
+    tall.max_segments = 600;
+    CHECK(argand_visual_branch_sample(&tall,tall.start_us,ARGAND_MOTION_REDUCED,many,600,&count) == ARGAND_RESULT_OK && count == 600);
+    for (size_t i = 1; i < count; ++i) CHECK(many[i].id == i && many[i].parent_id < i && same_cell(many[i].start,many[many[i].parent_id].end));
+    tall.max_segments = 599;
+    CHECK(argand_visual_branch_sample(&tall,tall.start_us,ARGAND_MOTION_REDUCED,NULL,0,&count) == ARGAND_RESULT_OUT_OF_RANGE);
     return 0;
 }
 

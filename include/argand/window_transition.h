@@ -58,11 +58,7 @@ typedef enum ArgandWindowGeometry { ARGAND_WINDOW_GEOMETRY_NATIVE, ARGAND_WINDOW
 /* The window's outline. NATIVE and SOURCE take RECTANGLE to WAVE; TEXEL
  * takes all twelve, with outlines of its own (POLYGON is the options'
  * polygon, CLOUD three overlapping ellipses). */
-typedef enum ArgandWindowShape {
-    ARGAND_WINDOW_SHAPE_RECTANGLE, ARGAND_WINDOW_SHAPE_ROUNDED, ARGAND_WINDOW_SHAPE_ELLIPSE, ARGAND_WINDOW_SHAPE_HEXAGON,
-    ARGAND_WINDOW_SHAPE_DIAMOND, ARGAND_WINDOW_SHAPE_CAPSULE, ARGAND_WINDOW_SHAPE_TICKET, ARGAND_WINDOW_SHAPE_SQUIRCLE,
-    ARGAND_WINDOW_SHAPE_PETAL, ARGAND_WINDOW_SHAPE_WAVE, ARGAND_WINDOW_SHAPE_CLOUD, ARGAND_WINDOW_SHAPE_POLYGON
-} ArgandWindowShape;
+/* A window's shape is an ArgandShape (base.h), RECTANGLE to POLYGON. */
 
 /* How the camera maps the world to cells.
  *   VERTICAL    basis and pose from argand_table_sin in degrees; the field of
@@ -94,6 +90,7 @@ typedef enum ArgandWindowTransitionSet {
     ARGAND_WINDOW_TRANSITION_SET_FADE = 1u << 6, ARGAND_WINDOW_TRANSITION_SET_BODY = 1u << 7
 } ArgandWindowTransitionSet;
 
+/* The stock number of a POLYGON's points, which a zero max_polygon_points selects. */
 enum { ARGAND_WINDOW_POLYGON_MAX = 64 };
 
 /* A zero record is the stock: a NATIVE 30 x 14 rectangle at the origin
@@ -109,8 +106,10 @@ enum { ARGAND_WINDOW_POLYGON_MAX = 64 };
  *   alpha      0.8, 0..1        the window's opacity
  * position, yaw, pitch and roll pose the window's centre in the world, in
  * degrees; the pose rotates as the camera's projection does (TEXEL with
- * argand_sin and argand_cos). polygon holds polygon_count (3 to
- * ARGAND_WINDOW_POLYGON_MAX) [0,1] points of the POLYGON shape.
+ * argand_sin and argand_cos). polygon holds polygon_count [0,1] points of
+ * the POLYGON shape: fewer than 3, or no polygon, is INVALID_ARGUMENT, and
+ * more than max_polygon_points (zero: ARGAND_WINDOW_POLYGON_MAX) is
+ * OUT_OF_RANGE.
  *
  * TEXEL lays the window flat on the screen first: position.x and
  * position.y are its top-left cell on the camera's screen, position.z its
@@ -124,7 +123,7 @@ enum { ARGAND_WINDOW_POLYGON_MAX = 64 };
 typedef struct ArgandWindowTransitionOptions {
     uint32_t set;                   /* ArgandWindowTransitionSet bits. */
     ArgandWindowGeometry geometry;
-    ArgandWindowShape shape;
+    ArgandShape shape;
     double width, height;
     double overshoot, bend, scatter, anchor_x, anchor_y;
     uint32_t folds;
@@ -139,6 +138,7 @@ typedef struct ArgandWindowTransitionOptions {
     ArgandCellRect clip;
     bool anchored;
     ArgandPoint anchor;
+    uint32_t max_polygon_points;    /* Zero: ARGAND_WINDOW_POLYGON_MAX. */
 } ArgandWindowTransitionOptions;
 
 typedef struct ArgandWindowTransitionInfo {

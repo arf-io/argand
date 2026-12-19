@@ -1,6 +1,7 @@
 # Catalogue and Workshop
 
-Two web pages, each one HTML file with the SDK inside it as WebAssembly. Save
+Two web pages to get lost in, each one HTML file with the SDK inside it as
+WebAssembly. Save
 one and it works from your disk: it needs no server and connects to nothing
 (its Content-Security-Policy forbids it). On the site they are the Catalogue
 and the Workshop; as files, Gallery and Workshop. The Catalogue

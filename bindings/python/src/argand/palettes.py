@@ -12,26 +12,8 @@ from enum import IntEnum
 from ._base import check, counted, ensure_abi
 from ._values import rgba, rgba_tuple
 from .assets import NamedPalette, _Owned, _palette
+from .canvas import GlyphStyle
 from .raw import ffi, lib
-
-
-class GlyphStyle(IntEnum):
-    """What pictures are drawn with: 3D views, simulations, plots, big digits, layers, skies and backgrounds. AS_DRAWN
-    leaves each its own sampling; any other takes the place of all of them."""
-
-    AS_DRAWN = lib.ARGAND_GLYPHS_AS_DRAWN
-    CELL = lib.ARGAND_GLYPHS_CELL
-    HALF_BLOCK = lib.ARGAND_GLYPHS_HALF_BLOCK
-    QUADRANT = lib.ARGAND_GLYPHS_QUADRANT
-    SEXTANT = lib.ARGAND_GLYPHS_SEXTANT
-    OCTANT = lib.ARGAND_GLYPHS_OCTANT
-    WEDGE = lib.ARGAND_GLYPHS_WEDGE
-    BRAILLE = lib.ARGAND_GLYPHS_BRAILLE
-    FINEST = lib.ARGAND_GLYPHS_FINEST
-    SHAPES = lib.ARGAND_GLYPHS_SHAPES
-    GLOW = lib.ARGAND_GLYPHS_GLOW
-    SHADES = lib.ARGAND_GLYPHS_SHADES
-    SHAPES_SEXTANTS = lib.ARGAND_GLYPHS_SHAPES_SEXTANTS
 
 
 @dataclass(frozen=True)

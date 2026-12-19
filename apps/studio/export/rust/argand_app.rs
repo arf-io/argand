@@ -1,7 +1,7 @@
 //! argand_app.rs: run a scene document as a terminal application, in Rust.
 //!
 //! The Rust twin of the C export's argand_app.h, on the Argand Rust
-//! binding. An Argand Studio export puts it beside main.rs:
+//! binding. An Argand Stage export puts it beside main.rs:
 //!
 //! ```text
 //! mod argand_app;
@@ -26,7 +26,7 @@
 //! runs frame k at round(k * 1e6 / N) microseconds (N defaults to 30) while
 //! that is within S, the live data's clock showing midnight, 1 January 1970,
 //! plus the scene's time, and writes the last frame to PATH, one line per
-//! cell: x y scalar fg bg lead, colours flattened over black. Every Studio
+//! cell: x y scalar fg bg lead, colours flattened over black. Every Argand Stage
 //! export, in every language, writes the same cells for the same screen.
 //!
 //! The terminal is the SDK's POSIX host, reached through `argand::raw`, as
@@ -96,7 +96,7 @@ impl App {
     }
 
     fn main(&mut self, args: Vec<String>) -> Result<u8, (String, u8)> {
-        let (mut seconds, mut fps, mut dump) = (None, 30.0f64, None);
+        let (mut seconds, mut fps, mut dump) = (None, 60.0f64, None);
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
             let mut value = || args.next().ok_or(("an option needs a value".to_owned(), 2));
@@ -121,7 +121,7 @@ impl App {
     }
 
     /// The scene with every vocabulary and the live data, then the document
-    /// and the scene at time zero, drawn once: as the Studio's stage opens it.
+    /// and the scene at time zero, drawn once: as Argand Stage opens it.
     fn open(&mut self, headless: bool) -> Result<(Rc<Shared>, Option<SceneFeeds>), String> {
         let mut scene = Scene::new(SceneOptions::default()).map_err(|e| format!("create: {e}"))?;
         scene
@@ -235,7 +235,13 @@ impl App {
         if unsafe { raw::argand_tree_publish(stage.tree, self.size) } == raw::ARGAND_RESULT_OK {
             stage.prepare();
         }
-        let tuning = raw::ArgandPosixHostTuning { hover: true, color_tolerance: 1, ..Default::default() };
+        // At the end of a synchronized frame tmux paints its whole pane again: it gets the changes alone.
+        let tuning = raw::ArgandPosixHostTuning {
+            hover: true,
+            color_tolerance: 1,
+            unsynchronized: std::env::var_os("TMUX").is_some(),
+            ..Default::default()
+        };
         // SAFETY: the host is open.
         unsafe { raw::argand_posix_host_tune(host.0, &tuning) };
         let policy = raw::ArgandDispatchPolicy { reserved: ptr::null(), reserved_count: 0, traverse_focus: false };

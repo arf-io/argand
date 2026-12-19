@@ -80,14 +80,16 @@ typedef enum ArgandDepositOutcome {
     ARGAND_DEPOSIT_STORED, ARGAND_DEPOSIT_MERGED, ARGAND_DEPOSIT_TILED, ARGAND_DEPOSIT_REJECTED
 } ArgandDepositOutcome;
 
-/* Zero capacities select 512 deposits and 256 tiles, at most
- * ARGAND_DEPOSIT_MAX each. expired, when set, sees each entry that retention
+/* Zero capacities select 512 deposits and 256 tiles, at most max_capacity
+ * each (zero: ARGAND_DEPOSIT_MAX); past it is OUT_OF_RANGE. Both are held
+ * from creation. expired, when set, sees each entry that retention
  * removes, before it is removed: deposit or tile is NULL. An error from it
  * stops argand_deposits_advance with the entries checked so far removed. */
 typedef struct ArgandDepositsOptions {
     uint32_t capacity, tile_capacity;
     ArgandResult (*expired)(void *user, size_t slot, const ArgandDeposit *deposit, const ArgandDepositTile *tile);
     void *user;
+    uint32_t max_capacity;
 } ArgandDepositsOptions;
 
 ArgandResult argand_deposits_create(const ArgandAllocator *allocator, const ArgandDepositsOptions *options, ArgandDeposits **out);

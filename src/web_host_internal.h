@@ -40,6 +40,7 @@ typedef struct ArgandWebHostTestCounters {
     size_t host_total, max_queued_sum, host_total_at_max;
     size_t pending, pending_bytes, evictions;
     size_t emfile_stops;
+    size_t grids_copied, rows_kept;   /* from the tree's damage: a frame sent already, and rows it left alone */
 } ArgandWebHostTestCounters;
 bool argand_web_host_test_pool_order(void);
 /* Transfers one nonblocking socketpair endpoint to the regular admission path. */

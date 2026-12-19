@@ -104,7 +104,7 @@ static int replay(ArgandTree *tree, Meter *meter)
 {
     const ArgandBoxLayout column = {.kind = ARGAND_BOX_LAYOUT_COLUMN};
     const ArgandLabelOptions title = {.text = {"A👩‍💻", sizeof "A👩‍💻" - 1}, .style = {
-        .width = {ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+        .width = {ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
         .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .color = ink
     }};
     const ArgandComponentOps ops = {.measure = measure, .layout = layout, .update = update, .paint = paint,

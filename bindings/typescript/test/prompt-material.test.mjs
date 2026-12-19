@@ -28,7 +28,7 @@ test("a prompt paints its field, selection and ink and draws twinkling stars ben
     const prompt = tree.mountPrompt({ ...look, editor }, display);
     tree.tick(0n);
     tree.publish(size);
-    assert.equal(tree.nextUpdate, 33333n);         // a prompt with a material repaints by itself
+    assert.equal(tree.nextUpdate, 16666n);         // a prompt with a material repaints by itself
     const cell = (x, y) => tree.frame.cell({ x, y });
 
     let previous;

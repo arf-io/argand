@@ -32,7 +32,7 @@ static uint64_t cells_painted(const ArgandTree *tree, ArgandCellSize size)
 {
     const ArgandTreeDamage *damage = argand_tree_damage_record(tree);
     uint64_t cells = 0;
-    if (damage->reason == ARGAND_DAMAGE_NONE) {
+    if (damage->reason == ARGAND_DAMAGE_PARTIAL) {
         for (size_t i = 0; i < damage->count; ++i)
             cells += (uint64_t)damage->rects[i].size.columns * damage->rects[i].size.rows;
         return cells;

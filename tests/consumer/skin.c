@@ -61,9 +61,22 @@ static void glyph_values(void)
     CHECK(!argand_glyph_valid(broken));
     CHECK(argand_glyph_ramp(ARGAND_RAMP_EIGHTHS_RIGHT).count == 9 && argand_glyph_ramp(ARGAND_RAMP_BRAILLE_RIGHT).count == 3);
     CHECK(argand_glyph_ramp(ARGAND_RAMP_ASCII).count == 2 && !argand_glyph_ramp((ArgandGlyphRampKind)99).count);
-    const ArgandGlyphPattern pattern = argand_glyph_pattern("─·_‾-━",150000);
-    CHECK(pattern.count == 6 && pattern.step_us == 150000 && !memcmp(pattern.glyphs[5].utf8,"━",3));
-    CHECK(!argand_glyph_pattern("123456789",0).count && !argand_glyph_pattern("a漢",0).count);
+    ArgandGlyph cells[16];
+    ArgandGlyphPattern pattern;
+    CHECK(argand_glyph_pattern("─·_‾-━",150000,cells,16,&pattern) == ARGAND_RESULT_OK);
+    CHECK(pattern.count == 6 && pattern.glyphs == cells && pattern.step_us == 150000 && !memcmp(pattern.glyphs[5].utf8,"━",3));
+    /* Nine glyphs, more than the eight a pattern once held. */
+    CHECK(argand_glyph_pattern("123456789",0,cells,9,&pattern) == ARGAND_RESULT_OK && pattern.count == 9 &&
+          pattern.glyphs[8].utf8[0] == '9');
+    /* Too little room or bad text writes nothing. */
+    CHECK(argand_glyph_pattern("abcdefghij",0,cells,9,&pattern) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_glyph_pattern("ab",0,NULL,2,&pattern) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_glyph_pattern("a漢",0,cells,16,&pattern) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_glyph_pattern("a\xff",0,cells,16,&pattern) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_glyph_pattern(NULL,0,cells,16,&pattern) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_glyph_pattern("ab",0,cells,16,NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(pattern.count == 9 && cells[0].utf8[0] == '1');
+    CHECK(argand_glyph_pattern("",7,NULL,0,&pattern) == ARGAND_RESULT_OK && !pattern.count && !pattern.glyphs && pattern.step_us == 7);
     CHECK(!memcmp(argand_border_glyphs(ARGAND_BORDER_ROUNDED).top_left.utf8,"╭",3));
     CHECK(!argand_border_glyphs((ArgandBorderStyle)99).horizontal.length);
     puts("glyph, ramp, pattern, border: inline values, validation and presets");
@@ -109,17 +122,60 @@ static void progress(void)
     glyph(tree,0,2,"▂");
     glyph(tree,0,1," ");
 
-    options.ramp = (ArgandGlyphRamp){.steps={argand_glyph_text("·"),argand_glyph_text("◆")},.count=2};
+    ArgandGlyph two[2] = {argand_glyph_text("·"),argand_glyph_text("◆")};
+    options.ramp = (ArgandGlyphRamp){two,2};
     options.vertical = options.reversed = false;
     options.value = 32;
     CHECK(argand_progress_set(tree,node,options) == ARGAND_RESULT_OK);
     CHECK(argand_tree_publish(tree,(ArgandCellSize){4,1}) == ARGAND_RESULT_OK);
     row(tree,0,(const char *const[]){"◆","◆","·","·"},4);
 
+    /* The bar keeps its own steps: scribbling on the caller's changes
+     * nothing it draws, and the same steps from another buffer change
+     * nothing at all (the publish after it finds nothing invalidated). */
+    two[1] = argand_glyph_text("x");
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){5,1}) == ARGAND_RESULT_OK);
+    row(tree,0,(const char *const[]){"◆","◆","·","·","·"},5);
+    const ArgandGlyph again[2] = {argand_glyph_text("·"),argand_glyph_text("◆")};
+    options.ramp.steps = again;
+    CHECK(argand_progress_set(tree,node,options) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){5,1}) == ARGAND_RESULT_OK);
+    ArgandDamageView damage;
+    CHECK(argand_tree_damage(tree,&damage) == ARGAND_RESULT_OK && damage.reason == ARGAND_DAMAGE_EXPLICIT && !damage.count);
+
+    /* Seventeen steps, more than the nine a ramp once held, resolve a
+     * sixteenth of a cell: 41 of 64 over two cells is 20 sixteenths. */
+    ArgandGlyph many[17];
+    for (int i = 0; i < 17; ++i) many[i] = argand_glyph_scalar((uint32_t)('a' + i));
+    options.ramp = (ArgandGlyphRamp){many,17};
+    options.value = 41;
+    CHECK(argand_progress_set(tree,node,options) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){2,1}) == ARGAND_RESULT_OK);
+    row(tree,0,(const char *const[]){"q","e"},2);
+    /* At the 32-bit edge the arithmetic is exact: 32 sixteenths times
+     * (2^32 - 2) / (2^32 - 1) rounds down to 31, and the full value is 32. */
+    options.maximum = UINT32_MAX;
+    options.value = UINT32_MAX - 1;
+    CHECK(argand_progress_set(tree,node,options) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){2,1}) == ARGAND_RESULT_OK);
+    row(tree,0,(const char *const[]){"q","p"},2);
+    options.value = UINT32_MAX;
+    CHECK(argand_progress_set(tree,node,options) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){2,1}) == ARGAND_RESULT_OK);
+    row(tree,0,(const char *const[]){"q","q"},2);
+    options.maximum = 64;
+
+    options.ramp = (ArgandGlyphRamp){two,2};
+    two[1] = argand_glyph_text("◆");
+    options.value = 32;
+    CHECK(argand_progress_set(tree,node,options) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){4,1}) == ARGAND_RESULT_OK);
     options.ramp.count = 1;
     CHECK(argand_progress_set(tree,node,options) == ARGAND_RESULT_INVALID_ARGUMENT);
-    options.ramp.count = 2;
-    options.ramp.steps[1].length = 0;
+    options.ramp = (ArgandGlyphRamp){NULL,2};
+    CHECK(argand_progress_set(tree,node,options) == ARGAND_RESULT_INVALID_ARGUMENT);
+    options.ramp = (ArgandGlyphRamp){two,2};
+    two[1].length = 0;
     CHECK(argand_progress_set(tree,node,options) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_tree_publish(tree,(ArgandCellSize){4,1}) == ARGAND_RESULT_OK);
     row(tree,0,(const char *const[]){"◆","◆","·","·"},4);
@@ -138,8 +194,11 @@ static void scrollbar_cursor_wait(void)
     CHECK(argand_scrollbar_mount(tree,box,interactive,options,&bar) == ARGAND_RESULT_OK);
     CHECK(argand_cursor_mount(tree,box,display,(ArgandCursorOptions){.style=ink,.visible=true,
         .glyph=argand_glyph_text("▁")},&cursor) == ARGAND_RESULT_OK);
-    CHECK(argand_wait_mount(tree,box,display,(ArgandWaitOptions){.style=ink,.phase_us=10,
-        .frames=argand_glyph_pattern("◐◓◑◒◇",0)},&wait) == ARGAND_RESULT_OK);
+    ArgandGlyph spin[5];
+    ArgandGlyphPattern frames;
+    CHECK(argand_glyph_pattern("◐◓◑◒◇",0,spin,5,&frames) == ARGAND_RESULT_OK);
+    CHECK(argand_wait_mount(tree,box,display,(ArgandWaitOptions){.style=ink,.phase_us=10,.frames=frames},&wait) == ARGAND_RESULT_OK);
+    for (int i = 0; i < 5; ++i) spin[i] = argand_glyph_text("x");   /* the mark keeps its own frames */
     CHECK(argand_tree_tick(tree,0,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
     CHECK(argand_tree_publish(tree,(ArgandCellSize){8,3}) == ARGAND_RESULT_OK);
     row(tree,0,(const char *const[]){"─","─","─","─","─","─","█","█"},8);
@@ -192,11 +251,14 @@ static void rule_and_frame(void)
     ArgandTree *tree;
     ArgandNodeId box, rule, panel, inner;
     const ArgandBoxLayout column = {.kind=ARGAND_BOX_LAYOUT_COLUMN,.fallback={.grow_columns=true}};
-    ArgandRuleOptions options = {.color=ink,.pattern=argand_glyph_pattern("─·_‾-━",150)};
+    ArgandGlyph strokes[6];
+    ArgandRuleOptions options = {.color=ink};
+    CHECK(argand_glyph_pattern("─·_‾-━",150,strokes,6,&options.pattern) == ARGAND_RESULT_OK);
     ArgandPanelOptions frame = {.framed=true,.border=ink,.glyphs=argand_border_glyphs(ARGAND_BORDER_ROUNDED)};
     CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
     CHECK(argand_box_layout_mount(tree,root,display,&column,&box) == ARGAND_RESULT_OK);
     CHECK(argand_rule_mount(tree,box,display,options,&rule) == ARGAND_RESULT_OK);
+    strokes[0] = strokes[1] = argand_glyph_text("x");   /* the rule keeps its own glyphs */
     CHECK(argand_panel_mount(tree,box,display,&frame,&panel) == ARGAND_RESULT_OK);
     CHECK(argand_rule_mount(tree,panel,display,(ArgandRuleOptions){.color=ink},&inner) == ARGAND_RESULT_OK);
     CHECK(argand_tree_tick(tree,0,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
@@ -230,8 +292,18 @@ static void rule_and_frame(void)
     frame.glyphs = argand_border_glyphs(ARGAND_BORDER_HEAVY);
     frame.glyphs.vertical.length = ARGAND_GLYPH_BYTES + 1;
     CHECK(argand_panel_set(tree,panel,&frame) == ARGAND_RESULT_INVALID_ARGUMENT);
-    options.pattern.count = ARGAND_GLYPH_PATTERN_STEPS + 1;
+    options.pattern = (ArgandGlyphPattern){.glyphs = NULL, .count = 2};
     CHECK(argand_rule_set(tree,rule,options) == ARGAND_RESULT_INVALID_ARGUMENT);
+    ArgandGlyph broken_strokes[2] = {argand_glyph_text("-"),{{0},0}};
+    options.pattern = (ArgandGlyphPattern){.glyphs = broken_strokes, .count = 2};
+    CHECK(argand_rule_set(tree,rule,options) == ARGAND_RESULT_INVALID_ARGUMENT);
+    /* A ten-glyph pattern, more than the eight a pattern once held, repeats
+     * all ten along the rule. */
+    ArgandGlyph digits[10];
+    CHECK(argand_glyph_pattern("0123456789",0,digits,10,&options.pattern) == ARGAND_RESULT_OK);
+    CHECK(argand_rule_set(tree,rule,options) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){12,4}) == ARGAND_RESULT_OK);
+    row(tree,0,(const char *const[]){"0","1","2","3","4","5","6","7","8","9","0","1"},12);
     argand_tree_destroy(tree);
     puts("rule, panel: travelling patterns, reduced motion, border presets and single strokes");
 }
@@ -321,23 +393,23 @@ static void sample_averages(void)
     samples.pixels[0] = (ArgandCanvasPixel){.color={200,0,0,255},.covered=true};
     samples.pixels[1] = (ArgandCanvasPixel){.color={101,0,0,255},.covered=true};
     ArgandSampledCell cell, stock;
-    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_SRGB},&cell) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_SRGB},&cell) == ARGAND_RESULT_OK);
     CHECK(!memcmp(cell.glyph,"⠉",3) && same_rgb(cell.style.foreground,151,0,0));
-    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_SRGB_FLOOR},&cell) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_SRGB_FLOOR},&cell) == ARGAND_RESULT_OK);
     CHECK(same_rgb(cell.style.foreground,150,0,0));
-    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_LAST},&cell) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_LAST},&cell) == ARGAND_RESULT_OK);
     CHECK(same_rgb(cell.style.foreground,101,0,0));
-    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_LINEAR},&cell) == ARGAND_RESULT_OK);
-    CHECK(argand_cell_sample(&samples,ARGAND_SAMPLE_BRAILLE,&stock) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_LINEAR},&cell) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_sample(&samples,ARGAND_GLYPHS_BRAILLE,&stock) == ARGAND_RESULT_OK);
     CHECK(!memcmp(&cell,&stock,sizeof(cell)) && cell.style.foreground.red > 151);
 
     /* Red and blue: OKLab passes near grey-purple, the hue rules keep the chroma. */
     samples.pixels[0].color = (ArgandRgba){255,0,0,255};
     samples.pixels[1].color = (ArgandRgba){0,0,255,255};
     ArgandSampledCell lab, lch, hsl;
-    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_OKLAB},&lab) == ARGAND_RESULT_OK);
-    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_OKLCH},&lch) == ARGAND_RESULT_OK);
-    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=ARGAND_AVERAGE_HSL},&hsl) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_OKLAB},&lab) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_OKLCH},&lch) == ARGAND_RESULT_OK);
+    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=ARGAND_AVERAGE_HSL},&hsl) == ARGAND_RESULT_OK);
     CHECK(lab.style.foreground.red && lab.style.foreground.blue && lch.style.foreground.red &&
           lch.style.foreground.blue);
     CHECK(lch.style.foreground.green < lab.style.foreground.green);
@@ -345,12 +417,12 @@ static void sample_averages(void)
     /* A transparent sample carries no weight in any rule. */
     samples.pixels[1].color = (ArgandRgba){0,255,0,0};
     for (int rule = ARGAND_AVERAGE_LINEAR; rule <= ARGAND_AVERAGE_LAST; ++rule) {
-        CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=(ArgandSampleAverage)rule},&cell)
+        CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=(ArgandSampleAverage)rule},&cell)
               == ARGAND_RESULT_OK);
         CHECK(same_rgb(cell.style.foreground,255,0,0));
     }
     cell = stock;
-    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_SAMPLE_BRAILLE,.average=(ArgandSampleAverage)99},&cell)
+    CHECK(argand_cell_sample_with(&samples,(ArgandSampleOptions){.mode=ARGAND_GLYPHS_BRAILLE,.average=(ArgandSampleAverage)99},&cell)
           == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(!memcmp(&cell,&stock,sizeof(cell)));
     puts("sample averages: linear, sRGB, floor, OKLab, OKLCH, HSL, last and transparent weight");
@@ -373,7 +445,7 @@ static void charts(void)
     ArgandNodeId plot;
     ArgandPlotDatum data[4] = {{.point={0,1},.color=red},{.point={1,.5},.color=blue}};
     ArgandPlotOptions options = {.kind=ARGAND_PLOT_BARS,.data=data,.count=2,.domain={.x={.min=0,.max=1},.y={.min=0,.max=1}},
-        .sampling=ARGAND_SAMPLE_BRAILLE,.sample_colors=true,.foreground=red,.background=clear_ink};
+        .sampling=ARGAND_GLYPHS_BRAILLE,.sample_colors=true,.foreground=red,.background=clear_ink};
     CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
     CHECK(argand_plot_mount(tree,root,display,&options,&plot) == ARGAND_RESULT_OK);
     CHECK(argand_tree_publish(tree,(ArgandCellSize){4,1}) == ARGAND_RESULT_OK);
@@ -411,7 +483,7 @@ static void charts(void)
     argand_tree_destroy(tree);
 
     /* Two equal slices: the first is the right half from twelve o'clock. */
-    ArgandPlotOptions pie = {.kind=ARGAND_PLOT_PIE,.data=data,.count=2,.sampling=ARGAND_SAMPLE_BRAILLE,
+    ArgandPlotOptions pie = {.kind=ARGAND_PLOT_PIE,.data=data,.count=2,.sampling=ARGAND_GLYPHS_BRAILLE,
         .sample_colors=true,.background=clear_ink};
     data[0].point.y = data[1].point.y = 1;
     CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
@@ -454,7 +526,7 @@ static void charts(void)
 
     /* Sample centers put the unit range on the first and last sample. */
     ArgandPlotOptions points = {.kind=ARGAND_PLOT_SCATTER,.data=data,.count=1,.domain={.x={.min=0,.max=1},.y={.min=0,.max=1}},
-        .sampling=ARGAND_SAMPLE_BRAILLE,.foreground=red,.background=clear_ink};
+        .sampling=ARGAND_GLYPHS_BRAILLE,.foreground=red,.background=clear_ink};
     data[0].point = (ArgandPoint){.9,1};
     CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
     CHECK(argand_plot_mount(tree,root,display,&points,&plot) == ARGAND_RESULT_OK);
@@ -478,7 +550,7 @@ static void charts(void)
     ArgandNodeId digits;
     unsigned calls = 0;
     ArgandDigitsOptions number = {.value=7,.foreground=red,.background=clear_ink,.face=ARGAND_DIGITS_SEGMENTS,
-        .minimum_digits=2,.sampling=ARGAND_SAMPLE_BRAILLE,.ink={.color=hue_by_slot,.user=&calls,.repaint_us=100}};
+        .minimum_digits=2,.sampling=ARGAND_GLYPHS_BRAILLE,.ink={.color=hue_by_slot,.user=&calls,.repaint_us=100}};
     CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
     CHECK(argand_digits_mount(tree,root,display,&number,&digits) == ARGAND_RESULT_OK);
     CHECK(argand_tree_tick(tree,0,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
@@ -609,7 +681,7 @@ static void hook_text(void)
     puts("paint hook: label text glyphs and panel fills are offered to the callbacks");
 }
 
-static ArgandResult tap_recolor(void *user, ArgandSurfaceGlyph *glyph, bool *keep)
+static ArgandResult tap_recolor(void *user, ArgandPlacedGlyph *glyph, bool *keep)
 {
     ++*(unsigned *)user;
     (void)keep;
@@ -809,14 +881,14 @@ static void lone_marks(void)
     CHECK(argand_tree_publish(tree,(ArgandCellSize){3,1}) == ARGAND_RESULT_OK);
     glyph(tree,0,0,"\xcc\x81");
     Written plain = {.count = 0};
-    ArgandAnsiPresenter presenter = {.capabilities = {.color=ARGAND_COLOR_TRUECOLOR,.interactive=false,.utf8=true,.half_blocks=true,.braille=true,
+    ArgandAnsiPresenter presenter = {.capabilities = {.color=ARGAND_COLOR_TRUECOLOR,.interactive=false,.utf8=true,.glyphs=ARGAND_GLYPH_SET_HALF_BLOCKS|ARGAND_GLYPH_SET_BRAILLE,
                                                       .width={ARGAND_WIDTH_ONE,ARGAND_WIDTH_TWO}},
                                      .matte={0,0,0,255},.write=collect,.write_context=&plain};
-    CHECK(argand_ansi_present(&presenter,argand_tree_frame(tree),0) == ARGAND_RESULT_OK);
+    CHECK(argand_ansi_present(&presenter,argand_tree_frame(tree),NULL,0) == ARGAND_RESULT_OK);
     CHECK(!strcmp(plain.bytes,"\xe2\x97\x8c\xcc\x81  \n"));
     presenter.capabilities.utf8 = false;
     plain.count = 0;
-    CHECK(argand_ansi_present(&presenter,argand_tree_frame(tree),0) == ARGAND_RESULT_OK && !strcmp(plain.bytes,"?  \n"));
+    CHECK(argand_ansi_present(&presenter,argand_tree_frame(tree),NULL,0) == ARGAND_RESULT_OK && !strcmp(plain.bytes,"?  \n"));
     argand_tree_destroy(tree);
 
     for (int bare = 0; bare < 2; bare++) {

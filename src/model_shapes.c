@@ -23,7 +23,7 @@ struct ModelShapes {
     size_t capacity;                /* In cells. */
     ArgandCellSize size;
     bool drawn;                     /* pixels and cells are a picture of `size`. */
-    ArgandSamplingMode mode;        /* Which of ShadyTerm's ways the cells are in. */
+    ArgandGlyphStyle mode;        /* Which of ShadyTerm's ways the cells are in. */
     void *view_model;               /* Of this model, as seen so: the same again is the same picture. */
     ArgandPaintedView view;
 };
@@ -281,7 +281,7 @@ static bool same_points(const ArgandRgba *a, const ArgandRgba *b, size_t columns
 
 static ArgandResult fit(ModelShapes *m, bool anew)
 {
-    if (m->mode == ARGAND_SAMPLE_GLOW) {
+    if (m->mode == ARGAND_GLYPHS_GLOW) {
         /* The glow looks at the cells around each: all of them at once. */
         const size_t cells = (size_t)m->size.columns * m->size.rows;
         ArgandByteView *glyphs = argand_allocate(&m->allocator, cells * sizeof *glyphs, ARGAND_ALIGNMENT(ArgandByteView));
@@ -292,7 +292,7 @@ static ArgandResult fit(ModelShapes *m, bool anew)
         if (styles) argand_release(&m->allocator, styles, cells * sizeof *styles, ARGAND_ALIGNMENT(ArgandCellStyle));
         return result;
     }
-    const ArgandShapeSet set = m->mode == ARGAND_SAMPLE_SHADES ? ARGAND_SHAPE_SET_SHADES : m->mode == ARGAND_SAMPLE_SHAPES_SEXTANTS ? ARGAND_SHAPE_SET_SEXTANTS : ARGAND_SHAPE_SET_SHAPES;
+    const ArgandShapeSet set = m->mode == ARGAND_GLYPHS_SHADES ? ARGAND_SHAPE_SET_SHADES : m->mode == ARGAND_GLYPHS_SHAPES_SEXTANTS ? ARGAND_SHAPE_SET_SEXTANTS : ARGAND_SHAPE_SET_SHAPES;
     const size_t columns = (size_t)m->size.columns * ACROSS;
     for (size_t y = 0; y < m->size.rows; ++y)
         for (size_t x = 0; x < m->size.columns; ++x) {
@@ -350,7 +350,7 @@ static ArgandResult picture(ModelShapes *m, const ArgandModelViewOptions *o, con
 
 ArgandResult argand_model_shapes_paint(ModelShapes *m, const ArgandModelViewOptions *o, const ArgandSpatialTransform *pose,
                                        const ArgandSpatialCamera *camera, const ArgandSpatialProjection *projection, ArgandPaintContext *context, ArgandCellSize size,
-                                       ArgandSamplingMode mode)
+                                       ArgandGlyphStyle mode)
 {
     if (m->mode != mode) m->drawn = false;     /* The same picture in other characters. */
     m->mode = mode;

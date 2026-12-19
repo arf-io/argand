@@ -192,16 +192,18 @@ static const double field_degrees = 64;
 
 static char digests[WORK_NODES][80];
 static char details[WORK_NODES][512];
+static ArgandGraphSceneRow work_rows[WORK_NODES][5];   /* The view borrows each card's rows. */
 static ArgandGraphSceneCard work_card(size_t i, ArgandRgba hue)
 {
-    ArgandGraphSceneCard card = {.padding = {.left = 1, .top = 1, .right = 1, .bottom = 1}, .min_columns = 22, .max_columns = 44, .bordered = true,
-                                 .border_color = hue, .fill = RGB(0x14202au)};
+    ArgandGraphSceneRow *rows = work_rows[i];
+    ArgandGraphSceneCard card = {.rows = rows, .padding = {.left = 1, .top = 1, .right = 1, .bottom = 1}, .min_columns = 22, .max_columns = 44,
+                                 .bordered = true, .border_color = hue, .fill = RGB(0x14202au)};
     snprintf(digests[i], sizeof digests[i], "SHA %s", work[i].sha);
-    card.rows[card.row_count++] = (ArgandGraphSceneRow){.text = TEXT(work[i].kind), .color = hue};
-    card.rows[card.row_count++] = (ArgandGraphSceneRow){.text = TEXT(work[i].label), .color = RGB(0xe4dfd2u)};
-    card.rows[card.row_count++] = (ArgandGraphSceneRow){.text = TEXT(work[i].status), .color = RGB(0xa2c7b5u)};
-    card.rows[card.row_count++] = (ArgandGraphSceneRow){.text = TEXT(digests[i]), .color = RGB(0xa8a0b4u)};
-    if (details[i][0]) card.rows[card.row_count++] = (ArgandGraphSceneRow){.text = TEXT(details[i]), .color = RGB(0xa8b8bfu)};
+    rows[card.row_count++] = (ArgandGraphSceneRow){.text = TEXT(work[i].kind), .color = hue};
+    rows[card.row_count++] = (ArgandGraphSceneRow){.text = TEXT(work[i].label), .color = RGB(0xe4dfd2u)};
+    rows[card.row_count++] = (ArgandGraphSceneRow){.text = TEXT(work[i].status), .color = RGB(0xa2c7b5u)};
+    rows[card.row_count++] = (ArgandGraphSceneRow){.text = TEXT(digests[i]), .color = RGB(0xa8a0b4u)};
+    if (details[i][0]) rows[card.row_count++] = (ArgandGraphSceneRow){.text = TEXT(details[i]), .color = RGB(0xa8b8bfu)};
     return card;
 }
 
@@ -225,6 +227,8 @@ typedef struct Scene {
 /* ---- The inspector of a selected node ---- */
 
 static ArgandGraphSceneCard inspector;
+/* Six rows about the node, two headings, and a kind and a name for each edge it is on. */
+static ArgandGraphSceneRow inspector_rows[8 + 2 * (sizeof work_edges / sizeof *work_edges)];
 
 static uint32_t lines_of(const char *text, uint32_t width)
 {
@@ -244,7 +248,8 @@ static const ArgandGraphSceneCard *inspector_card(uint64_t selected, size_t edge
                                 .max_rows = PROMPT_TOP - 3,
                                 .bordered = true, .border_color = RGB(0x8faeb1u), .fill = RGB(0x15212cu),
                                 .fill_opacity = .96, .placed = true, .origin = {COLUMNS - 37, 2}};
-    ArgandGraphSceneRow *row = c->rows;
+    c->rows = inspector_rows;
+    ArgandGraphSceneRow *row = inspector_rows;
 #define ROW(text_, color_, gap_, indent_, width_, link_) \
     (*row++ = (ArgandGraphSceneRow){.text = TEXT(text_), .color = RGB(color_), .indent = indent_, .width = width_, .gap = gap_, .link = link_})
     ROW("NODE / PgUp PgDn / scroll", 0xc6aecfu, 1, 0, 0, 0);
@@ -268,7 +273,7 @@ static const ArgandGraphSceneCard *inspector_card(uint64_t selected, size_t edge
         }
     }
 #undef ROW
-    c->row_count = (uint32_t)(row - c->rows);
+    c->row_count = (uint32_t)(row - inspector_rows);
     /* PgUp, PgDn and scroll commands move the content under the title, at
      * most as far as it overflows the panel's PROMPT_TOP - 7 visible rows. */
     c->fixed_rows = 1;
@@ -297,7 +302,7 @@ static ArgandResult chrome(ArgandTree *tree, ArgandNodeId root, ArgandNodeId *pr
 {
     static const ArgandPaintHook fill = {.before = graph3d_header_fill};
     const ArgandLabelOptions title = {.text = TEXT("ARGAND | F1 Help | F6 Reader"),
-                                      .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4,
+                                      .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4,
                                    .ellipsis = false, .color = {.foreground = RGB(0xbcc3bbu), .background = {0}}}};
     const ArgandBoxLayout inset = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 1, .top = 0, .right = 1, .bottom = 0},
                                    .fallback = {.columns = {.min = 0, .max = COLUMNS - 2, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = true, .grow_rows = false}};
@@ -317,9 +322,12 @@ static ArgandResult chrome(ArgandTree *tree, ArgandNodeId root, ArgandNodeId *pr
     o.selection = (ArgandTint){.color = RGB(0x43637fu), .alpha = .8};
     o.caret = (ArgandCaretOptions){.shape = ARGAND_CARET_TINT, .color = RGB(0xaaa0a2u), .style = graph3d_breathe};
     o.min_rows = o.max_rows = 1;
-    o.labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT(">"), .anchor = ARGAND_PROMPT_TOP_LEFT, .max_columns = 1,
-                                                    .ink = {.color = RGB(0xbbd7c5u), .alpha = 1}, .above = true};
-    o.repaint_us = 20000;
+    static ArgandPromptLabel chevron;   /* The prompt copies it; set_prompt may read it again. */
+    chevron = (ArgandPromptLabel){.text = TEXT(">"), .anchor = ARGAND_PROMPT_TOP_LEFT, .max_columns = 1,
+                                  .ink = {.color = RGB(0xbbd7c5u), .alpha = 1}, .above = true};
+    o.labels = &chevron;
+    o.label_count = 1;
+    o.repaint_us = ARGAND_FRAME_US;
     static ArgandPromptOptions prompt_options;
     prompt_options = o;
     if (r == ARGAND_RESULT_OK) r = place(tree, root, 0, PROMPT_TOP, COLUMNS, 1, &slot);
@@ -408,8 +416,8 @@ static ArgandGraphSceneOptions scene_options(Scene *scene, uint64_t selected)
                    .math = {.sine = graph3d_table_sin, .cosine = graph3d_table_cos, .square_root = graph3d_newton_sqrt}},
         .transition_start = 0, .transition_us = 800000, .easing = ARGAND_SMOOTHER,
         .view = {.position = eye, .right = {1, 0, 0}, .up = {0, 1, 0}, .forward = {0, 0, -1}, .center = {width, VIEW_ROWS * 2}, .focal = focal, .scale = 1, .near_plane = .15, .far_plane = 500, .orthographic = false},
-        .raster = {.sampling = ARGAND_SAMPLE_HYBRID}, .background = RGB(0x111018u),
-        .edge_tag = {.owner = 0x40000000u, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_SAMPLE_BRAILLE}, .tip_size = .1,
+        .raster = {.sampling = ARGAND_GLYPHS_HYBRID}, .background = RGB(0x111018u),
+        .edge_tag = {.owner = 0x40000000u, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_GLYPHS_BRAILLE}, .tip_size = .1,
         .underlay = graph3d_draw_sky,
         .card_clip = {{0, 1}, {width, PROMPT_TOP - 1}},
         .selected = selected,
@@ -513,11 +521,11 @@ static int frame_command(ArgandTimeUs now, Scene *scene, const char *dump_path, 
     if (ok && dump_path) ok = dump(argand_tree_frame(tree), (ArgandCellSize){COLUMNS, ROWS}, dump_path);
     else if (ok && !hits_path) {
         ArgandAnsiPresenter presenter = {.capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = false, .utf8 = true,
-                                                          .half_blocks = true, .braille = true,
+                                                          .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                           .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
                                          .matte = RGB(0x111018u), .write = file_write, .write_context = stdout};
         const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-        ok = argand_frame_present(&sink, argand_tree_frame(tree), 0) == ARGAND_RESULT_OK;
+        ok = argand_frame_present(&sink, argand_tree_frame(tree), NULL, 0) == ARGAND_RESULT_OK;
     }
     argand_tree_destroy(tree);
     argand_editor_destroy(editor);

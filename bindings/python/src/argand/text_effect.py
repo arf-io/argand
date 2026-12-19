@@ -231,7 +231,7 @@ def paint(target, position, text, effect, *, foreground=(255, 255, 255, 255), ba
     keep = []
     text_owner, view = counted(text)
     options = ffi.new("ArgandTextLayoutOptions *", {"width": {"ambiguous": width[0], "emoji": width[1]},
-                                                "align": lib.ARGAND_TEXT_ALIGN_START, "base_direction": direction,
+                                                "align": lib.ARGAND_ALIGN_START, "base_direction": direction,
                                                 "tab_stop": tab_stop})
     layout = ffi.new("ArgandTextLayout **")
     check(lib.argand_text_layout_create_borrowed(ffi.NULL, view, options, layout))

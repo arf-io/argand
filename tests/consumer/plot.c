@@ -83,7 +83,7 @@ static bool marked(const ArgandTree *tree, int32_t x, int32_t y)
 static ArgandPlotOptions options(ArgandPlotKind kind, const ArgandPlotDatum *data, size_t count)
 {
     return (ArgandPlotOptions){.kind=kind,.data=data,.count=count,.auto_x=true,.auto_y=true,
-                               .ascii=true,.foreground=red,.sampling=ARGAND_SAMPLE_BRAILLE};
+                               .ascii=true,.foreground=red,.sampling=ARGAND_GLYPHS_BRAILLE};
 }
 
 static void bars_and_reveal(void)
@@ -305,7 +305,7 @@ static unsigned digit_runs(ArgandDigitsOptions spec, uint32_t columns, uint32_t 
  * in every sampling mode, and ':' and '.' are drawn in every face. */
 static void digit_slots(void)
 {
-    const ArgandSamplingMode modes[] = {ARGAND_SAMPLE_BRAILLE,ARGAND_SAMPLE_CELL,ARGAND_SAMPLE_HALF_BLOCK,ARGAND_SAMPLE_HYBRID};
+    const ArgandGlyphStyle modes[] = {ARGAND_GLYPHS_BRAILLE,ARGAND_GLYPHS_CELL,ARGAND_GLYPHS_HALF_BLOCK,ARGAND_GLYPHS_HYBRID};
     for (size_t i = 0; i < sizeof modes/sizeof *modes; ++i) {
         for (uint32_t stroke = 1; stroke <= 2; ++stroke) {
             ArgandDigitsOptions spec = {.value=806,.face=ARGAND_DIGITS_SEGMENTS,.sampling=modes[i],.stroke=stroke};
@@ -322,11 +322,11 @@ static void digit_slots(void)
     /* Sizes where the digits only just fit: two cells each and a clear cell
      * between them. Below that nothing is drawn, as it is for a slot under
      * two cells. */
-    ArgandDigitsOptions tight = {.value=806,.face=ARGAND_DIGITS_SEGMENTS,.sampling=ARGAND_SAMPLE_BRAILLE,.stroke=1};
+    ArgandDigitsOptions tight = {.value=806,.face=ARGAND_DIGITS_SEGMENTS,.sampling=ARGAND_GLYPHS_BRAILLE,.stroke=1};
     CHECK(digit_runs(tight,8,5) == 3);
     CHECK(digit_runs(tight,7,5) == 0);
     /* One digit still fills its box to the edge. */
-    ArgandDigitsOptions single = {.value=7,.face=ARGAND_DIGITS_SEGMENTS,.sampling=ARGAND_SAMPLE_BRAILLE,.stroke=1};
+    ArgandDigitsOptions single = {.value=7,.face=ARGAND_DIGITS_SEGMENTS,.sampling=ARGAND_GLYPHS_BRAILLE,.stroke=1};
     ArgandTree *tree;
     ArgandNodeId node;
     OK(argand_tree_create(NULL,&tree));

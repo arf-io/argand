@@ -19,7 +19,7 @@
 #include <string.h>
 
 enum { HIT_FORM = 100 };
-enum { SUB_BODY, SUB_KEY, SUB_ADD, SUB_UP, SUB_DOWN, SUB_REMOVE, SUB_ALL, SUB_WAVE, SUB_TRACK, SUB_COLOR };
+enum { SUB_BODY, SUB_KEY, SUB_ADD, SUB_UP, SUB_DOWN, SUB_REMOVE, SUB_ALL, SUB_WAVE, SUB_TRACK, SUB_COLOR, SUB_BACK };
 
 /* A number that oscillates: the scene's {"wave": ...} leaf, as fields. */
 static char *wave_shapes[] = {"sine", "triangle", "saw", "square"};
@@ -93,7 +93,7 @@ static Field rule_members[] = {
      .kind = FIELD_CHOICE, .choices = rule_sources, .choice_count = 4, .fallback = "\"typed\""},
 };
 static Field data_fields[] = {
-    {.name = "feeds", .help = "Live data written into this piece while the screen runs, in the Studio and the exported program.",
+    {.name = "feeds", .help = "Live data written into this piece while the screen runs, in Argand Stage and the exported program.",
      .kind = FIELD_OBJECT, .list = true, .max_items = 32, .fields = feed_members, .field_count = 17},
     {.name = "rules", .help = "What happens when the person uses this piece: compiled to scene triggers.",
      .kind = FIELD_OBJECT, .list = true, .max_items = 32, .fields = rule_members, .field_count = 7},
@@ -109,6 +109,9 @@ const Field *studio_data_field(const char *name)
 static bool building_data;      /* rows being built edit the piece's data */
 static bool building_resource;  /* rows being built edit one of the screen's resources */
 static const char *building_op; /* the op whose fields are being built, for the rules of what it takes together */
+/* The piece that follows its component whose fields are being built, and the id of the part they are of. */
+static const Piece *building_placed;
+static char building_part[64];
 static char relation_note[300]; /* what the last change cleared */
 
 int form_hit(void) { return HIT_FORM; }
@@ -490,6 +493,8 @@ static void add_field(Studio *studio, Form *form, const char *target, const Fiel
         const int n = value && value[0] == '[' ? array_length(value) : 0;
         Row *row = add_row(form, ROW_LIST, path, label, depth);
         if (!row) { free(value); return; }
+        if (building_placed && !building_data && depth == 0)
+            row->origin = (int)pack_origin(studio, building_placed, building_part, path, value, row->who, sizeof row->who, NULL);
         row->field = field;
         row->set = value != NULL;
         row->items = n;
@@ -532,6 +537,8 @@ static void add_field(Studio *studio, Form *form, const char *target, const Fiel
         char *wave = sj_get(target, wave_path);
         Row *row = add_row(form, ROW_GROUP, path, label, depth);
         if (!row) { free(value); free(wave); return; }
+        if (building_placed && !building_data && depth == 0)
+            row->origin = (int)pack_origin(studio, building_placed, building_part, path, value, row->who, sizeof row->who, NULL);
         row->field = field;
         row->set = true;
         row->moving = true;
@@ -545,6 +552,8 @@ static void add_field(Studio *studio, Form *form, const char *target, const Fiel
     const bool group = (field->kind == FIELD_OBJECT || field->kind == FIELD_TUPLE) && field->field_count > 0 && !moving;
     Row *row = add_row(form, group ? ROW_GROUP : ROW_VALUE, path, label, depth);
     if (!row) { free(value); return; }
+    if (building_placed && !building_data && !tuple && depth == 0)
+        row->origin = (int)pack_origin(studio, building_placed, building_part, path, value, row->who, sizeof row->who, NULL);
     row->field = field;
     row->set = value != NULL;
     row->keyed = is_track(value);
@@ -705,6 +714,28 @@ static void resource_list_rows(Studio *studio, Form *form)
     if (row) { row->field = new_resource_field(); row->value_kind = FIELD_CHOICE; }
 }
 
+/* The screen's own values (define commands: a Gallery document's, or a project file's), each its path and the value it
+ * starts with, to read; the scene sets them before the pieces. Only printable ASCII is drawn of what a file wrote. */
+static void value_list_rows(Studio *studio, Form *form)
+{
+    bool heading = false;
+    for (int k = 0; k < studio->project.command_count; ++k) {
+        char op[32];
+        command_op_id(studio->project.commands[k], op, sizeof op, NULL, 0);
+        if (strcmp(op, "define")) continue;
+        if (!heading && !add_row(form, ROW_SECTION, "", "VALUES", 0)) return;
+        heading = true;
+        char *path = sj_get(studio->project.commands[k], "path"), *value = sj_get(studio->project.commands[k], "value");
+        char text[96] = "", line[200];
+        if (!path || !sj_string(path, text, sizeof text)) snprintf(text, sizeof text, "?");
+        snprintf(line, sizeof line, "%s  %s", text, value ? value : "0");
+        free(path);
+        free(value);
+        for (char *c = line; *c; ++c) if ((unsigned char)*c < 0x20 || (unsigned char)*c >= 0x7f) *c = '?';
+        if (!add_row(form, ROW_NOTE, "", line, 0)) return;
+    }
+}
+
 /* The tdfiglet collection, as a value with a searchable list of its files. */
 static Field tdf_collection_field = {.name = "collection", .type = "choice", .kind = FIELD_CHOICE,
                                      .help = "A font file of the tdfiglet collection (github.com/arf-io/tdfiglet), read from a clone "
@@ -760,6 +791,8 @@ static void pending_rows(Studio *studio, Form *form)
     action_row(form, "cancel", SPECIAL_PENDING);
 }
 
+static void form_rows(Studio *studio, Form *form, const Piece *piece, const Op *op, char **target);
+
 void form_build(Studio *studio, Form *form)
 {
     form->count = 0;
@@ -779,11 +812,28 @@ void form_build(Studio *studio, Form *form)
         return;
     }
     if (studio->selected < 0 || studio->selected >= studio->project.count) {
-        if (!form->all) { screen_rows(studio, form, false); resource_list_rows(studio, form); screen_rows(studio, form, true); }
+        if (!form->all) { screen_rows(studio, form, false); resource_list_rows(studio, form); value_list_rows(studio, form); screen_rows(studio, form, true); }
         return;
     }
     const Piece *piece = &studio->project.pieces[studio->selected];
     if (studio->part >= piece->part_count) studio->part = -1;
+    char title[96], base[96];
+    if (!form->all && pack_made_from(studio, piece, title, sizeof title, base, sizeof base)) {
+        /* It follows its component: what it was placed from, and what that is made from. */
+        char line[200];
+        snprintf(line, sizeof line, "placed from %s", title);
+        Row *note = add_row(form, ROW_NOTE, "", line, 0);
+        if (note) note->items = -1;
+        if (base[0]) {
+            snprintf(line, sizeof line, "made from %s", base);
+            note = add_row(form, ROW_NOTE, "", line, 0);
+            if (note) note->items = -1;
+        }
+        if (studio->part < 0) {
+            action_row(form, "keep as a component", SPECIAL_KEEP);
+            action_row(form, "change the base", SPECIAL_BASE);
+        }
+    }
     if (!form->all && piece->part_count) {
         /* The piece and what it brings, each edited on its own. */
         add_row(form, ROW_SECTION, "", "PARTS", 0);
@@ -827,6 +877,21 @@ void form_build(Studio *studio, Form *form)
     const Op *op;
     char **target = desk_target(studio, &op);
     if (!op) return;
+    building_placed = piece->placed ? piece : NULL;
+    building_part[0] = 0;
+    if (studio->part < 0) snprintf(building_part, sizeof building_part, "%s", piece->id);
+    else {
+        char *id = sj_get(*target, "id");
+        if (!id || !sj_string(id, building_part, sizeof building_part)) building_part[0] = 0;
+        free(id);
+    }
+    form_rows(studio, form, piece, op, target);
+    building_placed = NULL;
+}
+
+/* The rows of the selected piece's own fields, or of one of its parts. */
+static void form_rows(Studio *studio, Form *form, const Piece *piece, const Op *op, char **target)
+{
     int common_count = 0;
     const Field *common = op->element ? vocab_common(&common_count) : NULL;
     if (form->all) {
@@ -880,7 +945,7 @@ static int geometry_index(const char *name)
 
 /* How far a piece's place and size go: its first cell on the screen, as when it is dragged, so that it can be seen
  * and taken hold of; and no larger than the largest screen. Beyond that a piece shows nothing more, and one of millions of
- * cells stops the Studio for as long as its frame takes to lay out. A place that is keyed may pass the screen's edge
+ * cells stops Argand Stage for as long as its frame takes to lay out. A place that is keyed may pass the screen's edge
  * at some times, which is how a piece slides in. */
 static void geometry_limits(const Studio *studio, const Row *row, int *least, int *most)
 {
@@ -1250,6 +1315,30 @@ bool form_set(Studio *studio, const Row *row, const char *value)
         studio_status(studio, false, value ? "%s set; %s cleared, which %s does not take beside it." : "%s cleared, and %s with it, which needed it.",
                       row->label, relation_note, row->label);
     return ok;
+}
+
+/* A value set here on a piece that follows its component, back to what the component gives (or to the op's own where
+ * it gives none): one step of undo. False where the row has no value of its own to put back. */
+static bool put_back(Studio *studio, const Row *row)
+{
+    if (row->origin != PACK_ORIGIN_HERE || studio->selected < 0 || studio->selected >= studio->project.count) return false;
+    const Piece *piece = &studio->project.pieces[studio->selected];
+    char part[64] = "", who[48];
+    if (studio->part < 0) snprintf(part, sizeof part, "%s", piece->id);
+    else if (studio->part < piece->part_count) {
+        char *id = sj_get(piece->parts[studio->part], "id");
+        if (!id || !sj_string(id, part, sizeof part)) part[0] = 0;
+        free(id);
+    }
+    char *now = sj_get(*desk_target(studio, NULL), row->path), *given = NULL;
+    const PackOrigin origin = pack_origin(studio, piece, part, row->path, now, who, sizeof who, &given);
+    free(now);
+    if (origin != PACK_ORIGIN_HERE) { free(given); return false; }
+    const bool ok = form_set(studio, row, given);
+    if (ok && given) studio_status(studio, false, "%s is back to what %s gives it.", row->label, who[0] ? who : "its component");
+    else if (ok) studio_status(studio, false, "%s is back to its default: its component does not set it.", row->label);
+    free(given);
+    return true;
 }
 
 /* ---- list rows ------------------------------------------------------- */
@@ -1830,6 +1919,14 @@ void form_layout(Studio *studio, Form *form, int x, int w)
                 form->track_x[i] = (short)(shares ? c.track_x : at);
                 form->track_w[i] = (short)(shares ? rest : own < TRACK_MOST ? own : TRACK_MOST);
             }
+            /* Of a piece that follows its component: who set the value. */
+            if (row->origin && row->kind != ROW_ITEM) {
+                char who[80];
+                if (row->origin == PACK_ORIGIN_HERE) snprintf(who, sizeof who, "set here");
+                else if (row->origin == PACK_ORIGIN_BASE) snprintf(who, sizeof who, "from %s", row->who);
+                else snprintf(who, sizeof who, "stock");
+                line += wrap(form, i, 'w', line, at + 2, c.text_end - at - 4, who);
+            }
             /* What the setting does, whole, under it. */
             if (row->field && row->kind != ROW_ITEM && !row->brief) {
                 char help[1600];
@@ -1978,6 +2075,15 @@ void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int 
             case 'o': fg = s->c; break;
             case 'l': fg = focus ? s->bright : row->set ? s->text : s->dim; break;
             case 'd': fg = s->faint; break;
+            case 'w':
+                /* Set here: bright, and x puts back what the component gives. */
+                fg = row->origin == PACK_ORIGIN_HERE ? s->bright : row->origin == PACK_ORIGIN_BASE ? s->dim : s->faint;
+                if (row->origin == PACK_ORIGIN_HERE) {
+                    const int ex = seg->x + ak_measure(seg->text, 0) + 2;
+                    ak_glyph(ink, ex, sy, "x", s->c, none);
+                    ak_hits_add(hits, ink, ex - 1, sy, 3, 1, HIT_FORM, hit_data(form, i, SUB_BACK));
+                }
+                break;
             case 'c': fg = row->items ? s->text : s->faint; break;
             case 's': fg = row->moving ? s->d : s->dim; break;
             case 'v':
@@ -2322,6 +2428,12 @@ static void action(Studio *studio, Form *form, int index, int x)
     case SPECIAL_NEW: picker_open(studio, form, &form->rows[index], x, 0); return;
     case SPECIAL_DELETE: resource_delete(studio); return;
     case SPECIAL_PENDING: studio_back(studio); return;
+    case SPECIAL_KEEP: case SPECIAL_BASE: {
+        char message[600];
+        const bool ok = (row.special == SPECIAL_KEEP ? pack_keep_selection : pack_change_base)(studio, message, sizeof message);
+        studio_status(studio, !ok, "%s", message);
+        return;
+    }
     default: options_open(studio); return;
     }
 }
@@ -2364,6 +2476,7 @@ void form_press(Studio *studio, Form *form, int data, int x, int y, bool seconda
     form->focus = index;
     switch (sub) {
     case SUB_KEY: key_toggle(studio, &row); return;
+    case SUB_BACK: (void)put_back(studio, &row); return;
     case SUB_WAVE: form_wave(studio, form); return;
     case SUB_ALL: action(studio, form, index, x); return;
     case SUB_ADD: list_change(studio, form, &row, SUB_ADD); return;
@@ -2649,6 +2762,11 @@ static bool row_key(Studio *studio, Form *form, const ArgandEvent *event)
     }
     if (code == ARGAND_KEY_BACKSPACE || code == ARGAND_KEY_DELETE) {
         if (row.kind == ROW_ITEM) { list_change(studio, form, &row, SUB_REMOVE); return true; }
+        if (put_back(studio, &row)) return true;
+        if (row.origin == PACK_ORIGIN_BASE) {
+            studio_status(studio, false, "%s is what %s gives it: there is nothing of this piece's own to clear.", row.label, row.who);
+            return true;
+        }
         if ((row.kind == ROW_VALUE || row.kind == ROW_GROUP || row.kind == ROW_LIST) && !row.geometry && !row.screen &&
             (!row.special || row.special == SPECIAL_ALPHA || row.special == SPECIAL_GAMUT)) {
             form_set(studio, &row, NULL);

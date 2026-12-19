@@ -66,6 +66,9 @@ int main(void)
         {"{\"op\":\"mesh\",\"id\":\"bad\",\"obj\":\"vt 0 0 0 7\\n\"}", "OBJ line 1: the line has more values than it takes"},
         {"{\"op\":\"mesh\",\"id\":\"bad\",\"obj\":\"v 0 0 0\\nv 1 0 0\\nv 1 1 1\\nv 0 1 0\\nf 1 2 3 4\\n\",\"strictPolygons\":true}",
          "OBJ line 5: a polygon is not flat or crosses itself"},
+        {"{\"op\":\"mesh\",\"id\":\"bad\",\"obj\":\"v 1.25 0 0\\n\",\"maxNumberBytes\":3}", "OBJ line 1: a number is longer than maxNumberBytes"},
+        {"{\"op\":\"mesh\",\"id\":\"bad\",\"obj\":\"v 0 0 0\\nv 1 0 0\\nv 1 1 0\\nv 0 1 0\\nf 1 2 3 4\\n\",\"maxFaceVertices\":3}",
+         "OBJ line 5: a face has more corners than maxFaceVertices"},
         {"{\"op\":\"mesh\",\"id\":\"bad\",\"objBase64\":\"not base64!\"}", "objBase64: Not base64"},
         /* "v 0 0 0\nf 1 1 9\n" */
         {"{\"op\":\"mesh\",\"id\":\"bad\",\"objBase64\":\"diAwIDAgMApmIDEgMSA5Cg==\"}", "OBJ line 2: a face names a vertex"},

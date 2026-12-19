@@ -2,7 +2,7 @@
 export class Files {
     constructor() { this.files = new Map(); this.dirs = new Set(['/']); this.onwrite = null; this.keep = null; this.unkeep = null; }
     // Keep the files under a directory in the browser's storage, so they are
-    // there next time (the Studio's library). They live in IndexedDB, which
+    // there next time (Argand Stage's library). They live in IndexedDB, which
     // holds a screen carrying a model of several megabytes; a library an
     // earlier page kept in localStorage is read and moved there. Storage that
     // is full or refused only loses the keeping, never the write.

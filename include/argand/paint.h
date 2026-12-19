@@ -19,9 +19,9 @@ ArgandResult argand_paint_erase_glyph(ArgandPaintContext *paint, ArgandCellPoint
 ArgandTimeUs argand_paint_time(const ArgandPaintContext *paint);
 ArgandMotionPolicy argand_paint_motion(const ArgandPaintContext *paint);
 /* The tree's glyph style, for a component that samples a picture itself:
- * argand_glyph_style_sampling (canvas.h) and argand_glyph_style_layout (shade.h)
- * give the mode to use in place of its own. Canvases, rasters and sub-cell
- * shades that are painted through this context follow it already. */
+ * argand_glyph_style_or(style, its own) (base.h) gives the style to use.
+ * Canvases, rasters and sub-cell shades that are painted through this context
+ * follow it already. */
 ArgandGlyphStyle argand_paint_glyph_style(const ArgandPaintContext *paint);
 
 /* One glyph a component is about to write, by any route. */

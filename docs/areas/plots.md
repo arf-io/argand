@@ -1,10 +1,12 @@
 # Plots
 
-The plot component draws bars, pies, donuts, scatter plots, lines and
-edges on a sample grid inside its viewport, and the digits component
-draws numbers in four faces. Both reveal over time, draw over the cells
-beneath them or over their own fill, and take their colours from data, a
-per-datum callback or a sampled paint.
+A chart made of characters can be surprisingly smooth. The plot component draws
+bars, pies, donuts, scatter plots, lines and edges on a grid of samples finer
+than the cells, so a bar can grow by half a row and a line of braille dots by a
+quarter of one. The digits component draws large numbers in four faces, for the
+one reading that everybody in the room should see. Both can arrive over time,
+draw over the cells beneath them or over a fill of their own, and take their
+colours from the data, from a callback for each datum or from a sampled paint.
 
 <!-- live: look donut-chart, look line-chart, look bar-chart/live-bars, look digits/count-up -->
 

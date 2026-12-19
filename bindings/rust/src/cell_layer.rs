@@ -10,7 +10,7 @@ use crate::{
 use std::ffi::c_void;
 use std::ptr::{self, NonNull};
 
-pub use raw::{ArgandCellCompositeOptions as CellCompositeOptions, ArgandLayerCell as LayerCell};
+pub use raw::{ArgandCellCompositeOptions as CellCompositeOptions, ArgandDrawnCell as LayerCell};
 
 /// Where a composite places a source cell: return the destination, or `None`
 /// to skip the cell. It only has to live for one composite.

@@ -197,7 +197,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
 
 const ExhibitSpec exhibit_palettes = {
     .id = "palettes", .title = "PAGE PALETTES",
-    .line = "One small screen in nine palettes, with the job each colour does.",
+    .line = "One small screen in nine palettes, with the job that each colour does written beside it. Press a number to change its clothes.",
     .medium = "page palettes \xc2\xb7 choice \xc2\xb7 label \xc2\xb7 text-effect (spans) \xc2\xb7 digits \xc2\xb7 plot \xc2\xb7 progress",
     .story = AK_STORY_VELVET, .document = doc_palettes, .open = open, .feed = feed, .close = close_room, .input = input,
     .code = EXHIBIT_SOURCES_palettes,

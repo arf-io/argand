@@ -15,7 +15,8 @@
 
 typedef struct Surface {
     ArgandAllocator allocator;
-    ArgandPromptSurfaceOptions options;  /* material.text and .captions point into text. */
+    ArgandPromptSurfaceOptions options;  /* material's lists, text and captions point into text. */
+    ArgandByteView captions[ARGAND_PROMPT_MATERIAL_CAPTIONS];  /* The material's captions: their bytes are in text. */
     char *text;
     ArgandNodeId row, overlay;
     ArgandPaint ink;                 /* The ribbon row's per-character hue. */
@@ -59,7 +60,11 @@ static void label(Plan *p, int32_t x, int32_t y, ArgandByteView text, uint32_t c
 {
     text_item(p, x, y, text, INK_FIXED, color, scrim, after);
 }
-#define CAPTION(m, k) ((m)->captions[ARGAND_PROMPT_CAPTION_##k])
+static ArgandByteView caption_at(const ArgandPromptMaterial *m, uint32_t k)
+{
+    return k < m->caption_count ? m->captions[k] : (ArgandByteView){0};
+}
+#define CAPTION(m, k) caption_at((m), ARGAND_PROMPT_CAPTION_##k)
 static void mark(Plan *p, const ArgandPromptMaterial *m, int32_t x, int32_t y, bool after)
 {
     text_item(p, x, y, CAPTION(m, MARK), INK_HUE, 0, 0, after);
@@ -116,7 +121,7 @@ static void plan_controls(const ArgandPromptMaterial *m, int32_t w, int32_t h, P
             field(p, SELECTED, 3, yy, split - 1 - 3, 1, 3, false);
             mark(p, m, 3, yy, false);
         }
-        label(p, 5, yy, m->captions[ARGAND_PROMPT_CAPTION_MENU + i], (uint32_t)i == m->selection ? fg : muted, scrim, false);
+        label(p, 5, yy, caption_at(m, ARGAND_PROMPT_CAPTION_MENU + (uint32_t)i), (uint32_t)i == m->selection ? fg : muted, scrim, false);
     }
     if (h - 7 > 3) add(p, (Item){.kind = RULE, .x = split, .y = 3, .w = 1, .h = h - 10, .ink = INK_FIXED,
                                  .color = argand_pm_mix(base, fg, 160)});
@@ -343,7 +348,7 @@ static ArgandResult paint_item(Surface *s, ArgandPaintContext *paint, ArgandCell
             ShadeContext c = {s, area, item};
             const ArgandCellRect region = {{item->x, item->y}, {(uint32_t)item->w, (uint32_t)item->h}};
             if (item->kind == GRAPH || item->kind == WAVE) {
-                const ArgandPromptMaterialShadeHook hook = item->kind == GRAPH ? m->graph : m->wave;
+                const ArgandShadeHook hook = item->kind == GRAPH ? m->graph : m->wave;
                 if (hook.shade) return argand_paint_shade(paint, region, hook.shade, hook.context);
                 return argand_paint_shade(paint, region, item->kind == GRAPH ? argand_prompt_material_graph : argand_prompt_material_wave, (void *)m);
             }
@@ -412,9 +417,11 @@ static ArgandResult row_options(Surface *s, ArgandPromptOptions *out)
     static const char *const shapes[] = {"\xe2\x96\x8c", "\xe2\x96\x81", "\xe2\x94\x82", "\xe2\xa0\x81"};
     o.caret = (ArgandCaretOptions){.shape = ARGAND_CARET_GLYPH, .glyph = argand_glyph_text(shapes[m->cursor]), .alpha = 1,
                                    .style = row_caret, .user = s};
+    /* The orbit: one braille dot around the cell; the prompt copies the frames. */
+    static const ArgandGlyph orbit[] = {{"\xe2\xa0\x81", 3}, {"\xe2\xa0\x88", 3}, {"\xe2\xa0\x90", 3}, {"\xe2\xa0\xa0", 3},
+                                        {"\xe2\xa2\x80", 3}, {"\xe2\xa1\x80", 3}, {"\xe2\xa0\x84", 3}, {"\xe2\xa0\x82", 3}};
     if (m->cursor == ARGAND_PROMPT_CURSOR_ORBIT)
-        o.caret.frames = argand_glyph_pattern("\xe2\xa0\x81\xe2\xa0\x88\xe2\xa0\x90\xe2\xa0\xa0\xe2\xa2\x80\xe2\xa1\x80"
-                                              "\xe2\xa0\x84\xe2\xa0\x82", 100000);
+        o.caret.frames = (ArgandGlyphPattern){.glyphs = orbit, .count = 8, .offset = 0, .step_us = 100000, .backward = false};
     o.selection = (ArgandTint){.color = argand_pm_rgba(0x43637fu), .alpha = .8};
     o.selection_above = true;
     o.keys = s->options.keys;
@@ -503,12 +510,18 @@ static ArgandResult validate(const ArgandPromptSurfaceOptions *o)
     return ARGAND_RESULT_OK;
 }
 
-/* Adopt options: the material copied with its text. */
+/* Adopt options: the material copied with its palettes, glyphs and text,
+ * in one block: the colors and glyphs (four bytes each) first, then the text. */
 static ArgandResult adopt(Surface *s, const ArgandPromptSurfaceOptions *o)
 {
     const ArgandPromptMaterial *m = &o->material;
-    size_t total = m->text.count;
-    for (int i = 0; i < ARGAND_PROMPT_MATERIAL_CAPTIONS; i++) total += m->captions[i].count;
+    const size_t lists = (size_t)m->palette_count + m->star_palette_count + m->glyph_count;
+    if (lists > (SIZE_MAX - m->text.count) / 4) return ARGAND_RESULT_ALLOCATION_FAILED;
+    size_t total = lists * 4 + m->text.count;
+    for (uint32_t i = 0; i < m->caption_count; i++) {
+        if (m->captions[i].count > SIZE_MAX - total) return ARGAND_RESULT_ALLOCATION_FAILED;
+        total += m->captions[i].count;
+    }
     char *text = NULL;
     if (total) {
         text = argand_heap_alloc(&s->allocator, total);
@@ -517,16 +530,26 @@ static ArgandResult adopt(Surface *s, const ArgandPromptSurfaceOptions *o)
     if (s->text) argand_heap_free(&s->allocator, s->text);
     s->text = text;
     s->options = *o;
-    size_t at = 0;
-    if (m->text.count) memcpy(text, m->text.data, m->text.count);
-    s->options.material.text = (ArgandByteView){m->text.count ? text : NULL, m->text.count};
-    at = m->text.count;
-    for (int i = 0; i < ARGAND_PROMPT_MATERIAL_CAPTIONS; i++) {
+    ArgandPromptMaterial *own = &s->options.material;
+    ArgandRgba *palette = (ArgandRgba *)(void *)text, *stars = palette + m->palette_count;
+    uint32_t *glyphs = (uint32_t *)(void *)(stars + m->star_palette_count);
+    memcpy(palette, m->palette, m->palette_count * sizeof *palette);
+    memcpy(stars, m->star_palette, m->star_palette_count * sizeof *stars);
+    if (m->glyph_count) memcpy(glyphs, m->glyphs, m->glyph_count * sizeof *glyphs);
+    own->palette = palette;
+    own->star_palette = stars;
+    own->glyphs = m->glyph_count ? glyphs : NULL;
+    size_t at = lists * 4;
+    if (m->text.count) memcpy(text + at, m->text.data, m->text.count);
+    own->text = (ArgandByteView){m->text.count ? text + at : NULL, m->text.count};
+    at += m->text.count;
+    for (uint32_t i = 0; i < m->caption_count; i++) {
         const ArgandByteView c = m->captions[i];
         if (c.count) memcpy(text + at, c.data, c.count);
-        s->options.material.captions[i] = (ArgandByteView){c.count ? text + at : NULL, c.count};
+        s->captions[i] = (ArgandByteView){c.count ? text + at : NULL, c.count};
         at += c.count;
     }
+    own->captions = m->caption_count ? s->captions : NULL;
     return ARGAND_RESULT_OK;
 }
 

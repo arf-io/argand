@@ -15,7 +15,7 @@ const option = (name, fallback) => { const i = argv.indexOf('--' + name); return
 const dist = resolve(argv[0] ?? 'dist-site');
 const SECONDS = Number(option('seconds', 6));
 const width = Number(option('width', 1600)), height = Number(option('height', 1000)), scale = Number(option('scale', 1));
-const pages = (option('pages', null)?.split(',')) ?? ['', 'gallery/', 'gallery/#orrery', 'gallery/#signal', 'studio/'];
+const pages = (option('pages', null)?.split(',')) ?? ['', 'gallery/', 'gallery/#orrery', 'gallery/#signal', 'stage/'];
 const query = option('query', '');                     // added to every page's address, as ?renderer=2d
 
 const types = {'.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm',

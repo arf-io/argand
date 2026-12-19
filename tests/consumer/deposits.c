@@ -83,6 +83,17 @@ static void caps(void)
     CHECK(argand_deposits_create(NULL,&(ArgandDepositsOptions){.capacity=ARGAND_DEPOSIT_MAX+1},&(ArgandDeposits *){NULL}) ==
           ARGAND_RESULT_OUT_OF_RANGE);
     argand_deposits_destroy(d);
+    /* The limit is the store's setting: raised, more is held; lowered, less. */
+    ArgandDeposits *raised = NULL;
+    CHECK(argand_deposits_create(NULL,&(ArgandDepositsOptions){.capacity=ARGAND_DEPOSIT_MAX+1,.tile_capacity=ARGAND_DEPOSIT_MAX+2,
+                                                              .max_capacity=ARGAND_DEPOSIT_MAX+2},&raised) == ARGAND_RESULT_OK);
+    CHECK(argand_deposits_capacity(raised,&held,&tiles) == ARGAND_RESULT_OK && held == ARGAND_DEPOSIT_MAX+1 &&
+          tiles == ARGAND_DEPOSIT_MAX+2);
+    argand_deposits_destroy(raised);
+    CHECK(argand_deposits_create(NULL,&(ArgandDepositsOptions){.capacity=3,.max_capacity=2},&(ArgandDeposits *){NULL}) ==
+          ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_deposits_create(NULL,&(ArgandDepositsOptions){.max_capacity=2},&(ArgandDeposits *){NULL}) ==
+          ARGAND_RESULT_OUT_OF_RANGE);   /* the stock 512 is past it */
 }
 
 /* The lowest free slot is reused, so slots (and the owners drawn from them)

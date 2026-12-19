@@ -21,7 +21,7 @@ class Fixture:
         self.now = 0
         root = self.tree.mount_panel(PanelOptions(fill=(10, 10, 10, 255)))
         layers = self.tree.mount_box(parent=root, kind=lib.ARGAND_BOX_LAYOUT_STACK, padding=(left, 0, 0, 2),
-                                     vertical=lib.ARGAND_BOX_END, fallback=((columns, columns), (0, None), False, False))
+                                     vertical=lib.ARGAND_ALIGN_END, fallback=((columns, columns), (0, None), False, False))
         self.prompt = self.tree.mount_prompt(replace(options, editor=self.editor), parent=layers)
         self.publish()
         self.tree.set_focus(self.prompt)

@@ -3,6 +3,7 @@
 #include <argand/animation.h>
 
 #include <stdio.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include "argand_math.h"
 #include "component_internal.h"
@@ -13,7 +14,7 @@ enum { STOCK_STEPS = 120, STOCK_VALUES = 64, STOCK_TRIGGERS = 32, STOCK_SCHEDULE
 
 static const ArgandSceneField common_fields[] = {
     {.name = "id", .type = ARGAND_SCENE_STRING, .flags = ARGAND_SCENE_REQUIRED, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
-     .help = "Element identity: 1 to 63 of A-Z a-z 0-9 _ - . . Later commands with the same id update it.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
+     .help = "Element identity: A-Z a-z 0-9 _ - ., as long as the scene allows (255 bytes when it says nothing). Later commands with the same id update it.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
     {.name = "parent", .type = ARGAND_SCENE_ELEMENT, .flags = 0, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
      .help = "The element to mount inside. Absent mounts at the tree root, which holds one element.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
     {.name = "role", .type = ARGAND_SCENE_STRING, .flags = ARGAND_SCENE_BOUNDED, .minimum = 0, .maximum = 63, .choices = NULL, .fallback = NULL, .help = "A free name style rules and hosts can select by.",
@@ -31,7 +32,7 @@ static const ArgandSceneField common_fields[] = {
 enum { COMMON_COUNT = sizeof common_fields / sizeof *common_fields };
 static const ArgandSceneField resource_fields[] = {
     {.name = "id", .type = ARGAND_SCENE_STRING, .flags = ARGAND_SCENE_REQUIRED, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
-     .help = "Resource identity: 1 to 63 of A-Z a-z 0-9 _ - . . The same id again replaces the object.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
+     .help = "Resource identity: A-Z a-z 0-9 _ - ., as long as the scene allows (255 bytes when it says nothing). The same id again replaces the object.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
 };
 enum { RESOURCE_COUNT = 1, STOCK_RESOURCES = 256 };
 
@@ -39,28 +40,100 @@ enum { RESOURCE_COUNT = 1, STOCK_RESOURCES = 256 };
 
 ArgandResult scene_fail(ArgandScene *scene, const char *at, const char *message)
 {
-    if (!scene->error[0]) snprintf(scene->error, sizeof scene->error, "%s: %s", at && at[0] ? at : "$", message);
+    /* A message longer than the error is cut; one that cannot be written leaves the error empty. */
+    if (!scene->error[0] && snprintf(scene->error, sizeof scene->error, "%s: %s", at && at[0] ? at : "$", message) < 0) scene->error[0] = '\0';
+    /* (gcc's optimiser asks that the count snprintf returns be read.) */
     return ARGAND_RESULT_INVALID_ARGUMENT;
 }
 
 void scene_note(char list[SCENE_ERROR_BYTES], const char *message)
 {
     const size_t used = strlen(list);
-    if (message[0]) snprintf(list + used, SCENE_ERROR_BYTES - used, "%s%s", used ? "; " : "", message);
+    /* A note past the list's end is cut, as an error is. */
+    if (message[0] && snprintf(list + used, SCENE_ERROR_BYTES - used, "%s%s", used ? "; " : "", message) < 0) list[used] = '\0';
 }
 
 const char *argand_scene_error(const ArgandScene *scene) { return scene ? scene->error : ""; }
 
-bool scene_text_valid_id(const char *id)
+uint32_t scene_store_find_token(const ArgandStore *store, const ArgandJson *j, uint32_t token)
+{
+    if (token == ARGAND_JSON_NONE || argand_json_token(j, token)->type != ARGAND_JSON_STRING) return ARGAND_JSON_NONE;
+    const uint32_t slots = argand_store_slots(store);
+    for (uint32_t i = 0; i < slots; i++)
+        if (argand_store_used(store, i) && argand_json_string_equal(j, token, argand_store_path(store, i))) return i;
+    return ARGAND_JSON_NONE;
+}
+
+bool scene_json_text_absolute(const ArgandJson *j, uint32_t token)
+{
+    /* A / is written as it is, as \/ or as \u002f: the text is not read further, so a path of any length is checked. */
+    const ArgandByteView raw = argand_json_span(j, token);
+    const char *p = (const char *)raw.data;
+    return (raw.count >= 2 && p[1] == '/') || (raw.count >= 3 && p[1] == '\\' && p[2] == '/') ||
+           (raw.count >= 7 && p[1] == '\\' && p[2] == 'u' && !memcmp(p + 3, "002", 3) && (p[6] == 'f' || p[6] == 'F'));
+}
+
+ArgandResult scene_text_copy(ArgandScene *s, const ArgandJson *j, uint32_t token, char **out)
+{
+    *out = NULL;
+    if (token == ARGAND_JSON_NONE || argand_json_token(j, token)->type != ARGAND_JSON_STRING) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandByteView span = argand_json_span(j, token);
+    char *text = (char *)argand_heap_alloc(&s->allocator, span.count + 1);
+    if (!text) return ARGAND_RESULT_ALLOCATION_FAILED;
+    if (argand_json_string(j, token, text, span.count + 1, NULL)) { argand_heap_free(&s->allocator, text); return ARGAND_RESULT_INVALID_ARGUMENT; }
+    *out = text;
+    return ARGAND_RESULT_OK;
+}
+
+void scene_text_free(ArgandScene *s, char *text) { argand_heap_free(&s->allocator, text); }
+
+bool scene_text_set(ArgandScene *s, char **slot, const char *text)
+{
+    char *kept = NULL;
+    if (text && !(kept = argand_heap_strndup(&s->allocator, text, strlen(text)))) return false;
+    argand_heap_free(&s->allocator, *slot);
+    *slot = kept;
+    return true;
+}
+
+Element *scene_element_at(const Model *m, const ArgandJson *j, uint32_t token)
+{
+    if (token == ARGAND_JSON_NONE || argand_json_token(j, token)->type != ARGAND_JSON_STRING) return NULL;
+    for (size_t i = 0; i < m->element_count; i++) if (argand_json_string_equal(j, token, m->elements[i]->id)) return m->elements[i];
+    return NULL;
+}
+
+bool scene_text_valid_id(const ArgandScene *s, const char *id)
 {
     const size_t n = strlen(id);
-    if (!n || n >= SCENE_ID_BYTES) return false;
+    if (!n || n >= s->options.id_bytes) return false;
     for (size_t i = 0; i < n; i++) {
         const char c = id[i];
         if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'))
             return false;
     }
     return strcmp(id, ".") && strcmp(id, "..");
+}
+
+char *scene_built(ArgandScene *s, const char *format, ...)
+{
+    va_list list, again;
+    va_start(list, format);
+    va_copy(again, list);
+    const int n = vsnprintf(NULL, 0, format, list);
+    va_end(list);
+    char *out = n < 0 ? NULL : (char *)argand_heap_alloc(&s->allocator, (size_t)n + 1);
+    if (out) vsnprintf(out, (size_t)n + 1, format, again);
+    va_end(again);
+    return out;
+}
+
+char *scene_event_dup(const char *text)
+{
+    const size_t n = strlen(text);
+    char *out = (char *)malloc(n + 1);
+    if (out) memcpy(out, text, n + 1);
+    return out;
 }
 
 bool scene_event_path(const char *path)
@@ -154,7 +227,7 @@ Model *scene_model_new(ArgandScene *s)
     m->pending = (Pending *)argand_heap_zalloc(&s->allocator, s->options.schedules * sizeof *m->pending);
     m->intents = (Intent *)argand_heap_zalloc(&s->allocator, s->options.intents * sizeof *m->intents);
     m->styles = (StyleRule *)argand_heap_zalloc(&s->allocator, s->options.style_rules * sizeof *m->styles);
-    if (!m->triggers || !m->pending || !m->intents || !m->styles || argand_store_create(argand_allocator_arg(&s->allocator), &m->store)) {
+    if (!m->triggers || !m->pending || !m->intents || !m->styles || argand_store_create_with(argand_allocator_arg(&s->allocator), &s->options.store, &m->store)) {
         scene_model_destroy(s, m);
         return NULL;
     }
@@ -259,7 +332,7 @@ void scene_model_destroy(ArgandScene *s, Model *m)
     argand_heap_free(&s->allocator, m->meta);
     if (m->triggers) for (uint32_t i = 0; i < s->options.triggers; i++) scene_trigger_clear(&m->triggers[i]);
     if (m->pending) for (uint32_t i = 0; i < s->options.schedules; i++) argand_heap_free(&s->allocator, m->pending[i].command);
-    if (m->intents) for (uint32_t i = 0; i < s->options.intents; i++) argand_json_destroy(m->intents[i].payload);
+    if (m->intents) for (uint32_t i = 0; i < s->options.intents; i++) { argand_json_destroy(m->intents[i].payload); free(m->intents[i].event); }
     if (m->styles) for (uint32_t i = 0; i < s->options.style_rules; i++) scene_style_clear(&m->styles[i]);
     for (size_t i = 0; i < m->kept_count; i++) kept_clear(s, &m->kept[i]);
     argand_heap_free(&s->allocator, m->kept);
@@ -267,6 +340,7 @@ void scene_model_destroy(ArgandScene *s, Model *m)
     argand_heap_free(&s->allocator, m->triggers);
     argand_heap_free(&s->allocator, m->pending);
     argand_heap_free(&s->allocator, m->intents);
+    argand_heap_free(&s->allocator, m->focus);
     for (size_t i = 0; i < m->element_count; i++) element_destroy(s, m->elements[i]);
     argand_heap_free(&s->allocator, m->elements);
     for (size_t i = 0; i < m->resource_count; i++) resource_clear(s, &m->resources[i]);
@@ -315,6 +389,7 @@ ArgandResult scene_model_clone(ArgandScene *s, const Model *src, Model **out)
     Model *m = (Model *)argand_heap_zalloc(&s->allocator, sizeof *m);
     if (!m) return ARGAND_RESULT_ALLOCATION_FAILED;
     *m = *src;
+    m->focus = NULL;
     m->store = NULL;
     m->kept = NULL;
     m->kept_count = 0;
@@ -330,6 +405,7 @@ ArgandResult scene_model_clone(ArgandScene *s, const Model *src, Model **out)
     m->resource_count = 0;
     ArgandResult r = !m->triggers || !m->pending || !m->intents || !m->styles ? ARGAND_RESULT_ALLOCATION_FAILED :
                  argand_store_clone(src->store, &m->store);
+    if (!r && src->focus && !scene_text_set(s, &m->focus, src->focus)) r = ARGAND_RESULT_ALLOCATION_FAILED;
     for (uint32_t i = 0; i < s->options.style_rules && !r; i++)
         if (src->styles[i].used) r = scene_style_clone(&src->styles[i], &m->styles[i]);
     if (!r && src->meta_count) {
@@ -358,7 +434,9 @@ ArgandResult scene_model_clone(ArgandScene *s, const Model *src, Model **out)
         if (src->intents[i].used) {
             m->intents[i] = src->intents[i];
             m->intents[i].payload = NULL;
-            if (src->intents[i].payload) r = reparse(s, src->intents[i].payload, 0, &m->intents[i].payload);
+            m->intents[i].event = src->intents[i].event ? scene_event_dup(src->intents[i].event) : NULL;
+            if (src->intents[i].event && !m->intents[i].event) r = ARGAND_RESULT_ALLOCATION_FAILED;
+            if (!r && src->intents[i].payload) r = reparse(s, src->intents[i].payload, 0, &m->intents[i].payload);
         }
     if (!r && src->element_count) {
         m->elements = (Element **)argand_heap_zalloc(&s->allocator, src->element_count * sizeof *m->elements);
@@ -396,6 +474,13 @@ ArgandResult scene_model_clone(ArgandScene *s, const Model *src, Model **out)
 static Resource *find_resource(const Model *m, const char *id)
 {
     for (size_t i = 0; id && i < m->resource_count; i++) if (!strcmp(m->resources[i].id, id)) return &m->resources[i];
+    return NULL;
+}
+
+/* The same for a JSON string token, read in place. */
+static Resource *find_resource_at(const Model *m, const ArgandJson *j, uint32_t token)
+{
+    for (size_t i = 0; i < m->resource_count; i++) if (argand_json_string_equal(j, token, m->resources[i].id)) return &m->resources[i];
     return NULL;
 }
 
@@ -839,11 +924,11 @@ static ArgandResult validate_scalar(Validate *v, const ArgandSceneField *f, cons
         return t->type == ARGAND_JSON_STRING && glyph_of(j, token, &g) ? ARGAND_RESULT_OK : scene_fail(s, at, "Invalid glyph");
     }
     case ARGAND_SCENE_ELEMENT:
-        if (argand_json_string(j, token, text, sizeof text, NULL) ||
-            (!scene_element(v->model, text) && !(s->awaited && !strcmp(s->awaited, text)))) return scene_fail(s, at, "Unknown element");
+        if (t->type != ARGAND_JSON_STRING ||
+            (!scene_element_at(v->model, j, token) && !(s->awaited && argand_json_string_equal(j, token, s->awaited)))) return scene_fail(s, at, "Unknown element");
         return ARGAND_RESULT_OK;
     case ARGAND_SCENE_PATH:
-        if (argand_json_string(j, token, text, sizeof text, NULL) || text[0] != '/') return scene_fail(s, at, "Absolute value path required");
+        if (t->type != ARGAND_JSON_STRING || !scene_json_text_absolute(j, token)) return scene_fail(s, at, "Absolute value path required");
         return ARGAND_RESULT_OK;
     case ARGAND_SCENE_JSON:
         return ARGAND_RESULT_OK;
@@ -1278,6 +1363,19 @@ ArgandByteView argand_scene_text(ArgandSceneArg arg)
     return (ArgandByteView){buffer, n};
 }
 
+ArgandGlyphStyle argand_scene_glyph_style(ArgandSceneArg arg)
+{
+    const ArgandByteView name = argand_scene_text(arg);
+    char text[32];
+    ArgandGlyphStyle style = ARGAND_GLYPHS_AS_DRAWN;
+    if (name.data && name.count < sizeof text) {
+        memcpy(text, name.data, name.count);
+        text[name.count] = 0;
+        if (argand_glyph_style_parse(text, &style)) style = ARGAND_GLYPHS_AS_DRAWN;
+    }
+    return style;
+}
+
 size_t argand_scene_choice(ArgandSceneArg arg)
 {
     size_t index = 0;
@@ -1508,10 +1606,9 @@ ArgandResult argand_scene_context_keep(ArgandSceneContext *c, size_t bytes, void
 
 ArgandResult argand_scene_context_resource(ArgandSceneContext *c, ArgandSceneArg arg, void **object, const char **op)
 {
-    char id[SCENE_ID_BYTES + 1];
-    if (!c || !object || !arg_token(arg) || argand_json_string(arg.args->json, arg.token, id, sizeof id, NULL))
+    if (!c || !object || !arg_token(arg) || argand_json_token(arg.args->json, arg.token)->type != ARGAND_JSON_STRING)
         return ARGAND_RESULT_INVALID_ARGUMENT;
-    const Resource *r = find_resource(c->model, id);
+    const Resource *r = find_resource_at(c->model, arg.args->json, arg.token);
     if (!r) return argand_scene_context_fail(c, arg.field ? arg.field->name : NULL, "Unknown resource");
     *object = r->object->data;
     if (op) *op = r->op;
@@ -1530,36 +1627,45 @@ ArgandResult argand_scene_context_provide(ArgandSceneContext *c, void *object, v
 
 ArgandResult argand_scene_name_node(ArgandScene *scene, ArgandNodeId node, const char *name)
 {
-    if (!scene || !node.tree || (name && name[0] && !scene_text_valid_id(name))) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!scene || !node.tree || (name && name[0] && !scene_text_valid_id(scene, name))) return ARGAND_RESULT_INVALID_ARGUMENT;
     size_t i = 0;
     while (i < scene->host_name_count && !same_node(scene->host_names[i].node, node)) i++;
     if (!name || !name[0]) {
-        if (i < scene->host_name_count) scene->host_names[i] = scene->host_names[--scene->host_name_count];
+        if (i < scene->host_name_count) {
+            argand_heap_free(&scene->allocator, scene->host_names[i].name);
+            scene->host_names[i] = scene->host_names[--scene->host_name_count];
+        }
         return ARGAND_RESULT_OK;
     }
     for (size_t k = 0; k < scene->host_name_count; k++)
         if (k != i && !strcmp(scene->host_names[k].name, name)) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (!node_alive(scene, node)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    char *kept = argand_heap_strndup(&scene->allocator, name, strlen(name));
+    if (!kept) return ARGAND_RESULT_ALLOCATION_FAILED;
     if (i == scene->host_name_count) {
         struct HostName *grown = (struct HostName *)argand_heap_resize(&scene->allocator, scene->host_names, (i + 1) * sizeof *grown);
-        if (!grown) return ARGAND_RESULT_ALLOCATION_FAILED;
+        if (!grown) { argand_heap_free(&scene->allocator, kept); return ARGAND_RESULT_ALLOCATION_FAILED; }
         scene->host_names = grown;
+        scene->host_names[i].name = NULL;
         scene->host_name_count++;
     }
+    argand_heap_free(&scene->allocator, scene->host_names[i].name);
     scene->host_names[i].node = node;
-    memcpy(scene->host_names[i].name, name, strlen(name) + 1);
+    scene->host_names[i].name = kept;
     return ARGAND_RESULT_OK;
 }
 
 /* ---- running commands ---- */
 
 /* Whether a field of a command names an element the scene does not have. */
-static bool lacks(const Model *m, const ArgandJson *j, uint32_t token, const char *field)
+static bool lacks(ArgandScene *s, const Model *m, const ArgandJson *j, uint32_t token, const char *field)
 {
-    char id[SCENE_ID_BYTES + 1];
     const uint32_t at = argand_json_field(j, token, field);
-    return at != ARGAND_JSON_NONE && argand_json_token(j, at)->type == ARGAND_JSON_STRING &&
-           !argand_json_string(j, at, id, sizeof id, NULL) && scene_text_valid_id(id) && !scene_element(m, id);
+    char *id = NULL;
+    if (at == ARGAND_JSON_NONE || scene_text_copy(s, j, at, &id)) return false;
+    const bool lacking = scene_text_valid_id(s, id) && !scene_element(m, id);
+    scene_text_free(s, id);
+    return lacking;
 }
 
 static bool rooted(const Model *m)
@@ -1612,10 +1718,13 @@ static ArgandResult kept_run(ArgandScene *s, Model *m, const Kept *k, const Elem
     ArgandJson *j;
     ArgandResult r = parse(s, (ArgandByteView){k->command, strlen(k->command)}, &j);
     if (r) return r;
-    char name[96], at[SCENE_ID_BYTES + 16];
-    snprintf(at, sizeof at, "element %s", k->id);
+    char name[96];
+    char *at = (char *)argand_heap_alloc(&s->allocator, strlen(k->id) + 9);
+    if (!at) { argand_json_destroy(j); return ARGAND_RESULT_ALLOCATION_FAILED; }
+    sprintf(at, "element %s", k->id);
     const OpEntry *op = argand_json_string(j, argand_json_field(j, 0, "op"), name, sizeof name, NULL) ? NULL : find_op(s, name);
     if (op && (!e || !strcmp(e->op, op->name))) r = run_element(s, m, op, j, 0, at);
+    argand_heap_free(&s->allocator, at);
     argand_json_destroy(j);
     return r;
 }
@@ -1643,20 +1752,36 @@ static ArgandResult kept_settle(ArgandScene *s, Model *m)
 static bool fills_anew(const Model *m, const OpEntry *op, const ArgandJson *j, uint32_t token)
 {
     const uint32_t at = argand_json_field(j, token, "material");
-    char id[SCENE_ID_BYTES + 1];
-    if (strcmp(op->name, "panel") || at == ARGAND_JSON_NONE || argand_json_token(j, at)->type != ARGAND_JSON_STRING ||
-        argand_json_string(j, at, id, sizeof id, NULL))
+    if (strcmp(op->name, "panel") || at == ARGAND_JSON_NONE || argand_json_token(j, at)->type != ARGAND_JSON_STRING)
         return false;
-    const Resource *r = find_resource(m, id);
+    const Resource *r = find_resource_at(m, j, at);
     return r && r->args && !strcmp(r->op, "material") && argand_json_field(r->args, 0, "fill") != ARGAND_JSON_NONE;
 }
 
+static ArgandResult run_element_as(ArgandScene *s, Model *m, const OpEntry *op, const ArgandJson *j, uint32_t token, const char *at,
+                                   char *id, char *parent);
+
+/* The element's id and parent are read into text as long as they are, and the element made or changed with them. */
 static ArgandResult run_element(ArgandScene *s, Model *m, const OpEntry *op, const ArgandJson *j, uint32_t token, const char *at)
 {
-    char id[SCENE_ID_BYTES + 1], parent[SCENE_ID_BYTES + 1] = "";
+    const uint32_t id_at = argand_json_field(j, token, "id"), parent_at = argand_json_field(j, token, "parent");
+    const size_t id_room = id_at == ARGAND_JSON_NONE ? 1 : argand_json_span(j, id_at).count + 1;
+    const size_t parent_room = parent_at == ARGAND_JSON_NONE ? 1 : argand_json_span(j, parent_at).count + 1;
+    char *id = (char *)argand_heap_zalloc(&s->allocator, id_room), *parent = (char *)argand_heap_zalloc(&s->allocator, parent_room);
+    ArgandResult r = id && parent ? run_element_as(s, m, op, j, token, at, id, parent) : ARGAND_RESULT_ALLOCATION_FAILED;
+    argand_heap_free(&s->allocator, id);
+    argand_heap_free(&s->allocator, parent);
+    return r;
+}
+
+static ArgandResult run_element_as(ArgandScene *s, Model *m, const OpEntry *op, const ArgandJson *j, uint32_t token, const char *at,
+                                   char *id, char *parent)
+{
+    const size_t id_room = argand_json_field(j, token, "id") == ARGAND_JSON_NONE ? 1 : argand_json_span(j, argand_json_field(j, token, "id")).count + 1;
+    const size_t parent_room = argand_json_field(j, token, "parent") == ARGAND_JSON_NONE ? 1 : argand_json_span(j, argand_json_field(j, token, "parent")).count + 1;
     /* A rule shows a part inside a page that is hidden: it waits for the page. */
-    const bool waits = s->in_trigger && lacks(m, j, token, "parent") && lacks(m, j, token, "id");
-    if (waits) argand_json_string(j, argand_json_field(j, token, "parent"), parent, sizeof parent, NULL);
+    const bool waits = s->in_trigger && lacks(s, m, j, token, "parent") && lacks(s, m, j, token, "id");
+    if (waits) argand_json_string(j, argand_json_field(j, token, "parent"), parent, parent_room, NULL);
     s->awaited = waits ? parent : NULL;
     Validate v = {s, m, true, false};
     ArgandResult r = validate_object(&v, op->op.fields, op->op.field_count, common_fields, COMMON_COUNT, j, token, at, true, false);
@@ -1669,10 +1794,10 @@ static ArgandResult run_element(ArgandScene *s, Model *m, const OpEntry *op, con
     if (argand_json_token(j, argand_json_field(j, token, "id"))->type != ARGAND_JSON_STRING ||
         (parent_token != ARGAND_JSON_NONE && argand_json_token(j, parent_token)->type != ARGAND_JSON_STRING))
         return scene_fail(s, at, "id and parent are literal strings");
-    if (argand_json_string(j, argand_json_field(j, token, "id"), id, sizeof id, NULL) || !scene_text_valid_id(id))
-        return scene_fail(s, where, "Invalid element id");
+    if (argand_json_string(j, argand_json_field(j, token, "id"), id, id_room, NULL) || !scene_text_valid_id(s, id))
+        return scene_fail(s, where, "Invalid element id: 1 or more of A-Z a-z 0-9 _ - ., as long as the scene allows (id_bytes)");
     const uint32_t parent_at = argand_json_field(j, token, "parent");
-    if (parent_at != ARGAND_JSON_NONE) argand_json_string(j, parent_at, parent, sizeof parent, NULL);
+    if (parent_at != ARGAND_JSON_NONE) argand_json_string(j, parent_at, parent, parent_room, NULL);
     Element *e = scene_element(m, id);
     /* A scene has one root. Where it is there, an element without a parent
      * that the scene does not have is a hidden part: a rule that sets a value
@@ -1828,15 +1953,27 @@ static bool resource_dependents(ArgandScene *s, const Model *m, const char *id)
     return false;
 }
 
+static ArgandResult run_resource_as(ArgandScene *s, Model *m, const OpEntry *op, const ArgandJson *j, uint32_t token, const char *at,
+                                    const char *id, const char *where);
+
 static ArgandResult run_resource(ArgandScene *s, Model *m, const OpEntry *op, const ArgandJson *j, uint32_t token, const char *at)
 {
     Validate v = {s, m, false, false};
     ArgandResult r = validate_object(&v, op->op.fields, op->op.field_count, resource_fields, RESOURCE_COUNT, j, token, at, true, true);
     if (r) return r;
-    char id[SCENE_ID_BYTES + 1], where[SCENE_ERROR_BYTES];
+    char *id = NULL, where[SCENE_ERROR_BYTES];
     snprintf(where, sizeof where, "%s.id", at);
-    if (argand_json_string(j, argand_json_field(j, token, "id"), id, sizeof id, NULL) || !scene_text_valid_id(id))
-        return scene_fail(s, where, "Invalid resource id");
+    if ((r = scene_text_copy(s, j, argand_json_field(j, token, "id"), &id)) == ARGAND_RESULT_ALLOCATION_FAILED) return r;
+    if (r || !scene_text_valid_id(s, id)) { scene_text_free(s, id); return scene_fail(s, where, "Invalid resource id"); }
+    r = run_resource_as(s, m, op, j, token, at, id, where);
+    scene_text_free(s, id);
+    return r;
+}
+
+static ArgandResult run_resource_as(ArgandScene *s, Model *m, const OpEntry *op, const ArgandJson *j, uint32_t token, const char *at,
+                                    const char *id, const char *where)
+{
+    ArgandResult r = ARGAND_RESULT_OK;
     Resource *existing = find_resource(m, id);
     if (existing && strcmp(existing->op, op->name)) return scene_fail(s, where, "Resource exists with another op");
     if (existing && resource_dependents(s, m, id)) return scene_fail(s, where, "Resources depend on it: remove them first");
@@ -1925,14 +2062,18 @@ ArgandResult scene_run(ArgandScene *s, Model *m, const ArgandJson *j, uint32_t t
     if (nested && (op->op.flags & ARGAND_SCENE_OP_TOP_LEVEL)) return scene_fail(s, where, "Operation cannot be nested");
     /* A rule that hides a part which is hidden already changes nothing, and
      * neither does a scheduled command whose part is gone when it falls due. */
-    if ((s->in_trigger || s->executing_pending) && !strcmp(name, "remove") && lacks(m, j, token, "id") &&
+    if ((s->in_trigger || s->executing_pending) && !strcmp(name, "remove") && lacks(s, m, j, token, "id") &&
         argand_json_token(j, token)->count == 2) {
-        argand_json_string(j, argand_json_field(j, token, "id"), name, sizeof name, NULL);
-        if (s->in_trigger) kept_hide(s, m, name);
+        char *id = NULL;
+        if (s->in_trigger) {
+            if (scene_text_copy(s, j, argand_json_field(j, token, "id"), &id) == ARGAND_RESULT_ALLOCATION_FAILED) return ARGAND_RESULT_ALLOCATION_FAILED;
+            if (id) kept_hide(s, m, id);
+            scene_text_free(s, id);
+        }
         return ARGAND_RESULT_OK;
     }
     /* A hidden part takes no focus. */
-    if (s->in_trigger && !strcmp(name, "focus") && lacks(m, j, token, "id") && argand_json_token(j, token)->count == 2) return ARGAND_RESULT_OK;
+    if (s->in_trigger && !strcmp(name, "focus") && lacks(s, m, j, token, "id") && argand_json_token(j, token)->count == 2) return ARGAND_RESULT_OK;
     s->depth++;
     ArgandResult r;
     if (op->op.kind == ARGAND_SCENE_OP_ELEMENT) r = run_element(s, m, op, j, token, at);
@@ -2004,7 +2145,7 @@ static const Element *pointer_element(ArgandScene *s, ArgandNodeId node)
 static bool rule_targets(ArgandScene *s, const StyleRule *rule, const Element *e)
 {
     if (!rule->used || !rule->enabled || !rule->truth || strcmp(rule->op, e->op)) return false;
-    if (rule->element[0] && strcmp(rule->element, e->id)) return false;
+    if (rule->element && strcmp(rule->element, e->id)) return false;
     if (rule->role[0] && (!e->role || strcmp(rule->role, e->role))) return false;
     const int wanted[] = {rule->selected, rule->checked};
     const ArgandPropertyId ids[] = {ARGAND_PROPERTY_SELECTED, ARGAND_PROPERTY_CHECKED};
@@ -2068,9 +2209,7 @@ static ArgandResult apply_styles(ArgandScene *s, Model *m, const Element *e, con
             argand_json_write_raw(out, argand_json_span(style, value));
             continue;
         }
-        char text[ARGAND_DATA_PATH_BYTES];
-        argand_json_string(style, path, text, sizeof text, NULL);
-        const uint32_t slot = argand_store_find(m->store, text);
+        const uint32_t slot = scene_store_find_token(m->store, style, path);
         const double in0 = argand_json_token(style, argand_json_field(style, value, "inputMin"))->number,
                      in1 = argand_json_token(style, argand_json_field(style, value, "inputMax"))->number,
                      out0 = argand_json_token(style, argand_json_field(style, value, "outputMin"))->number,
@@ -2305,6 +2444,18 @@ static char *keep_live(ArgandScene *s, const OpEntry *op, const Element *e, cons
 
 static ArgandResult realize_parts(ArgandScene *s, Model *m, Element *e, const char *resolved);
 
+/* Whether the tree's root is the node of an element other than e. */
+static bool root_of_another(ArgandScene *s, const Model *m, const Element *e)
+{
+    const uint32_t root = s->tree->root;
+    if (root == ARGAND_NO_SLOT) return false;
+    for (size_t i = 0; i < m->element_count; i++) {
+        const Element *o = m->elements[i];
+        if (o && o != e && !argand_node_null(o->node) && node_alive(s, o->node) && o->node.slot == root) return true;
+    }
+    return false;
+}
+
 static ArgandResult realize(ArgandScene *s, Model *m, Element *e, const char *resolved)
 {
     own_begin(s);
@@ -2372,6 +2523,11 @@ static ArgandResult realize_parts(ArgandScene *s, Model *m, Element *e, const ch
         scene_instances_drop(s, &e->instances);
         e->instances = made;
     } else scene_instances_drop(s, &made);
+    /* The tree's root holds one element: a second with no parent is refused by the tree with nothing said. Said
+     * only when the root is another element's, so an element that fails while it replaces its own root node is
+     * told what it was. */
+    if (r && argand_node_null(parent_node(s, m, e)) && root_of_another(s, m, e))
+        scene_fail(s, at, "The tree's root holds one element already; give this one a parent");
     if (r) scene_fail(s, at, "Element rejected its options");
     args_release(&args);
     argand_json_destroy(json);
@@ -2501,9 +2657,10 @@ static void restore_tree(ArgandScene *s, Model *committed, Model *trial)
  * on success, so the scene comes back exactly as a fresh one. */
 static void commit_focus(ArgandScene *s, Model *trial)
 {
-    if (!trial->focus[0]) return;
-    memcpy(s->focus, trial->focus, sizeof s->focus);
-    trial->focus[0] = 0;
+    if (!trial->focus) return;
+    argand_heap_free(&s->allocator, s->focus);
+    s->focus = trial->focus;
+    trial->focus = NULL;
 }
 
 /* What pictures are drawn with and the colors they are shown in are the
@@ -2564,8 +2721,9 @@ static ArgandResult finish_fresh(ArgandScene *s, Model *trial)
     }
     trial->fresh_tree = false;
     argand_tree_destroy(old);
+    for (size_t i = 0; i < s->host_name_count; i++) argand_heap_free(&s->allocator, s->host_names[i].name);
     s->host_name_count = 0;
-    s->focus[0] = 0;
+    scene_text_set(s, &s->focus, NULL);
     commit_focus(s, trial);
     look_commit(s, &trial->look, map);
     scene_model_destroy(s, s->model);
@@ -2580,9 +2738,10 @@ static ArgandResult finish_fresh(ArgandScene *s, Model *trial)
 static void kept_refused(ArgandScene *s)
 {
     for (size_t i = 0; i < s->model->kept_count; i++) {
-        char at[SCENE_ID_BYTES + 16];
-        const int n = snprintf(at, sizeof at, "element %s", s->model->kept[i].id);
-        if (!strncmp(s->error, at, (size_t)n) && (s->error[n] == ':' || s->error[n] == '.')) s->model->kept[i].refused = true;
+        const char *id = s->model->kept[i].id;
+        const size_t n = strlen(id);
+        if (!strncmp(s->error, "element ", 8) && !strncmp(s->error + 8, id, n) && (s->error[8 + n] == ':' || s->error[8 + n] == '.'))
+            s->model->kept[i].refused = true;
     }
 }
 
@@ -2843,17 +3002,17 @@ ArgandResult argand_scene_render(ArgandScene *scene, ArgandCellSize size, const 
     /* Nothing changed since the last frame: it is still the scene's frame, so it is not painted again. A scene with
      * operation or callback from outside the stock set in use is painted every time, as it always was. */
     if (scene->tree->parts != scene->own_parts) scene->foreign = true;
-    if (!scene->focus[0] && !scene->foreign && argand_tree_current(scene->tree, size)) {
+    if (!scene->focus && !scene->foreign && argand_tree_current(scene->tree, size)) {
         *out = argand_tree_frame(scene->tree);
         return ARGAND_RESULT_OK;
     }
     /* Painted whole: an invalidation that names one node says nothing about the others such a scene may have changed. */
     if (scene->foreign) argand_tree_dirty(scene->tree, ARGAND_INVALIDATE_PAINT);
     ArgandResult r = argand_tree_publish(scene->tree, size);
-    if (!r && scene->focus[0]) {
+    if (!r && scene->focus) {
         /* A restored focus needs published geometry, then a repaint. */
         const Element *e = scene_element(scene->model, scene->focus);
-        scene->focus[0] = 0;
+        scene_text_set(scene, &scene->focus, NULL);
         if (e && !focus_element(scene->tree, e->node)) r = argand_tree_publish(scene->tree, size);
     }
     if (!r) *out = argand_tree_frame(scene->tree);
@@ -2883,15 +3042,16 @@ ArgandResult argand_scene_dispatch(ArgandScene *scene, const ArgandEvent *event,
         const char *host = NULL;
         for (size_t i = 0; !owner && i < scene->host_name_count; i++)
             if (same_node(scene->host_names[i].node, view.intent.source)) host = scene->host_names[i].name;
-        char path[SCENE_EVENT_BYTES], what[48], payload[96];
+        char what[48], payload[96], *path;
         double value = 0;
         ArgandControlEvent control;
         ArgandColorPickerEvent picked;
         if (view.intent.kind == ARGAND_INTENT_COLOR && !argand_color_picker_event_decode(view.intent, &picked)) {
-            snprintf(path, sizeof path, owner ? "/element/%s" : host ? "/host/%s" : "/host/node", owner ? owner->id : host);
+            path = owner ? scene_built(scene, "/element/%s", owner->id) : host ? scene_built(scene, "/host/%s", host) : scene_built(scene, "/host/node");
             scene->deferred = true;
-            r = scene_color_events(scene, t, owner, path, &picked);
+            r = path ? scene_color_events(scene, t, owner, path, &picked) : ARGAND_RESULT_ALLOCATION_FAILED;
             scene->deferred = false;
+            scene_text_free(scene, path);
             argand_tree_pop_intent(scene->tree);
             continue;
         }
@@ -2899,9 +3059,9 @@ ArgandResult argand_scene_dispatch(ArgandScene *scene, const ArgandEvent *event,
             snprintf(what, sizeof what, "%s", control_name(control.kind));
             value = (double)control.value;
         } else snprintf(what, sizeof what, "intent-%08x", (unsigned)view.intent.kind);
-        if (owner) snprintf(path, sizeof path, "/element/%s/%s", owner->id, what);
-        else if (host) snprintf(path, sizeof path, "/host/%s/%s", host, what);
-        else snprintf(path, sizeof path, "/host/node/%s", what);
+        path = owner ? scene_built(scene, "/element/%s/%s", owner->id, what) : host ? scene_built(scene, "/host/%s/%s", host, what) :
+                       scene_built(scene, "/host/node/%s", what);
+        if (!path) r = ARGAND_RESULT_ALLOCATION_FAILED;
         ArgandJson *node = NULL;
         if (!owner && !host) {
             snprintf(payload, sizeof payload, "{\"slot\":%u,\"generation\":%u}", (unsigned)view.intent.source.slot,
@@ -2912,6 +3072,7 @@ ArgandResult argand_scene_dispatch(ArgandScene *scene, const ArgandEvent *event,
         if (!r) r = scene_intent_emit(scene, t, path, value, node, 0);
         scene->deferred = false;
         argand_json_destroy(node);
+        scene_text_free(scene, path);
         argand_tree_pop_intent(scene->tree);
     }
     /* Component output becomes events of the same transaction. */
@@ -2933,11 +3094,11 @@ ArgandResult argand_scene_dispatch(ArgandScene *scene, const ArgandEvent *event,
 ArgandResult argand_scene_context_emit(ArgandSceneContext *c, const char *what, double value, ArgandByteView payload)
 {
     if (!c || !c->element || !what || !what[0] || (!payload.data && payload.count)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    char path[SCENE_EVENT_BYTES];
-    snprintf(path, sizeof path, "/element/%s/%s", c->element->id, what);
     ArgandJson *json = NULL;
     if (payload.count && parse(c->scene, payload, &json)) return argand_scene_context_fail(c, NULL, "Event payload is not JSON");
-    const ArgandResult r = scene_intent_emit(c->scene, c->model, path, value, json, 0);
+    char *path = scene_built(c->scene, "/element/%s/%s", c->element->id, what);
+    const ArgandResult r = path ? scene_intent_emit(c->scene, c->model, path, value, json, 0) : ARGAND_RESULT_ALLOCATION_FAILED;
+    scene_text_free(c->scene, path);
     argand_json_destroy(json);
     return r;
 }
@@ -3149,10 +3310,9 @@ static ArgandResult host_compile(void *context, const ArgandJson *j, uint32_t to
         return ARGAND_RESULT_OK;
     }
     if (element == ARGAND_JSON_NONE) return ARGAND_RESULT_OK;
-    char id[SCENE_ID_BYTES + 1];
     const uint32_t property = argand_json_field(j, token, "property"), field = argand_json_field(j, token, "field");
     if (argand_json_token(j, token)->count != 2 || (property == ARGAND_JSON_NONE) == (field == ARGAND_JSON_NONE) ||
-        argand_json_string(j, element, id, sizeof id, NULL) || !scene_element(current(s), id)) return ARGAND_RESULT_INVALID_ARGUMENT;
+        !scene_element_at(current(s), j, element)) return ARGAND_RESULT_INVALID_ARGUMENT;
     size_t which = 0;
     if (property != ARGAND_JSON_NONE && !choice_index("text value checked selected offset foreground background", j, property, &which))
         return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -3180,9 +3340,8 @@ static ArgandResult host_evaluate(void *context, const ArgandJson *j, uint32_t t
     double number;
     if (ref < 3 || ref == 128 || ref == 129)
         return host_sample(context, j, token, ref, &number) ? argand_json_write_number(out, number) : ARGAND_RESULT_INVALID_ARGUMENT;
-    char id[SCENE_ID_BYTES + 1], name[96];
-    if (argand_json_string(j, argand_json_field(j, token, "element"), id, sizeof id, NULL)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    const Element *e = scene_element(m, id);
+    char name[96];
+    const Element *e = scene_element_at(m, j, argand_json_field(j, token, "element"));
     if (!e) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (ref == 64) {
         if (argand_json_string(j, argand_json_field(j, token, "field"), name, sizeof name, NULL) || !e->realized) return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -3241,6 +3400,8 @@ ArgandResult argand_scene_create(const ArgandAllocator *allocator, const ArgandS
     if (!o.style_rules) o.style_rules = 32;
     if (!o.resources) o.resources = STOCK_RESOURCES;
     scene_pack_limits_stock(&o.packs);
+    if (!o.id_bytes) o.id_bytes = 256;
+    if (o.id_bytes < 2) return ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandScene *s = (ArgandScene *)argand_heap_zalloc(&a, sizeof *s);
     if (!s) return ARGAND_RESULT_ALLOCATION_FAILED;
     s->allocator = a;
@@ -3271,7 +3432,9 @@ void argand_scene_destroy(ArgandScene *scene)
     for (size_t i = 0; i < scene->callback_count; i++) argand_heap_free(&a, scene->callbacks[i].name);
     argand_heap_free(&a, scene->ops);
     argand_heap_free(&a, scene->callbacks);
+    for (size_t i = 0; i < scene->host_name_count; i++) argand_heap_free(&a, scene->host_names[i].name);
     argand_heap_free(&a, scene->host_names);
+    argand_heap_free(&a, scene->focus);
     scene_packs_free(scene);
     argand_json_writer_destroy(scene->scratch);
     argand_heap_free(&a, scene);
@@ -3624,7 +3787,7 @@ static void capture_live(ArgandScene *s, const Model *m, ArgandJsonWriter *w)
         if (op->op.save(&context, w, op->op.user)) argand_json_write_null(w);
     }
     argand_json_write_end(w);
-    if (s->focus[0] && scene_element(m, s->focus)) focused = s->focus;
+    if (s->focus && scene_element(m, s->focus)) focused = s->focus;
     argand_json_write_key(w, "focus");
     if (focused) argand_json_write_text(w, focused); else argand_json_write_null(w);
     argand_json_write_end(w);
@@ -3640,8 +3803,7 @@ static ArgandResult apply_live(ArgandScene *s, Model *m, const ArgandJson *j, ui
     size_t count = 0;
     ArgandResult r = ARGAND_RESULT_OK;
     for (uint32_t key = argand_json_first(j, elements); key != ARGAND_JSON_NONE && !r; key = argand_json_after(j, elements, key)) {
-        char id[SCENE_ID_BYTES + 1];
-        const Element *e = argand_json_string(j, key, id, sizeof id, NULL) ? NULL : scene_element(m, id);
+        const Element *e = scene_element_at(m, j, key);
         const OpEntry *op = e ? find_op(s, e->op) : NULL;
         if (!op || argand_json_token(j, key + 1)->type != ARGAND_JSON_OBJECT) { r = scene_fail(s, "$.live", "Invalid live state"); break; }
         for (uint32_t field = argand_json_first(j, key + 1); field != ARGAND_JSON_NONE; field = argand_json_after(j, key + 1, field)) {
@@ -3669,21 +3831,20 @@ static ArgandResult apply_live(ArgandScene *s, Model *m, const ArgandJson *j, ui
     if (!r && saved != ARGAND_JSON_NONE) {
         if (argand_json_token(j, saved)->type != ARGAND_JSON_OBJECT) return scene_fail(s, "$.live.saved", "Invalid saved state");
         for (uint32_t key = argand_json_first(j, saved); key != ARGAND_JSON_NONE && !r; key = argand_json_after(j, saved, key)) {
-            char id[SCENE_ID_BYTES + 1], at[SCENE_ERROR_BYTES];
-            Element *e = argand_json_string(j, key, id, sizeof id, NULL) ? NULL : scene_element(m, id);
+            char at[SCENE_ERROR_BYTES];
+            Element *e = scene_element_at(m, j, key);
             const OpEntry *op = e ? find_op(s, e->op) : NULL;
             if (!op || !op->op.load) { r = scene_fail(s, "$.live.saved", "No element loads this state"); break; }
             if (argand_json_token(j, key + 1)->type == ARGAND_JSON_NULL) continue;
-            snprintf(at, sizeof at, "$.live.saved.%s", id);
+            snprintf(at, sizeof at, "$.live.saved.%.300s", e->id);
             ArgandSceneContext context = {s, m, at, e, parent_node(s, m, e), NULL, false, NULL, NULL, false};
             if (op->op.load(&context, j, key + 1, op->op.user)) r = scene_fail(s, at, "Saved state rejected");
         }
     }
     if (!r && focus != ARGAND_JSON_NONE && argand_json_token(j, focus)->type == ARGAND_JSON_STRING) {
-        char id[SCENE_ID_BYTES + 1];
-        const Element *e = argand_json_string(j, focus, id, sizeof id, NULL) ? NULL : scene_element(m, id);
+        const Element *e = scene_element_at(m, j, focus);
         if (!e) r = scene_fail(s, "$.live.focus", "Focus target unavailable");
-        else memcpy(s->focus, id, strlen(id) + 1);
+        else if (!scene_text_set(s, &s->focus, e->id)) r = ARGAND_RESULT_ALLOCATION_FAILED;
     }
     return r;
 }
@@ -3872,11 +4033,14 @@ static ArgandResult restore_model(ArgandScene *s, const ArgandJson *j, Model *m)
         m->meta[slot].readonly = readonly && readonly->type == ARGAND_JSON_TRUE;
         const uint32_t binding = argand_json_field(j, item, "binding");
         if (binding != ARGAND_JSON_NONE && argand_json_token(j, binding)->type == ARGAND_JSON_OBJECT) {
-            char element[SCENE_ID_BYTES + 1], name[96];
-            if (argand_json_string(j, argand_json_field(j, binding, "element"), element, sizeof element, NULL) ||
-                argand_json_string(j, argand_json_field(j, binding, "field"), name, sizeof name, NULL))
+            char *element = NULL, name[96];
+            const ArgandResult read = scene_text_copy(s, j, argand_json_field(j, binding, "element"), &element);
+            if (read == ARGAND_RESULT_ALLOCATION_FAILED) return read;
+            if (read || argand_json_string(j, argand_json_field(j, binding, "field"), name, sizeof name, NULL)) {
+                scene_text_free(s, element);
                 return scene_fail(s, where, "Invalid binding");
-            m->meta[slot].bind_element = dup(s, element);
+            }
+            m->meta[slot].bind_element = element;
             m->meta[slot].bind_field = dup(s, name);
         }
     }
@@ -3950,8 +4114,9 @@ static ArgandResult restore_model(ArgandScene *s, const ArgandJson *j, Model *m)
             argand_json_write_raw(w, argand_json_span(j, key + 1));
         }
         argand_json_write_end(w);
-        char id[SCENE_ID_BYTES + 1];
-        if (argand_json_writer_status(w) || argand_json_string(j, argand_json_field(j, args, "id"), id, sizeof id, NULL) || scene_element(m, id))
+        const uint32_t id_at = argand_json_field(j, args, "id");
+        if (argand_json_writer_status(w) || id_at == ARGAND_JSON_NONE || argand_json_token(j, id_at)->type != ARGAND_JSON_STRING ||
+            scene_element_at(m, j, id_at))
             return scene_fail(s, where, "Invalid element record");
         ArgandJson *command;
         if (parse(s, argand_json_writer_view(w), &command)) return scene_fail(s, where, "Invalid element record");
@@ -4014,23 +4179,26 @@ static ArgandResult restore_model(ArgandScene *s, const ArgandJson *j, Model *m)
     const uint32_t hidden = argand_json_field(j, root, "hidden");
     if (hidden != ARGAND_JSON_NONE && argand_json_token(j, hidden)->type != ARGAND_JSON_ARRAY) return scene_fail(s, "$.hidden", "Invalid hidden values");
     for (uint32_t item = hidden == ARGAND_JSON_NONE ? hidden : argand_json_first(j, hidden); item != ARGAND_JSON_NONE; item = argand_json_after(j, hidden, item)) {
-        char name[96], id[SCENE_ID_BYTES + 1];
+        char name[96], *id = NULL, *parent = NULL;
         const bool object = argand_json_token(j, item)->type == ARGAND_JSON_OBJECT;
         const uint32_t op_at = object ? argand_json_field(j, item, "op") : ARGAND_JSON_NONE;
         const OpEntry *op = op_at == ARGAND_JSON_NONE || argand_json_string(j, op_at, name, sizeof name, NULL) ? NULL : find_op(s, name);
-        if (!op || op->op.kind != ARGAND_SCENE_OP_ELEMENT || !lacks(m, j, item, "id") ||
-            (argand_json_field(j, item, "parent") != ARGAND_JSON_NONE && !lacks(m, j, item, "parent"))) return scene_fail(s, "$.hidden", "Invalid hidden values");
-        argand_json_string(j, argand_json_field(j, item, "id"), id, sizeof id, NULL);
-        char parent[SCENE_ID_BYTES + 1] = "";
-        if (argand_json_field(j, item, "parent") != ARGAND_JSON_NONE) argand_json_string(j, argand_json_field(j, item, "parent"), parent, sizeof parent, NULL);
-        const ArgandResult r = keep(s, m, id, parent[0] ? parent : NULL, j, item, "$.hidden");
+        if (!op || op->op.kind != ARGAND_SCENE_OP_ELEMENT || !lacks(s, m, j, item, "id") ||
+            (argand_json_field(j, item, "parent") != ARGAND_JSON_NONE && !lacks(s, m, j, item, "parent"))) return scene_fail(s, "$.hidden", "Invalid hidden values");
+        ArgandResult r = scene_text_copy(s, j, argand_json_field(j, item, "id"), &id);
+        if (!r && argand_json_field(j, item, "parent") != ARGAND_JSON_NONE) r = scene_text_copy(s, j, argand_json_field(j, item, "parent"), &parent);
+        if (!r) r = keep(s, m, id, parent, j, item, "$.hidden");
+        scene_text_free(s, id);
+        scene_text_free(s, parent);
         if (r) return r;
     }
     const uint32_t intents = argand_json_field(j, root, "intents");
     if (!argand_json_token(j, intents) || argand_json_token(j, intents)->type != ARGAND_JSON_ARRAY) return scene_fail(s, "$.intents", "Invalid intents");
     for (uint32_t item = argand_json_first(j, intents); item != ARGAND_JSON_NONE; item = argand_json_after(j, intents, item)) {
         uint64_t index, id, at, sequence;
-        char event[SCENE_EVENT_BYTES];
+        const uint32_t event_at = argand_json_field(j, item, "event");
+        char *event = event_at != ARGAND_JSON_NONE && argand_json_token(j, event_at)->type == ARGAND_JSON_STRING ?
+                      (char *)malloc(argand_json_span(j, event_at).count + 1) : NULL;
         const ArgandJsonToken *value = argand_json_token(j, argand_json_field(j, item, "value")),
                           *message = argand_json_token(j, argand_json_field(j, item, "messageId")),
                           *action = argand_json_token(j, argand_json_field(j, item, "actionId"));
@@ -4038,11 +4206,13 @@ static ArgandResult restore_model(ArgandScene *s, const ArgandJson *j, Model *m)
             !uint_of(j, item, "id", next_intent ? next_intent - 1 : 0, &id) || !id ||
             !uint_of(j, item, "atUs", time, &at) || !uint_of(j, item, "messageSequence", SCENE_LAST_US, &sequence) ||
             !value || value->type != ARGAND_JSON_NUMBER || !message || message->type != ARGAND_JSON_NUMBER || !action ||
-            action->type != ARGAND_JSON_NUMBER || argand_json_string(j, argand_json_field(j, item, "event"), event, sizeof event, NULL) ||
-            !scene_event_path(event)) return scene_fail(s, "$.intents", "Invalid intent");
+            action->type != ARGAND_JSON_NUMBER || !event || argand_json_string(j, event_at, event, argand_json_span(j, event_at).count + 1, NULL) ||
+            !scene_event_path(event)) {
+            free(event);
+            return scene_fail(s, "$.intents", "Invalid intent");
+        }
         Intent *q = &m->intents[index];
-        *q = (Intent){true, id, at, sequence, value->number, message->number, action->number, {0}, NULL};
-        memcpy(q->event, event, strlen(event) + 1);
+        *q = (Intent){true, id, at, sequence, value->number, message->number, action->number, event, NULL};
         const uint32_t payload = argand_json_field(j, item, "payload");
         if (payload != ARGAND_JSON_NONE && reparse(s, j, payload, &q->payload)) return scene_fail(s, "$.intents", "Invalid intent payload");
     }
@@ -4070,9 +4240,8 @@ ArgandResult argand_scene_restore(ArgandScene *scene, ArgandByteView snapshot)
      * only on success: the old tree's clock may be ahead of the snapshot. */
     Model *old = scene->model;
     ArgandTree *old_tree = scene->tree, *tree = NULL;
-    char old_focus[sizeof scene->focus];
-    memcpy(old_focus, scene->focus, sizeof old_focus);
-    scene->focus[0] = 0;
+    char *old_focus = scene->focus;
+    scene->focus = NULL;
     ArgandColorMap *map = NULL;
     if (!r) r = look_make(scene, &m->look, &map);
     if (!r && !(r = argand_tree_create(argand_allocator_arg(&scene->allocator), &tree))) {
@@ -4089,12 +4258,15 @@ ArgandResult argand_scene_restore(ArgandScene *scene, ArgandByteView snapshot)
         argand_color_map_destroy(map);
         scene->tree = old_tree;
         argand_tree_destroy(tree);
-        memcpy(scene->focus, old_focus, sizeof old_focus);
+        argand_heap_free(&scene->allocator, scene->focus);
+        scene->focus = old_focus;
         scene_model_destroy(scene, m);
         return r;
     }
+    argand_heap_free(&scene->allocator, old_focus);
     look_commit(scene, &m->look, map);
     argand_tree_destroy(old_tree);
+    for (size_t i = 0; i < scene->host_name_count; i++) argand_heap_free(&scene->allocator, scene->host_names[i].name);
     scene->host_name_count = 0;
     scene_model_destroy(scene, old);
     scene->model = m;

@@ -58,7 +58,7 @@ static ArgandResult row_layout(const ArgandGraphSceneCard *card, ArgandByteView 
 {
     const ArgandTextLayoutOptions options = {
         .width = width_policy(card), .bounds = {.columns={.min=0,.max=width ? width : UINT32_MAX,.bounded=width != 0},.rows={.min=0,.max=UINT32_MAX,.bounded=false}},
-        .wrap = width ? ARGAND_WRAP_CLUSTER : ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+        .wrap = width ? ARGAND_WRAP_CLUSTER : ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
         .base_direction = ARGAND_DIRECTION_LTR, .tab_stop = 1};
     return argand_text_layout_create_borrowed(NULL,text,&options,out);
 }
@@ -130,7 +130,7 @@ static bool valid_unit(double v) { return v >= 0 && v <= 1; }
 
 static bool valid_card(const ArgandGraphSceneCard *card)
 {
-    if (card->row_count > ARGAND_GRAPH_SCENE_MAX_ROWS || !valid_unit(card->fill_opacity) ||
+    if ((card->row_count && !card->rows) || !valid_unit(card->fill_opacity) ||
         !valid_unit(card->ink_opacity) || (card->max_columns && card->max_columns < card->min_columns) ||
         (card->max_rows && card->max_rows < card->min_rows) ||
         (card->width.ambiguous && card->width.ambiguous != ARGAND_WIDTH_ONE && card->width.ambiguous != ARGAND_WIDTH_TWO) ||
@@ -323,7 +323,6 @@ static bool valid_options(const ArgandGraphSceneOptions *o)
 {
     const ArgandGraphSceneFocus *f = &o->focus;
     if ((o->node_count && !o->nodes) || (o->edge_count && !o->edges) || (o->overlay_count && !o->overlays) ||
-        o->node_count > ARGAND_GRAPH_SPATIAL_MAX_NODES || o->edge_count > ARGAND_GRAPH_SPATIAL_MAX_EDGES ||
         o->order < ARGAND_GRAPH_SCENE_DEPTH || o->order > ARGAND_GRAPH_SCENE_INPUT || o->easing < ARGAND_LINEAR ||
         o->easing > ARGAND_STEP_END || f->easing < ARGAND_LINEAR || f->easing > ARGAND_STEP_END || !finite3(f->anchor) ||
         !(f->min_depth >= 0) || !(f->max_depth >= 0) || !isfinite(f->rows) || !isfinite(f->top) ||
@@ -393,14 +392,17 @@ static ArgandCellRect card_area(const ArgandGraphSceneOptions *o, ArgandCellSize
     return o->card_clip.size.columns && o->card_clip.size.rows ? o->card_clip : whole;
 }
 
-/* The selection's arrangement in the view plane (see ArgandGraphSceneFocus). */
-static ArgandResult focus_targets(const SceneView *v, const ArgandGraphSceneOptions *o, const ArgandLayerCamera *view,
-                                  ArgandCellSize cells, uint64_t selected, ArgandVec3 *out)
+typedef uint8_t FocusClass;
+ARGAND_DECLARE_ALIGNMENT(FocusClass);
+
+/* The selection's arrangement in the view plane (see ArgandGraphSceneFocus), each node's place in it in classes:
+ * 0 the rest, 1 a parent, 2 a child, 3 a sibling, 4 the selection. */
+static ArgandResult focus_classes(const ArgandGraphSceneOptions *o, const ArgandLayerCamera *view, const SceneView *v,
+                                  ArgandCellSize cells, uint64_t selected, FocusClass *classes, ArgandVec3 *out)
 {
     const ArgandGraphSceneFocus *f = &o->focus;
     const size_t n = o->node_count;
     const size_t chosen = find(o,selected);
-    uint8_t classes[ARGAND_GRAPH_SPATIAL_MAX_NODES] = {0};
     size_t counts[5] = {0}, positions[5] = {0};
     for (size_t e = 0; e < o->edge_count; ++e) {
         if (o->edges[e].edge.target == selected) classes[v->ends[2*e]] = 1;
@@ -450,6 +452,20 @@ static ArgandResult focus_targets(const SceneView *v, const ArgandGraphSceneOpti
     return ARGAND_RESULT_OK;
 }
 
+/* The classes come from the view's allocator, one byte a node. */
+static ArgandResult focus_targets(const SceneView *v, const ArgandGraphSceneOptions *o, const ArgandLayerCamera *view,
+                                  ArgandCellSize cells, uint64_t selected, ArgandVec3 *out)
+{
+    const size_t n = o->node_count;
+    if (!n) return ARGAND_RESULT_OK;
+    FocusClass *classes = argand_allocate(&v->allocator, n, ARGAND_ALIGNMENT(FocusClass));
+    if (!classes) return ARGAND_RESULT_ALLOCATION_FAILED;
+    memset(classes, 0, n);
+    const ArgandResult status = focus_classes(o, view, v, cells, selected, classes, out);
+    argand_release(&v->allocator, classes, n, ARGAND_ALIGNMENT(FocusClass));
+    return status;
+}
+
 static uint32_t fit_extent(uint32_t value, ArgandExtentRange range)
 {
     if (range.bounded) return range.max;
@@ -476,7 +492,7 @@ static ArgandResult update(void *value, ArgandUpdateInfo info, ArgandUpdateReply
 {
     const SceneView *v = value;
     if (info.motion != ARGAND_MOTION_FULL || !v->duration || info.now >= v->start+v->duration) return ARGAND_RESULT_OK;
-    reply->next = (ArgandDeadline){.scheduled=true,.at=info.now < v->start ? v->start : info.now+33000};
+    reply->next = (ArgandDeadline){.scheduled=true,.at=info.now < v->start ? v->start : info.now+ARGAND_FRAME_US};
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
     return ARGAND_RESULT_OK;
 }
@@ -525,6 +541,9 @@ static ArgandResult prepare(SceneView *v, const ArgandGraphSceneOptions *o, Arga
                             bool mounted, SceneView *out)
 {
     if (!valid_options(o)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (o->node_count > (o->layout.max_nodes ? o->layout.max_nodes : ARGAND_GRAPH_SPATIAL_MAX_NODES) ||
+        o->edge_count > (o->layout.max_edges ? o->layout.max_edges : ARGAND_GRAPH_SPATIAL_MAX_EDGES))
+        return ARGAND_RESULT_OUT_OF_RANGE;
     SceneView next = *v;
     next.options = *o;
     const size_t n = o->node_count, m = o->edge_count;
@@ -571,7 +590,7 @@ static ArgandResult prepare(SceneView *v, const ArgandGraphSceneOptions *o, Arga
         release_state(&next,n,m);
         return status;
     }
-    memcpy(next.current,next.targets,n*sizeof(ArgandVec3));
+    if (n) memcpy(next.current,next.targets,n*sizeof(ArgandVec3));   /* A graph of no nodes has no storage. */
     *out = next;
     return ARGAND_RESULT_OK;
 }
@@ -740,17 +759,17 @@ static ArgandGraphSceneHit hit_at(const SceneView *v, ArgandCellPoint cell)
         if (!within(v->rects[k],cell.x,cell.y)) continue;
         const size_t index = v->rect_nodes[k];
         if (index < v->options.node_count)
-            return (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_SCENE_NODE,.id=v->options.nodes[index].node.id};
+            return (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_NODE,.id=v->options.nodes[index].node.id};
         const uint64_t link = hit_link(v,cell);
-        return link ? (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_SCENE_NODE,.id=link} :
-                      (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_SCENE_OVERLAY,.id=(uint64_t)(SIZE_MAX-index)+1};
+        return link ? (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_NODE,.id=link} :
+                      (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_OVERLAY,.id=(uint64_t)(SIZE_MAX-index)+1};
     }
     if (!v->raster) return (ArgandGraphSceneHit){0};
     ArgandSampledCell sampled;
     if (argand_layer_raster_cell(v->raster,cell,&sampled) != ARGAND_RESULT_OK) return (ArgandGraphSceneHit){0};
     const uint64_t base = v->options.edge_tag.owner;
     if (sampled.owner > base && sampled.owner-base <= v->options.edge_count)
-        return (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_SCENE_EDGE,.id=sampled.owner-base};
+        return (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_EDGE,.id=sampled.owner-base};
     return (ArgandGraphSceneHit){0};
 }
 
@@ -777,7 +796,7 @@ static ArgandResult event(void *value, ArgandEventContext *context, const Argand
     ArgandCellPoint local;
     if (!argand_event_local_position(context,&local)) return ARGAND_RESULT_OK;
     const ArgandGraphSceneHit hit = hit_at(v,local);
-    if (hit.kind != ARGAND_GRAPH_SCENE_NODE) return ARGAND_RESULT_OK;
+    if (hit.kind != ARGAND_GRAPH_HIT_NODE) return ARGAND_RESULT_OK;
     reply->consume = true;
     const ArgandResult status = select_node(v,hit.id,v->options.hovered,event->at);
     if (status != ARGAND_RESULT_OK) return status;

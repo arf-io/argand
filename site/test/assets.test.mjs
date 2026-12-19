@@ -36,7 +36,7 @@ test('every page names the whole version it was built from', async () => {
     assert.match(front, /<footer class="site">/);
 });
 
-test('only the Studio page may reach the font host; every other page reaches the site alone', () => {
+test('only Argand Stage page may reach the font host; every other page reaches the site alone', () => {
     const policy = html => /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html)[1];
     const connect = html => /connect-src ([^;]*)/.exec(policy(html))[1];
     assert.equal(connect(appPage('studio', {})), "'self' https://raw.githubusercontent.com");

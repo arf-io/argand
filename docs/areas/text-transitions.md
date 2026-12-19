@@ -1,10 +1,12 @@
 # Text transitions
 
-Text effects reveal, hide, move and recolour laid-out text one grapheme
-cluster at a time, on a clock the caller supplies. The SDK provides the
+A title can rain down, clatter into place like a station board, or stitch itself
+together behind a comet. Text effects reveal, hide, move and recolour laid-out
+text one grapheme cluster at a time, so an accent stays on its letter and an
+emoji in one piece, on a clock the caller supplies. The SDK provides the
 scheduling, sampling and painting, and 36 stock transitions, such as
 `glyph-rain` or `station-board`, selected by name with a seed and
-parameters from C, from a scene document or from the Studio. Every part of
+parameters from C, from a scene document or from Argand Stage. Every part of
 a stock transition can be replaced, and an effect of your own is a set of
 options and callbacks on the same record.
 
@@ -133,7 +135,7 @@ places and are drawn anywhere in the element's bounds on the way;
  "transition": "comet-stitch", "transitionOptions": {"trailLength": 8, "seed": 7}}
 ```
 
-The Studio's TRANSITIONS group has six of them ready to place.
+Argand Stage's TRANSITIONS group has six of them ready to place.
 
 ## Options of an effect of your own
 

@@ -103,6 +103,51 @@ int main(void)
                                      &layout) == ARGAND_RESULT_OUT_OF_RANGE);
     CHECK(layout == canary);
 
+    /* The limits are the options': each at its stock value, below it and raised past it. */
+    {
+        enum { MANY = 1500 };
+        static ArgandGraphNode many[MANY];
+        static ArgandGraphEdge path[MANY];
+        for (size_t i = 0; i < MANY; ++i) {
+            many[i] = (ArgandGraphNode){.id = i + 1};
+            path[i] = (ArgandGraphEdge){.id = i + 1, .source = i + 1, .target = i + 2, .directed = true};
+        }
+        ArgandGraphLayout *big = NULL;
+        ArgandGraphData stock = {.nodes = many, .node_count = ARGAND_GRAPH_MAX_NODES};
+        CHECK(argand_graph_layout_create(NULL, stock, options, &big) == ARGAND_RESULT_OK);
+        argand_graph_layout_destroy(big);
+        stock.node_count++;
+        CHECK(argand_graph_layout_create(NULL, stock, options, &layout) == ARGAND_RESULT_OUT_OF_RANGE);
+        const ArgandGraphData all = {.nodes = many, .node_count = MANY, .edges = path, .edge_count = MANY - 1};
+        for (int kind = ARGAND_GRAPH_LAYERED; kind <= ARGAND_GRAPH_FORCE; ++kind) {
+            const ArgandGraphLayoutOptions raised = {.kind = (ArgandGraphLayoutKind)kind, .force_iterations = 2, .max_nodes = MANY,
+                                                     .max_edges = MANY - 1};
+            big = NULL;
+            CHECK(argand_graph_layout_create(NULL, all, raised, &big) == ARGAND_RESULT_OK);
+            const ArgandGraphPlacement *placed = argand_graph_layout_nodes(big, &count);
+            CHECK(count == MANY && placed[MANY - 1].position.x >= 0 && placed[MANY - 1].position.x <= 1);
+            /* A path ranks every node apart: the first at the left, the last at the right. */
+            if (kind == ARGAND_GRAPH_LAYERED) CHECK(placed[0].position.x == 0 && placed[MANY - 1].position.x == 1);
+            argand_graph_layout_destroy(big);
+        }
+        CHECK(argand_graph_layout_create(NULL, all, (ArgandGraphLayoutOptions){.max_nodes = MANY, .max_edges = MANY - 2}, &layout) ==
+              ARGAND_RESULT_OUT_OF_RANGE);
+        CHECK(argand_graph_layout_create(NULL, data, (ArgandGraphLayoutOptions){.max_nodes = 3}, &layout) == ARGAND_RESULT_OUT_OF_RANGE);
+        CHECK(argand_graph_layout_create(NULL, data, (ArgandGraphLayoutOptions){.max_edges = 3}, &layout) == ARGAND_RESULT_OUT_OF_RANGE);
+        CHECK(argand_graph_layout_create(NULL, data, (ArgandGraphLayoutOptions){.max_nodes = 4, .max_edges = 4}, &big) == ARGAND_RESULT_OK);
+        argand_graph_layout_destroy(big);
+        ArgandGraphLayoutOptions steps = {.kind = ARGAND_GRAPH_FORCE, .force_iterations = 100, .max_iterations = 100};
+        CHECK(argand_graph_layout_create(NULL, data, steps, &big) == ARGAND_RESULT_OK);
+        argand_graph_layout_destroy(big);
+        steps.force_iterations = 101;
+        CHECK(argand_graph_layout_create(NULL, data, steps, &layout) == ARGAND_RESULT_OUT_OF_RANGE);
+        /* Zero iterations are 24, or the limit when it is fewer. */
+        steps = (ArgandGraphLayoutOptions){.kind = ARGAND_GRAPH_FORCE, .max_iterations = 10};
+        CHECK(argand_graph_layout_create(NULL, data, steps, &big) == ARGAND_RESULT_OK);
+        argand_graph_layout_destroy(big);
+        CHECK(layout == canary);
+    }
+
     Allocation observed = {0};
     ArgandAllocator allocator = {.context = &observed, .allocate = allocate, .release = release};
     ArgandGraphLayout *candidate = NULL;

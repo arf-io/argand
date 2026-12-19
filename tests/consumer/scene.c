@@ -122,7 +122,7 @@ static ArgandResult flaky(ArgandSceneContext *context, const ArgandSceneArgs *ar
     flaky_calls++;
     if (argand_scene_bool(argand_scene_get(args,"fail"))) return argand_scene_context_fail(context,"fail","Asked to fail");
     const ArgandLabelOptions label = {.text=argand_scene_text(argand_scene_get(args,"text")),.style={.width={.ambiguous=ARGAND_WIDTH_ONE,.emoji=ARGAND_WIDTH_TWO},.wrap=ARGAND_WRAP_NONE,
-                                      .align=ARGAND_TEXT_ALIGN_START,.direction=ARGAND_DIRECTION_AUTO,.tab_stop=4,.ellipsis=false,.color={.foreground={200,200,200,255},.background={0,0,0,255}}}};
+                                      .align=ARGAND_ALIGN_START,.direction=ARGAND_DIRECTION_AUTO,.tab_stop=4,.ellipsis=false,.color={.foreground={200,200,200,255},.background={0,0,0,255}}}};
     const ArgandNodeId node = argand_scene_context_node(context);
     if (node.tree) return argand_label_set(argand_scene_context_tree(context),node,&label);
     ArgandNodeId out;
@@ -232,10 +232,93 @@ static void plot_edges(void)
     puts("plot edges: an odd number of points is refused at data");
 }
 
+/* The tree's root holds one element: a second with no parent is refused in those words, not as rejected options. */
+static void second_root(void)
+{
+    ArgandScene *scene = fresh();
+    ok(scene,"{\"op\":\"panel\",\"id\":\"first\"}");
+    bad(scene,"{\"op\":\"label\",\"id\":\"second\",\"text\":\"hello\"}",NULL);
+    CHECK(strstr(argand_scene_error(scene),"element second") && strstr(argand_scene_error(scene),"root holds one element"));
+    ok(scene,"{\"op\":\"label\",\"id\":\"second\",\"parent\":\"first\",\"text\":\"hello\"}");
+    argand_scene_destroy(scene);
+    puts("second root: a second element with no parent is told the root holds one");
+}
+
+/* A JSON list of count objects, each the pattern with its number, in a buffer of the caller's. */
+static const char *list_of(char *out, size_t room, int count, const char *pattern)
+{
+    size_t at = (size_t)snprintf(out,room,"[");
+    for (int i = 1; i <= count && at < room; ++i) {
+        if (i > 1) at += (size_t)snprintf(out + at,room - at,",");
+        at += (size_t)snprintf(out + at,room - at,pattern,i);
+    }
+    snprintf(out + at,room - at,"]");
+    return out;
+}
+
+static void refused_with(ArgandScene *scene, const char *json, const char *words)
+{
+    bad(scene,json,NULL);
+    if (!strstr(argand_scene_error(scene),words)) {
+        fprintf(stderr,"expected \"%s\" in: %s\n",words,argand_scene_error(scene));
+        exit(EXIT_FAILURE);
+    }
+}
+
+/* The limits of a notification, a status area and a modal stack are settings, and a list past one is refused with
+ * the setting's name. */
+static void limits_by_name(void)
+{
+    static char list[8192], json[12288];
+    ArgandScene *scene = fresh();
+    ok(scene,"{\"op\":\"panel\",\"id\":\"root\"}");
+    list_of(list,sizeof list,9,"{\"id\":%d,\"label\":\"go\"}");
+    snprintf(json,sizeof json,"{\"op\":\"notification\",\"id\":\"card\",\"parent\":\"root\",\"notification\":1,\"actions\":%s}",list);
+    refused_with(scene,json,"9 actions: at most 8 (maxActions)");
+    snprintf(json,sizeof json,"{\"op\":\"notification\",\"id\":\"card\",\"parent\":\"root\",\"notification\":1,\"maxActions\":9,\"actions\":%s}",list);
+    ok(scene,json);
+
+    list_of(list,sizeof list,5,"{\"id\":%d,\"label\":\"go\"}");
+    snprintf(json,sizeof json,"{\"op\":\"status-area\",\"id\":\"notes\",\"parent\":\"root\",\"messages\":[{\"id\":1,\"text\":\"pick\",\"actions\":%s}]}",list);
+    refused_with(scene,json,"5 actions: at most 4 (maxActions)");
+    snprintf(json,sizeof json,"{\"op\":\"status-area\",\"id\":\"notes\",\"parent\":\"root\",\"maxActions\":5,\"messages\":[{\"id\":1,\"text\":\"pick\",\"actions\":%s}]}",list);
+    ok(scene,json);
+    char key[65];
+    memset(key,'k',64);
+    key[64] = 0;
+    snprintf(json,sizeof json,"{\"op\":\"status-area\",\"id\":\"notes\",\"parent\":\"root\",\"messages\":[{\"id\":1,\"text\":\"keyed\",\"key\":\"%s\"}]}",key);
+    refused_with(scene,json,"64 bytes in a key: at most 63 (maxKeyBytes)");
+    snprintf(json,sizeof json,"{\"op\":\"status-area\",\"id\":\"notes\",\"parent\":\"root\",\"maxKeyBytes\":64,\"messages\":[{\"id\":1,\"text\":\"keyed\",\"key\":\"%s\"}]}",key);
+    ok(scene,json);
+    list_of(list,sizeof list,49,"{\"id\":%d,\"text\":\"note\"}");
+    snprintf(json,sizeof json,"{\"op\":\"status-area\",\"id\":\"notes\",\"parent\":\"root\",\"messages\":%s}",list);
+    refused_with(scene,json,"49 messages: at most 48 (maxMessages)");
+    snprintf(json,sizeof json,"{\"op\":\"status-area\",\"id\":\"notes\",\"parent\":\"root\",\"maxMessages\":49,\"messages\":%s}",list);
+    ok(scene,json);
+
+    ok(scene,"[{\"op\":\"modal-stack\",\"id\":\"stack\",\"parent\":\"root\",\"maxLayers\":2},"
+             "{\"op\":\"modal-layer\",\"id\":\"one\",\"parent\":\"stack\"},{\"op\":\"modal-layer\",\"id\":\"two\",\"parent\":\"stack\"}]");
+    refused_with(scene,"{\"op\":\"modal-layer\",\"id\":\"three\",\"parent\":\"stack\"}","The stack holds 2 layers, its most");
+    /* Not settling: nothing is published yet, so the top layer cannot take focus. */
+    ok(scene,"[{\"op\":\"modal-stack\",\"id\":\"stack\",\"parent\":\"root\",\"maxLayers\":3,\"settle\":false},"
+             "{\"op\":\"modal-layer\",\"id\":\"three\",\"parent\":\"stack\"}]");
+
+    refused_with(scene,"{\"op\":\"particle-view\",\"id\":\"sparks\",\"parent\":\"root\",\"emitter\":{\"birthsPerTick\":1,\"lifetimeMinUs\":1000,\"lifetimeMaxUs\":1000,\"capacity\":5000}}",
+                 "A capacity of 5000: at most 4096 (maxCapacity)");
+    ok(scene,"{\"op\":\"particle-view\",\"id\":\"sparks\",\"parent\":\"root\",\"emitter\":{\"birthsPerTick\":1,\"lifetimeMinUs\":1000,\"lifetimeMaxUs\":1000,\"capacity\":5000,\"maxCapacity\":5000}}");
+    refused_with(scene,"{\"op\":\"particle-view\",\"id\":\"sparks\",\"parent\":\"root\",\"emitter\":{\"birthsPerTick\":1,\"lifetimeMinUs\":1000,\"lifetimeMaxUs\":1000,\"capacity\":8},"
+                       "\"paint\":{\"trail\":{\"spacingUs\":1000,\"samples\":17}}}",
+                 "17 trail samples: at most 16 (maxSamples)");
+    argand_scene_destroy(scene);
+    puts("limits by name: a notification, a status area and a modal stack say which setting a list passed");
+}
+
 int main(void)
 {
     panel_fill();
     plot_edges();
+    second_root();
+    limits_by_name();
     ArgandScene *scene = fresh();
     ok(scene,build);
     CHECK(row_has(scene,0,"name=lamp"));

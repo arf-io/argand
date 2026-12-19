@@ -18,7 +18,7 @@
 
 #define ROWS 9
 #define CELLS 4                 /* time, destination, platform, status */
-#define FEED_US 90000
+#define FEED_US ARGAND_FRAME_US
 #define HIDE_US 1100000         /* how long a departed row takes to scramble out */
 #define FLIP_US 420000
 #define FIRST_DEPARTURE 12      /* seconds from the start of the board to its first departure */
@@ -302,7 +302,7 @@ static void departures_close(Exhibit *exhibit)
 
 const ExhibitSpec exhibit_departures = {
     .id = "departures", .title = "DEPARTURES",
-    .line = "A departure board on your own clock, serving places that do not exist.",
+    .line = "A station board on your own clock. Each departure flips into place letter by letter, for towns that you will not find on a map.",
     .medium = "text-effect (flipboard, scramble, trails) \xc2\xb7 digits \xc2\xb7 status-area \xc2\xb7 rule \xc2\xb7 panel \xc2\xb7 paint",
     .story = AK_STORY_PEARL, .document = doc_departures, .open = departures_open, .feed = feed, .close = departures_close,
     .code = EXHIBIT_SOURCES_departures,

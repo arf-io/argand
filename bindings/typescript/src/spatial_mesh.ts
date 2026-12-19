@@ -1,7 +1,7 @@
 import type { CallbackFailure, Color, CompositeOptions, OffscreenFrame, PaintAddress, PlotOptions, Point, SampleOptions, Size,
   Utf8, Vec3 } from "./index.js";
 import { averageCode } from "./charts.js";
-import { samplingModes } from "./native.js";
+import { glyphStyles } from "./native.js";
 import type { RawAPI, RawArena } from "./raw.js";
 import { cameraPointer, checkedCount, field, pointer, readDouble, readUInt, readVector, transformPointer,
   writeProjection, writeUInt, writeVector, type SpatialCamera, type SpatialProjection, type SpatialTransform } from "./spatial.js";
@@ -28,6 +28,10 @@ export interface SpatialMeshData {
 export interface SpatialObjOptions {
   /** Reject nonplanar and self-crossing polygons instead of cutting them. */
   readonly strictPolygons?: boolean;
+  /** The longest number or index, in bytes; zero or absent: 128. */
+  readonly maxNumberBytes?: number;
+  /** The most corners of one face; zero or absent: 256. */
+  readonly maxFaceVertices?: number;
 }
 
 /** Depth-tested segments: consecutive pairs, or one connected strip. */
@@ -237,10 +241,10 @@ function sizeSlot(arena: RawArena, value: number): number {
 }
 
 function samplingSlot(arena: RawArena, mode: SpatialSampling, failure: Failure): number {
-  const code = samplingModes.indexOf(mode);
+  const code = glyphStyles.indexOf(mode);
   if (code < 0) throw failure(1);
-  const out = arena.value("ArgandSamplingMode");
-  arena.setUnsigned(out, arena.api.size("ArgandSamplingMode"), BigInt(code));
+  const out = arena.value("ArgandGlyphStyle");
+  arena.setUnsigned(out, arena.api.size("ArgandGlyphStyle"), BigInt(code));
   return out;
 }
 
@@ -369,7 +373,7 @@ export function writeLight(arena: RawArena, address: number, light: SpatialLight
 
 export function writeSampleOptions(arena: RawArena, address: number, sampling: SpatialCellSampling, failure: Failure): void {
   const value = typeof sampling === "string" ? { mode: sampling } : sampling;
-  const mode = samplingModes.indexOf(value.mode);
+  const mode = glyphStyles.indexOf(value.mode);
   if (mode < 0) throw failure(1);
   writeUInt(arena, address, "ArgandSampleOptions", "mode", BigInt(mode));
   writeUInt(arena, address, "ArgandSampleOptions", "average", BigInt(averageCode(arena, value.average)));
@@ -554,6 +558,8 @@ export function spatialMeshBindings(raw: RawAPI, failure: Failure, createFrame: 
       : createMesh("argand_spatial_mesh_decode_obj_with", arena => {
         const settings = arena.value("ArgandSpatialObjOptions");
         writeUInt(arena, settings, "ArgandSpatialObjOptions", "strict_polygons", options.strictPolygons ? 1n : 0n);
+        writeUInt(arena, settings, "ArgandSpatialObjOptions", "max_number_bytes", BigInt(options.maxNumberBytes ?? 0));
+        writeUInt(arena, settings, "ArgandSpatialObjOptions", "max_face_vertices", BigInt(options.maxFaceVertices ?? 0));
         // Two arguments precede the output: the source and the options.
         return [arena.byteView(source), pointer(arena, settings)];
       }),

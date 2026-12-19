@@ -291,12 +291,12 @@ static void fields(void)
     field.angle_degrees = 90;
     CHECK(argand_paint_coordinate(&field, sample, &coordinate) == ARGAND_RESULT_OK && coordinate == 1);
     field.angle_degrees = 0;
-    field.rotation = ARGAND_PAINT_SWING;
+    field.rotation = ARGAND_PATTERN_TURN_SWING;
     field.rotation_period_us = 400;
     field.swing_degrees = 90;
     sample.elapsed_us = 200;
     CHECK(argand_paint_coordinate(&field, sample, &coordinate) == ARGAND_RESULT_OK && coordinate == 1);
-    field.rotation = ARGAND_PAINT_FIXED;
+    field.rotation = ARGAND_PATTERN_TURN_FIXED;
     field.angle_degrees = 0;
     sample.x = -.25;
     sample.y = .25;
@@ -305,7 +305,7 @@ static void fields(void)
     CHECK(argand_paint_coordinate(&field, sample, &coordinate) == ARGAND_RESULT_OK && coordinate == 1);
 
     field = (ArgandPaintField){.pattern = ARGAND_PAINT_LINEAR, .origin_x = 4, .origin_y = 6,
-                          .scale_x = 2, .scale_y = 3, .rotation = ARGAND_PAINT_SPIN,
+                          .scale_x = 2, .scale_y = 3, .rotation = ARGAND_PATTERN_TURN_SPIN,
                           .rotation_period_us = 400, .swing_degrees = 90};
     sample = (ArgandPaintSample){.x = 4, .y = 7, .elapsed_us = 100, .motion = ARGAND_MOTION_FULL};
     CHECK(argand_paint_coordinate(&field, sample, &coordinate) == ARGAND_RESULT_OK && coordinate == .5);
@@ -313,7 +313,7 @@ static void fields(void)
     CHECK(argand_paint_coordinate(&field, sample, &coordinate) == ARGAND_RESULT_OK && coordinate == .5);
     field.reverse_rotation = true;
     CHECK(argand_paint_coordinate(&field, sample, &coordinate) == ARGAND_RESULT_OK && coordinate == -.5);
-    field.rotation = ARGAND_PAINT_SWING;
+    field.rotation = ARGAND_PATTERN_TURN_SWING;
     CHECK(argand_paint_coordinate(&field, sample, &coordinate) == ARGAND_RESULT_OK && coordinate == -.5);
     sample.motion = ARGAND_MOTION_REDUCED;
     CHECK(argand_paint_coordinate(&field, sample, &coordinate) == ARGAND_RESULT_OK && coordinate == 0);
@@ -368,7 +368,7 @@ static void checker(ArgandPaintField field, ArgandPaintSample sample, double exp
 static void rotation_boundaries(void)
 {
     ArgandPaintField field = {.pattern = ARGAND_PAINT_CHECKER, .scale_x = 1, .scale_y = 1,
-                              .angle_degrees = -150, .rotation = ARGAND_PAINT_SPIN,
+                              .angle_degrees = -150, .rotation = ARGAND_PATTERN_TURN_SPIN,
                               .rotation_period_us = 3};
     ArgandPaintSample sample = {.x = -1, .y = 0, .elapsed_us = 2, .motion = ARGAND_MOTION_FULL};
     checker(field, sample, 1);
@@ -406,7 +406,7 @@ static void rotation_boundaries(void)
     checker(field, (ArgandPaintSample){.x = -1, .y = 0, .elapsed_us = (UINT64_C(1) << 60) - 1, .motion = ARGAND_MOTION_FULL}, 0);
 
     field.angle_degrees = 0;
-    field.rotation = ARGAND_PAINT_SWING;
+    field.rotation = ARGAND_PATTERN_TURN_SWING;
     field.rotation_period_us = 12;
     field.swing_degrees = 180;
     const ArgandTimeUs twelfths[] = {1, 5, 7, 11};

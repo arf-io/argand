@@ -1,6 +1,8 @@
 # Catalogue screens
 
-The catalog vocabulary is a second, flat command language for a scene:
+The Catalogue can show a hundred effects because each of its screens is a short
+document. The catalog vocabulary they are written in is a second, flat command
+language for a scene:
 ops such as `widget`, `text`, `window`, `emitter`, `field`, `camera` and
 `prompt` that each describe an object on a fixed default screen, with
 partial updates merged into what earlier commands set. It lives in

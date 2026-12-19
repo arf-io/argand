@@ -46,6 +46,8 @@ func runTerminal(e *exhibit, _ argand.Size) error {
 	if err != nil {
 		return err
 	}
+	// At the end of a synchronized frame tmux paints its whole pane again: it gets the changes alone.
+	pres.unmarked = os.Getenv("TMUX") != ""
 	size, err := ttySize(int(os.Stdout.Fd()))
 	if err != nil {
 		return err

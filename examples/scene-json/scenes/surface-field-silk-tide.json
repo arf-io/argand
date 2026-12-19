@@ -220,7 +220,7 @@
      "above": true
     }
    ],
-   "repaintUs": 20000
+   "repaintUs": 16666
   },
   {
    "op": "focus",

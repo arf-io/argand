@@ -1,7 +1,8 @@
 # Argand for Rust
 
-Use Argand from Rust. The crate has owned types for the common things, and
-a `raw` module with every function of the C headers for the rest.
+The whole of Argand, from Rust. The crate has owned types for the common things,
+so a tree cleans up after itself, and a `raw` module with every function of the C
+headers for the rest.
 
 It builds against an installed Argand 0.1 C SDK. Set `ARGAND_SDK_PREFIX` to
 where that is. You also need CMake and libclang; if libclang is not where it

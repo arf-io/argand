@@ -79,7 +79,7 @@ static bool masked_fill()
     ArgandFrame *frame = nullptr;
     if (argand_frame_create(nullptr, {2, 1}, &frame) != ARGAND_RESULT_OK) return false;
     const uint8_t alpha[] = {0, 128};
-    const ArgandSurfaceMask mask{ARGAND_MASK_ALPHA, {{0, 0}, {2, 1}}, 0, alpha, 2, sizeof(alpha)};
+    const ArgandSurfaceMask mask{ARGAND_SHAPE_ALPHA, {{0, 0}, {2, 1}}, 0, alpha, 2, sizeof(alpha)};
     ArgandSurfaceView root{}, child{};
     ArgandCellBackground outside{}, covered{};
     const bool ok = argand_surface_root(frame, &root) == ARGAND_RESULT_OK &&

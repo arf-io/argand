@@ -44,6 +44,7 @@ typedef struct Catalog {
     ArgandNodeId prompt;
     ArgandEditor *editor;
     ArgandPromptOptions options;
+    ArgandPromptLabel labels[8];   /* The labels of the options last built. */
     ArgandTimeUs now;
 } Catalog;
 
@@ -67,7 +68,7 @@ static ArgandResult place(Catalog *c, int32_t x, int32_t y, uint32_t columns, ui
 static ArgandResult place_bottom(Catalog *c, int32_t x, uint32_t columns, uint32_t bottom, ArgandNodeId *out)
 {
     const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = (uint32_t)x, .top = 0, .right = 0, .bottom = bottom},
-                            .vertical = ARGAND_BOX_END,
+                            .vertical = ARGAND_ALIGN_END,
                             .fallback = {.columns = {.min = columns, .max = columns, .bounded = true}, .rows = {.min = 0, .max = 0, .bounded = false}, .grow_columns = false, .grow_rows = false}};
     return argand_box_layout_mount(c->tree, c->layers, plain, &layout, out);
 }
@@ -79,7 +80,7 @@ static ArgandResult header(Catalog *c)
     ArgandNodeId band, label;
     static const ArgandPaintHook fill = {.before = prompt_header_fill};
     const ArgandLabelOptions text = {.text = TEXT("ARGAND | F1 Help | F6 Reader"),
-                                     .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+                                     .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
                                   .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = RGB(0xbcc3bbu), .background = {0}}}};
     const ArgandLabelOptions narrow = {.text = TEXT("ARGAND | F1 help"), .style = text.style};
     const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = 1, .top = 0, .right = 1, .bottom = 0},
@@ -156,6 +157,7 @@ typedef enum Mode { MARQUEE, GROW, VIM_INLINE, VIM_FULL } Mode;
 static ArgandPromptOptions compact(Catalog *c, Mode mode)
 {
     ArgandPromptOptions o = argand_prompt_options_default();
+    o.labels = c->labels;
     o.editor = c->editor;
     o.flow = mode == MARQUEE ? ARGAND_PROMPT_MARQUEE : ARGAND_PROMPT_GROW;
     o.insets = (ArgandBoxInsets){.left = 2, .top = 0, .right = mode == MARQUEE ? 1 : 2, .bottom = 0};
@@ -166,7 +168,7 @@ static ArgandPromptOptions compact(Catalog *c, Mode mode)
     o.caret = (ArgandCaretOptions){.shape = ARGAND_CARET_TINT, .color = RGB(0xaaa0a2u), .style = argand_caret_breathe};
     o.min_rows = 1;
     o.max_rows = mode == VIM_FULL ? H - 6 : 8 < H - 5 ? 8 : H - 5;
-    o.labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT(">"), .anchor = ARGAND_PROMPT_TOP_LEFT, .offset = {0, 0}, .max_columns = 1, .ink = {.color = RGB(0xbbd7c5u), .alpha = 1}, .above = true, .source = ARGAND_PROMPT_LABEL_TEXT};
+    c->labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT(">"), .anchor = ARGAND_PROMPT_TOP_LEFT, .offset = {0, 0}, .max_columns = 1, .ink = {.color = RGB(0xbbd7c5u), .alpha = 1}, .above = true, .source = ARGAND_PROMPT_LABEL_TEXT};
     if (mode >= VIM_INLINE) {
         o.extra_rows = 2;
         o.insets.top = 2;
@@ -178,10 +180,10 @@ static ArgandPromptOptions compact(Catalog *c, Mode mode)
         o.framed = true;
         o.border = argand_border_glyphs(ARGAND_BORDER_ROUNDED);
         o.border_ink = (ArgandTint){.color = RGB(0x789b9du), .alpha = .9};
-        o.labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT("VIM STYLE / NORMAL: i insert, u undo, arrows move"),
+        c->labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT("VIM STYLE / NORMAL: i insert, u undo, arrows move"),
                                                         .anchor = ARGAND_PROMPT_TOP_LEFT, .offset = {2, 1}, .max_columns = W - 4, .ink = {.color = RGB(0xc6afc7u), .alpha = 1}, .above = false, .source = ARGAND_PROMPT_LABEL_TEXT};
     }
-    o.repaint_us = 20000;
+    o.repaint_us = ARGAND_FRAME_US;
     o.effects = (ArgandInputEffectOptions){.enabled = true, .paste = ARGAND_PASTE_EACH, .intensity = .65};
     return o;
 }
@@ -228,6 +230,7 @@ typedef struct FramedGeometry { int32_t x, y; uint32_t columns, rows; } FramedGe
 static ArgandPromptOptions framed(Catalog *c, const Framed *f, ArgandCellSize *rect, int32_t *x)
 {
     ArgandPromptOptions o = argand_prompt_options_default();
+    o.labels = c->labels;
     const bool vim = f->mode >= VIM_INLINE, full = f->mode == VIM_FULL;
     const uint32_t border = !f->none || vim;
     const uint32_t margin = f->margin < (W > 12 ? (W - 12) / 2 : 0) ? f->margin : (W > 12 ? (W - 12) / 2 : 0);
@@ -254,23 +257,23 @@ static ArgandPromptOptions framed(Catalog *c, const Framed *f, ArgandCellSize *r
     const ArgandTint accent = {.color = RGB(f->accent), .alpha = 1};
     if (vim) {
         static const char title[] = " VIM MODE \xc2\xb7 NORMAL ";
-        o.labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT(title), .anchor = ARGAND_PROMPT_TOP_LEFT, .offset = {2, 0},
+        c->labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT(title), .anchor = ARGAND_PROMPT_TOP_LEFT, .offset = {2, 0},
                                                         .max_columns = width > 21 ? width - 21 : 0, .ink = accent, .above = false, .source = ARGAND_PROMPT_LABEL_TEXT};
-        o.labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT("[ - ]"), .anchor = ARGAND_PROMPT_TOP_RIGHT, .offset = {17, 0}, .max_columns = 0,
+        c->labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT("[ - ]"), .anchor = ARGAND_PROMPT_TOP_RIGHT, .offset = {17, 0}, .max_columns = 0,
                                                         .ink = {.color = RGB(0xdcc17eu), .alpha = 1}, .above = false, .source = ARGAND_PROMPT_LABEL_TEXT};
-        o.labels[o.label_count++] = (ArgandPromptLabel){.text = full ? TEXT("[ \xe2\x97\x87 ]") : TEXT("[ \xe2\x96\xa1 ]"),
+        c->labels[o.label_count++] = (ArgandPromptLabel){.text = full ? TEXT("[ \xe2\x97\x87 ]") : TEXT("[ \xe2\x96\xa1 ]"),
                                                         .anchor = ARGAND_PROMPT_TOP_RIGHT, .offset = {12, 0}, .max_columns = 0, .ink = {.color = RGB(0x8ccfc4u), .alpha = 1}, .above = false, .source = ARGAND_PROMPT_LABEL_TEXT};
-        o.labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT("[ \xc3\x97 ]"), .anchor = ARGAND_PROMPT_TOP_RIGHT, .offset = {7, 0}, .max_columns = 0,
+        c->labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT("[ \xc3\x97 ]"), .anchor = ARGAND_PROMPT_TOP_RIGHT, .offset = {7, 0}, .max_columns = 0,
                                                         .ink = {.color = RGB(0xe2a4adu), .alpha = 1}, .above = false, .source = ARGAND_PROMPT_LABEL_TEXT};
-        o.labels[o.label_count++] = (ArgandPromptLabel){
+        c->labels[o.label_count++] = (ArgandPromptLabel){
             .text = TEXT("Esc NORMAL \xc2\xb7 i INSERT \xc2\xb7 :w checkpoint \xc2\xb7 :q close view \xc2\xb7 drag \xe2\x86\x98 resize"),
             .anchor = ARGAND_PROMPT_BOTTOM_LEFT, .offset = {2, 2}, .max_columns = width - 3, .ink = accent, .above = false, .source = ARGAND_PROMPT_LABEL_TEXT};
-        o.labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT("\xe2\x86\x98 "), .anchor = ARGAND_PROMPT_BOTTOM_RIGHT, .offset = {3, 1}, .max_columns = 0,
+        c->labels[o.label_count++] = (ArgandPromptLabel){.text = TEXT("\xe2\x86\x98 "), .anchor = ARGAND_PROMPT_BOTTOM_RIGHT, .offset = {3, 1}, .max_columns = 0,
                                                         .ink = accent, .above = false, .source = ARGAND_PROMPT_LABEL_TEXT};
         if (f->numbers) o.gutter = (ArgandPromptGutter){.enabled = true, .min_columns = 3, .ink = {.color = RGB(0x83929eu), .alpha = 1}};
     } else {
         if (border)
-            o.labels[o.label_count++] = (ArgandPromptLabel){.text = f->mode == GROW ? TEXT(" GROWING PROMPT ") :
+            c->labels[o.label_count++] = (ArgandPromptLabel){.text = f->mode == GROW ? TEXT(" GROWING PROMPT ") :
                                                             TEXT(" SCROLLING PROMPT "), .anchor = ARGAND_PROMPT_TOP_LEFT, .offset = {2, 0},
                                                             .max_columns = width - 3, .ink = accent, .above = false, .source = ARGAND_PROMPT_LABEL_TEXT};
         o.prefix = argand_mark_text("> ");
@@ -286,7 +289,7 @@ static ArgandPromptOptions framed(Catalog *c, const Framed *f, ArgandCellSize *r
     o.selection = (ArgandTint){.color = RGB(f->selection), .alpha = .8};
     o.caret = (ArgandCaretOptions){.shape = ARGAND_CARET_GLYPH_ON_SPACE, .glyph = argand_glyph_text("\xe2\x96\x8f"),
                                    .color = RGB(f->accent), .alpha = 1, .tint_alpha = .18};
-    o.repaint_us = 20000;
+    o.repaint_us = ARGAND_FRAME_US;
     o.effects = (ArgandInputEffectOptions){.enabled = true, .paste = ARGAND_PASTE_EACH, .intensity = .65};
     *rect = (ArgandCellSize){width, 0};
     return o;
@@ -309,8 +312,12 @@ static void appearance(ArgandPromptOptions *o, const Appearance *a)
     o->caret = (ArgandCaretOptions){.shape = ARGAND_CARET_GLYPH, .glyph = argand_glyph_text(a->glyph), .color = RGB(a->color),
                                     .secondary = RGB(a->secondary), .alpha = 1, .ink = a->ink,
                                     .ink_period_us = a->period_us, .blink_us = a->blink_us, .duty = a->duty};
-    if (a->braille) o->caret.frames = argand_glyph_pattern("\xe2\xa0\x81\xe2\xa0\x88\xe2\xa0\x90\xe2\xa0\xa0"
-                                                           "\xe2\xa2\x80\xe2\xa1\x80\xe2\xa0\x84\xe2\xa0\x82", 100000);
+    /* The options are kept and set again, so the frames live as long as the program. */
+    static ArgandGlyph orbit[8];
+    if (a->braille && argand_glyph_pattern("\xe2\xa0\x81\xe2\xa0\x88\xe2\xa0\x90\xe2\xa0\xa0"
+                                           "\xe2\xa2\x80\xe2\xa1\x80\xe2\xa0\x84\xe2\xa0\x82", 100000, orbit, 8,
+                                           &o->caret.frames) != ARGAND_RESULT_OK)
+        o->caret.frames = (ArgandGlyphPattern){0};
 }
 
 /* ---- Scenes. -------------------------------------------------------- */
@@ -377,10 +384,10 @@ static ArgandResult type(Catalog *c, const Step *steps, size_t count, ArgandTime
 }
 
 static const ArgandEditorBinding bindings[] = {
-    {.chord = {.key = ARGAND_KEY_LEFT, .modifiers = 0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_EDITOR_PREVIOUS_CLUSTER, .slot = 0, .extend = false, .repeat = true},
-    {.chord = {.key = ARGAND_KEY_LEFT, .modifiers = ARGAND_MOD_SHIFT}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_EDITOR_PREVIOUS_CLUSTER, .slot = 0, .extend = true, .repeat = true},
-    {.chord = {.key = ARGAND_KEY_RIGHT, .modifiers = 0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_EDITOR_NEXT_CLUSTER, .slot = 0, .extend = false, .repeat = true},
-    {.chord = {.key = ARGAND_KEY_RIGHT, .modifiers = ARGAND_MOD_SHIFT}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_EDITOR_NEXT_CLUSTER, .slot = 0, .extend = true, .repeat = true},
+    {.chord = {.key = ARGAND_KEY_LEFT, .modifiers = 0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, .slot = 0, .extend = false, .repeat = true},
+    {.chord = {.key = ARGAND_KEY_LEFT, .modifiers = ARGAND_MOD_SHIFT}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, .slot = 0, .extend = true, .repeat = true},
+    {.chord = {.key = ARGAND_KEY_RIGHT, .modifiers = 0}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_TEXT_MOVE_NEXT_CLUSTER, .slot = 0, .extend = false, .repeat = true},
+    {.chord = {.key = ARGAND_KEY_RIGHT, .modifiers = ARGAND_MOD_SHIFT}, .action = ARGAND_EDITOR_ACTION_MOVE, .move = ARGAND_TEXT_MOVE_NEXT_CLUSTER, .slot = 0, .extend = true, .repeat = true},
     {.chord = {.key = ARGAND_KEY_BACKSPACE, .modifiers = 0}, .action = ARGAND_EDITOR_ACTION_DELETE_PREVIOUS, .move = 0, .slot = 0, .extend = false, .repeat = true},
 };
 static const ArgandEditorKeyMap keymap = {.bindings = bindings, .count = sizeof(bindings) / sizeof(*bindings), .registers = NULL};
@@ -799,7 +806,7 @@ static ArgandResult text_at(Catalog *c, ArgandNodeId parent, int32_t x, int32_t 
     const ArgandBoxLayout layout = {.kind = ARGAND_BOX_LAYOUT_STACK,
                             .padding = {.left = (uint32_t)x, .top = (uint32_t)y, .right = 0, .bottom = 0},
                             .fallback = {.columns = {.min = 0, .max = columns, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}, .grow_columns = false, .grow_rows = false}};
-    const ArgandLabelOptions label = {.text = text, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_TEXT_ALIGN_START,
+    const ArgandLabelOptions label = {.text = text, .style = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_NONE, .align = ARGAND_ALIGN_START,
                                          .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4, .ellipsis = false, .color = {.foreground = RGB(color), .background = {0}}}};
     ArgandResult r = argand_box_layout_mount(c->tree, parent, plain, &layout, &slot);
     return r == ARGAND_RESULT_OK ? argand_label_mount(c->tree, slot, plain, &label, &node) : r;
@@ -828,7 +835,7 @@ static ArgandResult reader(Catalog *c, unsigned pages)
     const ArgandBoxLayout stack = {.kind = ARGAND_BOX_LAYOUT_COLUMN, .gap = 1,
                            .fallback = {.columns = {.min = W - 4, .max = W - 4, .bounded = true}, .rows = {.min = 0, .max = 0, .bounded = false}, .grow_columns = false, .grow_rows = false}};
     if (r == ARGAND_RESULT_OK) r = argand_box_layout_mount(c->tree, view, plain, &stack, &column);
-    const ArgandLabelStyle wrap = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_CLUSTER, .align = ARGAND_TEXT_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4,
+    const ArgandLabelStyle wrap = {.width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}, .wrap = ARGAND_WRAP_CLUSTER, .align = ARGAND_ALIGN_START, .direction = ARGAND_DIRECTION_AUTO, .tab_stop = 4,
                                    .ellipsis = false, .color = {.foreground = RGB(0xd7dccau), .background = {0}}};
     ArgandLabelOptions heading = {.text = TEXT("Field notes"), .style = wrap};
     ArgandLabelOptions document = {.text = {notes, strlen(notes)}, .style = wrap};
@@ -1117,11 +1124,11 @@ int main(int argc, char **argv)
         if (out && fclose(out)) ok = 0;
     } else {
         ArgandAnsiPresenter presenter = {.capabilities = {.color = ARGAND_COLOR_TRUECOLOR, .interactive = false, .utf8 = true,
-                                                          .half_blocks = true, .braille = true,
+                                                          .glyphs = ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE,
                                                           .width = {.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO}},
                                          .matte = RGB(0x111018u), .write = file_write, .write_context = stdout};
         const ArgandFrameSink sink = {.context = &presenter, .present = argand_ansi_present};
-        ok = ok && argand_frame_present(&sink, frame, 0) == ARGAND_RESULT_OK;
+        ok = ok && argand_frame_present(&sink, frame, NULL, 0) == ARGAND_RESULT_OK;
     }
     argand_tree_destroy(c.tree);
     argand_editor_destroy(c.editor);

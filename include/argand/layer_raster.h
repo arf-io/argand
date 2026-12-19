@@ -40,7 +40,7 @@ typedef struct ArgandLayerTag {
     uint32_t owner;
     ArgandLayerRole role;
     uint8_t priority;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
 } ArgandLayerTag;
 
 typedef struct ArgandLayerFragment {
@@ -64,7 +64,7 @@ typedef struct ArgandLayerRasterOptions {
     uint32_t layers, kept_layers;
     double depth_scale;
     uint32_t merge_depth;
-    ArgandSamplingMode sampling;
+    ArgandGlyphStyle sampling;
     ArgandGlyphStyle glyphs;     /* Other than AS_DRAWN: the mode of every cell, whatever its layers ask for. */
 } ArgandLayerRasterOptions;
 
@@ -142,7 +142,7 @@ typedef struct ArgandLayerSampleView {
 typedef struct ArgandLayerResolveCell {
     ArgandCellPoint cell;
     ArgandLayerSampleView samples[8];
-    ArgandSamplingMode sampling;       /* The raster's mode for unclaimed cells. */
+    ArgandGlyphStyle sampling;       /* The raster's mode for unclaimed cells. */
 } ArgandLayerResolveCell;
 typedef ArgandResult (*ArgandLayerResolve)(void *user, const ArgandLayerResolveCell *cell, ArgandSampledCell *out);
 /* The same as argand_layer_raster_cell and argand_layer_raster_frame with the cell

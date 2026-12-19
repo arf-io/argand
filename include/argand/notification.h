@@ -9,7 +9,8 @@
 extern "C" {
 #endif
 
-enum { ARGAND_NOTIFICATION_MAX_ACTIONS = 8, ARGAND_NOTIFICATION_MAX_MESSAGE_ROWS = 8 };
+/* The stock limit of a notification's actions, which a zero max_actions selects. */
+enum { ARGAND_NOTIFICATION_MAX_ACTIONS = 8 };
 typedef struct ArgandNotificationAction { uint64_t id; ArgandByteView label; bool disabled; } ArgandNotificationAction;
 typedef struct ArgandNotificationOptions {
     uint64_t id;
@@ -17,9 +18,10 @@ typedef struct ArgandNotificationOptions {
     const ArgandNotificationAction *actions;
     size_t action_count;
     ArgandTimeUs expires_at;         /* Absolute tree time. Zero is persistent. */
-    uint32_t columns, message_rows;
+    uint32_t columns, message_rows;  /* Each at most INT32_MAX. */
     ArgandControlStyle style;
     bool dismissible, dismiss_on_action;
+    uint32_t max_actions;            /* The most actions it takes; zero: ARGAND_NOTIFICATION_MAX_ACTIONS. */
 } ArgandNotificationOptions;
 
 typedef enum ArgandNotificationStatus {
@@ -100,9 +102,15 @@ typedef struct ArgandStatusAreaOptions {
     void *ink_user;
     ArgandBorderGlyphs action_border;
     ArgandStatusActionStyle action, action_used;
+    /* Limits, each zero for its stock value below: the messages the area
+     * keeps (queued, shown and finished), the actions a message takes and the
+     * bytes of its key. A post to a full area forgets the oldest finished
+     * message; it is refused (OUT_OF_RANGE) only when every message kept is
+     * queued or shown. */
+    uint32_t max_messages, max_actions, max_key_bytes;
 } ArgandStatusAreaOptions;
 
-enum { ARGAND_STATUS_MAX_ACTIONS = 4 };
+enum { ARGAND_STATUS_MAX_ACTIONS = 4, ARGAND_STATUS_MAX_MESSAGES = 48, ARGAND_STATUS_MAX_KEY_BYTES = 63 };
 typedef struct ArgandStatusAction {
     uint64_t id;
     ArgandByteView label;

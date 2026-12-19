@@ -86,14 +86,14 @@ fn options(editor: &Editor, ink: &PaintHandle) -> PromptOptions<'static> {
 fn a_prompt_paints_its_field_selection_and_ink_and_draws_stars_beneath_the_text() {
     let editor = Editor::new("night\nsky", raw::ARGAND_EDITOR_MULTILINE).unwrap();
     editor
-        .move_caret(raw::ARGAND_EDITOR_DOCUMENT_START, false)
+        .move_caret(raw::ARGAND_TEXT_MOVE_DOCUMENT_START, false)
         .unwrap();
     editor
-        .move_caret(raw::ARGAND_EDITOR_NEXT_CLUSTER, false)
+        .move_caret(raw::ARGAND_TEXT_MOVE_NEXT_CLUSTER, false)
         .unwrap();
     for _ in 0..2 {
         editor
-            .move_caret(raw::ARGAND_EDITOR_NEXT_CLUSTER, true)
+            .move_caret(raw::ARGAND_TEXT_MOVE_NEXT_CLUSTER, true)
             .unwrap();
     }
     let ink = hue();
@@ -104,7 +104,7 @@ fn a_prompt_paints_its_field_selection_and_ink_and_draws_stars_beneath_the_text(
     tree.tick(0, raw::ARGAND_MOTION_FULL).unwrap();
     tree.publish(SIZE).unwrap();
     // No cadence was given: a prompt with a material repaints by itself.
-    assert_eq!(tree.next_update(), Some(33_333));
+    assert_eq!(tree.next_update(), Some(16_666));
 
     // The ink steps along the characters: every cluster has the next hue.
     let mut previous = Rgba::default();

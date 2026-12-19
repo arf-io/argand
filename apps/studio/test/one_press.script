@@ -3,7 +3,7 @@
 # over one lights it. The second press of a double click lands on whatever
 # came up under the sheet: on a row of the desk (12), and on "go on without
 # saving" in the question about unsaved work (30, 16); it does nothing there:
-# a 9, which means nothing to the Studio, is not typed into a field either.
+# a 9, which means nothing to Argand Stage, is not typed into a field either.
 # In the library the history shown is that of the screen the pointer rests
 # on. An earlier version takes two presses.
 wait 300

@@ -30,6 +30,7 @@ NAMES = [(re.compile(p), n) for p, n in (
     (r'github\.com/arf-io/nocturne-sdk/bindings/go/v2\b', 'github.com/arf-io/argand/bindings/go'),
     (r'\bnocturne-sdk\b', 'argand'),
     (r'find_(package|dependency)\((Nocturne|NocturneKit) 2\.\d\b', r'find_\1(\2 3.0'),
+    (r'\bVisual Argand Stage\b', 'Visual Studio'),     # Microsoft's, which the Studio's new name once took with it
     (r'NOCTURNE', 'ARGAND'), (r'Nocturne', 'Argand'), (r'nocturne', 'argand'),
     (r'(?<=-D)NT_', 'ARGAND_'), (A + r'NT_', 'ARGAND_'), (A + r'Nt(?=[A-Z])', 'Argand'), (A + r'nt_', 'argand_'),
     (r'(?<=-D)NK_', 'AK_'), (A + r'NK_', 'AK_'), (A + r'Nk(?=[A-Z])', 'Ak'), (A + r'nk_', 'ak_'), (A + r'nk-probe\b', 'ak-probe'), (A + r'nk\.h\b', 'ak.h'),

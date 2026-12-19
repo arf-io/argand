@@ -53,7 +53,6 @@ typedef struct ArgandPromptLabel {
     bool above;
     ArgandPromptLabelSource source;
 } ArgandPromptLabel;
-enum { ARGAND_PROMPT_MAX_LABELS = 8 };
 
 /* Caret drawing. A tint mixes color into the cell's background; a glyph
  * is written over the cell; glyph-on-space writes the glyph when the
@@ -158,7 +157,7 @@ typedef struct ArgandPromptOptions {
     bool framed;
     ArgandBorderGlyphs border;
     ArgandTint border_ink;
-    ArgandPromptLabel labels[ARGAND_PROMPT_MAX_LABELS];
+    const ArgandPromptLabel *labels;  /* label_count labels, copied with their text; a count with none is refused. */
     size_t label_count;
     ArgandPromptGutter gutter;
     ArgandMark prefix;         /* Drawn on the first drawn row only. */

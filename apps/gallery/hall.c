@@ -62,6 +62,17 @@ static void card_size(int w, int h, int *cw, int *ch)
 
 static double lerp(double a, double b, double t) { return a + (b - a) * t; }
 
+/* Where a text that is wider than so many columns goes on in the next row: at its last space before them, or the end. */
+enum { WORDS_WIDE = 76 };
+static int line_break(const char *text, int columns)
+{
+    const int length = (int)strlen(text);
+    if (length <= columns) return length;
+    int cut = columns;
+    while (cut > 0 && text[cut] != ' ') --cut;
+    return cut ? cut : length;
+}
+
 /* Where the exhibit at signed distance d from the focus hangs. */
 static Card card_at(double d, int w, int h, double zoom)
 {
@@ -229,16 +240,21 @@ static ArgandResult hall_paint(const void *state, ArgandPaintContext *paint, Arg
         const AkType title = {.fg = FADE(s->bright), .fg_to = FADE(ak_mix(s->bright, s->b, 0.6)), .gradient = true, .spacing = 1,
                               .max = w - 8, .align = AK_CENTER, .reveal = arrive, .reveal_on = arrive < 1.0};
         ak_type(&ink, 4, py, spec->title, &title);
+        /* What it is, on one row or two. */
         const AkType line = {.fg = ak_mix(ink_bg, s->text, chrome * ak_smooth(arrive)), .max = w - 8, .align = AK_CENTER};
-        ak_type(&ink, 4, py + 2, spec->line, &line);
+        char first[160];
+        const int cut = line_break(spec->line, w - 8 < WORDS_WIDE ? w - 8 : WORDS_WIDE), more = spec->line[cut] ? 1 : 0;
+        snprintf(first, sizeof first, "%.*s", cut, spec->line);
+        ak_type(&ink, 4, py + 2, first, &line);
+        if (more) ak_type(&ink, 4, py + 3, spec->line + cut + 1, &line);
         const AkType medium = {.fg = ak_mix(ink_bg, s->dim, chrome * ak_smooth(arrive)), .max = w - 8, .align = AK_CENTER};
-        ak_type(&ink, 4, py + 3, spec->medium, &medium);
+        ak_type(&ink, 4, py + 3 + more, spec->medium, &medium);
 
         /* Position along the wall. */
         const int dots_x = (w - (count * 2 - 1)) / 2;
         for (int i = 0; i < count; ++i) {
             const double near = ak_clamp(1.0 - fabs((double)i - focus), 0.0, 1.0);
-            ak_glyph(&ink, dots_x + i * 2, py + 5, near > 0.5 ? "\xe2\x97\x8f" : "\xc2\xb7", FADE(ak_mix(s->faint, s->c, near)), (ArgandRgba){0, 0, 0, 0});
+            ak_glyph(&ink, dots_x + i * 2, py + 5 + more, near > 0.5 ? "\xe2\x97\x8f" : "\xc2\xb7", FADE(ak_mix(s->faint, s->c, near)), (ArgandRgba){0, 0, 0, 0});
         }
 
         static const char *const hints[] = {

@@ -443,15 +443,22 @@ static const char footer[] =
     "    argand_Color = vec4(clamp(color.rgb, 0.0, 1.0), clamp(iSurface, 0.0, 1.0));\n"
     "}\n";
 
-enum { OWN_LIMIT = ARGAND_SHADER_VALUE_LIMIT };
 typedef struct Own { char name[72]; int location, length; Enum type; } Own;
 typedef struct Program {
     unsigned name;
     int resolution, time, delta, rate, frame, channel_time, scale;
-    size_t count;
-    Own own[OWN_LIMIT];
+    size_t count, capacity;
+    Own *own;                       /* The program's own uniforms, capacity of them, from the allocator. */
 } Program;
 ARGAND_DECLARE_ALIGNMENT(Program);
+ARGAND_DECLARE_ALIGNMENT(Own);
+ARGAND_DECLARE_ALIGNMENT(int);
+
+static void forget_program(ArgandGpu *gpu, Program *program)
+{
+    if (program->own) argand_release(&gpu->allocator, program->own, program->capacity * sizeof *program->own, ARGAND_ALIGNMENT(Own));
+    argand_release(&gpu->allocator, program, sizeof *program, ARGAND_ALIGNMENT(Program));
+}
 
 /* The driver's words, without the marks at the end. */
 static void why_of(char *why, size_t capacity, const char *before, const char *log)
@@ -562,7 +569,11 @@ static ArgandResult compile(void *context, ArgandByteView source, void **out, ch
         gpu->glUniform1f(gpu->glGetUniformLocation(name, "iSampleRate"), 44100);
         int count = 0;
         gpu->glGetProgramiv(name, GL_ACTIVE_UNIFORMS, &count);
-        for (int i = 0; i < count && program->count < OWN_LIMIT; ++i) {
+        if (count > 0) {
+            program->own = argand_allocate(&gpu->allocator, (size_t)count * sizeof *program->own, ARGAND_ALIGNMENT(Own));
+            if (program->own) program->capacity = (size_t)count; else result = ARGAND_RESULT_ALLOCATION_FAILED;
+        }
+        for (int i = 0; i < count && program->count < program->capacity; ++i) {
             Own own = {0};
             gpu->glGetActiveUniform(name, (unsigned)i, sizeof own.name, NULL, &own.length, &own.type, own.name);
             own.location = gpu->glGetUniformLocation(name, own.name);
@@ -570,14 +581,12 @@ static ArgandResult compile(void *context, ArgandByteView source, void **out, ch
             if (array && !array[3]) *array = 0;
             if (own.location >= 0 && components(own.type) && !given(own.name)) program->own[program->count++] = own;
         }
-        if (gpu->glGetError()) {
-            gpu->glDeleteProgram(name);
-            result = ARGAND_RESULT_TRANSPORT_FAILED;
-        }
+        if (gpu->glGetError() && result == ARGAND_RESULT_OK) result = ARGAND_RESULT_TRANSPORT_FAILED;
+        if (result != ARGAND_RESULT_OK) gpu->glDeleteProgram(name);
     }
     leave(gpu, &before);
     if (result != ARGAND_RESULT_OK) {
-        argand_release(&gpu->allocator, program, sizeof *program, ARGAND_ALIGNMENT(Program));
+        forget_program(gpu, program);
         return result;
     }
     *out = program;
@@ -592,7 +601,7 @@ static void release(void *context, void *address)
     if (!gpu || !program) return;
     if (enter(gpu, &before)) gpu->glDeleteProgram(program->name);
     leave(gpu, &before);
-    argand_release(&gpu->allocator, program, sizeof *program, ARGAND_ALIGNMENT(Program));
+    forget_program(gpu, program);
 }
 
 static void set_own(ArgandGpu *gpu, const Own *own, const ArgandShaderValue *value)
@@ -602,13 +611,17 @@ static void set_own(ArgandGpu *gpu, const Own *own, const ArgandShaderValue *val
     if (count > own->length) count = own->length;
     if (!count) return;
     if (own->type == GL_INT || own->type == GL_INT_VEC2 || own->type == GL_INT_VEC3 || own->type == GL_INT_VEC4) {
-        int whole[ARGAND_SHADER_COMPONENT_LIMIT];
-        for (int i = 0; i < count * each; ++i) {
+        /* Rounded into whole numbers: on the stack up to the stock limit, from the allocator past it. */
+        int local[ARGAND_SHADER_COMPONENT_LIMIT], *whole = local;
+        const size_t numbers = (size_t)count * (size_t)each;
+        if (numbers > ARGAND_SHADER_COMPONENT_LIMIT && !(whole = argand_allocate(&gpu->allocator, numbers * sizeof *whole, ARGAND_ALIGNMENT(int)))) return;
+        for (size_t i = 0; i < numbers; ++i) {
             const float v = value->values[i];
             whole[i] = v >= 2147483520.f ? 2147483520 : v <= -2147483520.f ? -2147483520 : (int)(v < 0 ? v - .5f : v + .5f);
         }
         void (*const set[4])(int, int, const int *) = {gpu->glUniform1iv, gpu->glUniform2iv, gpu->glUniform3iv, gpu->glUniform4iv};
         set[each - 1](own->location, count, whole);
+        if (whole != local) argand_release(&gpu->allocator, whole, numbers * sizeof *whole, ARGAND_ALIGNMENT(int));
     } else {
         void (*const set[4])(int, int, const float *) = {gpu->glUniform1fv, gpu->glUniform2fv, gpu->glUniform3fv, gpu->glUniform4fv};
         set[each - 1](own->location, count, value->values);

@@ -59,12 +59,11 @@ extern "C" {
  * wave, rotating-linear, plasma, concentric, moire, aurora, interference,
  * chevrons, diamond), each the stock record with that kind. */
 
-typedef enum ArgandStageGrid {
-    ARGAND_STAGE_CELLS,            /* whole cells, in the record's ink */
-    ARGAND_STAGE_HALVES,           /* upper and lower half blocks */
-    ARGAND_STAGE_VERTICAL_HALVES,  /* left and right half blocks */
-    ARGAND_STAGE_BRAILLE           /* dithered braille dots */
-} ArgandStageGrid;
+/* A stage background's grid is a glyph style (base.h) of these:
+ *   CELL (AS_DRAWN)  whole cells, in the record's ink
+ *   HALF_BLOCK       upper and lower half blocks
+ *   HALF_COLUMNS     left and right half blocks
+ *   BRAILLE          dithered braille dots */
 typedef enum ArgandStageImpulseKind { ARGAND_STAGE_RIPPLE, ARGAND_STAGE_NOVA } ArgandStageImpulseKind;
 
 /* An impulse at (x, y), Q8 cells from the screen's upper left, starting
@@ -78,7 +77,7 @@ typedef struct ArgandStageImpulse {
     uint32_t id;
 } ArgandStageImpulse;
 
-enum { ARGAND_STAGE_STAR_GLYPHS = 32, ARGAND_STAGE_STAR_COLORS = 32, ARGAND_STAGE_NOVA_GLYPHS = 16, ARGAND_STAGE_IMPULSES = 128 };
+enum { ARGAND_STAGE_IMPULSES = 128 };
 
 /* The record. pattern is the field, and its aspect, scale, base, origin
  * and motion serve the ripples and stars too. Ranges (argand_stage_background_valid
@@ -89,36 +88,37 @@ enum { ARGAND_STAGE_STAR_GLYPHS = 32, ARGAND_STAGE_STAR_COLORS = 32, ARGAND_STAG
  *   ripple_opacity, strengths     0..1000
  *   star_min_ms, nova_cycle_ms, nova_duration_ms, ripple_life_ms  1..86400000
  *   star_range_ms                 0..86400000
- *   star_glyph_count              1..32, star_color_count 1..32, nova_glyph_count 1..16
+ *   star_glyph_count, star_color_count, nova_glyph_count  at least 1, with their arrays
  *   ripple_speed                  0..1000000 (thousandths of a Q8 unit a ms)
  *   ripple_width                  1..1048576 (Q8)
  *   ripple_rings                  0..16
  *   impulse_count                 0..128, impulses non-NULL when nonzero
  *   impulse x, y                  +-2^30; at_ms below 2^53
- * Glyphs are Unicode scalars; colors are read without their alpha. */
+ * Glyphs are Unicode scalars; colors are read without their alpha. The
+ * arrays, the pattern's palette and the impulses are borrowed; a stage
+ * copies them. */
 typedef struct ArgandStageBackground {
     ArgandPatternMaterial pattern;
-    ArgandStageGrid grid;
+    ArgandGlyphStyle grid;
     ArgandRgba ink;
     bool stars;
     uint32_t seed;
     int32_t star_density, star_min_ms, star_range_ms, star_duty, star_peak, star_attack;
-    uint32_t star_glyphs[ARGAND_STAGE_STAR_GLYPHS];
+    const uint32_t *star_glyphs;
     uint32_t star_glyph_count;
-    ArgandRgba star_colors[ARGAND_STAGE_STAR_COLORS];
+    const ArgandRgba *star_colors;
     uint32_t star_color_count;
     int32_t nova_chance, nova_cycle_ms, nova_duration_ms;
-    uint32_t nova_glyphs[ARGAND_STAGE_NOVA_GLYPHS];
+    const uint32_t *nova_glyphs;
     uint32_t nova_glyph_count;
     int32_t ripple_speed, ripple_width, ripple_life_ms, ripple_opacity, ripple_rings;
     const ArgandStageImpulse *impulses;
     size_t impulse_count;
 } ArgandStageBackground;
 
-typedef struct ArgandStageBackgroundInfo { const char *name, *description; } ArgandStageBackgroundInfo;
 
 size_t argand_stage_background_count(void);
-ArgandResult argand_stage_background_info(size_t index, ArgandStageBackgroundInfo *out);
+ArgandResult argand_stage_background_info(size_t index, ArgandNameInfo *out);
 /* The index of a background by name; unknown names are INVALID_ARGUMENT. */
 ArgandResult argand_stage_background_find(const char *name, size_t *index);
 /* The named stock record: the pattern material's stock record
@@ -127,11 +127,13 @@ ArgandResult argand_stage_background_find(const char *name, size_t *index);
  * 8200, duty 540, peak 730, attack 340, the 12 star glyphs . · ∙ ⋅ ⠁ ⠂ ⠄ ⡀
  * ⠈ ⠐ ⠠ ⢀ in 6 pale colors; novas at 30 / 1000 a 45 s cycle for 3.6 s, the
  * 5 nova glyphs · ∙ * ✦ ✧; ripples at speed 2560, width 384, life 3.2 s,
- * opacity 280, two rings; no impulses. *out is unchanged on failure. */
+ * opacity 280, two rings; no impulses. Its arrays are the library's.
+ * *out is unchanged on failure. */
 ArgandResult argand_stage_background_stock(const char *name, ArgandStageBackground *out);
 bool argand_stage_background_valid(const ArgandStageBackground *background);
 
-/* A stage: a background made ready to draw. NULL background is the stock
+/* A stage: a background made ready to draw, with its own copy of the
+ * background's arrays, palette and impulses. NULL background is the stock
  * plasma. An invalid record is INVALID_ARGUMENT. */
 typedef struct ArgandStage ArgandStage;
 ArgandResult argand_stage_create(const ArgandAllocator *allocator, const ArgandStageBackground *background, ArgandStage **out);

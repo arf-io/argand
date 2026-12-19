@@ -55,9 +55,9 @@ jobs:
           cmake --build build-apps -j 4
       - name: Test the applications
         run: ctest --test-dir build-apps -j 2 --output-on-failure --no-tests=error --output-junit "$RUNNER_TEMP/apps.xml"
-      # A test skipped because a tool is missing proves nothing. The Studio's export tests for
+      # A test skipped because a tool is missing proves nothing. Argand Stage's export tests for
       # languages whose toolchain this runner may lack are the only skips allowed.
-      # The Studio's export tests for Go, Rust, Python and TypeScript need those toolchains and
+      # Argand Stage's export tests for Go, Rust, Python and TypeScript need those toolchains and
       # run in the bindings job, which allows no skip. Here they may skip. Everything else must
       # run and pass, and the web host's tests and the kit's server test must exist.
       - name: No test skipped, failed or missing
@@ -203,10 +203,16 @@ jobs:
           go run ./cmd/argand-config -prefix "$PWD/../../install" -components posix_host,gpu,graph,spatial,simulation > "$RUNNER_TEMP/go-env"
           . "$RUNNER_TEMP/go-env"
           go test -count=1 -tags "$ARGAND_GO_TAGS" ./...
-      - name: Run Studio's language export tests with the installed bindings
+      - name: Test the players written in Go and Rust
+        run: |
+          . "$RUNNER_TEMP/go-env"
+          go vet -C apps/players/go -tags "$ARGAND_GO_TAGS" ./...
+          go test -C apps/players/go -count=1 -tags "$ARGAND_GO_TAGS" ./...
+          ARGAND_SDK_PREFIX="$PWD/install" cargo test --manifest-path apps/players/rust/Cargo.toml --locked
+      - name: Run Argand Stage's language export tests with the installed bindings
         run: |
           cmake -S apps -B build-apps -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$PWD/install"
-          cmake --build build-apps -j 4 --target argand-studio --target argand-play
+          cmake --build build-apps -j 4 --target argand-stage --target argand-play
           export ARGAND_STUDIO_TEST_PYTHON="$RUNNER_TEMP/venv/bin/python"
           ctest --test-dir build-apps --output-on-failure --no-tests=error \
             -R '^(studio_python_runtime|(studio_export|studio_single|page_program)_(c|rust|go|python|typescript))$' \
@@ -246,17 +252,17 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv-asan"
           "$RUNNER_TEMP/venv-asan/bin/python" -m pip install ./bindings/python
           LD_PRELOAD=$(gcc -print-file-name=libasan.so) "$RUNNER_TEMP/venv-asan/bin/python" -m unittest discover -s bindings/python/tests
-      - name: Run Studio's language export tests against the sanitized SDK
+      - name: Run Argand Stage's language export tests against the sanitized SDK
         env:
           ASAN_OPTIONS: detect_leaks=0
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: |
-          # The Studio and the programs it exports are built against the instrumented SDK. The
+          # Argand Stage and the programs it exports are built against the instrumented SDK. The
           # Python program runs under the interpreter of the sanitized environment, with the
           # runtime loaded first. The TypeScript export runs the committed wasm bundle, which
           # the sanitizers do not reach: it is required here only so that no export is missing.
           CC=gcc CXX=g++ cmake -S apps -B build-apps-asan -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH="$PWD/install-asan"
-          cmake --build build-apps-asan -j 4 --target argand-studio
+          cmake --build build-apps-asan -j 4 --target argand-stage
           printf '#!/bin/sh\nLD_PRELOAD=%s exec %s "$@"\n' "$(gcc -print-file-name=libasan.so)" "$RUNNER_TEMP/venv-asan/bin/python" > "$RUNNER_TEMP/python-asan"
           chmod 755 "$RUNNER_TEMP/python-asan"
           export ARGAND_STUDIO_TEST_PYTHON="$RUNNER_TEMP/python-asan"

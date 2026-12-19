@@ -1,4 +1,4 @@
-/* JSON text as the Studio edits it: values are kept as text and addressed
+/* JSON text as Argand Stage edits it: values are kept as text and addressed
  * by dotted paths ("filled.foreground", "items.0.rows"). Built on the
  * SDK's strict reader. Every returned string is malloc'd; free it. */
 #ifndef ARGAND_STUDIO_SJ_H
@@ -9,7 +9,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* What one read of anything the Studio edits may hold: the limits of a project file, the largest of them (a project
+/* What one read of anything Argand Stage edits may hold: the limits of a project file, the largest of them (a project
  * the import accepts is a few MiB; the stock limits hold 16384 tokens, far fewer). */
 extern const ArgandJsonLimits sj_limits;
 

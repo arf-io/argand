@@ -8,11 +8,11 @@ terminal could show, we would like to see it.
 
 ## What is welcome
 
-- **Scenes and exhibits.** A new screen for the Gallery, a Studio starter,
+- **Scenes and exhibits.** A new screen for the Gallery, an Argand Stage starter,
   a sample. Creative and visual work is as welcome as engineering.
 - **Effects and components.** A text or window transition, a weather, a sky
   field, a material, a widget look, a whole new component.
-- **Features and extensions** to the SDK, the scene vocabulary, the Studio,
+- **Features and extensions** to the SDK, the scene vocabulary, Argand Stage,
   the bindings.
 - **Bug reports**, with or without a fix.
 - **Documentation**: corrections, missing explanations, examples that would
@@ -81,7 +81,7 @@ ctest --test-dir build --output-on-failure            # the SDK
 cmake --install build --prefix "$PWD/install"
 cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH="$PWD/install"
 cmake --build build-apps -j
-ctest --test-dir build-apps --output-on-failure       # the Gallery and the Studio
+ctest --test-dir build-apps --output-on-failure       # the Gallery and Argand Stage
 ```
 
 Every change under `src/` also needs the committed WebAssembly bundle rebuilt
@@ -115,10 +115,10 @@ python3 tools/render/cells2png.py out.cells out.png      # needs Pillow
 
 | You are adding | It goes in | And needs |
 |---|---|---|
-| An effect, a look, a palette, a material | `src/` and a public header in `include/argand/` | A name, parameters as a record where zero is stock, a scene field, a consumer test, a Studio starter, a line in `docs/areas/` |
+| An effect, a look, a palette, a material | `src/` and a public header in `include/argand/` | A name, parameters as a record where zero is stock, a scene field, a consumer test, an Argand Stage starter, a line in `docs/areas/` |
 | A component | `src/` and `include/argand/`, or your own repository | The lifecycle in [docs/COMPONENT-PROTOCOL.md](docs/COMPONENT-PROTOCOL.md) |
 | A finished screen | `apps/exhibits/<id>/` (see [its guide](apps/exhibits/README.md)) | A scene document, a feed, a scripted test, pictures |
-| A Studio starter | `apps/studio/starters.json`, after the existing entries of its group | Nothing else |
+| An Argand Stage starter | `apps/studio/starters.json`, after the existing entries of its group | Nothing else |
 | A binding change | `bindings/<language>/` | That language's tests, and the other three kept in step |
 
 The rule that decides between the first row and the third: effects, looks

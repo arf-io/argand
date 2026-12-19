@@ -1,7 +1,7 @@
 # Model Bench
 
-A place to type notes beside a textured 3D mesh you can turn, raise and
-click. It uses only the installed headers, with the spatial and POSIX host
+A workbench with a model on it. You type notes beside a textured 3D mesh that you
+can turn, raise and click. It uses only the installed headers, with the spatial and POSIX host
 targets.
 
 Build it against an installed SDK or an unpacked release archive.

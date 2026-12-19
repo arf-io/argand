@@ -1,7 +1,7 @@
 /* Reading programs for their scene commands (argand_scene_import): each
  * language's literals decoded and joined as the language does, parts made
  * at run time set aside and listed with their lines, documents, live data
- * and packs told apart, a Studio project read back from the comments, and
+ * and packs told apart, an Argand Stage project read back from the comments, and
  * the refusals. The files are text in tests/fixtures/import and in the
  * Gallery's feeds; nothing here compiles or runs them.
  *
@@ -153,7 +153,7 @@ static const char *text_of(size_t index)
     return out;
 }
 
-/* What the Studio exported, in each language, reads back to its scene document, its live data and its project. */
+/* What Argand Stage exported, in each language, reads back to its scene document, its live data and its project. */
 static void exports(void)
 {
     static const char *const mains[] = {"main.c", "main.rs", "main.go", "main.py", "main.ts"};
@@ -203,7 +203,7 @@ static void exports(void)
         payload[strlen("\n// ")] = '*';
         CHECK(import("main.c", c, length) == ARGAND_RESULT_OK);
         CHECK(list("project") == ARGAND_JSON_NONE && count("commands") == argand_json_token(document, steps)->count);
-        CHECK(any_note("unread", -1, "the Studio project in the comments does not decode"));
+        CHECK(any_note("unread", -1, "the Argand Stage project in the comments does not decode"));
     }
     free(c);
     free(project);
@@ -248,6 +248,25 @@ static void by_hand(void)
     expect_commands("hello.ts", ids, (const int[]){10, 11, 13, 15, 16}, 5);
     CHECK(!strcmp(text_of(1), "tide \xc2\xb7 12 m") && !strcmp(text_of(2), "Harbour") && !strcmp(text_of(4), "one two"));
     CHECK(count("unread") == 2 && any_note("unread", 15, "the text of label `level` is computed (from ``${level}``)"));
+}
+
+/* A command whose id is longer than a note names: the note shows it cut, with "...", and the notes stay text.
+ * A character of three bytes lies where the cut falls. */
+static void long_ids(void)
+{
+    char id[121];
+    memset(id, 'x', 90);
+    memcpy(id + 90, "\xe6\xbc\xa2", 3);
+    memset(id + 93, 'y', 27);
+    id[120] = 0;
+    char program[512];
+    snprintf(program, sizeof program, "import sys\nlevel = len(sys.argv)\nscene.command(f'{{\"op\":\"label\",\"id\":\"%s\",\"text\":\"{level}\"}}')\n", id);
+    CHECK(import_text("long.py", program) == ARGAND_RESULT_OK);
+    CHECK(count("commands") == 1 && count("unread") == 1);
+    char named[128];
+    snprintf(named, sizeof named, "the text of label `%.90s", id);
+    CHECK(any_note("unread", 3, named) && any_note("unread", 3, "...` is computed (from `level`)"));
+    CHECK(!strstr(what("unread", 0), "yyy"));      /* cut before the end */
 }
 
 /* The Gallery's signal desk feed, written in all five languages: one format of five commands with values made each frame. */
@@ -817,6 +836,7 @@ int main(int argc, char **argv)
     }
     exports();
     by_hand();
+    long_ids();
     signal_feeds();
     traps();
     printable_notes();

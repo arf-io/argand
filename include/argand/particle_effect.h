@@ -44,6 +44,7 @@ ArgandResult argand_particle_effect_mount(ArgandTree *tree, ArgandNodeId parent,
                                           const ArgandParticleEffectOptions *options, ArgandNodeId *out);
 ArgandResult argand_particle_effect_set(ArgandTree *tree, ArgandNodeId node, const ArgandParticleEffectOptions *options);
 
+/* The stock limit of a branch's segments, which a zero max_segments selects. */
 enum { ARGAND_VISUAL_BRANCH_MAX_SEGMENTS = 256 };
 
 typedef struct ArgandVisualBranchOptions {
@@ -54,6 +55,8 @@ typedef struct ArgandVisualBranchOptions {
     ArgandTimeUs start_us, lifetime_us, reveal_us, flicker_us;
     ArgandRgba color;
     uint8_t flicker_min_alpha;
+    /* The most segments, trunk and branches together; zero: ARGAND_VISUAL_BRANCH_MAX_SEGMENTS. */
+    uint32_t max_segments;
 } ArgandVisualBranchOptions;
 
 typedef struct ArgandVisualBranchSegment {

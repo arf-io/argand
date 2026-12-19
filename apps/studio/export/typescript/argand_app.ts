@@ -1,7 +1,7 @@
 // argand_app.ts: run a scene document as a terminal application, in
 // TypeScript under Node, on the Argand WebAssembly binding.
 //
-// The TypeScript twin of the C export's argand_app.h. An Argand Studio
+// The TypeScript twin of the C export's argand_app.h. An Argand Stage
 // export puts it beside main.ts:
 //
 //   import { run } from "./argand_app.ts";
@@ -20,7 +20,7 @@
 // runs frame k at round(k * 1e6 / N) microseconds (N defaults to 30) while
 // that is within S, the live data's clock showing midnight, 1 January 1970,
 // plus the scene's time, and writes the last frame to PATH, one line per cell:
-// x y scalar fg bg lead, colours flattened over black. Every Studio export, in
+// x y scalar fg bg lead, colours flattened over black. Every Argand Stage export, in
 // every language, writes the same cells for the same screen.
 import { EventKind, KeyModifier, KeyState, loadArgand } from "@arf-io/argand";
 import type { Color, Frame, Input, Argand, Scene, SceneFeeds, SceneInput } from "@arf-io/argand";
@@ -84,7 +84,7 @@ class App {
   }
 
   /** The scene with every vocabulary and the live data, then the document and the scene at time zero, drawn once:
-   * as the Studio's stage opens it. */
+   * as Argand Stage opens it. */
   open(sdk: Argand, headless: boolean): void {
     this.scene = sdk.createScene();
     if (this.options.live) {
@@ -156,7 +156,8 @@ function colorMode(): ColorMode {
 
 interface Shown { glyph: string; fg: number; bg: number; wide: boolean }
 
-/** Writes frames at an origin, only the cells that changed, one synchronized write per frame. */
+/** Writes frames at an origin, only the cells that changed, one synchronized write per frame. At the end of a
+ * synchronized frame tmux paints its whole pane again: in tmux it writes the changes alone. */
 class Presenter {
   readonly mode: ColorMode;
   readonly palette: readonly Color[];
@@ -164,6 +165,8 @@ class Presenter {
   previous: (Shown | undefined)[] = [];
   known = false;
   origin = { x: 0, y: 0 };
+  readonly begin = process.env["TMUX"] ? "" : `${ESC}[?2026h`;
+  readonly end = process.env["TMUX"] ? "" : `${ESC}[?2026l`;
 
   constructor(sdk: Argand, mode: ColorMode) {
     this.mode = mode;
@@ -180,7 +183,7 @@ class Presenter {
       this.origin = origin;
       this.known = false;
     }
-    let out = `${ESC}[?2026h`;
+    let out = this.begin;
     const header = out.length;
     if (!this.known) out += `${ESC}[0m${ESC}[2J`;
     let fg = -1, bg = -1, cx = -1, cy = -1;
@@ -209,7 +212,7 @@ class Presenter {
     }
     this.previous = cells;
     this.known = true;
-    return out.length === header ? "" : out + `${ESC}[?2026l`;
+    return out.length === header ? "" : out + this.end;
   }
 
   sgr(plane: number, rgb: number): string {
@@ -337,7 +340,7 @@ async function terminal(app: App, sdk: Argand): Promise<number> {
 
 /** Run with the process's arguments; resolves to the exit status. */
 export async function run(options: AppOptions, argv: readonly string[] = process.argv.slice(2)): Promise<number> {
-  let seconds: number | undefined, fps = 30, dump: string | undefined;
+  let seconds: number | undefined, fps = 60, dump: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const value = argv[i + 1];
     if (argv[i] === "--seconds" && value !== undefined) { seconds = Number(value); i++; }

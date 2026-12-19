@@ -7,6 +7,7 @@
 typedef struct ObjLine { const char *at, *end; } ObjLine;
 typedef struct ObjCounts {
     size_t positions, textures, normals, vertices, faces;
+    size_t corners;                /* The most corners of any one face. */
     bool colored, bytes;           /* bytes: some color channel exceeds one, so the file counts to 255. */
 } ObjCounts;
 /* Why a file was refused, and the line that says it, for the scene's message. */
@@ -19,11 +20,15 @@ typedef struct ObjModel {
     ArgandRgba *colors;            /* Per position, when any vertex carries a color. */
     ObjCounts used;
     bool strict, bytes;
+    size_t most;                   /* bytes in a number or an index: max_number_bytes */
+    ArgandPoint *flat;             /* Room to cut the largest face: its corners flattened, */
+    unsigned *order;               /* and their order as ears are cut. */
 } ObjModel;
 
 ARGAND_DECLARE_ALIGNMENT(ArgandVec3);
 ARGAND_DECLARE_ALIGNMENT(ArgandPoint);
 ARGAND_DECLARE_ALIGNMENT(ArgandRgba);
+ARGAND_DECLARE_ALIGNMENT(unsigned);
 
 static bool space(char ch)
 {
@@ -90,7 +95,7 @@ static bool passed_over(ArgandByteView name)
     return false;
 }
 
-static ArgandResult number(ArgandByteView field, double *out);
+static ArgandResult number(ArgandByteView field, size_t most, double *out);
 
 static ArgandResult refuse(ObjProblem *problem, const char *line, const char *reason, ArgandResult status)
 {
@@ -98,7 +103,7 @@ static ArgandResult refuse(ObjProblem *problem, const char *line, const char *re
     return status;
 }
 
-static ArgandResult count_model(ObjLine input, ObjCounts *out, ObjProblem *problem)
+static ArgandResult count_model(ObjLine input, size_t most, size_t most_corners, ObjCounts *out, ObjProblem *problem)
 {
     ObjCounts counts = {0};
     while (input.at < input.end) {
@@ -112,7 +117,7 @@ static ArgandResult count_model(ObjLine input, ObjCounts *out, ObjProblem *probl
             ArgandByteView field;
             double value, above = 0;
             while ((field = word(&line)).count)
-                if (++fields > 3 && number(field,&value) == ARGAND_RESULT_OK && value > above) above = value;
+                if (++fields > 3 && number(field,most,&value) == ARGAND_RESULT_OK && value > above) above = value;
             /* Four numbers are "x y z w": the weight is for curves, and no color. */
             if (fields > 4 && above > 1) counts.bytes = true;
             if (fields == 6) counts.colored = true;
@@ -121,10 +126,12 @@ static ArgandResult count_model(ObjLine input, ObjCounts *out, ObjProblem *probl
         else if (token(name,"f")) {
             size_t corners = 0;
             while (word(&line).count) {
-                if (++corners > ARGAND_SPATIAL_OBJ_MAX_FACE_VERTICES)
-                    return refuse(problem, start, "a face has more than 256 corners", ARGAND_RESULT_OUT_OF_RANGE);
+                if (++corners > most_corners)
+                    return refuse(problem, start, "a face has more corners than maxFaceVertices (256 unless set)",
+                                  ARGAND_RESULT_OUT_OF_RANGE);
             }
             if (corners < 3) return refuse(problem, start, "a face has fewer than three corners", ARGAND_RESULT_INVALID_ARGUMENT);
+            if (corners > counts.corners) counts.corners = corners;
             counts.vertices += corners;
             counts.faces += corners-2;
         } else return refuse(problem, start, "a statement this reader does not take (curves and surfaces have to be exported as faces)",
@@ -167,14 +174,19 @@ static void power_of_ten(unsigned exponent, ArgandSpatialExact *out)
     }
 }
 
-static ArgandResult number(ArgandByteView field, double *out)
+/* Significant digits read exactly. Past 767 a decimal digit cannot change how a number rounds to a double except by
+ * not being zero, so the digits after these are kept as one more digit, 1, when any of them is not zero. */
+enum { KEPT_DIGITS = 800 };
+
+static ArgandResult number(ArgandByteView field, size_t most, double *out)
 {
     if (!field.count) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (field.count > ARGAND_SPATIAL_OBJ_MAX_NUMBER_BYTES) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (field.count > most) return ARGAND_RESULT_OUT_OF_RANGE;
     size_t i = 0;
     const bool negative = sign(field,&i);
-    bool decimal = false, seen_digit = false;
-    int places = 0;
+    bool decimal = false, seen_digit = false, dropped = false;
+    long long shift = 0;       /* the power of ten the kept digits are to be scaled by */
+    size_t kept = 0;
     ArgandSpatialExact mantissa, ten, value, scaled;
     argand_spatial_exact_number(&mantissa,0,0);
     argand_spatial_exact_number(&ten,10,0);
@@ -183,28 +195,47 @@ static ArgandResult number(ArgandByteView field, double *out)
         if (!decimal && ch == '.') { decimal = true; continue; }
         if (!digit(ch)) break;
         seen_digit = true;
-        places += decimal;
+        if (kept == KEPT_DIGITS) {
+            /* Past the kept digits: one before the point is a power of ten more, and any not zero is kept as one. */
+            shift += !decimal;
+            dropped = dropped || ch != '0';
+            continue;
+        }
+        shift -= decimal;
+        if (!kept && ch == '0') continue;
+        ++kept;
         argand_spatial_exact_number(&value,ch-'0',0);
         argand_spatial_exact_multiply(&scaled,&mantissa,&ten);
         argand_spatial_exact_add(&mantissa,&scaled,&value);
     }
     if (!seen_digit) return ARGAND_RESULT_INVALID_ARGUMENT;
-    int exponent = 0;
+    if (dropped) {
+        /* Between the kept digits and the next number they make, as the number itself is. */
+        argand_spatial_exact_number(&value,1,0);
+        argand_spatial_exact_multiply(&scaled,&mantissa,&ten);
+        argand_spatial_exact_add(&mantissa,&scaled,&value);
+        ++kept;
+        --shift;
+    }
+    long long exponent = 0;
     if (i < field.count && (field.data[i]=='e' || field.data[i]=='E')) {
         ++i;
         const bool below = sign(field,&i);
         if (i == field.count || !digit(field.data[i])) return ARGAND_RESULT_INVALID_ARGUMENT;
+        /* Held at 10^15 once past it: more than any count of digits before or after the point can offset. */
         for (; i < field.count && digit(field.data[i]); ++i)
-            if (exponent < 10000) exponent = exponent*10+field.data[i]-'0';
+            if (exponent < 1000000000000000LL) exponent = exponent*10+field.data[i]-'0';
         if (below) exponent = -exponent;
     }
     if (i != field.count) return ARGAND_RESULT_INVALID_ARGUMENT;
-    exponent -= places;
-    if (!mantissa.count || exponent < -500) {
+    exponent += shift;
+    /* The number is below 10^(kept + exponent), and at least 10^(kept - 1 + exponent): below 10^-324 it is
+     * nearer zero than the least double, and at 10^310 or more it is past the largest. */
+    if (!kept || (long long)kept + exponent < -324) {
         *out = negative ? -0.0 : 0.0;
         return ARGAND_RESULT_OK;
     }
-    if (exponent > 400) return ARGAND_RESULT_OUT_OF_RANGE;
+    if ((long long)kept - 1 + exponent > 309) return ARGAND_RESULT_OUT_OF_RANGE;
     power_of_ten((unsigned)(exponent < 0 ? -exponent : exponent),&ten);
     double result;
     if (exponent < 0) {
@@ -227,12 +258,12 @@ static ArgandResult number(ArgandByteView field, double *out)
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult coordinates(ObjLine *line, size_t minimum, double values[3])
+static ArgandResult coordinates(ObjLine *line, size_t most, size_t minimum, double values[3])
 {
     for (size_t i = 0; i < 3; ++i) {
         const ArgandByteView field = word(line);
         if (!field.count && i >= minimum) break;
-        const ArgandResult status = number(field,&values[i]);
+        const ArgandResult status = number(field,most,&values[i]);
         if (status != ARGAND_RESULT_OK) return status;
     }
     return ARGAND_RESULT_OK;
@@ -241,13 +272,13 @@ static ArgandResult coordinates(ObjLine *line, size_t minimum, double values[3])
 /* The optional "r g b" tail of a vertex. Channels run from 0 to 1, or
  * from 0 to 255 in a file where any channel exceeds one. One number alone is
  * the weight a curve would use; faces have no use for it. */
-static ArgandResult vertex_color(ObjLine *line, bool bytes, bool *present, ArgandRgba *out)
+static ArgandResult vertex_color(ObjLine *line, size_t most, bool bytes, bool *present, ArgandRgba *out)
 {
     const double top = bytes ? 255 : 1, scale = bytes ? 1 : 255;
     double channel[3];
     size_t count = 0;
     for (ArgandByteView field; count < 3 && (field = word(line)).count; ++count) {
-        const ArgandResult status = number(field,&channel[count]);
+        const ArgandResult status = number(field,most,&channel[count]);
         if (status != ARGAND_RESULT_OK) return status;
     }
     *present = false;
@@ -260,9 +291,9 @@ static ArgandResult vertex_color(ObjLine *line, bool bytes, bool *present, Argan
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult index_of(ArgandByteView field, size_t count, size_t *out)
+static ArgandResult index_of(ArgandByteView field, size_t most, size_t count, size_t *out)
 {
-    if (field.count > ARGAND_SPATIAL_OBJ_MAX_NUMBER_BYTES) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (field.count > most) return ARGAND_RESULT_OUT_OF_RANGE;
     size_t i = 0;
     const bool relative = sign(field,&i);
     const size_t begin = i;
@@ -289,18 +320,18 @@ static ArgandByteView part(ArgandByteView *field)
 static ArgandResult vertex(ObjModel *model, ArgandByteView field, ArgandSpatialVertex *out)
 {
     size_t position, uv, normal;
-    ArgandResult status = index_of(part(&field),model->used.positions,&position);
+    ArgandResult status = index_of(part(&field),model->most,model->used.positions,&position);
     if (status != ARGAND_RESULT_OK) return status;
     *out = (ArgandSpatialVertex){.position=model->positions[position]};
     if (model->colors) model->mesh->vertex_colors[model->used.vertices] = model->colors[position];
     if (!field.data) return ARGAND_RESULT_OK;
     const ArgandByteView texture = part(&field);
     if (texture.count) {
-        status = index_of(texture,model->used.textures,&uv);
+        status = index_of(texture,model->most,model->used.textures,&uv);
         if (status != ARGAND_RESULT_OK) return status;
         out->uv = model->textures[uv];
     } else if (!field.data) return ARGAND_RESULT_INVALID_ARGUMENT;
-    return field.data ? index_of(field,model->used.normals,&normal) : ARGAND_RESULT_OK;
+    return field.data ? index_of(field,model->most,model->used.normals,&normal) : ARGAND_RESULT_OK;
 }
 
 static ArgandResult append_face(ObjModel *model, ObjLine line)
@@ -316,7 +347,7 @@ static ArgandResult append_face(ObjModel *model, ObjLine line)
         ++model->used.vertices;
     }
     const size_t count = model->used.vertices-base;
-    if (!argand_spatial_polygon_triangulate(model->mesh,base,count,model->used.faces,model->strict))
+    if (!argand_spatial_polygon_triangulate(model->mesh,base,count,model->used.faces,model->strict,model->flat,model->order))
         return refuse(model->problem, start, model->strict ? "a polygon is not flat or crosses itself" :
                       "a polygon cannot be cut into triangles", ARGAND_RESULT_INVALID_ARGUMENT);
     model->used.faces += count-2;
@@ -337,14 +368,14 @@ static ArgandResult read_model(ObjLine input, ObjModel *model)
         }
         const bool texture = token(name,"vt"), position = token(name,"v");
         double values[3] = {0};
-        ArgandResult status = coordinates(&line,texture ? 1u : 3u,values);
+        ArgandResult status = coordinates(&line,model->most,texture ? 1u : 3u,values);
         if (status != ARGAND_RESULT_OK)
-            return refuse(model->problem, start, status == ARGAND_RESULT_OUT_OF_RANGE ? "a number is too long or too large" :
+            return refuse(model->problem, start, status == ARGAND_RESULT_OUT_OF_RANGE ? "a number is longer than maxNumberBytes or too large" :
                           "a coordinate is missing or is not a number", status);
         if (position) {
             bool colored = false;
             ArgandRgba color = {255,255,255,255};
-            status = vertex_color(&line,model->bytes,&colored,&color);
+            status = vertex_color(&line,model->most,model->bytes,&colored,&color);
             if (status != ARGAND_RESULT_OK)
                 return refuse(model->problem, start, "a vertex colour needs three channels, each 0 to 1, or 0 to 255 in a file that uses 255", status);
             if (model->colors) model->colors[model->used.positions] = color;
@@ -388,19 +419,26 @@ ArgandResult spatial_obj_decode(const ArgandAllocator *allocator, ArgandByteView
     const size_t mark = source.count >= 3 && !memcmp(start,"\xef\xbb\xbf",3) ? 3 : 0;
     const ObjLine input = {start+mark,start+source.count};
     ObjCounts counts;
-    ArgandResult status = count_model(input,&counts,&problem);
+    const size_t most = options && options->max_number_bytes ? options->max_number_bytes : ARGAND_SPATIAL_OBJ_MAX_NUMBER_BYTES;
+    const size_t most_corners = options && options->max_face_vertices ? options->max_face_vertices : ARGAND_SPATIAL_OBJ_MAX_FACE_VERTICES;
+    ArgandResult status = count_model(input,most,most_corners,&counts,&problem);
     if (status != ARGAND_RESULT_OK) goto explain;
 
-    ObjModel model = {.problem = &problem, .strict = options && options->strict_polygons, .bytes = counts.bytes};
+    ObjModel model = {.problem = &problem, .strict = options && options->strict_polygons, .bytes = counts.bytes, .most = most};
     status = argand_spatial_mesh_allocate(&resolved,counts.vertices,counts.faces,&model.mesh);
     if (status != ARGAND_RESULT_OK) return status;
     const size_t vertex_bytes = counts.positions*sizeof(model.positions[0]);
     const size_t texture_bytes = counts.textures*sizeof(model.textures[0]);
     const size_t color_bytes = counts.colored ? counts.positions*sizeof(model.colors[0]) : 0;
+    /* A face's corners are vertices of the mesh, so its count already fits in memory; flat and order are smaller. */
+    const size_t flat_bytes = counts.corners*sizeof(model.flat[0]), order_bytes = counts.corners*sizeof(model.order[0]);
+    if (flat_bytes) model.flat = argand_allocate(&resolved,flat_bytes,ARGAND_ALIGNMENT(ArgandPoint));
+    if (order_bytes) model.order = argand_allocate(&resolved,order_bytes,ARGAND_ALIGNMENT(unsigned));
     if (vertex_bytes) model.positions = argand_allocate(&resolved,vertex_bytes,ARGAND_ALIGNMENT(ArgandVec3));
     if (texture_bytes) model.textures = argand_allocate(&resolved,texture_bytes,ARGAND_ALIGNMENT(ArgandPoint));
     if (color_bytes) model.colors = argand_allocate(&resolved,color_bytes,ARGAND_ALIGNMENT(ArgandRgba));
     if ((vertex_bytes && !model.positions) || (texture_bytes && !model.textures) ||
+        (flat_bytes && !model.flat) || (order_bytes && !model.order) ||
         (color_bytes && (!model.colors || argand_spatial_mesh_color_vertices(model.mesh) != ARGAND_RESULT_OK))) {
         status = ARGAND_RESULT_ALLOCATION_FAILED;
     } else {
@@ -414,6 +452,8 @@ ArgandResult spatial_obj_decode(const ArgandAllocator *allocator, ArgandByteView
     argand_release(&resolved,model.colors,color_bytes,ARGAND_ALIGNMENT(ArgandRgba));
     argand_release(&resolved,model.textures,texture_bytes,ARGAND_ALIGNMENT(ArgandPoint));
     argand_release(&resolved,model.positions,vertex_bytes,ARGAND_ALIGNMENT(ArgandVec3));
+    argand_release(&resolved,model.order,order_bytes,ARGAND_ALIGNMENT(unsigned));
+    argand_release(&resolved,model.flat,flat_bytes,ARGAND_ALIGNMENT(ArgandPoint));
     if (status != ARGAND_RESULT_OK) argand_spatial_mesh_destroy(model.mesh);
     else *out = model.mesh;
 explain:

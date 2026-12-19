@@ -1,8 +1,8 @@
 # Simulation
 
-The simulation library (`Argand::simulation`, which needs
-`Argand::spatial`) is a set of explicit-time models for water and
-things on it: analytic water waves, channel flow with stages and a rate
+Water is a pleasure to watch, even when it is made of characters. The simulation
+library (`Argand::simulation`, which needs `Argand::spatial`) is a set of models
+for water and the things on it: analytic water waves, channel flow with stages and a rate
 history, flow sections and their volumes, spray, surface wetness, heat
 and foam, water and heat transport between cells, convex hulls with
 immersion and buoyancy, floating bodies, and swept contact of particles

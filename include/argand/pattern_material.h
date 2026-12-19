@@ -61,20 +61,10 @@ extern "C" {
  * saturation and value; RGB_SINE is 255 (1 + sin(q + k)) / 2 for k = 0,
  * 341 and 683 steps. */
 
-typedef enum ArgandPatternKind {
-    ARGAND_PATTERN_SOLID, ARGAND_PATTERN_LINEAR, ARGAND_PATTERN_DIAGONAL, ARGAND_PATTERN_WAVE, ARGAND_PATTERN_ROTATING_LINEAR,
-    ARGAND_PATTERN_PLASMA, ARGAND_PATTERN_CONCENTRIC, ARGAND_PATTERN_MOIRE, ARGAND_PATTERN_AURORA, ARGAND_PATTERN_INTERFERENCE,
-    ARGAND_PATTERN_CHEVRONS, ARGAND_PATTERN_DIAMOND
-} ArgandPatternKind;
-typedef enum ArgandPatternFocus {
-    ARGAND_PATTERN_FOCUS_NONE, ARGAND_PATTERN_FOCUS_ROW, ARGAND_PATTERN_FOCUS_COLUMN, ARGAND_PATTERN_FOCUS_RADIAL,
-    ARGAND_PATTERN_FOCUS_DIAGONAL
-} ArgandPatternFocus;
-typedef enum ArgandPatternRotation { ARGAND_PATTERN_FIXED, ARGAND_PATTERN_SPIN, ARGAND_PATTERN_SWING } ArgandPatternRotation;
+/* The kind is an ArgandPattern (paint_sample.h); a pattern material takes every one. */
+/* ArgandPatternFocus and ArgandPatternTurn are in paint_sample.h. */
 typedef enum ArgandPatternWrap { ARGAND_PATTERN_WRAP_LOOP, ARGAND_PATTERN_WRAP_MIRROR, ARGAND_PATTERN_WRAP_STEPS } ArgandPatternWrap;
-typedef enum ArgandPatternColor { ARGAND_PATTERN_PALETTE, ARGAND_PATTERN_HUE_WHEEL, ARGAND_PATTERN_RGB_SINE } ArgandPatternColor;
-
-enum { ARGAND_PATTERN_COLORS = 32 };
+/* ArgandPatternColor is in paint_sample.h. */
 
 typedef struct ArgandPatternMaterial ArgandPatternMaterial;
 
@@ -107,10 +97,11 @@ typedef struct ArgandPatternPaletteHook {
  *   hue_offset                          +-360000 degrees
  *   origin_x, origin_y                  +-2^22 cells
  *   wave_amplitude                      0..1000000 (thousandths of a turn)
- *   palette_count                       1..32
- * Colors are read without their alpha. */
+ *   palette_count                       at least 1, with palette
+ * Colors are read without their alpha. The palette is borrowed: keep it
+ * while the material draws. */
 struct ArgandPatternMaterial {
-    ArgandPatternKind kind;
+    ArgandPattern kind;
     ArgandPatternFocus focus;
     int32_t focus_x, focus_y;
     uint32_t period_ms;
@@ -119,10 +110,10 @@ struct ArgandPatternMaterial {
     int32_t aspect, scale;
     int32_t angle, pivot_x, pivot_y;
     uint32_t rotation_period_ms;
-    ArgandPatternRotation rotation;
+    ArgandPatternTurn rotation;
     int32_t swing, phase;
     ArgandRgba base;
-    ArgandRgba palette[ARGAND_PATTERN_COLORS];
+    const ArgandRgba *palette;  /* palette_count colors */
     uint32_t palette_count;
     ArgandPatternWrap wrap;
     bool smooth;                /* smoothstep between neighbouring colors */
@@ -176,10 +167,11 @@ ArgandResult argand_pattern_material_palette_paint(void *user, ArgandPaintSample
  * conversion and mixing, the pattern's hooks), then install it with
  * argand_material_stock_hook.
  *
- * The record points into itself: hook.ink at ink, ink at pattern, stops
- * or colors. argand_material_stock fills and binds it; after copying a record,
- * or replacing one of those members, call argand_material_stock_bind on the
- * copy before drawing. */
+ * The record points into itself: hook.ink at ink, ink at pattern or stops.
+ * argand_material_stock fills and binds it; after copying a record, or
+ * replacing one of those members, call argand_material_stock_bind on the
+ * copy before drawing. A palette points at the library's stock colors or
+ * at the options' palette, which the record borrows. */
 typedef struct ArgandStockMaterialInfo {
     const char *name, *description;
     bool pattern;                   /* a pattern material (its ink samples `pattern`) */
@@ -190,14 +182,14 @@ typedef struct ArgandStockMaterial {
     ArgandMaterialHook hook;
     ArgandPatternMaterial pattern;
     ArgandColor stops[4];
-    ArgandRgba colors[8];
 } ArgandStockMaterial;
 
 /* Parameters, zero is stock:
  *   seed        nonzero replaces the seed of every random channel track.
  *   period_ms   nonzero replaces a pattern material's period.
- *   palette     colors replacing a pattern material's palette (at most 32)
- *               or the indexed material's (at most 8).
+ *   palette     colors replacing a pattern material's palette or the
+ *               indexed material's; borrowed, so keep them while the
+ *               material draws.
  *   base        with nonzero alpha, a pattern material's base color. */
 typedef struct ArgandMaterialStockOptions {
     uint32_t seed;

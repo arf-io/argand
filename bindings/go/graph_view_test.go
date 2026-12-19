@@ -81,3 +81,43 @@ func TestGraphSnapshotAndPublishedSelection(t *testing.T) {
 	mustOK(t, tree.Publish(size))
 	checkHit(at, GraphHit{})
 }
+
+func TestGraphLimits(t *testing.T) {
+	nodes := make([]GraphNode, 600)
+	for index := range nodes {
+		nodes[index] = GraphNode{ID: uint64(index + 1)}
+	}
+	if _, err := (Graph{Nodes: nodes}).LayoutSnapshot(); err != OutOfRange {
+		t.Fatalf("600 nodes with the stock limit = %v", err)
+	}
+	snapshot, err := (Graph{Nodes: nodes, MaxNodes: 600}).LayoutSnapshot()
+	mustOK(t, err)
+	if len(snapshot.Nodes) != 600 {
+		t.Fatalf("600 nodes laid out as %d", len(snapshot.Nodes))
+	}
+	if _, err := (Graph{Nodes: nodes[:3], MaxNodes: 2}).LayoutSnapshot(); err != OutOfRange {
+		t.Fatalf("3 nodes past a limit of 2 = %v", err)
+	}
+	if _, err := (Graph{Nodes: nodes[:2], Layout: GraphForce, ForceIterations: 70}).LayoutSnapshot(); err != OutOfRange {
+		t.Fatalf("70 iterations with the stock limit = %v", err)
+	}
+	if _, err := (Graph{Nodes: nodes[:2], Layout: GraphForce, ForceIterations: 70, MaxIterations: 70}).LayoutSnapshot(); err != nil {
+		t.Fatalf("70 iterations with a limit of 70 = %v", err)
+	}
+
+	tree, err := NewTree()
+	mustOK(t, err)
+	defer tree.Close()
+	long := make([]byte, 300)
+	for index := range long {
+		long[index] = 'a'
+	}
+	view := GraphViewOptions{Graph: Graph{Nodes: nodes[:1]}, Labels: []GraphLabel{{Node: 1, Text: string(long)}}}
+	if _, err := tree.MountGraphView(Node{}, MountOptions{Enabled: true}, view); err != OutOfRange {
+		t.Fatalf("a label of 300 bytes with the stock limit = %v", err)
+	}
+	view.MaxLabelBytes, view.MaxLabelColumns = 300, 40
+	if _, err := tree.MountGraphView(Node{}, MountOptions{Enabled: true}, view); err != nil {
+		t.Fatalf("a label of 300 bytes with a limit of 300 = %v", err)
+	}
+}

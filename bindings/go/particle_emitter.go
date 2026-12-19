@@ -28,6 +28,8 @@ type ParticleEmitterOptions struct {
 	Acceleration                 ContinuousPoint
 	BirthColor, EndColor         Color
 	ColorEasing                  Easing
+	// The most BirthsPerTick and Capacity may be; zero is 4096 each.
+	MaxBirthsPerTick, MaxCapacity uint32
 }
 
 func DefaultParticleEmitterOptions() ParticleEmitterOptions {
@@ -42,7 +44,8 @@ func particleEmitterOptionsFromNative(value C.ArgandParticleEmitterOptions) Part
 		Origin:       ParticleRange{plotPointFromNative(value.origin.min), plotPointFromNative(value.origin.max)},
 		Velocity:     ParticleRange{plotPointFromNative(value.velocity.min), plotPointFromNative(value.velocity.max)},
 		Acceleration: plotPointFromNative(value.acceleration), BirthColor: colorFromNative(value.birth_color),
-		EndColor: colorFromNative(value.end_color), ColorEasing: Easing(value.color_easing)}
+		EndColor: colorFromNative(value.end_color), ColorEasing: Easing(value.color_easing),
+		MaxBirthsPerTick: uint32(value.max_births_per_tick), MaxCapacity: uint32(value.max_capacity)}
 }
 
 func (options ParticleEmitterOptions) native() C.ArgandParticleEmitterOptions {
@@ -51,7 +54,8 @@ func (options ParticleEmitterOptions) native() C.ArgandParticleEmitterOptions {
 		births_per_tick: C.uint32_t(options.BirthsPerTick), capacity: C.uint32_t(options.Capacity),
 		lifetime_min_us: C.ArgandTimeUs(options.LifetimeMinUs), lifetime_max_us: C.ArgandTimeUs(options.LifetimeMaxUs),
 		origin: options.Origin.native(), velocity: options.Velocity.native(), acceleration: options.Acceleration.native(),
-		birth_color: options.BirthColor.native(), end_color: options.EndColor.native(), color_easing: C.ArgandEasing(options.ColorEasing)}
+		birth_color: options.BirthColor.native(), end_color: options.EndColor.native(), color_easing: C.ArgandEasing(options.ColorEasing),
+		max_births_per_tick: C.uint32_t(options.MaxBirthsPerTick), max_capacity: C.uint32_t(options.MaxCapacity)}
 }
 
 type ParticleSample struct {
@@ -62,8 +66,14 @@ type ParticleSample struct {
 }
 
 type ParticleTrailOptions struct {
-	SpacingUs uint64
-	Samples   uint32
+	SpacingUs  uint64
+	Samples    uint32
+	MaxSamples uint32 // The most Samples may be; zero is 16.
+}
+
+func (trail ParticleTrailOptions) native() C.ArgandParticleTrailOptions {
+	return C.ArgandParticleTrailOptions{spacing_us: C.ArgandTimeUs(trail.SpacingUs), samples: C.uint32_t(trail.Samples),
+		max_samples: C.uint32_t(trail.MaxSamples)}
 }
 
 func particleFromNative(value C.ArgandParticleSample) ParticleSample {
@@ -155,7 +165,7 @@ func (emitter *ParticleEmitter) Particle(id, now uint64) (ParticleSample, bool, 
 
 // Trail returns samples behind a live head, in oldest-first order.
 func (emitter *ParticleEmitter) Trail(id, now uint64, trail ParticleTrailOptions) ([]ParticleSample, error) {
-	input := C.ArgandParticleTrailOptions{spacing_us: C.ArgandTimeUs(trail.SpacingUs), samples: C.uint32_t(trail.Samples)}
+	input := trail.native()
 	return emitter.samples(func(native *C.ArgandParticleEmitter, out *C.ArgandParticleSample, capacity C.size_t, count *C.size_t) C.ArgandResult {
 		return C.argand_particle_emitter_trail(native, C.uint64_t(id), C.ArgandTimeUs(now), input, out, capacity, count)
 	})

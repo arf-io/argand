@@ -74,8 +74,8 @@ static void row_reflows_with_owned_options(void)
         {.columns={.min=2,.max=5,.bounded=true},.grow_columns=true},
         {.columns={.min=1,.max=4,.bounded=true},.grow_columns=true}
     };
-    const ArgandBoxLayout options = {.padding={.left=1,.top=1,.right=1,.bottom=1},.gap=1,.horizontal=ARGAND_BOX_CENTER,
-        .vertical=ARGAND_BOX_END,.items=items,.item_count=3};
+    const ArgandBoxLayout options = {.padding={.left=1,.top=1,.right=1,.bottom=1},.gap=1,.horizontal=ARGAND_ALIGN_CENTER,
+        .vertical=ARGAND_ALIGN_END,.items=items,.item_count=3};
     CHECK(argand_box_layout_mount(tree, zero, container, &options, &row) == ARGAND_RESULT_OK);
     CHECK(argand_tree_publish(tree, (ArgandCellSize){6,4}) == ARGAND_RESULT_OK);
     items[0].columns = (ArgandExtentRange){.min=12,.max=12,.bounded=true};
@@ -122,7 +122,7 @@ static void change_kind_preserves_children_and_order(void)
     CHECK(argand_tree_create(NULL, &tree) == ARGAND_RESULT_OK);
     ArgandNodeId root, a, b;
     const ArgandBoxLayout column = {.kind=ARGAND_BOX_LAYOUT_COLUMN,.padding={.left=1,.top=1,.right=1,.bottom=1},.gap=1,
-        .horizontal=ARGAND_BOX_CENTER,.vertical=ARGAND_BOX_CENTER};
+        .horizontal=ARGAND_ALIGN_CENTER,.vertical=ARGAND_ALIGN_CENTER};
     CHECK(argand_box_layout_mount(tree, zero, container, &column, &root) == ARGAND_RESULT_OK);
     ArgandCellSize first = {3,1}, second = {1,2};
     CHECK(argand_tree_mount(tree, root, &leaf_ops, &first, leaf, &a) == ARGAND_RESULT_OK);
@@ -160,7 +160,7 @@ static void trailing_edge_omits_zero_extent_children(void)
         {.rows={.min=0,.max=0,.bounded=true}}
     };
     ArgandBoxLayout config = {.kind=ARGAND_BOX_LAYOUT_STACK,.padding={.left=1,.top=1,.right=1,.bottom=1},
-        .horizontal=ARGAND_BOX_END,.vertical=ARGAND_BOX_END,.items=items,.item_count=3};
+        .horizontal=ARGAND_ALIGN_END,.vertical=ARGAND_ALIGN_END,.items=items,.item_count=3};
     ArgandCellSize preferred = {2,1};
     CHECK(argand_box_layout_mount(tree, zero, container, &config, &root) == ARGAND_RESULT_OK);
     CHECK(argand_tree_mount(tree, root, &leaf_ops, &preferred, leaf, &a) == ARGAND_RESULT_OK);

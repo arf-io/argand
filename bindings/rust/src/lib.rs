@@ -23,6 +23,7 @@ mod cell_layer;
 mod color;
 mod color_picker;
 mod component;
+mod damage;
 mod controls;
 mod deposit;
 mod frame;
@@ -67,8 +68,9 @@ pub use camera::{
     CameraPose, CameraRig, CameraRigInput, FieldColorFn, FieldLayer, FieldScalarFn,
     FieldThresholdFn, FlightOrbit, FlightPlan, FlightStep, StarDrift, StarLayer, StarStyle,
 };
+pub use damage::{damage_reason_name, Damage, DamageReason};
 pub use canvas::{
-    fit_cell, parse_sampling_mode, sample_cell, sample_cell_rule, BlendFn, Canvas, CanvasFragment,
+    fit_cell, parse_glyph_style, sample_cell, sample_cell_rule, BlendFn, Canvas, CanvasFragment,
     CanvasPixel, CanvasRender, CellSamples, CompositeOptions, DepthRule, FragmentBlend, Ink,
     SampleOptions, SampledCell,
 };
@@ -140,7 +142,7 @@ pub use scene::{
 pub use scene_function::{FunctionKind, SceneFunction};
 pub use shade::{
     flatten_glyph, mix_rgba, mix_rules_valid, GlyphInk, MixRules, MixRulesHandle, SampleFn,
-    ShadeCell, ShadeFn, ShadeSample, SubcellLayout, SubcellPaint, ThresholdFn,
+    ShadeCell, ShadeFn, ShadeSample, GlyphStyle, SubcellPaint, ThresholdFn,
 };
 #[cfg(feature = "simulation")]
 pub use simulation::{
@@ -154,14 +156,13 @@ pub use simulation_draw::{
     WaveSample,
 };
 pub use skin::{
-    BorderGlyphs, ControlMarks, ControlStyle, Glyph, GlyphPattern, GlyphRamp, Mark, PATTERN_STEPS,
-    RAMP_STEPS,
+    BorderGlyphs, ControlMarks, ControlStyle, Glyph, GlyphPattern, GlyphRamp, Mark,
 };
 #[cfg(feature = "spatial")]
 pub use spatial::{
     rasterize, FragmentShadeFn, Lines, MeshData, MeshInstance, ModelView, Points, RasterOptions,
     ScopedFragmentShade, SpatialCamera, SpatialCellHit, SpatialFace, SpatialFragment, SpatialLight,
-    SpatialMesh, SpatialProjection, SpatialRaster, SpatialRasterSample, SpatialTransform,
+    SpatialMesh, SpatialObjOptions, SpatialProjection, SpatialRaster, SpatialRasterSample, SpatialTransform,
     SpatialVertex, Texture,
 };
 pub use text::{Cluster, Text};

@@ -8,7 +8,7 @@
 static int failures;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr,"%s:%d: %s\n",__FILE__,__LINE__,#c); ++failures; } } while (0)
 
-static ArgandLayerFragment at(int x, int y, double depth, ArgandRgba color, double alpha, uint32_t owner, ArgandSamplingMode mode)
+static ArgandLayerFragment at(int x, int y, double depth, ArgandRgba color, double alpha, uint32_t owner, ArgandGlyphStyle mode)
 {
     return (ArgandLayerFragment){.sample={x,y},.depth=depth,.color=color,.alpha=alpha,.tag={.owner=owner,.role=ARGAND_LAYER_FILL,.priority=0,.sampling=mode}};
 }
@@ -20,16 +20,16 @@ static uint32_t rgb(ArgandRgba c) { return (uint32_t)c.red<<16 | (uint32_t)c.gre
 static void ordering(void)
 {
     ArgandLayerRaster *r = NULL;
-    const ArgandLayerRasterOptions o = {.cells={1,1},.sampling=ARGAND_SAMPLE_HALF_BLOCK};
+    const ArgandLayerRasterOptions o = {.cells={1,1},.sampling=ARGAND_GLYPHS_HALF_BLOCK};
     CHECK(argand_layer_raster_create(NULL,&o,&r) == ARGAND_RESULT_OK);
     CHECK(argand_layer_raster_clear(r,(ArgandRgba){0,0,0,255}) == ARGAND_RESULT_OK);
     /* Arrival order does not matter: nearer red at half alpha over farther white. */
     for (int y = 0; y < 2; ++y)
         for (int x = 0; x < 2; ++x) {
-            CHECK(put(r,at(x,y,1,(ArgandRgba){200,0,0,255},.5,7,ARGAND_SAMPLE_HALF_BLOCK)) == ARGAND_RESULT_OK);
-            CHECK(put(r,at(x,y,9,(ArgandRgba){255,255,255,255},1,8,ARGAND_SAMPLE_HALF_BLOCK)) == ARGAND_RESULT_OK);
+            CHECK(put(r,at(x,y,1,(ArgandRgba){200,0,0,255},.5,7,ARGAND_GLYPHS_HALF_BLOCK)) == ARGAND_RESULT_OK);
+            CHECK(put(r,at(x,y,9,(ArgandRgba){255,255,255,255},1,8,ARGAND_GLYPHS_HALF_BLOCK)) == ARGAND_RESULT_OK);
             /* A duplicate of the same owner and color does not blend twice. */
-            CHECK(put(r,at(x,y,1.001,(ArgandRgba){200,0,0,255},.25,7,ARGAND_SAMPLE_HALF_BLOCK)) == ARGAND_RESULT_OK);
+            CHECK(put(r,at(x,y,1.001,(ArgandRgba){200,0,0,255},.25,7,ARGAND_GLYPHS_HALF_BLOCK)) == ARGAND_RESULT_OK);
         }
     ArgandSampledCell cell;
     CHECK(argand_layer_raster_cell(r,(ArgandCellPoint){0,0},&cell) == ARGAND_RESULT_OK);
@@ -48,14 +48,14 @@ static void ordering(void)
 static void ownership(void)
 {
     ArgandLayerRaster *r = NULL;
-    const ArgandLayerRasterOptions o = {.cells={1,1},.sampling=ARGAND_SAMPLE_BRAILLE};
+    const ArgandLayerRasterOptions o = {.cells={1,1},.sampling=ARGAND_GLYPHS_BRAILLE};
     CHECK(argand_layer_raster_create(NULL,&o,&r) == ARGAND_RESULT_OK);
     CHECK(argand_layer_raster_clear(r,(ArgandRgba){10,10,10,255}) == ARGAND_RESULT_OK);
     /* A far body fills the cell; a nearer object covers the left column only. */
     for (int y = 0; y < 4; ++y) {
         for (int x = 0; x < 2; ++x)
-            put(r,at(x,y,5,(ArgandRgba){0,0,250,255},1,2,ARGAND_SAMPLE_BRAILLE));
-        put(r,at(0,y,2,(ArgandRgba){250,0,0,255},1,3,ARGAND_SAMPLE_BRAILLE));
+            put(r,at(x,y,5,(ArgandRgba){0,0,250,255},1,2,ARGAND_GLYPHS_BRAILLE));
+        put(r,at(0,y,2,(ArgandRgba){250,0,0,255},1,3,ARGAND_GLYPHS_BRAILLE));
     }
     ArgandSampledCell cell;
     CHECK(argand_layer_raster_cell(r,(ArgandCellPoint){0,0},&cell) == ARGAND_RESULT_OK);
@@ -64,7 +64,7 @@ static void ownership(void)
     CHECK(rgb(cell.style.foreground) == 0xfa0000);
     CHECK(rgb(cell.style.background) == 0x0000fa);       /* Blue behind the owner and in its gaps. */
     /* A higher priority wins over a nearer owner. */
-    ArgandLayerFragment top = at(1,0,3,(ArgandRgba){0,250,0,255},1,4,ARGAND_SAMPLE_BRAILLE);
+    ArgandLayerFragment top = at(1,0,3,(ArgandRgba){0,250,0,255},1,4,ARGAND_GLYPHS_BRAILLE);
     top.tag.priority = 1;
     CHECK(argand_layer_raster_fragment(r,&top) == ARGAND_RESULT_OK);
     CHECK(argand_layer_raster_cell(r,(ArgandCellPoint){0,0},&cell) == ARGAND_RESULT_OK && cell.owner == 4);
@@ -74,13 +74,13 @@ static void ownership(void)
 static void geometry(void)
 {
     ArgandLayerRaster *r = NULL;
-    const ArgandLayerRasterOptions o = {.cells={4,2},.sampling=ARGAND_SAMPLE_BRAILLE};
+    const ArgandLayerRasterOptions o = {.cells={4,2},.sampling=ARGAND_GLYPHS_BRAILLE};
     CHECK(argand_layer_raster_create(NULL,&o,&r) == ARGAND_RESULT_OK);
     CHECK(argand_layer_raster_clear(r,(ArgandRgba){0,0,0,255}) == ARGAND_RESULT_OK);
     const ArgandLayerCamera view = {.position={0,0,10},.right={1,0,0},.up={0,1,0},.forward={0,0,-1},
                               .center={4,4},.scale=1,.near_plane=.15,.far_plane=500,.orthographic=true};
     const ArgandVec3 tri[3] = {{-4,4,0},{4,4,0},{-4,-4,0}};
-    const ArgandLayerInk ink = {.color={255,255,255,255},.alpha=1,.tag={.owner=1,.role=ARGAND_LAYER_FILL,.priority=0,.sampling=ARGAND_SAMPLE_BRAILLE}};
+    const ArgandLayerInk ink = {.color={255,255,255,255},.alpha=1,.tag={.owner=1,.role=ARGAND_LAYER_FILL,.priority=0,.sampling=ARGAND_GLYPHS_BRAILLE}};
     CHECK(argand_layer_raster_triangle(r,&view,tri,ink) == ARGAND_RESULT_OK);
     ArgandSampledCell cell;
     CHECK(argand_layer_raster_cell(r,(ArgandCellPoint){0,0},&cell) == ARGAND_RESULT_OK && !strcmp(cell.glyph,"\xe2\xa3\xbf"));
@@ -106,10 +106,10 @@ static void nearest(void)
     double depth = -1;
     ArgandLayerTag tag = {0};
     CHECK(argand_layer_raster_nearest(r,(ArgandCellPoint){1,1},&found,&depth,&tag) == ARGAND_RESULT_OK && !found && depth == -1);
-    CHECK(put(r,at(1,1,7.25,(ArgandRgba){9,9,9,255},.5,4,ARGAND_SAMPLE_BRAILLE)) == ARGAND_RESULT_OK);
-    CHECK(put(r,at(1,1,3.0004,(ArgandRgba){9,9,9,255},.5,5,ARGAND_SAMPLE_HALF_BLOCK)) == ARGAND_RESULT_OK);
+    CHECK(put(r,at(1,1,7.25,(ArgandRgba){9,9,9,255},.5,4,ARGAND_GLYPHS_BRAILLE)) == ARGAND_RESULT_OK);
+    CHECK(put(r,at(1,1,3.0004,(ArgandRgba){9,9,9,255},.5,5,ARGAND_GLYPHS_HALF_BLOCK)) == ARGAND_RESULT_OK);
     CHECK(argand_layer_raster_nearest(r,(ArgandCellPoint){1,1},&found,&depth,&tag) == ARGAND_RESULT_OK && found);
-    CHECK(depth == 3072/1024.0 && tag.owner == 5 && tag.sampling == ARGAND_SAMPLE_HALF_BLOCK);
+    CHECK(depth == 3072/1024.0 && tag.owner == 5 && tag.sampling == ARGAND_GLYPHS_HALF_BLOCK);
     CHECK(argand_layer_raster_nearest(r,(ArgandCellPoint){4,0},&found,&depth,NULL) == ARGAND_RESULT_OUT_OF_RANGE);
     CHECK(argand_layer_raster_nearest(r,(ArgandCellPoint){0,0},NULL,&depth,NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
     argand_layer_raster_destroy(r);
@@ -135,11 +135,11 @@ static ArgandResult failing_rule(void *user, const ArgandLayerResolveCell *cell,
 static void custom_resolve(void)
 {
     ArgandLayerRaster *r = NULL;
-    const ArgandLayerRasterOptions o = {.cells={1,1},.layers=4,.kept_layers=2,.sampling=ARGAND_SAMPLE_BRAILLE};
+    const ArgandLayerRasterOptions o = {.cells={1,1},.layers=4,.kept_layers=2,.sampling=ARGAND_GLYPHS_BRAILLE};
     CHECK(argand_layer_raster_create(NULL,&o,&r) == ARGAND_RESULT_OK);
     CHECK(argand_layer_raster_clear(r,(ArgandRgba){9,9,9,255}) == ARGAND_RESULT_OK);
     for (uint32_t k = 0; k < 3; ++k) {
-        const ArgandLayerFragment f = at(0,0,1+k,(ArgandRgba){(uint8_t)(10*k),0,0,255},.5,7+k,ARGAND_SAMPLE_BRAILLE);
+        const ArgandLayerFragment f = at(0,0,1+k,(ArgandRgba){(uint8_t)(10*k),0,0,255},.5,7+k,ARGAND_GLYPHS_BRAILLE);
         CHECK(argand_layer_raster_fragment(r,&f) == ARGAND_RESULT_OK);
     }
     ArgandRgba under;
@@ -180,12 +180,12 @@ static ArgandResult leaf_paint(const void *state, ArgandPaintContext *paint, Arg
 static void painted(void)
 {
     ArgandLayerRaster *r = NULL;
-    const ArgandLayerRasterOptions o = {.cells={4,2},.sampling=ARGAND_SAMPLE_BRAILLE};
+    const ArgandLayerRasterOptions o = {.cells={4,2},.sampling=ARGAND_GLYPHS_BRAILLE};
     CHECK(argand_layer_raster_create(NULL,&o,&r) == ARGAND_RESULT_OK);
     CHECK(argand_layer_raster_clear(r,(ArgandRgba){10,20,30,255}) == ARGAND_RESULT_OK);
     for (int k = 0; k < 8*8; k += 3)
         CHECK(put(r,at(k%8,k/8,1+k%5,(ArgandRgba){200,(uint8_t)(k*3),90,255},.75,1+k%3,
-                       k%2 ? ARGAND_SAMPLE_BRAILLE : ARGAND_SAMPLE_HALF_BLOCK)) == ARGAND_RESULT_OK);
+                       k%2 ? ARGAND_GLYPHS_BRAILLE : ARGAND_GLYPHS_HALF_BLOCK)) == ARGAND_RESULT_OK);
     ArgandFrame *expected = NULL;
     CHECK(argand_layer_raster_frame(r,NULL,&expected) == ARGAND_RESULT_OK);
     ArgandTree *tree = NULL;

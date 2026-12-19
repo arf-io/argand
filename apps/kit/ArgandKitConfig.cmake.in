@@ -1,6 +1,6 @@
 @PACKAGE_INIT@
 include(CMakeFindDependencyMacro)
-find_dependency(Argand 0.1 CONFIG COMPONENTS @AK_CONFIG_COMPONENTS@)
+find_dependency(Argand 0.3 CONFIG COMPONENTS @AK_CONFIG_COMPONENTS@)
 # True when the kit was built with the window harness (--gui, ak_glib.h).
 set(ArgandKit_HAVE_GTK @AK_CONFIG_GTK@)
 if(ArgandKit_HAVE_GTK)

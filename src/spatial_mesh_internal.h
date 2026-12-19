@@ -20,7 +20,8 @@ ArgandResult argand_spatial_mesh_color_vertices(ArgandSpatialMesh *mesh);
  * (0 when no one line is) and a sentence saying why (NULL when unknown). */
 ArgandResult spatial_obj_decode(const ArgandAllocator *allocator, ArgandByteView source, const ArgandSpatialObjOptions *options,
                                 ArgandSpatialMesh **out, size_t *line, const char **reason);
+/* flat and order are the caller's room for count points and count indices. */
 bool argand_spatial_polygon_triangulate(ArgandSpatialMesh *mesh, size_t base, size_t count, size_t first_face,
-                                        bool strict);
+                                        bool strict, ArgandPoint *flat, unsigned *order);
 
 #endif

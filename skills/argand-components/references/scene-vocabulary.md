@@ -45,7 +45,7 @@ Each `ArgandSceneField` is `{name, type, flags, minimum, maximum, choices,
 fallback, help, fields, field_count, min_items, max_items, property}`.
 From that one table the scene validates every command before `apply`
 runs (unknown fields, type, range, choice, required, item counts,
-references), fills fallbacks, writes `argand_scene_help`, and the Studio
+references), fills fallbacks, writes `argand_scene_help`, and Argand Stage
 builds a form. So:
 
 - Bound every number (`ARGAND_SCENE_BOUNDED` with min and max) and every

@@ -1,7 +1,10 @@
 import type { Bounds, Color, PaintColor, Point, Size, Style, Tint, Utf8 } from "./index.js";
 import type { RawArena } from "./raw.js";
-/** The sampling modes by the number of their ARGAND_SAMPLE_ constant. */
-export declare const samplingModes: readonly ["cell", "halfBlock", "braille", "hybrid", "quadrant", "sextant", "octant", "wedge", "finest", "shapes", "glow", "shades", "shapesSextants"];
+/** The glyph styles by the number of their ARGAND_GLYPHS_ constant. "asDrawn" leaves each picture its own sampling; any
+ * other takes the place of all of them. A part takes the styles it draws: a canvas "cell" to "hybrid", a backdrop's grid
+ * "samples", "halfBlock", "halfColumns", "cell" and "dither", a tree "asDrawn" to "shapesSextants". */
+export declare const glyphStyles: readonly ["asDrawn", "cell", "halfBlock", "quadrant", "sextant", "octant", "wedge", "braille", "finest", "shapes", "glow", "shades", "shapesSextants", "hybrid", "halfColumns", "samples", "dither"];
+export type GlyphStyle = typeof glyphStyles[number];
 export declare function toU32(value: number): number;
 export declare function toI32(value: number): number;
 export declare function toI64(value: bigint): bigint;

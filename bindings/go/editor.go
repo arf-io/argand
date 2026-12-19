@@ -35,15 +35,24 @@ func caretFromNative(caret C.ArgandCaret) Caret {
 	return Caret{Offset: uint(caret.offset), Affinity: CaretAffinity(caret.affinity)}
 }
 
-type EditorMove uint32
+// TextMove is where a caret goes. An editor takes PreviousCluster to
+// DocumentEnd; a modal editor takes them all.
+type TextMove uint32
 
 const (
-	PreviousCluster EditorMove = C.ARGAND_EDITOR_PREVIOUS_CLUSTER
-	NextCluster     EditorMove = C.ARGAND_EDITOR_NEXT_CLUSTER
-	LineStart       EditorMove = C.ARGAND_EDITOR_LINE_START
-	LineEnd         EditorMove = C.ARGAND_EDITOR_LINE_END
-	DocumentStart   EditorMove = C.ARGAND_EDITOR_DOCUMENT_START
-	DocumentEnd     EditorMove = C.ARGAND_EDITOR_DOCUMENT_END
+	PreviousCluster TextMove = C.ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER
+	NextCluster     TextMove = C.ARGAND_TEXT_MOVE_NEXT_CLUSTER
+	LineStart       TextMove = C.ARGAND_TEXT_MOVE_LINE_START
+	LineEnd         TextMove = C.ARGAND_TEXT_MOVE_LINE_END
+	DocumentStart   TextMove = C.ARGAND_TEXT_MOVE_DOCUMENT_START
+	DocumentEnd     TextMove = C.ARGAND_TEXT_MOVE_DOCUMENT_END
+	RowUp           TextMove = C.ARGAND_TEXT_MOVE_ROW_UP
+	RowDown         TextMove = C.ARGAND_TEXT_MOVE_ROW_DOWN
+	LineFirst       TextMove = C.ARGAND_TEXT_MOVE_LINE_FIRST
+	LineLast        TextMove = C.ARGAND_TEXT_MOVE_LINE_LAST
+	WordNext        TextMove = C.ARGAND_TEXT_MOVE_WORD_NEXT
+	WordPrevious    TextMove = C.ARGAND_TEXT_MOVE_WORD_PREVIOUS
+	WordEnd         TextMove = C.ARGAND_TEXT_MOVE_WORD_END
 )
 
 // Editor owns native Unicode text, selection and undo history.
@@ -127,13 +136,13 @@ func (editor *Editor) SetSelection(selection Selection) error {
 	}))
 }
 
-func (editor *Editor) Move(move EditorMove, extend bool) error {
+func (editor *Editor) Move(move TextMove, extend bool) error {
 	state, err := editor.borrow()
 	if err != nil {
 		return err
 	}
 	defer state.mu.Unlock()
-	return check(C.argand_editor_move(state.native, C.ArgandEditorMove(move), C.bool(extend)))
+	return check(C.argand_editor_move(state.native, C.ArgandTextMove(move), C.bool(extend)))
 }
 
 // SelectAt maps a displayed cell to a caret in a layout of the editor's

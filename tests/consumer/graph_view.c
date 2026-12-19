@@ -67,9 +67,70 @@ static int loop_direction(void)
     return 0;
 }
 
+/* The 'a's of the label written on row 0. */
+static int letters(ArgandTree *tree)
+{
+    int count = 0;
+    for (int32_t x = 0; x < 60; ++x) {
+        ArgandCellView cell;
+        if (argand_frame_cell(argand_tree_frame(tree), (ArgandCellPoint){x, 0}, &cell) == ARGAND_RESULT_OK &&
+            cell.glyph.count == 1 && cell.glyph.data[0] == 'a') ++count;
+    }
+    return count;
+}
+
+/* A label's limits are the options': 256 bytes and 24 columns when they say nothing, fewer or more when set. */
+static int label_limits(void)
+{
+    ArgandTree *tree;
+    ArgandNodeId graph;
+    CHECK(argand_tree_create(NULL, &tree) == ARGAND_RESULT_OK);
+    static char text[300];
+    for (size_t i = 0; i < sizeof text; ++i) text[i] = 'a';
+    ArgandGraphNode node = {.id = 1, .pinned = true, .position = {0, 0}};
+    ArgandGraphLabel label = {.node = 1, .text = {text, 257}};
+    ArgandGraphViewOptions options = argand_graph_view_options_default();
+    options.data = (ArgandGraphData){.nodes = &node, .node_count = 1};
+    options.labels = &label;
+    options.label_count = 1;
+    const ArgandMountOptions mount = {.enabled = true};
+    CHECK(argand_graph_view_mount(tree, (ArgandNodeId){0}, mount, &options, &graph) == ARGAND_RESULT_OUT_OF_RANGE);
+    label.text.count = 256;
+    CHECK(argand_graph_view_mount(tree, (ArgandNodeId){0}, mount, &options, &graph) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree, (ArgandCellSize){60, 1}) == ARGAND_RESULT_OK);
+    const int stock = letters(tree);
+    CHECK(stock > 0 && stock <= ARGAND_GRAPH_MAX_LABEL_COLUMNS);
+    options.max_label_columns = 40;
+    CHECK(argand_graph_view_set(tree, graph, &options) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree, (ArgandCellSize){60, 1}) == ARGAND_RESULT_OK);
+    const int wide = letters(tree);
+    CHECK(wide > stock && wide <= 40);
+    options.max_label_columns = 5;
+    CHECK(argand_graph_view_set(tree, graph, &options) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree, (ArgandCellSize){60, 1}) == ARGAND_RESULT_OK);
+    CHECK(letters(tree) > 0 && letters(tree) <= 5);
+    label.text.count = 300;
+    CHECK(argand_graph_view_set(tree, graph, &options) == ARGAND_RESULT_OUT_OF_RANGE);
+    options.max_label_bytes = 300;
+    CHECK(argand_graph_view_set(tree, graph, &options) == ARGAND_RESULT_OK);
+    options.max_label_bytes = 299;
+    CHECK(argand_graph_view_set(tree, graph, &options) == ARGAND_RESULT_OUT_OF_RANGE);
+    /* More labels than the graph may hold nodes is refused before anything is built. */
+    options.max_label_bytes = 0;
+    label.text.count = 3;
+    options.layout.max_nodes = 1;
+    const ArgandGraphLabel two[] = {label, {.node = 2, .text = {text, 1}}};
+    options.labels = two;
+    options.label_count = 2;
+    CHECK(argand_graph_view_set(tree, graph, &options) == ARGAND_RESULT_OUT_OF_RANGE);
+    argand_tree_destroy(tree);
+    return 0;
+}
+
 int main(void)
 {
     CHECK(loop_direction() == 0);
+    CHECK(label_limits() == 0);
     ArgandTree *tree;
     ArgandNodeId graph;
     Heap heap = {0};
@@ -124,6 +185,9 @@ int main(void)
     ArgandGraphHit selection;
     CHECK(argand_graph_view_selection(tree, graph, &selection) == ARGAND_RESULT_OK);
     CHECK(selection.kind == ARGAND_GRAPH_HIT_EDGE && selection.id == 31);
+    /* A graph view has no overlays: selecting one is refused, and the selection stays as it was. */
+    CHECK(argand_graph_view_select(tree, graph, (ArgandGraphHit){.kind=ARGAND_GRAPH_HIT_OVERLAY,.id=31}) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_graph_view_selection(tree, graph, &selection) == ARGAND_RESULT_OK && selection.kind == ARGAND_GRAPH_HIT_EDGE && selection.id == 31);
     ArgandEventIntentView intent;
     CHECK(argand_tree_peek_event_intent(tree, &intent));
     CHECK(argand_graph_event_decode(intent, &selection) == ARGAND_RESULT_OK && selection.id == 31);

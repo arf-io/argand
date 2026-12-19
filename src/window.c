@@ -10,9 +10,15 @@
 typedef struct WindowWorkspace {
     ArgandAllocator allocator;
     ArgandCellSize preferred;
-    ArgandNodeId order[ARGAND_WINDOW_MAX_WINDOWS];
-    size_t count;
+    ArgandNodeId *order;            /* back to front, from the allocator, capacity entries */
+    size_t count, capacity;
+    uint32_t max_windows;           /* Zero: ARGAND_WINDOW_MAX_WINDOWS. */
 } WindowWorkspace;
+
+static size_t most_windows(const WindowWorkspace *workspace)
+{
+    return workspace->max_windows ? workspace->max_windows : ARGAND_WINDOW_MAX_WINDOWS;
+}
 
 typedef enum DragKind { DRAG_NONE, DRAG_MOVE, DRAG_RESIZE } DragKind;
 typedef struct WindowDrag { DragKind kind; ArgandPointerId id; ArgandCellPoint pointer; ArgandCellRect base; } WindowDrag;
@@ -28,6 +34,7 @@ typedef struct WindowState {
 } WindowState;
 typedef struct WindowPaint { ArgandAllocator allocator; bool move, resize; } WindowPaint;
 
+ARGAND_DECLARE_ALIGNMENT(ArgandNodeId);
 ARGAND_DECLARE_ALIGNMENT(WindowWorkspace);
 ARGAND_DECLARE_ALIGNMENT(WindowState);
 ARGAND_DECLARE_ALIGNMENT(WindowPaint);
@@ -84,7 +91,7 @@ static void raise_window(WindowState *window)
         if (!argand_node_same(other,mount) && argand_node_live(tree,other) && tree->nodes[other.slot].parent == parent)
             workspace->order[remaining++] = other;
     }
-    if (remaining == ARGAND_WINDOW_MAX_WINDOWS) return;
+    if (remaining == workspace->capacity) return;   /* mount made room; nothing else adds */
     workspace->order[remaining++] = mount;
     workspace->count = remaining;
     if (!already_top) argand_tree_dirty(tree,ARGAND_INVALIDATE_LAYOUT);
@@ -101,7 +108,7 @@ static ArgandResult measure_workspace(const void *value, ArgandMeasureContext *c
                                    ArgandConstraints bounds, ArgandCellSize *out)
 {
     const WindowWorkspace *workspace = value;
-    if (argand_measure_child_count(context) > ARGAND_WINDOW_MAX_WINDOWS) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (argand_measure_child_count(context) > most_windows(workspace)) return ARGAND_RESULT_OUT_OF_RANGE;
     ArgandNodeId child = {0};
     for (;;) {
         ArgandResult result = argand_measure_child_after(context,child,&child);
@@ -186,6 +193,7 @@ static void dispose_workspace(void *value)
 {
     WindowWorkspace *workspace = value;
     const ArgandAllocator allocator = workspace->allocator;
+    if (workspace->order) argand_release(&allocator,workspace->order,workspace->capacity*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
     argand_release(&allocator,workspace,sizeof(*workspace),ARGAND_ALIGNMENT(WindowWorkspace));
 }
 
@@ -450,6 +458,42 @@ ArgandResult argand_window_workspace_set(ArgandTree *tree, ArgandNodeId node, Ar
     return ARGAND_RESULT_OK;
 }
 
+ArgandResult argand_window_workspace_set_max_windows(ArgandTree *tree, ArgandNodeId node, uint32_t max_windows)
+{
+    if (!tree) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    const ArgandResult result = argand_node_validate(tree,node);
+    if (result != ARGAND_RESULT_OK) return result;
+    if (tree->nodes[node.slot].ops.measure != workspace_ops.measure) return ARGAND_RESULT_INVALID_ARGUMENT;
+    WindowWorkspace *workspace = tree->nodes[node.slot].state;
+    if (tree->nodes[node.slot].children > (max_windows ? max_windows : ARGAND_WINDOW_MAX_WINDOWS)) return ARGAND_RESULT_OUT_OF_RANGE;
+    workspace->max_windows = max_windows;
+    return ARGAND_RESULT_OK;
+}
+
+/* Room in the order for one window more, up to the workspace's limit: the order grows from the allocator before the
+ * window goes in, so a window that is mounted always has its place. */
+static ArgandResult room(ArgandTree *tree, WindowWorkspace *workspace, size_t windows)
+{
+    const size_t most = most_windows(workspace);
+    if (windows >= most) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (windows < workspace->capacity) return ARGAND_RESULT_OK;
+    size_t next = workspace->capacity ? workspace->capacity * 2 : 8;
+    if (next > most) next = most;
+    if (next > SIZE_MAX / sizeof(ArgandNodeId)) return ARGAND_RESULT_OUT_OF_RANGE;
+    tree->busy = true;
+    ArgandNodeId *grown = argand_allocate(&workspace->allocator,next*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
+    tree->busy = false;
+    if (!grown) return ARGAND_RESULT_ALLOCATION_FAILED;
+    for (size_t i = 0; i < workspace->count; ++i) grown[i] = workspace->order[i];
+    tree->busy = true;
+    if (workspace->order) argand_release(&workspace->allocator,workspace->order,workspace->capacity*sizeof(ArgandNodeId),ARGAND_ALIGNMENT(ArgandNodeId));
+    tree->busy = false;
+    workspace->order = grown;
+    workspace->capacity = next;
+    return ARGAND_RESULT_OK;
+}
+
 ArgandResult argand_window_mount(ArgandTree *tree, ArgandNodeId workspace, ArgandMountOptions mount,
                           const ArgandWindowOptions *options, ArgandNodeId *out)
 {
@@ -459,7 +503,7 @@ ArgandResult argand_window_mount(ArgandTree *tree, ArgandNodeId workspace, Argan
     if (result != ARGAND_RESULT_OK) return result;
     const ArgandNode *parent = &tree->nodes[workspace.slot];
     if (parent->ops.measure != workspace_ops.measure) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (parent->children >= ARGAND_WINDOW_MAX_WINDOWS) return ARGAND_RESULT_OUT_OF_RANGE;
+    if ((result = room(tree,parent->state,parent->children)) != ARGAND_RESULT_OK) return result;
     tree->busy = true;
     WindowState *window = argand_allocate(&tree->allocator,sizeof(*window),ARGAND_ALIGNMENT(WindowState));
     if (!window) {

@@ -454,7 +454,7 @@ static ArgandResult paint_cells(const Plot *chart, ArgandPaintContext *paint, co
     const bool grow = growing(chart);
     const ArgandPlotOptions *options = &chart->options;
     const ArgandChartCellRule rule = {
-        .sample = {.mode=options->ascii ? ARGAND_SAMPLE_BRAILLE : options->sampling,.average=options->average},.cell = options->cell_rule,
+        .sample = {.mode=options->ascii ? ARGAND_GLYPHS_BRAILLE : options->sampling,.average=options->average},.cell = options->cell_rule,
         .ground = options->ground,.background = options->background,.ascii = options->ascii,
         .paint = options->sample_paint,.now = argand_paint_time(paint),.motion = argand_paint_motion(paint)};
     for (uint32_t y = 0; y < clip.size.rows; ++y) {

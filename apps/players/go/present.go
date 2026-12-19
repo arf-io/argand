@@ -27,6 +27,8 @@ type presenter struct {
 	palette []argand.Color // xterm 256, for indexed terminals
 	indexed map[uint32]uint8
 
+	unmarked bool // frames are not wrapped in synchronized output
+
 	size    argand.Size
 	prev    []shown
 	known   bool // prev describes the terminal
@@ -102,7 +104,10 @@ func (p *presenter) frame(frame argand.SceneFrame, size argand.Size) ([]byte, er
 	if size != p.size {
 		p.size, p.known = size, false
 	}
-	p.out = append(p.out[:0], "\x1b[?2026h"...)
+	p.out = p.out[:0]
+	if !p.unmarked {
+		p.out = append(p.out, "\x1b[?2026h"...)
+	}
 	header := len(p.out)
 	if !p.known {
 		p.out = append(p.out, "\x1b[0m"...)
@@ -133,6 +138,9 @@ func (p *presenter) frame(frame argand.SceneFrame, size argand.Size) ([]byte, er
 	p.prev, p.known = cells, true
 	if len(p.out) == header {
 		return nil, nil
+	}
+	if p.unmarked {
+		return p.out, nil
 	}
 	return append(p.out, "\x1b[?2026l"...), nil
 }

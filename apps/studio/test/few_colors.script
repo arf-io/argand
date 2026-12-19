@@ -1,6 +1,6 @@
 # size 120x36
 # args --color indexed
-# A terminal that does not say it shows true colour: the Studio says that
+# A terminal that does not say it shows true colour: Argand Stage says that
 # fewer colours are drawn and how to ask for all of them.
 wait 600
 dump few-colors.cells

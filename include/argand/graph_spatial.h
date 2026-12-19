@@ -15,6 +15,7 @@ extern "C" {
 /* Graphs placed in world space. Node IDs are nonzero and unique. World
  * axes are those of <argand/spatial.h>: +y up, +z toward a camera at
  * zero yaw. */
+/* The stock limits of a graph laid out in space, which a zero max_nodes and max_edges in its layout options select. */
 enum { ARGAND_GRAPH_SPATIAL_MAX_NODES = 512, ARGAND_GRAPH_SPATIAL_MAX_EDGES = 4096 };
 
 typedef struct ArgandGraphSpatialNode {
@@ -117,6 +118,9 @@ typedef struct ArgandGraphSpatialLayoutOptions {
     ArgandMath math;
     ArgandGraphSpatialPlace place;
     void *place_user;
+    /* The most it takes, zero for the stock 512 nodes and 4096 edges; a graph past one is OUT_OF_RANGE. The graph
+     * scene view takes its limits from its layout. */
+    uint32_t max_nodes, max_edges;
 } ArgandGraphSpatialLayoutOptions;
 
 typedef struct ArgandGraphSpatialSummary {
@@ -143,8 +147,6 @@ ArgandResult argand_graph_spatial_layout(const ArgandAllocator *allocator, const
  * glyph replaces a cell over the color it showed). Overlay cards (an
  * inspector, a legend) are drawn last. */
 
-enum { ARGAND_GRAPH_SCENE_MAX_ROWS = 48 };
-
 /* One text row, laid out by <argand/text_layout.h> with cluster wrap:
  * wide clusters take two columns and combining marks stay with their base.
  * indent shifts the row right and narrows it; width, when nonzero, narrows
@@ -163,9 +165,11 @@ typedef struct ArgandGraphSceneRow {
  * cells) instead of centring on its node. Text never leaves the card.
  * The rows after the first fixed_rows move up by scroll lines and are
  * clipped to start on the line after the fixed rows' text, so a heading
- * stays while the content scrolls under it. */
+ * stays while the content scrolls under it. The rows are borrowed as the
+ * options' arrays are; rows a card callback sets are read before its next
+ * call. A count with no rows is refused. */
 typedef struct ArgandGraphSceneCard {
-    ArgandGraphSceneRow rows[ARGAND_GRAPH_SCENE_MAX_ROWS];
+    const ArgandGraphSceneRow *rows;
     uint32_t row_count;
     ArgandBoxInsets padding;
     uint32_t min_columns, max_columns; /* Zero max leaves the width open. */
@@ -280,11 +284,8 @@ typedef struct ArgandGraphSceneOptions {
     ArgandCellSize preferred;    /* Zero selects 60 by 20 on an unbounded axis. */
 } ArgandGraphSceneOptions;
 
-typedef enum ArgandGraphSceneHitKind {
-    ARGAND_GRAPH_SCENE_NONE, ARGAND_GRAPH_SCENE_NODE, ARGAND_GRAPH_SCENE_EDGE, ARGAND_GRAPH_SCENE_OVERLAY
-} ArgandGraphSceneHitKind;
 typedef struct ArgandGraphSceneHit {
-    ArgandGraphSceneHitKind kind;
+    ArgandGraphHitKind kind;
     uint64_t id;                 /* Node ID, the edge's index plus one, or the overlay's index plus one. */
 } ArgandGraphSceneHit;
 

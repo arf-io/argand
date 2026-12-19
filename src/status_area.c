@@ -5,14 +5,13 @@
 #include <math.h>
 #include <string.h>
 
-enum { MAX_MESSAGES = 48, KEY_BYTES = 63 };
-
 typedef struct Action { uint64_t id; char *label; size_t bytes; double value; bool dismiss, used; } Action;
 typedef struct Message {
     uint64_t id, sequence;
     char *text;
     size_t bytes, clusters;
-    char key[KEY_BYTES + 1];
+    char *key;                         /* key_bytes of it, or NULL. */
+    size_t key_bytes;
     ArgandStatusMode mode;
     uint32_t priority, occurrences, replacements;
     ArgandTimeUs ready_us, start_us, duration_us;
@@ -20,7 +19,7 @@ typedef struct Message {
     ArgandStatusCoalesce coalesce;
     ArgandStatusState state;
     bool important, acknowledged;
-    Action actions[ARGAND_STATUS_MAX_ACTIONS];
+    Action *actions;                   /* action_count of them, or NULL. */
     size_t action_count;
 } Message;
 
@@ -28,13 +27,15 @@ typedef struct Area {
     ArgandAllocator allocator;
     ArgandNodeId node;
     ArgandStatusAreaOptions options;
-    Message messages[MAX_MESSAGES];
-    size_t count;
+    Message *messages;                 /* count of capacity, from the allocator. */
+    size_t count, capacity;
     uint64_t next_id, next_sequence;
     ArgandTimeUs available_us, now;
 } Area;
 
 ARGAND_DECLARE_ALIGNMENT(Area);
+ARGAND_DECLARE_ALIGNMENT(Message);
+ARGAND_DECLARE_ALIGNMENT(Action);
 
 static double smoothstep(double p)
 {
@@ -56,8 +57,10 @@ static size_t cluster_count(ArgandByteView text)
 static void free_message(Area *a, Message *m)
 {
     if (m->text) argand_release(&a->allocator,m->text,m->bytes ? m->bytes : 1,1);
-    for (size_t i = 0; i < m->action_count; ++i)
+    for (size_t i = 0; m->actions && i < m->action_count; ++i)
         if (m->actions[i].label) argand_release(&a->allocator,m->actions[i].label,m->actions[i].bytes ? m->actions[i].bytes : 1,1);
+    if (m->actions) argand_release(&a->allocator,m->actions,m->action_count*sizeof(*m->actions),ARGAND_ALIGNMENT(Action));
+    if (m->key) argand_release(&a->allocator,m->key,m->key_bytes,1);
     memset(m,0,sizeof(*m));
 }
 
@@ -393,6 +396,7 @@ static void dispose_area(void *value)
     Area *a = value;
     const ArgandAllocator allocator = a->allocator;
     for (size_t i = 0; i < a->count; ++i) free_message(a,&a->messages[i]);
+    if (a->messages) argand_release(&allocator,a->messages,a->capacity*sizeof(*a->messages),ARGAND_ALIGNMENT(Message));
     argand_release(&allocator,a,sizeof(*a),ARGAND_ALIGNMENT(Area));
 }
 
@@ -456,6 +460,42 @@ ArgandResult argand_status_area_set(ArgandTree *tree, ArgandNodeId node, const A
     return ARGAND_RESULT_OK;
 }
 
+static size_t limit_of(uint32_t set, uint32_t stock) { return set ? set : stock; }
+
+/* Forget the oldest finished message, keeping the order of the rest; an important one waits for its
+ * acknowledgement. False when none can go. */
+static bool forget_finished(Area *a)
+{
+    size_t oldest = SIZE_MAX;
+    for (size_t i = 0; i < a->count; ++i)
+        if (a->messages[i].state >= ARGAND_STATUS_EXPIRED && (!a->messages[i].important || a->messages[i].acknowledged) &&
+            (oldest == SIZE_MAX || a->messages[i].sequence < a->messages[oldest].sequence)) oldest = i;
+    if (oldest == SIZE_MAX) return false;
+    free_message(a,&a->messages[oldest]);
+    memmove(&a->messages[oldest],&a->messages[oldest + 1],(a->count - oldest - 1)*sizeof(*a->messages));
+    --a->count;
+    return true;
+}
+
+/* Room for one more message within the limit: forget finished ones past it, then grow the storage. */
+static ArgandResult room(Area *a)
+{
+    const size_t most = limit_of(a->options.max_messages,ARGAND_STATUS_MAX_MESSAGES);
+    while (a->count >= most && forget_finished(a)) {}
+    if (a->count >= most) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (a->count < a->capacity) return ARGAND_RESULT_OK;
+    size_t next = a->capacity ? a->capacity * 2 : 8;
+    if (next > most) next = most;
+    if (next > SIZE_MAX / sizeof(*a->messages)) return ARGAND_RESULT_OUT_OF_RANGE;
+    Message *grown = argand_allocate(&a->allocator,next*sizeof(*grown),ARGAND_ALIGNMENT(Message));
+    if (!grown) return ARGAND_RESULT_ALLOCATION_FAILED;
+    if (a->count) memcpy(grown,a->messages,a->count*sizeof(*grown));
+    if (a->messages) argand_release(&a->allocator,a->messages,a->capacity*sizeof(*a->messages),ARGAND_ALIGNMENT(Message));
+    a->messages = grown;
+    a->capacity = next;
+    return ARGAND_RESULT_OK;
+}
+
 static char *copy(Area *a, ArgandByteView text)
 {
     char *out = argand_allocate(&a->allocator,text.count ? text.count : 1,1);
@@ -487,10 +527,14 @@ ArgandResult argand_status_post(ArgandTree *tree, ArgandNodeId node, const Argan
     const ArgandStatusMessage *n = message;
     if (!n || (n->text.count && !n->text.data) || argand_utf8_validate(n->text,NULL) != ARGAND_RESULT_OK ||
         n->mode > ARGAND_STATUS_VERTICAL_FADE || n->priority > 100 || n->coalesce > ARGAND_STATUS_COALESCE_REPLACE_QUEUED ||
-        n->action_count > ARGAND_STATUS_MAX_ACTIONS || (n->action_count && !n->actions) || n->key.count > KEY_BYTES ||
+        (n->action_count && !n->actions) ||
         (n->key.count && !n->key.data) || (n->coalesce && (!n->key.count || n->important)) ||
         (n->dwell_per_cluster_us && n->duration_us) || n->min_duration_us > n->max_duration_us)
         return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (n->action_count > limit_of(a->options.max_actions,ARGAND_STATUS_MAX_ACTIONS) ||
+        n->action_count > SIZE_MAX / sizeof(Action) ||
+        n->key.count > limit_of(a->options.max_key_bytes,ARGAND_STATUS_MAX_KEY_BYTES))
+        return ARGAND_RESULT_OUT_OF_RANGE;
     for (size_t i = 0; i < n->action_count; ++i) {
         if (!n->actions[i].id || !n->actions[i].label.count || !n->actions[i].label.data ||
             argand_utf8_validate(n->actions[i].label,NULL) != ARGAND_RESULT_OK || !isfinite(n->actions[i].value))
@@ -510,7 +554,7 @@ ArgandResult argand_status_post(ArgandTree *tree, ArgandNodeId node, const Argan
     if (n->coalesce) {
         for (size_t i = 0; i < a->count; ++i) {
             Message *m = &a->messages[i];
-            if (m->state >= ARGAND_STATUS_EXPIRED || strlen(m->key) != n->key.count || memcmp(m->key,n->key.data,n->key.count) ||
+            if (m->state >= ARGAND_STATUS_EXPIRED || m->key_bytes != n->key.count || memcmp(m->key,n->key.data,n->key.count) ||
                 (n->coalesce == ARGAND_STATUS_COALESCE_REPLACE_QUEUED && m->state != ARGAND_STATUS_QUEUED)) continue;
             if (!replace || m->sequence < replace->sequence) replace = m;
         }
@@ -535,7 +579,8 @@ ArgandResult argand_status_post(ArgandTree *tree, ArgandNodeId node, const Argan
         for (size_t i = 0; i < a->count && !slot; ++i) if (a->messages[i].id == ident) slot = &a->messages[i];
         if (slot && slot->important && !slot->acknowledged) return ARGAND_RESULT_INVALID_ARGUMENT;
         if (!slot) {
-            if (a->count == MAX_MESSAGES) return ARGAND_RESULT_OUT_OF_RANGE;
+            const ArgandResult made = room(a);
+            if (made != ARGAND_RESULT_OK) return made;
             slot = &a->messages[a->count++];
             memset(slot,0,sizeof(*slot));
             slot->sequence = 0;
@@ -544,11 +589,23 @@ ArgandResult argand_status_post(ArgandTree *tree, ArgandNodeId node, const Argan
     Message fresh = {0};
     fresh.text = copy(a,n->text);
     bool failed = !fresh.text;
+    if (!failed && n->key.count) {
+        fresh.key = copy(a,n->key);
+        fresh.key_bytes = n->key.count;
+        failed = !fresh.key;
+    }
+    if (!failed && n->action_count) {
+        fresh.actions = argand_allocate(&a->allocator,n->action_count*sizeof(*fresh.actions),ARGAND_ALIGNMENT(Action));
+        failed = !fresh.actions;
+        if (!failed) {
+            memset(fresh.actions,0,n->action_count*sizeof(*fresh.actions));
+            fresh.action_count = n->action_count;
+        }
+    }
     for (size_t i = 0; i < n->action_count && !failed; ++i) {
         fresh.actions[i] = (Action){n->actions[i].id,copy(a,n->actions[i].label),n->actions[i].label.count,
                                     n->actions[i].value,n->actions[i].dismiss,false};
         failed = !fresh.actions[i].label;
-        fresh.action_count = i + 1;
     }
     if (failed) {
         free_message(a,&fresh);
@@ -558,7 +615,6 @@ ArgandResult argand_status_post(ArgandTree *tree, ArgandNodeId node, const Argan
     fresh.id = ident;
     fresh.bytes = n->text.count;
     fresh.clusters = clusters;
-    memcpy(fresh.key,n->key.data ? n->key.data : "",n->key.count);
     fresh.mode = n->mode;
     fresh.priority = n->priority;
     fresh.ready_us = fresh.start_us = n->ready_us ? n->ready_us : now;

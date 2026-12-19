@@ -41,15 +41,16 @@ static ArgandResult warp_star(void *user, const ArgandBackdropView *view, int32_
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult warp_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double z, ArgandStarLook *out)
+static ArgandResult warp_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double z, ArgandStarLook *out,
+                             ArgandStarMark *marks, size_t capacity)
 {
-    (void)view; (void)distance;
+    (void)view; (void)distance; (void)capacity;   /* one mark */
     const double v = 1 - z / 70, a = v < .18 ? .18 : v > 1 ? 1 : v;
     ArgandRgba ink;
     const ArgandResult r = argand_window_palette_ink(argand_window_background_palette(user), star->hue, &ink);
     if (r) return r;
     *out = (ArgandStarLook){.color = ink, .mark_count = 1, .trail_alpha = a};
-    out->marks[0] = (ArgandStarMark){.alpha = a, .scalar = z < 8 ? '*' : z < 20 ? 0x2219 : 0xb7};
+    marks[0] = (ArgandStarMark){.alpha = a, .scalar = z < 8 ? '*' : z < 20 ? 0x2219 : 0xb7};
     return ARGAND_RESULT_OK;
 }
 
@@ -114,15 +115,16 @@ static ArgandResult observatory_star(void *user, const ArgandBackdropView *view,
 }
 
 /* A trail when its far end projects; otherwise one braille dot. */
-static ArgandResult observatory_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double z, ArgandStarLook *out)
+static ArgandResult observatory_look(void *user, const ArgandBackdropView *view, const ArgandStar *star, double distance, double z, ArgandStarLook *out,
+                                    ArgandStarMark *marks, size_t capacity)
 {
-    (void)view; (void)distance;
+    (void)view; (void)distance; (void)capacity;   /* one mark */
     const double v = 1 - z / 55, a = v < .15 ? .15 : v > 1 ? 1 : v;
     ArgandRgba ink;
     const ArgandResult r = argand_window_palette_ink(argand_window_background_palette(user), star->hue, &ink);
     if (r) return r;
     *out = (ArgandStarLook){.color = ink, .mark_count = 1, .trail_alpha = a};
-    out->marks[0] = (ArgandStarMark){.alpha = a, .dot = true, .when = ARGAND_STAR_MARK_WITHOUT_TRAIL};
+    marks[0] = (ArgandStarMark){.alpha = a, .dot = true, .when = ARGAND_STAR_MARK_WITHOUT_TRAIL};
     return ARGAND_RESULT_OK;
 }
 

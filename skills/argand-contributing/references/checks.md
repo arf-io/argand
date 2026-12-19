@@ -6,7 +6,7 @@ while you work; read the result before you rely on it.
 | Check | Command | Proves | When it fails |
 |---|---|---|---|
 | The SDK builds and its tests pass | `cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug && cmake --build build -j && ctest --test-dir build --output-on-failure` | the library and every contract test | read the first failing test's output, not the summary |
-| The applications build and their tests pass | `cmake --install build --prefix "$PWD/install" && cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH="$PWD/install" && cmake --build build-apps -j && ctest --test-dir build-apps --output-on-failure` | the Gallery, the Studio and the exhibits against the installed SDK | a stale install is the usual cause: install again |
+| The applications build and their tests pass | `cmake --install build --prefix "$PWD/install" && cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH="$PWD/install" && cmake --build build-apps -j && ctest --test-dir build-apps --output-on-failure` | the Gallery, Argand Stage and the exhibits against the installed SDK | a stale install is the usual cause: install again |
 | Coverage of what you changed | `python3 tools/coverage.py --since origin/main --min 70` | tests run at least 70% of the lines you added or altered in each file under `src/` | add tests for the branches it lists; it builds with clang's source-based coverage |
 | Bundled math | `python3 tools/use_bundled_math.py --check` | library code calls `argand_*` math only; it must report 0 | replace the C library call it names |
 | Binding API is current | `python3 tools/generate_binding_api.py` (and `--check`) | the generated declarations match the public headers | commit what it regenerates, then update the typed wrappers |

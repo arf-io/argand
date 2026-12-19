@@ -16,6 +16,6 @@ void argand_model_shapes_destroy(ModelShapes *shapes);
 void argand_model_shapes_forget(ModelShapes *shapes);
 ArgandResult argand_model_shapes_paint(ModelShapes *shapes, const ArgandModelViewOptions *options, const ArgandSpatialTransform *pose,
                                        const ArgandSpatialCamera *camera, const ArgandSpatialProjection *projection, ArgandPaintContext *context, ArgandCellSize size,
-                                       ArgandSamplingMode mode);
+                                       ArgandGlyphStyle mode);
 
 #endif

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds all of Argand: the SDK in build/, its installed copy in install/, and the Gallery and the Studio in build-apps/.
+# Builds all of Argand: the SDK in build/, its installed copy in install/, and the Gallery and Argand Stage in build-apps/.
 # ./build-argand-now --help lists the options.
 #
 # It needs CMake, a C compiler and a build tool. What this computer does not have it offers to download from its makers,

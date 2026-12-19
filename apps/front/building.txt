@@ -463,76 +463,76 @@
 7.74 4 [ 55%] Building C object gallery/CMakeFiles/argand_exhibits.dir/exhibit_list.c.o
 8.15 4 [ 56%] Linking C static library libargand_exhibits.a
 8.20 4 [ 56%] Built target argand_exhibits
-8.25 4 [ 57%] Building C object studio/CMakeFiles/argand-studio.dir/stage.c.o
+8.25 4 [ 57%] Building C object studio/CMakeFiles/argand-stage.dir/stage.c.o
 8.25 4 [ 57%] Building C object front/CMakeFiles/argand-front.dir/wall.c.o
 8.25 4 [ 57%] Building C object gallery/CMakeFiles/argand-play.dir/__/players/c/main.c.o
 8.25 4 [ 57%] Building C object gallery/CMakeFiles/argand-gallery.dir/hall.c.o
-8.25 4 [ 58%] Building C object studio/CMakeFiles/argand-studio.dir/main.c.o
+8.25 4 [ 58%] Building C object studio/CMakeFiles/argand-stage.dir/main.c.o
 8.25 4 [ 60%] Building C object gallery/CMakeFiles/argand-gallery.dir/main.c.o
 8.25 4 [ 60%] Building C object front/CMakeFiles/argand-front.dir/main.c.o
 8.25 4 [ 61%] Building C object gallery/CMakeFiles/argand-gallery.dir/side.c.o
-8.25 4 [ 61%] Building C object studio/CMakeFiles/argand-studio.dir/studio.c.o
-8.25 4 [ 62%] Building C object studio/CMakeFiles/argand-studio.dir/form.c.o
-8.35 4 [ 62%] Building C object studio/CMakeFiles/argand-studio.dir/layers.c.o
-8.41 4 [ 63%] Building C object studio/CMakeFiles/argand-studio.dir/pieces.c.o
+8.25 4 [ 61%] Building C object studio/CMakeFiles/argand-stage.dir/studio.c.o
+8.25 4 [ 62%] Building C object studio/CMakeFiles/argand-stage.dir/form.c.o
+8.35 4 [ 62%] Building C object studio/CMakeFiles/argand-stage.dir/layers.c.o
+8.41 4 [ 63%] Building C object studio/CMakeFiles/argand-stage.dir/pieces.c.o
 8.46 4 [ 64%] Linking C executable argand-play
-8.46 4 [ 65%] Building C object studio/CMakeFiles/argand-studio.dir/library.c.o
+8.46 4 [ 65%] Building C object studio/CMakeFiles/argand-stage.dir/library.c.o
 8.46 4 [ 66%] Linking C executable argand-gallery
-8.51 4 [ 66%] Building C object studio/CMakeFiles/argand-studio.dir/timeline.c.o
+8.51 4 [ 66%] Building C object studio/CMakeFiles/argand-stage.dir/timeline.c.o
 8.51 4 [ 67%] Linking C executable argand-front
 8.67 4 [ 67%] Built target argand-play
-8.67 4 [ 68%] Building C object studio/CMakeFiles/argand-studio.dir/codegen.c.o
-8.72 4 [ 69%] Building C object studio/CMakeFiles/argand-studio.dir/project.c.o
+8.67 4 [ 68%] Building C object studio/CMakeFiles/argand-stage.dir/codegen.c.o
+8.72 4 [ 69%] Building C object studio/CMakeFiles/argand-stage.dir/project.c.o
 8.72 4 [ 69%] Built target argand-gallery
-8.72 4 [ 69%] Building C object studio/CMakeFiles/argand-studio.dir/vocab.c.o
+8.72 4 [ 69%] Building C object studio/CMakeFiles/argand-stage.dir/vocab.c.o
 8.72 4 [ 69%] Built target argand-front
-8.77 4 [ 70%] Building C object studio/CMakeFiles/argand-studio.dir/sj.c.o
-8.77 4 [ 71%] Building C object studio/CMakeFiles/argand-studio.dir/resources.c.o
-8.77 4 [ 71%] Building C object studio/CMakeFiles/argand-studio.dir/colors.c.o
-8.93 4 [ 72%] Building C object studio/CMakeFiles/argand-studio.dir/relations.c.o
-8.98 4 [ 73%] Building C object studio/CMakeFiles/argand-studio.dir/packs.c.o
-9.03 4 [ 74%] Building C object studio/CMakeFiles/argand-studio.dir/examples.c.o
-9.03 4 [ 74%] Building C object studio/CMakeFiles/argand-studio.dir/board.c.o
-9.09 4 [ 75%] Building C object studio/CMakeFiles/argand-studio.dir/fonts.c.o
-9.09 4 [ 75%] Building C object studio/CMakeFiles/argand-studio.dir/import.c.o
-9.09 4 [ 76%] Building C object studio/CMakeFiles/argand-studio.dir/save.c.o
-9.14 4 [ 77%] Building C object studio/CMakeFiles/argand-studio.dir/escape.c.o
-9.14 4 [ 77%] Building C object studio/CMakeFiles/argand-studio.dir/slider.c.o
-9.24 4 [ 78%] Building C object studio/CMakeFiles/argand-studio.dir/typing.c.o
-9.24 4 [ 79%] Building C object studio/CMakeFiles/argand-studio.dir/words.c.o
-9.24 4 [ 79%] Building C object studio/CMakeFiles/argand-studio.dir/grids.c.o
-9.24 4 [ 80%] Building C object studio/CMakeFiles/argand-studio.dir/colorpicker.c.o
-9.29 4 [ 81%] Building C object studio/CMakeFiles/argand-studio.dir/submission.c.o
-9.29 4 [ 81%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_argand_app_h.c.o
-9.29 4 [ 82%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_argand_app_rs.c.o
-9.35 4 [ 83%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_argand_app_go.c.o
-9.40 4 [ 83%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_argand_app_py.c.o
-9.40 4 [ 84%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_argand_app_ts.c.o
-9.40 4 [ 84%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_tdfiglet_fonts.c.o
-9.40 4 [ 85%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_starters_json.c.o
-9.45 4 [ 86%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_samples_json.c.o
-9.45 4 [ 87%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_operations.c.o
-9.45 4 [ 87%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_writing.c.o
-9.45 4 [ 88%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_sky.c.o
-9.45 4 [ 89%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_windows.c.o
-9.50 4 [ 89%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_motion.c.o
-9.50 4 [ 90%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_interaction.c.o
-9.50 4 [ 91%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_color_picker.c.o
-9.50 4 [ 91%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_flights.c.o
-9.55 4 [ 92%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_departures.c.o
-9.55 4 [ 93%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_logbook.c.o
-9.55 4 [ 93%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_oblique.c.o
-9.55 4 [ 94%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_orrery.c.o
-9.55 4 [ 94%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_prompts.c.o
-9.55 4 [ 95%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_palettes.c.o
-9.60 4 [ 96%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_radio.c.o
-9.60 4 [ 96%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_ramps.c.o
-9.60 4 [ 97%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_signal.c.o
-9.65 4 [ 98%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_tidewatch.c.o
-9.65 4 [ 98%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_starwrite.c.o
-9.65 4 [ 99%] Building C object studio/CMakeFiles/argand-studio.dir/embed/embedded_pack_exhibit_writing.c.o
-9.65 4 [100%] Building C object studio/CMakeFiles/argand-studio.dir/embed/packs_list.c.o
-9.70 4 [100%] Linking C executable argand-studio
+8.77 4 [ 70%] Building C object studio/CMakeFiles/argand-stage.dir/sj.c.o
+8.77 4 [ 71%] Building C object studio/CMakeFiles/argand-stage.dir/resources.c.o
+8.77 4 [ 71%] Building C object studio/CMakeFiles/argand-stage.dir/colors.c.o
+8.93 4 [ 72%] Building C object studio/CMakeFiles/argand-stage.dir/relations.c.o
+8.98 4 [ 73%] Building C object studio/CMakeFiles/argand-stage.dir/packs.c.o
+9.03 4 [ 74%] Building C object studio/CMakeFiles/argand-stage.dir/examples.c.o
+9.03 4 [ 74%] Building C object studio/CMakeFiles/argand-stage.dir/board.c.o
+9.09 4 [ 75%] Building C object studio/CMakeFiles/argand-stage.dir/fonts.c.o
+9.09 4 [ 75%] Building C object studio/CMakeFiles/argand-stage.dir/import.c.o
+9.09 4 [ 76%] Building C object studio/CMakeFiles/argand-stage.dir/save.c.o
+9.14 4 [ 77%] Building C object studio/CMakeFiles/argand-stage.dir/escape.c.o
+9.14 4 [ 77%] Building C object studio/CMakeFiles/argand-stage.dir/slider.c.o
+9.24 4 [ 78%] Building C object studio/CMakeFiles/argand-stage.dir/typing.c.o
+9.24 4 [ 79%] Building C object studio/CMakeFiles/argand-stage.dir/words.c.o
+9.24 4 [ 79%] Building C object studio/CMakeFiles/argand-stage.dir/grids.c.o
+9.24 4 [ 80%] Building C object studio/CMakeFiles/argand-stage.dir/colorpicker.c.o
+9.29 4 [ 81%] Building C object studio/CMakeFiles/argand-stage.dir/submission.c.o
+9.29 4 [ 81%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_argand_app_h.c.o
+9.29 4 [ 82%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_argand_app_rs.c.o
+9.35 4 [ 83%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_argand_app_go.c.o
+9.40 4 [ 83%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_argand_app_py.c.o
+9.40 4 [ 84%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_argand_app_ts.c.o
+9.40 4 [ 84%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_tdfiglet_fonts.c.o
+9.40 4 [ 85%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_starters_json.c.o
+9.45 4 [ 86%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_samples_json.c.o
+9.45 4 [ 87%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_operations.c.o
+9.45 4 [ 87%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_writing.c.o
+9.45 4 [ 88%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_sky.c.o
+9.45 4 [ 89%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_windows.c.o
+9.50 4 [ 89%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_motion.c.o
+9.50 4 [ 90%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_interaction.c.o
+9.50 4 [ 91%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_color_picker.c.o
+9.50 4 [ 91%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_flights.c.o
+9.55 4 [ 92%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_departures.c.o
+9.55 4 [ 93%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_logbook.c.o
+9.55 4 [ 93%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_oblique.c.o
+9.55 4 [ 94%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_orrery.c.o
+9.55 4 [ 94%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_prompts.c.o
+9.55 4 [ 95%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_palettes.c.o
+9.60 4 [ 96%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_radio.c.o
+9.60 4 [ 96%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_ramps.c.o
+9.60 4 [ 97%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_signal.c.o
+9.65 4 [ 98%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_tidewatch.c.o
+9.65 4 [ 98%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_starwrite.c.o
+9.65 4 [ 99%] Building C object studio/CMakeFiles/argand-stage.dir/embed/embedded_pack_exhibit_writing.c.o
+9.65 4 [100%] Building C object studio/CMakeFiles/argand-stage.dir/embed/packs_list.c.o
+9.70 4 [100%] Linking C executable argand-stage
 9.76 4 ld: warning: ignoring duplicate libraries: '../kit/libargand_kit.a'
-9.81 4 [100%] Built target argand-studio
+9.81 4 [100%] Built target argand-stage
 9.86 4 <

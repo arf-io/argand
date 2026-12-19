@@ -125,9 +125,9 @@ static const ArgandSceneCallback band = {
 The document names it where a stock sky would go:
 
 ```json
-[{"op": "backdrop", "id": "bg", "frameUs": 33000,
+[{"op": "backdrop", "id": "bg", "frameUs": 16666,
   "layers": [{"kind": "field", "field": {"formula": {"callback": "scan-band", "params": {"periodSeconds": 3}},
-                                         "grid": "half"}}],
+                                         "grid": "half-block"}}],
   "view": {"background": "#0c0d16"}}]
 ```
 
@@ -138,7 +138,7 @@ cells differ between 0.5 s and 1.5 s; `"periodSeconds": 0` is refused as
 `element bg.formula: Callback rejected its parameters`, and a misspelt
 name as `$[0].layers[0].field.formula: No registered callback of this kind`.
 
-The Studio's three formulas are stock callbacks of the scene
+Argand Stage's three formulas are stock callbacks of the scene
 (`src/scene_formulas.c`): `argand-weave` is `panel-content`,
 `argand-sway` a `panel-mesh` provider and `argand-tide` a
 `subcell-sample` formula; `--help-doc` lists them with `"stock": true`.

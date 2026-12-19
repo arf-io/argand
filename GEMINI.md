@@ -15,7 +15,7 @@ that moves. Do not describe a screen you have not looked at, and do not
 accept "the command exited 0" as proof that a screen is right: a document
 can be accepted and still draw nothing.
 
-For interaction, drive the Gallery or the Studio with `--script` and dump
+For interaction, drive the Gallery or Argand Stage with `--script` and dump
 frames along the way. For the web page, serve `dist-site/` on a port of
 your own and check that the server you are talking to is yours before you
 trust a screenshot.

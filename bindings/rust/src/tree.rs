@@ -421,8 +421,8 @@ impl Tree {
             kind,
             padding,
             gap: 0,
-            horizontal: raw::ARGAND_BOX_START,
-            vertical: raw::ARGAND_BOX_START,
+            horizontal: raw::ARGAND_ALIGN_START,
+            vertical: raw::ARGAND_ALIGN_START,
             fallback: raw::ArgandBoxItem {
                 columns: raw::ArgandExtentRange {
                     min: 0,

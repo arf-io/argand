@@ -1,7 +1,8 @@
 # Panel transition recipes
 
-To make a panel open, move or close, first paint it into a frame of its own,
-then show that frame, or a part of it, on the screen. A pose moves, scales,
+A panel can slide in, open like the aperture of a camera, or come apart in pieces
+that each go their own way. To make one do so, first paint it into a frame of its
+own, then show that frame, or a part of it, on the screen. A pose moves, scales,
 turns and fades it. A remap decides, cell by cell, which part of the panel is
 seen there and how strongly. Several pieces of one panel can move on their own
 and still be clipped to the same place.
