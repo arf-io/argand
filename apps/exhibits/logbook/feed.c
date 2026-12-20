@@ -499,7 +499,7 @@ static void open_place(Room *room, const LogPlace *place)
 static void find_log(Room *room)
 {
     static const char *const everybody[] = {"/var/log/pacman.log", "/var/log/dpkg.log", "/var/log/dnf.log", "/var/log/install.log"};
-    const char *named = ak_setting("LOG");
+    const char *named = argand_kit_setting("LOG");
     if (named) {
         /* A file, a page's console kept in one, a folder to choose from, or one of the system's logs. */
         const int program = log_program_named(named);
@@ -510,7 +510,7 @@ static void find_log(Room *room)
         return;
     }
     if (readable(PAGE_LOG)) { room->page = room->page_only = true; snprintf(room->path, sizeof room->path, PAGE_LOG); return; }
-    if (getenv("AK_ANONYMOUS")) return;         /* pictures that are shared show nobody's machine */
+    if (getenv("ARGAND_KIT_ANONYMOUS")) return;  /* pictures that are shared show nobody's machine */
     for (size_t i = 0; i < sizeof everybody / sizeof *everybody && !room->path[0]; ++i)
         if (readable(everybody[i])) snprintf(room->path, sizeof room->path, "%s", everybody[i]);
 }
@@ -1102,7 +1102,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
     Room *room = exhibit->data;
     if (!room) return;
     /* Somebody who steps in and has named no log is asked for one, with what was found open behind the list. */
-    if (exhibit->visited && !room->asked && !room->page_only && !getenv("AK_ANONYMOUS")) choose_log(room);
+    if (exhibit->visited && !room->asked && !room->page_only && !getenv("ARGAND_KIT_ANONYMOUS")) choose_log(room);
     if (!room->looked || now - room->last_look >= LOOK_US) {
         const double before = room->now;
         room->looked = true;
@@ -1124,6 +1124,6 @@ const ExhibitSpec exhibit_logbook = {
     .id = "logbook", .title = "LOGBOOK",
     .line = "A log that you can search while it grows, with its newest 2000 entries at hand. In a browser it reads the console.",
     .medium = "plot \xc2\xb7 choice \xc2\xb7 text-effect (spans) \xc2\xb7 panel \xc2\xb7 label",
-    .story = AK_STORY_FROST, .document = doc_logbook, .open = open, .feed = feed, .close = close_room, .input = input, .back = back,
+    .story = ARGAND_KIT_STORY_FROST, .document = doc_logbook, .open = open, .feed = feed, .close = close_room, .input = input, .back = back,
     .code = EXHIBIT_SOURCES_logbook,
 };

@@ -65,11 +65,11 @@ cmp ref.cells go.cells
 |---|---|
 | `main.go` | arguments, `--list` |
 | `exhibit.go` | the exhibit: document, feed, and the feed / advance / render order of `exhibit_advance` |
-| `headless.go` | the exact clock and the dump format of `ak_dump_frame` |
+| `headless.go` | the exact clock and the dump format of `argand_kit_dump_frame` |
 | `terminal.go`, `tty.go`, `present.go` | the interactive loop, termios, and the differential presenter |
 | `exhibits.go` | one import per exhibit that has a Go feed |
 | `feed/` | the `Feed` interface (`Open`, `Feed`, `Close`) and its registry |
-| `kit/` | `Clamp`, `Smooth`, `Hash`, `Noise` (as `ak_*`) and `Sin` (`argand_sin`) |
+| `kit/` | `Clamp`, `Smooth`, `Hash`, `Noise` (as `argand_kit_*`) and `Sin` (`argand_sin`) |
 | `exhibits/<id>/feed.go` | symlinks to `apps/exhibits/<id>/feed.go` |
 
 The document's `steps` array is sent as one command, byte for byte. An exhibit

@@ -28,7 +28,7 @@ PRIMITIVES = {
     "_Bool", "char", "int", "unsigned int", "float", "double", "size_t", "ptrdiff_t",
     "uintptr_t", *(f"{sign}int{bits}_t" for sign in ("", "u") for bits in (8, 16, 32, 64)),
 }
-MACROS = {"ARGAND_ABI_VERSION", "ARGAND_CHOICE_NONE", "ARGAND_BIDI_REMOVED_LEVEL", "ARGAND_JSON_NONE", "ARGAND_DATA_NUMBER_LIMIT"}
+MACROS = {"ARGAND_ABI_VERSION", "ARGAND_CHOICE_NONE", "ARGAND_MENU_NONE", "ARGAND_TABS_NONE", "ARGAND_BREADCRUMB_NONE", "ARGAND_SPLIT_NONE", "ARGAND_BIDI_REMOVED_LEVEL", "ARGAND_JSON_NONE", "ARGAND_DATA_NUMBER_LIMIT"}
 OUTPUTS = ("bindings/go/raw_api.inc", "bindings/typescript/native/raw_api.inc")
 
 

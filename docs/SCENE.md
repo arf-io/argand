@@ -50,8 +50,9 @@ Common fields:
 mounts at the tree root, which holds one element), `role`, `enabled`,
 `focusable`, `hitTestable`, `ownColors` (the element and what is in it keep
 their colours when the scene is shown through a colour map, as a swatch
-must), `paintHook` (a registered paint hook) and `material` (a material
-resource, exclusive with `paintHook`).
+must), `paintHook` (a registered paint hook), `material` (a material
+resource, exclusive with `paintHook`) and `tip` (a tip shown beside the
+element by the nearest `tooltip` element it is inside; refused with none).
 `{"op":"remove","id":...}` removes an element and its descendants.
 `{"op":"focus","id":...}` moves focus to an element at the next render:
 to its node, or, when that node takes no focus, to the first node inside

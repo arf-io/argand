@@ -1,6 +1,15 @@
 #include "scene_fields.h"
 
 #include <argand/animation.h>
+#include <argand/menu.h>
+#include <argand/slider.h>
+#include <argand/modal.h>
+#include <argand/split.h>
+#include <argand/tabs.h>
+#include <argand/accordion.h>
+#include <argand/breadcrumb.h>
+#include <argand/pages.h>
+#include <argand/tooltip.h>
 
 #include <stdio.h>
 #include <stdarg.h>
@@ -26,6 +35,9 @@ static const ArgandSceneField common_fields[] = {
      .help = "Keep the element's colors, and those of what is in it, when the scene is shown through a color map: for a swatch, whose color is what it shows. Absent selects the op's own default: true for a color picker.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
     {.name = "paintHook", .type = ARGAND_SCENE_CALLBACK, .flags = ARGAND_SCENE_NULLABLE, .minimum = 0, .maximum = 0, .choices = "paint-hook", .fallback = NULL,
      .help = "A registered paint hook installed on the element's node.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
+    {.name = "tip", .type = ARGAND_SCENE_STRING, .flags = 0, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
+     .help = "A tip shown beside the element when the pointer rests on it, by the nearest tooltip element it is inside.",
+     .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
     {.name = "material", .type = ARGAND_SCENE_RESOURCE, .flags = ARGAND_SCENE_NULLABLE, .minimum = 0, .maximum = 0, .choices = "material", .fallback = NULL,
      .help = "A material resource coloring the node (its paint hook); not with paintHook.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
 };
@@ -614,11 +626,6 @@ ArgandResult argand_scene_unregister(ArgandScene *scene, const char *name)
 static CallbackEntry *find_callback(const ArgandScene *s, const char *name)
 {
     for (size_t i = 0; i < s->callback_count; i++) if (!strcmp(s->callbacks[i].name, name)) return &s->callbacks[i];
-    /* A document of an earlier version names the stock formulas so. */
-    static const char before[] = "nocturne-";  /* earlier */
-    if (strncmp(name, before, sizeof before - 1)) return NULL;
-    for (size_t i = 0; i < s->callback_count; i++)
-        if (s->callbacks[i].stock && !strncmp(s->callbacks[i].name, "argand-", 7) && !strcmp(s->callbacks[i].name + 7, name + sizeof before - 1)) return &s->callbacks[i];
     return NULL;
 }
 
@@ -2282,6 +2289,18 @@ static ArgandNodeId parent_node(ArgandScene *s, Model *m, const Element *e)
     return p ? p->node : (ArgandNodeId){0};
 }
 
+/* An element's tip goes to the nearest tooltip element it is inside; a tip with none around it is refused. */
+static ArgandResult apply_tip(ArgandScene *s, Model *m, const Element *e, const ArgandSceneArgs *args, const char *at)
+{
+    const ArgandSceneArg tip = argand_scene_get(args, "tip");
+    const Element *host = scene_element(m, e->parent);
+    while (host && strcmp(host->op, "tooltip")) host = scene_element(m, host->parent);
+    if (!host || !node_alive(s, host->node))
+        return argand_scene_present(tip) ? scene_fail(s, at, "A tip shows only inside a tooltip element") : ARGAND_RESULT_OK;
+    const ArgandByteView text = argand_scene_present(tip) ? argand_scene_text(tip) : (ArgandByteView){0};
+    return argand_tooltip_set(s->tree, host->node, e->node, text) ? scene_fail(s, at, "Tip rejected") : ARGAND_RESULT_OK;
+}
+
 static ArgandResult property_value(ArgandScene *s, ArgandNodeId node, const ArgandSceneField *f, const ArgandJson *j, uint32_t token,
                                    ArgandPropertyAssignment *out, char **owned)
 {
@@ -2518,6 +2537,7 @@ static ArgandResult realize_parts(ArgandScene *s, Model *m, Element *e, const ch
             e->hook = hook[0] ? dup(s, hook) : NULL;
         }
     }
+    if (!r) r = apply_tip(s, m, e, &args, at);
     if (!r) r = args_read(s, &args, at);
     if (!r) {
         scene_instances_drop(s, &e->instances);
@@ -3055,9 +3075,38 @@ ArgandResult argand_scene_dispatch(ArgandScene *scene, const ArgandEvent *event,
             argand_tree_pop_intent(scene->tree);
             continue;
         }
+        ArgandMenuChosen chosen;
+        size_t page;
+        ArgandSliderChange slid;
+        ArgandSplitMove moved;
+        ArgandAccordionToggled toggled;
+        size_t crumb, turned;
         if (view.intent.kind == ARGAND_INTENT_CONTROL && !argand_control_event_decode(view.intent, &control)) {
             snprintf(what, sizeof what, "%s", control_name(control.kind));
             value = (double)control.value;
+        } else if (view.intent.kind == ARGAND_INTENT_MENU && !argand_menu_chosen_decode(view.intent, &chosen)) {
+            snprintf(what, sizeof what, "menu-chosen");
+            value = (double)chosen.id;
+        } else if (view.intent.kind == ARGAND_INTENT_TABS && !argand_tabs_selected_decode(view.intent, &page)) {
+            snprintf(what, sizeof what, "tab-selected");
+            value = (double)page;
+        } else if (view.intent.kind == ARGAND_INTENT_SLIDER && !argand_slider_change_decode(view.intent, &slid)) {
+            snprintf(what, sizeof what, slid.thumb ? "slider-high-changed" : "slider-changed");
+            value = slid.thumb ? slid.high : slid.value;
+        } else if (view.intent.kind == ARGAND_INTENT_SPLIT && !argand_split_move_decode(view.intent, &moved)) {
+            snprintf(what, sizeof what, "split-moved");
+            value = (double)moved.at;
+        } else if (view.intent.kind == ARGAND_INTENT_ACCORDION && !argand_accordion_toggled_decode(view.intent, &toggled)) {
+            snprintf(what, sizeof what, toggled.open ? "section-opened" : "section-closed");
+            value = (double)toggled.index;
+        } else if (view.intent.kind == ARGAND_INTENT_BREADCRUMB && !argand_breadcrumb_chosen_decode(view.intent, &crumb)) {
+            snprintf(what, sizeof what, "crumb-chosen");
+            value = (double)crumb;
+        } else if (view.intent.kind == ARGAND_INTENT_PAGES && !argand_pages_chosen_decode(view.intent, &turned)) {
+            snprintf(what, sizeof what, "page-chosen");
+            value = (double)turned;
+        } else if (view.intent.kind == ARGAND_INTENT_MODAL_DISMISS) {
+            snprintf(what, sizeof what, "dismiss");
         } else snprintf(what, sizeof what, "intent-%08x", (unsigned)view.intent.kind);
         path = owner ? scene_built(scene, "/element/%s/%s", owner->id, what) : host ? scene_built(scene, "/host/%s/%s", host, what) :
                        scene_built(scene, "/host/node/%s", what);

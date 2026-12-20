@@ -1,6 +1,6 @@
 /* The Argand site.
  *
- * The colours are the app kit's Velvet Circuitry story (apps/kit/ak_color.c)
+ * The colours are the app kit's Velvet Circuitry story (apps/kit/kit_color.c)
  * and the type is the cell font, so the page and the frames the SDK draws
  * into it read as one surface. Nothing in this file moves: what moves on
  * the site is an Argand frame on a canvas. */

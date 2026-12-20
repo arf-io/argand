@@ -639,13 +639,13 @@ static bool tile_start(Tile *tile, int w, int h, ArgandTimeUs now)
 
 static bool tile_at(Tile *tile, ArgandTimeUs at)
 {
-    if (argand_scene_advance(tile->scene, at, ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) != ARGAND_RESULT_OK) return false;
+    if (argand_scene_advance(tile->scene, at, argand_kit_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) != ARGAND_RESULT_OK) return false;
     example_feed_run(tile->feed, at);
     if (tile->live) (void)argand_scene_feeds_run(tile->live, tile->scene, at);
     ArgandTree *tree = argand_scene_tree(tile->scene);
     const bool pending = !tile->frame || (tree && argand_tree_pending(tree) != ARGAND_INVALIDATE_NONE);
     const ArgandFrame *frame = NULL;
-    if (ak_scene_render(tile->scene, (ArgandCellSize){(uint32_t)tile->w, (uint32_t)tile->h}, &frame) != ARGAND_RESULT_OK) return false;
+    if (argand_kit_scene_render(tile->scene, (ArgandCellSize){(uint32_t)tile->w, (uint32_t)tile->h}, &frame) != ARGAND_RESULT_OK) return false;
     if (pending && tile->frame) { tile->moved = true; tile->changed = tile->from + at; }
     tile->frame = frame;
     return true;
@@ -654,7 +654,7 @@ static bool tile_at(Tile *tile, ArgandTimeUs at)
 static ArgandRgba ground(void)
 {
     unsigned r, g, b;
-    return sscanf(board.background, "#%2x%2x%2x", &r, &g, &b) == 3 ? (ArgandRgba){(uint8_t)r, (uint8_t)g, (uint8_t)b, 255} : ak_now()->ink;
+    return sscanf(board.background, "#%2x%2x%2x", &r, &g, &b) == 3 ? (ArgandRgba){(uint8_t)r, (uint8_t)g, (uint8_t)b, 255} : argand_kit_now()->ink;
 }
 
 /* A number for what a frame shows; zero where it shows nothing but its ground. */
@@ -811,23 +811,23 @@ void board_shuffle(ArgandTimeUs now)
 
 
 /* Show a tile's frame in w by h cells: as it is, in the middle, or where it is larger, small, or (crop) its middle. */
-static void show(const AkInk *ink, const Tile *tile, int x, int y, int w, int h, bool crop)
+static void show(const ArgandKitInk *ink, const Tile *tile, int x, int y, int w, int h, bool crop)
 {
     if (!tile->frame) return;
     if (crop && (tile->w > w || tile->h > h)) {
-        const AkInk room = ak_sub(ink, x, y, w, h);
-        ak_blit(&room, (w - tile->w) / 2, (h - tile->h) / 2, tile->w, tile->h, tile->frame, 1.0);
+        const ArgandKitInk room = argand_kit_sub(ink, x, y, w, h);
+        argand_kit_blit(&room, (w - tile->w) / 2, (h - tile->h) / 2, tile->w, tile->h, tile->frame, 1.0);
         return;
     }
-    if (tile->w > w || tile->h > h) { ak_thumb(ink, x, y, w, h, tile->frame, ak_now()->ink, 0.0); return; }
-    ak_blit(ink, x + (w - tile->w) / 2, y + (h - tile->h) / 2, tile->w, tile->h, tile->frame, 1.0);
+    if (tile->w > w || tile->h > h) { argand_kit_thumb(ink, x, y, w, h, tile->frame, argand_kit_now()->ink, 0.0); return; }
+    argand_kit_blit(ink, x + (w - tile->w) / 2, y + (h - tile->h) / 2, tile->w, tile->h, tile->frame, 1.0);
 }
 
-void board_paint(const AkInk *ink, int x, int y, int w, int h, AkHits *hits, int hit_tile, int hit_shuffle)
+void board_paint(const ArgandKitInk *ink, int x, int y, int w, int h, ArgandKitHits *hits, int hit_tile, int hit_shuffle)
 {
     if (!board_on() || w < 20 || h < 6) return;
-    const AkStory *s = ak_now();
-    const AkInk area = ak_sub(ink, x, y, w, h);
+    const ArgandKitStory *s = argand_kit_now();
+    const ArgandKitInk area = argand_kit_sub(ink, x, y, w, h);
     const Made *made = &board.base.made;
     /* A change of every colour takes no room of its own: it is shown on a picture. */
     const bool every = !strcmp(made->op, "color-reduction");
@@ -835,17 +835,17 @@ void board_paint(const AkInk *ink, int x, int y, int w, int h, AkHits *hits, int
     const bool screen = board.kind == BOARD_EXAMPLE || board.kind == BOARD_SAMPLE;
     const bool picture = screen || (fills(made->op) && !board.composite);
     /* What it is, and what it is for. */
-    const AkType head = {.fg = s->bright, .max = w - 22};
-    const int title = ak_type(&area, 0, 0, board.title, &head);
+    const ArgandKitType head = {.fg = s->bright, .max = w - 22};
+    const int title = argand_kit_type(&area, 0, 0, board.title, &head);
     static char said[4][240];
     const int told = h >= 18 ? words_in_lines(board.about, least(w, 238), said, h >= 30 ? 3 : 2) : 0, at = 1 + told + (h >= 18);
-    for (int k = 0; k < told; ++k) ak_text(&area, 0, 1 + k, said[k], s->dim);
-    const AkType about = {.fg = s->dim, .max = w - title - 24};
-    if (!told && w - title > 40) ak_type(&area, title + 2, 0, board.about, &about);
+    for (int k = 0; k < told; ++k) argand_kit_text(&area, 0, 1 + k, said[k], s->dim);
+    const ArgandKitType about = {.fg = s->dim, .max = w - title - 24};
+    if (!told && w - title > 40) argand_kit_type(&area, title + 2, 0, board.about, &about);
     const char *again = "other looks \xe2\x86\xbb";
-    ak_text(&area, w - ak_measure(again, 0), 0, again, s->c);
-    ak_hits_add(hits, &area, w - ak_measure(again, 0) - 1, 0, ak_measure(again, 0) + 1, 1, hit_shuffle, 0);
-    if (board.base.failed && !board.base.scene) { ak_text(&area, 0, at, board.about[0] ? board.about : "It could not be drawn.", s->bad); return; }
+    argand_kit_text(&area, w - argand_kit_measure(again, 0), 0, again, s->c);
+    argand_kit_hits_add(hits, &area, w - argand_kit_measure(again, 0) - 1, 0, argand_kit_measure(again, 0) + 1, 1, hit_shuffle, 0);
+    if (board.base.failed && !board.base.scene) { argand_kit_text(&area, 0, at, board.about[0] ? board.about : "It could not be drawn.", s->bad); return; }
 
     /* The thing itself: as wide as there is room for where it is a picture, and no taller than leaves half for its looks. */
     const int room = most(3, least((h - at) * 9 / 20, h - at - 7));
@@ -860,11 +860,11 @@ void board_paint(const AkInk *ink, int x, int y, int w, int h, AkHits *hits, int
     else if (base->scene && (base->w != sw || base->h != sh)) (void)tile_start(base, sw, sh, ink->now);
     tile_run(base, ink->now, ink->still);
     const bool base_on = board.focus < 0;
-    ak_clear(&area, 0, at, w, stage, ground());
+    argand_kit_clear(&area, 0, at, w, stage, ground());
     show(&area, base, (w - bw) / 2, at + (stage - least(bh, stage)) / 2, bw, least(bh, stage), false);
-    ak_text(&area, 0, at + stage, "as it is", base_on ? s->bright : s->dim);
-    if (base_on) ak_text(&area, ak_measure("as it is", 0) + 2, at + stage, screen ? "\xe2\x80\xb9 click to open it" : "\xe2\x80\xb9 click to place it", s->c);
-    ak_hits_add(hits, &area, 0, at, w, stage + 1, hit_tile, -1);
+    argand_kit_text(&area, 0, at + stage, "as it is", base_on ? s->bright : s->dim);
+    if (base_on) argand_kit_text(&area, argand_kit_measure("as it is", 0) + 2, at + stage, screen ? "\xe2\x80\xb9 click to open it" : "\xe2\x80\xb9 click to place it", s->c);
+    argand_kit_hits_add(hits, &area, 0, at, w, stage + 1, hit_tile, -1);
 
     /* The other looks: as many side by side as keep their width, and as tall as the thing is, within reason. */
     const int top = at + stage + 2, left = h - top;
@@ -901,16 +901,16 @@ void board_paint(const AkInk *ink, int x, int y, int w, int h, AkHits *hits, int
         if (line < 0 || line >= rows) continue;
         tile_run(tile, ink->now, ink->still);
         const bool on = k == board.focus;
-        ak_clear(&area, tx, ty, tw, th, ground());
+        argand_kit_clear(&area, tx, ty, tw, th, ground());
         /* What a picture is drawn with shows in its own size only. */
         show(&area, tile, tx, ty, tw, th, (picture && !screen) || tile->made.glyphs[0]);
-        if (on) ak_fill(&area, tx, ty + th, tw, 1, ak_alpha(s->c, 0.9));
-        const AkType caption = {.fg = on ? s->ink : s->dim, .max = tw};
-        ak_type(&area, tx, ty + th, tile->label, &caption);
-        ak_hits_add(hits, &area, tx, ty, tw, th + 1, hit_tile, k);
+        if (on) argand_kit_fill(&area, tx, ty + th, tw, 1, argand_kit_alpha(s->c, 0.9));
+        const ArgandKitType caption = {.fg = on ? s->ink : s->dim, .max = tw};
+        argand_kit_type(&area, tx, ty + th, tile->label, &caption);
+        argand_kit_hits_add(hits, &area, tx, ty, tw, th + 1, hit_tile, k);
     }
-    if (lines > rows) ak_textf(&area, w - 12, top - 1, s->dim, "%d\xe2\x80\x93%d of %d", board.scroll * columns + 1, least(board.count, (board.scroll + rows) * columns), board.count);
-    else if (board.waiting_at >= board.waiting_count && !board.count) ak_text(&area, 0, top, "It has no other look.", s->dim);
+    if (lines > rows) argand_kit_textf(&area, w - 12, top - 1, s->dim, "%d\xe2\x80\x93%d of %d", board.scroll * columns + 1, least(board.count, (board.scroll + rows) * columns), board.count);
+    else if (board.waiting_at >= board.waiting_count && !board.count) argand_kit_text(&area, 0, top, "It has no other look.", s->dim);
 }
 
 /* ---- choosing -------------------------------------------------------- */

@@ -20,7 +20,7 @@ serialized state and wire formats.
 
 ## Link the installed components
 
-`find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS argand)` loads the
+`find_package(Argand 0.4 CONFIG REQUIRED COMPONENTS argand)` loads the
 portable core. `Argand_INSTALLED_COMPONENTS` lists the installed CMake
 component names. `Argand_<component>_FOUND` is a boolean for each of
 `argand`, `posix_host`, `web_host`, `gtk_host`, `windows_host`, `graph`, `spatial` and `simulation`. Add the names

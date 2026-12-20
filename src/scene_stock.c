@@ -2,6 +2,16 @@
 #include "canvas_internal.h"
 
 #include <argand/color_reduction.h>
+#include <argand/menu.h>
+#include <argand/slider.h>
+#include <argand/split.h>
+#include <argand/tooltip.h>
+#include <argand/tabs.h>
+#include <argand/accordion.h>
+#include <argand/breadcrumb.h>
+#include <argand/pages.h>
+#include <argand/toasts.h>
+#include <argand/palette_command.h>
 #include <argand/notification.h>
 #include <argand/stage_look.h>
 #include <argand/viewport.h>
@@ -459,6 +469,375 @@ static ArgandResult op_choice(ArgandSceneContext *c, const ArgandSceneArgs *a, v
     return r;
 }
 
+#define MENU_ITEM_FIELDS \
+    FLD("label", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, "What the bar name or row says."), \
+    FLD("shortcut", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, "Keys shown at the right of the row; the program reads them itself."), \
+    FLD("id", ARGAND_SCENE_INTEGER, B, 0, 9007199254740991.0, NULL, NULL, "The number menu-chosen carries when it is chosen."), \
+    FLD("separator", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "A line between groups instead of an item; never on the bar."), \
+    FLD("disabled", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Shown, never chosen and never opened."), \
+    FLD("checked", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Drawn with the checkbox's mark.")
+#define MENU_ITEMS(fields_, help_) \
+    {.name = "items", .type = ARGAND_SCENE_OBJECT, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, \
+     .help = help_, .fields = fields_, .field_count = COUNT(fields_), .min_items = 0, .max_items = 4096, .property = 0}
+static const ArgandSceneField menu_item3_fields[] = {MENU_ITEM_FIELDS};
+static const ArgandSceneField menu_item2_fields[] = {MENU_ITEM_FIELDS, MENU_ITEMS(menu_item3_fields, "Its own list, beside its row.")};
+static const ArgandSceneField menu_item1_fields[] = {MENU_ITEM_FIELDS, MENU_ITEMS(menu_item2_fields, "Its own list, beside its row.")};
+static const ArgandSceneField menu_item0_fields[] = {MENU_ITEM_FIELDS, MENU_ITEMS(menu_item1_fields, "Its own list, beside its row.")};
+static const ArgandSceneField menu_fields[] = {
+    MENU_ITEMS(menu_item0_fields, "The names on the bar; each one's items are its list, and an item's items its own list, four deep."),
+    FLD("hideBar", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "No bar row: the menu opens only at the pointer, from the program."),
+    FLD("ascii", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Frame the lists with ASCII rather than light lines."),
+    OBJ("style", control_style_fields, "Colors of the bar and rows: normal, engaged for the highlighted one; marks and width as for controls."),
+};
+
+static size_t menu_count(ArgandSceneArg list)
+{
+    size_t n = 0;
+    for (size_t i = 0; argand_scene_present(list) && i < argand_scene_items(list); i++)
+        n += 1 + menu_count(argand_scene_member(argand_scene_item(list, i), "items"));
+    return n;
+}
+
+static void menu_flatten(ArgandSceneArg list, uint32_t depth, ArgandMenuItem *out, size_t *n)
+{
+    for (size_t i = 0; argand_scene_present(list) && i < argand_scene_items(list); i++) {
+        const ArgandSceneArg e = argand_scene_item(list, i);
+        out[(*n)++] = (ArgandMenuItem){.label = argand_scene_text(argand_scene_member(e, "label")),
+                                   .shortcut = argand_scene_text(argand_scene_member(e, "shortcut")), .depth = depth,
+                                   .id = (uint64_t)argand_scene_integer(argand_scene_member(e, "id")),
+                                   .flags = (argand_scene_bool(argand_scene_member(e, "separator")) ? ARGAND_MENU_SEPARATOR : 0u) |
+                                            (argand_scene_bool(argand_scene_member(e, "disabled")) ? ARGAND_MENU_DISABLED : 0u) |
+                                            (argand_scene_bool(argand_scene_member(e, "checked")) ? ARGAND_MENU_CHECKED : 0u)};
+        menu_flatten(argand_scene_member(e, "items"), depth + 1, out, n);
+    }
+}
+
+static ArgandResult op_menu(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandSceneArg list = argand_scene_get(a, "items");
+    const size_t n = menu_count(list);
+    ArgandMenuItem stack[64], *items = stack;
+    if (n > 64 && !(items = (ArgandMenuItem *)argand_heap_alloc(&c->scene->allocator, n * sizeof *items)))
+        return ARGAND_RESULT_ALLOCATION_FAILED;
+    size_t made = 0;
+    menu_flatten(list, 0, items, &made);
+    const ArgandControlStyle style = control_style_of(argand_scene_get(a, "style"));
+    const ArgandMenuOptions o = {.items = n ? items : NULL, .count = n, .hide_bar = argand_scene_bool(argand_scene_get(a, "hideBar")),
+                                 .ascii = argand_scene_bool(argand_scene_get(a, "ascii")), .style = &style};
+    const ArgandNodeId node = argand_scene_context_node(c);
+    ArgandNodeId out = node;
+    const ArgandResult r = node.tree ? argand_menu_configure(argand_scene_context_tree(c), node, &o) :
+        place(c, argand_menu_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, true), &o, &out), &out);
+    if (items != stack) argand_heap_free(&c->scene->allocator, items);
+    return r;
+}
+
+static const ArgandSceneField palette_command_fields[] = {
+    MENU_ITEMS(menu_item0_fields, "The commands, as a menu's items: each item without items of its own is a command, named by its path."),
+    FLD("query", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, "What is typed, on one line; absent keeps what a person typed."),
+    FLD("placeholder", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, "Drawn faded while the query is empty."),
+    FLD("ascii", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "ASCII rather than the stock glyphs."),
+    OBJ("style", control_style_fields, "Colors: normal, focused for the highlighted command, engaged for the characters matched."),
+};
+
+static ArgandResult op_palette_command(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandSceneArg list = argand_scene_get(a, "items");
+    const size_t n = menu_count(list);
+    ArgandMenuItem stack[64], *items = stack;
+    if (n > 64 && !(items = (ArgandMenuItem *)argand_heap_alloc(&c->scene->allocator, n * sizeof *items)))
+        return ARGAND_RESULT_ALLOCATION_FAILED;
+    size_t made = 0;
+    menu_flatten(list, 0, items, &made);
+    const ArgandControlStyle style = control_style_of(argand_scene_get(a, "style"));
+    const ArgandPaletteCommandOptions o = {.items = n ? items : NULL, .count = n,
+                                           .placeholder = argand_scene_text(argand_scene_get(a, "placeholder")),
+                                           .ascii = argand_scene_bool(argand_scene_get(a, "ascii")), .style = &style};
+    ArgandTree *tree = argand_scene_context_tree(c);
+    const ArgandNodeId node = argand_scene_context_node(c);
+    ArgandNodeId out = node;
+    ArgandResult r = node.tree ? argand_palette_command_configure(tree, node, &o) :
+        place(c, argand_palette_command_mount(tree, argand_scene_context_parent(c), mount_of(c, a, true), &o, &out), &out);
+    const ArgandSceneArg query = argand_scene_get(a, "query");
+    if (r == ARGAND_RESULT_OK && argand_scene_present(query)) {
+        r = argand_palette_command_set_query(tree, out, argand_scene_text(query));
+        if (r != ARGAND_RESULT_OK) r = argand_scene_context_fail(c, "query", "not one line of UTF-8");
+    }
+    if (items != stack) argand_heap_free(&c->scene->allocator, items);
+    return r;
+}
+
+static const ArgandSceneField tabs_fields[] = {
+    {.name = "names", .type = ARGAND_SCENE_STRING, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
+     .help = "One name per page; the pages are the element's children, in the same order.", .fields = NULL, .field_count = 0},
+    FLD("selected", ARGAND_SCENE_INTEGER, B, 0, 4095, NULL, "0", "The page shown first, counted from zero."),
+    FLD("ascii", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "End a row that does not fit with > and frame its list with ASCII."),
+    OBJ("style", control_style_fields, "Colors of the names: normal, engaged for the selected one, focused when the tabs hold focus."),
+};
+
+static ArgandResult op_tabs(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandSceneArg list = argand_scene_get(a, "names");
+    const size_t n = argand_scene_present(list) ? argand_scene_items(list) : 0;
+    ArgandByteView stack[32], *names = stack;
+    if (n > 32 && !(names = (ArgandByteView *)argand_heap_alloc(&c->scene->allocator, n * sizeof *names)))
+        return ARGAND_RESULT_ALLOCATION_FAILED;
+    for (size_t i = 0; i < n; i++) names[i] = argand_scene_text(argand_scene_item(list, i));
+    const ArgandControlStyle style = control_style_of(argand_scene_get(a, "style"));
+    const int64_t selected = argand_scene_integer(argand_scene_get(a, "selected"));
+    const ArgandTabsOptions o = {.names = n ? names : NULL, .count = n, .selected = (size_t)selected,
+                                 .ascii = argand_scene_bool(argand_scene_get(a, "ascii")), .style = &style};
+    const ArgandNodeId node = argand_scene_context_node(c);
+    ArgandNodeId out = node;
+    const ArgandResult r = node.tree ? argand_tabs_configure(argand_scene_context_tree(c), node, &o) :
+        place(c, argand_tabs_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, true), &o, &out), &out);
+    if (names != stack) argand_heap_free(&c->scene->allocator, names);
+    return r;
+}
+
+static const ArgandSceneField accordion_fields[] = {
+    {.name = "titles", .type = ARGAND_SCENE_STRING, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
+     .help = "One title per section; the bodies are the element's children, in the same order.", .fields = NULL, .field_count = 0},
+    {.name = "open", .type = ARGAND_SCENE_INTEGER, .flags = ARGAND_SCENE_LIST | B, .minimum = 0, .maximum = 2147483647.0, .choices = NULL, .fallback = NULL,
+     .help = "The sections open, counted from zero.", .fields = NULL, .field_count = 0},
+    FLD("single", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "At most one section open: opening one closes the one that was."),
+    FLD("fill", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "The open bodies share the rows below the titles; otherwise each takes the rows it asks for."),
+    FLD("ascii", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Mark sections with v and > in place of the triangles."),
+    OBJ("style", control_style_fields, "Colors of the titles: normal, and focused for the current title while the accordion holds focus."),
+};
+
+static ArgandResult op_accordion(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandSceneArg list = argand_scene_get(a, "titles"), open = argand_scene_get(a, "open");
+    const size_t n = argand_scene_present(list) ? argand_scene_items(list) : 0;
+    ArgandByteView stack[32], *titles = stack;
+    bool flags_stack[32], *flags = flags_stack;
+    if (n > 32) {
+        titles = (ArgandByteView *)argand_heap_alloc(&c->scene->allocator, n * sizeof *titles);
+        flags = (bool *)argand_heap_alloc(&c->scene->allocator, n * sizeof *flags);
+    }
+    ArgandResult r = ARGAND_RESULT_OK;
+    if (!titles || !flags) r = ARGAND_RESULT_ALLOCATION_FAILED;
+    for (size_t i = 0; !r && i < n; i++) {
+        titles[i] = argand_scene_text(argand_scene_item(list, i));
+        flags[i] = false;
+    }
+    const size_t m = argand_scene_present(open) ? argand_scene_items(open) : 0;
+    size_t opened = 0;
+    const bool single = argand_scene_bool(argand_scene_get(a, "single"));
+    for (size_t i = 0; !r && i < m; i++) {
+        const int64_t at = argand_scene_integer(argand_scene_item(open, i));
+        if (at < 0 || (uint64_t)at >= n) r = argand_scene_context_fail(c, "open", "An open section is one of the titles, counted from zero");
+        else if (!flags[at]) {
+            flags[at] = true;
+            if (++opened > 1 && single) r = argand_scene_context_fail(c, "open", "With single, one section at most is open");
+        }
+    }
+    if (!r) {
+        const ArgandControlStyle style = control_style_of(argand_scene_get(a, "style"));
+        const ArgandAccordionOptions o = {.titles = n ? titles : NULL, .count = n, .open = n ? flags : NULL, .single = single,
+                                          .fill = argand_scene_bool(argand_scene_get(a, "fill")),
+                                          .ascii = argand_scene_bool(argand_scene_get(a, "ascii")), .style = &style};
+        const ArgandNodeId node = argand_scene_context_node(c);
+        ArgandNodeId out = node;
+        r = node.tree ? argand_accordion_configure(argand_scene_context_tree(c), node, &o) :
+            place(c, argand_accordion_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, true), &o, &out), &out);
+    }
+    if (titles && titles != stack) argand_heap_free(&c->scene->allocator, titles);
+    if (flags && flags != flags_stack) argand_heap_free(&c->scene->allocator, flags);
+    return r;
+}
+
+static const ArgandSceneField breadcrumb_fields[] = {
+    {.name = "parts", .type = ARGAND_SCENE_STRING, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
+     .help = "The path, first to last; the last is where the person is.", .fields = NULL, .field_count = 0},
+    FLD("ascii", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Join the parts with > and fold them into ... in ASCII."),
+    OBJ("style", control_style_fields, "Colors of the parts: normal, engaged for the last one and the open list, focused for the part the keys are on."),
+};
+
+static ArgandResult op_breadcrumb(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandSceneArg list = argand_scene_get(a, "parts");
+    const size_t n = argand_scene_present(list) ? argand_scene_items(list) : 0;
+    ArgandByteView stack[32], *parts = stack;
+    if (n > 32 && !(parts = (ArgandByteView *)argand_heap_alloc(&c->scene->allocator, n * sizeof *parts)))
+        return ARGAND_RESULT_ALLOCATION_FAILED;
+    for (size_t i = 0; i < n; i++) parts[i] = argand_scene_text(argand_scene_item(list, i));
+    const ArgandControlStyle style = control_style_of(argand_scene_get(a, "style"));
+    const ArgandBreadcrumbOptions o = {.parts = n ? parts : NULL, .count = n,
+                                       .ascii = argand_scene_bool(argand_scene_get(a, "ascii")), .style = &style};
+    const ArgandNodeId node = argand_scene_context_node(c);
+    ArgandNodeId out = node;
+    const ArgandResult r = node.tree ? argand_breadcrumb_configure(argand_scene_context_tree(c), node, &o) :
+        place(c, argand_breadcrumb_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, true), &o, &out), &out);
+    if (parts != stack) argand_heap_free(&c->scene->allocator, parts);
+    return r;
+}
+
+/* A JSON number is exact up to 2^53 - 1, the most a count or a page can be in a document. */
+static const ArgandSceneField pages_fields[] = {
+    FLD("count", ARGAND_SCENE_INTEGER, B, 0, 9007199254740991.0, NULL, NULL, "The number of pages; none draws an empty row."),
+    FLD("current", ARGAND_SCENE_INTEGER, B, 0, 9007199254740991.0, NULL, NULL,
+        "The page shown, counted from zero; past the last is the last. Absent keeps the page a person turned to."),
+    FLD("ascii", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "< > and ... in place of the guillemets and the ellipsis."),
+    OBJ("style", control_style_fields, "Colors: normal for the numbers, engaged for the page shown, focused for it while the pages hold focus."),
+};
+
+static size_t size_of(int64_t value)
+{
+    return value < 0 ? 0 : (uint64_t)value > SIZE_MAX ? SIZE_MAX : (size_t)value;
+}
+
+static ArgandResult op_pages(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandControlStyle style = control_style_of(argand_scene_get(a, "style"));
+    const ArgandSceneArg current = argand_scene_get(a, "current");
+    ArgandPagesOptions o = {.count = size_of(argand_scene_integer(argand_scene_get(a, "count"))),
+                            .current = size_of(argand_scene_integer(current)),
+                            .ascii = argand_scene_bool(argand_scene_get(a, "ascii")), .style = &style};
+    ArgandTree *tree = argand_scene_context_tree(c);
+    const ArgandNodeId node = argand_scene_context_node(c);
+    if (node.tree) {
+        ArgandPagesState now;
+        if (!argand_scene_present(current) && argand_pages_get(tree, node, &now) == ARGAND_RESULT_OK) o.current = now.current;
+        return argand_pages_configure(tree, node, &o);
+    }
+    ArgandNodeId out;
+    return place(c, argand_pages_mount(tree, argand_scene_context_parent(c), mount_of(c, a, true), &o, &out), &out);
+}
+
+static const ArgandSceneField toasts_fields[] = {
+    FLD("corner", ARGAND_SCENE_CHOICE, 0, 0, 0, "bottom-end bottom-start bottom-center top-end top-start top-center", NULL,
+        "Where the cards stack, the newest nearest it."),
+    FLD("shown", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "The most cards shown at once; zero or absent: 3. Older cards wait."),
+    FLD("gap", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Rows between two cards."),
+    FLD("margin", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Cells between the cards and the edges."),
+};
+
+static ArgandResult op_toasts(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandToastsOptions o = {.corner = (ArgandToastsCorner)argand_scene_choice(argand_scene_get(a, "corner")),
+                                   .shown = (uint32_t)argand_scene_integer(argand_scene_get(a, "shown")),
+                                   .gap = (uint32_t)argand_scene_integer(argand_scene_get(a, "gap")),
+                                   .margin = (uint32_t)argand_scene_integer(argand_scene_get(a, "margin"))};
+    const ArgandNodeId node = argand_scene_context_node(c);
+    if (node.tree) return argand_toasts_configure(argand_scene_context_tree(c), node, &o);
+    ArgandNodeId out;
+    return place(c, argand_toasts_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
+}
+
+static const ArgandSceneField slider_fields[] = {
+    FLD("minimum", ARGAND_SCENE_NUMBER, 0, 0, 0, NULL, NULL, "The low end; with the maximum, zero for both is 0 to 1."),
+    FLD("maximum", ARGAND_SCENE_NUMBER, 0, 0, 0, NULL, NULL, "The high end, above the minimum."),
+    FLD("step", ARGAND_SCENE_NUMBER, 0, 0, 0, NULL, NULL, "Values are the minimum and whole steps from it; zero takes any value."),
+    FLD("page", ARGAND_SCENE_NUMBER, 0, 0, 0, NULL, NULL, "What PageUp and PageDown move; zero is a tenth of the range, at least a step."),
+    FLD("value", ARGAND_SCENE_NUMBER, 0, 0, 0, NULL, NULL, "The value, or a range's low end."),
+    FLD("high", ARGAND_SCENE_NUMBER, 0, 0, 0, NULL, NULL, "A range's high end."),
+    FLD("range", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Two thumbs, value and high, that never cross."),
+    FLD("vertical", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Upright, with the minimum at the bottom."),
+    FLD("showValue", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "The value, or the range, after the track."),
+    FLD("ascii", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Draw with - = O (upright | # O) in place of lines and a disc."),
+    OBJ("style", control_style_fields, "Colors: normal for the track (dimmed) and the value, engaged's background for the filled part and thumbs, focused for the thumb the keys move."),
+};
+
+static ArgandResult op_slider(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandControlStyle style = control_style_of(argand_scene_get(a, "style"));
+    const ArgandSliderOptions o = {.minimum = argand_scene_number(argand_scene_get(a, "minimum")),
+                                   .maximum = argand_scene_number(argand_scene_get(a, "maximum")),
+                                   .step = argand_scene_number(argand_scene_get(a, "step")),
+                                   .page = argand_scene_number(argand_scene_get(a, "page")),
+                                   .value = argand_scene_number(argand_scene_get(a, "value")),
+                                   .high = argand_scene_number(argand_scene_get(a, "high")),
+                                   .range = argand_scene_bool(argand_scene_get(a, "range")),
+                                   .vertical = argand_scene_bool(argand_scene_get(a, "vertical")),
+                                   .show_value = argand_scene_bool(argand_scene_get(a, "showValue")),
+                                   .ascii = argand_scene_bool(argand_scene_get(a, "ascii")), .style = &style};
+    const ArgandNodeId node = argand_scene_context_node(c);
+    if (node.tree) return argand_slider_configure(argand_scene_context_tree(c), node, &o);
+    ArgandNodeId out;
+    return place(c, argand_slider_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, true), &o, &out), &out);
+}
+
+static const ArgandSceneField split_fields[] = {
+    {.name = "shares", .type = ARGAND_SCENE_NUMBER, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
+     .help = "Each part's share of the room, in the order of the children, above zero; a part without one has 1.", .fields = NULL, .field_count = 0},
+    {.name = "least", .type = ARGAND_SCENE_INTEGER, .flags = ARGAND_SCENE_LIST | B, .minimum = 0, .maximum = 4294967295.0, .choices = NULL, .fallback = NULL,
+     .help = "Each part's least size in cells along the split; a part without one has 1.", .fields = NULL, .field_count = 0},
+    FLD("stacked", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Parts one above another, with edges across; otherwise side by side."),
+    FLD("doublePress", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, "400", "Milliseconds within which a second press on an edge puts it back."),
+    FLD("ascii", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Draw the edges with | and - in place of lines."),
+    OBJ("style", control_style_fields, "Colors: normal for the edges (dimmed), engaged's background for an edge being dragged, focused for the edge the keys move."),
+};
+
+static ArgandResult op_split(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandSceneArg shared = argand_scene_get(a, "shares"), least_list = argand_scene_get(a, "least");
+    const size_t ns = argand_scene_present(shared) ? argand_scene_items(shared) : 0;
+    const size_t nl = argand_scene_present(least_list) ? argand_scene_items(least_list) : 0;
+    const size_t n = ns > nl ? ns : nl;
+    double share_stack[32], *shares = share_stack;
+    uint32_t least_stack[32], *least = least_stack;
+    if (n > 32) {
+        shares = (double *)argand_heap_alloc(&c->scene->allocator, n * sizeof *shares);
+        least = (uint32_t *)argand_heap_alloc(&c->scene->allocator, n * sizeof *least);
+    }
+    ArgandResult r = shares && least ? ARGAND_RESULT_OK : ARGAND_RESULT_ALLOCATION_FAILED;
+    for (size_t i = 0; !r && i < n; i++) {
+        shares[i] = i < ns ? argand_scene_number(argand_scene_item(shared, i)) : 1;
+        least[i] = i < nl ? (uint32_t)argand_scene_integer(argand_scene_item(least_list, i)) : 1;
+    }
+    if (!r) {
+        const ArgandControlStyle style = control_style_of(argand_scene_get(a, "style"));
+        const ArgandSplitOptions o = {.shares = n ? shares : NULL, .least = n ? least : NULL, .count = n,
+                                      .double_press_us = (ArgandTimeUs)argand_scene_integer(argand_scene_get(a, "doublePress")) * 1000,
+                                      .stacked = argand_scene_bool(argand_scene_get(a, "stacked")),
+                                      .ascii = argand_scene_bool(argand_scene_get(a, "ascii")), .style = &style};
+        const ArgandNodeId node = argand_scene_context_node(c);
+        ArgandNodeId out = node;
+        /* The edges take the pointer; the keys that move them come only to a split made focusable. */
+        ArgandMountOptions mount = mount_of(c, a, true);
+        if (!argand_scene_present(argand_scene_get(a, "focusable"))) mount.focusable = false;
+        r = node.tree ? argand_split_configure(argand_scene_context_tree(c), node, &o) :
+            place(c, argand_split_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount, &o, &out), &out);
+    }
+    if (shares && shares != share_stack) argand_heap_free(&c->scene->allocator, shares);
+    if (least && least != least_stack) argand_heap_free(&c->scene->allocator, least);
+    return r;
+}
+
+static const ArgandSceneField tooltip_fields[] = {
+    FLD("delay", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, "500", "Milliseconds the pointer rests on an element before its tip shows."),
+    FLD("width", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, "40", "The most columns of a tip's text before it wraps."),
+    FLD("below", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Tips below their elements when they fit there; otherwise above."),
+    OBJ("style", control_style_fields, "Colors: focused for the tips."),
+};
+
+static ArgandResult op_tooltip(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandControlStyle style = control_style_of(argand_scene_get(a, "style"));
+    const ArgandTooltipOptions o = {.delay_us = (ArgandTimeUs)argand_scene_integer(argand_scene_get(a, "delay")) * 1000,
+                                    .width = (uint32_t)argand_scene_integer(argand_scene_get(a, "width")),
+                                    .below = argand_scene_bool(argand_scene_get(a, "below")), .style = &style};
+    const ArgandNodeId node = argand_scene_context_node(c);
+    if (node.tree) return argand_tooltips_configure(argand_scene_context_tree(c), node, &o);
+    /* The host sees the pointer over all it covers, and never takes the focus. */
+    ArgandMountOptions mount = mount_of(c, a, false);
+    if (!argand_scene_present(argand_scene_get(a, "hitTestable"))) mount.hit_testable = true;
+    ArgandNodeId out;
+    return place(c, argand_tooltips_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount, &o, &out), &out);
+}
+
 static const ArgandSceneField cursor_fields[] = {
     FLD("foreground", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL), FLD("background", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL),
     FLD("phaseUs", ARGAND_SCENE_INTEGER, B, 0, 86400000000.0, NULL, NULL, "Blink half period; zero is steady."),
@@ -844,6 +1223,8 @@ static const ArgandSceneField notification_fields[] = {
     FLD("dismissLabel", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, NULL),
     {.name = "actions", .type = ARGAND_SCENE_OBJECT, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, .help = NULL, .fields = action_fields, .field_count = 3, .min_items = 0, .max_items = 4294967295u, .property = 0},
     FLD("expiresAt", ARGAND_SCENE_INTEGER, B, 0, (double)SCENE_LAST_US, NULL, NULL, "Absolute tree time; zero is persistent."),
+    FLD("lasts", ARGAND_SCENE_INTEGER, B, 0, (double)SCENE_LAST_US, NULL, NULL,
+        "Microseconds the card lasts from when its fields are given; nonzero sets expiresAt."),
     FLD("columns", ARGAND_SCENE_INTEGER, B, 0, 65535, NULL, NULL, NULL),
     FLD("messageRows", ARGAND_SCENE_INTEGER, B, 0, 2147483647.0, NULL, NULL, NULL),
     FLD("maxActions", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "The most actions it takes; zero or absent: 8."),
@@ -881,6 +1262,11 @@ static ArgandResult op_notification(ArgandSceneContext *c, const ArgandSceneArgs
     o.actions = n ? actions : NULL;
     o.action_count = n;
     if (argand_scene_present(argand_scene_get(a, "expiresAt"))) o.expires_at = (ArgandTimeUs)argand_scene_integer(argand_scene_get(a, "expiresAt"));
+    const ArgandTimeUs lasts = (ArgandTimeUs)argand_scene_integer(argand_scene_get(a, "lasts"));
+    if (lasts) {
+        const ArgandTimeUs given = argand_scene_context_authored_time(c);
+        o.expires_at = given > UINT64_MAX - lasts ? UINT64_MAX : given + lasts;
+    }
     if (argand_scene_present(argand_scene_get(a, "columns"))) o.columns = (uint32_t)argand_scene_integer(argand_scene_get(a, "columns"));
     if (argand_scene_present(argand_scene_get(a, "messageRows"))) o.message_rows = (uint32_t)argand_scene_integer(argand_scene_get(a, "messageRows"));
     if (argand_scene_present(argand_scene_get(a, "style"))) o.style = control_style_of(argand_scene_get(a, "style"));
@@ -1137,6 +1523,27 @@ ArgandResult scene_register_components(ArgandScene *scene)
         EL("item", "A selectable label.", item_op_fields, op_item, "argand_item_mount argand_item_configure argand_item_set"),
         EL("checkbox", "A checkable label.", checkbox_fields, op_checkbox, "argand_checkbox_mount argand_checkbox_configure argand_checkbox_set"),
         EL("choice", "A list, radio group or select.", choice_fields, op_choice, "argand_choice_mount argand_choice_configure"),
+        EL("menu", "A bar of names over its children, with dropdowns, menus in menus and a menu at the pointer.", menu_fields, op_menu,
+           "argand_menu_mount argand_menu_configure"),
+        EL("tabs", "A row of names over its children, showing the child that belongs to the selected name.", tabs_fields, op_tabs,
+           "argand_tabs_mount argand_tabs_configure"),
+        EL("slider", "One value, or a range between two, dragged, stepped or typed.", slider_fields, op_slider,
+           "argand_slider_mount argand_slider_configure"),
+        EL("split", "Parts side by side or stacked, with edges that drag, step and go back on a double press.", split_fields, op_split,
+           "argand_split_mount argand_split_configure"),
+        EL("tooltip", "Over a part of a screen: the tips of the elements in it, shown when the pointer rests on one.", tooltip_fields,
+           op_tooltip, "argand_tooltips_mount argand_tooltips_configure argand_tooltip_set"),
+        EL("accordion", "Titles on rows of their own, each opening its section's body, the child in the same place, below it.",
+           accordion_fields, op_accordion, "argand_accordion_mount argand_accordion_configure"),
+        EL("breadcrumb", "A path along the top row over its children, the parts that do not fit folded into an ellipsis that lists them.",
+           breadcrumb_fields, op_breadcrumb, "argand_breadcrumb_mount argand_breadcrumb_configure"),
+        EL("pages", "Page numbers along one row, the first and the last kept and an ellipsis for the pages left out when they do not fit.",
+           pages_fields, op_pages, "argand_pages_mount argand_pages_configure argand_pages_get"),
+        EL("toasts", "Notification cards stacked in a corner over its children, the newest nearest the corner; its notification children are the cards.",
+           toasts_fields, op_toasts, "argand_toasts_mount argand_toasts_configure"),
+        EL("palette-command", "Everything a program can do, found by typing: a query over a menu's items, the best matches first; choosing one is menu-chosen.",
+           palette_command_fields, op_palette_command,
+           "argand_palette_command_mount argand_palette_command_configure argand_palette_command_set_query"),
         EL("cursor", "A blinking caret cell.", cursor_fields, op_cursor, "argand_cursor_mount argand_cursor_set"),
         EL("wait", "A spinner.", wait_fields, op_wait, "argand_wait_mount argand_wait_set"),
         EL("progress", "A bar filled to value of maximum.", progress_fields, op_progress, "argand_progress_mount argand_progress_set"),

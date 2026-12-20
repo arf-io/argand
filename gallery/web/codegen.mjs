@@ -190,7 +190,7 @@ int main(int argc, char **argv)
 project(${name} LANGUAGES C)
 
 # Against an installed Argand SDK: -DCMAKE_PREFIX_PATH=<install prefix>
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial graph simulation)
+find_package(Argand 0.4 CONFIG REQUIRED COMPONENTS spatial graph simulation)
 add_executable(${name} main.c)
 target_link_libraries(${name} PRIVATE Argand::argand Argand::spatial Argand::graph Argand::simulation)
 set_target_properties(${name} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)

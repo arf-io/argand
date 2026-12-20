@@ -32,7 +32,7 @@ If you have a complete release archive instead, unpack it: the SDK and the
 example are both in it. The name here is the one for macOS on arm64.
 
 ```sh
-archive=argand-sdk-0.3.0-darwin-arm64-complete
+archive=argand-sdk-0.4.0-darwin-arm64-complete
 tar -xzf "$archive.tar.gz"
 sdk="$PWD/$archive"
 example="$sdk/share/argand/examples/field-log"
@@ -70,7 +70,7 @@ python3 ./field-log-app/verify_terminal.py ./field-log-build/field_log
 
 ## Build your own
 
-1. Use `find_package(Argand 0.3 CONFIG REQUIRED)` and link
+1. Use `find_package(Argand 0.4 CONFIG REQUIRED)` and link
    `Argand::posix_host` for the POSIX adapter. Windows applications
    can use [the Windows console host](WINDOWS-HOST.md). Link
    `Argand::argand` for the portable core with a host of your own.

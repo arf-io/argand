@@ -5,13 +5,13 @@ target_include_directories(argand_exhibits PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${
 target_link_libraries(argand_exhibits PUBLIC argand_kit Argand::graph Argand::simulation)
 argand_app_target(argand_exhibits)
 # A room that keeps files (Starwrite's journal) keeps them in the page's storage on the web.
-if(AK_WEB_PAGE)
-    target_compile_definitions(argand_exhibits PRIVATE AK_WEB_PAGE)
+if(ARGAND_KIT_WEB_PAGE)
+    target_compile_definitions(argand_exhibits PRIVATE ARGAND_KIT_WEB_PAGE)
 endif()
 
 add_executable(argand-gallery main.c hall.c side.c)
 target_link_libraries(argand-gallery PRIVATE argand_exhibits)
-if(NOT AK_WEB_PAGE)
+if(NOT ARGAND_KIT_WEB_PAGE)
     set(THREADS_PREFER_PTHREAD_FLAG ON)
     find_package(Threads REQUIRED)
     target_link_libraries(argand-gallery PRIVATE Threads::Threads)
@@ -70,7 +70,7 @@ target_sources(argand_exhibits PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/exhibit_list
 # Each exhibit's scripted session (test/NAME.script, checked by test/run.py),
 # and `hang`: every exhibit in ORDER opens at 72x22, 120x36 and 240x70 with
 # no command refused.
-if(NOT AK_WEB_PAGE AND Python3_Interpreter_FOUND)
+if(NOT ARGAND_KIT_WEB_PAGE AND Python3_Interpreter_FOUND)
     set(gallery_tests hang options late late_own prompts oblique palettes palette_hall palette_swatches ramps radio writing tidewatch logbook logbook_open typed_once starwrite starwrite_first
         look look_glow look_hall look_kept look_unread)
     foreach(test ${gallery_tests})

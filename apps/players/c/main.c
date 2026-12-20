@@ -27,7 +27,7 @@
 
 #include "exhibit.h"
 #include "look.h"
-#include "ak.h"
+#include "kit.h"
 
 #include <argand/json.h>
 #include <argand/scene_graph.h>
@@ -58,8 +58,8 @@ static void show(void *user, const Look *look)
     const bool other = look_find(look->colors, &colors, NULL);
     player->exhibit.look = *look;
     (void)exhibit_show(&player->exhibit, other ? &colors.page : NULL, look->style);
-    if (other) ak_story_show(&colors.page, player->now);
-    else ak_story_set(player->exhibit.spec->story, player->now);
+    if (other) argand_kit_story_show(&colors.page, player->now);
+    else argand_kit_story_set(player->exhibit.spec->story, player->now);
 }
 static void shown(void *user) { (void)user; }
 
@@ -80,9 +80,9 @@ static ArgandResult stage_layout(const void *state, ArgandLayoutContext *context
 static ArgandResult stage_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     const Player *player = state;
-    const AkInk ink = ak_ink(paint, assigned);
-    if (player->exhibit.failed) ak_text(&ink, 2, 1, player->exhibit.error, ak_now()->bad);
-    else ak_blit(&ink, 0, 0, ak_w(&ink), ak_h(&ink), player->exhibit.frame, 1.0);
+    const ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    if (player->exhibit.failed) argand_kit_text(&ink, 2, 1, player->exhibit.error, argand_kit_now()->bad);
+    else argand_kit_blit(&ink, 0, 0, argand_kit_w(&ink), argand_kit_h(&ink), player->exhibit.frame, 1.0);
     return ARGAND_RESULT_OK;
 }
 
@@ -92,7 +92,7 @@ static ArgandResult stage_event(void *state, ArgandEventContext *context, const 
     if (argand_event_phase(context) != ARGAND_EVENT_TARGET) return ARGAND_RESULT_OK;
     const ArgandKeyInput pressed = event->data.key;
     if (event->kind == ARGAND_EVENT_KEY && (pressed.modifiers & ARGAND_MOD_CONTROL) && (pressed.key == 'q' || pressed.key == 'c')) {
-        ak_app_quit();
+        argand_kit_app_quit();
         return ARGAND_RESULT_OK;
     }
     /* Between the key that opens the sheet and the next picture, the keys still come here. */
@@ -107,7 +107,7 @@ static ArgandResult stage_event(void *state, ArgandEventContext *context, const 
     if (event->kind == ARGAND_EVENT_POINTER_DOWN) reply->capture = ARGAND_CAPTURE_TAKE;
     if (event->kind == ARGAND_EVENT_POINTER_UP) reply->capture = ARGAND_CAPTURE_RELEASE;
     /* A typing key the exhibit did not use stays unconsumed, so its text follows and reaches the exhibit. */
-    reply->consume = used || !ak_key_types(event);
+    reply->consume = used || !argand_kit_key_types(event);
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
     return ARGAND_RESULT_OK;
 }
@@ -117,7 +117,7 @@ static const ArgandComponentOps stage_ops = {.measure = stage_measure, .layout =
 static void frame(void *user, ArgandTimeUs now, ArgandCellSize size)
 {
     Player *player = user;
-    const unsigned long renders = ak_scene_renders(false), kept = ak_scene_renders(true);
+    const unsigned long renders = argand_kit_scene_renders(false), kept = argand_kit_scene_renders(true);
     const bool failed = player->exhibit.failed;
     player->now = now;
     if (!player->looked) {
@@ -125,22 +125,22 @@ static void frame(void *user, ArgandTimeUs now, ArgandCellSize size)
         looks_open();
         Look look = looks_of(player->exhibit.spec->id);
         /* A host may hang it in colours of its own, where nobody has chosen any. */
-        const char *colors = getenv("AK_COLORS");
+        const char *colors = getenv("ARGAND_KIT_COLORS");
         if (colors && !look.colors[0] && strlen(colors) < sizeof look.colors) strcpy(look.colors, colors);
         if (look.style || look.colors[0]) show(player, &look);
     }
-    if (ak_app_glyphs() != player->asked) {
+    if (argand_kit_app_glyphs() != player->asked) {
         Look look = player->exhibit.look;
-        look.style = player->asked = ak_app_glyphs();
+        look.style = player->asked = argand_kit_app_glyphs();
         show(player, &look);
     }
-    ak_story_tick(now);
+    argand_kit_story_tick(now);
     look_sheet_update(player->sheet, now, size);
     exhibit_advance(&player->exhibit, now, size);
     if (!argand_tree_focus(player->tree).tree) (void)argand_tree_set_focus(player->tree, player->stage);
     /* The exhibit's last frame stands where nothing in it asked to be drawn again. */
-    if (ak_scene_renders(false) - renders == ak_scene_renders(true) - kept && renders &&
-        failed == player->exhibit.failed && !ak_app_every_frame()) return;
+    if (argand_kit_scene_renders(false) - renders == argand_kit_scene_renders(true) - kept && renders &&
+        failed == player->exhibit.failed && !argand_kit_app_every_frame()) return;
     (void)argand_tree_invalidate(player->tree, player->stage, ARGAND_INVALIDATE_PAINT);
 }
 
@@ -155,7 +155,7 @@ static bool own_open(Own *own, const char *path)
 {
     size_t bytes = 0;
     bool there = false;
-    char *text = ak_file_read(path, DOCUMENT_LIMIT, &bytes, &there);
+    char *text = argand_kit_file_read(path, DOCUMENT_LIMIT, &bytes, &there);
     if (!text) {
         fprintf(stderr, "argand-play: %s %s\n", path, there ? "cannot be read, or is larger than 16 MiB" : "is not there");
         return false;
@@ -235,7 +235,7 @@ static int say_pack(const char *path, const char *wanted, const char *id, const 
     const ArgandJsonLimits limits = {.bytes = DOCUMENT_LIMIT, .tokens = 1u << 21, .depth = 64};
     size_t bytes = 0;
     bool there = false;
-    char *text = ak_file_read(path, DOCUMENT_LIMIT, &bytes, &there), name[96] = "";
+    char *text = argand_kit_file_read(path, DOCUMENT_LIMIT, &bytes, &there), name[96] = "";
     if (!text) { fprintf(stderr, "argand-play: %s %s\n", path, there ? "cannot be read, or is larger than 16 MiB" : "is not there"); return 1; }
     ArgandScene *scene = NULL;
     ArgandJson *json = NULL;
@@ -307,7 +307,7 @@ int main(int argc, char **argv)
     }
     Player player = {0};
     ArgandResult made = argand_tree_create(NULL, &player.tree);
-    if (made == ARGAND_RESULT_OK) made = ak_shell_mount(player.tree, &player.shell);
+    if (made == ARGAND_RESULT_OK) made = argand_kit_shell_mount(player.tree, &player.shell);
     if (made == ARGAND_RESULT_OK)
         made = argand_tree_mount(player.tree, player.shell, &stage_ops, &player, (ArgandMountOptions){true, true, true}, &player.stage);
     if (made == ARGAND_RESULT_OK && !(player.sheet = look_sheet_mount(player.tree, player.shell, &(LookHost){show, shown, &player})))
@@ -320,10 +320,10 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s: %s\n", spec->id, player.exhibit.error);
         return 1;
     }
-    ak_story_set(spec->story, 0);
-    const AkAppOptions options = {.name = spec->title, .tree = player.tree, .matte = {0, 0, 0, 255}, .frame = frame,
-                                  .user = &player, .size = own.text ? own.size : (ArgandCellSize){120, 36}};
-    const int status = ak_app_run(&options, &argc, argv);
+    argand_kit_story_set(spec->story, 0);
+    const ArgandKitAppOptions options = {.name = spec->title, .tree = player.tree, .matte = {0, 0, 0, 255}, .frame = frame,
+                                         .user = &player, .size = own.text ? own.size : (ArgandCellSize){120, 36}};
+    const int status = argand_kit_app_run(&options, &argc, argv);
     const bool failed = player.exhibit.failed;
     if (failed) fprintf(stderr, "%s: %s\n", spec->id, player.exhibit.error);
     exhibit_close(&player.exhibit);

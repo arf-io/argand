@@ -5,8 +5,8 @@
 #ifndef ARGAND_FRONT_H
 #define ARGAND_FRONT_H
 
-#include "ak.h"
-#include "ak_sky.h"
+#include "kit.h"
+#include "kit_sky.h"
 
 #include <argand/text_transition.h>
 
@@ -21,15 +21,15 @@ typedef struct Front {
     int notice_index, notice_x, notice_y, notice_w;
     ArgandTree *tree;
     ArgandNodeId node;
-    AkSky *sky;
+    ArgandKitSky *sky;
     ArgandTimeUs now;
     ArgandCellSize size;
-    AkHits hits;
-    AkStrokes strokes;
+    ArgandKitHits hits;
+    ArgandKitStrokes strokes;
     bool pointer_in;
-    AkSpring light_x, light_y;
+    ArgandKitSpring light_x, light_y;
     int hover_id, hover_data;
-    AkSpring door_glow[DOOR_COUNT];
+    ArgandKitSpring door_glow[DOOR_COUNT];
 } Front;
 
 /* ---- what main.c has for both views ---------------------------------- */
@@ -53,14 +53,14 @@ Path front_letter(char c);
 double front_sweep(double t);
 
 /* The word at (x, y), w by h cells, and a glow at each pen that is still moving. False: out of memory. */
-bool front_word(Front *front, AkInk *ink, int x, int y, int w, int h, double pen);
+bool front_word(Front *front, ArgandKitInk *ink, int x, int y, int w, int h, double pen);
 /* What it is, and the languages, at rows y and y + 1. Returns how far the second line has faded in. */
-double front_claim(const AkInk *ink, int w, int y, double pen);
+double front_claim(const ArgandKitInk *ink, int w, int y, double pen);
 /* The statement of the moment at row y and the name of its transition under it. */
-void front_notice(Front *front, AkInk *ink, int w, int h, int y);
+void front_notice(Front *front, ArgandKitInk *ink, int w, int h, int y);
 void front_notice_free(Front *front);
 /* The name, with so many cells between its letters, and the doors on row 1. */
-void front_top(Front *front, const AkInk *ink, int w, int spacing);
+void front_top(Front *front, const ArgandKitInk *ink, int w, int spacing);
 
 /* ---- what a view has ------------------------------------------------- */
 
@@ -74,9 +74,9 @@ bool view_mount(Front *front);
 /* Before the tree is ticked and painted: advance, and invalidate what changed. */
 void view_frame(Front *front, ArgandTimeUs now, ArgandCellSize size);
 ArgandResult view_layout(Front *front, ArgandLayoutContext *context, ArgandCellSize size);
-ArgandResult view_paint(Front *front, AkInk *ink);
+ArgandResult view_paint(Front *front, ArgandKitInk *ink);
 void view_hover(Front *front, int id, int data, ArgandTimeUs now);
-void view_press(Front *front, const AkHit *hit, ArgandTimeUs now);
+void view_press(Front *front, const ArgandKitHit *hit, ArgandTimeUs now);
 bool view_key(Front *front, uint32_t key, ArgandTimeUs now);
 
 #endif

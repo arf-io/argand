@@ -85,8 +85,10 @@ pub use component::{
     Constraints, Event, Layout, Measure, MountOptions, Paint,
 };
 pub use controls::{
-    ChoiceEntry, ChoiceOptions, ChoiceState, ControlEvent, CursorOptions, LabelStyle,
-    PanelBackground, PanelOptions, ProgressOptions, RuleOptions, ScrollBarOptions, WaitOptions,
+    place, ChoiceEntry, ChoiceOptions, ChoiceState, ControlEvent, CursorOptions, LabelStyle, MenuItem,
+    MenuOptions, MenuState, PanelBackground, PanelOptions, ProgressOptions, RuleOptions, ScrollBarOptions,
+    SliderChange, SliderOptions, SliderState, SplitMove, SplitOptions, SplitState, TabsOptions, TabsState, AccordionOptions, AccordionState, BreadcrumbOptions, BreadcrumbState, PagesOptions, PagesState, PaletteCommandOptions, PaletteCommandState, Toast, ToastsOptions, ToastsState,
+    TooltipOptions, TooltipState, WaitOptions,
 };
 pub use deposit::{
     deposit_fade, Deposit, DepositOutcome, DepositRules, DepositShape, DepositTile, Deposits,
@@ -123,7 +125,7 @@ pub use plot::{
     PlotInkAt, PlotInkFn, PlotOptions, PlotTurnFn, SamplePaint,
 };
 pub use presentation::{
-    EventIntent, ModalLayer, StatusAction, StatusAreaOptions, StatusInkFn, StatusMessage,
+    EventIntent, ModalLayer, Popover, StatusAction, StatusAreaOptions, StatusInkFn, StatusMessage,
     StatusRecord, Tint, WindowChrome, WindowControl,
 };
 pub use prompt::{

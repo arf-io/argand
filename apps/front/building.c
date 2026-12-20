@@ -84,7 +84,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs us)
     play(b, now);
     run_second(&b->run, now);
     if (!screen->finished && b->run.at == b->run.count) { screen->finished = true; screen->over = now; }
-    screen->still = ak_app_reduced();
+    screen->still = argand_kit_app_reduced();
     if ((size.columns != screen->size.columns || size.rows != screen->size.rows || !screen->arranged) && screen_arrange(screen, size) != ARGAND_RESULT_OK) return;
     (void)screen_refresh(screen, now);
 }
@@ -100,6 +100,6 @@ static void close_building(Exhibit *exhibit)
 }
 
 const ExhibitSpec exhibit_building = {
-    .id = "build-argand-now", .title = "build-argand-now", .line = "A build of Argand, as it was recorded.", .medium = "", .story = AK_STORY_DESERT,
+    .id = "build-argand-now", .title = "build-argand-now", .line = "A build of Argand, as it was recorded.", .medium = "", .story = ARGAND_KIT_STORY_DESERT,
     .document = "{\"steps\": [{\"op\": \"panel\", \"id\": \"screen\", \"fill\": \"#120a13\"}]}", .open = open_building, .feed = feed, .close = close_building, .not_featured = true,
 };

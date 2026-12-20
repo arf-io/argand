@@ -307,6 +307,28 @@ def components():
            L("Radio group", "Radio group", settings=[("With a readout", "interaction/radio-readout")]),
            L("Select", "Select", settings=[("With a readout", "interaction/select-readout")]),
            L("Item", "Item", words="selectable label"), L("Item menu", "interaction/item-menu", words="menu"), L("Tabs", "interaction/tabs", words="pages")]))
+    add(C("Menu", "Controls", "A bar of names whose lists drop open below them, with lists beside their rows and a list at the pointer.",
+          "menu bar dropdown submenu context", [L("Bar", "Menu")]))
+    add(C("Tabs", "Controls", "A row of names, each with its own page below, and a list for the names that do not fit.",
+          "tabs pages sections notebook", [L("Row", "Tabs")]))
+    add(C("Slider", "Controls", "One value, or a range between two, dragged, stepped or typed.",
+          "slider range volume number track", [L("Track", "Slider")]))
+    add(C("Split", "Controls", "Parts side by side or stacked, with edges that drag, step and go back on a double press.",
+          "split pane panes divider resize", [L("Edges", "Split")]))
+    add(C("Tooltip", "Controls", "Tips that show beside what they tell of when the pointer rests there, or the keys bring the focus there.",
+          "tooltip tip hint hover help", [L("Tips", "Tooltip")]))
+    add(C("Popover", "Controls", "A card beside what opened it, on the side that has room, closed by Escape or a press outside it.",
+          "popover popup flyout dropdown card", [L("Beside", "Popover")]))
+    add(C("Accordion", "Controls", "Titles that open their sections below them, one at a time or many, sharing the rows or not.",
+          "accordion collapse expand disclosure sections", [L("Sections", "Accordion")]))
+    add(C("Breadcrumb", "Controls", "A path along the top row; parts that do not fit fold into an ellipsis that lists them.",
+          "breadcrumb path crumbs trail navigation", [L("Path", "Breadcrumb")]))
+    add(C("Pages", "Controls", "Page numbers along one row; the ones that do not fit fold into an ellipsis.",
+          "pages pagination page numbers paging", [L("Numbers", "Pages")]))
+    add(C("Toasts", "Controls", "Notification cards that come and go in a corner over the content, the newest nearest it.",
+          "toasts toast snackbar notifications alerts cards", [L("Cards", "Toasts")]))
+    add(C("Command palette", "Controls", "Everything a program can do, found by typing: a query over the commands, the best matches first.",
+          "palette command commands search find fuzzy launcher quick open", [L("Commands", "Command palette")]))
     add(C("Colour picker", "Controls", "Choose a colour by typing it, dragging it, or taking it from a palette or from what goes with another.", "colour color picker chooser oklch rgb hsl palette",
           [L("Sheet", "Colour picker", same=["color-picker/sheet"], words="whole"), L("Wheel", "color-picker/wheel", words="round hue"), L("Column", "color-picker/column", words="side"),
            L("Strip", "Colour strip", same=["color-picker/strip"], words="rows small"), L("Web colours", "color-picker/web-colours", words="rgb hex css"),

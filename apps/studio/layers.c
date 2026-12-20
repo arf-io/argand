@@ -32,11 +32,11 @@ static ArgandResult no_layout(const void *state, ArgandLayoutContext *context, A
 
 /* What just happened, over the glass a sheet lays on Argand Stage: without this an answer given while a sheet is open,
  * a save's above all, could not be read until it was closed. */
-static void sheet_status(const Studio *studio, const AkInk *ink)
+static void sheet_status(const Studio *studio, const ArgandKitInk *ink)
 {
     if (!status_fresh(studio, ink->now)) return;
-    const AkStory *s = ak_now();
-    ak_clear(ink, 0, ak_h(ink) - 1, ak_w(ink), 1, s->ink);
+    const ArgandKitStory *s = argand_kit_now();
+    argand_kit_clear(ink, 0, argand_kit_h(ink) - 1, argand_kit_w(ink), 1, s->ink);
     status_lines(ink, studio->status, studio->status_bad ? s->bad : s->text);
 }
 
@@ -77,19 +77,19 @@ static void sheet_rect(int w, int h, int *sx, int *sy, int *sw, int *sh)
 static ArgandResult options_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink);
-    ak_hits_clear(&studio->options_hits);
+    const ArgandKitStory *s = argand_kit_now();
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink);
+    argand_kit_hits_clear(&studio->options_hits);
     /* What is beneath stays in view, quietly. */
-    ak_glass(&ink, 0, 0, w, h, s->ink, 0.55);
+    argand_kit_glass(&ink, 0, 0, w, h, s->ink, 0.55);
     if (studio->selected < 0 || studio->selected >= studio->project.count) return ARGAND_RESULT_OK;
     int sx, sy, sw, sh;
     sheet_rect(w, h, &sx, &sy, &sw, &sh);
-    ak_clear(&ink, sx, sy, sw, sh, s->deep);
-    ak_hits_add(&studio->options_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
-    const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.5), .sheen = ak_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
-    ak_frame(&ink, sx, sy, sw, sh, &frame);
+    argand_kit_clear(&ink, sx, sy, sw, sh, s->deep);
+    argand_kit_hits_add(&studio->options_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
+    const ArgandKitFrame frame = {.line = s->line, .line_to = argand_kit_mix(s->line, s->c, 0.5), .sheen = argand_kit_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
+    argand_kit_frame(&ink, sx, sy, sw, sh, &frame);
     const Piece *piece = &studio->project.pieces[studio->selected];
     const Op *op;
     char **target = desk_target(studio, &op);
@@ -98,15 +98,15 @@ static ArgandResult options_paint(const void *state, ArgandPaintContext *paint, 
     if (!text || !sj_string(text, id, sizeof id)) snprintf(id, sizeof id, "%s", piece->id);
     free(text);
     int x = sx + 3;
-    x += ak_spaced(&ink, x, sy + 1, "ALL OPTIONS", s->dim) + 3;
-    x += ak_text(&ink, x, sy + 1, id, s->bright) + 2;
+    x += argand_kit_spaced(&ink, x, sy + 1, "ALL OPTIONS", s->dim) + 3;
+    x += argand_kit_text(&ink, x, sy + 1, id, s->bright) + 2;
     if (op) {
-        x += ak_text(&ink, x, sy + 1, op->name, s->c) + 2;
-        const AkType help = {.fg = s->dim, .max = sx + sw - 12 - x};
-        ak_type(&ink, x, sy + 1, op->help, &help);
+        x += argand_kit_text(&ink, x, sy + 1, op->name, s->c) + 2;
+        const ArgandKitType help = {.fg = s->dim, .max = sx + sw - 12 - x};
+        argand_kit_type(&ink, x, sy + 1, op->help, &help);
     }
-    ak_text(&ink, sx + sw - 8, sy + 1, "esc \xc3\x97", s->dim);
-    ak_hits_add(&studio->options_hits, &ink, sx + sw - 8, sy + 1, 5, 1, HIT_CLOSE, 0);
+    argand_kit_text(&ink, sx + sw - 8, sy + 1, "esc \xc3\x97", s->dim);
+    argand_kit_hits_add(&studio->options_hits, &ink, sx + sw - 8, sy + 1, 5, 1, HIT_CLOSE, 0);
     /* The layers, as tabs. */
     int counts[LAYER_COUNT];
     layer_counts(studio, counts);
@@ -115,19 +115,19 @@ static ArgandResult options_paint(const void *state, ArgandPaintContext *paint, 
         char tab[32];
         snprintf(tab, sizeof tab, " %s %d ", layer_names[i], counts[i]);
         const bool on = studio->options.layer == i;
-        const int n = ak_measure(tab, 0);
-        ak_fill(&ink, x, sy + 3, n, 1, on ? ak_alpha(s->c, 0.92) : ak_alpha(s->raised, counts[i] ? 0.9 : 0.4));
-        ak_text(&ink, x, sy + 3, tab, on ? s->ink : counts[i] ? s->text : s->faint);
-        ak_hits_add(&studio->options_hits, &ink, x, sy + 3, n, 1, HIT_TAB, i);
+        const int n = argand_kit_measure(tab, 0);
+        argand_kit_fill(&ink, x, sy + 3, n, 1, on ? argand_kit_alpha(s->c, 0.92) : argand_kit_alpha(s->raised, counts[i] ? 0.9 : 0.4));
+        argand_kit_text(&ink, x, sy + 3, tab, on ? s->ink : counts[i] ? s->text : s->faint);
+        argand_kit_hits_add(&studio->options_hits, &ink, x, sy + 3, n, 1, HIT_TAB, i);
         x += n + 1;
     }
     Form *form = &studio->options;
     form_build(studio, form);
     form_paint(studio, form, &ink, sx + 1, sy + 5, sw - 2, sh - 8, &studio->options_hits, sw >= 100);
-    const AkType hint = {.fg = s->faint, .max = sw - 6};
-    ak_type(&ink, sx + 3, sy + sh - 2,
-            sw >= 131 ? "tab: next layer \xc2\xb7 enter: edit or open \xc2\xb7 drag or arrows: change a number \xc2\xb7 + adds a row \xc2\xb7 delete: back to default \xc2\xb7 esc: close"
-            : sw >= 103 ? "tab: next layer \xc2\xb7 enter: edit or open \xc2\xb7 drag or arrows: a number \xc2\xb7 + adds \xc2\xb7 delete: default \xc2\xb7 esc"
+    const ArgandKitType hint = {.fg = s->faint, .max = sw - 6};
+    argand_kit_type(&ink, sx + 3, sy + sh - 2,
+                    sw >= 131 ? "tab: next layer \xc2\xb7 enter: edit or open \xc2\xb7 drag or arrows: change a number \xc2\xb7 + adds a row \xc2\xb7 delete: back to default \xc2\xb7 esc: close"
+                    : sw >= 103 ? "tab: next layer \xc2\xb7 enter: edit or open \xc2\xb7 drag or arrows: a number \xc2\xb7 + adds \xc2\xb7 delete: default \xc2\xb7 esc"
                       : "tab: next layer \xc2\xb7 enter: edit \xc2\xb7 delete: default \xc2\xb7 esc: close", &hint);
     sheet_status(studio, &ink);
     return ARGAND_RESULT_OK;
@@ -172,7 +172,7 @@ static ArgandResult options_event(void *state, ArgandEventContext *context, cons
         if (code == ARGAND_KEY_TAB && !editing) { next_layer(studio, (event->data.key.modifiers & ARGAND_MOD_SHIFT) ? -1 : 1); break; }
         form_key(studio, form, event);
         /* While editing, and for the key that starts an edit, the character comes as text. */
-        if ((editing || (studio->editing && studio->edit_form == form)) && ak_key_types(event)) reply->consume = false;
+        if ((editing || (studio->editing && studio->edit_form == form)) && argand_kit_key_types(event)) reply->consume = false;
         break;
     }
     case ARGAND_EVENT_TEXT:
@@ -184,7 +184,7 @@ static ArgandResult options_event(void *state, ArgandEventContext *context, cons
     case ARGAND_EVENT_POINTER_DOWN: {
         if (!positioned) break;
         reply->capture = ARGAND_CAPTURE_TAKE;
-        const AkHit *hit = ak_hits_at(&studio->options_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->options_hits, at.x, at.y);
         if (studio->editing && studio->edit_form == form && (!hit || hit->id != form_hit())) (void)form_commit(studio, false);
         if (!hit || hit->id == HIT_CLOSE) { studio->close_options = true; break; }
         if (hit->id == HIT_TAB) { form->layer = hit->data; form->focus = -1; form->scroll = 0; }
@@ -210,7 +210,7 @@ static ArgandResult options_event(void *state, ArgandEventContext *context, cons
         break;
     case ARGAND_EVENT_WHEEL: {
         if (!positioned) break;
-        const AkHit *hit = ak_hits_at(&studio->options_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->options_hits, at.x, at.y);
         form_wheel(studio, form, hit && hit->id == form_hit() ? (hit->data >> 8) & 0xffff : -1, event->data.wheel.dy);
         break;
     }
@@ -277,11 +277,11 @@ static bool option_colors(const Row *row, const char *label, ArgandRgba out[6])
 static ArgandResult picker_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink);
-    ak_hits_clear(&studio->picker_hits);
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink);
+    argand_kit_hits_clear(&studio->picker_hits);
     static int indexes[320];
     const int n = picker_matches(studio, indexes, 320), total = picker_count(studio, &studio->picker_row);
     int bw = 22;
@@ -289,7 +289,7 @@ static ArgandResult picker_paint(const void *state, ArgandPaintContext *paint, A
     for (int k = 0; k < n; ++k) {
         char label[64], json[160], help[240];
         picker_option(studio, &studio->picker_row, indexes[k], label, sizeof label, json, sizeof json);
-        if (ak_measure(label, 0) + 6 > bw) bw = ak_measure(label, 0) + 6;
+        if (argand_kit_measure(label, 0) + 6 > bw) bw = argand_kit_measure(label, 0) + 6;
         helped = helped || picker_help(studio, &studio->picker_row, indexes[k], help, sizeof help);
     }
     /* Room for the count of values the element does not take as it stands. */
@@ -297,7 +297,7 @@ static ArgandResult picker_paint(const void *state, ArgandPaintContext *paint, A
     for (int i = 0; i < total && i < 320; ++i) withheld += studio->picker_refused[i];
     char note[80] = "";
     if (withheld) snprintf(note, sizeof note, " %d not taken with these options ", withheld);
-    if (withheld && bw < ak_measure(note, 0) + 4) bw = ak_measure(note, 0) + 4;
+    if (withheld && bw < argand_kit_measure(note, 0) + 4) bw = argand_kit_measure(note, 0) + 4;
     /* Room for a line of help under the list, and for the search hint of a long list. */
     if (helped && bw < 56) bw = 56;
     if (total > 12 && bw < 40) bw = 40;
@@ -318,15 +318,15 @@ static ArgandResult picker_paint(const void *state, ArgandPaintContext *paint, A
     if (by + bh > h - 1) by = studio->picker_y - bh;
     if (by < 1) by = 1;
     if (bx < 1) bx = 1;
-    ak_clear(&ink, bx, by, bw, bh, s->raised);
-    ak_hits_add(&studio->picker_hits, &ink, bx, by, bw, bh, HIT_INSIDE, 0);
-    const AkFrame frame = {.line = s->c, .line_to = s->b};
-    ak_frame(&ink, bx, by, bw, bh, &frame);
+    argand_kit_clear(&ink, bx, by, bw, bh, s->raised);
+    argand_kit_hits_add(&studio->picker_hits, &ink, bx, by, bw, bh, HIT_INSIDE, 0);
+    const ArgandKitFrame frame = {.line = s->c, .line_to = s->b};
+    argand_kit_frame(&ink, bx, by, bw, bh, &frame);
     /* The filter. */
-    ak_glyph(&ink, bx + 2, by + 1, "/", s->faint, none);
-    const AkType typed = {.fg = studio->picker_filter[0] ? s->bright : s->faint, .max = bw - 6};
-    ak_type(&ink, bx + 4, by + 1, studio->picker_filter[0] ? studio->picker_filter : total > 12 ? "type to search" : studio->picker_row.label, &typed);
-    if (total > 12) ak_textf(&ink, bx + bw - 12, by + 1, s->faint, "%3d of %d", n, total);
+    argand_kit_glyph(&ink, bx + 2, by + 1, "/", s->faint, none);
+    const ArgandKitType typed = {.fg = studio->picker_filter[0] ? s->bright : s->faint, .max = bw - 6};
+    argand_kit_type(&ink, bx + 4, by + 1, studio->picker_filter[0] ? studio->picker_filter : total > 12 ? "type to search" : studio->picker_row.label, &typed);
+    if (total > 12) argand_kit_textf(&ink, bx + bw - 12, by + 1, s->faint, "%3d of %d", n, total);
     if (studio->picker_focus >= n) studio->picker_focus = n - 1;
     if (studio->picker_focus < 0) studio->picker_focus = 0;
     if (studio->picker_focus < studio->picker_scroll) studio->picker_scroll = studio->picker_focus;
@@ -337,31 +337,31 @@ static ArgandResult picker_paint(const void *state, ArgandPaintContext *paint, A
         picker_option(studio, &studio->picker_row, indexes[k], label, sizeof label, json, sizeof json);
         const int ry = by + 3 + k - studio->picker_scroll;
         const bool focus = k == studio->picker_focus, chosen = current && !strcmp(current, json);
-        if (focus) ak_fill(&ink, bx + 1, ry, bw - 2, 1, ak_alpha(s->c, 0.9));
-        ak_glyph(&ink, bx + 2, ry, chosen ? "\xe2\x97\x8f" : " ", focus ? s->ink : s->c, none);
-        const AkType label_type = {.fg = focus ? s->ink : s->text, .max = bw - 6};
-        const int end = bx + 4 + ak_type(&ink, bx + 4, ry, label, &label_type);
+        if (focus) argand_kit_fill(&ink, bx + 1, ry, bw - 2, 1, argand_kit_alpha(s->c, 0.9));
+        argand_kit_glyph(&ink, bx + 2, ry, chosen ? "\xe2\x97\x8f" : " ", focus ? s->ink : s->c, none);
+        const ArgandKitType label_type = {.fg = focus ? s->ink : s->text, .max = bw - 6};
+        const int end = bx + 4 + argand_kit_type(&ink, bx + 4, ry, label, &label_type);
         ArgandRgba chips[6];
         if (end < bx + bw - 15 && option_colors(&studio->picker_row, label, chips))
-            for (int c = 0; c < 6; ++c) ak_fill(&ink, bx + bw - 14 + c * 2, ry, 2, 1, chips[c]);
-        ak_hits_add(&studio->picker_hits, &ink, bx + 1, ry, bw - 2, 1, HIT_OPTION, k);
+            for (int c = 0; c < 6; ++c) argand_kit_fill(&ink, bx + bw - 14 + c * 2, ry, 2, 1, chips[c]);
+        argand_kit_hits_add(&studio->picker_hits, &ink, bx + 1, ry, bw - 2, 1, HIT_OPTION, k);
     }
     if (!n) {
-        const AkType quiet = {.fg = s->dim, .max = bw - 4};
-        ak_type(&ink, bx + 2, by + 3, bw < 26 ? "No such name." : "Nothing by that name.", &quiet);
+        const ArgandKitType quiet = {.fg = s->dim, .max = bw - 4};
+        argand_kit_type(&ink, bx + 2, by + 3, bw < 26 ? "No such name." : "Nothing by that name.", &quiet);
     }
     /* What the focused option is, in two lines. */
     char help[240];
     if (helped && n && picker_help(studio, &studio->picker_row, indexes[studio->picker_focus], help, sizeof help)) {
         const int hy = by + bh - extra, room = bw - 4;
-        for (int x = bx + 1; x < bx + bw - 1; ++x) ak_glyph(&ink, x, hy - 1, "\xe2\x94\x80", s->line, none);
+        for (int x = bx + 1; x < bx + bw - 1; ++x) argand_kit_glyph(&ink, x, hy - 1, "\xe2\x94\x80", s->line, none);
         char lines[8][240];
         const int count = words_in_lines(help, room, lines, 8);
-        for (int line = 0; line < count; ++line) ak_text(&ink, bx + 2, hy + line, lines[line], s->dim);
+        for (int line = 0; line < count; ++line) argand_kit_text(&ink, bx + 2, hy + line, lines[line], s->dim);
     }
     free(current);
     /* How many values the element does not take as it stands, said on the frame. */
-    if (withheld) ak_text(&ink, bx + 2, by + bh - 1, note, s->dim);
+    if (withheld) argand_kit_text(&ink, bx + 2, by + bh - 1, note, s->dim);
     sheet_status(studio, &ink);
     return ARGAND_RESULT_OK;
 }
@@ -398,7 +398,7 @@ static ArgandResult picker_event(void *state, ArgandEventContext *context, const
         else if (field_key(studio, event, studio->picker_filter)) studio->picker_focus = 0;
         else if (code == ARGAND_KEY_BACKSPACE) {
             text_drop_last(studio->picker_filter);
-        } else if (ak_key_types(event)) reply->consume = false;   /* its text filters */
+        } else if (argand_kit_key_types(event)) reply->consume = false;  /* its text filters */
         break;
     }
     case ARGAND_EVENT_TEXT: case ARGAND_EVENT_PASTE:
@@ -407,14 +407,14 @@ static ArgandResult picker_event(void *state, ArgandEventContext *context, const
         break;
     case ARGAND_EVENT_POINTER_DOWN: {
         if (!positioned) break;
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (!hit) studio->close_picker = true;
         else if (hit->id == HIT_OPTION) pick(studio, hit->data);
         break;
     }
     case ARGAND_EVENT_POINTER_MOVE: {
         if (!positioned) break;
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (hit && hit->id == HIT_OPTION) studio->picker_focus = hit->data;
         break;
     }
@@ -432,20 +432,20 @@ static const ArgandComponentOps picker_ops = {.measure = fill_measure, .layout =
 static ArgandResult samples_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink);
-    ak_hits_clear(&studio->picker_hits);
-    ak_glass(&ink, 0, 0, w, h, s->ink, 0.6);
+    const ArgandKitStory *s = argand_kit_now();
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink);
+    argand_kit_hits_clear(&studio->picker_hits);
+    argand_kit_glass(&ink, 0, 0, w, h, s->ink, 0.6);
     const int n = sample_count();
     const int sw = w - 4, sh = h - 2, sx = 2, sy = 1;
-    ak_clear(&ink, sx, sy, sw, sh, s->deep);
-    ak_hits_add(&studio->picker_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
-    const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.5), .sheen = ak_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
-    ak_frame(&ink, sx, sy, sw, sh, &frame);
-    const int title = ak_spaced(&ink, sx + 3, sy + 1, "SAMPLES", s->dim);
-    const AkType sub = {.fg = s->faint, .max = sw - title - 9};
-    ak_type(&ink, sx + 6 + title, sy + 1, "complete screens, made only of what Argand Stage edits", &sub);
+    argand_kit_clear(&ink, sx, sy, sw, sh, s->deep);
+    argand_kit_hits_add(&studio->picker_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
+    const ArgandKitFrame frame = {.line = s->line, .line_to = argand_kit_mix(s->line, s->c, 0.5), .sheen = argand_kit_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
+    argand_kit_frame(&ink, sx, sy, sw, sh, &frame);
+    const int title = argand_kit_spaced(&ink, sx + 3, sy + 1, "SAMPLES", s->dim);
+    const ArgandKitType sub = {.fg = s->faint, .max = sw - title - 9};
+    argand_kit_type(&ink, sx + 6 + title, sy + 1, "complete screens, made only of what Argand Stage edits", &sub);
     if (studio->samples_focus < 0) studio->samples_focus = 0;
     if (studio->samples_focus >= n) studio->samples_focus = n - 1;
     const int list_w = 24;
@@ -460,14 +460,14 @@ static ArgandResult samples_paint(const void *state, ArgandPaintContext *paint, 
         char slug[48], name[64], note[1024];
         if (!sample_info(i, slug, sizeof slug, name, sizeof name, note, sizeof note)) continue;
         const int at = (i + (i >= gallery)) * step - first_line;
-        if (i == gallery && at - step >= 0 && at - step < room) ak_spaced(&ink, sx + 2, sy + 3 + at - step, "GALLERY", s->faint);
+        if (i == gallery && at - step >= 0 && at - step < room) argand_kit_spaced(&ink, sx + 2, sy + 3 + at - step, "GALLERY", s->faint);
         if (at < 0) continue;
         const int ry = sy + 3 + at;
         if (ry >= sy + sh - 2) break;
         const bool focus = i == studio->samples_focus;
-        if (focus) ak_fill(&ink, sx + 1, ry, list_w, 1, ak_alpha(s->c, 0.9));
-        ak_text(&ink, sx + 3, ry, name, focus ? s->ink : s->text);
-        ak_hits_add(&studio->picker_hits, &ink, sx + 1, ry, list_w, 1, HIT_OPTION, i);
+        if (focus) argand_kit_fill(&ink, sx + 1, ry, list_w, 1, argand_kit_alpha(s->c, 0.9));
+        argand_kit_text(&ink, sx + 3, ry, name, focus ? s->ink : s->text);
+        argand_kit_hits_add(&studio->picker_hits, &ink, sx + 1, ry, list_w, 1, HIT_OPTION, i);
         if (!focus) continue;
         snprintf(chosen_slug, sizeof chosen_slug, "%s", slug);
     }
@@ -480,8 +480,8 @@ static ArgandResult samples_paint(const void *state, ArgandPaintContext *paint, 
         board_paint(&ink, nx, sy + 3, nw, sh - 6, &studio->picker_hits, HIT_LOOK, HIT_OTHER_LOOKS);
         char line[240];
         snprintf(line, sizeof line, "click or enter opens it%s \xc2\xb7 right: other looks \xc2\xb7 --sample %s", example ? " \xc2\xb7 p places it on this screen" : "", chosen_slug);
-        const AkType how = {.fg = s->dim, .max = nw};
-        ak_type(&ink, nx, sy + sh - 2, line, &how);
+        const ArgandKitType how = {.fg = s->dim, .max = nw};
+        argand_kit_type(&ink, nx, sy + sh - 2, line, &how);
     }
     sheet_status(studio, &ink);
     return ARGAND_RESULT_OK;
@@ -505,15 +505,15 @@ static ArgandResult samples_event(void *state, ArgandEventContext *context, cons
         else if (code == ARGAND_KEY_ENTER) { board_choose(board_focused()); (void)studio_leave(studio, LEAVE_SAMPLE, studio->samples_focus, NULL, NULL, false); }
         else if (code == 'p' && studio->samples_focus >= json_sample_count()) studio->close_samples = board_place(studio, board_focused());
     } else if (event->kind == ARGAND_EVENT_POINTER_MOVE && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (hit && hit->id == HIT_LOOK) board_focus(hit->data);
         else if (hit && hit->id == HIT_OPTION) studio->samples_focus = hit->data;
     } else if (event->kind == ARGAND_EVENT_WHEEL && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (hit && hit->id == HIT_LOOK) board_scroll(event->data.wheel.dy);
         else studio->samples_focus += event->data.wheel.dy;
     } else if (event->kind == ARGAND_EVENT_POINTER_DOWN && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (!hit) studio->close_samples = true;
         else if (hit->id == HIT_OTHER_LOOKS) board_shuffle(studio->now);
         else if (hit->id == HIT_LOOK) {
@@ -552,19 +552,19 @@ enum { MENU_ROWS = (int)(sizeof menu_rows / sizeof menu_rows[0]) };
 static ArgandResult menu_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink);
-    ak_hits_clear(&studio->picker_hits);
-    ak_glass(&ink, 0, 0, w, h, s->ink, 0.6);
+    const ArgandKitStory *s = argand_kit_now();
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink);
+    argand_kit_hits_clear(&studio->picker_hits);
+    argand_kit_glass(&ink, 0, 0, w, h, s->ink, 0.6);
     const int sw = w - 6 < 78 ? w - 6 : 78, sh = MENU_ROWS + 6 < h - 2 ? MENU_ROWS + 6 : h - 2, sx = (w - sw) / 2, sy = (h - sh) / 2;
-    ak_clear(&ink, sx, sy, sw, sh, s->deep);
-    ak_hits_add(&studio->picker_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
-    const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.5), .sheen = ak_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
-    ak_frame(&ink, sx, sy, sw, sh, &frame);
-    const int title = ak_spaced(&ink, sx + 3, sy + 1, "MENU", s->bright);
-    const AkType sub = {.fg = s->text, .max = sw - title - 9};
-    ak_type(&ink, sx + 6 + title, sy + 1, "everything on the top bar", &sub);
+    argand_kit_clear(&ink, sx, sy, sw, sh, s->deep);
+    argand_kit_hits_add(&studio->picker_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
+    const ArgandKitFrame frame = {.line = s->line, .line_to = argand_kit_mix(s->line, s->c, 0.5), .sheen = argand_kit_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
+    argand_kit_frame(&ink, sx, sy, sw, sh, &frame);
+    const int title = argand_kit_spaced(&ink, sx + 3, sy + 1, "MENU", s->bright);
+    const ArgandKitType sub = {.fg = s->text, .max = sw - title - 9};
+    argand_kit_type(&ink, sx + 6 + title, sy + 1, "everything on the top bar", &sub);
     if (studio->menu_focus < 0) studio->menu_focus = 0;
     if (studio->menu_focus >= MENU_ROWS) studio->menu_focus = MENU_ROWS - 1;
     const int name_w = 10, key_w = 8;
@@ -572,14 +572,14 @@ static ArgandResult menu_paint(const void *state, ArgandPaintContext *paint, Arg
         const int ry = sy + 3 + i;
         if (ry >= sy + sh - 2) break;
         const bool focus = i == studio->menu_focus;
-        if (focus) ak_fill(&ink, sx + 1, ry, sw - 2, 1, ak_alpha(s->c, 0.9));
-        ak_text(&ink, sx + 3, ry, menu_rows[i].name, focus ? s->ink : s->bright);
-        const AkType does = {.fg = focus ? s->ink : s->text, .max = sw - 6 - name_w - key_w};
-        ak_type(&ink, sx + 3 + name_w, ry, menu_rows[i].does, &does);
-        ak_text(&ink, sx + sw - 2 - key_w, ry, menu_rows[i].key, focus ? s->ink : s->text);
-        ak_hits_add(&studio->picker_hits, &ink, sx + 1, ry, sw - 2, 1, HIT_OPTION, i);
+        if (focus) argand_kit_fill(&ink, sx + 1, ry, sw - 2, 1, argand_kit_alpha(s->c, 0.9));
+        argand_kit_text(&ink, sx + 3, ry, menu_rows[i].name, focus ? s->ink : s->bright);
+        const ArgandKitType does = {.fg = focus ? s->ink : s->text, .max = sw - 6 - name_w - key_w};
+        argand_kit_type(&ink, sx + 3 + name_w, ry, menu_rows[i].does, &does);
+        argand_kit_text(&ink, sx + sw - 2 - key_w, ry, menu_rows[i].key, focus ? s->ink : s->text);
+        argand_kit_hits_add(&studio->picker_hits, &ink, sx + 1, ry, sw - 2, 1, HIT_OPTION, i);
     }
-    ak_text(&ink, sx + 3, sy + sh - 2, "click one, or arrows and enter \xc2\xb7 escape closes", s->text);
+    argand_kit_text(&ink, sx + 3, sy + sh - 2, "click one, or arrows and enter \xc2\xb7 escape closes", s->text);
     sheet_status(studio, &ink);
     return ARGAND_RESULT_OK;
 }
@@ -602,10 +602,10 @@ static ArgandResult menu_event(void *state, ArgandEventContext *context, const A
         else if (code == ARGAND_KEY_DOWN) studio->menu_focus = (studio->menu_focus + 1) % MENU_ROWS;
         else if (code == ARGAND_KEY_ENTER) run = studio->menu_focus;
     } else if (event->kind == ARGAND_EVENT_POINTER_MOVE && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (hit && hit->id == HIT_OPTION) studio->menu_focus = hit->data;
     } else if (event->kind == ARGAND_EVENT_POINTER_DOWN && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (!hit) studio->close_menu = true;
         else if (hit->id == HIT_OPTION) run = hit->data;
     }
@@ -667,17 +667,17 @@ bool status_fresh(const Studio *studio, ArgandTimeUs now)
     return said && now - studio->status_at < 6000000 + (said > 100 ? (ArgandTimeUs)(said - 100) * 50000 : 0);
 }
 
-void status_lines(const AkInk *ink, const char *text, ArgandRgba color)
+void status_lines(const ArgandKitInk *ink, const char *text, ArgandRgba color)
 {
     static Wrapped said;
-    const int w = ak_w(ink), h = ak_h(ink);
+    const int w = argand_kit_w(ink), h = argand_kit_h(ink);
     said.count = 0;
     wrap_into(&said, text, w > 26 ? w - 6 : 20, false);
     const int most = h > 6 ? h - 4 : 1, rows = said.count < most ? said.count : most;
-    if (rows > 1) ak_clear(ink, 0, h - rows, w, rows, ak_now()->ink);
+    if (rows > 1) argand_kit_clear(ink, 0, h - rows, w, rows, argand_kit_now()->ink);
     for (int k = 0; k < rows; ++k) {
-        const int end = ak_text(ink, 3, h - rows + k, said.text[k], color);
-        if (k == rows - 1 && said.count > rows) ak_text(ink, 3 + end, h - rows + k, "\xe2\x80\xa6", color);
+        const int end = argand_kit_text(ink, 3, h - rows + k, said.text[k], color);
+        if (k == rows - 1 && said.count > rows) argand_kit_text(ink, 3 + end, h - rows + k, "\xe2\x80\xa6", color);
     }
 }
 
@@ -705,27 +705,27 @@ void line_add(char *line, size_t capacity, const char *text, size_t count)
 static ArgandResult import_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink);
-    ak_hits_clear(&studio->picker_hits);
-    ak_glass(&ink, 0, 0, w, h, s->ink, 0.6);
+    const ArgandKitStory *s = argand_kit_now();
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink);
+    argand_kit_hits_clear(&studio->picker_hits);
+    argand_kit_glass(&ink, 0, 0, w, h, s->ink, 0.6);
     const int sw = w - 6 < 120 ? w - 6 : 120, sh = h - 4 < 34 ? h - 4 : 34, sx = (w - sw) / 2, sy = (h - sh) / 2, tw = sw - 6;
-    ak_clear(&ink, sx, sy, sw, sh, s->deep);
-    ak_hits_add(&studio->picker_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
-    const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.5), .sheen = ak_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
-    ak_frame(&ink, sx, sy, sw, sh, &frame);
-    const int title = ak_spaced(&ink, sx + 3, sy + 1, "IMPORT", s->dim);
-    const AkType sub = {.fg = s->faint, .max = sw - title - 9};
-    ak_type(&ink, sx + 6 + title, sy + 1, sw >= 100 ? "a design file, or a program in C, Rust, Go, Python or TypeScript, read without running it" : "a design, or a program, not run", &sub);
+    argand_kit_clear(&ink, sx, sy, sw, sh, s->deep);
+    argand_kit_hits_add(&studio->picker_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
+    const ArgandKitFrame frame = {.line = s->line, .line_to = argand_kit_mix(s->line, s->c, 0.5), .sheen = argand_kit_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
+    argand_kit_frame(&ink, sx, sy, sw, sh, &frame);
+    const int title = argand_kit_spaced(&ink, sx + 3, sy + 1, "IMPORT", s->dim);
+    const ArgandKitType sub = {.fg = s->faint, .max = sw - title - 9};
+    argand_kit_type(&ink, sx + 6 + title, sy + 1, sw >= 100 ? "a design file, or a program in C, Rust, Go, Python or TypeScript, read without running it" : "a design, or a program, not run", &sub);
     /* The path, as typed. */
-    ak_text(&ink, sx + 3, sy + 3, "path \xe2\x80\xba", s->dim);
+    argand_kit_text(&ink, sx + 3, sy + 3, "path \xe2\x80\xba", s->dim);
     const int fx = sx + 10, fw = sx + sw - 3 - fx;
-    ak_fill(&ink, fx - 1, sy + 3, fw + 1, 1, ak_alpha(s->raised, 0.8));
+    argand_kit_fill(&ink, fx - 1, sy + 3, fw + 1, 1, argand_kit_alpha(s->raised, 0.8));
     const size_t length = strlen(studio->import_path);
     const char *shown = studio->import_path + (length > (size_t)(fw - 2) ? length - (size_t)(fw - 2) : 0);
-    const int cx = fx + ak_text(&ink, fx, sy + 3, shown, s->bright);
-    if (cx < fx + fw) ak_fill(&ink, cx, sy + 3, 1, 1, ak_alpha(s->c, 0.9));
+    const int cx = fx + argand_kit_text(&ink, fx, sy + 3, shown, s->bright);
+    if (cx < fx + fw) argand_kit_fill(&ink, cx, sy + 3, 1, 1, argand_kit_alpha(s->c, 0.9));
     static Wrapped notes;
     notes.count = 0;
     wrap_into(&notes, "enter reads it \xc2\xb7 a file dropped on Argand Stage is read too: .json .c .h .rs .go .py .ts .mts .tsx", tw, false);
@@ -737,10 +737,10 @@ static ArgandResult import_paint(const void *state, ArgandPaintContext *paint, A
     }
     int y = sy + 5;
     for (int k = 0; k < notes.count && y < sy + sh - 4; ++k, ++y)
-        ak_text(&ink, sx + 3, y, notes.text[k], !k ? s->faint : studio->import_error[0] ? s->bad : s->bright);
+        argand_kit_text(&ink, sx + 3, y, notes.text[k], !k ? s->faint : studio->import_error[0] ? s->bad : s->bright);
     /* What the last import read, and each thing it could not, by line: wrapped, never cut. */
     const int top = y + 1, room = sy + sh - 2 - (top + 1);
-    ak_spaced(&ink, sx + 3, top, studio->import_report ? "WHAT IT READ" : "NOTHING IMPORTED YET", s->faint);
+    argand_kit_spaced(&ink, sx + 3, top, studio->import_report ? "WHAT IT READ" : "NOTHING IMPORTED YET", s->faint);
     static Wrapped report;
     report.count = 0;
     wrap_into(&report, studio->import_report, tw, true);
@@ -749,10 +749,10 @@ static ArgandResult import_paint(const void *state, ArgandPaintContext *paint, A
     if (studio->import_scroll < 0) studio->import_scroll = 0;
     for (int k = 0; k < room && studio->import_scroll + k < total; ++k) {
         const int i = studio->import_scroll + k;
-        ak_text(&ink, sx + 3, top + 1 + k, report.text[i], report.first[i] ? s->bright : report.numbered[i] ? s->text : s->dim);
+        argand_kit_text(&ink, sx + 3, top + 1 + k, report.text[i], report.first[i] ? s->bright : report.numbered[i] ? s->text : s->dim);
     }
-    if (total > room) ak_textf(&ink, sx + sw - 22, sy + sh - 1, s->dim, " %d-%d of %d \xe2\x86\x91\xe2\x86\x93 ", studio->import_scroll + 1,
-                               studio->import_scroll + room < total ? studio->import_scroll + room : total, total);
+    if (total > room) argand_kit_textf(&ink, sx + sw - 22, sy + sh - 1, s->dim, " %d-%d of %d \xe2\x86\x91\xe2\x86\x93 ", studio->import_scroll + 1,
+                                       studio->import_scroll + room < total ? studio->import_scroll + room : total, total);
     sheet_status(studio, &ink);
     return ARGAND_RESULT_OK;
 }
@@ -778,11 +778,11 @@ static ArgandResult import_event(void *state, ArgandEventContext *context, const
             char full[1024];
             file_path_clean(studio->import_path, full, sizeof full);
             (void)studio_leave(studio, LEAVE_IMPORT, 0, full, NULL, true);
-        } else if (ak_key_types(event)) reply->consume = false;       /* the letter follows as text, whatever alphabet it is of */
+        } else if (argand_kit_key_types(event)) reply->consume = false;  /* the letter follows as text, whatever alphabet it is of */
     } else if (event->kind == ARGAND_EVENT_TEXT || event->kind == ARGAND_EVENT_PASTE) {
         line_add(studio->import_path, sizeof studio->import_path, event->data.text.data, event->data.text.count);
     } else if (event->kind == ARGAND_EVENT_POINTER_DOWN && positioned) {
-        if (!ak_hits_at(&studio->picker_hits, at.x, at.y)) studio->close_import = true;
+        if (!argand_kit_hits_at(&studio->picker_hits, at.x, at.y)) studio->close_import = true;
     } else if (event->kind == ARGAND_EVENT_WHEEL) studio->import_scroll += event->data.wheel.dy > 0 ? 3 : -3;
     return ARGAND_RESULT_OK;
 }
@@ -851,30 +851,30 @@ static int packs_matches(Studio *studio, const int **out)
 static ArgandResult packs_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink);
-    ak_hits_clear(&studio->picker_hits);
-    ak_glass(&ink, 0, 0, w, h, s->ink, 0.6);
+    const ArgandKitStory *s = argand_kit_now();
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink);
+    argand_kit_hits_clear(&studio->picker_hits);
+    argand_kit_glass(&ink, 0, 0, w, h, s->ink, 0.6);
     const int sw = w - 4, sh = h - 2, sx = (w - sw) / 2, sy = 1;
-    ak_clear(&ink, sx, sy, sw, sh, s->deep);
-    ak_hits_add(&studio->picker_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
-    const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.5), .sheen = ak_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
-    ak_frame(&ink, sx, sy, sw, sh, &frame);
-    const int title = ak_spaced(&ink, sx + 3, sy + 1, "PACKS", s->dim);
+    argand_kit_clear(&ink, sx, sy, sw, sh, s->deep);
+    argand_kit_hits_add(&studio->picker_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
+    const ArgandKitFrame frame = {.line = s->line, .line_to = argand_kit_mix(s->line, s->c, 0.5), .sheen = argand_kit_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
+    argand_kit_frame(&ink, sx, sy, sw, sh, &frame);
+    const int title = argand_kit_spaced(&ink, sx + 3, sy + 1, "PACKS", s->dim);
     char line[480];
     snprintf(line, sizeof line, "%d ready components with their motion, palette colours and rules. Type to filter.", pack_item_count());
     /* What could not be taken is said where the count is. */
     const char *trouble = packs_trouble();
-    const AkType sub = {.fg = trouble ? s->bad : s->faint, .max = sw - title - 9};
-    ak_type(&ink, sx + 6 + title, sy + 1, trouble ? trouble : line, &sub);
+    const ArgandKitType sub = {.fg = trouble ? s->bad : s->faint, .max = sw - title - 9};
+    argand_kit_type(&ink, sx + 6 + title, sy + 1, trouble ? trouble : line, &sub);
     const int *indexes;
     const int n = packs_matches(studio, &indexes);
     if (studio->packs_focus >= n) studio->packs_focus = n - 1;
     if (studio->packs_focus < 0) studio->packs_focus = 0;
     const int list_w = sw / 3 > 40 ? 40 : sw / 3 > 24 ? sw / 3 : 24, list_y = sy + 3, list_h = sh - 5;
     /* The filter line, then the list with each pack's title over its components. */
-    ak_textf(&ink, sx + 3, list_y, studio->packs_filter[0] ? s->text : s->faint, "\xe2\x8c\x95 %s", studio->packs_filter[0] ? studio->packs_filter : "type to filter");
+    argand_kit_textf(&ink, sx + 3, list_y, studio->packs_filter[0] ? s->text : s->faint, "\xe2\x8c\x95 %s", studio->packs_filter[0] ? studio->packs_filter : "type to filter");
     static int *row_item, room;
     if (n * 2 > room) {     /* a pack's title above an entry, at most */
         int *grown = realloc(row_item, (size_t)n * 2 * sizeof *grown);
@@ -894,38 +894,38 @@ static ArgandResult packs_paint(const void *state, ArgandPaintContext *paint, Ar
     if (focus_row < studio->packs_scroll + 1) studio->packs_scroll = focus_row > 0 ? focus_row - 1 : 0;
     if (focus_row >= studio->packs_scroll + visible) studio->packs_scroll = focus_row - visible + 1;
     if (studio->packs_scroll < 0) studio->packs_scroll = 0;
-    const AkInk list = ak_sub(&ink, sx + 1, list_y + 2, list_w, visible > 0 ? visible : 1);
+    const ArgandKitInk list = argand_kit_sub(&ink, sx + 1, list_y + 2, list_w, visible > 0 ? visible : 1);
     for (int r = studio->packs_scroll; r < rows && r - studio->packs_scroll < visible; ++r) {
         const int y = r - studio->packs_scroll;
         if (row_item[r] < 0) {
             const PackItem *item = pack_item(-1 - row_item[r]);
-            const AkType heading = {.fg = s->dim, .max = list_w - 2};
+            const ArgandKitType heading = {.fg = s->dim, .max = list_w - 2};
             char text[120];
             snprintf(text, sizeof text, "%s%s", item->pack_title, item->own ? " (yours)" : "");
-            ak_type(&list, 1, y, text, &heading);
+            argand_kit_type(&list, 1, y, text, &heading);
             continue;
         }
         const int position = row_item[r];
         const PackItem *item = pack_item(indexes[position]);
         const bool focus = position == studio->packs_focus;
-        if (focus) ak_fill(&list, 0, y, list_w, 1, ak_alpha(s->c, 0.9));
-        const AkType name = {.fg = focus ? s->ink : s->text, .max = list_w - 4};
-        ak_type(&list, 3, y, item->title, &name);
-        ak_hits_add(&studio->picker_hits, &list, 0, y, list_w, 1, HIT_OPTION, position);
+        if (focus) argand_kit_fill(&list, 0, y, list_w, 1, argand_kit_alpha(s->c, 0.9));
+        const ArgandKitType name = {.fg = focus ? s->ink : s->text, .max = list_w - 4};
+        argand_kit_type(&list, 3, y, item->title, &name);
+        argand_kit_hits_add(&studio->picker_hits, &list, 0, y, list_w, 1, HIT_OPTION, position);
     }
-    if (!n) { ak_text(&ink, sx + 3, list_y + 2, "Nothing matches the filter.", s->dim); return ARGAND_RESULT_OK; }
+    if (!n) { argand_kit_text(&ink, sx + 3, list_y + 2, "Nothing matches the filter.", s->dim); return ARGAND_RESULT_OK; }
     /* The focused component: what it is, what it takes, and itself, running. */
     const PackItem *item = pack_item(indexes[studio->packs_focus]);
     const int dx = sx + list_w + 4, dw = sx + sw - 3 - dx;
     if (dw < 20) return ARGAND_RESULT_OK;
     const bool chosen = studio->selected >= 0 && studio->selected < studio->project.count;
     const bool applies = chosen && pack_applies(item, studio->project.pieces[studio->selected].op);
-    const AkType quiet = {.fg = s->faint, .max = dw};
+    const ArgandKitType quiet = {.fg = s->faint, .max = dw};
     int used = snprintf(line, sizeof line, "%s / %s \xc2\xb7 %d\xc3\x97%d cells", item->pack, item->name, item->w, item->h);
     if (item->rules) used += snprintf(line + used, sizeof line - (size_t)used, " \xc2\xb7 %d interaction rule%s", item->rules, item->rules == 1 ? "" : "s");
     if (item->targets[0]) snprintf(line + used, sizeof line - (size_t)used, " \xc2\xb7 applies to a %s%s", item->targets, applies ? ": enter gives it to the selected one" : "");
-    const AkType facts = {.fg = applies ? s->c : s->faint, .max = dw};
-    ak_type(&ink, dx, sy + sh - 3, line, &facts);
+    const ArgandKitType facts = {.fg = applies ? s->c : s->faint, .max = dw};
+    argand_kit_type(&ink, dx, sy + sh - 3, line, &facts);
     /* The component itself, running, and the same in other looks. */
     board_show(BOARD_PACK, indexes[studio->packs_focus], &studio->project, ink.now);
     board_paint(&ink, dx, list_y, dw, sy + sh - 4 - list_y, &studio->picker_hits, HIT_LOOK, HIT_OTHER_LOOKS);
@@ -937,7 +937,7 @@ static ArgandResult packs_paint(const void *state, ArgandPaintContext *paint, Ar
     snprintf(line, sizeof line, "enter %s%s \xc2\xb7 right: other looks \xc2\xb7 ctrl+s saves the selection as a component of your own%s \xc2\xb7 esc closes",
              applies ? "applies it to the selection" : item->standalone ? "places it" : "applies it to a selected piece",
              applies && item->standalone ? " \xc2\xb7 tab places it on its own" : "", follows);
-    ak_type(&ink, dx, sy + sh - 2, line, &quiet);
+    argand_kit_type(&ink, dx, sy + sh - 2, line, &quiet);
     sheet_status(studio, &ink);
     return ARGAND_RESULT_OK;
 }
@@ -977,19 +977,19 @@ static ArgandResult packs_event(void *state, ArgandEventContext *context, const 
             char message[300];
             const bool apart = pack_take_apart(studio, message, sizeof message);
             studio_status(studio, !apart, "%s", message);
-        } else if (ak_key_types(event)) reply->consume = false;
+        } else if (argand_kit_key_types(event)) reply->consume = false;
     } else if (event->kind == ARGAND_EVENT_TEXT || event->kind == ARGAND_EVENT_PASTE) {
         line_add(studio->packs_filter, sizeof studio->packs_filter, event->data.text.data, event->data.text.count);
         studio->packs_focus = 0;
     } else if (event->kind == ARGAND_EVENT_POINTER_MOVE && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (hit && hit->id == HIT_LOOK) board_focus(hit->data);
     } else if (event->kind == ARGAND_EVENT_WHEEL && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (hit && hit->id == HIT_LOOK) board_scroll(event->data.wheel.dy);
         else studio->packs_focus += event->data.wheel.dy;
     } else if (event->kind == ARGAND_EVENT_POINTER_DOWN && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (!hit) studio->close_packs = true;
         else if (hit->id == HIT_OTHER_LOOKS) board_shuffle(studio->now);
         else if (hit->id == HIT_LOOK && n) {
@@ -1035,9 +1035,9 @@ static void library_refresh(Studio *studio)
 }
 
 /* Which rows of a longer list show, on the frame under it. */
-static void list_place(const AkInk *ink, int x, int y, int first, int shown, int total)
+static void list_place(const ArgandKitInk *ink, int x, int y, int first, int shown, int total)
 {
-    if (total > shown) ak_textf(ink, x, y, ak_now()->text, " %d-%d of %d \xe2\x86\x91\xe2\x86\x93 ", first + 1, first + shown < total ? first + shown : total, total);
+    if (total > shown) argand_kit_textf(ink, x, y, argand_kit_now()->text, " %d-%d of %d \xe2\x86\x91\xe2\x86\x93 ", first + 1, first + shown < total ? first + shown : total, total);
 }
 
 /* The row under the pointer is the one the keys go on from. */
@@ -1058,19 +1058,19 @@ static void library_versions(Studio *studio)
 static ArgandResult library_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink);
-    ak_hits_clear(&studio->picker_hits);
-    ak_glass(&ink, 0, 0, w, h, s->ink, 0.6);
+    const ArgandKitStory *s = argand_kit_now();
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink);
+    argand_kit_hits_clear(&studio->picker_hits);
+    argand_kit_glass(&ink, 0, 0, w, h, s->ink, 0.6);
     const int sw = w - 6 < 120 ? w - 6 : 120, sh = h - 6, sx = (w - sw) / 2, sy = 3;
-    ak_clear(&ink, sx, sy, sw, sh, s->deep);
-    ak_hits_add(&studio->picker_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
-    const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.5), .sheen = ak_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
-    ak_frame(&ink, sx, sy, sw, sh, &frame);
-    const int title = ak_spaced(&ink, sx + 3, sy + 1, "LIBRARY", s->dim);
-    const AkType where = {.fg = s->faint, .max = sw - title - 9};
-    ak_type(&ink, sx + 6 + title, sy + 1, library_path(), &where);
+    argand_kit_clear(&ink, sx, sy, sw, sh, s->deep);
+    argand_kit_hits_add(&studio->picker_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
+    const ArgandKitFrame frame = {.line = s->line, .line_to = argand_kit_mix(s->line, s->c, 0.5), .sheen = argand_kit_alpha(s->bright, 0.7), .sheen_at = ink.t * 0.05};
+    argand_kit_frame(&ink, sx, sy, sw, sh, &frame);
+    const int title = argand_kit_spaced(&ink, sx + 3, sy + 1, "LIBRARY", s->dim);
+    const ArgandKitType where = {.fg = s->faint, .max = sw - title - 9};
+    argand_kit_type(&ink, sx + 6 + title, sy + 1, library_path(), &where);
     /* The row under the pointer is lit at once. Its history is read when the pointer rests there: one crossed on the way
      * to the history on the right leaves that as it is, and asks Git nothing. */
     if (studio->library_hover >= 0 && studio->library_hover != studio->library_focus && ink.now - studio->library_hover_at > 250000) {
@@ -1085,15 +1085,15 @@ static ArgandResult library_paint(const void *state, ArgandPaintContext *paint, 
         const char *slash = strrchr(studio->file, '/');
         char line[300];
         snprintf(line, sizeof line, "%.120s is open, a file outside this library. \"save as\" in the menu keeps it here too.", slash ? slash + 1 : studio->file);
-        const AkType outside = {.fg = s->warn, .max = sw - 6};
-        ak_type(&ink, sx + 3, sy + 2, line, &outside);
+        const ArgandKitType outside = {.fg = s->warn, .max = sw - 6};
+        argand_kit_type(&ink, sx + 3, sy + 2, line, &outside);
     }
-    ak_text(&ink, sx + 3, sy + 3, "SCREENS", !studio->library_in_history ? s->c : s->faint);
-    ak_text(&ink, hx, sy + 3, "HISTORY", studio->library_in_history ? s->c : s->faint);
+    argand_kit_text(&ink, sx + 3, sy + 3, "SCREENS", !studio->library_in_history ? s->c : s->faint);
+    argand_kit_text(&ink, hx, sy + 3, "HISTORY", studio->library_in_history ? s->c : s->faint);
     if (!entry_count) {
         char lines[4][240];
         const int n = words_in_lines("Nothing saved yet. Ctrl+S saves the screen here.", list_w - 2, lines, 4);
-        for (int k = 0; k < n; ++k) ak_text(&ink, sx + 3, sy + 5 + k, lines[k], s->text);
+        for (int k = 0; k < n; ++k) argand_kit_text(&ink, sx + 3, sy + 5 + k, lines[k], s->text);
     }
     const bool narrow = list_w < 44;       /* the name has the first row to itself, and the time the second */
     const int room = sh - 8 > 2 ? sh - 8 : 2, shown = library_rows = room / 2;
@@ -1103,40 +1103,40 @@ static ArgandResult library_paint(const void *state, ArgandPaintContext *paint, 
         const int ry = sy + 5 + (i - studio->library_scroll) * 2;
         const bool focus = i == lit;
         library_detail(&entries[i]);
-        if (focus) ak_fill(&ink, sx + 1, ry, list_w, 2, ak_alpha(in_list ? s->c : s->raised, 0.9));
+        if (focus) argand_kit_fill(&ink, sx + 1, ry, list_w, 2, argand_kit_alpha(in_list ? s->c : s->raised, 0.9));
         const ArgandRgba fg = focus && in_list ? s->ink : s->text;
-        const AkType name = {.fg = fg, .max = narrow ? list_w - 3 : list_w - 20};
-        ak_type(&ink, sx + 3, ry, entries[i].name, &name);
-        if (!narrow) ak_text(&ink, sx + list_w - 17, ry, entries[i].saved, focus && in_list ? s->ink : s->dim);
-        const AkType message = {.fg = focus && in_list ? s->ink : entries[i].gone ? s->warn : s->faint, .max = list_w - (focus ? 12 : 4)};
-        ak_type(&ink, sx + 3, ry + 1, narrow && !entries[i].gone && entries[i].saved[0] ? entries[i].saved : entries[i].message[0] ? entries[i].message : entries[i].file, &message);
-        ak_hits_add(&studio->picker_hits, &ink, sx + 1, ry, list_w, 2, HIT_OPTION, i);
+        const ArgandKitType name = {.fg = fg, .max = narrow ? list_w - 3 : list_w - 20};
+        argand_kit_type(&ink, sx + 3, ry, entries[i].name, &name);
+        if (!narrow) argand_kit_text(&ink, sx + list_w - 17, ry, entries[i].saved, focus && in_list ? s->ink : s->dim);
+        const ArgandKitType message = {.fg = focus && in_list ? s->ink : entries[i].gone ? s->warn : s->faint, .max = list_w - (focus ? 12 : 4)};
+        argand_kit_type(&ink, sx + 3, ry + 1, narrow && !entries[i].gone && entries[i].saved[0] ? entries[i].saved : entries[i].message[0] ? entries[i].message : entries[i].file, &message);
+        argand_kit_hits_add(&studio->picker_hits, &ink, sx + 1, ry, list_w, 2, HIT_OPTION, i);
         if (focus) {
-            ak_text(&ink, sx + list_w - 7, ry + 1, "delete", in_list ? s->ink : s->text);
-            ak_hits_add(&studio->picker_hits, &ink, sx + list_w - 8, ry + 1, 8, 1, HIT_DELETE, i);
+            argand_kit_text(&ink, sx + list_w - 7, ry + 1, "delete", in_list ? s->ink : s->text);
+            argand_kit_hits_add(&studio->picker_hits, &ink, sx + list_w - 8, ry + 1, 8, 1, HIT_DELETE, i);
         }
     }
     if (version_count < 0) {
-        const AkType quiet = {.fg = s->dim, .max = hw};
-        ak_type(&ink, hx, sy + 5, "Earlier versions need Git, which a page does not have.", &quiet);
+        const ArgandKitType quiet = {.fg = s->dim, .max = hw};
+        argand_kit_type(&ink, hx, sy + 5, "Earlier versions need Git, which a page does not have.", &quiet);
     }
     version_scroll = list_follow(version_scroll, studio->library_version, 1, room, version_count);
     list_place(&ink, hx, sy + sh - 1, version_scroll, room, version_count);
     for (int k = version_scroll; k < version_count && k < version_scroll + room; ++k) {
         const int ry = sy + 5 + k - version_scroll;
         const bool focus = studio->library_in_history && k == studio->library_version;
-        if (focus) ak_fill(&ink, hx - 1, ry, hw + 1, 1, ak_alpha(s->c, 0.9));
-        const AkType line = {.fg = focus ? s->ink : s->text, .max = hw - 28};
-        ak_text(&ink, hx, ry, versions[k].hash, focus ? s->ink : s->c);
-        ak_text(&ink, hx + 9, ry, versions[k].date, focus ? s->ink : s->dim);
-        ak_type(&ink, hx + 27, ry, versions[k].message, &line);
-        ak_hits_add(&studio->picker_hits, &ink, hx - 1, ry, hw + 1, 1, HIT_TAB, k);
+        if (focus) argand_kit_fill(&ink, hx - 1, ry, hw + 1, 1, argand_kit_alpha(s->c, 0.9));
+        const ArgandKitType line = {.fg = focus ? s->ink : s->text, .max = hw - 28};
+        argand_kit_text(&ink, hx, ry, versions[k].hash, focus ? s->ink : s->c);
+        argand_kit_text(&ink, hx + 9, ry, versions[k].date, focus ? s->ink : s->dim);
+        argand_kit_type(&ink, hx + 27, ry, versions[k].message, &line);
+        argand_kit_hits_add(&studio->picker_hits, &ink, hx - 1, ry, hw + 1, 1, HIT_TAB, k);
     }
     char hint[300];
     if (studio->library_in_history) snprintf(hint, sizeof hint, "enter: restore this version \xc2\xb7 tab: screens \xc2\xb7 esc: close");
     else snprintf(hint, sizeof hint, "enter: open \xc2\xb7 tab: history \xc2\xb7 del: delete \xc2\xb7 s: share \xc2\xb7 esc: close%s", library_has_remote() ? " \xc2\xb7 p: push" : "");
-    const AkType quiet = {.fg = s->faint, .max = sw - 6};
-    ak_type(&ink, sx + 3, sy + sh - 2, hint, &quiet);
+    const ArgandKitType quiet = {.fg = s->faint, .max = sw - 6};
+    argand_kit_type(&ink, sx + 3, sy + sh - 2, hint, &quiet);
     sheet_status(studio, &ink);
     return ARGAND_RESULT_OK;
 }
@@ -1202,11 +1202,11 @@ static ArgandResult library_event(void *state, ArgandEventContext *context, cons
             }
         }
     } else if (event->kind == ARGAND_EVENT_POINTER_MOVE && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         const int over = hit && (hit->id == HIT_OPTION || hit->id == HIT_DELETE) ? hit->data : -1;
         if (over != studio->library_hover) { studio->library_hover = over; studio->library_hover_at = studio->now; }
     } else if (event->kind == ARGAND_EVENT_POINTER_DOWN && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         if (!hit) studio->close_library = true;
         else if (hit->id == HIT_OPTION) {
             /* One press opens a screen. An earlier version takes two: the first says which, the second restores it. */
@@ -1226,7 +1226,7 @@ static ArgandResult library_event(void *state, ArgandEventContext *context, cons
         }
     } else if (event->kind == ARGAND_EVENT_WHEEL && positioned) {
         /* The list the pointer is over moves, by its rows. */
-        const AkHit *hit = ak_hits_at(&studio->picker_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->picker_hits, at.x, at.y);
         const int d = (int)event->data.wheel.dy;
         if (hit && hit->id == HIT_TAB) studio->library_version = clampi(studio->library_version + d, 0, version_count - 1);
         else if (entry_count) { studio->library_focus = clampi(studio->library_focus + d, 0, entry_count - 1); studio->library_hover = -1; studio->library_in_history = false; }
@@ -1261,7 +1261,7 @@ static bool leave_do(Studio *studio)
         else snprintf(studio->import_error, sizeof studio->import_error, "%s", studio->status);
         return ok;
     }
-    case LEAVE_QUIT: ak_app_quit(); return true;
+    case LEAVE_QUIT: argand_kit_app_quit(); return true;
     default: return false;
     }
 }
@@ -1315,7 +1315,7 @@ static void question_of(const Studio *studio, Question *q)
     if (studio->leave_kind == LEAVE_DELETE) {
         q->title = "DELETE FROM THE LIBRARY";
         snprintf(q->said, sizeof q->said, "Delete %s?", studio->leave_hash);
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
         snprintf(q->plain, sizeof q->plain, "It goes from this browser and cannot be brought back.");
 #else
         snprintf(q->plain, sizeof q->plain, "It goes from the list. The library's Git history still has it.");
@@ -1354,34 +1354,34 @@ static void question_of(const Studio *studio, Question *q)
 static ArgandResult leave_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink);
+    const ArgandKitStory *s = argand_kit_now();
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink);
     Question q;
     question_of(studio, &q);
-    ak_hits_clear(&studio->leave_hits);
-    ak_glass(&ink, 0, 0, w, h, s->ink, 0.6);
+    argand_kit_hits_clear(&studio->leave_hits);
+    argand_kit_glass(&ink, 0, 0, w, h, s->ink, 0.6);
     const int sw = w - 6 < 72 ? w - 6 : 72, sh = 11 < h - 2 ? 11 : h - 2, sx = (w - sw) / 2, sy = (h - sh) / 2;
-    ak_clear(&ink, sx, sy, sw, sh, s->deep);
-    ak_hits_add(&studio->leave_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
-    const AkFrame frame = {.line = s->d, .line_to = s->b};
-    ak_frame(&ink, sx, sy, sw, sh, &frame);
-    ak_spaced(&ink, sx + 3, sy + 1, q.title, s->bright);
-    const AkType said = {.fg = s->bright, .max = sw - 6}, plain = {.fg = s->text, .max = sw - 6};
-    ak_type(&ink, sx + 3, sy + 3, q.said, &said);
-    ak_type(&ink, sx + 3, sy + 4, q.plain, &plain);
+    argand_kit_clear(&ink, sx, sy, sw, sh, s->deep);
+    argand_kit_hits_add(&studio->leave_hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
+    const ArgandKitFrame frame = {.line = s->d, .line_to = s->b};
+    argand_kit_frame(&ink, sx, sy, sw, sh, &frame);
+    argand_kit_spaced(&ink, sx + 3, sy + 1, q.title, s->bright);
+    const ArgandKitType said = {.fg = s->bright, .max = sw - 6}, plain = {.fg = s->text, .max = sw - 6};
+    argand_kit_type(&ink, sx + 3, sy + 3, q.said, &said);
+    argand_kit_type(&ink, sx + 3, sy + 4, q.plain, &plain);
     studio->leave_focus = clampi(studio->leave_focus, 0, q.count - 1);
     const int name_w = 23, key_w = 5;
     for (int i = 0; i < q.count; ++i) {
         const int ry = sy + 6 + i;
         if (ry >= sy + sh - 1) break;
         const bool focus = i == studio->leave_focus;
-        if (focus) ak_fill(&ink, sx + 1, ry, sw - 2, 1, ak_alpha(s->c, 0.9));
-        ak_text(&ink, sx + 3, ry, q.answers[i].name, focus ? s->ink : s->bright);
-        const AkType note = {.fg = focus ? s->ink : s->text, .max = sw - 6 - name_w - key_w};
-        ak_type(&ink, sx + 3 + name_w, ry, q.answers[i].does, &note);
-        ak_text(&ink, sx + sw - 2 - key_w, ry, q.answers[i].key, focus ? s->ink : s->text);
-        ak_hits_add(&studio->leave_hits, &ink, sx + 1, ry, sw - 2, 1, HIT_OPTION, i);
+        if (focus) argand_kit_fill(&ink, sx + 1, ry, sw - 2, 1, argand_kit_alpha(s->c, 0.9));
+        argand_kit_text(&ink, sx + 3, ry, q.answers[i].name, focus ? s->ink : s->bright);
+        const ArgandKitType note = {.fg = focus ? s->ink : s->text, .max = sw - 6 - name_w - key_w};
+        argand_kit_type(&ink, sx + 3 + name_w, ry, q.answers[i].does, &note);
+        argand_kit_text(&ink, sx + sw - 2 - key_w, ry, q.answers[i].key, focus ? s->ink : s->text);
+        argand_kit_hits_add(&studio->leave_hits, &ink, sx + 1, ry, sw - 2, 1, HIT_OPTION, i);
     }
     sheet_status(studio, &ink);
     return ARGAND_RESULT_OK;
@@ -1444,11 +1444,11 @@ static ArgandResult leave_event(void *state, ArgandEventContext *context, const 
         /* A pointer still resting where it chose what to open points at no answer: Enter keeps the first one, which loses nothing. */
         if (studio->pressed && at.x == studio->press_cell.x && at.y == studio->press_cell.y) return ARGAND_RESULT_OK;
         studio->pressed = false;
-        const AkHit *hit = ak_hits_at(&studio->leave_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->leave_hits, at.x, at.y);
         if (hit && hit->id == HIT_OPTION) studio->leave_focus = hit->data;
     } else if (event->kind == ARGAND_EVENT_POINTER_DOWN && positioned) {
         /* A click beside the sheet is not an answer: the question stays until one is chosen. */
-        const AkHit *hit = ak_hits_at(&studio->leave_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->leave_hits, at.x, at.y);
         if (hit && hit->id == HIT_OPTION && !studio_press_again(studio, at)) chosen = hit->data;
     }
     if (chosen >= 0) leave_answer(studio, chosen);

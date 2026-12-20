@@ -1,5 +1,5 @@
 // Package kit holds the small helpers exhibit feeds use. They are the Go
-// twins of ak_clamp, ak_smooth, ak_hash and ak_noise in apps/kit/ak_color.c
+// twins of argand_kit_clamp, argand_kit_smooth, argand_kit_hash and argand_kit_noise in apps/kit/kit_color.c
 // and must stay arithmetic-for-arithmetic identical: the same document has to
 // produce the same cells in every language.
 package kit

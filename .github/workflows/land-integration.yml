@@ -1,0 +1,46 @@
+name: land integration
+
+# The owner's tiers (20 Dec 2026): the private integration branch arrives here as a pull request from a
+# publish/integration- branch whose one commit sits on top of integration. When the checks for its changed files
+# pass, integration moves to that commit by itself: nothing is squashed or rebased, and no commit is made here.
+on:
+  workflow_run:
+    workflows: [checks]
+    types: [completed]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: land-integration
+  cancel-in-progress: false
+
+jobs:
+  land:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'publish/integration-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: Move integration to the checked proposal
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          IDENTITY: ${{ vars.PUBLISH_IDENTITY }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin integration "$BRANCH"
+          [ "$(git rev-parse "$HEAD_SHA^1")" = "$(git rev-parse origin/integration)" ] ||
+            { echo "integration moved after this proposal was built; a newer one replaces it"; exit 1; }
+          [ "$(git rev-parse "origin/$BRANCH")" = "$HEAD_SHA" ] || { echo "$BRANCH moved after its checks ran"; exit 1; }
+          [ -n "$IDENTITY" ] && [ "$(git log -1 --format='%an <%ae>|%cn <%ce>' "$HEAD_SHA")" = "$IDENTITY|$IDENTITY" ] ||
+            { echo "the proposal is not in the one identity"; exit 1; }
+          git push origin "$HEAD_SHA:refs/heads/integration"
+          git push origin --delete "$BRANCH"
+          echo "integration is now $HEAD_SHA"

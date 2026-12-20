@@ -105,6 +105,19 @@ export const NotificationIntentKind = 0x4e4e0001;
 export const NotificationEventKind = Object.freeze({ performed: 1, dismissed: 2 });
 const choiceKinds = ["list", "radio", "select"];
 const choiceNone = 0xffffffff;
+export const menuIntentKind = 0x4e550001;
+export const tabsIntentKind = 0x4e550002;
+/** Where toasts stack their cards; zero is the bottom end. */
+export const ToastsCorner = {
+    bottomEnd: 0, bottomStart: 1, bottomCenter: 2, topEnd: 3, topStart: 4, topCenter: 5,
+};
+export const pagesIntentKind = 0x4e550007;
+export const breadcrumbIntentKind = 0x4e550006;
+export const accordionIntentKind = 0x4e550005;
+export const sliderIntentKind = 0x4e550003;
+export const splitIntentKind = 0x4e550004;
+export const placeSides = ["below", "above", "right", "left"];
+export const placeAligns = ["start", "center", "end"];
 const windowModes = ["normal", "minimized", "maximized"];
 const windowDocks = ["float", "left", "right", "top", "bottom"];
 /** Why a publish changed every cell, or "partial" when only its rectangles changed; by the number of their
@@ -2549,6 +2562,159 @@ function choiceOptions(arena, choice) {
     setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, choice.style)));
     return pointerSlot(arena, address);
 }
+/** A menu's items as the C calls take them, for a menu or a command palette: their address and count. */
+function menuItems(arena, source) {
+    const itemType = "ArgandMenuItem";
+    const itemSize = arena.api.size(itemType);
+    const count = source.length;
+    const items = count ? arena.allocate(count * itemSize) : 0;
+    const label = arena.api.field(itemType, "label"), shortcut = arena.api.field(itemType, "shortcut");
+    for (let index = 0; index < count; index++) {
+        const item = source[index];
+        const start = items + index * itemSize;
+        arena.write(start + label.offset, arena.read(arena.byteView(item.label ?? ""), label.size));
+        arena.write(start + shortcut.offset, arena.read(arena.byteView(item.shortcut ?? ""), shortcut.size));
+        setNativeField(arena, start, itemType, "depth", toU32(item.depth ?? 0));
+        setNativeField(arena, start, itemType, "id", BigInt(item.id ?? 0));
+        setNativeField(arena, start, itemType, "flags", (item.separator ? 1 : 0) | (item.disabled ? 2 : 0) | (item.checked ? 4 : 0));
+    }
+    return [items, count];
+}
+function menuOptions(arena, menu) {
+    const type = "ArgandMenuOptions";
+    const address = arena.value(type);
+    const [items, count] = menuItems(arena, menu.items);
+    setNativeField(arena, address, type, "items", items);
+    setNativeField(arena, address, type, "count", count);
+    setNativeField(arena, address, type, "hide_bar", menu.hideBar ? 1 : 0);
+    setNativeField(arena, address, type, "ascii", menu.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, menu.style)));
+    return pointerSlot(arena, address);
+}
+function paletteCommandOptions(arena, palette) {
+    const type = "ArgandPaletteCommandOptions";
+    const address = arena.value(type);
+    const [items, count] = menuItems(arena, palette.items);
+    setNativeField(arena, address, type, "items", items);
+    setNativeField(arena, address, type, "count", count);
+    const placeholder = arena.api.field(type, "placeholder");
+    arena.write(address + placeholder.offset, arena.read(arena.byteView(palette.placeholder ?? ""), placeholder.size));
+    setNativeField(arena, address, type, "ascii", palette.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, palette.style)));
+    return pointerSlot(arena, address);
+}
+function tabsOptions(arena, tabs) {
+    const type = "ArgandTabsOptions";
+    const address = arena.value(type);
+    const viewSize = arena.api.size("ArgandByteView");
+    const count = tabs.names.length;
+    const names = count ? arena.allocate(count * viewSize) : 0;
+    for (let index = 0; index < count; index++)
+        arena.write(names + index * viewSize, arena.read(arena.byteView(tabs.names[index]), viewSize));
+    setNativeField(arena, address, type, "names", names);
+    setNativeField(arena, address, type, "count", count);
+    setNativeField(arena, address, type, "selected", toU32(tabs.selected ?? 0));
+    setNativeField(arena, address, type, "ascii", tabs.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, tabs.style)));
+    return pointerSlot(arena, address);
+}
+function toastsOptions(arena, toasts) {
+    const type = "ArgandToastsOptions";
+    const address = arena.value(type);
+    setNativeField(arena, address, type, "corner", toU32(toasts.corner ?? 0));
+    setNativeField(arena, address, type, "shown", toU32(toasts.shown ?? 0));
+    setNativeField(arena, address, type, "gap", toU32(toasts.gap ?? 0));
+    setNativeField(arena, address, type, "margin", toU32(toasts.margin ?? 0));
+    return pointerSlot(arena, address);
+}
+function pagesOptions(arena, pages) {
+    const type = "ArgandPagesOptions";
+    const address = arena.value(type);
+    setNativeField(arena, address, type, "count", toU32(pages.count));
+    setNativeField(arena, address, type, "current", toU32(pages.current ?? 0));
+    setNativeField(arena, address, type, "ascii", pages.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, pages.style)));
+    return pointerSlot(arena, address);
+}
+function breadcrumbOptions(arena, breadcrumb) {
+    const type = "ArgandBreadcrumbOptions";
+    const address = arena.value(type);
+    const viewSize = arena.api.size("ArgandByteView");
+    const count = breadcrumb.parts.length;
+    const parts = count ? arena.allocate(count * viewSize) : 0;
+    for (let index = 0; index < count; index++)
+        arena.write(parts + index * viewSize, arena.read(arena.byteView(breadcrumb.parts[index]), viewSize));
+    setNativeField(arena, address, type, "parts", parts);
+    setNativeField(arena, address, type, "count", count);
+    setNativeField(arena, address, type, "ascii", breadcrumb.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, breadcrumb.style)));
+    return pointerSlot(arena, address);
+}
+function accordionOptions(arena, accordion) {
+    const type = "ArgandAccordionOptions";
+    const address = arena.value(type);
+    const viewSize = arena.api.size("ArgandByteView"), boolSize = arena.api.size("_Bool");
+    const count = accordion.titles.length;
+    const open = new Set(accordion.open ?? []);
+    for (const index of open)
+        if (!Number.isInteger(index) || index < 0 || index >= count)
+            throw new RangeError("An open section is one of the titles, counted from zero");
+    const titles = count ? arena.allocate(count * viewSize) : 0;
+    const flags = count ? arena.allocate(count * boolSize) : 0;
+    for (let index = 0; index < count; index++) {
+        arena.write(titles + index * viewSize, arena.read(arena.byteView(accordion.titles[index]), viewSize));
+        arena.setUnsigned(flags + index * boolSize, boolSize, open.has(index) ? 1n : 0n);
+    }
+    setNativeField(arena, address, type, "titles", titles);
+    setNativeField(arena, address, type, "count", count);
+    setNativeField(arena, address, type, "open", flags);
+    setNativeField(arena, address, type, "single", accordion.single ? 1 : 0);
+    setNativeField(arena, address, type, "fill", accordion.fill ? 1 : 0);
+    setNativeField(arena, address, type, "ascii", accordion.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, accordion.style)));
+    return pointerSlot(arena, address);
+}
+function sliderOptions(arena, slider) {
+    const type = "ArgandSliderOptions";
+    const address = arena.value(type);
+    for (const [name, value] of [["minimum", slider.minimum], ["maximum", slider.maximum], ["step", slider.step],
+        ["page", slider.page], ["value", slider.value], ["high", slider.high]])
+        arena.setFloat64(address + arena.api.field(type, name).offset, value ?? 0);
+    setNativeField(arena, address, type, "range", slider.range ? 1 : 0);
+    setNativeField(arena, address, type, "vertical", slider.vertical ? 1 : 0);
+    setNativeField(arena, address, type, "show_value", slider.showValue ? 1 : 0);
+    setNativeField(arena, address, type, "ascii", slider.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, slider.style)));
+    return pointerSlot(arena, address);
+}
+function tooltipOptions(arena, tooltips) {
+    const type = "ArgandTooltipOptions";
+    const address = arena.value(type);
+    setNativeField(arena, address, type, "delay_us", toU64(tooltips.delayUs ?? 0n));
+    setNativeField(arena, address, type, "width", toU32(tooltips.width ?? 0));
+    setNativeField(arena, address, type, "below", tooltips.below ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, tooltips.style)));
+    return pointerSlot(arena, address);
+}
+function splitOptions(arena, split) {
+    const type = "ArgandSplitOptions";
+    const address = arena.value(type);
+    const shares = split.shares ?? [], least = split.least ?? [];
+    const count = Math.max(shares.length, least.length);
+    const shareList = count ? arena.allocate(count * 8) : 0, leastList = count ? arena.allocate(count * 4) : 0;
+    for (let index = 0; index < count; index++) {
+        arena.setFloat64(shareList + index * 8, shares[index] ?? 1);
+        arena.setUnsigned(leastList + index * 4, 4, BigInt(toU32(least[index] ?? 1)));
+    }
+    setNativeField(arena, address, type, "shares", shareList);
+    setNativeField(arena, address, type, "least", leastList);
+    setNativeField(arena, address, type, "count", count);
+    setNativeField(arena, address, type, "double_press_us", toU64(split.doublePressUs ?? 0n));
+    setNativeField(arena, address, type, "stacked", split.stacked ? 1 : 0);
+    setNativeField(arena, address, type, "ascii", split.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, split.style)));
+    return pointerSlot(arena, address);
+}
 function progressOptions(arena, progress) {
     const type = "ArgandProgressOptions";
     const address = arena.value(type);
@@ -4628,6 +4794,283 @@ class OwnedTree {
     #setControlFlag(setter, node, value) {
         this.withNative(scope => scope.arena.result(setter, scope.handle(), scope.node(node), boolSlot(scope.arena, value)));
     }
+    mountMenu(menu, options = {}) {
+        return this.#mountStock("argand_menu_mount", options, arena => [menuOptions(arena, menu)]);
+    }
+    configureMenu(node, menu) {
+        this.withNative(scope => scope.arena.result("argand_menu_configure", scope.handle(), scope.node(node), menuOptions(scope.arena, menu)));
+    }
+    openMenuAt(node, x, y) {
+        this.withNative(scope => {
+            const point = scope.arena.value("ArgandCellPoint");
+            setNativeField(scope.arena, point, "ArgandCellPoint", "x", x | 0);
+            setNativeField(scope.arena, point, "ArgandCellPoint", "y", y | 0);
+            scope.arena.result("argand_menu_open_at", scope.handle(), scope.node(node), point);
+        });
+    }
+    closeMenu(node) {
+        this.withNative(scope => scope.arena.result("argand_menu_close", scope.handle(), scope.node(node)));
+    }
+    menu(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandMenuState";
+            const out = arena.value(type);
+            arena.result("argand_menu_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const highlighted = nativeField(arena, out, type, "highlighted");
+            return { open: nativeField(arena, out, type, "open"), highlighted: highlighted === choiceNone ? undefined : highlighted,
+                active: nativeField(arena, out, type, "active") !== 0 };
+        });
+    }
+    mountPaletteCommand(palette, options = {}) {
+        return this.#mountStock("argand_palette_command_mount", options, arena => [paletteCommandOptions(arena, palette)]);
+    }
+    configurePaletteCommand(node, palette) {
+        this.withNative(scope => scope.arena.result("argand_palette_command_configure", scope.handle(), scope.node(node), paletteCommandOptions(scope.arena, palette)));
+    }
+    setPaletteQuery(node, query) {
+        this.withNative(scope => scope.arena.result("argand_palette_command_set_query", scope.handle(), scope.node(node), scope.arena.byteView(query)));
+    }
+    paletteQuery(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const out = arena.value("ArgandByteView");
+            arena.result("argand_palette_command_query", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return readByteView(this.runtime, arena, out);
+        });
+    }
+    paletteCommand(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandPaletteCommandState";
+            const out = arena.value(type);
+            arena.result("argand_palette_command_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const highlighted = nativeField(arena, out, type, "highlighted");
+            return { commands: nativeField(arena, out, type, "commands"), matches: nativeField(arena, out, type, "matches"),
+                highlighted: highlighted === choiceNone ? undefined : highlighted };
+        });
+    }
+    paletteMatches(node) {
+        const matches = this.paletteCommand(node).matches;
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const out = arena.value("size_t"), at = arena.value("size_t");
+            const found = [];
+            for (let rank = 0; rank < matches; rank++) {
+                arena.setUnsigned(at, arena.api.size("size_t"), BigInt(rank));
+                arena.result("argand_palette_command_match", scope.handle(), scope.node(node), at, pointerSlot(arena, out));
+                found.push(Number(arena.unsigned(out, arena.api.size("size_t"))));
+            }
+            return found;
+        });
+    }
+    mountTabs(tabs, options = {}) {
+        return this.#mountStock("argand_tabs_mount", options, arena => [tabsOptions(arena, tabs)]);
+    }
+    configureTabs(node, tabs) {
+        this.withNative(scope => scope.arena.result("argand_tabs_configure", scope.handle(), scope.node(node), tabsOptions(scope.arena, tabs)));
+    }
+    selectTab(node, index) {
+        this.withNative(scope => {
+            const arena = scope.arena;
+            const at = arena.value("size_t");
+            arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(index)));
+            arena.result("argand_tabs_select", scope.handle(), scope.node(node), at);
+        });
+    }
+    tabs(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandTabsState";
+            const out = arena.value(type);
+            arena.result("argand_tabs_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const highlighted = nativeField(arena, out, type, "highlighted");
+            return { selected: nativeField(arena, out, type, "selected"), hidden: nativeField(arena, out, type, "hidden"),
+                highlighted: highlighted === choiceNone ? undefined : highlighted, open: nativeField(arena, out, type, "open") !== 0 };
+        });
+    }
+    mountToasts(toasts = {}, options = {}) {
+        return this.#mountStock("argand_toasts_mount", options, arena => [toastsOptions(arena, toasts)]);
+    }
+    configureToasts(node, toasts = {}) {
+        this.withNative(scope => scope.arena.result("argand_toasts_configure", scope.handle(), scope.node(node), toastsOptions(scope.arena, toasts)));
+    }
+    postToast(node, card, lasts = 0n) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const time = arena.value("ArgandTimeUs");
+            arena.setUnsigned(time, 8, toU64(lasts));
+            const out = arena.value("ArgandNodeId");
+            arena.result("argand_toasts_post", scope.handle(), scope.node(node), notificationOptions(this.runtime, arena, card), time, pointerSlot(arena, out));
+            return scope.adopt(out);
+        });
+    }
+    toasts(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandToastsState";
+            const out = arena.value(type);
+            arena.result("argand_toasts_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { shown: nativeField(arena, out, type, "shown"), waiting: nativeField(arena, out, type, "waiting") };
+        });
+    }
+    mountPages(pages, options = {}) {
+        return this.#mountStock("argand_pages_mount", options, arena => [pagesOptions(arena, pages)]);
+    }
+    configurePages(node, pages) {
+        this.withNative(scope => scope.arena.result("argand_pages_configure", scope.handle(), scope.node(node), pagesOptions(scope.arena, pages)));
+    }
+    setPage(node, page) {
+        this.withNative(scope => {
+            const arena = scope.arena;
+            const at = arena.value("size_t");
+            arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(page)));
+            arena.result("argand_pages_set", scope.handle(), scope.node(node), at);
+        });
+    }
+    pages(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandPagesState";
+            const out = arena.value(type);
+            arena.result("argand_pages_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { current: nativeField(arena, out, type, "current"), count: nativeField(arena, out, type, "count") };
+        });
+    }
+    mountBreadcrumb(breadcrumb, options = {}) {
+        return this.#mountStock("argand_breadcrumb_mount", options, arena => [breadcrumbOptions(arena, breadcrumb)]);
+    }
+    configureBreadcrumb(node, breadcrumb) {
+        this.withNative(scope => scope.arena.result("argand_breadcrumb_configure", scope.handle(), scope.node(node), breadcrumbOptions(scope.arena, breadcrumb)));
+    }
+    breadcrumb(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandBreadcrumbState";
+            const out = arena.value(type);
+            arena.result("argand_breadcrumb_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const highlighted = nativeField(arena, out, type, "highlighted");
+            return { current: nativeField(arena, out, type, "current"), hiddenFrom: nativeField(arena, out, type, "hidden_from"),
+                hiddenTo: nativeField(arena, out, type, "hidden_to"), highlighted: highlighted === choiceNone ? undefined : highlighted,
+                open: nativeField(arena, out, type, "open") !== 0 };
+        });
+    }
+    mountAccordion(accordion, options = {}) {
+        return this.#mountStock("argand_accordion_mount", options, arena => [accordionOptions(arena, accordion)]);
+    }
+    configureAccordion(node, accordion) {
+        this.withNative(scope => scope.arena.result("argand_accordion_configure", scope.handle(), scope.node(node), accordionOptions(scope.arena, accordion)));
+    }
+    setSection(node, index, open) {
+        this.withNative(scope => {
+            const arena = scope.arena;
+            const at = arena.value("size_t");
+            arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(index)));
+            arena.result("argand_accordion_set", scope.handle(), scope.node(node), at, boolSlot(arena, open));
+        });
+    }
+    sectionOpen(node, index) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const at = arena.value("size_t"), out = arena.value("_Bool");
+            arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(index)));
+            arena.result("argand_accordion_is_open", scope.handle(), scope.node(node), at, pointerSlot(arena, out));
+            return arena.unsigned(out, arena.api.size("_Bool")) !== 0n;
+        });
+    }
+    accordion(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandAccordionState";
+            const out = arena.value(type);
+            arena.result("argand_accordion_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { current: nativeField(arena, out, type, "current"), opened: nativeField(arena, out, type, "opened") };
+        });
+    }
+    mountSlider(slider, options = {}) {
+        return this.#mountStock("argand_slider_mount", options, arena => [sliderOptions(arena, slider)]);
+    }
+    configureSlider(node, slider) {
+        this.withNative(scope => scope.arena.result("argand_slider_configure", scope.handle(), scope.node(node), sliderOptions(scope.arena, slider)));
+    }
+    setSlider(node, value, high = value) {
+        this.withNative(scope => {
+            const arena = scope.arena;
+            const low = arena.value("double"), top = arena.value("double");
+            arena.setFloat64(low, value);
+            arena.setFloat64(top, high);
+            arena.result("argand_slider_set", scope.handle(), scope.node(node), low, top);
+        });
+    }
+    slider(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandSliderState";
+            const out = arena.value(type);
+            arena.result("argand_slider_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { value: arena.float64(out + arena.api.field(type, "value").offset),
+                high: arena.float64(out + arena.api.field(type, "high").offset), thumb: nativeField(arena, out, type, "thumb"),
+                held: nativeField(arena, out, type, "dragged"), typing: nativeField(arena, out, type, "typing") !== 0 };
+        });
+    }
+    mountSplit(split, options = {}) {
+        return this.#mountStock("argand_split_mount", options, arena => [splitOptions(arena, split)]);
+    }
+    configureSplit(node, split) {
+        this.withNative(scope => scope.arena.result("argand_split_configure", scope.handle(), scope.node(node), splitOptions(scope.arena, split)));
+    }
+    setSplit(node, shares) {
+        this.withNative(scope => {
+            const arena = scope.arena;
+            const list = shares.length ? arena.allocate(shares.length * 8) : 0;
+            shares.forEach((share, index) => arena.setFloat64(list + index * 8, share));
+            arena.result("argand_split_set", scope.handle(), scope.node(node), pointerSlot(arena, list), sizeSlot(arena, shares.length));
+        });
+    }
+    split(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandSplitState";
+            const out = arena.value(type);
+            arena.result("argand_split_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const held = nativeField(arena, out, type, "dragged");
+            return { parts: nativeField(arena, out, type, "parts"), edge: nativeField(arena, out, type, "edge"),
+                held: held === choiceNone ? undefined : held };
+        });
+    }
+    mountTooltips(tooltips = {}, options = {}) {
+        return this.#mountStock("argand_tooltips_mount", { hitTestable: true, ...options, focusable: false }, arena => [tooltipOptions(arena, tooltips)]);
+    }
+    configureTooltips(node, tooltips) {
+        this.withNative(scope => scope.arena.result("argand_tooltips_configure", scope.handle(), scope.node(node), tooltipOptions(scope.arena, tooltips)));
+    }
+    setTooltip(host, node, text) {
+        this.withNative(scope => scope.arena.result("argand_tooltip_set", scope.handle(), scope.node(host), scope.node(node), scope.arena.byteView(text)));
+    }
+    tooltips(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandTooltipState";
+            const out = arena.value(type);
+            arena.result("argand_tooltips_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { showing: this.#intentSource(arena, out + arena.api.field(type, "showing").offset),
+                waiting: this.#intentSource(arena, out + arena.api.field(type, "waiting").offset),
+                tips: nativeField(arena, out, type, "tips") };
+        });
+    }
+    splitSizes(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena, sizeT = arena.api.size("size_t");
+            const count = arena.value("size_t");
+            arena.result("argand_split_sizes", scope.handle(), scope.node(node), pointerSlot(arena, 0), sizeSlot(arena, 0), pointerSlot(arena, count));
+            const parts = Number(arena.unsigned(count, sizeT));
+            if (parts === 0)
+                return [];
+            const list = arena.allocate(parts * 4);
+            arena.result("argand_split_sizes", scope.handle(), scope.node(node), pointerSlot(arena, list), sizeSlot(arena, parts), pointerSlot(arena, count));
+            return Array.from({ length: parts }, (_, index) => Number(arena.unsigned(list + index * 4, 4)));
+        });
+    }
     mountChoice(choice, options = {}) {
         return this.#mountStock("argand_choice_mount", options, arena => [choiceOptions(arena, choice)]);
     }
@@ -5194,6 +5637,50 @@ class OwnedTree {
             const arena = scope.arena, out = arena.value("size_t");
             arena.result("argand_modal_depth", scope.handle(), scope.node(stack), pointerSlot(arena, out));
             return Number(arena.unsigned(out, arena.api.size("size_t")));
+        });
+    }
+    #popover(scope, popover) {
+        const arena = scope.arena, type = "ArgandPopoverOptions", record = arena.value(type);
+        if (popover.anchor)
+            copyNativeValue(arena, "ArgandNodeId", record + arena.api.field(type, "anchor").offset, scope.node(popover.anchor));
+        if (popover.at)
+            writeNativeBounds(arena, record + arena.api.field(type, "at").offset, popover.at);
+        const size = record + arena.api.field(type, "size").offset;
+        setNativeField(arena, size, "ArgandCellSize", "columns", toU32(popover.size?.columns ?? 0));
+        setNativeField(arena, size, "ArgandCellSize", "rows", toU32(popover.size?.rows ?? 0));
+        const side = placeSides.indexOf(popover.side ?? "below"), align = placeAligns.indexOf(popover.align ?? "start");
+        setNativeField(arena, record, type, "side", side < 0 ? 0xffffffff : side);
+        setNativeField(arena, record, type, "align", align < 0 ? 0xffffffff : align);
+        setNativeField(arena, record, type, "stay", popover.stay ? 1 : 0);
+        return pointerSlot(arena, record);
+    }
+    pushPopover(stack, popover = {}) {
+        return this.withNative(scope => {
+            const out = scope.arena.value("ArgandNodeId");
+            scope.arena.result("argand_popover_push", scope.handle(), scope.node(stack), this.#popover(scope, popover), pointerSlot(scope.arena, out));
+            return scope.adopt(out);
+        });
+    }
+    setPopover(popover, options) {
+        this.withNative(scope => scope.arena.result("argand_popover_set", scope.handle(), scope.node(popover), this.#popover(scope, options)));
+    }
+    popoverPlaced(popover) {
+        return this.withNative(scope => {
+            const arena = scope.arena, out = arena.value("ArgandPlaced");
+            const status = arena.call("argand_popover_placed", scope.handle(), scope.node(popover), pointerSlot(arena, out));
+            const code = Number(arena.unsigned(status, arena.api.size("ArgandResult"))) | 0;
+            if (code === 2)
+                return undefined; /* out of range: placed nowhere */
+            this.runtime.check(code);
+            const at = out + arena.api.field("ArgandPlaced", "rect").offset;
+            const origin = at + arena.api.field("ArgandCellRect", "origin").offset, extent = at + arena.api.field("ArgandCellRect", "size").offset;
+            return {
+                rect: { x: nativeField(arena, origin, "ArgandCellPoint", "x", true), y: nativeField(arena, origin, "ArgandCellPoint", "y", true),
+                    columns: nativeField(arena, extent, "ArgandCellSize", "columns"), rows: nativeField(arena, extent, "ArgandCellSize", "rows") },
+                side: placeSides[nativeField(arena, out, "ArgandPlaced", "side")],
+                moved: nativeField(arena, out, "ArgandPlaced", "moved") !== 0,
+                smaller: nativeField(arena, out, "ArgandPlaced", "smaller") !== 0,
+            };
         });
     }
     modalTop(stack) {
@@ -7091,6 +7578,118 @@ export async function loadArgand(source) {
                 arena.result("argand_plot_clip_segment", bounds, first, last, pointerSlot(arena, visible), pointerSlot(arena, outFirst), pointerSlot(arena, outLast));
                 return arena.unsigned(visible, arena.api.size("_Bool")) === 0n ? undefined :
                     { first: readContinuousPoint(arena, outFirst), last: readContinuousPoint(arena, outLast) };
+            });
+        },
+        decodeMenuIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView";
+                const native = arena.value(type), out = arena.value("ArgandMenuChosen");
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_menu_chosen_decode", native, pointerSlot(arena, out));
+                const id = arena.api.field("ArgandMenuChosen", "id");
+                return { id: arena.unsigned(out + id.offset, id.size), index: nativeField(arena, out, "ArgandMenuChosen", "index") };
+            });
+        },
+        decodeTabsIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView";
+                const native = arena.value(type), out = arena.value("size_t");
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_tabs_selected_decode", native, pointerSlot(arena, out));
+                return Number(arena.unsigned(out, arena.api.size("size_t")));
+            });
+        },
+        decodePagesIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView";
+                const native = arena.value(type), out = arena.value("size_t");
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_pages_chosen_decode", native, pointerSlot(arena, out));
+                return Number(arena.unsigned(out, arena.api.size("size_t")));
+            });
+        },
+        decodeBreadcrumbIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView";
+                const native = arena.value(type), out = arena.value("size_t");
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_breadcrumb_chosen_decode", native, pointerSlot(arena, out));
+                return Number(arena.unsigned(out, arena.api.size("size_t")));
+            });
+        },
+        decodeAccordionIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView", toggled = "ArgandAccordionToggled";
+                const native = arena.value(type), out = arena.value(toggled);
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_accordion_toggled_decode", native, pointerSlot(arena, out));
+                return { index: nativeField(arena, out, toggled, "index"), open: nativeField(arena, out, toggled, "open") !== 0 };
+            });
+        },
+        decodeSliderIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView", change = "ArgandSliderChange";
+                const native = arena.value(type), out = arena.value(change);
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_slider_change_decode", native, pointerSlot(arena, out));
+                return { value: arena.float64(out + arena.api.field(change, "value").offset),
+                    high: arena.float64(out + arena.api.field(change, "high").offset), thumb: nativeField(arena, out, change, "thumb"),
+                    done: nativeField(arena, out, change, "done") !== 0 };
+            });
+        }, decodeSplitIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView", move = "ArgandSplitMove";
+                const native = arena.value(type), out = arena.value(move);
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_split_move_decode", native, pointerSlot(arena, out));
+                return { edge: nativeField(arena, out, move, "edge"), at: nativeField(arena, out, move, "at"),
+                    done: nativeField(arena, out, move, "done") !== 0 };
+            });
+        },
+        place(anchor, columns, rows, area, wanted = "below", align = "start") {
+            return runtime.raw.withArena(arena => {
+                const rect = (r) => {
+                    const at = arena.value("ArgandCellRect");
+                    const origin = arena.api.field("ArgandCellRect", "origin").offset, size = arena.api.field("ArgandCellRect", "size").offset;
+                    setNativeField(arena, at + origin, "ArgandCellPoint", "x", r.x | 0);
+                    setNativeField(arena, at + origin, "ArgandCellPoint", "y", r.y | 0);
+                    setNativeField(arena, at + size, "ArgandCellSize", "columns", toU32(r.columns));
+                    setNativeField(arena, at + size, "ArgandCellSize", "rows", toU32(r.rows));
+                    return at;
+                };
+                const size = arena.value("ArgandCellSize");
+                setNativeField(arena, size, "ArgandCellSize", "columns", toU32(columns));
+                setNativeField(arena, size, "ArgandCellSize", "rows", toU32(rows));
+                const out = arena.value("ArgandPlaced");
+                const choice = (type, index) => {
+                    const at = arena.value(type);
+                    arena.setUnsigned(at, arena.api.size(type), BigInt(index < 0 ? 0xffffffff : index));
+                    return at;
+                };
+                arena.result("argand_place", rect(anchor), size, rect(area), choice("ArgandPlaceSide", placeSides.indexOf(wanted)), choice("ArgandAlign", placeAligns.indexOf(align)), pointerSlot(arena, out));
+                const at = out + arena.api.field("ArgandPlaced", "rect").offset;
+                const origin = at + arena.api.field("ArgandCellRect", "origin").offset, extent = at + arena.api.field("ArgandCellRect", "size").offset;
+                return {
+                    rect: { x: nativeField(arena, origin, "ArgandCellPoint", "x", true), y: nativeField(arena, origin, "ArgandCellPoint", "y", true),
+                        columns: nativeField(arena, extent, "ArgandCellSize", "columns"), rows: nativeField(arena, extent, "ArgandCellSize", "rows") },
+                    side: placeSides[nativeField(arena, out, "ArgandPlaced", "side")],
+                    moved: nativeField(arena, out, "ArgandPlaced", "moved") !== 0,
+                    smaller: nativeField(arena, out, "ArgandPlaced", "smaller") !== 0,
+                };
             });
         },
         decodeControlIntent(intent) {

@@ -1,7 +1,7 @@
 #ifndef ARGAND_GALLERY_EXHIBIT_H
 #define ARGAND_GALLERY_EXHIBIT_H
 
-#include "ak.h"
+#include "kit.h"
 
 #include <argand/color_map.h>
 #include <argand/scene.h>

@@ -23,7 +23,7 @@ name only the steps that changed: `sdk`, `apps`, `catalogue`, `pages`.
 | `/catalogue/`, `/workshop/` | Every catalogue entry live; the scene composer | `tools/gallery/build.mjs pages` |
 
 Nothing on the site is a recording of the SDK. The front, the Gallery and Argand Stage are the C programs under
-`apps/`, compiled for wasm32-wasi with `apps/kit/ak_web.c` as their run
+`apps/`, compiled for wasm32-wasi with `apps/kit/kit_web.c` as their run
 loop, and `site/src/js/host.mjs` is the page's half: a small WASI host, the
 frame loop, and the browser's input turned into SDK events. A program that
 writes a file (Argand Stage saving or exporting) hands the page a download.
@@ -49,7 +49,7 @@ harness, the reload, the font fetch and the policy.
 
 The front is a terminal program, and the page shows its cells and nothing else: the sky, the word and the text are
 characters with two colours each, as they are in a terminal. The exhibits are terminals of their own. The front keeps a
-place for each and says where those places are (`apps/kit/ak.h`, `ak_app_screens`): the ground they come out of, whether
+place for each and says where those places are (`apps/kit/kit.h`, `argand_kit_app_screens`): the ground they come out of, whether
 the one in the middle is being played, and for each its slot, its name, its place in whole cells and how far it has come
 in. The page runs `argand-play ID` at that place, in a thread of its own, with cells of its own size.
 
@@ -59,12 +59,12 @@ a picture of four by eight points a cell (`ArgandShaderPainter` in `argand/shade
 those points: blocks, sextants, wedges, octants, braille, corner triangles. Where there is no graphics processor, or only
 one that is drawn by the processor, the SDK draws a model itself, with the same result to within a few points.
 
-Nothing is sent or drawn that has not changed. `aw_changed` says which cells of a frame differ from the frame before, and
+Nothing is sent or drawn that has not changed. `argand_kit_web_changed` says which cells of a frame differ from the frame before, and
 only those go to the graphics card. The page draws each grid with one call (`src/js/layers.mjs`).
 
 One exhibit runs at a time: the one in the middle. One at the side runs until it has drawn itself, for three seconds of
-its own clock, and again while it moves to the middle or away. An exhibit is started with `AK_PACE=display` in its
-environment, and takes a step for every picture the display shows; `ak_app_step` is how it asks. Time comes from the
+its own clock, and again while it moves to the middle or away. An exhibit is started with `ARGAND_KIT_PACE=display` in its
+environment, and takes a step for every picture the display shows; `argand_kit_app_step` is how it asks. Time comes from the
 page's clock in every program, so a slow machine shows fewer pictures of the same motion.
 
 A press on the exhibit in the middle, or Enter, plays it where it hangs: the pointer, the keys and the wheel are its own

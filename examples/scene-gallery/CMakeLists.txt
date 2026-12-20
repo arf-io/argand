@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandSceneGallery LANGUAGES C)
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS argand simulation)
+find_package(Argand 0.4 CONFIG REQUIRED COMPONENTS argand simulation)
 add_executable(argand_scenes main.c)
 target_link_libraries(argand_scenes PRIVATE Argand::simulation)
 target_compile_definitions(argand_scenes PRIVATE _POSIX_C_SOURCE=200809L)

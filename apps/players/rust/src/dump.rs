@@ -1,11 +1,11 @@
-//! The frame dump the players compare: `ak_dump_frame` of apps/kit/ak_app.c.
+//! The frame dump the players compare: `argand_kit_dump_frame` of apps/kit/kit_app.c.
 //! One line per cell, `x y scalar fg bg lead`, in decimal, with the colours
 //! flattened over an opaque matte.
 use argand::{raw, Point, Rgba};
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
 
-/// `ak_flatten`: `above` composited over `below` in linear light.
+/// `argand_kit_flatten`: `above` composited over `below` in linear light.
 fn over(below: Rgba, above: Rgba) -> io::Result<Rgba> {
     // Linear-light source-over, as the terminal presenter flattens a cell.
     let mut color = below;

@@ -1106,6 +1106,235 @@ export interface ChoiceState {
     readonly selected: number | undefined;
     readonly expanded: boolean;
 }
+export declare const menuIntentKind = 1314193409;
+/** One item of a menu. The items are an outline: `depth` 0 is on the bar, and an item's list is the items after it
+ * one deeper. `id` is the program's own number, given back when it is chosen. */
+export interface MenuItem {
+    readonly label?: Utf8;
+    readonly shortcut?: Utf8;
+    readonly depth?: number;
+    readonly id?: number | bigint;
+    readonly separator?: boolean;
+    readonly disabled?: boolean;
+    readonly checked?: boolean;
+}
+/** A menu's items and look. No style draws the stock palette. */
+export interface MenuOptions {
+    readonly items: readonly MenuItem[];
+    readonly hideBar?: boolean;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** Lists open, the highlighted item, and whether the menu takes keys. */
+export interface MenuState {
+    readonly open: number;
+    readonly highlighted: number | undefined;
+    readonly active: boolean;
+}
+/** A command palette's commands, given as a menu's items (each item without a list is a command, named by its path),
+ * the placeholder drawn while the query is empty, and the look. No style draws the stock palette. */
+export interface PaletteCommandOptions {
+    readonly items: readonly MenuItem[];
+    readonly placeholder?: Utf8;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** The commands, those that match the query, and the highlighted item. */
+export interface PaletteCommandState {
+    readonly commands: number;
+    readonly matches: number;
+    readonly highlighted: number | undefined;
+}
+export interface MenuChosen {
+    readonly id: bigint;
+    readonly index: number;
+}
+export declare const tabsIntentKind = 1314193410;
+/** Tabs' names, one per page, the selected page and the look. The pages are the children mounted on the tabs, in the
+ * order of the names. No style draws the stock palette. */
+export interface TabsOptions {
+    readonly names: readonly string[];
+    readonly selected?: number;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** The selected page, the first name that does not fit, and the lit name in the open list of those that do not. */
+export interface TabsState {
+    readonly selected: number;
+    readonly hidden: number;
+    readonly highlighted: number | undefined;
+    readonly open: boolean;
+}
+/** Where toasts stack their cards; zero is the bottom end. */
+export declare const ToastsCorner: {
+    readonly bottomEnd: 0;
+    readonly bottomStart: 1;
+    readonly bottomCenter: 2;
+    readonly topEnd: 3;
+    readonly topStart: 4;
+    readonly topCenter: 5;
+};
+/** The corner the cards stack in, the most shown at once (zero is three), the rows between two cards and the cells
+ * between the cards and the edges. */
+export interface ToastsOptions {
+    readonly corner?: number;
+    readonly shown?: number;
+    readonly gap?: number;
+    readonly margin?: number;
+}
+/** The cards in the stack and those waiting for room. */
+export interface ToastsState {
+    readonly shown: number;
+    readonly waiting: number;
+}
+export declare const pagesIntentKind = 1314193415;
+/** How many pages, the page shown (counted from zero; past the last is the last) and the look. No style draws the
+ * stock palette. */
+export interface PagesOptions {
+    readonly count: number;
+    readonly current?: number;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** The page shown and the number of pages. */
+export interface PagesState {
+    readonly current: number;
+    readonly count: number;
+}
+export declare const breadcrumbIntentKind = 1314193414;
+/** A breadcrumb's parts, first to last, and the look. The content is the children mounted on it. No style draws the
+ * stock palette. */
+export interface BreadcrumbOptions {
+    readonly parts: readonly string[];
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** The part the keys are on, the parts folded into the ellipsis at the published width (from `hiddenFrom` up to
+ * `hiddenTo`, equal when every part shows), the lit part of the open list, and whether that list is open. */
+export interface BreadcrumbState {
+    readonly current: number;
+    readonly hiddenFrom: number;
+    readonly hiddenTo: number;
+    readonly highlighted: number | undefined;
+    readonly open: boolean;
+}
+export declare const accordionIntentKind = 1314193413;
+/** An accordion's titles, one per section, the sections open (counted from zero) and the look. The bodies are the
+ * children mounted on it, in the order of the titles. With `single` at most one section is open; with `fill` the open
+ * bodies share the rows the titles leave. No style draws the stock palette. */
+export interface AccordionOptions {
+    readonly titles: readonly string[];
+    readonly open?: readonly number[];
+    readonly single?: boolean;
+    readonly fill?: boolean;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** The title the keys act on, and how many sections are open. */
+export interface AccordionState {
+    readonly current: number;
+    readonly opened: number;
+}
+/** What a person did on an accordion: the section, and whether it is now open. */
+export interface AccordionToggle {
+    readonly index: number;
+    readonly open: boolean;
+}
+export declare const sliderIntentKind = 1314193411;
+/** A slider: one value, or with `range` a low and a high end that never cross, between `minimum` and `maximum` (both
+ * zero: 0 to 1), on whole steps from the minimum when `step` is not zero. `page` is what PageUp and PageDown move
+ * (zero: a tenth of the range, at least a step). No style draws the stock palette. */
+export interface SliderOptions {
+    readonly minimum?: number;
+    readonly maximum?: number;
+    readonly step?: number;
+    readonly page?: number;
+    readonly value?: number;
+    readonly high?: number;
+    readonly range?: boolean;
+    readonly vertical?: boolean;
+    readonly showValue?: boolean;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** Both ends, the thumb the keys move, the thumbs held by a pointer (bit 0 the low, bit 1 the high) and whether a
+ * number is being typed. */
+export interface SliderState {
+    readonly value: number;
+    readonly high: number;
+    readonly thumb: number;
+    readonly held: number;
+    readonly typing: boolean;
+}
+/** What a person changed: both ends after the change, the thumb that moved, and whether the change is finished (a
+ * release, a cancel, a key or a typed number), so one drag can be one undo step. */
+export interface SliderChange {
+    readonly value: number;
+    readonly high: number;
+    readonly thumb: number;
+    readonly done: boolean;
+}
+export declare const splitIntentKind = 1314193412;
+/** A split: its children are its parts, side by side, or one above another when `stacked`, each given its share of
+ * the room and never less than its least size in cells. A part past `shares` has share 1, and one past `least` least
+ * size 1; a second press on an edge within `doublePressUs` (zero: 400 ms) puts it back. No style draws the stock
+ * palette. */
+export interface SplitOptions {
+    readonly shares?: readonly number[];
+    readonly least?: readonly number[];
+    readonly doublePressUs?: bigint;
+    readonly stacked?: boolean;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** Its parts, the edge the keys move, and the edge a pointer holds. */
+export interface SplitState {
+    readonly parts: number;
+    readonly edge: number;
+    readonly held: number | undefined;
+}
+/** An edge a person moved: which, the cell it stands on counted from the split's start, and whether the move is
+ * finished (a release, a cancel, a key or a double press), so one drag can be one undo step. */
+/** How a tooltip host shows its tips. Absent is stock: a 500 ms rest, 40 columns, above its node. */
+export interface TooltipOptions {
+    /** How long the pointer rests on a node before its tip shows, in microseconds; 0 is 500 ms. */
+    readonly delayUs?: bigint;
+    /** The most columns of a tip's text before it wraps; 0 is 40. */
+    readonly width?: number;
+    /** Below its node when it fits there; otherwise above. */
+    readonly below?: boolean;
+    /** The look; the tips take its focused colours. */
+    readonly style?: ControlStyle;
+}
+/** What a tooltip host shows. */
+export interface TooltipState {
+    /** The node whose tip shows. */
+    readonly showing: Node | undefined;
+    /** The node whose tip waits for the delay. */
+    readonly waiting: Node | undefined;
+    /** How many nodes have a tip. */
+    readonly tips: number;
+}
+export interface SplitMove {
+    readonly edge: number;
+    readonly at: number;
+    readonly done: boolean;
+}
+export declare const placeSides: readonly ["below", "above", "right", "left"];
+export declare const placeAligns: readonly ["start", "center", "end"];
+export interface CellRect {
+    readonly x: number;
+    readonly y: number;
+    readonly columns: number;
+    readonly rows: number;
+}
+/** Where the placement rule put a box. */
+export interface Placed {
+    readonly rect: CellRect;
+    readonly side: typeof placeSides[number];
+    readonly moved: boolean;
+    readonly smaller: boolean;
+}
 export interface ProgressOptions {
     readonly value: number;
     readonly maximum: number;
@@ -1521,6 +1750,20 @@ export interface StatusRecord {
     readonly replacements: number;
     readonly important: boolean;
     readonly acknowledged: boolean;
+}
+/**
+ * Where a popover stands: beside `anchor`, a node inside its stack, or with none beside `at`, a stack-local
+ * rectangle or point. `size` is its content's, a zero dimension taking the content's own; `side` is the side wanted
+ * (below when absent) and `align` lines it up with the anchor's start, middle or end. A press outside asks for it to
+ * close unless it `stay`s.
+ */
+export interface PopoverOptions {
+    readonly anchor?: Node;
+    readonly at?: Bounds;
+    readonly size?: Size;
+    readonly side?: typeof placeSides[number];
+    readonly align?: typeof placeAligns[number];
+    readonly stay?: boolean;
 }
 export interface ModalLayerOptions {
     /** Stack-local content rectangle; omission or a zero size fills the stack. */
@@ -2299,6 +2542,15 @@ export interface Tree {
     /** The most layers the stack takes; zero restores the stock limit of 8. */
     setModalMaxLayers(stack: Node, most: number): void;
     modalTop(stack: Node): Node | undefined;
+    /**
+     * Push a popover: a modal layer whose content, mounted as its children, stands beside the anchor on the side that
+     * has room. Escape and a press outside it (unless it stays) emit a modal-dismiss intent; answer with dismissModal.
+     */
+    pushPopover(stack: Node, popover?: PopoverOptions): Node;
+    /** Replace a popover's anchor, size, side, alignment and stay. */
+    setPopover(popover: Node, options: PopoverOptions): void;
+    /** Where the last publication put a popover's content, or undefined when it put it nowhere. */
+    popoverPlaced(popover: Node): Placed | undefined;
     /** Mount a view of one mesh (spatial module). */
     mountModelView(view: ModelViewOptions, options?: MountOptions): Node;
     setModelView(node: Node, view: ModelViewOptions): void;
@@ -2333,6 +2585,92 @@ export interface Tree {
     configureChoice(node: Node, choice: ChoiceOptions): void;
     choice(node: Node): ChoiceState;
     setChoice(node: Node, selected?: number): void;
+    /** Mount a bar over the children mounted on it, with dropdowns, menus in menus and a menu at the pointer. */
+    mountMenu(menu: MenuOptions, options?: MountOptions): Node;
+    /** Replace the items and look; every list closes. */
+    configureMenu(node: Node, menu: MenuOptions): void;
+    /** Open the bar's items as a list at a point in the menu. */
+    openMenuAt(node: Node, x: number, y: number): void;
+    closeMenu(node: Node): void;
+    menu(node: Node): MenuState;
+    /** Mount a command palette: a query over the commands, the best matches first. Choosing one raises the menu's
+     * intent, which decodeMenuIntent reads. */
+    mountPaletteCommand(palette: PaletteCommandOptions, options?: MountOptions): Node;
+    /** Replace the commands and look, keeping the query. */
+    configurePaletteCommand(node: Node, palette: PaletteCommandOptions): void;
+    /** Replace the query, one line, and match it again. */
+    setPaletteQuery(node: Node, query: Utf8): void;
+    paletteQuery(node: Node): string;
+    paletteCommand(node: Node): PaletteCommandState;
+    /** The item indexes of the matches, best first. */
+    paletteMatches(node: Node): number[];
+    /** Mount a row of names over the page of the selected one; the pages are the children mounted on it, in order. */
+    mountTabs(tabs: TabsOptions, options?: MountOptions): Node;
+    /** Replace the names, the selection and the look; the list closes. */
+    configureTabs(node: Node, tabs: TabsOptions): void;
+    /** Select a page from the program: no intent is emitted. */
+    selectTab(node: Node, index: number): void;
+    tabs(node: Node): TabsState;
+    /** Mount notification cards stacked in a corner over the content that is the node's other children, the newest
+     * nearest the corner. */
+    mountToasts(toasts?: ToastsOptions, options?: MountOptions): Node;
+    /** Replace the corner, the number shown, the gap and the margin. */
+    configureToasts(node: Node, toasts?: ToastsOptions): void;
+    /** Post a card as the newest; a nonzero `lasts` (microseconds) sets it to expire that long after the tree's latest
+     * time. The cards that have expired or been dismissed are removed. */
+    postToast(node: Node, card: NotificationOptions, lasts?: bigint): Node;
+    toasts(node: Node): ToastsState;
+    /** Mount page numbers along one row; numbers that do not fit fold into an ellipsis, the first and the last kept. */
+    mountPages(pages: PagesOptions, options?: MountOptions): Node;
+    /** Replace the count, the page shown and the look. */
+    configurePages(node: Node, pages: PagesOptions): void;
+    /** Show a page from the program: no intent is emitted. */
+    setPage(node: Node, page: number): void;
+    pages(node: Node): PagesState;
+    /** Mount a path along the top row over the content, the children mounted on it; parts that do not fit fold into an
+     * ellipsis that lists them. */
+    mountBreadcrumb(breadcrumb: BreadcrumbOptions, options?: MountOptions): Node;
+    /** Replace the parts and the look; the keys go to the last part and the list closes. */
+    configureBreadcrumb(node: Node, breadcrumb: BreadcrumbOptions): void;
+    breadcrumb(node: Node): BreadcrumbState;
+    /** Mount titles on rows of their own, each open section's body below its title; the bodies are the children mounted
+     * on it, in order. */
+    mountAccordion(accordion: AccordionOptions, options?: MountOptions): Node;
+    /** Replace the titles, the open sections and the look. */
+    configureAccordion(node: Node, accordion: AccordionOptions): void;
+    /** Open or close a section from the program: no intent is emitted. */
+    setSection(node: Node, index: number, open: boolean): void;
+    sectionOpen(node: Node, index: number): boolean;
+    accordion(node: Node): AccordionState;
+    /** Mount a slider. */
+    mountSlider(slider: SliderOptions, options?: MountOptions): Node;
+    /** Replace everything, the value included; any drag and typing end without an intent. */
+    configureSlider(node: Node, slider: SliderOptions): void;
+    /** Set the value, and a range's high end, from the program: no intent is emitted. */
+    setSlider(node: Node, value: number, high?: number): void;
+    slider(node: Node): SliderState;
+    /** Mount a split; its children, mounted under it, are its parts. */
+    mountSplit(split: SplitOptions, options?: MountOptions): Node;
+    /** Replace everything, the shares included; a drag ends without an intent. */
+    configureSplit(node: Node, split: SplitOptions): void;
+    /** Set the shares from the program, as a saved arrangement: no intent is emitted, and a double press still puts an
+     * edge back where the configured shares place it. */
+    setSplit(node: Node, shares: readonly number[]): void;
+    split(node: Node): SplitState;
+    /** Each part's size in cells along the split at the last publication. */
+    splitSizes(node: Node): number[];
+    /**
+     * Mount a tooltip host: its children fill it, and any node inside it can be given a tip with `setTooltip`.
+     * A tip shows beside its node when the pointer rests on it, or on anything inside it, or when a key leaves
+     * the focus there. The host never takes the focus and emits nothing; it is hit-testable unless told not to be.
+     */
+    mountTooltips(tooltips?: TooltipOptions, options?: MountOptions): Node;
+    /** Replace the delay, the width, the side and the look; the tips are kept. */
+    configureTooltips(node: Node, tooltips: TooltipOptions): void;
+    /** Give a node inside the host a tip, change it, or take it away with empty text. A removed node loses its tip. */
+    setTooltip(host: Node, node: Node, text: Utf8): void;
+    /** The node whose tip shows, the one waiting for the delay and how many tips there are. */
+    tooltips(node: Node): TooltipState;
     mountProgress(progress: ProgressOptions, options?: MountOptions): Node;
     setProgress(node: Node, progress: ProgressOptions): void;
     progress(node: Node): ProgressOptions;
@@ -2544,6 +2882,23 @@ export interface Argand extends FlowSimulation, SurfaceTransportSimulation, Body
     clipPlotSegment(domain: PlotBounds, segment: PlotSegment): PlotSegment | undefined;
     /** Decode the kind and payload of a queued stock-control intent. */
     decodeControlIntent(intent: Intent): ControlEvent;
+    /** Decode the item a menu's user chose. */
+    decodeMenuIntent(intent: Intent): MenuChosen;
+    /** Decode the page a person selected in tabs. */
+    decodeTabsIntent(intent: Intent): number;
+    /** Decode the page a person turned to on page numbers. */
+    decodePagesIntent(intent: Intent): number;
+    /** Decode the part a person chose on a breadcrumb. */
+    decodeBreadcrumbIntent(intent: Intent): number;
+    /** Decode the section a person opened or closed on an accordion. */
+    decodeAccordionIntent(intent: Intent): AccordionToggle;
+    /** Decode what a person changed on a slider. */
+    decodeSliderIntent(intent: Intent): SliderChange;
+    /** Decode the edge a person moved on a split. */
+    decodeSplitIntent(intent: Intent): SplitMove;
+    /** The one placement rule of tooltips, popovers and menus: a box of a size beside an anchor inside an area, on the
+     * wanted side, another side, moved, and only then smaller. */
+    place(anchor: CellRect, columns: number, rows: number, area: CellRect, wanted?: typeof placeSides[number], align?: typeof placeAligns[number]): Placed;
     /** Decode a typed notification FIFO item. */
     decodeNotificationIntent(intent: EventIntent): NotificationEvent;
     layoutGraph(graph: Graph): GraphSnapshot;

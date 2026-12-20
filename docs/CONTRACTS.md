@@ -3277,7 +3277,8 @@ for `ARGAND_MODAL_MAX_LAYERS` (8); a push past it is `ARGAND_RESULT_OUT_OF_RANGE
 Each pushed layer covers the whole stack: it paints its
 backdrop shade over everything beneath, captures every pointer event
 outside its content, and turns Escape into `ARGAND_INTENT_MODAL_DISMISS` when it
-is dismissible; the host answers with `argand_modal_dismiss`. The top layer is a
+is dismissible; the host answers with `argand_modal_dismiss`. In a scene
+document a `modal-layer` element raises `dismiss` for it. The top layer is a
 focus scope. Tab traversal stays inside it, focus moves into it when the
 tree publishes, and removing it, by dismissal or `argand_tree_remove`, restores
 the focus held when it was pushed.
@@ -3358,6 +3359,316 @@ thread at a time. Out-of-range or non-finite options are
 returns the background and a flying starfield as two backdrop layers that
 borrow the background.
 
+## Placement, menus and tabs
+
+`<argand/placement.h>` is the one placement rule of tooltips, popovers and
+menus. `argand_place` puts a box of a size beside an anchor inside an area: on
+the wanted side when it fits there whole, else on the opposite side, then on
+the other two; when it fits whole on no side, on whichever of the wanted and
+opposite sides has more room (the wanted one on a tie), moved along that side
+to stay inside the area, and only then made smaller. A side never counts more
+room than the area has. Along its side the box is lined up with the anchor's
+start, middle or end. An anchor of no size is a point, such as the pointer.
+The result is an `ArgandPlaced`: the rectangle, the side used, and whether it
+was moved or made smaller. Nothing is kept. A size or area with no columns or
+rows, a side or alignment out of range, an area past `INT32_MAX`, or a NULL
+result is `invalid-argument`, and the result is then not written.
+
+`<argand/menu.h>` mounts a menu: a bar of names on its top row, the program's
+content as its children below it, and lists that open over that content.
+Items are one array, copied, written as an outline: an item's depth is 0 on
+the bar, and its list is the items after it one deeper, so a zeroed item is
+on the bar. Each carries the program's own number. A first item not on the
+bar, an item more than one deeper than the one before it, a separator with a
+list, a separator on the bar, or an unknown flag is `invalid-argument` and
+changes nothing. A bar name's list opens below it, an
+item's list opens beside its row, and `argand_menu_open_at` opens the bar's
+items at a point; every list is placed with `argand_place` inside the menu's
+area and painted above the content. The menu mounts one list node a depth for
+this; they take no focus and are removed with it. While a list is open, or
+after F10, the menu takes keys from any focused node inside it in the preview
+phase, and a press anywhere inside it that is not on the bar or a list closes
+every list and goes no further. Choosing an item stages `ARGAND_INTENT_MENU`
+before any state changes; its payload is the item's number and then its index,
+eight bytes each, least significant first, read with
+`argand_menu_chosen_decode`. `argand_menu_configure` replaces the items and
+closes every list; a failed allocation leaves the menu as it was. In a scene
+document the `menu` element's items nest four deep and choosing raises
+`menu-chosen`, valued with the item's number.
+
+`<argand/tabs.h>` mounts tabs: a row of names on the top row and, below it,
+the page that belongs to the selected name. The pages are the node's
+children, mounted by the program in the order of the names; only the selected
+one is placed, so the others are neither painted nor reached by the pointer
+or by focus, and a child beyond the names is never placed. Names that do not
+fit end the row in a guillemet whose list, placed with `argand_place` below
+it, holds the names that did not fit; the tabs mount one list node for it,
+which takes no focus. With the tabs focused, Left, Right, Home and End select
+and Down opens that list, which Escape closes and Tab closes as the focus
+moves on; keys to a page stay the page's, so tabs inside a page work on their
+own. A person's selection stages `ARGAND_INTENT_TABS` before the selection
+changes; its payload is the page's index, eight bytes, least significant
+first, read with `argand_tabs_selected_decode`. `argand_tabs_select` selects
+from the program without an intent; a focused node in the page it hides loses
+focus at the next publication. A selection at or past the count, or a name
+without data, is `invalid-argument` and changes nothing. In a scene document
+the `tabs` element's children are its pages and selecting raises `tab-
+selected`, valued with the page's index.
+
+## Sliders
+
+`<argand/slider.h>` mounts a slider: one value, or with `range` a low and a
+high end that never cross, between a minimum and a maximum (both zero: 0 to
+1), on whole steps from the minimum when `step` is not zero. A press on the
+track takes the pointer and the focus and drags the nearer thumb until that
+pointer is released; each pointer drags the thumb it pressed, so two pointers
+move both thumbs of a range at once, and two thumbs in one place give the
+drag the one on the side it goes. A node that loses the focus loses its
+pointers, so a press on another slider ends this one's drag. A thumb lands on
+whole cells; the keys reach every step. With the slider focused the arrow
+keys move a step (a hundredth of the range without one), PageUp and PageDown
+a page, Home and End to the ends, and in a range Space changes the thumb the
+keys move. Digits and `.`, `-`, `+`, `e` and `E` start a number, which Enter
+takes as JSON spells numbers, inside the range and on the step, and so does
+Tab, which then moves the focus on; Escape, a number that does not read and a
+loss of focus drop it. A person's change stages `ARGAND_INTENT_SLIDER` before
+the slider changes, and nothing is emitted when nothing changes except the
+end of a drag. Its 21-byte payload, read with `argand_slider_change_decode`,
+holds the value and the high end as binary64, the thumb that moved in four
+bytes, all least significant first, and a byte that is 1 when the change is
+finished: a release, a cancel, a key or a typed number, so every change of
+one drag before its finish can be one undo step. `argand_slider_set` and
+`argand_slider_configure` change it from the program without an intent and
+end typing; configure also ends drags. A value that is not finite, limits the
+wrong way round, a negative step or page, a value outside the range, and a
+high end below the value or past the maximum are `invalid-argument` and
+change nothing; a value between steps is taken to the nearest. The limits are
+finite: a number without limits that slides relative to its value is the
+program's to build. In a scene document the `slider` element raises `slider-
+changed`, valued with the value, and `slider-high-changed`, valued with a
+range's high end.
+
+## Splits
+
+`<argand/split.h>` mounts a split: its children are its parts, side by side,
+or one above another when `stacked`, with an edge a cell wide between each
+two. Each part is given its share of the room, never less than its least size
+(1 when not given); when the room is too small for every least size, the
+first parts keep theirs and the last give way, and a part left no room is not
+placed. The shares are kept as the split is resized, so the parts keep their
+proportions. A press on an edge takes the pointer but not the focus, so a
+part that has the focus keeps it, and drags the edge between its neighbours'
+least sizes until the pointer is released; a second press on the same edge
+within `double_press_us` (400 ms when zero) puts it back where the configured
+shares place it. With the split focused, Left and Right (Up and Down when
+stacked) move the edge the keys move a cell, Home and End as far as the least
+sizes let it go, Space goes on to the next edge and Enter puts the edge back;
+keys to a part stay the part's. A move by a person makes every share the size
+of its part, so the parts stay where the person put them, and stages
+`ARGAND_INTENT_SPLIT` before anything changes; nothing is emitted when
+nothing moves, except the end of a drag. Its 13-byte payload, read with
+`argand_split_move_decode`, holds the edge in eight bytes and the cell it
+stands on, counted from the split's start, in four, least significant first,
+and a byte that is 1 when the move is finished: a release, a cancel, a key or
+a double press. `argand_split_set` sets the shares from the program without
+an intent, as a saved arrangement, and leaves the configured shares where a
+double press goes back to; `argand_split_configure` replaces everything, the
+shares included, and ends a drag without an intent. `argand_split_sizes`
+reads each part's size at the last publication. A share that is not finite
+and above zero is `invalid-argument` and changes nothing. In a scene document
+the `split` element raises `split-moved`, valued with the cell the moved edge
+stands on, and stays out of the Tab order unless `focusable` is set.
+
+## Tooltips
+
+`<argand/tooltip.h>` mounts a tooltip host over a part of a screen: its
+children fill it, and any node inside it can be given a tip with
+`argand_tooltip_set`, which copies the text; empty text takes the tip away,
+and a node that is removed loses its tip. When the pointer rests on a node
+with a tip, or on anything inside one, with no button held, for `delay_us`
+(500 ms when zero), the tip shows beside it: above it, or below when `below`
+is set, on whichever side has room inside the host, starting at the node's
+left edge, its text wrapped at spaces to `width` columns (40 when zero) with
+a column of space either side, in the style's focused colours. Moving on to
+another node with a tip while one shows shows the new one at once; moving off
+them, a press or Escape hides it, and a node pressed stays quiet until the
+pointer leaves it. A key that leaves the focus on a node with a tip shows its
+tip after the delay, and a key that moves the focus off hides it. A tip never
+takes the pointer or the focus, Escape stays the focused node's, and the host
+emits nothing. A tip does not follow a focus change made by the program until
+the next key, nor the pointer leaving the terminal, which terminals do not
+report. `argand_tooltips_configure` replaces the delay, the width, the side
+and the style and keeps the tips; `argand_tooltips_get` reads the node whose
+tip shows, the one waiting for the delay and how many tips there are. A style
+that is not valid is `invalid-argument`, and a tip for the host itself or for
+a node in another tree is refused. In a scene document the `tooltip` element
+is the host, with `delay` in milliseconds, `width` and `below`, and any
+element inside it takes a `tip`; a `tip` with no tooltip element around it is
+refused.
+
+## Popovers
+
+`<argand/popover.h>` pushes a popover: a modal layer on a modal stack that
+stands beside a node of the stack instead of where its bounds say, the way a
+menu's list stands beside its name. Its content, mounted as children of the
+layer, takes `size`, or the size it measures for itself where `size` says
+zero, and is placed beside the anchor by `argand_place`: on the wanted side
+(below when zero) when it fits there whole, then the others, then moved and
+made smaller to stay inside the stack, lined up with the anchor's start,
+middle or end. With no anchor it stands beside `at`, a stack-local rectangle
+or point, such as where a press was. It is placed where the same publication
+places the anchor; while the anchor is placed nowhere, so is the content.
+Escape emits `ARGAND_INTENT_MODAL_DISMISS`, and so does a press outside its
+content unless `stay` is set; the press is consumed either way, so a press on
+the anchor that opened it closes it rather than opening it again. The host
+answers with `argand_modal_dismiss`, which restores the focus held when it
+was pushed. `argand_popover_set` replaces the anchor, size, side, alignment
+and stay; `argand_popover_placed` reads where the last publication put the
+content, on which side, and whether it was moved or made smaller, or `out-of-
+range` when it put it nowhere. An anchor outside the stack, inside the
+popover or in a layer above it, or, for `argand_popover_set`, in a part of
+the stack's content mounted after the popover, which is laid out after it, is
+`invalid-argument`, as is a side or alignment out of range. In a scene
+document the `popover` element goes on a `modal-stack` element and names its
+`anchor`, an element realized before it; it raises `dismiss`, as every
+`modal-layer` element does, and the program closes it by removing it.
+
+## Accordions
+
+`<argand/accordion.h>` mounts an accordion: a title on a row of its own for
+each section and, below an open section's title, its body, the node's child
+in the same place as the title. A closed section's body is not placed, so it
+is not drawn and neither the pointer nor the focus reaches it; a child past
+the titles is not placed either. Every title keeps its row while there are
+rows for it. Without `fill`, each open body takes the rows it measures,
+earlier sections first, from the rows the titles leave; with `fill`, the open
+bodies share those rows, the earlier ones taking a row more when they do not
+divide evenly. With `single`, at most one section is open, and opening one
+closes the one that was. With the node focused, Up and Down move between the
+titles, Home and End go to the first and last, Enter and Space open or close
+the current section, Right opens it and Left closes it; keys to a body stay
+the body's. A press on a title makes it current and opens or closes it. A
+person's change emits `ARGAND_INTENT_ACCORDION`, staged before anything
+changes, and `argand_accordion_toggled_decode` reads the section and whether
+it is now open; with `single`, the intent names only the section opened.
+`argand_accordion_set` opens or closes a section from the program without an
+intent, `argand_accordion_is_open` reads one, and `argand_accordion_get` reads
+the current title and how many are open. Titles without data and, with
+`single`, more than one open section are `invalid-argument`; a section at or
+past the count is `out-of-range`. In a scene document the `accordion`
+element's children are its bodies, `open` lists the open sections by number,
+and it raises `section-opened` and `section-closed` with the section's number.
+
+## Breadcrumbs
+
+`<argand/breadcrumb.h>` mounts a breadcrumb: a path of parts along the node's
+top row, joined by a single guillemet, and below it the program's content, the
+node's children, each filling the rows below the path. The last part is drawn
+as the place the person is in. Parts that do not fit fold into an ellipsis
+after the first part, the last parts showing as far as they fit; the last part
+always shows, cut short when it must. Pressing the ellipsis opens the list of
+the folded parts below it, over the content, placed by `argand_place`; a node
+with no rows below the path has no room for it. With the node focused, Left
+and Right move between the parts shown and the ellipsis, Home and End go to
+the first and the last part, and Enter and Space choose the part, or open the
+list on the ellipsis, as Down does there; keys to the content stay the
+content's. In the list, Up, Down, Home and End move the highlight, Enter and
+Space choose, Escape closes, and Tab closes it and moves the focus on. A press
+on a part or a row chooses it, and a press anywhere else in the node closes
+the list. Choosing emits `ARGAND_INTENT_BREADCRUMB`, staged before anything
+changes, and `argand_breadcrumb_chosen_decode` reads the part's index; the
+program answers, usually with `argand_breadcrumb_configure` and a shorter
+path, which puts the keys on its last part. `argand_breadcrumb_get` reads the
+part the keys are on, the parts folded at the published width and the open
+list. Parts without data are `invalid-argument`. In a scene document the
+`breadcrumb` element's children are its content, and it raises
+`crumb-chosen` with the part's index.
+
+
+## Pages
+
+`<argand/pages.h>` mounts page numbers along one row: the numbers, counted from
+one, between a guillemet that goes back a page and one that goes on a page.
+The page shown is drawn engaged, or focused while the node holds the focus,
+and a guillemet with no page to go to is dimmed. When every number does not
+fit, the row keeps the first and the last page and as many pages around the
+one shown as fit, and an ellipsis stands for each run of pages left out; a run
+of one page shows that page. When even that does not fit, the row shows the
+page alone between the guillemets, and then the page alone, cut short when it
+must be. The node asks for one row and the width of every number, measured
+without counting the pages one by one, so a count far wider than any screen
+costs no more than a short one. With the node focused, Left and PageUp go back
+a page, Right and PageDown go on a page, and Home and End go to the first and
+the last page. A press on a number turns to it, a press on a guillemet goes
+back or on, and a press on an ellipsis turns to the middle of the pages it
+stands for. Turning emits `ARGAND_INTENT_PAGES`, staged before anything
+changes, and `argand_pages_chosen_decode` reads the new page's index; turning
+to the page already shown emits nothing. `argand_pages_set` shows a page from
+the program without an intent, and refuses a page past the last with
+`out-of-range`; `argand_pages_configure` replaces the count, the page shown
+and the look, a page past the last being the last. In a scene document the
+`pages` element raises `page-chosen` with the page's index, and a document
+that leaves `current` out keeps the page a person turned to.
+
+## Toasts
+
+`<argand/toasts.h>` mounts toasts: cards that come and go over the program's
+content. The node's children are its content, each filling the node, and its
+notification children are the cards, stacked in one of six corners over the
+content, the newest nearest the corner and `gap` rows apart, `margin` cells
+from the edges. Each card is as wide as it asks, cut to the node's width less
+the margins. At most `shown` cards are in the stack, three when it is zero;
+older cards wait and come back in as newer ones expire or are dismissed, and a
+card that does not fit in the node's rows is not drawn. `argand_toasts_post`
+mounts a card as the newest child, focusable and hit-testable; a nonzero
+`lasts` sets it to expire that long after the tree's latest time. Posting
+removes the cards that have expired or been dismissed once the new one is
+mounted, so their ids go stale; a card the notification refuses leaves the
+cards as they were. The cards are notifications in every other way: they
+expire on their own, a person's action or dismissal emits
+`ARGAND_INTENT_NOTIFICATION`, and expiry and `argand_notification_dismiss` are
+silent. `argand_toasts_get` counts the cards in the stack and those waiting. A
+corner that is not one of the six is `invalid-argument`. In a scene document
+the `toasts` element's `notification` children are the cards and its other
+children are the content; a card's nonzero `lasts` there sets it to expire that
+long after its fields are given.
+## Command palette
+
+`<argand/palette_command.h>` mounts a command palette: everything a program can
+do, found by typing. Its commands are a menu's items (`ArgandMenuItem`, checked
+as `argand_menu_mount` checks them), so a program declares them once: each item
+that has no list and is not a separator is a command, named by its path, the
+labels above it and its own joined by ` › ` (` > ` with `ascii`). A command
+under a disabled item is disabled: shown faded, never highlighted or chosen. The
+items, their texts and the placeholder are copied.
+
+The top row is the query, on one line, edited by an editor the palette owns
+with the stock editor keys: text, pastes, Left, Right, Home, End, Backspace,
+Delete, and Shift with a move to select. Below a divider (three rows or more)
+are the commands that match, best first, as many as the node's rows hold. A
+command matches when the query's clusters appear in its path in order, ASCII
+letters in either case; each matched cluster scores one, eight more at the start
+of a word and six more right after the one before it, and equal scores keep the
+given order. The matched clusters are drawn in the engaged colour and the
+highlighted command in the focused colours. An empty query matches every
+command in the given order. The ranking's table is allocated with the commands
+(the longest path's clusters squared), so matching after an edit never fails.
+
+While focused, Up and Down move the highlight over the commands that can be
+chosen, Page Up and Page Down by the rows shown, and the list scrolls as little
+as keeps it in view; Enter chooses. The pointer over a command highlights it and
+a press chooses it; a press on the query places the caret. Choosing emits
+`ARGAND_INTENT_MENU` with the item's id and index, which
+`argand_menu_chosen_decode` reads, and a scene names it `menu-chosen`. Escape is
+not consumed: in a popover or modal layer it asks the layer to close.
+`argand_palette_command_configure` replaces the commands and keeps the query;
+`argand_palette_command_set_query` replaces the query (one line of strict
+UTF-8, or `invalid-argument` and no change); both move the highlight to the best
+match. `argand_palette_command_get` counts the commands and the matches and
+names the highlighted item (`ARGAND_MENU_NONE` when none can be chosen);
+`argand_palette_command_match` names the item at a rank, `out-of-range` past
+the last. In a scene document the `palette-command` element takes the menu's
+`items`, and an absent `query` keeps what a person typed.
 ## Stock materials and the pattern material
 
 Include `<argand/pattern_material.h>` and link `Argand::argand`. The

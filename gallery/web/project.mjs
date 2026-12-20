@@ -11,8 +11,7 @@
 // catalog command, compiled as the v1 format defines it
 // and played in a catalog scene.
 export const SCHEMA = 'argand.project.v2', V1 = 'argand.project.v1';
-// A file of an earlier version says this before its number.
-const said = value => isObject(value) && typeof value.schema === 'string' ? value.schema.replace(/^nocturne\./, 'argand.') : undefined;  // earlier
+const said = value => isObject(value) && typeof value.schema === 'string' ? value.schema : undefined;
 export const ROOT = '__screen', LAYERS = '__layers', ACTIVATION = '/__activation';
 const ID = /^[A-Za-z0-9_.-]{1,63}$/;
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);

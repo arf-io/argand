@@ -23,9 +23,9 @@ go run -tags "$ARGAND_GO_TAGS" ./examples/signal
 
 Enter `+` or `-` to change the Signal meter level and `q` to quit.
 The example accepts line-oriented input and leaves terminal control with
-its host. Go 0.3.0 uses the module path
+its host. Go 0.4.0 uses the module path
 `github.com/arf-io/argand/bindings/go`. Use that path in imports and
-when running `go run github.com/arf-io/argand/bindings/go/cmd/argand-config@v0.3.0`
+when running `go run github.com/arf-io/argand/bindings/go/cmd/argand-config@v0.4.0`
 from a consumer.
 
 The configuration command selects the core by default. Use

@@ -121,7 +121,7 @@ bool typing_key(Studio *studio, const ArgandEvent *event)
 bool studio_copy(Studio *studio, const char *text, const char *what)
 {
     if (!text || !text[0]) { studio_status(studio, false, "There is nothing to copy."); return false; }
-    if (!ak_app_copy(text, strlen(text))) {
+    if (!argand_kit_app_copy(text, strlen(text))) {
         studio_status(studio, true, "Copying is not possible in this window.");
         return false;
     }

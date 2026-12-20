@@ -2,7 +2,7 @@
 
 What `main` ships for putting a tree in a browser, how it is put together,
 how to build it, and what a page host has to get right. From
-`apps/kit/ak_web.c`, `site/src/js/host.mjs`, `gallery/web/`,
+`apps/kit/kit_web.c`, `site/src/js/host.mjs`, `gallery/web/`,
 `gallery/README.md`, `site/README.md`, `tools/wasi/` and
 `bindings/typescript/README.md` at this commit. The builds and tests
 listed under "Build" were run on macOS arm64.
@@ -33,23 +33,23 @@ What does exist puts the SDK itself in the page, compiled to WebAssembly
 
 | What | C side | Page side | Built by |
 |---|---|---|---|
-| The applications (front page, Gallery, Argand Stage, exhibit player) | the same programs as the terminal builds, with `apps/kit/ak_web.c` as their run loop | `site/src/js/host.mjs` | `node site/build.mjs` into `dist-site/` |
+| The applications (front page, Gallery, Argand Stage, exhibit player) | the same programs as the terminal builds, with `apps/kit/kit_web.c` as their run loop | `site/src/js/host.mjs` | `node site/build.mjs` into `dist-site/` |
 | The Gallery and Workshop single-file pages | `gallery/wasm/gallery.c`: a reactor exporting `gw_*` over an `ArgandScene` and the `scene_json` runner | `gallery/web/` (`argand.mjs`, `canvas.mjs`, `glyphs.mjs`, `stage.mjs`, `loop.mjs`) | `node tools/gallery/build.mjs` into `dist/` |
 | The TypeScript package `@arf-io/argand` | the SDK as a wasm32-wasi reactor | your JavaScript: "The JavaScript host owns terminal I/O" (`docs/BINDINGS.md`) | `npm run build` in `bindings/typescript` |
 
 ## The shape: the page is the host
 
-`ak_web.c` replaces the kit's terminal loop. `main()` builds its tree as it
-would for a terminal, then `ak_app_run` stores the options and calls the
+`kit_web.c` replaces the kit's terminal loop. `main()` builds its tree as it
+would for a terminal, then `argand_kit_app_run` stores the options and calls the
 page's `park` import, which throws in JavaScript, unwinds `_start`, and
 leaves the program's state in place. From then on the page drives:
 
-- `aw_frame(now_us, columns, rows)` once per animation frame: the
+- `argand_kit_web_frame(now_us, columns, rows)` once per animation frame: the
   application's frame callback, `argand_tree_tick`, `argand_tree_publish`, then a
   copy of the frame into a buffer the page reads;
-- `aw_key`, `aw_text`, `aw_pointer`, `aw_wheel` for input, each one
+- `argand_kit_web_key`, `argand_kit_web_text`, `argand_kit_web_pointer`, `argand_kit_web_wheel` for input, each one
   `argand_tree_dispatch` at the time of the last frame;
-- `aw_reduced(1)` for reduced motion; `aw_running()` to see whether the
+- `argand_kit_web_reduced(1)` for reduced motion; `argand_kit_web_running()` to see whether the
   program quit.
 
 Nothing else in an application knows which host runs it. The Gallery
@@ -59,12 +59,12 @@ module (`gw_create`, `gw_command`, `gw_advance`, `gw_render`, `gw_cells`,
 
 ## How a frame gets to the canvas
 
-`aw_frame` and `gw_render` write four 32-bit words per cell into wasm
+`argand_kit_web_frame` and `gw_render` write four 32-bit words per cell into wasm
 memory: the first scalar of the glyph; the foreground and the background
 as `0xRRGGBB`, already flattened over the matte; and flags (bit 0 the cell
 has a glyph, bit 1 it is not the glyph's lead column, bit 2 the glyph is
 more than one scalar, bits 8 to 15 its columns). The page copies that
-array out of `memory.buffer`, and for a cell with bit 2 asks `aw_glyph(x,
+array out of `memory.buffer`, and for a cell with bit 2 asks `argand_kit_web_glyph(x,
 y)` (or `gw_glyph`) for the whole cluster.
 
 `gallery/web/canvas.mjs` (`CellCanvas`) draws it on a 2D canvas: runs of
@@ -178,7 +178,7 @@ a wasm32-wasi install, `ARGAND_WASI_TOOLCHAIN`, and
 
 For a scene document, start from `gallery/web/argand.mjs` (`Scene`) and
 `canvas.mjs`. For a C program built on the kit, add it to `apps/` and let
-`ak_web.c` and `host.mjs` host it. For a TypeScript application, use the
+`kit_web.c` and `host.mjs` host it. For a TypeScript application, use the
 package's tree or `sdk.createScene` and read cells one at a time; the same
 four rules apply: your clock, your grid size, your input mapping, your
 drawing.

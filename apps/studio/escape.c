@@ -95,7 +95,7 @@ static void code_leave(Studio *studio, const ArgandEvent *event)
 {
     (void)event;
     studio->sheet_open = false;
-    ak_spring_to(&studio->sheet, 0.0, studio->now);
+    argand_kit_spring_to(&studio->sheet, 0.0, studio->now);
 }
 
 /* The screen being used has the press first. One it answers has left something of its own; the next one, or one it does
@@ -165,13 +165,13 @@ static const struct { const char *name, *says; bool (*on)(const Studio *studio);
 enum { STATES = (int)(sizeof states / sizeof states[0]) };
 typedef char states_fit_in_a_word[STATES <= 64 ? 1 : -1];        /* studio_states_trace */
 
-/* With AK_SCRIPT_TRACE set, what a person is in is printed whenever it changes, innermost first, and what each Escape
+/* With ARGAND_KIT_SCRIPT_TRACE set, what a person is in is printed whenever it changes, innermost first, and what each Escape
  * left. The tests read it. */
 static bool traced(void)
 {
     static int on = -1;
     if (on < 0) {
-        on = getenv("AK_SCRIPT_TRACE") != NULL;
+        on = getenv("ARGAND_KIT_SCRIPT_TRACE") != NULL;
         for (int i = 0; on && i < STATES; ++i) fprintf(stderr, "%s%s%s", i ? " | " : "states: ", states[i].name, i + 1 < STATES ? "" : "\n");
     }
     return on != 0;

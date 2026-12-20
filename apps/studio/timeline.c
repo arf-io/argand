@@ -529,7 +529,7 @@ void key_move(Studio *studio, int lane_index, int key_index, double seconds)
     const Row *row = find_row(studio, source->path, source->geometry);
     if (!row || key_index < 0 || key_index >= source->count) return;
     LaneChange change = {.row = row, .lane = *source};
-    uint64_t at = (uint64_t)(ak_clamp(seconds, 0.0, studio->project.seconds) * 1e6 + 0.5);
+    uint64_t at = (uint64_t)(argand_kit_clamp(seconds, 0.0, studio->project.seconds) * 1e6 + 0.5);
     at = at / 50000 * 50000;
     const uint64_t low = key_index > 0 ? change.lane.keys[key_index - 1].at_us + 50000 : 0;
     if (at < low) at = low;
@@ -574,7 +574,7 @@ double timeline_time_at(const Studio *studio, int x)
 {
     if (studio->lane_w < 1) return 0.0;
     const double loop = studio->project.seconds, cell = loop / studio->lane_w;
-    const double t = ak_clamp((double)(x - studio->lane_x) / studio->lane_w, 0.0, 1.0) * loop;
+    const double t = argand_kit_clamp((double)(x - studio->lane_x) / studio->lane_w, 0.0, 1.0) * loop;
     /* A cell is most of a second wide on a long timeline: of the times in it, the one a person would say. */
     static const double steps[] = {60.0, 30.0, 10.0, 5.0, 1.0, 0.5, 0.1, 0.05};
     for (size_t i = 0; i < sizeof steps / sizeof steps[0]; ++i) {
@@ -621,16 +621,16 @@ static void settle_lanes(Studio *studio, int rows)
 static int column_at(const Studio *studio, double seconds) { return studio->lane_x + (int)(seconds / studio->project.seconds * studio->lane_w + 0.5); }
 
 /* A lane's keys: a wide target each, the cell itself over its neighbours'; several in one cell read as their number. */
-static void paint_keys(Studio *studio, const AkInk *ink, int l, int y)
+static void paint_keys(Studio *studio, const ArgandKitInk *ink, int l, int y)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
     const Lane *lane = &studio->lanes[l];
     const int end = studio->lane_x + studio->lane_w;
     int beyond = 0;
     for (int k = 0; k < lane->count; ++k) {
         const int x = column_at(studio, lane->keys[k].at_us / 1e6);
-        if (x <= end) ak_hits_add(&studio->hits, ink, x - 1, y, 3, 1, HIT_KEY, l * 100 + k);
+        if (x <= end) argand_kit_hits_add(&studio->hits, ink, x - 1, y, 3, 1, HIT_KEY, l * 100 + k);
     }
     for (int k = 0; k < lane->count; ++k) {
         const int x = column_at(studio, lane->keys[k].at_us / 1e6);
@@ -648,40 +648,40 @@ static void paint_keys(Studio *studio, const AkInk *ink, int l, int y)
             ArgandRgba rgba;
             if (argand_color_to_rgba(c, ARGAND_GAMUT_CLIP, &rgba) == ARGAND_RESULT_OK) tint = rgba;
         }
-        if (together == 1) ak_glyph(ink, x, y, "\xe2\x97\x86", tint, none);
-        else if (together < 10) ak_textf(ink, x, y, tint, "%d", together);
-        else ak_glyph(ink, x, y, "+", tint, none);
-        ak_hits_add(&studio->hits, ink, x, y, 1, 1, HIT_KEY, l * 100 + k);
+        if (together == 1) argand_kit_glyph(ink, x, y, "\xe2\x97\x86", tint, none);
+        else if (together < 10) argand_kit_textf(ink, x, y, tint, "%d", together);
+        else argand_kit_glyph(ink, x, y, "+", tint, none);
+        argand_kit_hits_add(&studio->hits, ink, x, y, 1, 1, HIT_KEY, l * 100 + k);
         k += together - 1;
     }
     /* Keys past a shortened end are kept: they play again when the timeline grows. */
-    if (beyond) ak_textf(ink, end + 1, y, s->warn, "+%d\xe2\x80\xba", beyond);
+    if (beyond) argand_kit_textf(ink, end + 1, y, s->warn, "+%d\xe2\x80\xba", beyond);
 }
 
-void timeline_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h)
+void timeline_paint(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
-    ak_glass(ink, x, y, w, h, s->deep, 0.80);
+    argand_kit_glass(ink, x, y, w, h, s->deep, 0.80);
     const double loop = studio->project.seconds;
     /* Transport. */
     const char *play = studio->playing ? " \xe2\x96\xa0 pause " : " \xe2\x96\xb6 play  ";
-    ak_fill(ink, x + 2, y, ak_measure(play, 0), 1, studio->playing ? ak_alpha(s->c, 0.9) : s->raised);
-    ak_text(ink, x + 2, y, play, studio->playing ? s->ink : s->text);
-    ak_hits_add(&studio->hits, ink, x + 2, y, ak_measure(play, 0), 1, HIT_PLAY, 0);
-    int tx = x + 4 + ak_measure(play, 0);
-    tx += ak_textf(ink, tx, y, s->bright, "%.2f", studio->playhead) + 1;
+    argand_kit_fill(ink, x + 2, y, argand_kit_measure(play, 0), 1, studio->playing ? argand_kit_alpha(s->c, 0.9) : s->raised);
+    argand_kit_text(ink, x + 2, y, play, studio->playing ? s->ink : s->text);
+    argand_kit_hits_add(&studio->hits, ink, x + 2, y, argand_kit_measure(play, 0), 1, HIT_PLAY, 0);
+    int tx = x + 4 + argand_kit_measure(play, 0);
+    tx += argand_kit_textf(ink, tx, y, s->bright, "%.2f", studio->playhead) + 1;
     const bool tight = w < 60;
-    tx += ak_text(ink, tx, y, tight ? "/" : "s  of", s->dim) + 1;
+    tx += argand_kit_text(ink, tx, y, tight ? "/" : "s  of", s->dim) + 1;
     /* The length: click to type it, arrows step it while focused. */
     char loop_text[32], number[24];
     sj_number_text(floor(loop * 100.0 + 0.5) / 100.0, number, sizeof number);
     if (studio->length_typing) snprintf(loop_text, sizeof loop_text, " %s\xe2\x96\x8f s ", studio->length_text);
     else snprintf(loop_text, sizeof loop_text, " %s s %s", number, studio->length_focus ? "\xe2\x87\x85 " : "");
-    const int lw = ak_measure(loop_text, 0);
-    ak_fill(ink, tx, y, lw, 1, studio->length_focus ? (studio->length_typing ? s->ink : ak_alpha(s->c, 0.85)) : s->raised);
-    ak_text(ink, tx, y, loop_text, studio->length_focus && !studio->length_typing ? s->ink : s->text);
-    ak_hits_add(&studio->hits, ink, tx, y, lw, 1, HIT_LOOP, 0);
+    const int lw = argand_kit_measure(loop_text, 0);
+    argand_kit_fill(ink, tx, y, lw, 1, studio->length_focus ? (studio->length_typing ? s->ink : argand_kit_alpha(s->c, 0.85)) : s->raised);
+    argand_kit_text(ink, tx, y, loop_text, studio->length_focus && !studio->length_typing ? s->ink : s->text);
+    argand_kit_hits_add(&studio->hits, ink, tx, y, lw, 1, HIT_LOOP, 0);
     /* What follows keeps its place while the length gains a figure or the focus. */
     const int held = tight ? 8 : 11;
     tx += (lw > held ? lw : held) + 1;
@@ -695,7 +695,7 @@ void timeline_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h
     }
     bool offered = offer[0] && fabs(studio->natural - loop) > 0.0005;
     const int end = x + w - 1 - tx;
-    int room = end - (offer[0] ? ak_measure(offer, 0) + 1 : 0);
+    int room = end - (offer[0] ? argand_kit_measure(offer, 0) + 1 : 0);
     if (room < LENGTH_TRACK_LEAST && (studio->length_focus || !offered)) { room = end; offered = false; }
     else if (room - HINT_ROOM >= LENGTH_TRACK_LEAST) room -= HINT_ROOM;
     studio->length_w = room < LENGTH_TRACK_LEAST ? 0 : room < LENGTH_TRACK_MOST ? room - !(room & 1) : LENGTH_TRACK_MOST;
@@ -705,80 +705,80 @@ void timeline_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h
         const Slide slide = length_slide(loop);
         const int knob = studio->drag == DRAG_LENGTH ? studio->slide_cell : slide_knob(&slide, loop, studio->length_w);
         slide_paint(ink, tx, y, studio->length_w, &slide, knob, studio->project.seconds_chosen, studio->length_focus);
-        ak_hits_add(&studio->hits, ink, tx, y, studio->length_w, 1, HIT_LENGTH, 0);
+        argand_kit_hits_add(&studio->hits, ink, tx, y, studio->length_w, 1, HIT_LENGTH, 0);
         tx += studio->length_w + 1;
     }
     if (offered) {
-        ak_fill(ink, tx, y, ak_measure(offer, 0), 1, ak_alpha(s->raised, 0.95));
-        ak_text(ink, tx, y, offer, s->c);
-        ak_hits_add(&studio->hits, ink, tx, y, ak_measure(offer, 0), 1, HIT_NATURAL, 0);
-        tx += ak_measure(offer, 0) + 1;
+        argand_kit_fill(ink, tx, y, argand_kit_measure(offer, 0), 1, argand_kit_alpha(s->raised, 0.95));
+        argand_kit_text(ink, tx, y, offer, s->c);
+        argand_kit_hits_add(&studio->hits, ink, tx, y, argand_kit_measure(offer, 0), 1, HIT_NATURAL, 0);
+        tx += argand_kit_measure(offer, 0) + 1;
     }
     char said[120];
     const char *hint = next_step(studio, said, sizeof said);
-    if (x + w - 2 - ak_measure(hint, 0) > tx + 2) ak_text(ink, x + w - 2 - ak_measure(hint, 0), y, hint, s->dim);
+    if (x + w - 2 - argand_kit_measure(hint, 0) > tx + 2) argand_kit_text(ink, x + w - 2 - argand_kit_measure(hint, 0), y, hint, s->dim);
 
     /* The ruler and the lanes share one time axis. */
     const int label_w = w >= 70 ? 16 : 9, lane_x = x + 2 + label_w, lane_w = w - label_w - 5;
     studio->lane_x = lane_x;
     studio->lane_w = lane_w;
     if (lane_w < 8) return;
-    const int px = column_at(studio, ak_clamp(studio->playhead, 0.0, loop));
-    for (int i = 0; i <= lane_w; ++i) ak_glyph(ink, lane_x + i, y + 1, "\xe2\x94\x80", s->line, none);
+    const int px = column_at(studio, argand_kit_clamp(studio->playhead, 0.0, loop));
+    for (int i = 0; i <= lane_w; ++i) argand_kit_glyph(ink, lane_x + i, y + 1, "\xe2\x94\x80", s->line, none);
     const double per_mark = loop > 600.0 ? 60.0 : loop > 120.0 ? 10.0 : loop > 40.0 ? 5.0 : loop > 12.0 ? 2.0 : loop > 6.0 ? 1.0 : 0.5;
     int words_end = lane_x;             /* a mark never stands in the words before it */
     for (double t = 0.0; t <= loop + 1e-9; t += per_mark) {
         const int at = lane_x + (int)(t / loop * lane_w + 0.5);
         const bool whole = t == floor(t);
-        if (at >= words_end) ak_glyph(ink, at, y + 1, whole ? "\xe2\x94\xac" : "\xe2\x95\xb7", whole ? s->dim : s->line, none);
+        if (at >= words_end) argand_kit_glyph(ink, at, y + 1, whole ? "\xe2\x94\xac" : "\xe2\x95\xb7", whole ? s->dim : s->line, none);
         const double label_every = per_mark * (lane_w / loop * per_mark >= 6.0 ? 1.0 : lane_w / loop * per_mark >= 1.5 ? 5.0 : 10.0);
         if (whole && fmod(t, label_every) < 1e-9 && at + 4 < lane_x + lane_w) {
             /* Beside the playhead where they would meet. */
             char mark[16];
             snprintf(mark, sizeof mark, "%.0fs", t);
-            const int from = px > at && px <= at + ak_measure(mark, 0) ? px + 1 : at + 1;
-            words_end = from + ak_text(ink, from, y + 1, mark, s->faint);
+            const int from = px > at && px <= at + argand_kit_measure(mark, 0) ? px + 1 : at + 1;
+            words_end = from + argand_kit_text(ink, from, y + 1, mark, s->faint);
         }
     }
-    ak_glyph(ink, px, y + 1, "\xe2\x96\xbc", s->c, none);
-    ak_hits_add(&studio->hits, ink, lane_x, y + 1, lane_w + 1, h - 1, HIT_TIME, 0);
+    argand_kit_glyph(ink, px, y + 1, "\xe2\x96\xbc", s->c, none);
+    argand_kit_hits_add(&studio->hits, ink, lane_x, y + 1, lane_w + 1, h - 1, HIT_TIME, 0);
     const int total = studio->lane_count + studio->wave_count, rows = h - 2 < total ? h - 2 : total;
     settle_lanes(studio, rows);
     if (rows < total) {
         /* More than fit: which these are, and the next ones a click or the wheel away. */
         char more[32];
         snprintf(more, sizeof more, "%d-%d of %d", studio->lane_scroll + 1, studio->lane_scroll + rows, total);
-        ak_text(ink, x + 2, y + 1, more, s->c);
-        ak_hits_add(&studio->hits, ink, x + 1, y + 1, label_w, 1, HIT_LANE, -1);
+        argand_kit_text(ink, x + 2, y + 1, more, s->c);
+        argand_kit_hits_add(&studio->hits, ink, x + 1, y + 1, label_w, 1, HIT_LANE, -1);
     }
     for (int j = 0; j < rows; ++j) {
         const int l = studio->lane_scroll + j, ly = y + 2 + j;
         const bool waving = l >= studio->lane_count;
         const char *path = waving ? studio->waves[l - studio->lane_count].path : studio->lanes[l].path;
         const bool focus = studio->desk.focus >= 0 && studio->desk.focus < studio->desk.count && !strcmp(studio->desk.rows[studio->desk.focus].path, path);
-        const AkType label = {.fg = focus ? s->bright : s->text, .max = label_w - 1};
+        const ArgandKitType label = {.fg = focus ? s->bright : s->text, .max = label_w - 1};
         char words[64];
         path_words(path, words, sizeof words);
-        ak_type(ink, x + 2, ly, words, &label);
-        ak_hits_add(&studio->hits, ink, x + 1, ly, label_w, 1, HIT_LANE, l);
-        for (int i = 0; i <= lane_w; ++i) ak_glyph(ink, lane_x + i, ly, waving ? "\xe2\x88\xbf" : "\xc2\xb7", waving ? ak_mix(s->line, s->d, 0.6) : s->line, none);
+        argand_kit_type(ink, x + 2, ly, words, &label);
+        argand_kit_hits_add(&studio->hits, ink, x + 1, ly, label_w, 1, HIT_LANE, l);
+        for (int i = 0; i <= lane_w; ++i) argand_kit_glyph(ink, lane_x + i, ly, waving ? "\xe2\x88\xbf" : "\xc2\xb7", waving ? argand_kit_mix(s->line, s->d, 0.6) : s->line, none);
         if (waving) {
             /* It goes on all the time; how long one swing takes is under its row of the desk. */
             char number[24], swing[48];
             sj_number_text(floor(studio->waves[l - studio->lane_count].seconds * 100.0 + 0.5) / 100.0, number, sizeof number);
             snprintf(swing, sizeof swing, " a wave, every %s s ", number);
-            ak_glyph(ink, px, ly, "\xe2\x94\x82", s->c, none);
-            const int n = ak_measure(swing, 0), at = px > lane_x && px <= lane_x + n ? px + 1 : lane_x + 1;
-            if (studio->waves[l - studio->lane_count].seconds > 0.0 && n + 2 < lane_w / 2) { ak_clear(ink, at, ly, n, 1, s->deep); ak_text(ink, at, ly, swing, s->text); }
+            argand_kit_glyph(ink, px, ly, "\xe2\x94\x82", s->c, none);
+            const int n = argand_kit_measure(swing, 0), at = px > lane_x && px <= lane_x + n ? px + 1 : lane_x + 1;
+            if (studio->waves[l - studio->lane_count].seconds > 0.0 && n + 2 < lane_w / 2) { argand_kit_clear(ink, at, ly, n, 1, s->deep); argand_kit_text(ink, at, ly, swing, s->text); }
             continue;
         }
         /* The span the keys cover reads as a bar. */
         const Lane *lane = &studio->lanes[l];
         if (lane->count > 1) {
             const int a = column_at(studio, lane->keys[0].at_us / 1e6), b = column_at(studio, lane->keys[lane->count - 1].at_us / 1e6);
-            for (int i = a; i <= b && i <= lane_x + lane_w; ++i) ak_glyph(ink, i, ly, "\xe2\x94\x80", ak_mix(s->line, s->d, 0.6), none);
+            for (int i = a; i <= b && i <= lane_x + lane_w; ++i) argand_kit_glyph(ink, i, ly, "\xe2\x94\x80", argand_kit_mix(s->line, s->d, 0.6), none);
         }
-        ak_glyph(ink, px, ly, "\xe2\x94\x82", s->c, none);
+        argand_kit_glyph(ink, px, ly, "\xe2\x94\x82", s->c, none);
         paint_keys(studio, ink, l, ly);
     }
     if (!total) {
@@ -786,9 +786,9 @@ void timeline_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h
         if (studio->selected < 0 || studio->selected >= studio->project.count) snprintf(quiet, sizeof quiet, "Choose a piece to see its keys here.");
         else snprintf(quiet, sizeof quiet, "Nothing of %s is keyed yet.", studio->project.pieces[studio->selected].id);
         /* Under the ruler, or from the edge where that is too narrow for it. */
-        const bool fits = ak_measure(quiet, 0) <= lane_w;
-        const AkType words = {.fg = s->dim, .max = fits ? lane_w : w - 4};
-        ak_type(ink, fits ? lane_x : x + 2, y + (h > 3 ? 3 : 2), quiet, &words);
+        const bool fits = argand_kit_measure(quiet, 0) <= lane_w;
+        const ArgandKitType words = {.fg = s->dim, .max = fits ? lane_w : w - 4};
+        argand_kit_type(ink, fits ? lane_x : x + 2, y + (h > 3 ? 3 : 2), quiet, &words);
     }
 }
 
@@ -852,7 +852,7 @@ static int keys_beyond(const Studio *studio, double seconds)
 
 void timeline_length(Studio *studio, double seconds)
 {
-    seconds = ak_clamp(floor(seconds * 1000.0 + 0.5) / 1000.0, 0.5, 3600.0);
+    seconds = argand_kit_clamp(floor(seconds * 1000.0 + 0.5) / 1000.0, 0.5, 3600.0);
     studio->project.seconds = seconds;
     studio->project.seconds_chosen = true;
     if (studio->playhead > seconds) studio->playhead = studio->play_from = 0.0;

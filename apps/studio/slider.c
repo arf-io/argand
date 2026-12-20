@@ -43,7 +43,7 @@ int slide_knob(const Slide *s, double value, int width)
 {
     if (width < 2) return 0;
     if (!s->ranged) return (width - 1) / 2;
-    return (int)(ak_clamp((value - s->low) / (s->high - s->low), 0.0, 1.0) * (width - 1) + 0.5);
+    return (int)(argand_kit_clamp((value - s->low) / (s->high - s->low), 0.0, 1.0) * (width - 1) + 0.5);
 }
 
 double slide_value(const Slide *s, double from, int cell, int width)
@@ -59,22 +59,22 @@ double slide_value(const Slide *s, double from, int cell, int width)
         value = floor((s->low + cell * part) / step + 0.5) * step;
     } else value = from + (cell - (width - 1) / 2) * s->cell;
     if (s->whole) value = floor(value + 0.5);
-    return s->limited ? ak_clamp(value, s->low, s->high) : value;
+    return s->limited ? argand_kit_clamp(value, s->low, s->high) : value;
 }
 
-void slide_paint(const AkInk *ink, int x, int y, int width, const Slide *s, int knob, bool set, bool focus)
+void slide_paint(const ArgandKitInk *ink, int x, int y, int width, const Slide *s, int knob, bool set, bool focus)
 {
-    const AkStory *story = ak_now();
+    const ArgandKitStory *story = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0}, rest = focus ? story->faint : story->line, done = set ? story->c : story->dim;
     for (int i = 0; i < width; ++i) {
         if (s->ranged) {
             const bool before = knob >= 0 && i < knob;
-            ak_glyph(ink, x + i, y, before ? "\xe2\x94\x81" : "\xe2\x94\x80", before ? done : rest, none);
+            argand_kit_glyph(ink, x + i, y, before ? "\xe2\x94\x81" : "\xe2\x94\x80", before ? done : rest, none);
         } else {
             /* Open at both ends: it goes on from the value either way. */
             const bool end = i == 0 || i == width - 1;
-            ak_glyph(ink, x + i, y, i == 0 ? "\xe2\x80\xb9" : end ? "\xe2\x80\xba" : "\xe2\x94\x84", end ? story->dim : rest, none);
+            argand_kit_glyph(ink, x + i, y, i == 0 ? "\xe2\x80\xb9" : end ? "\xe2\x80\xba" : "\xe2\x94\x84", end ? story->dim : rest, none);
         }
     }
-    if (knob >= 0 && knob < width) ak_glyph(ink, x + knob, y, "\xe2\x97\x8f", focus ? story->bright : set ? story->c : story->dim, none);
+    if (knob >= 0 && knob < width) argand_kit_glyph(ink, x + knob, y, "\xe2\x97\x8f", focus ? story->bright : set ? story->c : story->dim, none);
 }
