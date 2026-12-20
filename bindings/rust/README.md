@@ -32,7 +32,7 @@ cargo test --manifest-path bindings/rust/Cargo.toml --locked
 The enabled features require their installed components at configure time.
 The app kit is a package of its own, installed into the same prefix from
 `apps/kit` ([window harness](../../docs/areas/window-harness.md)). With `kit`,
-`raw` also declares `ak_run.h` and `ak_harness.h`, and the crate links the
+`raw` also declares `kit_run.h` and `kit_harness.h`, and the crate links the
 kit with what it names, GTK 4 where it was built with its window harness;
 `ARGAND_KIT_GTK` is `1` at compile time when it was. `kit` is the desktop
 kit: it needs `posix_host` and `spatial` installed, as its terminal and

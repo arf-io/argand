@@ -33,7 +33,7 @@ static void frame(void *user, ArgandTimeUs now, ArgandCellSize size)
 {
     /* The colours of a screen are kept whole, but a terminal that says it shows fewer is sent fewer: said once. */
     static bool told;
-    if (!told && !ak_app_truecolor())
+    if (!told && !argand_kit_app_truecolor())
         studio_status(user, false, "This terminal says it does not show true colour, so fewer colours are drawn. If it does: --color truecolor.");
     told = true;
     studio_frame(user, now, size);
@@ -95,7 +95,7 @@ static int check_starters(Studio *studio)
     for (int i = 0; i < starter_count(); ++i) {
         const Starter *starter = starter_at(i);
         Project project;
-        project_init(&project, "check", 96, 28, i % AK_STORY_COUNT);
+        project_init(&project, "check", 96, 28, i % ARGAND_KIT_STORY_COUNT);
         Piece *piece = project_add(&project, starter->op, "{}", 2, 2, starter->w, starter->h);
         char *fields = starter_resolve(starter->fields, project.story, piece->id);
         piece_set_fields(piece, fields);
@@ -186,7 +186,7 @@ static char *frame_text(ArgandScene *scene, double seconds, int columns, int row
 {
     const ArgandFrame *frame;
     if (argand_scene_advance(scene, (ArgandTimeUs)(seconds * 1e6), ARGAND_MOTION_FULL) != ARGAND_RESULT_OK ||
-        ak_scene_render(scene, (ArgandCellSize){(uint32_t)columns, (uint32_t)rows}, &frame) != ARGAND_RESULT_OK) return NULL;
+        argand_kit_scene_render(scene, (ArgandCellSize){(uint32_t)columns, (uint32_t)rows}, &frame) != ARGAND_RESULT_OK) return NULL;
     SjBuffer out = {0};
     for (int y = 0; y < rows; ++y)
         for (int x = 0; x < columns; ++x) {
@@ -215,7 +215,7 @@ static int check_packs(Studio *studio)
         char problem[400] = "";
         int drawn_most = 0;
         for (int pass = 0; pass < 2 && ok; ++pass) {
-            const int story = pass ? (i + 3) % AK_STORY_COUNT : i % AK_STORY_COUNT;
+            const int story = pass ? (i + 3) % ARGAND_KIT_STORY_COUNT : i % ARGAND_KIT_STORY_COUNT;
             project_clear(&studio->project);
             project_init(&studio->project, "check", 120, 40, story);
             studio->selected = studio->resource = -1;
@@ -684,7 +684,7 @@ static bool joined_is(const Form *form, int row, char part, const char *want, in
         const Segment *segment = &form->segments[k];
         if (segment->row != row || segment->part != part) continue;
         used += (size_t)snprintf(got + used, sizeof got - used, "%s%s", used && !segment->glued ? " " : "", segment->text);
-        const int right = segment->x + ak_measure(segment->text, 0);
+        const int right = segment->x + argand_kit_measure(segment->text, 0);
         if (right > *widest) *widest = right;
         if (right > limit) return false;
     }
@@ -1050,7 +1050,7 @@ static int play_dump(Studio *studio, double seconds, double fps, const char *pat
             return 1;
         }
     }
-    if (!ak_dump_frame(studio->frame, (ArgandRgba){0, 0, 0, 255}, path)) { fprintf(stderr, "cannot write %s\n", path); return 1; }
+    if (!argand_kit_dump_frame(studio->frame, (ArgandRgba){0, 0, 0, 255}, path)) { fprintf(stderr, "cannot write %s\n", path); return 1; }
     return 0;
 }
 
@@ -1081,7 +1081,7 @@ static const char usage[] =
     "  --check-gallery CATALOGUE\n"
     "                          for building and testing it\n";
 
-/* The options the kit takes itself (ak_run.c): 1 with a value, -1 where the value may be left out. */
+/* The options the kit takes itself (kit_run.c): 1 with a value, -1 where the value may be left out. */
 static const struct { const char *name; int value; } kit_options[] = {
     {"--size", 1}, {"--script", 1}, {"--dump", 1}, {"--record", 1}, {"--fps", 1}, {"--seconds", 1}, {"--color", 1},
     {"--serve", -1}, {"--web-only", -1}, {"--reduced", 0}, {"--tui", 0}, {"--gui", 0},
@@ -1124,7 +1124,7 @@ int main(int argc, char **argv)
     bool starters = false, fields = false, layout = false, choices = false, packs = false, examples = false, looks = false, ops = false, dropped = false;
     const char *examples_export = NULL;
     const char *tdf = NULL, *otf = NULL, *check_open = NULL, *play_to = NULL, *gallery = NULL;
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
     const char *submission = NULL, *preview = NULL;
 #endif
     double play_seconds = 4.0, play_fps = 30.0;
@@ -1145,7 +1145,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--check-dropped")) dropped = true;
         else if (!strcmp(argv[i], "--check-open") && i + 1 < argc) check_open = argv[++i];
         else if (!strcmp(argv[i], "--check-gallery") && i + 1 < argc) gallery = argv[++i];
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
         else if (!strcmp(argv[i], "--check-submission") && i + 1 < argc) submission = argv[++i];
         else if (!strcmp(argv[i], "--preview") && i + 1 < argc) preview = argv[++i];
 #endif
@@ -1166,7 +1166,7 @@ int main(int argc, char **argv)
 
     /* The vocabulary comes from a scene with everything registered. */
     stage_rebuild(&studio);
-    project_init(&studio.project, "Untitled", 96, 28, AK_STORY_DESERT);
+    project_init(&studio.project, "Untitled", 96, 28, ARGAND_KIT_STORY_DESERT);
     stage_rebuild(&studio);
     if (!studio.scene || !vocab_load(studio.scene)) {
         fprintf(stderr, "argand-stage: the scene registry did not load\n");
@@ -1177,7 +1177,7 @@ int main(int argc, char **argv)
     if (packs) return check_packs(&studio);
     if (examples) return check_examples(&studio, examples_export);
     if (gallery) return check_gallery(&studio, gallery);
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
     if (submission) return submission_check(&studio, submission, preview);
 #endif
     if (check_open) {
@@ -1268,22 +1268,22 @@ int main(int argc, char **argv)
     }
     if (play_to) return play_dump(&studio, play_seconds, play_fps, play_to);
     history_push(&studio.history, &studio.project);
-    ak_story_set(studio.project.story, 0);
+    argand_kit_story_set(studio.project.story, 0);
 
     if (argand_tree_create(NULL, &studio.tree) != ARGAND_RESULT_OK) return 1;
     ArgandNodeId shell;
-    if (ak_shell_mount(studio.tree, &shell) != ARGAND_RESULT_OK) return 1;
-    studio.sky = ak_sky_mount(studio.tree, shell, NULL);
+    if (argand_kit_shell_mount(studio.tree, &shell) != ARGAND_RESULT_OK) return 1;
+    studio.sky = argand_kit_sky_mount(studio.tree, shell, NULL);
     if (!studio.sky || !studio_mount(&studio, shell)) return 1;
-    ak_sky_energy(studio.sky, 0.55, 0);
+    argand_kit_sky_energy(studio.sky, 0.55, 0);
 
-    const AkAppOptions options = {.name = "Argand Stage", .tree = studio.tree, .matte = ak_now()->ink,
-                                  .frame = frame, .user = &studio, .size = {170, 50}};
-    const int status = ak_app_run(&options, &argc, argv);
-    if (studio.colors.paints && getenv("AK_SCRIPT_TRACE")) fprintf(stderr, "colour picker: %u paints\n", studio.colors.paints);
+    const ArgandKitAppOptions options = {.name = "Argand Stage", .tree = studio.tree, .matte = argand_kit_now()->ink,
+                                         .frame = frame, .user = &studio, .size = {170, 50}};
+    const int status = argand_kit_app_run(&options, &argc, argv);
+    if (studio.colors.paints && getenv("ARGAND_KIT_SCRIPT_TRACE")) fprintf(stderr, "colour picker: %u paints\n", studio.colors.paints);
     colors_free(&studio.colors);
     argand_tree_destroy(studio.tree);
-    ak_sky_free(studio.sky);
+    argand_kit_sky_free(studio.sky);
     if (studio.scene) argand_scene_destroy(studio.scene);
     project_clear(&studio.project);
     history_clear(&studio.history);

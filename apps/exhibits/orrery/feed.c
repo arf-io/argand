@@ -702,7 +702,7 @@ static const char *path_end(const char *path)
 /* The user's own model, where ARGAND_OBJ names a file that parses. */
 static bool load_own(Exhibit *exhibit, Show *o)
 {
-    const char *path = ak_setting("OBJ");
+    const char *path = argand_kit_setting("OBJ");
     if (!path || !*path) return false;
     char why[140] = "";
     char *text = read_file(path, why, sizeof why);
@@ -813,7 +813,7 @@ static void reset(Show *o)
     o->az_target = home + 2.0 * PI * floor((o->az - home) / (2.0 * PI) + 0.5);
     o->el_target = shown(o)->elevation;
     o->zoom_target = HOME_ZOOM;
-    o->spin = !ak_app_reduced();
+    o->spin = !argand_kit_app_reduced();
     o->style = STYLE_SOLID;
     o->again = true;
 }
@@ -988,7 +988,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
 {
     Show *o = exhibit->data;
     if (!o) return;
-    const bool still = ak_app_reduced();
+    const bool still = argand_kit_app_reduced();
     if (!o->sent_any && still) { o->spin = false; o->floor = HERE_NOW; }        /* less motion is asked for: the model stands until it is turned */
     if (!o->sent_any && now > STAY_US) o->since = now;          /* the scene was running before this did */
     /* The others are made one to a frame while the first is on its way. */
@@ -1012,7 +1012,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
     const bool easing = fabs(o->az_target - o->az) > 1e-3 || fabs(o->el_target - o->el) > 1e-3 || fabs(o->zoom_target - o->zoom) > 1e-3;
     const bool changed = !o->sent_any || o->on != o->sent_on || o->style != o->sent_style || fabs(azimuth - o->sent_az) > 1e-4 ||
                          fabs(elevation - o->sent_el) > 1e-4 || fabs(distance - o->sent_distance) > 1e-4;
-    if (changed && (easing || away > 0 || !o->sent_any || o->on != o->sent_on || o->style != o->sent_style || now - o->last_sent >= ak_app_step(ORBIT_STEP_US))) {
+    if (changed && (easing || away > 0 || !o->sent_any || o->on != o->sent_on || o->style != o->sent_style || now - o->last_sent >= argand_kit_app_step(ORBIT_STEP_US))) {
         static const char *const draws[STYLE_COUNT] = {"faces", "wire", "points"};
         /* The stars turn a fifth as far as the camera, which is what depth looks like. */
         const double yaw = (o->az + turned(o)) * 180.0 / PI * 0.2, pitch = -elevation * 180.0 / PI * 0.2;
@@ -1073,5 +1073,5 @@ const ExhibitSpec exhibit_orrery = {
     .id = "orrery", .title = "FASHIONABLY LATE",
     .line = "Twelve models who know how to make an entrance, a top hat and a mirror ball among them. Turn them around, or bring one of your own.",
     .medium = "mesh \xc2\xb7 model-view (shapes, lit) \xc2\xb7 backdrop (starfield) \xc2\xb7 content (input) \xc2\xb7 text-effect \xc2\xb7 rule",
-    .story = AK_STORY_COPPER, .document = doc_orrery, .open = open, .feed = feed, .close = close, .code = EXHIBIT_SOURCES_orrery,
+    .story = ARGAND_KIT_STORY_COPPER, .document = doc_orrery, .open = open, .feed = feed, .close = close, .code = EXHIBIT_SOURCES_orrery,
 };

@@ -130,10 +130,10 @@ under reduced motion.
 
 There is nothing for a terminal host to probe: `ArgandTerminalCapabilities`
 has no motion field and terminals report no preference. So a terminal
-program takes a flag: `--reduced` in `ak_app_run` and the players,
+program takes a flag: `--reduced` in `argand_kit_app_run` and the players,
 `--reduced-motion` in `examples/field-log`. A page reads the browser's
 preference: `site/src/js/host.mjs` follows `matchMedia('(prefers-reduced-motion:
-reduce)')` and its changes, and passes it to the module (`aw_reduced`).
+reduce)')` and its changes, and passes it to the module (`argand_kit_web_reduced`).
 A window host can read the platform's accessibility setting through its
 toolkit. Whatever the source, pass the same policy on every tick and
 advance.

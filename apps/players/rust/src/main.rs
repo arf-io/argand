@@ -196,7 +196,7 @@ fn run() -> Result<ExitCode, (String, u8)> {
     } else {
         raw::ARGAND_MOTION_FULL
     };
-    let trace = std::env::var_os("AK_TRACE").is_some();
+    let trace = std::env::var_os("ARGAND_KIT_TRACE").is_some();
     let mut exhibit = Exhibit::open(&id, &document, feed, motion, trace)
         .map_err(|e| (format!("{id}: {e}"), 1))?;
     let mut stage = Stage::new(&exhibit.shared).map_err(|e| (e, 1))?;

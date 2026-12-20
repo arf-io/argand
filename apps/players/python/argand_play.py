@@ -13,7 +13,7 @@ Headless time is exact: frame k is fed, advanced and rendered at k * 1000000 / f
 microseconds, k = 0, 1, ... and the last frame is dumped.
 
 The scene is rendered into its own tree, and a stage component in the player's tree
-projects that frame (the C player's `ak_blit`), so the terminal host, the dump and the
+projects that frame (the C player's `argand_kit_blit`), so the terminal host, the dump and the
 input routing see the same structure as the reference.
 """
 
@@ -35,7 +35,7 @@ from argand.raw import ffi, lib  # noqa: E402
 from argand.scene import Scene, SceneError  # noqa: E402
 
 FRAME_US = 16666
-BAD = (0xE0, 0x7A, 0x86, 255)  # the colour of a failure message (ak_now()->bad)
+BAD = (0xE0, 0x7A, 0x86, 255)  # the colour of a failure message (argand_kit_now()->bad)
 ID_PATTERN = re.compile(r"[a-z0-9_]+")
 
 
@@ -123,7 +123,7 @@ class Exhibit:
         self.failed = True
         why = cause if cause is not None else (self.scene.error if self.scene else "no scene")
         self.error = f"{what}: {why}"
-        if os.environ.get("AK_TRACE"):
+        if os.environ.get("ARGAND_KIT_TRACE"):
             print(f"exhibit {self.id}: {self.error}", file=sys.stderr)
 
     def open(self) -> bool:
@@ -182,7 +182,7 @@ class Exhibit:
             try:
                 feeder(self.scene, local, self.state)
             except SceneError as refused:  # a refused feed command is not fatal
-                if os.environ.get("AK_TRACE"):
+                if os.environ.get("ARGAND_KIT_TRACE"):
                     print(f"exhibit {self.id}: {refused.explanation}", file=sys.stderr)
             except Exception as problem:
                 self.fail("feed", f"{type(problem).__name__}: {problem}")
@@ -229,7 +229,7 @@ def types(key: int, modifiers: int, state: int) -> bool:
 
 
 class Stage(Component):
-    """The one component of the player's tree: it projects the scene's frame (ak_blit) and
+    """The one component of the player's tree: it projects the scene's frame (argand_kit_blit) and
     hands input to the scene. Ctrl+Q and Ctrl+C quit."""
 
     def __init__(self, player: "Player") -> None:
@@ -321,7 +321,7 @@ def _rgba(native) -> tuple:
 
 
 def dump_frame(frame, matte: tuple, path: str) -> None:
-    """Write one line per cell, `x y scalar fg bg lead`, as ak_dump_frame does."""
+    """Write one line per cell, `x y scalar fg bg lead`, as argand_kit_dump_frame does."""
     if frame == ffi.NULL:
         raise RuntimeError("no frame to dump")
     size = lib.argand_frame_size(frame)
@@ -387,7 +387,7 @@ def run_headless(player: Player, size: tuple[int, int], fps: float, seconds: flo
         index += 1
     if dump:
         dump_frame(lib.argand_tree_frame(player.tree._handle()), (0, 0, 0, 255), dump)
-    if os.environ.get("AK_PROFILE") and frames:
+    if os.environ.get("ARGAND_KIT_PROFILE") and frames:
         ex = player.exhibit
         print("%d frames: update %.2f ms (feed %.2f, advance %.2f, render %.2f), tick %.2f ms, publish %.2f ms per frame"
               % (frames, totals[0] / frames * 1e3, ex.spent[0] / frames * 1e3, ex.spent[1] / frames * 1e3,
@@ -400,7 +400,7 @@ def run_headless(player: Player, size: tuple[int, int], fps: float, seconds: flo
 def run_terminal(player: Player, size: tuple[int, int]) -> int:
     """Raw mode, alternate screen, mouse, paste and focus reporting, resize, synchronized
     differential presentation and signal-safe restore are the SDK's POSIX host's; this
-    loop is ak_app_run's."""
+    loop is argand_kit_app_run's."""
     report = ffi.new("ArgandPosixTerminalReport *")
     if lib.argand_posix_terminal_probe(0, 1, ffi.NULL, report) != lib.ARGAND_RESULT_OK or not report.host_available:
         print("argand-play needs a terminal on stdin and stdout (or --dump PATH)", file=sys.stderr)
@@ -468,7 +468,7 @@ def run_terminal(player: Player, size: tuple[int, int]) -> int:
     if status == 1:
         for failure in player.tree._failures:
             print(f"argand-play: {failure}", file=sys.stderr)
-    if os.environ.get("AK_PROFILE") and frames:
+    if os.environ.get("ARGAND_KIT_PROFILE") and frames:
         print("%d frames in %.2f s: %.1f fps, %.2f ms busy and %.2f ms waiting per frame"
               % (frames, elapsed, frames / elapsed, busy / frames * 1e3, slept / frames * 1e3), file=sys.stderr)
     return status

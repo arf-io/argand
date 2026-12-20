@@ -40,7 +40,7 @@ ArgandScene *stage_scene(const Project *project, ExampleFeed **feed)
     argand_scene_register_graph(scene);
     argand_scene_register_spatial(scene);
     argand_scene_register_simulation(scene);
-    (void)argand_scene_set_shader_painter(scene, ak_app_painter());
+    (void)argand_scene_set_shader_painter(scene, argand_kit_app_painter());
     if (project && project->feed[0]) {
         ExampleFeed *opened = example_feed_open(project->feed, scene, project->columns, project->rows);
         if (feed) *feed = opened;
@@ -158,10 +158,10 @@ static ArgandResult script_play(const Project *project, ArgandScene *scene, Arga
         const ArgandJsonToken *value = argand_json_token(j, member + 1);
         if (!strcmp(name, "advance")) {
             if (value->number > (double)until) break;
-            r = argand_scene_advance(scene, (ArgandTimeUs)value->number, ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL);
+            r = argand_scene_advance(scene, (ArgandTimeUs)value->number, argand_kit_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL);
         } else {
             const ArgandFrame *frame;
-            r = ak_scene_render(scene, size, &frame);
+            r = argand_kit_scene_render(scene, size, &frame);
             if (!r && strcmp(name, "render")) {
                 const size_t room = (size_t)(value->end - value->start) + 1;
                 char *text = malloc(room);
@@ -201,14 +201,14 @@ void stage_rebuild(Studio *studio)
     }
     if (ok) {
         const ArgandTimeUs at = playhead_us(studio);
-        ok = argand_scene_advance(scene, at, ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) == ARGAND_RESULT_OK;
+        ok = argand_scene_advance(scene, at, argand_kit_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) == ARGAND_RESULT_OK;
         if (!ok) snprintf(studio->scene_error, sizeof studio->scene_error, "%s", argand_scene_error(scene));
         else snprintf(dropped, sizeof dropped, "%s", argand_scene_error(scene));
     }
     if (ok) {
         /* A screen the scene takes but cannot draw is refused too: the stage would only go blank. */
         const ArgandFrame *frame;
-        const ArgandResult drawn = ak_scene_render(scene, (ArgandCellSize){(uint32_t)studio->project.columns, (uint32_t)studio->project.rows}, &frame);
+        const ArgandResult drawn = argand_kit_scene_render(scene, (ArgandCellSize){(uint32_t)studio->project.columns, (uint32_t)studio->project.rows}, &frame);
         ok = drawn == ARGAND_RESULT_OK;
         if (!ok) snprintf(studio->scene_error, sizeof studio->scene_error, "the scene takes it but cannot draw it (result %d)", (int)drawn);
     }
@@ -260,7 +260,7 @@ bool stage_accepts(const Project *project, double seconds, char *why, size_t cap
     ok = ok && argand_scene_advance(scene, (ArgandTimeUs)(seconds * 1e6), ARGAND_MOTION_FULL) == ARGAND_RESULT_OK;
     const ArgandFrame *frame;
     ArgandResult drawn = ARGAND_RESULT_OK;
-    if (ok) ok = (drawn = ak_scene_render(scene, (ArgandCellSize){(uint32_t)project->columns, (uint32_t)project->rows}, &frame)) == ARGAND_RESULT_OK;
+    if (ok) ok = (drawn = argand_kit_scene_render(scene, (ArgandCellSize){(uint32_t)project->columns, (uint32_t)project->rows}, &frame)) == ARGAND_RESULT_OK;
     if (!ok && why) {
         if (drawn != ARGAND_RESULT_OK) snprintf(why, capacity, "the scene takes it but cannot draw it (result %d)", (int)drawn);
         else snprintf(why, capacity, "%s", scene ? argand_scene_error(scene) : "no scene");
@@ -444,7 +444,7 @@ void stage_update(Studio *studio, ArgandTimeUs now)
     /* A moment it could not go to, with the time set there by hand, is not tried again at every frame. */
     if (studio->scene_stuck && !studio->playing && studio->playhead == studio->stuck_at) {
         /* the scene stands at the last moment it could reach */
-    } else if (argand_scene_advance(studio->scene, playhead_us(studio), ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) == ARGAND_RESULT_OK) {
+    } else if (argand_scene_advance(studio->scene, playhead_us(studio), argand_kit_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) == ARGAND_RESULT_OK) {
         studio->scene_seconds = studio->playhead;
         studio->scene_stuck = false;
         tell_dropped(studio, studio->dropped, 0.0);
@@ -467,5 +467,5 @@ void stage_update(Studio *studio, ArgandTimeUs now)
         studio->scene_stuck = true;
     }
     const ArgandCellSize size = {(uint32_t)studio->project.columns, (uint32_t)studio->project.rows};
-    if (ak_scene_render(studio->scene, size, &studio->frame) != ARGAND_RESULT_OK) studio->frame = NULL;
+    if (argand_kit_scene_render(studio->scene, size, &studio->frame) != ARGAND_RESULT_OK) studio->frame = NULL;
 }

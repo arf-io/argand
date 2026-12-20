@@ -141,7 +141,7 @@ static ArgandResult paint_watched(ArgandTree *tree, ArgandSnapshot *snapshot, Ar
     if (shown) shown->watch = &watch;
     if (tree->view) tree->view->watch = &watch;
     ++tree->render.nodes_painted;
-    const ArgandResult result = argand_render_paint_node(tree, place);
+    const ArgandResult result = argand_render_paint_node(tree, snapshot, place);
     frame->watch = NULL;
     if (shown) shown->watch = NULL;
     if (tree->view) tree->view->watch = NULL;

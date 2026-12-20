@@ -1,23 +1,23 @@
 /* kit_pace: pictures come evenly, whatever each one takes. The times are made up; nothing here waits. */
-#include "ak_pace.h"
+#include "kit_pace.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 
 #define CHECK(test) do { if (!(test)) { fprintf(stderr, "pace line %d: %s\n", __LINE__, #test); exit(1); } } while (0)
 
-typedef struct Run { AkPace pace; ArgandTimeUs now; } Run;
+typedef struct Run { ArgandKitPace pace; ArgandTimeUs now; } Run;
 
 /* One picture that takes `took`, begun `late` after it is due. The time it is drawn for. */
 static ArgandTimeUs picture(Run *run, ArgandTimeUs took, ArgandTimeUs late)
 {
-    const ArgandTimeUs due = ak_pace_due(&run->pace);
+    const ArgandTimeUs due = argand_kit_pace_due(&run->pace);
     if (due > run->now) run->now = due;
     run->now += late;
-    const ArgandTimeUs began = run->now, at = ak_pace_at(&run->pace, began);
+    const ArgandTimeUs began = run->now, at = argand_kit_pace_at(&run->pace, began);
     run->now += took;
-    ak_pace_done(&run->pace, began, run->now);
-    CHECK(ak_pace_due(&run->pace) > run->now);
+    argand_kit_pace_done(&run->pace, began, run->now);
+    CHECK(argand_kit_pace_due(&run->pace) > run->now);
     return at;
 }
 
@@ -80,7 +80,7 @@ int main(void)
     run = (Run){.now = 0};
     for (int i = 0; i < 600; ++i) (void)picture(&run, 4000, 0);
     for (int i = 0; i < 3; ++i) (void)picture(&run, 200000, 0);
-    CHECK(run.pace.every == AK_PACE_MOST);
+    CHECK(run.pace.every == ARGAND_KIT_PACE_MOST);
     for (since = run.now; run.pace.every > 1;) {
         (void)picture(&run, 4000, 0);
         CHECK(run.now - since < 1500000);
@@ -119,7 +119,7 @@ int main(void)
 
     /* A motion with a step of its own keeps time with the pictures: every fourth at sixty a second, each one at twenty. */
     run = (Run){.now = 0};
-    CHECK(ak_pace_step(&run.pace, 66000) == 66000);
+    CHECK(argand_kit_pace_step(&run.pace, 66000) == 66000);
     for (int slow = 0; slow < 2; ++slow) {
         for (int i = 0; i < 8; ++i) (void)picture(&run, slow ? 40000 : 5000, 0);
         CHECK(run.pace.every == (slow ? 3 : 1));
@@ -127,7 +127,7 @@ int main(void)
         int steps = 0;
         for (int i = 1; i <= 120; ++i) {
             const ArgandTimeUs at = picture(&run, slow ? 40000 : 5000, (ArgandTimeUs)i * 7919 % 2000);
-            if (at - stepped < ak_pace_step(&run.pace, 66000)) continue;
+            if (at - stepped < argand_kit_pace_step(&run.pace, 66000)) continue;
             CHECK(apart(at - stepped, slow ? 50000 : 66667) <= 1);
             stepped = at;
             ++steps;
@@ -137,32 +137,32 @@ int main(void)
     /* Two pictures' worth of a step, at thirty a second: one in each all the same, so that no two differ in what they cost. */
     run = (Run){.now = 0};
     for (int i = 0; i < 8; ++i) (void)picture(&run, 20000, 0);
-    CHECK(run.pace.every == 2 && ak_pace_step(&run.pace, 66000) == 33333 - 16666);
+    CHECK(run.pace.every == 2 && argand_kit_pace_step(&run.pace, 66000) == 33333 - 16666);
     for (int i = 0; i < 8; ++i) (void)picture(&run, 40000, 0);
     /* A step shorter than a picture is one in each. */
-    CHECK(ak_pace_step(&run.pace, 1000) == 25000);
+    CHECK(argand_kit_pace_step(&run.pace, 1000) == 25000);
 
     /* Never slower than five a second, and past that it goes on as it can. */
     run = (Run){.now = 0};
     for (int i = 0; i < 20; ++i) (void)picture(&run, 900000, 0);
-    CHECK(run.pace.every == AK_PACE_MOST);
+    CHECK(run.pace.every == ARGAND_KIT_PACE_MOST);
 
     /* A key between beats is drawn for when it came, and the beat stays where it was. */
     run = (Run){.now = 0};
     (void)picture(&run, 2000, 0);
-    const ArgandTimeUs due = ak_pace_due(&run.pace);
-    CHECK(ak_pace_at(&run.pace, 7000) == 7000);
-    ak_pace_done(&run.pace, 7000, 9000);
-    CHECK(ak_pace_due(&run.pace) == due);
+    const ArgandTimeUs due = argand_kit_pace_due(&run.pace);
+    CHECK(argand_kit_pace_at(&run.pace, 7000) == 7000);
+    argand_kit_pace_done(&run.pace, 7000, 9000);
+    CHECK(argand_kit_pace_due(&run.pace) == due);
     /* One that is still being drawn when the beat comes takes it. */
-    ak_pace_done(&run.pace, 12000, due + 100);
-    CHECK(ak_pace_due(&run.pace) > due + 100 && ak_pace_due(&run.pace) <= due + 16667);
+    argand_kit_pace_done(&run.pace, 12000, due + 100);
+    CHECK(argand_kit_pace_due(&run.pace) > due + 100 && argand_kit_pace_due(&run.pace) <= due + 16667);
     /* A program that was stopped for an hour does not make up for it. */
     run.now = due + (ArgandTimeUs)3600 * 1000000;
     (void)picture(&run, 2000, 0);
-    CHECK(ak_pace_due(&run.pace) - run.now <= 16667);
+    CHECK(argand_kit_pace_due(&run.pace) - run.now <= 16667);
     /* A clock that stands still. */
-    ak_pace_done(&run.pace, run.now, run.now - 1);
+    argand_kit_pace_done(&run.pace, run.now, run.now - 1);
     printf("pace: even at sixty, at thirty with pictures of two lengths and at twelve in a slow terminal\n");
     return 0;
 }

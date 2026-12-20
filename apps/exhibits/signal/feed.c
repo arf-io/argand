@@ -17,7 +17,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
     int n = 0;
     for (int i = 0; i < 72; ++i) {
         const double x = t * 0.9 + i * 0.11;
-        const double y = 6.0 + 3.2 * ak_noise(x, 0.0, 0.0) + 1.6 * ak_noise(x * 3.1, 4.0, 0.0) + 0.5 * argand_sin(x * 2.0);
+        const double y = 6.0 + 3.2 * argand_kit_noise(x, 0.0, 0.0) + 1.6 * argand_kit_noise(x * 3.1, 4.0, 0.0) + 0.5 * argand_sin(x * 2.0);
         n += snprintf(wave + n, sizeof wave - (size_t)n, "%s{\"x\":%d,\"y\":%.3f}", i ? "," : "", i, y);
     }
 
@@ -26,10 +26,10 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
     n = 0;
     for (int i = 0; i < 6; ++i)
         n += snprintf(bars + n, sizeof bars - (size_t)n, "%s{\"y\":%.2f,\"color\":\"%s\"}", i ? "," : "",
-                      2.0 + 7.0 * ak_noise(t * 0.35 + i * 1.7, i * 3.3, 0.0), colors[i]);
+                      2.0 + 7.0 * argand_kit_noise(t * 0.35 + i * 1.7, i * 3.3, 0.0), colors[i]);
 
-    const double latency = 96.0 + 60.0 * ak_noise(t * 0.5, 9.0, 0.0);
-    const int load = (int)(35.0 + 55.0 * ak_noise(t * 0.2, 2.0, 0.0));
+    const double latency = 96.0 + 60.0 * argand_kit_noise(t * 0.5, 9.0, 0.0);
+    const int load = (int)(35.0 + 55.0 * argand_kit_noise(t * 0.2, 2.0, 0.0));
     exhibit_command(exhibit,
         "[{\"op\":\"plot\",\"id\":\"wave\",\"data\":[%s]},"
         "{\"op\":\"plot\",\"id\":\"bars\",\"data\":[%s]},"
@@ -43,5 +43,5 @@ const ExhibitSpec exhibit_signal = {
     .id = "signal", .title = "SIGNAL DESK",
     .line = "A control desk for a network that does not exist. Its wave, bars and big digits all move sixty times a second.",
     .medium = "panel \xc2\xb7 plot (braille line, half-block bars) \xc2\xb7 digits \xc2\xb7 progress \xc2\xb7 paint",
-    .story = AK_STORY_DESERT, .document = doc_signal, .feed = feed, .code = EXHIBIT_SOURCES_signal,
+    .story = ARGAND_KIT_STORY_DESERT, .document = doc_signal, .feed = feed, .code = EXHIBIT_SOURCES_signal,
 };

@@ -52,7 +52,7 @@ static void fail(Exhibit *exhibit, const char *what)
 {
     exhibit->failed = true;
     snprintf(exhibit->error, sizeof exhibit->error, "%s: %s", what, exhibit->scene ? argand_scene_error(exhibit->scene) : "no scene");
-    if (getenv("AK_TRACE")) fprintf(stderr, "exhibit %s: %s\n", exhibit->spec->id, exhibit->error);
+    if (getenv("ARGAND_KIT_TRACE")) fprintf(stderr, "exhibit %s: %s\n", exhibit->spec->id, exhibit->error);
 }
 
 bool exhibit_open(Exhibit *exhibit, const ExhibitSpec *spec)
@@ -64,7 +64,7 @@ bool exhibit_open(Exhibit *exhibit, const ExhibitSpec *spec)
     argand_scene_register_graph(exhibit->scene);
     argand_scene_register_spatial(exhibit->scene);
     argand_scene_register_simulation(exhibit->scene);
-    (void)argand_scene_set_shader_painter(exhibit->scene, ak_app_painter());
+    (void)argand_scene_set_shader_painter(exhibit->scene, argand_kit_app_painter());
     if (spec->open) spec->open(exhibit);
     const ArgandByteView steps = document_steps(spec->document);
     if (!steps.count || argand_scene_command(exhibit->scene, steps) != ARGAND_RESULT_OK) { fail(exhibit, "document"); return false; }
@@ -97,7 +97,7 @@ bool exhibit_command(Exhibit *exhibit, const char *format, ...)
     const ArgandByteView command = {buffer, (size_t)count};
     if (argand_scene_command(exhibit->scene, command) == ARGAND_RESULT_OK) return true;
     snprintf(exhibit->error, sizeof exhibit->error, "%s", argand_scene_error(exhibit->scene));
-    if (getenv("AK_TRACE")) fprintf(stderr, "exhibit %s: %s\n  %.200s\n", exhibit->spec->id, exhibit->error, buffer);
+    if (getenv("ARGAND_KIT_TRACE")) fprintf(stderr, "exhibit %s: %s\n  %.200s\n", exhibit->spec->id, exhibit->error, buffer);
     return false;
 }
 
@@ -147,14 +147,14 @@ void exhibit_advance(Exhibit *exhibit, ArgandTimeUs now, ArgandCellSize size)
     const double t0 = clock_ms();
     if (exhibit->spec->feed) exhibit->spec->feed(exhibit, local);
     const double t1 = clock_ms();
-    if (argand_scene_advance(exhibit->scene, local, ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) != ARGAND_RESULT_OK) {
+    if (argand_scene_advance(exhibit->scene, local, argand_kit_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) != ARGAND_RESULT_OK) {
         fail(exhibit, "advance");
         return;
     }
     const double t2 = clock_ms();
     if (size.columns < 8) size.columns = 8;
     if (size.rows < 4) size.rows = 4;
-    if (ak_scene_render(exhibit->scene, size, &exhibit->frame) != ARGAND_RESULT_OK) { fail(exhibit, "render"); return; }
+    if (argand_kit_scene_render(exhibit->scene, size, &exhibit->frame) != ARGAND_RESULT_OK) { fail(exhibit, "render"); return; }
     exhibit->spent[0] += t1 - t0; exhibit->spent[1] += t2 - t1; exhibit->spent[2] += clock_ms() - t2;
     ++exhibit->advances;
     exhibit->size = size;

@@ -19,8 +19,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The owner's tiers (20 Dec 2026): a pull request into integration runs the jobs for the files it changes; one into
+  # main runs every job. Bindings run for any change outside the documentation, as the C beneath them may change too.
+  changes:
+    name: changed files
+    runs-on: ubuntu-latest
+    outputs:
+      all: ${{ steps.paths.outputs.all }}
+      c: ${{ steps.paths.outputs.c }}
+      bindings: ${{ steps.paths.outputs.bindings }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.COMMIT }}
+          fetch-depth: 0
+      - id: paths
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$BASE_REF" != integration ] || [ -z "$BASE_SHA" ]; then
+            printf 'all=true\nc=true\nbindings=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only "$BASE_SHA" "$COMMIT" > "$RUNNER_TEMP/changed"
+          sed 's/^/changed: /' "$RUNNER_TEMP/changed"
+          code=$(grep -vE '^(docs/|bindings/)|\.md$' "$RUNNER_TEMP/changed" | head -n 1 || true)
+          other=$(grep -vE '^docs/|\.md$' "$RUNNER_TEMP/changed" | head -n 1 || true)
+          printf 'all=false\nc=%s\nbindings=%s\n' "$([ -n "$code" ] && echo true || echo false)" \
+            "$([ -n "$other" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
   test:
     name: build and test (${{ matrix.os }})
+    needs: changes
+    if: ${{ needs.changes.outputs.c == 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -89,6 +122,8 @@ jobs:
 
   tools:
     name: checking tools, link options and the committed bundle
+    needs: changes
+    if: ${{ needs.changes.outputs.c == 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -130,8 +165,8 @@ jobs:
           cmake --build build-flatten-sdk -j 4
           cmake --install build-flatten-sdk --prefix "$PWD/install-flatten"
           cmake -S apps -B build-flatten -DCMAKE_TOOLCHAIN_FILE="$PWD/tools/wasi/toolchain.cmake" -DCMAKE_PREFIX_PATH="$PWD/install-flatten" -DCMAKE_BUILD_TYPE=Release
-          cmake --build build-flatten -j 4 --target ak_flatten_test
-          node apps/kit/test/flatten_web.mjs build-flatten/ak_flatten_test.wasm
+          cmake --build build-flatten -j 4 --target argand_kit_flatten_test
+          node apps/kit/test/flatten_web.mjs build-flatten/argand_kit_flatten_test.wasm
       - name: Test the site
         run: node --test site/test/*.test.mjs
       - name: Keep the site, for the release to publish
@@ -155,6 +190,8 @@ jobs:
 
   bindings:
     name: Python, Rust and Go bindings
+    needs: changes
+    if: ${{ needs.changes.outputs.bindings == 'true' }}
     runs-on: ubuntu-24.04
     env:
       CARGO_BUILD_JOBS: 2
@@ -185,7 +222,7 @@ jobs:
           cmake --build build -j 4
           cmake --install build --prefix "$PWD/install"
           # The app kit, which Rust's feature "kit" links.
-          cmake -S apps/kit -B build-kit -DCMAKE_BUILD_TYPE=Debug -DAK_GUI=OFF -DCMAKE_PREFIX_PATH="$PWD/install"
+          cmake -S apps/kit -B build-kit -DCMAKE_BUILD_TYPE=Debug -DARGAND_KIT_GUI=OFF -DCMAKE_PREFIX_PATH="$PWD/install"
           cmake --build build-kit -j 4
           cmake --install build-kit --prefix "$PWD/install"
       - name: Test the installed Python package
@@ -230,7 +267,7 @@ jobs:
           CC=gcc CXX=g++ cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug -DARGAND_SANITIZE=ON -DBUILD_TESTING=OFF -DARGAND_BUILD_EXAMPLES=OFF
           cmake --build build-asan -j 4
           cmake --install build-asan --prefix "$PWD/install-asan"
-          cmake -S apps/kit -B build-kit-asan -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DAK_GUI=OFF -DCMAKE_PREFIX_PATH="$PWD/install-asan"
+          cmake -S apps/kit -B build-kit-asan -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Debug -DARGAND_KIT_GUI=OFF -DCMAKE_PREFIX_PATH="$PWD/install-asan"
           cmake --build build-kit-asan -j 4
           cmake --install build-kit-asan --prefix "$PWD/install-asan"
           # The Python build script it reads imports cffi: use the environment the package was installed into.
@@ -280,6 +317,8 @@ jobs:
 
   gtk-speed:
     name: GTK host speed (optimised)
+    needs: changes
+    if: ${{ needs.changes.outputs.c == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -327,6 +366,8 @@ jobs:
 
   coverage:
     name: coverage of changed sources
+    needs: changes
+    if: ${{ needs.changes.outputs.c == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -350,6 +391,8 @@ jobs:
 
   windows-coverage:
     name: Windows console coverage
+    needs: changes
+    if: ${{ needs.changes.outputs.c == 'true' }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -370,6 +413,8 @@ jobs:
 
   archives:
     name: SDK archive (${{ matrix.os }}, ${{ matrix.profile }})
+    needs: changes
+    if: ${{ needs.changes.outputs.all == 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

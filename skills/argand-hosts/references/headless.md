@@ -34,7 +34,7 @@ Contents:
 | Written by | Line | Colours | Wide glyphs |
 |---|---|---|---|
 | `scene_json --dump` | `x<TAB>y<TAB>scalar<TAB>fg<TAB>bg` | as stored, alpha dropped | the glyph's scalar in both columns; `--dump-style lead` writes the second column as a space in the background colour |
-| the app kit and the players (`ak_dump_frame`) | `x y scalar fg bg lead` | flattened over the program's matte | scalar 32 and `lead` 0 in the second column |
+| the app kit and the players (`argand_kit_dump_frame`) | `x y scalar fg bg lead` | flattened over the program's matte | scalar 32 and `lead` 0 in the second column |
 
 Both are one cell per line in row order, decimal values. The catalogue's
 terminal Gallery (`gallery/native`) writes the six-field line too, per
@@ -73,7 +73,7 @@ the picture; a document the runner accepts can still draw nothing.
 
 ## Applications: --dump, --script, --record
 
-Programs on the app kit (`apps/kit/ak_app.c`: the Gallery, Argand Stage, the
+Programs on the app kit (`apps/kit/kit_app.c`: the Gallery, Argand Stage, the
 front page and the C player) take the same flags:
 
 ```sh
@@ -90,7 +90,7 @@ Y1 [MS]`, `wheel X Y DY`, `size C R`, `dump PATH`, and `click-on TEXT` /
 `drag-on @by=DX,DY TEXT`, which find where text is drawn and fail when it is
 not. `dump-whole PATH` after a `dump` writes the same moment with every node
 painted again; the two files differ where a node changed its paint and no
-invalidation named it. `AK_PROFILE=1` prints the time spent per frame.
+invalidation named it. `ARGAND_KIT_PROFILE=1` prints the time spent per frame.
 
 Two programs are called `argand-gallery`: the one above
 (`apps/gallery`, the exhibits, text scripts) and the catalogue browser

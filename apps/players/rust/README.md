@@ -45,7 +45,7 @@ $P signal --size 120x36 --fps 60 --seconds 2 --dump out.cells    # headless
 terminal the terminal's own size wins after the first frame). `--fps N`
 (default 60) and `--seconds S` (default 4) only matter headless. Giving
 `--dump` or `--seconds` selects headless mode. `--reduced` asks for reduced
-motion. `AK_TRACE=1` prints commands the scene refuses.
+motion. `ARGAND_KIT_TRACE=1` prints commands the scene refuses.
 
 An exhibit without a Rust feed plays its document only, and the player says so
 on stderr.

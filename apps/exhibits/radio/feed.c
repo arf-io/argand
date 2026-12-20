@@ -93,7 +93,7 @@ static void spectrum(Radio *r, double dt, char *out, size_t size)
     const double k = 1.0 - exp(-dt / 0.12);
     int w = 0;
     for (int b = 0; b < BANDS; ++b) {
-        const double v = ak_clamp(target[b] * r->volume, 0.0, 1.0);
+        const double v = argand_kit_clamp(target[b] * r->volume, 0.0, 1.0);
         r->level[b] = v > r->level[b] ? v : r->level[b] + (v - r->level[b]) * k;
         w += snprintf(out + w, size - (size_t)w, "%s{\"x\":%.4f,\"y\":%.3f}", b ? "," : "", (b + 0.5) / BANDS, r->level[b]);
     }
@@ -167,15 +167,15 @@ static bool input(Exhibit *exhibit, const ArgandEvent *event)
     Radio *r = exhibit->data;
     if (!r) return false;
     if (event->kind == ARGAND_EVENT_POINTER_DOWN) { r->clicked = true; return false; }
-    if (event->kind == ARGAND_EVENT_WHEEL) { r->volume = ak_clamp(r->volume + (event->data.wheel.dy > 0 ? -0.05 : 0.05), 0.0, 1.0); return true; }
+    if (event->kind == ARGAND_EVENT_WHEEL) { r->volume = argand_kit_clamp(r->volume + (event->data.wheel.dy > 0 ? -0.05 : 0.05), 0.0, 1.0); return true; }
     if (event->kind != ARGAND_EVENT_KEY || event->data.key.state == ARGAND_KEY_RELEASE || (event->data.key.modifiers & (ARGAND_MOD_CONTROL | ARGAND_MOD_ALT)))
         return false;
     switch (event->data.key.key) {
     case ' ': r->playing = !r->playing; return true;
     case ARGAND_KEY_LEFT: --r->asked; return true;
     case ARGAND_KEY_RIGHT: ++r->asked; return true;
-    case '+': case '=': r->volume = ak_clamp(r->volume + 0.1, 0.0, 1.0); return true;
-    case '-': case '_': r->volume = ak_clamp(r->volume - 0.1, 0.0, 1.0); return true;
+    case '+': case '=': r->volume = argand_kit_clamp(r->volume + 0.1, 0.0, 1.0); return true;
+    case '-': case '_': r->volume = argand_kit_clamp(r->volume - 0.1, 0.0, 1.0); return true;
     default: return false;
     }
 }
@@ -207,7 +207,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
     r->last = now;
     if (r->shown < 0) {
         choose(exhibit, r, 0, now);
-        if (ak_app_reduced()) {
+        if (argand_kit_app_reduced()) {
             r->held = true;
             r->playing = false;
             r->position = 8.7;
@@ -224,7 +224,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
     if (r->asked) { choose(exhibit, r, r->track + r->asked, now); r->asked = 0; }
     if (r->playing) { r->position += dt; r->held = false; }
     if (r->position >= pieces[r->track].seconds) choose(exhibit, r, r->track + 1, now);
-    if (r->last_sent && now - r->last_sent < ak_app_step(ARGAND_FRAME_US)) return;
+    if (r->last_sent && now - r->last_sent < argand_kit_app_step(ARGAND_FRAME_US)) return;
     if (r->held && r->last_sent && r->sent_track == r->track && r->sent_volume == r->volume) return;
     r->last_sent = now;
     r->sent_track = r->track;
@@ -249,6 +249,6 @@ const ExhibitSpec exhibit_radio = {
     .id = "radio", .title = "NIGHT RADIO",
     .line = "Eight tunes that a small sequencer writes while it plays them. You see every note and hear none, so the neighbours sleep well.",
     .medium = "backdrop (stage backgrounds) \xc2\xb7 text-effect (transitions) \xc2\xb7 plot (bar-ink) \xc2\xb7 digits (segment-hue) \xc2\xb7 rule (rule-hue) \xc2\xb7 button \xc2\xb7 choice \xc2\xb7 shade (glass)",
-    .story = AK_STORY_COPPER, .document = doc_radio, .open = open, .feed = feed, .close = close_radio, .input = input,
+    .story = ARGAND_KIT_STORY_COPPER, .document = doc_radio, .open = open, .feed = feed, .close = close_radio, .input = input,
     .code = EXHIBIT_SOURCES_radio,
 };

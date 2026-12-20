@@ -10,6 +10,7 @@
 #include <argand/widget_look.h>
 #include <argand/cell_art.h>
 #include <argand/modal.h>
+#include <argand/popover.h>
 #include <argand/modal_edit.h>
 #include <argand/notification.h>
 #include <argand/outline_font.h>
@@ -1731,6 +1732,50 @@ static ArgandResult op_modal_layer(ArgandSceneContext *c, const ArgandSceneArgs 
     return r ? argand_scene_context_fail(c, "parent", "A modal layer goes on a modal stack element") : argand_scene_context_bind(c, node);
 }
 
+static const ArgandSceneField popover_at_fields[] = {
+    FLD("x", ARGAND_SCENE_INTEGER, B, -2147483647.0, 2147483647.0, NULL, NULL, "Its column in the stack."),
+    FLD("y", ARGAND_SCENE_INTEGER, B, -2147483647.0, 2147483647.0, NULL, NULL, "Its row in the stack."),
+    FLD("columns", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Its width; zero with zero rows is a point."),
+    FLD("rows", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Its height; zero with zero columns is a point."),
+};
+
+static const ArgandSceneField popover_fields[] = {
+    FLD("anchor", ARGAND_SCENE_ELEMENT, ARGAND_SCENE_NULLABLE, 0, 0, NULL, NULL,
+        "The element it stands beside: one in the stack's content before it, or in a layer beneath; null for none."),
+    OBJ("at", popover_at_fields, "With no anchor: a stack-local rectangle, or a point, to stand beside."),
+    FLD("columns", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Its content's columns; absent or zero: the content's own."),
+    FLD("rows", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Its content's rows; absent or zero: the content's own."),
+    FLD("side", ARGAND_SCENE_CHOICE, 0, 0, 0, "below above right left", "\"below\"", "The side wanted; another when it does not fit there."),
+    FLD("align", ARGAND_SCENE_CHOICE, 0, 0, 0, "start center end", "\"start\"", "Along that side: lined up with the anchor's start, middle or end."),
+    FLD("stay", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "A press outside leaves it open; otherwise the press raises dismiss."),
+};
+
+/* A popover is pushed on its parent stack element, beside the element it names. */
+static ArgandResult op_popover(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    ArgandPopoverOptions o = {.at = cell_rect_of(argand_scene_get(a, "at")),
+                              .size = {(uint32_t)argand_scene_integer(argand_scene_get(a, "columns")),
+                                       (uint32_t)argand_scene_integer(argand_scene_get(a, "rows"))},
+                              .side = (ArgandPlaceSide)argand_scene_choice(argand_scene_get(a, "side")),
+                              .align = (ArgandAlign)argand_scene_choice(argand_scene_get(a, "align")),
+                              .stay = argand_scene_bool(argand_scene_get(a, "stay"))};
+    const uint32_t named = argand_json_field(c->element->args, 0, "anchor");
+    if (named != ARGAND_JSON_NONE && argand_json_token(c->element->args, named)->type == ARGAND_JSON_STRING) {
+        const Element *anchor = scene_element_at(c->model, c->element->args, named);
+        if (!anchor || !anchor->node.tree) return argand_scene_context_fail(c, "anchor", "The anchor is an element realized before the popover");
+        o.anchor = anchor->node;
+    }
+    ArgandTree *tree = argand_scene_context_tree(c);
+    ArgandNodeId node = argand_scene_context_node(c);
+    ArgandResult r = node.tree ? argand_popover_set(tree, node, &o) : argand_popover_push(tree, argand_scene_context_parent(c), &o, &node);
+    if (r == ARGAND_RESULT_INVALID_ARGUMENT && o.anchor.tree)
+        return argand_scene_context_fail(c, "anchor", "The anchor is in the stack, before the popover, and not in it");
+    if (r == ARGAND_RESULT_OUT_OF_RANGE) return argand_scene_context_fail(c, "parent", "The stack holds its most layers (its maxLayers)");
+    if (r) return argand_scene_context_fail(c, "parent", "A popover goes on a modal stack element");
+    return argand_scene_context_bind(c, node);
+}
+
 /* ---- window chrome ---- */
 
 static const ArgandSceneField window_control_fields[] = {
@@ -2267,6 +2312,8 @@ ArgandResult scene_register_views(ArgandScene *scene)
            modal_stack_fields, op_modal_stack, "argand_modal_stack_mount argand_modal_settle"),
         EL("modal-layer", "A layer pushed on its parent modal stack, holding its content.", modal_layer_fields, op_modal_layer,
            "argand_modal_push argand_modal_layer_set"),
+        EL("popover", "A layer pushed on its parent modal stack beside the element it names, holding its content; it raises "
+           "dismiss on Escape and on a press outside it.", popover_fields, op_popover, "argand_popover_push argand_popover_set"),
         EL("window-chrome", "Title-bar controls.", window_chrome_fields, op_window_chrome, "argand_window_chrome_mount argand_window_chrome_set"),
         EL("particle-view", "An analytic particle emitter drawn with a glyph.", particle_view_fields, op_particle_view,
            "argand_particle_view_mount argand_particle_view_set"),

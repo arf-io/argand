@@ -63,6 +63,7 @@ struct ArgandPaintContext {
     ArgandTimeUs now;
     ArgandMotionPolicy motion;
     bool *read_time;   /* Set when this paint reads the time, so a later time must paint again. */
+    const struct ArgandSnapshot *snapshot;   /* The arrangement painted: where this publication places every node. */
 };
 
 typedef struct ArgandPaintOrder {
@@ -219,8 +220,14 @@ ArgandResult argand_render_record_cpu(const ArgandTree *tree, ArgandSnapshot *ca
  * has to be painted instead. */
 ArgandResult argand_render_execute_cpu(ArgandTree *tree, ArgandSnapshot *candidate,
                                        const unsigned char *bytes, size_t length, bool *replan);
-/* Call one node's paint, with its hook, into the placement given. */
-ArgandResult argand_render_paint_node(ArgandTree *tree, ArgandPlacement *place);
+/* Call one node's paint, with its hook, into the placement given, one of the snapshot's. */
+ArgandResult argand_render_paint_node(ArgandTree *tree, const ArgandSnapshot *snapshot, ArgandPlacement *place);
+/* Where the arrangement being painted places a node, or NULL when it does not: for a component that draws beside
+ * another node, which the published placements (argand_tree_placement) show as it was one publication before. */
+const ArgandPlacement *argand_paint_placement(const ArgandPaintContext *paint, ArgandNodeId node);
+/* Where the arrangement being laid out has placed a node so far, or NULL: a node is placed when its parent's
+ * layout has run, and the layout runs parents first and earlier children first. */
+const ArgandPlacement *argand_layout_placement(const ArgandLayoutContext *context, ArgandNodeId node);
 /* The part of a placement's clip that a frame of this size holds. */
 ArgandCellRect argand_render_clip(const ArgandPlacement *place, ArgandCellSize size);
 /* What the last successful publish changed (render_list.h). */

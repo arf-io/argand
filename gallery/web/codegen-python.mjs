@@ -132,12 +132,12 @@ def main():
         from argand import NativeError, abi_version, available_components
         from argand.scene import Scene
     except ImportError as error:
-        parser.exit(1, f"{parser.prog}: install the Argand 0.3.0 Python wheel: {error}\n")
+        parser.exit(1, f"{parser.prog}: install the Argand 0.4.0 Python wheel: {error}\n")
     try:
         missing = sorted(set(REQUIRED_COMPONENTS).difference(available_components()))
         if abi_version() != 3 or missing:
             details = f" (missing: {', '.join(missing)})" if missing else ""
-            raise ValueError(f"install the complete Argand 0.3.0 Python wheel{details}")
+            raise ValueError(f"install the complete Argand 0.4.0 Python wheel{details}")
         size, time, steps = load_scene(Path(__file__).with_name("scene.json"))
         with Scene(spatial=True, graph=True, simulation=True) as scene:
             play(scene, steps, time if args.time is None else args.time)
@@ -155,10 +155,10 @@ if __name__ == "__main__":
 `;
     const readme = `# ${name} (Python)
 
-Install the complete Argand 0.3.0 Python wheel for your platform. The wheel
+Install the complete Argand 0.4.0 Python wheel for your platform. The wheel
 must include the graph, spatial and simulation components.
 
-    python -m pip install /path/to/argand-0.3.0-<platform>.whl
+    python -m pip install /path/to/argand-0.4.0-<platform>.whl
     python main.py
     python main.py --time 500 --dump cells.tsv
 

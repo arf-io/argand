@@ -112,21 +112,17 @@ def check_example(path, runner, work):
 
 
 def check_install(work):
-    """install.sh puts every skill where an agent looks, takes away what it put there under the earlier names, leaves
-    what is not its own alone, and takes its own away again."""
-    script, old = os.path.join(SKILLS, "install.sh"), "nocturne"
+    """install.sh puts every skill where an agent looks, leaves what is not its own alone, and takes its own away
+    again."""
+    script = os.path.join(SKILLS, "install.sh")
     names = sorted(n for n in os.listdir(SKILLS) if os.path.exists(os.path.join(SKILLS, n, "SKILL.md")))
     for mode in ([], ["--copy"]):
         project = tempfile.mkdtemp(dir=work)
         place = os.path.join(project, ".claude", "skills")
-        os.makedirs(os.path.join(place, old + "-mine"))                                       # somebody's own
-        os.symlink(os.path.join(work, "gone", "skills", old + "-screens"), os.path.join(place, old + "-screens"))
-        os.symlink(os.path.join(work, "elsewhere"), os.path.join(place, old + "-other"))      # not a skill of ours
-        os.makedirs(os.path.join(place, old + "-effects"))
-        open(os.path.join(place, old + "-effects", "." + old + "-skill"), "w").close()
+        os.makedirs(os.path.join(place, "mine"))                                    # somebody's own
+        os.symlink(os.path.join(work, "elsewhere"), os.path.join(place, "other"))  # not a skill of ours
         run = lambda *more: subprocess.run(["bash", script, "--project", project, "--only", "claude", *mode, *more], capture_output=True, text=True)
-        for what, wanted in (([], names + [old + "-mine", old + "-other"]), ([], names + [old + "-mine", old + "-other"]),
-                             (["--remove"], [old + "-mine", old + "-other"])):
+        for what, wanted in (([], names + ["mine", "other"]), ([], names + ["mine", "other"]), (["--remove"], ["mine", "other"])):
             done = run(*what)
             if done.returncode:
                 problem(script, f"{mode + what}: exit {done.returncode}: {done.stdout}{done.stderr}".strip())

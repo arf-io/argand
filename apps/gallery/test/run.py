@@ -8,7 +8,7 @@ click, drag, wheel, dump). Its first lines say `# exhibit ID` and may say
 `# size CxR`, and `# hall` to start in the hall in front of the exhibit
 rather than inside it. The Gallery opens at the exhibit, steps inside (the piece is
 the whole window, so script coordinates are the exhibit's cells) and runs
-the script in a fresh directory with AK_TRACE set; then the check named
+the script in a fresh directory with ARGAND_KIT_TRACE set; then the check named
 NAME below reads the dumps and fails with a reason. Any command the
 exhibit's scene refused fails every test.
 
@@ -167,7 +167,7 @@ def check_oblique(work, out):
     with open(os.path.join(steady, 'oblique.script'), 'w') as f:
         f.write(script)
     run = subprocess.run([a_gallery(), '--exhibit', 'oblique', '--inside', '--size', '120x36', '--script', 'oblique.script'], cwd=steady,
-                         env=dict(os.environ, AK_TRACE='1', AK_ANONYMOUS='1', HOME=steady), capture_output=True, text=True, timeout=patient(600))
+                         env=dict(os.environ, ARGAND_KIT_TRACE='1', ARGAND_KIT_ANONYMOUS='1', HOME=steady), capture_output=True, text=True, timeout=patient(600))
     expect(run.returncode == 0, f'the Gallery exited with {run.returncode}:\n{run.stdout}{run.stderr}')
     unchanged = dump(steady, 'oblique-steady')
     expect(find(unchanged, '\u276f speed') and not find(unchanged, '10.0'), 'the run without the keys raised the speed too')
@@ -279,7 +279,7 @@ def check_late_own(work, out):
     gallery = os.path.abspath(sys.argv[sys.argv.index('--gallery') + 1])
 
     def session(name, text=None, *options, obj=True):
-        path, env = os.path.join(work, f'{name}.obj'), dict(os.environ, AK_ANONYMOUS='1', HOME=work)
+        path, env = os.path.join(work, f'{name}.obj'), dict(os.environ, ARGAND_KIT_ANONYMOUS='1', HOME=work)
         env.pop('ARGAND_OBJ', None)
         if text is not None:
             with open(path, 'w') as f:
@@ -451,7 +451,7 @@ def check_logbook_open(work, out):
     # A log the system writes, where there is one: what it says, or that it needs sudo. Nothing of it is left running.
     if sys.platform.startswith('linux') and shutil.which('journalctl'):
         run = subprocess.run([a_gallery(), '--log', 'journal', '--size', '120x36', '--script', os.path.join(HERE, 'logbook_journal.txt')], cwd=work,
-                             env=dict(os.environ, AK_TRACE='1', AK_ANONYMOUS='1', HOME=work), capture_output=True, text=True, timeout=patient(600))
+                             env=dict(os.environ, ARGAND_KIT_TRACE='1', ARGAND_KIT_ANONYMOUS='1', HOME=work), capture_output=True, text=True, timeout=patient(600))
         expect(run.returncode == 0, f'the Gallery exited with {run.returncode}:\n{run.stdout}{run.stderr}')
         journal = dump(work, 'journal')
         expect(find(journal, "the system's journal") and (find(journal, 'sudo') or find(journal, ' LINES OVER ') or find(journal, 'ended without writing') or find(journal, 'written nothing')),
@@ -492,7 +492,7 @@ def check_palette_swatches(work, out):
 
 # ---- starwrite: the journal ------------------------------------------------------
 
-JOURNAL_TODAY = '2026-03-14'          # a Saturday; AK_TODAY fixes the room's date
+JOURNAL_TODAY = '2026-03-14'          # a Saturday; ARGAND_KIT_TODAY fixes the room's date
 SEED_TIME = 1700000000                # the modification time of every page the test puts in the journal
 JOURNAL_SEEDS = {
     '2026-03-13.txt': b'Rain all day. The harbour was grey and the ferry late.\n',
@@ -506,7 +506,7 @@ PRIVATE = ('tide', 'harbour', 'oranges', 'Rain all day', 'notebook', 'ferry', 'z
 
 
 def journal_directory(work):
-    """Where the room keeps the journal under AK_ANONYMOUS: under HOME, whatever XDG_DATA_HOME says."""
+    """Where the room keeps the journal under ARGAND_KIT_ANONYMOUS: under HOME, whatever XDG_DATA_HOME says."""
     return os.path.join(work, '.local', 'share', 'argand', 'journal-anonymous')
 
 
@@ -600,9 +600,8 @@ def check_starwrite(work, out):
         expect(open(os.path.join(where, name), 'rb').read() == content and info.st_mtime_ns == SEED_TIME * 10 ** 9 and stat.S_IMODE(info.st_mode) == 0o600,
                f'{name} was changed; a page that was only read, or cannot be read, is left as it was')
     expect(os.path.isdir(os.path.join(where, JOURNAL_DIRECTORY)) and not os.listdir(os.path.join(where, JOURNAL_DIRECTORY)), 'the directory in a page\'s place was changed')
-    both = ('argand', 'nocturne')  # earlier
-    expect(not any(os.path.exists(os.path.join(work, '.local', 'share', name, 'journal')) for name in both), 'the person\'s own journal path was used under AK_ANONYMOUS')
-    expect(not os.path.exists(os.path.join(work, 'decoy')), 'XDG_DATA_HOME was used under AK_ANONYMOUS')
+    expect(not os.path.exists(os.path.join(work, '.local', 'share', 'argand', 'journal')), 'the person\'s own journal path was used under ARGAND_KIT_ANONYMOUS')
+    expect(not os.path.exists(os.path.join(work, 'decoy')), 'XDG_DATA_HOME was used under ARGAND_KIT_ANONYMOUS')
     # nothing written or read goes out on stdout or stderr
     for word in PRIVATE:
         expect(word not in out, f'"{word}" from the journal was printed')
@@ -802,10 +801,10 @@ def main():
     source = os.path.abspath(a.source)
     work = a.work or tempfile.mkdtemp(prefix=f'gallery-{a.test}-')
     os.makedirs(work, exist_ok=True)
-    env = dict(os.environ, AK_TRACE='1', AK_ANONYMOUS='1', HOME=work)
+    env = dict(os.environ, ARGAND_KIT_TRACE='1', ARGAND_KIT_ANONYMOUS='1', HOME=work)
     if a.test in ('starwrite', 'starwrite_first'):
-        # a fixed date, and a data directory that the room must not use under AK_ANONYMOUS
-        env.update(AK_TODAY=JOURNAL_TODAY, XDG_DATA_HOME=os.path.join(work, 'decoy'))
+        # a fixed date, and a data directory that the room must not use under ARGAND_KIT_ANONYMOUS
+        env.update(ARGAND_KIT_TODAY=JOURNAL_TODAY, XDG_DATA_HOME=os.path.join(work, 'decoy'))
         seed_starwrite(work, seeded=a.test == 'starwrite')
     else:
         env.pop('XDG_DATA_HOME', None)

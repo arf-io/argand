@@ -356,7 +356,7 @@
 4.00 3 -- Check for working C compiler: /usr/bin/cc - skipped
 4.00 3 -- Detecting C compile features
 4.00 3 -- Detecting C compile features - done
-4.10 3 -- Argand kit window harness (AK_GUI=AUTO): ON
+4.10 3 -- Argand kit window harness (ARGAND_KIT_GUI=AUTO): ON
 4.15 3 -- Looking for argand_posix_host_tune
 4.31 3 -- Looking for argand_posix_host_tune - found
 4.56 3 -- Found Python3: /usr/bin/python3.15 (found version "3.15.3") found components: Interpreter
@@ -368,55 +368,55 @@
 5.89 3 -- Build files have been written to: build-apps
 5.89 3 <
 5.94 4 >
-6.04 4 [  1%] Building C object kit/CMakeFiles/argand_kit.dir/ak_color.c.o
-6.04 4 [  2%] Building C object kit/CMakeFiles/argand_kit.dir/ak_sky.c.o
-6.04 4 [  3%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_shell.c.o
-6.04 4 [  4%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_files.c.o
-6.04 4 [  4%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_app.c.o
-6.04 4 [  4%] Building C object kit/CMakeFiles/argand_kit.dir/ak_ink.c.o
-6.09 4 [  5%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_color.c.o
-6.09 4 [  6%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_ink.c.o
-6.09 4 [  7%] Building C object kit/CMakeFiles/argand_kit.dir/ak_shell.c.o
-6.09 4 [  7%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_sky.c.o
-6.20 4 [  8%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_run.c.o
-6.20 4 [  8%] Building C object kit/CMakeFiles/argand_kit.dir/ak_files.c.o
-6.20 4 [  9%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_pace.c.o
-6.25 4 [ 10%] Building C object kit/CMakeFiles/argand_kit.dir/ak_app.c.o
-6.25 4 [ 10%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_glib.c.o
-6.25 4 [ 12%] Building C object kit/CMakeFiles/argand_kit_test.dir/ak_gtk.c.o
-6.25 4 [ 12%] Building C object kit/CMakeFiles/argand_kit.dir/ak_pace.c.o
-6.25 4 [ 12%] Building C object kit/CMakeFiles/argand_kit.dir/ak_run.c.o
-6.30 4 [ 13%] Building C object kit/CMakeFiles/argand_kit.dir/ak_glib.c.o
-6.30 4 [ 14%] Building C object kit/CMakeFiles/argand_kit.dir/ak_gtk.c.o
+6.04 4 [  1%] Building C object kit/CMakeFiles/argand_kit.dir/kit_color.c.o
+6.04 4 [  2%] Building C object kit/CMakeFiles/argand_kit.dir/kit_sky.c.o
+6.04 4 [  3%] Building C object kit/CMakeFiles/argand_kit_test.dir/kit_shell.c.o
+6.04 4 [  4%] Building C object kit/CMakeFiles/argand_kit_test.dir/kit_files.c.o
+6.04 4 [  4%] Building C object kit/CMakeFiles/argand_kit_test.dir/kit_app.c.o
+6.04 4 [  4%] Building C object kit/CMakeFiles/argand_kit.dir/kit_ink.c.o
+6.09 4 [  5%] Building C object kit/CMakeFiles/argand_kit_test.dir/kit_color.c.o
+6.09 4 [  6%] Building C object kit/CMakeFiles/argand_kit_test.dir/kit_ink.c.o
+6.09 4 [  7%] Building C object kit/CMakeFiles/argand_kit.dir/kit_shell.c.o
+6.09 4 [  7%] Building C object kit/CMakeFiles/argand_kit_test.dir/kit_sky.c.o
+6.20 4 [  8%] Building C object kit/CMakeFiles/argand_kit_test.dir/kit_run.c.o
+6.20 4 [  8%] Building C object kit/CMakeFiles/argand_kit.dir/kit_files.c.o
+6.20 4 [  9%] Building C object kit/CMakeFiles/argand_kit_test.dir/kit_pace.c.o
+6.25 4 [ 10%] Building C object kit/CMakeFiles/argand_kit.dir/kit_app.c.o
+6.25 4 [ 10%] Building C object kit/CMakeFiles/argand_kit_test.dir/kit_glib.c.o
+6.25 4 [ 12%] Building C object kit/CMakeFiles/argand_kit_test.dir/kit_gtk.c.o
+6.25 4 [ 12%] Building C object kit/CMakeFiles/argand_kit.dir/kit_pace.c.o
+6.25 4 [ 12%] Building C object kit/CMakeFiles/argand_kit.dir/kit_run.c.o
+6.30 4 [ 13%] Building C object kit/CMakeFiles/argand_kit.dir/kit_glib.c.o
+6.30 4 [ 14%] Building C object kit/CMakeFiles/argand_kit.dir/kit_gtk.c.o
 6.71 4 [ 15%] Linking C static library libargand_kit_test.a
 6.76 4 [ 15%] Linking C static library libargand_kit.a
 6.81 4 [ 15%] Built target argand_kit_test
-6.86 4 [ 16%] Building C object CMakeFiles/ak_serve_test.dir/kit/test/serve_app.c.o
+6.86 4 [ 16%] Building C object CMakeFiles/argand_kit_serve_test.dir/kit/test/serve_app.c.o
 6.86 4 [ 16%] Built target argand_kit
-6.91 4 [ 17%] Linking C executable ak_serve_test
-6.91 4 [ 17%] Building C object CMakeFiles/ak_colors_test.dir/kit/test/colors.c.o
-6.91 4 [ 18%] Building C object CMakeFiles/ak_flatten_test.dir/kit/test/flatten_app.c.o
+6.91 4 [ 17%] Linking C executable argand_kit_serve_test
+6.91 4 [ 17%] Building C object CMakeFiles/argand_kit_colors_test.dir/kit/test/colors.c.o
+6.91 4 [ 18%] Building C object CMakeFiles/argand_kit_flatten_test.dir/kit/test/flatten_app.c.o
 6.91 4 [ 19%] Building C object gallery/CMakeFiles/argand_exhibits.dir/looks.c.o
-6.91 4 [ 20%] Building C object CMakeFiles/ak_pace_test.dir/kit/test/pace.c.o
+6.91 4 [ 20%] Building C object CMakeFiles/argand_kit_pace_test.dir/kit/test/pace.c.o
 6.91 4 [ 21%] Building C object gallery/CMakeFiles/argand_exhibits.dir/exhibit.c.o
-6.91 4 [ 22%] Building C object CMakeFiles/ak_files_test.dir/kit/test/files.c.o
-6.91 4 [ 22%] Building C object CMakeFiles/ak-probe.dir/kit/test/ak_probe.c.o
-6.97 4 [ 22%] Building C object CMakeFiles/ak_whole_test.dir/kit/test/whole_app.c.o
-6.97 4 [ 22%] Building C object CMakeFiles/ak_kept_test.dir/kit/test/kept.c.o
-7.02 4 [ 23%] Linking C executable ak_flatten_test
-7.07 4 [ 24%] Linking C executable ak_whole_test
-7.07 4 [ 24%] Linking C executable ak_files_test
-7.07 4 [ 24%] Built target ak_serve_test
-7.07 4 [ 25%] Linking C executable ak_kept_test
-7.07 4 [ 26%] Linking C executable ak_colors_test
+6.91 4 [ 22%] Building C object CMakeFiles/argand_kit_files_test.dir/kit/test/files.c.o
+6.91 4 [ 22%] Building C object CMakeFiles/kit-probe.dir/kit/test/kit_probe.c.o
+6.97 4 [ 22%] Building C object CMakeFiles/argand_kit_whole_test.dir/kit/test/whole_app.c.o
+6.97 4 [ 22%] Building C object CMakeFiles/argand_kit_kept_test.dir/kit/test/kept.c.o
+7.02 4 [ 23%] Linking C executable argand_kit_flatten_test
+7.07 4 [ 24%] Linking C executable argand_kit_whole_test
+7.07 4 [ 24%] Linking C executable argand_kit_files_test
+7.07 4 [ 24%] Built target argand_kit_serve_test
+7.07 4 [ 25%] Linking C executable argand_kit_kept_test
+7.07 4 [ 26%] Linking C executable argand_kit_colors_test
 7.07 4 [ 26%] Building C object gallery/CMakeFiles/argand_exhibits.dir/look_sheet.c.o
-7.12 4 [ 26%] Linking C executable ak_pace_test
+7.12 4 [ 26%] Linking C executable argand_kit_pace_test
 7.17 4 [ 27%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_signal.c.o
-7.22 4 [ 27%] Built target ak_colors_test
-7.22 4 [ 27%] Built target ak_kept_test
-7.22 4 [ 27%] Built target ak_whole_test
-7.22 4 [ 27%] Built target ak_files_test
-7.22 4 [ 27%] Built target ak_flatten_test
+7.22 4 [ 27%] Built target argand_kit_colors_test
+7.22 4 [ 27%] Built target argand_kit_kept_test
+7.22 4 [ 27%] Built target argand_kit_whole_test
+7.22 4 [ 27%] Built target argand_kit_files_test
+7.22 4 [ 27%] Built target argand_kit_flatten_test
 7.22 4 [ 28%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/signal/feed.c.o
 7.22 4 [ 28%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_signal_c.c.o
 7.22 4 [ 29%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_signal_rs.c.o
@@ -424,8 +424,8 @@
 7.22 4 [ 30%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_signal_py.c.o
 7.22 4 [ 31%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_signal_ts.c.o
 7.22 4 [ 32%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_orrery.c.o
-7.22 4 [ 33%] Linking C executable ak-probe
-7.27 4 [ 33%] Built target ak_pace_test
+7.22 4 [ 33%] Linking C executable kit-probe
+7.27 4 [ 33%] Built target argand_kit_pace_test
 7.27 4 [ 33%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/orrery/feed.c.o
 7.27 4 [ 34%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_orrery_c.c.o
 7.32 4 [ 35%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_departures.c.o
@@ -434,7 +434,7 @@
 7.32 4 [ 37%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_departures_c.c.o
 7.32 4 [ 37%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/starwrite/feed.c.o
 7.32 4 [ 38%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_starwrite_c.c.o
-7.38 4 [ 38%] Built target ak-probe
+7.38 4 [ 38%] Built target kit-probe
 7.38 4 [ 39%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/doc_prompts.c.o
 7.43 4 [ 39%] Building C object gallery/CMakeFiles/argand_exhibits.dir/__/exhibits/prompts/feed.c.o
 7.43 4 [ 40%] Building C object gallery/CMakeFiles/argand_exhibits.dir/embed/code_prompts_c.c.o

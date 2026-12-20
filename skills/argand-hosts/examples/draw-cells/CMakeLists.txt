@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(ArgandDrawCells LANGUAGES C)
 
 # cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/argand-install
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS argand)
+find_package(Argand 0.4 CONFIG REQUIRED COMPONENTS argand)
 
 add_executable(draw_cells draw_cells.c)
 target_link_libraries(draw_cells PRIVATE Argand::argand)

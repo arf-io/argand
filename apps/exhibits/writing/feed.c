@@ -174,6 +174,6 @@ const ExhibitSpec exhibit_writing = {
     .id = "writing", .title = "WRITING ROOM",
     .line = "Write a draft by starlight, then choose one of ten transitions and watch the page set itself in type.",
     .medium = "prompt (ink and fill paints, stars, caret-breathe) \xc2\xb7 text-effect (transitions) \xc2\xb7 backdrop (haze sky, source stars) \xc2\xb7 button",
-    .story = AK_STORY_PEARL, .document = doc_writing, .open = open, .feed = feed, .close = close_room, .input = input,
+    .story = ARGAND_KIT_STORY_PEARL, .document = doc_writing, .open = open, .feed = feed, .close = close_room, .input = input,
     .code = EXHIBIT_SOURCES_writing,
 };

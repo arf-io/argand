@@ -90,8 +90,8 @@ itself (quit, a menu) before the scene sees them.
   drawing. `ArgandAnsiPresenter.matte` is that colour for the terminal.
 - Glyph borrows last until the frame next changes. Copy what you keep.
 
-`apps/kit/ak_web.c` (`aw_frame`) and `ak_dump_frame` in
-`apps/kit/ak_app.c` are complete frame walks; both flatten over the matte
+`apps/kit/kit_web.c` (`argand_kit_web_frame`) and `argand_kit_dump_frame` in
+`apps/kit/kit_app.c` are complete frame walks; both flatten over the matte
 and mark lead cells.
 
 ## Events
@@ -107,7 +107,7 @@ a time on the host's clock.
   `ARGAND_MOD_SUPER`...). Key state is press, repeat or release.
 - A key can carry the text it types as `key_text` in the dispatch call.
   The tree delivers that text only when the key was not consumed
-  (`ak_key_types` in `apps/kit/ak.h` explains this), so a component that
+  (`argand_kit_key_types` in `apps/kit/kit.h` explains this), so a component that
   forwards input to a scene leaves typing keys unconsumed.
 - Pointer positions are in cells. `button` is the button that changed,
   `pressed` is the mask still held.
@@ -144,6 +144,6 @@ focus (`traverse_focus`).
 | Host | Clock | Input | Output | In this repository |
 |---|---|---|---|---|
 | Terminal | the program's monotonic clock | terminal bytes through the decoder | ANSI through `ArgandAnsiPresenter` / `ArgandAnsiDiff` | `<argand/posix_host.h>`, `<argand/windows_host.h>` |
-| Web page | `requestAnimationFrame` time | DOM events turned into SDK events in JavaScript | a canvas, drawn cell by cell | `apps/kit/ak_web.c` with `site/src/js/host.mjs`; `gallery/wasm` with `gallery/web/` |
+| Web page | `requestAnimationFrame` time | DOM events turned into SDK events in JavaScript | a canvas, drawn cell by cell | `apps/kit/kit_web.c` with `site/src/js/host.mjs`; `gallery/wasm` with `gallery/web/` |
 | Window | the toolkit's frame clock | toolkit events turned into SDK events | the toolkit's text renderer and shapes | none: application code on the frame and event API ([window.md](window.md)) |
 | Headless | a counter: frame k at k × 10⁶ / fps µs | a script | a dump file, a PNG, a recording | `--dump` and `--script` on the runners and applications ([headless.md](headless.md)) |

@@ -174,7 +174,7 @@ def renewal(program):
     the test build shortens it to 1.5 s), and not while a browser is connected."""
     read, write = pty.openpty()
     process = subprocess.Popen([program, "--web-only"], stdin=subprocess.DEVNULL, stdout=write, stderr=subprocess.PIPE,
-                               env=dict(os.environ, AK_TEST_RENEW_MS="1500"), start_new_session=True)
+                               env=dict(os.environ, ARGAND_KIT_TEST_RENEW_MS="1500"), start_new_session=True)
     os.close(write)
     out = Drain(read)
     try:

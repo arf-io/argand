@@ -1,6 +1,6 @@
 //! A hand-written screen in Rust: raw strings, concat!, format! with doubled
 //! braces, lifetimes and character literals, all read without compiling it.
-use nocturne::Scene;
+use argand::Scene;
 
 /* A block comment /* nested */ holding "{\"op\":\"label\"}", which is not a command. */
 const PAGE: &str = r##"{"op":"box","id":"page","kind":"column"}"##;

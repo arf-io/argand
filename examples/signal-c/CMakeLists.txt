@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandSignal LANGUAGES C)
 
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS argand OPTIONAL_COMPONENTS posix_host)
+find_package(Argand 0.4 CONFIG REQUIRED COMPONENTS argand OPTIONAL_COMPONENTS posix_host)
 add_executable(argand_signal signal.c)
 if(TARGET Argand::posix_host)
     target_link_libraries(argand_signal PRIVATE Argand::posix_host)

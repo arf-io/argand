@@ -18,7 +18,7 @@ enum { MAX_PANES = 2, PANE_W = 74, PANE_H = 24, PANE_MAX_W = 110, PANE_MAX_H = 3
 static const ArgandTimeUs PANE_STAYS_US = 24000000, PANE_FADES_US = 700000;
 
 static struct {
-    AkSpring lift[MAX_PANES];
+    ArgandKitSpring lift[MAX_PANES];
     Exhibit exhibits[MAX_PANES];
     ArgandTimeUs pane_since[MAX_PANES], pane_until[MAX_PANES];  /* when it came, and when it goes (0: it stays) */
     size_t featured[MAX_FEATURED];                              /* every Featured exhibit, in the order they are shown */
@@ -88,16 +88,16 @@ ArgandResult view_layout(Front *front, ArgandLayoutContext *context, ArgandCellS
     return ARGAND_RESULT_OK;
 }
 
-ArgandResult view_paint(Front *front, AkInk *ink)
+ArgandResult view_paint(Front *front, ArgandKitInk *ink)
 {
-    const AkStory *s = ak_now();
-    const int w = ak_w(ink), h = ak_h(ink);
+    const ArgandKitStory *s = argand_kit_now();
+    const int w = argand_kit_w(ink), h = argand_kit_h(ink);
     const Layout l = layout(w, h, wall.exhibit_total);
     const double t = ink->t, pen = t - FRONT_PEN_DOWN;
 
     if (front->pointer_in)
-        ak_glow(ink, ak_spring_at(&front->light_x, ink->now), ak_spring_at(&front->light_y, ink->now), 34.0,
-                ak_mix(s->b, s->bright, 0.3), 0.18);
+        argand_kit_glow(ink, argand_kit_spring_at(&front->light_x, ink->now), argand_kit_spring_at(&front->light_y, ink->now), 34.0,
+                        argand_kit_mix(s->b, s->bright, 0.3), 0.18);
     if (l.mark_w > 0 && l.mark_h > 0 && !front_word(front, ink, l.mark_x, l.mark_y, l.mark_w, l.mark_h, pen)) return ARGAND_RESULT_ALLOCATION_FAILED;
     const double after = front_claim(ink, w, l.line_y, pen);
     if (after >= 1.0 && l.panes) front_notice(front, ink, w, h, l.line_y + 3);
@@ -107,39 +107,39 @@ ArgandResult view_paint(Front *front, AkInk *ink)
     for (int i = 0; i < l.panes; ++i) {
         Exhibit *exhibit = &wall.exhibits[i];
         if (!exhibit->spec) continue;
-        const double first = ak_smooth(ak_clamp((pen - 2.9 - i * 0.18) / 0.9, 0.0, 1.0));
-        const double came = ak_smooth(ak_clamp((double)(ink->now - wall.pane_since[i]) / (double)PANE_FADES_US, 0.0, 1.0));
-        const double left = wall.pane_until[i] ? ak_smooth(ak_clamp((double)(wall.pane_until[i] - ink->now) / (double)PANE_FADES_US, 0.0, 1.0)) : 1.0;
+        const double first = argand_kit_smooth(argand_kit_clamp((pen - 2.9 - i * 0.18) / 0.9, 0.0, 1.0));
+        const double came = argand_kit_smooth(argand_kit_clamp((double)(ink->now - wall.pane_since[i]) / (double)PANE_FADES_US, 0.0, 1.0));
+        const double left = wall.pane_until[i] ? argand_kit_smooth(argand_kit_clamp((double)(wall.pane_until[i] - ink->now) / (double)PANE_FADES_US, 0.0, 1.0)) : 1.0;
         /* The frame stays on the wall; what is in it fades out and the next one in. */
         const double rise = ink->still ? 1.0 : first, seen = ink->still ? 1.0 : rise * (wall.pane_since[i] ? came : 1.0) * left;
         if (rise <= 0.0) continue;
-        const double lift = ak_spring_at(&wall.lift[i], ink->now);
+        const double lift = argand_kit_spring_at(&wall.lift[i], ink->now);
         int px, py;
         pane_at(&l, i, &px, &py);
         py += (int)floor((1.0 - rise) * 3.0 - lift + 0.5);
-        ak_glass(ink, px + 1, py + l.pane_h, l.pane_w, 1, ak_shift(s->ink, -0.03), 0.45 * rise);
+        argand_kit_glass(ink, px + 1, py + l.pane_h, l.pane_w, 1, argand_kit_shift(s->ink, -0.03), 0.45 * rise);
         if (exhibit->failed || !exhibit->frame) {
-            ak_glass(ink, px, py, l.pane_w, l.pane_h, s->deep, 0.8 * rise);
-            const AkType type = {.fg = s->bad, .max = l.pane_w - 4, .align = AK_CENTER};
-            ak_type(ink, px + 2, py + l.pane_h / 2, exhibit->failed ? exhibit->error : "opening", &type);
+            argand_kit_glass(ink, px, py, l.pane_w, l.pane_h, s->deep, 0.8 * rise);
+            const ArgandKitType type = {.fg = s->bad, .max = l.pane_w - 4, .align = ARGAND_KIT_CENTER};
+            argand_kit_type(ink, px + 2, py + l.pane_h / 2, exhibit->failed ? exhibit->error : "opening", &type);
         } else {
-            ak_clear(ink, px + 1, py + 1, l.pane_w - 2, l.pane_h - 2, s->ink);
-            ak_blit(ink, px + 1, py + 1, l.pane_w - 2, l.pane_h - 2, exhibit->frame, seen);
+            argand_kit_clear(ink, px + 1, py + 1, l.pane_w - 2, l.pane_h - 2, s->ink);
+            argand_kit_blit(ink, px + 1, py + 1, l.pane_w - 2, l.pane_h - 2, exhibit->frame, seen);
         }
-        const AkFrame frame = {.line = ak_mix(s->ink, s->line, rise), .line_to = ak_mix(s->ink, ak_mix(s->line, s->b, 0.35 + 0.4 * lift), rise),
-                               .sheen = ak_alpha(s->bright, (0.45 + 0.5 * lift) * rise), .sheen_at = t * 0.06 + i * 0.31, .sheen_width = 0.09};
-        ak_frame(ink, px, py, l.pane_w, l.pane_h, &frame);
-        const AkType title = {.fg = ak_alpha(ak_mix(s->text, s->bright, lift), seen), .spacing = 1, .max = l.pane_w - 12};
-        ak_type(ink, px + 1, py + l.pane_h + 1, exhibit->spec->title, &title);
+        const ArgandKitFrame frame = {.line = argand_kit_mix(s->ink, s->line, rise), .line_to = argand_kit_mix(s->ink, argand_kit_mix(s->line, s->b, 0.35 + 0.4 * lift), rise),
+                                      .sheen = argand_kit_alpha(s->bright, (0.45 + 0.5 * lift) * rise), .sheen_at = t * 0.06 + i * 0.31, .sheen_width = 0.09};
+        argand_kit_frame(ink, px, py, l.pane_w, l.pane_h, &frame);
+        const ArgandKitType title = {.fg = argand_kit_alpha(argand_kit_mix(s->text, s->bright, lift), seen), .spacing = 1, .max = l.pane_w - 12};
+        argand_kit_type(ink, px + 1, py + l.pane_h + 1, exhibit->spec->title, &title);
         const char *open = "open \xe2\x86\x97";
-        ak_text(ink, px + l.pane_w - 1 - ak_measure(open, 0), py + l.pane_h + 1, open, ak_alpha(ak_mix(s->dim, s->c, lift), rise));
-        ak_hits_add(&front->hits, ink, px, py, l.pane_w, l.pane_h + 2, HIT_PANE, i);
+        argand_kit_text(ink, px + l.pane_w - 1 - argand_kit_measure(open, 0), py + l.pane_h + 1, open, argand_kit_alpha(argand_kit_mix(s->dim, s->c, lift), rise));
+        argand_kit_hits_add(&front->hits, ink, px, py, l.pane_w, l.pane_h + 2, HIT_PANE, i);
     }
 
     const char *hint = w >= 110 && l.panes > 1 ? "You are looking at a terminal program. Both screens in it are running; click one to open it."
                        : w >= 96 && l.panes    ? "You are looking at a terminal program. Click the screen in it to open it."
                                                : "A terminal program, running here.";
-    if (after > 0.0) ak_text(ink, (w - ak_measure(hint, 0)) / 2, h - 2, hint, ak_alpha(s->dim, after));
+    if (after > 0.0) argand_kit_text(ink, (w - argand_kit_measure(hint, 0)) / 2, h - 2, hint, argand_kit_alpha(s->dim, after));
     return ARGAND_RESULT_OK;
 }
 
@@ -148,16 +148,16 @@ ArgandResult view_paint(Front *front, AkInk *ink)
 void view_hover(Front *front, int id, int data, ArgandTimeUs now)
 {
     (void)front;
-    for (int i = 0; i < MAX_PANES; ++i) ak_spring_to(&wall.lift[i], id == HIT_PANE && data == i ? 1.0 : 0.0, now);
+    for (int i = 0; i < MAX_PANES; ++i) argand_kit_spring_to(&wall.lift[i], id == HIT_PANE && data == i ? 1.0 : 0.0, now);
 }
 
-void view_press(Front *front, const AkHit *hit, ArgandTimeUs now)
+void view_press(Front *front, const ArgandKitHit *hit, ArgandTimeUs now)
 {
     (void)front; (void)now;
     if (hit->id != HIT_PANE) return;
     char url[96];
     snprintf(url, sizeof url, "gallery/#%s", wall.exhibits[hit->data].spec->id);
-    ak_app_open(url);
+    argand_kit_app_open(url);
 }
 
 bool view_key(Front *front, uint32_t key, ArgandTimeUs now)
@@ -183,7 +183,7 @@ static bool hang(int i, ArgandTimeUs now)
         wall.exhibits[i].card = true;
         wall.pane_since[i] = now;
         wall.pane_until[i] = 0;
-        if (getenv("AK_TRACE")) fprintf(stderr, "front: pane %d shows %s at %.1f s\n", i + 1, spec->id, (double)now / 1e6);
+        if (getenv("ARGAND_KIT_TRACE")) fprintf(stderr, "front: pane %d shows %s at %.1f s\n", i + 1, spec->id, (double)now / 1e6);
         return true;
     }
     return false;
@@ -192,7 +192,7 @@ static bool hang(int i, ArgandTimeUs now)
 /* One pane at a time gives its place to another exhibit, never the one under the pointer. */
 static void turn_panes(Front *front, ArgandTimeUs now)
 {
-    if (ak_app_reduced() || wall.featured_count <= wall.panes) return;
+    if (argand_kit_app_reduced() || wall.featured_count <= wall.panes) return;
     for (int i = 0; i < wall.panes; ++i)
         if (wall.pane_until[i] && now >= wall.pane_until[i]) (void)hang(i, now);
     if (!wall.panes || now < NOTICE_FIRST_US) return;
@@ -262,11 +262,11 @@ bool view_open(Front *front, int *argc, char **argv)
             wall.featured[k] = kept;
         }
     }
-    if (getenv("AK_TRACE")) fprintf(stderr, "front: %d exhibits to show\n", wall.featured_count);
+    if (getenv("ARGAND_KIT_TRACE")) fprintf(stderr, "front: %d exhibits to show\n", wall.featured_count);
     for (int i = 0; i < MAX_PANES && i < wall.featured_count; ++i) {
         if (!hang(i, 0)) break;
         ++wall.exhibit_total;
     }
-    for (int i = 0; i < MAX_PANES; ++i) ak_spring_set(&wall.lift[i], 0.0, 0.10, 0);
+    for (int i = 0; i < MAX_PANES; ++i) argand_kit_spring_set(&wall.lift[i], 0.0, 0.10, 0);
     return true;
 }

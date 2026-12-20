@@ -133,6 +133,27 @@ class ModalLayer:
         return native
 
 
+@dataclass(frozen=True)
+class Popover:
+    """Where a popover stands: beside `anchor`, a node inside its stack, or with none beside `at`, a stack-local
+    (x, y, columns, rows) rectangle or point. `size` is its content's (columns, rows), a zero taking the content's
+    own; `side` is the side wanted (lib.ARGAND_PLACE_BELOW, the stock, ABOVE, RIGHT or LEFT) and `align` lines it up
+    with the anchor's start, middle or end. A press outside asks for it to close unless `stay`."""
+
+    anchor: object = None
+    at: tuple = (0, 0, 0, 0)
+    size: tuple = (0, 0)
+    side: int = 0
+    align: int = 0
+    stay: bool = False
+
+    def _native(self, tree):
+        return ffi.new("ArgandPopoverOptions *", {
+            "anchor": tree._id(self.anchor),
+            "at": {"origin": cell_point(self.at[:2]), "size": cell_size(self.at[2:])},
+            "size": cell_size(self.size), "side": self.side, "align": self.align, "stay": self.stay})
+
+
 class WindowMixin:
     """Tree methods for window chrome and modal stacks."""
 
@@ -193,6 +214,35 @@ class WindowMixin:
             out = ffi.new("ArgandNodeId *")
             check(lib.argand_modal_top(self._handle(), self._id(stack), out))
             return self._node(out[0])
+
+    def push_popover(self, stack, popover=Popover()):
+        """Push a popover: a modal layer whose content stands beside its anchor, on the side that has room. Escape
+        and a press outside it (unless it stays) emit lib.ARGAND_INTENT_MODAL_DISMISS; answer with dismiss_modal.
+        Mount its content as children of the returned node."""
+        with self._lock:
+            native = popover._native(self)
+            out = ffi.new("ArgandNodeId *")
+            self._finish(self._call(lib.argand_popover_push, self._id(stack), native, out))
+            return self._node(out[0])
+
+    def set_popover(self, node, popover):
+        """Replace a popover's anchor, size, side, alignment and stay."""
+        with self._lock:
+            native = popover._native(self)
+            self._finish(self._call(lib.argand_popover_set, self._id(node), native))
+
+    def popover_placed(self, node):
+        """((x, y, columns, rows), side, moved, smaller) of where the last publication put the content, or None
+        when it put it nowhere."""
+        with self._lock:
+            out = ffi.new("ArgandPlaced *")
+            result = lib.argand_popover_placed(self._handle(), self._id(node), out)
+            if result == lib.ARGAND_RESULT_OUT_OF_RANGE:
+                return None
+            check(result)
+            rect = out.rect
+            return ((rect.origin.x, rect.origin.y, rect.size.columns, rect.size.rows), int(out.side), bool(out.moved),
+                    bool(out.smaller))
 
     def settle_modal(self, stack):
         """Move focus into the top layer now, when it is outside it (the tree does this on every publish)."""

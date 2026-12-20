@@ -5,7 +5,7 @@ a lovely thing to try. You build the wheel yourself, once, and it carries the C
 library inside it. Beside it your programs need only `cffi`, which `pip`
 installs.
 
-Build the 0.3.0 wheel with an installed Argand 0.2 C SDK, CMake and a C compiler.
+Build the 0.4.0 wheel with an installed Argand 0.2 C SDK, CMake and a C compiler.
 `ARGAND_SDK_PREFIX` says where that SDK is, and
 `ARGAND_PYTHON_COMPONENTS` which optional parts to take along: any of
 `posix_host`, `gpu`, `graph`, `spatial` and `simulation`, with commas between them.

@@ -40,8 +40,8 @@ This example uses the complete macOS arm64 archive name. Repeat the check
 with a fresh build directory for the minimal archive.
 
 ```sh
-tar -xzf release/argand-sdk-0.3.0-darwin-arm64-complete.tar.gz
-mv argand-sdk-0.3.0-darwin-arm64-complete "relocated SDK"
+tar -xzf release/argand-sdk-0.4.0-darwin-arm64-complete.tar.gz
+mv argand-sdk-0.4.0-darwin-arm64-complete "relocated SDK"
 sdk="$PWD/relocated SDK"
 cmake -S "$sdk/share/argand/tests/consumer" -B release-consumer \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$sdk"

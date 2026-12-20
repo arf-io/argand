@@ -27,7 +27,7 @@ Save it as `bars.json`, [build Argand](#build-it), and look at it with
 `build-apps/gallery/argand-play bars.json`. Then change `bars` to `donut`, or
 `half-block` to `braille`, and look again.
 
-Version 0.3.0 uses native ABI 3, and there are bindings for Go, Rust,
+Version 0.4.0 uses native ABI 3, and there are bindings for Go, Rust,
 TypeScript and Python.
 
 Until 1.0 a minor release may still change the C interface, and
@@ -594,7 +594,7 @@ cmake --install build --prefix "$PWD/install"
 In your project's `CMakeLists.txt`:
 
 ```cmake
-find_package(Argand 0.3 CONFIG REQUIRED)
+find_package(Argand 0.4 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE Argand::argand)
 ```
 
@@ -606,7 +606,7 @@ checkout alone.
 Two more parts are separate. For 3D (cameras, meshes, projection, picking, contact), ask for `spatial`:
 
 ```cmake
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial)
+find_package(Argand 0.4 CONFIG REQUIRED COMPONENTS spatial)
 target_link_libraries(my_app PRIVATE Argand::spatial)
 ```
 
@@ -695,30 +695,38 @@ list, a progress bar, a page to scroll and a component of its own. The
 
 ## Roadmap
 
-- **0.3**, this release: Argand Stage, the drawing program that was called the
+- **0.4**, this release: one name all the way down. The kit that Argand Stage,
+  the Gallery and the exhibits are built with answers to the SDK's names now
+  (`argand_kit_`, `ArgandKit`, `ARGAND_KIT_`), and Argand reads only its own
+  names. Copied into a program's own `tools/` folder, `tools/name.py` rewrites
+  that program's earlier names.
+  [What changed](docs/ABI-3-CHANGES.md).
+- **0.3**: Argand Stage, the drawing program that was called the
   Studio. What you place follows its component when that changes, the desk shows
   which component in a chain set each value, and your own components stand on
   the shelf beside the ones they are made from. Most limits are settings with a
   stock value. The exhibit with one model has twelve, each with an entrance and
   an excuse. And in tmux a screen sends only what changed.
   [What changed since the first release](docs/ABI-3-CHANGES.md).
-- **0.x**: point releases on the way to 1.0, each with its changes noted.
-- **1.0**: the C interface settled for the 1.x releases, once the rest is in.
-  The limits still fixed inside the library become settings too. A program
-  chooses its renderer. And the interface is checked against what later releases
-  need (inputs, worlds, renderers), so each can be added to it without changing
-  what is there.
-- **1.1**: the everyday parts screens keep asking for, and the gaps people and
-  agents using Argand report. The application kit publishes only when
-  something changed, and the TypeScript binding's page presenter uploads only
-  the cells that changed.
-- **1.2**: native renderers. A tree drawn by the graphics processor, through
-  OpenGL, Vulkan, Metal and Direct3D 11, or by WebGPU and WebGL2 in a browser,
-  and reduced to cells for a terminal. The renderer joins each host's options
-  at the end of the record, so 1.0 programs keep building.
-- **Later**: point releases for the rest. Two aims measure the renderer: a
-  first-person 3D game and a world of blocks, drawn in cells at the speed a
-  terminal can show them.
+- **0.x**: point releases on the way to 1.0, each bringing some of it, with its
+  changes noted.
+- **1.0**: all of the following, with the C interface settled for the 1.x
+  releases.
+  - Renderers: a tree drawn by the graphics processor through OpenGL, Vulkan,
+    Metal and Direct3D 11, or by WebGPU and WebGL2 in a browser, and reduced to
+    cells for a terminal. A program chooses its renderer; the CPU draws in 2D.
+  - Shader programs written once for every renderer, and 3D worlds with sky,
+    fog and shadow.
+  - Gradients made of characters, a blend inside a cell, and new materials,
+    stages and text animations.
+  - The everyday parts screens keep asking for: tabs, trees, sliders, splits,
+    menus, forms, dates, files, Markdown, code and messages, and tables, lanes,
+    differences and a terminal inside a screen.
+  - Projects with several screens; links, the clipboard and SSH; a test host,
+    an inspector and lines for screen readers; packages that need no compiler;
+    several inputs at once.
+- **A stretch goal**: a first-person 3D game and a world of blocks, drawn in
+  cells at the speed a terminal can show them.
 
 Report what you need at <https://github.com/arf-io/argand/issues>.
 

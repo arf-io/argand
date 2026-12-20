@@ -30,14 +30,14 @@ class Running {
         this.id = id; this.grid = grid; this.scene = scene; this.moved = 0; this.touched = false; this.clock = 0; this.busy = true; this.frames = 0; this.appeared = null;
         this.made = ++made; this.told = {key: 0, text: 0, pointer: 0, wheel: 0};
         const take = message => this.take(message);
-        const begin = this.begin = {start: {module, args, env: {AK_COLORS: 'page:desert'}, ...(scene ? {files: {[args[0]]: scene.text}} : {})}};
+        const begin = this.begin = {start: {module, args, env: {ARGAND_KIT_COLORS: 'page:desert'}, ...(scene ? {files: {[args[0]]: scene.text}} : {})}};
         try {
             this.worker = new Worker(new URL('./player.mjs', import.meta.url), {type: 'module'});
             this.worker.addEventListener('message', event => take(event.data));
             // No module workers, or none allowed: the program runs in the page instead.
             this.worker.addEventListener('error', event => { event.preventDefault?.(); if (!this.frames) this.inline(take, begin); });
             // With a processor to itself it may move in every picture the display shows; in the page it keeps its own pace.
-            this.worker.postMessage({start: {...begin.start, env: {...begin.start.env, AK_PACE: 'display'}}});
+            this.worker.postMessage({start: {...begin.start, env: {...begin.start.env, ARGAND_KIT_PACE: 'display'}}});
         } catch { this.inline(take, begin); }
     }
     inline(take, begin) {
@@ -67,7 +67,7 @@ class Running {
     again() {
         this.busy = true;
         this.clock = this.moved = 0;
-        if (this.worker) this.worker.postMessage({start: {...this.begin.start, env: {...this.begin.start.env, AK_PACE: 'display'}}}); else this.here(this.begin);
+        if (this.worker) this.worker.postMessage({start: {...this.begin.start, env: {...this.begin.start.env, ARGAND_KIT_PACE: 'display'}}}); else this.here(this.begin);
     }
     // What a visitor does to it: one of App's input methods and what that takes.
     give(...input) {

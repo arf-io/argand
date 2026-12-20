@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandModelBench LANGUAGES C)
 
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial)
+find_package(Argand 0.4 CONFIG REQUIRED COMPONENTS spatial)
 if(NOT TARGET Argand::posix_host)
     message(FATAL_ERROR "Model Bench requires the installed Argand POSIX host")
 endif()
