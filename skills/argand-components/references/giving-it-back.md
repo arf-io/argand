@@ -29,7 +29,7 @@ defect", AGENTS.md) is the wrong shape: add the capability, or report it.
 ## In your own repository
 
 `examples/level/` is the shape: a header and a source for the component,
-`find_package(Argand 0.3 CONFIG REQUIRED)`, and `Argand::argand`.
+`find_package(Argand 0.4 CONFIG REQUIRED)`, and `Argand::argand`.
 
 ```sh
 cmake -S path/to/your/component -B build-yours -DCMAKE_PREFIX_PATH="$PWD/install" -DCMAKE_C_FLAGS=-Werror

@@ -130,7 +130,7 @@ while (!quit) {
 `examples/field-log/main.c` (`wait_input`) waits on the tree's next update
 and the input deadline, and at most 50 ms "to observe resize".
 `gallery/native/main.c` waits 16 ms while playing and 250 ms when idle.
-`apps/kit/ak_run.c` waits for the next beat (`apps/kit/ak_pace.h`), sixty a
+`apps/kit/kit_run.c` waits for the next beat (`apps/kit/kit_pace.h`), sixty a
 second where the pictures can keep it.
 
 ## Presentation and tuning
@@ -178,7 +178,7 @@ What restores the terminal:
 - your quit key, then `close` or `destroy`;
 - a caught signal: the step closes the host and reports `signal_number`;
   exit after it. The Rust and Python players and `examples/signal-c` exit with
-  `128 + signal`; `ak_app_run` (the C player, the Gallery, Argand Stage)
+  `128 + signal`; `argand_kit_app_run` (the C player, the Gallery, Argand Stage)
   returns 0;
 - a processing failure inside a step.
 
@@ -277,8 +277,8 @@ document states:
 | Source | What it shows |
 |---|---|
 | `apps/players/c/argand_app.h` | a scene document as a terminal program in one header: stage, dispatch, Ctrl+Q/Ctrl+C, a headless check mode |
-| `apps/kit/ak_app.c` (`ak_app_run`) | one run loop with three modes: terminal, headless dump/script/record, and `--reduced` |
-| `apps/kit/ak_shell.c` | a root that lays every child over the whole window |
+| `apps/kit/kit_app.c` (`argand_kit_app_run`) | one run loop with three modes: terminal, headless dump/script/record, and `--reduced` |
+| `apps/kit/kit_shell.c` | a root that lays every child over the whole window |
 | `examples/field-log/main.c` | reserved quit chord, `after_input` for intents, focus after geometry, idle waiting, monochrome cues |
 | `examples/signal-c/signal.c` | probe, terminal mode or a line-oriented fallback, exit `128 + signal` |
 | `tests/consumer/terminal_profile.c` | probe, host when available, `ArgandAnsiPresenter` to a pipe when not |

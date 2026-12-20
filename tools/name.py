@@ -3,13 +3,13 @@
 
 usage: name.py [--check]
 
-A branch from before the names in code changed has others: nocturne, nt_, Nt and NT_, and nk_ in the kit the programs are
-built with. This rewrites them in the files git knows, renames the files that carry them, and puts the comments and the
+A branch from before the names in code changed has others: nocturne, nt_, Nt and NT_, and nk_ or ak_ (nw_ or aw_ on the
+web) in the kit the programs are built with. This rewrites them in the files git knows, renames the files that carry them, and puts the comments and the
 wrapped lines of C back in their columns. --check changes nothing, lists what it would change and fails when there is
-anything.
+anything. Argand reads none of the earlier names: a program or a file that has them is put right with this.
 
-What is left alone: files that earlier versions saved and the programs the
-importer is tested with, the places that still read them, and names that the forge keeps (HELD and KEPT).
+What is left alone: the Unicode tables, files made from the headers, the record of the names that changed, and names
+that the forge keeps (HELD and KEPT).
 """
 import re
 import subprocess
@@ -19,11 +19,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 # Files that stay as they are: what earlier versions wrote, and this one.
 # raw_api.inc is made from the headers, as strings that are cut in the middle of a name.
-HELD = re.compile(r'^(unicode/|tests/fixtures/import/|apps/studio/test/fixtures/published-|tools/name\.py$|bindings/(go|typescript/native)/raw_api\.inc$|skills/install\.sh$|tools/skills/check_skills\.py$|\.forgejo/publish-private\.txt$)')
+HELD = re.compile(r'^(unicode/|tools/name\.py$|docs/ABI-3-CHANGES\.md$|bindings/(go|typescript/native)/raw_api\.inc$|\.forgejo/publish-private\.txt$)')
 # In these, what matches stays.
-KEPT = [(re.compile(r'^\.(forgejo|github)/'), r'Nocturne CI\b|\bvars\.NOCTURNE_\w+|\bNOCTURNE_[A-Z]+_IDENTITY\b'),
-        (re.compile(r'^(apps/|src/|tests/|site/src/|gallery/|tools/test_|tools/release\.py$)'),
-         r'(?:/\* earlier \*/|# earlier|// earlier)[^\n]*|[^\n]*(?:/\* earlier \*/|# earlier|// earlier)')]
+KEPT = [(re.compile(r'^\.(forgejo|github)/'), r'Nocturne CI\b|\bvars\.NOCTURNE_\w+|\bNOCTURNE_[A-Z]+_IDENTITY\b|\bnocturne\|shadyterm\b')]
 
 A = r'(?<![A-Za-z0-9])'         # not inside of another name; an underscore may stand before
 NAMES = [(re.compile(p), n) for p, n in (
@@ -33,8 +31,10 @@ NAMES = [(re.compile(p), n) for p, n in (
     (r'\bVisual Argand Stage\b', 'Visual Studio'),     # Microsoft's, which the Studio's new name once took with it
     (r'NOCTURNE', 'ARGAND'), (r'Nocturne', 'Argand'), (r'nocturne', 'argand'),
     (r'(?<=-D)NT_', 'ARGAND_'), (A + r'NT_', 'ARGAND_'), (A + r'Nt(?=[A-Z])', 'Argand'), (A + r'nt_', 'argand_'),
-    (r'(?<=-D)NK_', 'AK_'), (A + r'NK_', 'AK_'), (A + r'Nk(?=[A-Z])', 'Ak'), (A + r'nk_', 'ak_'), (A + r'nk-probe\b', 'ak-probe'), (A + r'nk\.h\b', 'ak.h'),
-    (A + r'NW_', 'AW_'), (A + r'nw_', 'aw_'))]
+    # The kit was nk_ and then ak_, its web part nw_ and then aw_: its files are kit_, its names the SDK's own.
+    (A + r'[an]k(_[a-z0-9_]+)?\.(h|c|inc)\b', r'kit\1.\2'), (A + r'[an]k-probe\b', 'kit-probe'),
+    (r'(?<=-D)[AN]K_', 'ARGAND_KIT_'), (A + r'[AN]K_', 'ARGAND_KIT_'), (r'(?<![A-Za-z0-9+/=])[AN]k(?=[A-Z][A-Za-z0-9]*(?![A-Za-z0-9+/=]))', 'ArgandKit'), (A + r'[an]k_', 'argand_kit_'),
+    (r'(?<=-D)[AN]W_', 'ARGAND_KIT_WEB_'), (A + r'[AN]W_', 'ARGAND_KIT_WEB_'), (A + r'[an]w_', 'argand_kit_web_'))]
 ARTICLE = re.compile(r"""(?<!define )\b([Aa])((?:[ \t]+|[ \t]*\n[ \t]*(?://[/!]?|\*|\#|;+)?[ \t]*)["'`*<]{0,2})(?=[Aa]rgand)""")
 
 

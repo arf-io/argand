@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandRustSDK LANGUAGES C)
 
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS argand ${ARGAND_RUST_COMPONENTS}
+find_package(Argand 0.4 CONFIG REQUIRED COMPONENTS argand ${ARGAND_RUST_COMPONENTS}
              PATHS "${ARGAND_SDK_PREFIX}" NO_DEFAULT_PATH)
 
 get_target_property(include_dirs Argand::argand INTERFACE_INCLUDE_DIRECTORIES)

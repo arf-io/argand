@@ -28,16 +28,16 @@ static void settle(const Studio *studio, int *scroll, int *seen, int rows)
     if (*scroll < 0) *scroll = 0;
 }
 
-static void paint_thumb(const AkInk *ink, int x, int y, int rows, int count, int scroll)
+static void paint_thumb(const ArgandKitInk *ink, int x, int y, int rows, int count, int scroll)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
     if (count <= rows) return;
     const int len = rows * rows / count > 1 ? rows * rows / count : 1;
     const int at = (int)((double)scroll / (double)(count - rows) * (rows - len) + 0.5);
     for (int j = 0; j < rows; ++j) {
         const bool on = j >= at && j < at + len;
-        ak_glyph(ink, x, y + j, on ? "\xe2\x94\x83" : "\xe2\x94\x82", on ? s->dim : s->line, none);
+        argand_kit_glyph(ink, x, y + j, on ? "\xe2\x94\x83" : "\xe2\x94\x82", on ? s->dim : s->line, none);
     }
 }
 
@@ -92,20 +92,20 @@ void piece_naming_text(Studio *studio, const char *text, size_t count)
     studio->pieces.name[n] = 0;
 }
 
-int piece_name_paint(const Studio *studio, const AkInk *ink, int x, int y, int w, ArgandRgba fg)
+int piece_name_paint(const Studio *studio, const ArgandKitInk *ink, int x, int y, int w, ArgandRgba fg)
 {
     if (!chosen(studio)) return 0;
     if (!studio->pieces.naming) {
-        const AkType name = {.fg = fg, .max = w};
-        return ak_type(ink, x, y, studio->project.pieces[studio->selected].id, &name);
+        const ArgandKitType name = {.fg = fg, .max = w};
+        return argand_kit_type(ink, x, y, studio->project.pieces[studio->selected].id, &name);
     }
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
     /* The end of a long name stays in view, where it is typed. */
-    const int n = ak_measure(studio->pieces.name, 0), hidden = n > w - 1 ? n - (w - 1) : 0;
-    ak_clear(ink, x, y, w, 1, s->ink);
-    ak_text(ink, x, y, studio->pieces.name + hidden, s->bright);
-    ak_glyph(ink, x + n - hidden, y, "\xe2\x96\x8f", s->c, none);
+    const int n = argand_kit_measure(studio->pieces.name, 0), hidden = n > w - 1 ? n - (w - 1) : 0;
+    argand_kit_clear(ink, x, y, w, 1, s->ink);
+    argand_kit_text(ink, x, y, studio->pieces.name + hidden, s->bright);
+    argand_kit_glyph(ink, x + n - hidden, y, "\xe2\x96\x8f", s->c, none);
     return w;
 }
 
@@ -196,19 +196,19 @@ void piece_title(const Piece *piece, char *out, size_t capacity)
 
 /* ---- the tab of what is on the screen --------------------------------- */
 
-void pieces_tab_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h, int hit_row, int hit_area)
+void pieces_tab_paint(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h, int hit_row, int hit_area)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
     const int count = studio->project.count;
-    ak_hits_add(&studio->hits, ink, x, y, w, h, hit_area, 0);
+    argand_kit_hits_add(&studio->hits, ink, x, y, w, h, hit_area, 0);
     if (!count) {
         static const char *const lines[] = {"Nothing is on this screen yet.", "BUILD has everything there is to place."};
-        for (int k = 0; k < 2; ++k) { const AkType quiet = {.fg = s->dim, .max = w - 4}; ak_type(ink, x + 2, y + 1 + k, lines[k], &quiet); }
+        for (int k = 0; k < 2; ++k) { const ArgandKitType quiet = {.fg = s->dim, .max = w - 4}; argand_kit_type(ink, x + 2, y + 1 + k, lines[k], &quiet); }
         return;
     }
-    const AkType note = {.fg = s->faint, .max = w - 4};
-    ak_type(ink, x + 2, y, "front first; click twice for its details", &note);
+    const ArgandKitType note = {.fg = s->faint, .max = w - 4};
+    argand_kit_type(ink, x + 2, y, "front first; click twice for its details", &note);
     const int top = y + 2, each = (h - 2) / 3 >= count ? 3 : 2, rows = (h - 2) / each > 0 ? (h - 2) / each : 1;
     settle(studio, &studio->pieces.tab_scroll, &studio->pieces.tab_seen, rows);
     for (int k = 0; k < rows && k + studio->pieces.tab_scroll < count; ++k) {
@@ -218,21 +218,21 @@ void pieces_tab_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int
         char title[240], kind[48], line[240];
         piece_title(piece, title, sizeof title);
         in_words(piece->op, kind, sizeof kind);
-        if (on || over) ak_fill(ink, x + 1, row, w - 2, 2, on ? ak_alpha(s->c, 0.9) : s->raised);
+        if (on || over) argand_kit_fill(ink, x + 1, row, w - 2, 2, on ? argand_kit_alpha(s->c, 0.9) : s->raised);
         char size[32];
         int box[4];
         piece_box(studio, piece, box);
         snprintf(size, sizeof size, "%d\xc3\x97%d", box[2], box[3]);
-        const int size_w = ak_measure(size, 0);
-        const AkType name = {.fg = on ? s->ink : s->bright, .max = w - size_w - 7};
-        ak_type(ink, x + 2, row, title, &name);
-        ak_text(ink, x + w - 3 - size_w, row, size, on ? s->ink : s->dim);
+        const int size_w = argand_kit_measure(size, 0);
+        const ArgandKitType name = {.fg = on ? s->ink : s->bright, .max = w - size_w - 7};
+        argand_kit_type(ink, x + 2, row, title, &name);
+        argand_kit_text(ink, x + w - 3 - size_w, row, size, on ? s->ink : s->dim);
         snprintf(line, sizeof line, "%s \xc2\xb7 %s \xc2\xb7 at %d,%d%s", kind, piece->id, box[0], box[1], piece->part_count ? " \xc2\xb7" : "");
         if (piece->part_count) { const size_t n = strlen(line); snprintf(line + n, sizeof line - n, " %d part%s", piece->part_count, piece->part_count == 1 ? "" : "s"); }
-        const AkType facts = {.fg = on ? s->deep : s->dim, .max = w - 7};
-        ak_type(ink, x + 4, row + 1, line, &facts);
-        if (moves(piece)) ak_glyph(ink, x + w - 3, row + 1, "\xe2\x97\x86", on ? s->ink : s->d, none);
-        ak_hits_add(&studio->hits, ink, x + 1, row, w - 2, 2, hit_row, index);
+        const ArgandKitType facts = {.fg = on ? s->deep : s->dim, .max = w - 7};
+        argand_kit_type(ink, x + 4, row + 1, line, &facts);
+        if (moves(piece)) argand_kit_glyph(ink, x + w - 3, row + 1, "\xe2\x97\x86", on ? s->ink : s->d, none);
+        argand_kit_hits_add(&studio->hits, ink, x + 1, row, w - 2, 2, hit_row, index);
     }
     paint_thumb(ink, x + w - 1, top, rows * each, count * each, studio->pieces.tab_scroll * each);
 }
@@ -250,33 +250,33 @@ int pieces_height(const Studio *studio, int h)
     return count + head_of(h) < most ? count + head_of(h) : most;
 }
 
-void pieces_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h, int hit_row, int hit_all, int hit_area)
+void pieces_paint(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h, int hit_row, int hit_all, int hit_area)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
     const int height = pieces_height(studio, h), head = head_of(h), count = studio->project.count;
     if (!height) return;
     const int top = y + h - height, rows = height - head, heading = top + (head > 1);
-    ak_hits_add(&studio->hits, ink, x, top, w, height, hit_area, 0);
-    if (head > 1) for (int i = 0; i < w - 4; ++i) ak_glyph(ink, x + 2 + i, top, "\xe2\x94\x80", s->line, none);
-    const int tx = x + 4 + ak_spaced(ink, x + 2, heading, "LAYERS", s->dim);
-    ak_textf(ink, tx, heading, s->dim, "%d", count);
-    if (w >= 34) ak_text(ink, x + w - 2 - ak_measure("see all \xe2\x80\xba", 0), heading, "see all \xe2\x80\xba", s->c);
-    ak_hits_add(&studio->hits, ink, x + 1, heading, w - 2, 1, hit_all, 0);
+    argand_kit_hits_add(&studio->hits, ink, x, top, w, height, hit_area, 0);
+    if (head > 1) for (int i = 0; i < w - 4; ++i) argand_kit_glyph(ink, x + 2 + i, top, "\xe2\x94\x80", s->line, none);
+    const int tx = x + 4 + argand_kit_spaced(ink, x + 2, heading, "LAYERS", s->dim);
+    argand_kit_textf(ink, tx, heading, s->dim, "%d", count);
+    if (w >= 34) argand_kit_text(ink, x + w - 2 - argand_kit_measure("see all \xe2\x80\xba", 0), heading, "see all \xe2\x80\xba", s->c);
+    argand_kit_hits_add(&studio->hits, ink, x + 1, heading, w - 2, 1, hit_all, 0);
     settle(studio, &studio->pieces.scroll, &studio->pieces.seen, rows);
     for (int k = 0; k < rows && k + studio->pieces.scroll < count; ++k) {
         const int index = other_way(studio, k + studio->pieces.scroll), row = top + head + k;
         const Piece *piece = &studio->project.pieces[index];
         const bool on = index == studio->selected;
         const int name_w = w >= 40 ? w / 2 : w - 5;
-        if (on) ak_clear(ink, x + 1, row, w - 2, 1, s->raised);
-        const AkType label = {.fg = on ? s->bright : s->text, .max = name_w};
+        if (on) argand_kit_clear(ink, x + 1, row, w - 2, 1, s->raised);
+        const ArgandKitType label = {.fg = on ? s->bright : s->text, .max = name_w};
         if (on && studio->pieces.naming) (void)piece_name_paint(studio, ink, x + 2, row, name_w, s->bright);
-        else { char title[240]; piece_title(piece, title, sizeof title); ak_type(ink, x + 2, row, title, &label); }
-        const AkType kind = {.fg = s->dim, .max = w - name_w - 7};
-        if (w >= 40) ak_type(ink, x + 3 + name_w, row, piece->id, &kind);
-        if (moves(piece)) ak_glyph(ink, x + w - 3, row, "\xe2\x97\x86", s->d, none);
-        ak_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, hit_row, index);
+        else { char title[240]; piece_title(piece, title, sizeof title); argand_kit_type(ink, x + 2, row, title, &label); }
+        const ArgandKitType kind = {.fg = s->dim, .max = w - name_w - 7};
+        if (w >= 40) argand_kit_type(ink, x + 3 + name_w, row, piece->id, &kind);
+        if (moves(piece)) argand_kit_glyph(ink, x + w - 3, row, "\xe2\x97\x86", s->d, none);
+        argand_kit_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, hit_row, index);
     }
     paint_thumb(ink, x + w - 1, top + head, rows, count, studio->pieces.scroll);
 }
@@ -293,32 +293,32 @@ void pieces_sheet_open(Studio *studio)
 ArgandResult pieces_sheet_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink), count = studio->project.count;
-    AkHits *hits = &studio->pieces.hits;
-    ak_hits_clear(hits);
-    ak_glass(&ink, 0, 0, w, h, s->ink, 0.6);
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink), count = studio->project.count;
+    ArgandKitHits *hits = &studio->pieces.hits;
+    argand_kit_hits_clear(hits);
+    argand_kit_glass(&ink, 0, 0, w, h, s->ink, 0.6);
     const int sw = w - 4 < 132 ? w - 4 : 132, sh = count + 8 < h - 2 ? count + 8 : h - 2, sx = (w - sw) / 2, sy = (h - sh) / 2;
     if (sw < 30 || sh < 8) return ARGAND_RESULT_OK;
-    ak_clear(&ink, sx, sy, sw, sh, s->deep);
-    ak_hits_add(hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
-    const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.5)};
-    ak_frame(&ink, sx, sy, sw, sh, &frame);
-    const int title = ak_spaced(&ink, sx + 3, sy + 1, "LAYERS", s->dim);
+    argand_kit_clear(&ink, sx, sy, sw, sh, s->deep);
+    argand_kit_hits_add(hits, &ink, sx, sy, sw, sh, HIT_INSIDE, 0);
+    const ArgandKitFrame frame = {.line = s->line, .line_to = argand_kit_mix(s->line, s->c, 0.5)};
+    argand_kit_frame(&ink, sx, sy, sw, sh, &frame);
+    const int title = argand_kit_spaced(&ink, sx + 3, sy + 1, "LAYERS", s->dim);
     char line[200];
     snprintf(line, sizeof line, count == 1 ? "one piece" : "%d pieces, the one in front first", count);
-    const AkType about = {.fg = s->dim, .max = sw - title - 9};
-    ak_type(&ink, sx + 6 + title, sy + 1, line, &about);
+    const ArgandKitType about = {.fg = s->dim, .max = sw - title - 9};
+    argand_kit_type(&ink, sx + 6 + title, sy + 1, line, &about);
     /* Name, kind, place, size, and what it says. */
     const int name_x = sx + 5, name_w = sw >= 100 ? 34 : sw / 3 - 4, kind_x = name_x + name_w + 1, kind_w = 16, place_x = kind_x + kind_w + 1,
               size_x = place_x + 10, words_x = size_x + 10, words_w = sx + sw - 4 - words_x, top = sy + 4, rows = sh - 7;
-    ak_text(&ink, name_x, sy + 3, "name", s->dim);
-    ak_text(&ink, kind_x, sy + 3, "kind", s->dim);
-    ak_text(&ink, place_x, sy + 3, "at", s->dim);
-    ak_text(&ink, size_x, sy + 3, "size", s->dim);
-    if (words_w >= 8) ak_text(&ink, words_x, sy + 3, "says", s->dim);
+    argand_kit_text(&ink, name_x, sy + 3, "name", s->dim);
+    argand_kit_text(&ink, kind_x, sy + 3, "kind", s->dim);
+    argand_kit_text(&ink, place_x, sy + 3, "at", s->dim);
+    argand_kit_text(&ink, size_x, sy + 3, "size", s->dim);
+    if (words_w >= 8) argand_kit_text(&ink, words_x, sy + 3, "says", s->dim);
     settle(studio, &studio->pieces.sheet_scroll, &studio->pieces.sheet_seen, rows);
     studio->pieces.sheet_rows = rows;
     for (int k = 0; k < rows && k + studio->pieces.sheet_scroll < count; ++k) {
@@ -326,19 +326,19 @@ ArgandResult pieces_sheet_paint(const void *state, ArgandPaintContext *paint, Ar
         const Piece *piece = &studio->project.pieces[index];
         const bool on = index == studio->selected;
         const ArgandRgba fg = on ? s->bright : s->text;
-        if (on) ak_fill(&ink, sx + 1, row, sw - 2, 1, s->raised);
-        if (on) ak_glyph(&ink, sx + 2, row, "\xe2\x80\xba", s->c, none);
-        const AkType name = {.fg = fg, .max = name_w}, kind = {.fg = on ? s->text : s->dim, .max = kind_w}, words = {.fg = on ? s->text : s->dim, .max = words_w};
+        if (on) argand_kit_fill(&ink, sx + 1, row, sw - 2, 1, s->raised);
+        if (on) argand_kit_glyph(&ink, sx + 2, row, "\xe2\x80\xba", s->c, none);
+        const ArgandKitType name = {.fg = fg, .max = name_w}, kind = {.fg = on ? s->text : s->dim, .max = kind_w}, words = {.fg = on ? s->text : s->dim, .max = words_w};
         if (on) (void)piece_name_paint(studio, &ink, name_x, row, name_w, fg);
-        else ak_type(&ink, name_x, row, piece->id, &name);
-        ak_type(&ink, kind_x, row, piece->op, &kind);
+        else argand_kit_type(&ink, name_x, row, piece->id, &name);
+        argand_kit_type(&ink, kind_x, row, piece->op, &kind);
         int box[4];
         piece_box(studio, piece, box);
-        ak_textf(&ink, place_x, row, fg, "%d,%d", box[0], box[1]);
-        ak_textf(&ink, size_x, row, fg, "%d\xc3\x97%d", box[2], box[3]);
-        if (words_w >= 8) { words_of(piece, false, line, sizeof line); ak_type(&ink, words_x, row, line, &words); }
-        if (moves(piece)) ak_glyph(&ink, name_x - 1, row, "\xe2\x97\x86", s->d, none);
-        ak_hits_add(hits, &ink, sx + 1, row, sw - 2, 1, HIT_ROW, index);
+        argand_kit_textf(&ink, place_x, row, fg, "%d,%d", box[0], box[1]);
+        argand_kit_textf(&ink, size_x, row, fg, "%d\xc3\x97%d", box[2], box[3]);
+        if (words_w >= 8) { words_of(piece, false, line, sizeof line); argand_kit_type(&ink, words_x, row, line, &words); }
+        if (moves(piece)) argand_kit_glyph(&ink, name_x - 1, row, "\xe2\x97\x86", s->d, none);
+        argand_kit_hits_add(hits, &ink, sx + 1, row, sw - 2, 1, HIT_ROW, index);
     }
     paint_thumb(&ink, sx + sw - 2, top, rows, count, studio->pieces.sheet_scroll);
     static const char *const hints[] = {
@@ -346,9 +346,9 @@ ArgandResult pieces_sheet_paint(const void *state, ArgandPaintContext *paint, Ar
         "up down \xc2\xb7 enter: its details \xc2\xb7 r: name it \xc2\xb7 [ ]: back, forward \xc2\xb7 ctrl+d: copy \xc2\xb7 delete \xc2\xb7 esc: close",
         "enter: details \xc2\xb7 r: name \xc2\xb7 [ ]: back, forward \xc2\xb7 delete \xc2\xb7 esc: close", "enter \xc2\xb7 r: name \xc2\xb7 [ ] \xc2\xb7 delete \xc2\xb7 esc"};
     int says = 0;
-    while (says < 3 && ak_measure(hints[says], 0) > sw - 6) ++says;
-    const AkType hint = {.fg = s->dim, .max = sw - 6};
-    ak_type(&ink, sx + 3, sy + sh - 2, studio->pieces.naming ? "type its name \xc2\xb7 enter keeps it \xc2\xb7 esc: as it was" : hints[says], &hint);
+    while (says < 3 && argand_kit_measure(hints[says], 0) > sw - 6) ++says;
+    const ArgandKitType hint = {.fg = s->dim, .max = sw - 6};
+    argand_kit_type(&ink, sx + 3, sy + sh - 2, studio->pieces.naming ? "type its name \xc2\xb7 enter keeps it \xc2\xb7 esc: as it was" : hints[says], &hint);
     return ARGAND_RESULT_OK;
 }
 
@@ -366,7 +366,7 @@ ArgandResult pieces_sheet_event(void *state, ArgandEventContext *context, const 
         const bool control = (event->data.key.modifiers & ARGAND_MOD_CONTROL) != 0;
         if (code == ARGAND_KEY_ESCAPE) { studio_escape(studio, event); return ARGAND_RESULT_OK; }
         if (studio->pieces.naming) {
-            if (ak_key_types(event)) reply->consume = false;    /* its text is the name */
+            if (argand_kit_key_types(event)) reply->consume = false;  /* its text is the name */
             else (void)piece_naming_key(studio, event);
             return ARGAND_RESULT_OK;
         }
@@ -390,7 +390,7 @@ ArgandResult pieces_sheet_event(void *state, ArgandEventContext *context, const 
         if (studio->pieces.naming) piece_naming_text(studio, event->data.text.data, event->data.text.count);
     } else if (event->kind == ARGAND_EVENT_WHEEL) studio->pieces.sheet_scroll += event->data.wheel.dy * 3;
     else if (event->kind == ARGAND_EVENT_POINTER_DOWN && positioned) {
-        const AkHit *hit = ak_hits_at(&studio->pieces.hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->pieces.hits, at.x, at.y);
         const int before = studio->selected;
         piece_naming_end(studio, true);
         if (!hit) studio->pieces.close = true;

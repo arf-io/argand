@@ -1,6 +1,6 @@
 #include "side.h"
 
-#if defined(AK_WEB_PAGE) || defined(__wasm__)
+#if defined(ARGAND_KIT_WEB_PAGE) || defined(__wasm__)
 
 bool side_give(Exhibit *exhibit, ArgandTimeUs now, ArgandCellSize size) { (void)exhibit; (void)now; (void)size; return false; }
 bool side_there(void) { return false; }

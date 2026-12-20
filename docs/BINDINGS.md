@@ -10,12 +10,12 @@ too. The rules they share are in [ABI.md](ABI.md) and
 ## Versions, and moving from version 1
 
 The CMake package, the Rust crate `argand`, the Python distribution `argand`
-and the npm package `@arf-io/argand` use version `0.3.0`. The names in code are
+and the npm package `@arf-io/argand` use version `0.4.0`. The names in code are
 the ones they had before: a Rust program says `use argand::...`, a Python
 program `import argand`. The packages were called `argand`, `argand` and
 `@arf-io/argand` before: change the name where a project lists what it
 depends on, and in TypeScript where it imports. Go applications
-require `github.com/arf-io/argand/bindings/go` at `v0.3.0`.
+require `github.com/arf-io/argand/bindings/go` at `v0.4.0`.
 Append `/v3` to the module portion of import paths, including the
 `cmd/argand-config` tool. Rebuild native consumers against an ABI 3 SDK
 prefix. Select matching complete or minimal profiles for the native SDK

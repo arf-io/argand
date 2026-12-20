@@ -1,4 +1,5 @@
 #include <argand/modal.h>
+#include <argand/popover.h>
 
 #include "allocator.h"
 #include "controls_internal.h"
@@ -14,6 +15,8 @@ typedef struct ModalLayer {
     ArgandAllocator allocator;
     ArgandModalLayerOptions options;
     ArgandNodeId stack, mount;
+    bool popover;                    /* It stands beside pop's anchor instead of at its bounds. */
+    ArgandPopoverOptions pop;
 } ModalLayer;
 
 ARGAND_DECLARE_ALIGNMENT(ModalStack);
@@ -99,9 +102,63 @@ static ArgandResult measure_layer(const void *value, ArgandMeasureContext *conte
     return measure_all(context,bounds,out);
 }
 
+/* Where a popover's content goes in a layer of `area`, the layer's placement `self` and the anchor's `anchor`
+ * (NULL with none) both from one arrangement, for content of `content` cells. */
+static bool popover_rect(const ModalLayer *layer, const ArgandPlacement *self, const ArgandPlacement *anchor,
+                         ArgandCellSize content, ArgandPlaced *out)
+{
+    const ArgandPopoverOptions *pop = &layer->pop;
+    ArgandCellRect beside = pop->at;
+    if (pop->anchor.tree) {
+        if (!anchor) return false;
+        beside = (ArgandCellRect){{anchor->surface.bounds.origin.x - self->surface.bounds.origin.x,
+                                   anchor->surface.bounds.origin.y - self->surface.bounds.origin.y}, anchor->surface.bounds.size};
+    }
+    const ArgandCellSize want = {pop->size.columns ? pop->size.columns : content.columns,
+                                 pop->size.rows ? pop->size.rows : content.rows};
+    const ArgandCellRect area = {{0,0},self->surface.bounds.size};
+    return argand_place(beside,want,area,pop->side,pop->align,out) == ARGAND_RESULT_OK;
+}
+
+/* The content's own size: the largest any child of the layer measured. */
+static ArgandResult content_size(ArgandLayoutContext *context, ArgandCellSize *out)
+{
+    *out = (ArgandCellSize){0,0};
+    ArgandNodeId child = {0};
+    for (;;) {
+        ArgandResult result = argand_layout_child_after(context,child,&child);
+        if (result != ARGAND_RESULT_OK) return result;
+        if (!child.tree) return ARGAND_RESULT_OK;
+        ArgandCellSize preferred;
+        if ((result = argand_layout_child_size(context,child,&preferred)) != ARGAND_RESULT_OK) return result;
+        if (preferred.columns > out->columns) out->columns = preferred.columns;
+        if (preferred.rows > out->rows) out->rows = preferred.rows;
+    }
+}
+
+static ArgandResult arrange_popover(const ModalLayer *layer, ArgandLayoutContext *context)
+{
+    ArgandCellSize content;
+    ArgandResult result = content_size(context,&content);
+    if (result != ARGAND_RESULT_OK) return result;
+    const ArgandPlacement *self = argand_layout_placement(context,layer->mount);
+    if (!self) return ARGAND_RESULT_OK;
+    /* The anchor is laid out before the popover (valid_popover sees to it), so this arrangement has placed it. */
+    const ArgandPlacement *anchor = layer->pop.anchor.tree ? argand_layout_placement(context,layer->pop.anchor) : NULL;
+    ArgandPlaced placed;
+    if (!popover_rect(layer,self,anchor,content,&placed)) return ARGAND_RESULT_OK;
+    ArgandNodeId child = {0};
+    for (;;) {
+        if ((result = argand_layout_child_after(context,child,&child)) != ARGAND_RESULT_OK) return result;
+        if (!child.tree) return ARGAND_RESULT_OK;
+        if ((result = argand_layout_place(context,child,placed.rect,0,NULL)) != ARGAND_RESULT_OK) return result;
+    }
+}
+
 static ArgandResult arrange_layer(const void *value, ArgandLayoutContext *context, ArgandCellSize size)
 {
     const ModalLayer *layer = value;
+    if (layer->popover) return arrange_popover(layer,context);
     const ArgandCellRect bounds = layer->options.bounds.size.columns && layer->options.bounds.size.rows ?
         layer->options.bounds : (ArgandCellRect){{0,0},size};
     ArgandNodeId child = {0};
@@ -136,7 +193,12 @@ static ArgandResult event_layer(void *value, ArgandEventContext *context, const 
     switch (event->kind) {
     case ARGAND_EVENT_POINTER_DOWN: case ARGAND_EVENT_POINTER_MOVE: case ARGAND_EVENT_POINTER_UP: case ARGAND_EVENT_WHEEL:
         /* Reached only outside the content: the layer covers everything beneath. */
-        if (argand_event_phase(context) == ARGAND_EVENT_TARGET) reply->consume = true;
+        if (argand_event_phase(context) != ARGAND_EVENT_TARGET) return ARGAND_RESULT_OK;
+        reply->consume = true;
+        /* A press outside a popover asks for it to close. */
+        if (event->kind == ARGAND_EVENT_POINTER_DOWN && layer->popover && !layer->pop.stay &&
+            layer->options.dismissible && top_layer(layer))
+            return argand_event_emit(context,ARGAND_INTENT_MODAL_DISMISS,(ArgandByteView){0});
         return ARGAND_RESULT_OK;
     case ARGAND_EVENT_KEY:
         if (event->data.key.state == ARGAND_KEY_RELEASE || !top_layer(layer)) return ARGAND_RESULT_OK;
@@ -358,4 +420,93 @@ ArgandResult argand_modal_settle(ArgandTree *tree, ArgandNodeId node)
     ArgandResult result = argand_modal_top(tree,node,&top);
     if (result != ARGAND_RESULT_OK || argand_node_null(top) || inside(tree,tree->focus,top)) return result;
     return argand_tree_set_focus(tree,top);
+}
+
+/* An anchor the popover can stand beside: in the stack, not in the layer at `from` or any above it, and laid out
+ * before the popover `layer` (zero for one about to be pushed, the stack's last child): the stack places its
+ * children before any of them lays out, and then the layout goes through each child's part in turn. */
+static bool valid_popover(const ArgandTree *tree, const ModalStack *stack, ArgandNodeId node, size_t from,
+                          ArgandNodeId layer, const ArgandPopoverOptions *pop)
+{
+    if ((unsigned)pop->side > (unsigned)ARGAND_PLACE_LEFT || (unsigned)pop->align > (unsigned)ARGAND_ALIGN_END) return false;
+    if (!pop->anchor.tree) return true;
+    if (argand_node_validate(tree,pop->anchor) != ARGAND_RESULT_OK || !inside(tree,pop->anchor,node)) return false;
+    for (size_t i = from; i < stack->count; ++i)
+        if (inside(tree,pop->anchor,stack->layers[i])) return false;
+    uint32_t part = pop->anchor.slot;
+    while (part != node.slot && tree->nodes[part].parent != node.slot) part = tree->nodes[part].parent;
+    if (part == node.slot || part == pop->anchor.slot || !layer.tree) return true;
+    for (uint32_t slot = tree->nodes[node.slot].first; slot != ARGAND_NO_SLOT; slot = tree->nodes[slot].next) {
+        if (slot == part) return true;
+        if (slot == layer.slot) return false;
+    }
+    return false;
+}
+
+ArgandResult argand_popover_push(ArgandTree *tree, ArgandNodeId node, const ArgandPopoverOptions *options, ArgandNodeId *out)
+{
+    if (!tree || !options || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    ModalStack *stack;
+    ArgandResult result = get_stack(tree,node,&stack);
+    if (result != ARGAND_RESULT_OK) return result;
+    prune(tree,stack);
+    if (!valid_popover(tree,stack,node,stack->count,(ArgandNodeId){0},options)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandModalLayerOptions layer = {.dismissible=true};
+    if ((result = argand_modal_push(tree,node,&layer,out)) != ARGAND_RESULT_OK) return result;
+    ModalLayer *state = tree->nodes[out->slot].state;
+    state->popover = true;
+    state->pop = *options;
+    return ARGAND_RESULT_OK;
+}
+
+static ArgandResult get_popover(const ArgandTree *tree, ArgandNodeId node, ModalLayer **out)
+{
+    void *state;
+    const ArgandResult result = argand_control_lookup(tree,node,&layer_ops,&state);
+    if (result != ARGAND_RESULT_OK) return result;
+    if (!((ModalLayer *)state)->popover) return ARGAND_RESULT_INVALID_ARGUMENT;
+    *out = state;
+    return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_popover_set(ArgandTree *tree, ArgandNodeId node, const ArgandPopoverOptions *options)
+{
+    if (!tree || !options) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    ModalLayer *layer;
+    ArgandResult result = get_popover(tree,node,&layer);
+    if (result != ARGAND_RESULT_OK) return result;
+    ModalStack *stack;
+    if ((result = get_stack(tree,layer->stack,&stack)) != ARGAND_RESULT_OK) return result;
+    prune(tree,stack);
+    const int32_t index = layer_index(stack,node);
+    if (index < 0 || !valid_popover(tree,stack,layer->stack,(size_t)index,node,options)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    layer->pop = *options;
+    argand_tree_dirty(tree,ARGAND_INVALIDATE_LAYOUT);
+    return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_popover_placed(const ArgandTree *tree, ArgandNodeId node, ArgandPlaced *out)
+{
+    if (!tree || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
+    ModalLayer *layer;
+    const ArgandResult result = get_popover(tree,node,&layer);
+    if (result != ARGAND_RESULT_OK) return result;
+    /* The last publication's answer, worked out again from what it placed. */
+    const ArgandPlacement *self = argand_tree_placement(tree,node);
+    ArgandCellSize content = {0,0};
+    bool shown = false;
+    for (uint32_t slot = tree->nodes[node.slot].first; slot != ARGAND_NO_SLOT; slot = tree->nodes[slot].next) {
+        const ArgandPlacement *child = argand_tree_placement(tree,argand_node_ref(tree,slot));
+        if (!child) continue;
+        shown = true;
+        if (child->preferred.columns > content.columns) content.columns = child->preferred.columns;
+        if (child->preferred.rows > content.rows) content.rows = child->preferred.rows;
+    }
+    const ArgandPlacement *anchor = layer->pop.anchor.tree ? argand_tree_placement(tree,layer->pop.anchor) : NULL;
+    ArgandPlaced placed;
+    if (!self || !shown || !popover_rect(layer,self,anchor,content,&placed)) return ARGAND_RESULT_OUT_OF_RANGE;
+    *out = placed;
+    return ARGAND_RESULT_OK;
 }

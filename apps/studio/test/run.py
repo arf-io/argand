@@ -585,7 +585,7 @@ def check_published(work, out):
     they open as the one list of glyph styles names them, and a name neither list has is refused."""
     expect('opened' in out and '47 pieces' in out, out)
     print('  ' + out.strip())
-    fixture = os.path.join(HERE, 'fixtures', 'published-every-kind.nocturne.json')  # earlier
+    fixture = os.path.join(HERE, 'fixtures', 'published-every-kind.argand.json')
     with open(fixture) as f:
         text = f.read()
     expect('"layout": "upper-lower"' in text, 'the fixture no longer names a glyph style as the earlier Argand Stage did')
@@ -1270,7 +1270,7 @@ def picker_hex(grid):
 
 
 def prepare_colors_idle(work):
-    ENV['AK_SCRIPT_TRACE'] = '1'
+    ENV['ARGAND_KIT_SCRIPT_TRACE'] = '1'
 
 
 def check_colors_idle(work, out):
@@ -2583,7 +2583,7 @@ def check_escape(work, out):
         script = os.path.join(work, what + '.script')
         with open(script, 'w') as f:
             f.write('\n'.join(lines) + '\n')
-        run = subprocess.run([STUDIO, '--size', '120x36'] + args + ['--script', script], cwd=work, env=dict(ENV, AK_SCRIPT_TRACE='1'),
+        run = subprocess.run([STUDIO, '--size', '120x36'] + args + ['--script', script], cwd=work, env=dict(ENV, ARGAND_KIT_SCRIPT_TRACE='1'),
                              capture_output=True, text=True, timeout=patient(600))
         expect(run.returncode == 0, f'{what}: Argand Stage exited with {run.returncode}:\n{run.stderr[-3000:]}')
         return [line for line in run.stderr.split('\n') if line.startswith(('states: ', 'in:', 'escape: '))]
@@ -3134,7 +3134,7 @@ def build_c(root, target, env):
 def build_rust(root, target, env):
     cargo = tool('cargo')
     crate = os.path.join(target, 'rust')
-    os.symlink(os.path.join(root, 'bindings', 'rust'), os.path.join(crate, 'argand-0.3.0'))
+    os.symlink(os.path.join(root, 'bindings', 'rust'), os.path.join(crate, 'argand-0.4.0'))
     # The binding's own lock, so an offline build finds every dependency already fetched.
     shutil.copy(os.path.join(root, 'bindings', 'rust', 'Cargo.lock'), os.path.join(crate, 'Cargo.lock'))
     cache = os.environ.get('ARGAND_STUDIO_TEST_CARGO_TARGET') or os.path.join(os.path.dirname(STUDIO), 'export-cargo')
@@ -4880,7 +4880,7 @@ def submission(work, source):
     status, said = check('names-a-feed', dict(good, feed='tidewatch'), fed)
     expect(status == 0 and said.get('feed_left_out') == 'tidewatch' and tree(fed) == files, f"an exhibit's feed was run or published: {status} {said}")
     # A screen with every kind of piece on it.
-    with open(os.path.join(source, 'fixtures', 'published-every-kind.nocturne.json'), 'rb') as f:  # earlier
+    with open(os.path.join(source, 'fixtures', 'published-every-kind.argand.json'), 'rb') as f:
         status, said = check('every-kind', f.read(), os.path.join(work, 'every'))
     expect(status == 0 and said['pieces'] == 47, f'the screen of every kind was not taken: {said}')
 
@@ -5077,7 +5077,7 @@ def main():
     if a.test in ('starters', 'fields', 'readable', 'packs', 'looks'):
         command = [studio, {'starters': '--starters', 'fields': '--check-fields', 'readable': '--check-layout', 'packs': '--check-packs', 'looks': '--check-looks'}[a.test]]
     elif a.test == 'published':
-        command = [studio, '--check-open', os.path.join(source, 'fixtures', 'published-every-kind.nocturne.json')]  # earlier
+        command = [studio, '--check-open', os.path.join(source, 'fixtures', 'published-every-kind.argand.json')]
     elif a.test == 'choices':
         # Fonts for the lettering resources: the TheDraw font of the scene examples, and the outline font of the Go tests.
         root = os.path.join(source, '..', '..', '..')

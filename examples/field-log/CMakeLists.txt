@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandFieldLog LANGUAGES C)
 
-find_package(Argand 0.3 CONFIG REQUIRED)
+find_package(Argand 0.4 CONFIG REQUIRED)
 if(NOT TARGET Argand::posix_host)
     message(FATAL_ERROR "Field Log requires the installed Argand POSIX host")
 endif()

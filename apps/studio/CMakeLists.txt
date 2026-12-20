@@ -1,8 +1,8 @@
 add_executable(argand-stage main.c studio.c catalog.c stage.c form.c layers.c pieces.c library.c timeline.c codegen.c project.c vocab.c sj.c resources.c colors.c relations.c packs.c board.c examples.c fonts.c import.c save.c escape.c slider.c typing.c words.c grids.c colorpicker.c)
 target_link_libraries(argand-stage PRIVATE argand_kit argand_exhibits Argand::graph Argand::simulation)
 argand_app_program(argand-stage)
-if(AK_WEB_PAGE)
-    target_compile_definitions(argand-stage PRIVATE AK_WEB_PAGE)
+if(ARGAND_KIT_WEB_PAGE)
+    target_compile_definitions(argand-stage PRIVATE ARGAND_KIT_WEB_PAGE)
 else()
     target_sources(argand-stage PRIVATE submission.c)
 endif()
@@ -47,7 +47,7 @@ target_include_directories(argand-stage PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../p
 
 # Each test is test/NAME.script run in a fresh directory (HOME and
 # XDG_DATA_HOME inside it), then checked by test/run.py.
-if(NOT AK_WEB_PAGE AND Python3_Interpreter_FOUND)
+if(NOT ARGAND_KIT_WEB_PAGE AND Python3_Interpreter_FOUND)
     set(studio_tests select_cover keyed_select big_screen layout starters looks board every_kind fields editors timeline interaction pages restart library demo logs inkin resources materials submission readable choices published packs pack_sheet pack_follow pack_levels pack_base shelf_components examples gallery_values gallery_script gallery_sample menu unsaved desk_keys help save_sheet screen_name one_press escape nothing_lost dropped code_view command_line numbers colors colors_idle few_colors typing copying pack_broken pictures wheel matches)
     foreach(test ${studio_tests})
         add_test(NAME studio_${test}

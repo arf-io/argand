@@ -5,7 +5,7 @@ package main
 import (
 	"fmt"
 
-	nocturne "github.com/arf-io/nocturne-sdk/bindings/go/v2"
+	argand "github.com/arf-io/argand/bindings/go"
 )
 
 const title = "Harbour"
@@ -14,7 +14,7 @@ const title = "Harbour"
 const page = `{"op":"box","id":"page","kind":"column"}`
 
 func main() {
-	scene, _ := nocturne.NewScene()
+	scene, _ := argand.NewScene()
 	quote := '"'
 	_ = scene.Command(page)
 	_ = scene.Command(`{"op":"label","id":"caption",` +

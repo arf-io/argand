@@ -9,11 +9,11 @@
  * it is, in <data>/argand/journal. A file is written beside itself and renamed over the
  * day, so a crash leaves the old page or the new one and never half of either. A day whose file is not
  * valid UTF-8 text, is over 1 MB, or is not a plain file is shown as unreadable and is never written.
- * With AK_ANONYMOUS (shared pictures, the tests) the journal is ~/.local/share/argand/journal-anonymous,
+ * With ARGAND_KIT_ANONYMOUS (shared pictures, the tests) the journal is ~/.local/share/argand/journal-anonymous,
  * whatever XDG_DATA_HOME says, so a picture never shows or touches the person's own pages. On a web page
  * the files are /journal in the browser's storage (the page keeps them; see site/src/js/site.mjs). That
  * file system has no directory listing and no rename: days are found by asking for each date, and a file
- * is written whole, which the page makes appear all at once. AK_TODAY=YYYY-MM-DD fixes today's date, for
+ * is written whole, which the page makes appear all at once. ARGAND_KIT_TODAY=YYYY-MM-DD fixes today's date, for
  * tests and pictures.
  *
  * Nothing that is written leaves through a command that can be traced: text goes to the scene by quiet(),
@@ -39,7 +39,7 @@
 #include <sys/types.h>
 #include <time.h>
 
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
 #include <dirent.h>
 #include <fcntl.h>
 #include <unistd.h>
@@ -203,12 +203,12 @@ static void spaced(const char *in, char *out, size_t size)
     out[n] = 0;
 }
 
-/* The date today: AK_TODAY when it is set, else the clock. */
+/* The date today: ARGAND_KIT_TODAY when it is set, else the clock. */
 static int clock_today(void)
 {
     int y, m, d;
     char tail;
-    const char *fixed = getenv("AK_TODAY");
+    const char *fixed = getenv("ARGAND_KIT_TODAY");
     if (fixed && sscanf(fixed, "%d-%d-%d%c", &y, &m, &d, &tail) == 3 && y >= 1900 && y <= 9999 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
         const int day = days_from_civil(y, (unsigned)m, (unsigned)d);
         int ry; unsigned rm, rd;
@@ -366,12 +366,12 @@ typedef struct Page {
 
 static bool journal_place(Page *page)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     snprintf(page->dir, sizeof page->dir, "/journal");
     return true;
 #else
     const char *home = getenv("HOME");
-    if (!getenv("AK_ANONYMOUS")) return ak_data_folder("journal", page->dir, sizeof page->dir);
+    if (!getenv("ARGAND_KIT_ANONYMOUS")) return argand_kit_data_folder("journal", page->dir, sizeof page->dir);
     if (!home || !home[0]) return false;
     snprintf(page->dir, sizeof page->dir, "%s/.local/share/argand/journal-anonymous", home);
     return true;
@@ -386,7 +386,7 @@ static void day_path(const Page *page, int day, char *out, size_t size)
     snprintf(out, size, "%s/%04d-%02u-%02u.txt", page->dir, y, m, d);
 }
 
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
 /* "YYYY-MM-DD.txt" and nothing else, a real date. */
 static bool day_of_name(const char *name, int *day)
 {
@@ -459,7 +459,7 @@ static void scan_days(Page *page)
 {
     page->day_count = 0;
     if (!page->have_dir) return;
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     for (int back = 0; back < 3660; ++back) {
         char path[700];
         struct stat info;
@@ -491,7 +491,7 @@ static int read_day(const Page *page, int day, char **out, size_t *length, time_
     *length = 0;
     *saved = 0;
     struct stat info;
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     if (stat(path, &info)) return errno == ENOENT ? DAY_ABSENT : DAY_UNREADABLE;
     if (!S_ISREG(info.st_mode) || info.st_size > ENTRY_LIMIT) return DAY_UNREADABLE;
     FILE *file = fopen(path, "rb");
@@ -506,7 +506,7 @@ static int read_day(const Page *page, int day, char **out, size_t *length, time_
     size_t have = 0;
     bool whole = text != NULL;
     while (whole && have <= (size_t)info.st_size) {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
         const size_t got = fread(text + have, 1, (size_t)info.st_size + 1 - have, file);
         if (!got) break;
 #else
@@ -516,7 +516,7 @@ static int read_day(const Page *page, int day, char **out, size_t *length, time_
 #endif
         have += (size_t)got;
     }
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     fclose(file);
 #else
     close(fd);
@@ -529,7 +529,7 @@ static int read_day(const Page *page, int day, char **out, size_t *length, time_
     return DAY_LOADED;
 }
 
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
 static bool make_directories(const char *path)
 {
     char partial[700];
@@ -551,7 +551,7 @@ static bool save_day(Page *page, int day, const char *text, size_t length, time_
     if (!page->have_dir || length > ENTRY_LIMIT) return false;
     char path[700];
     day_path(page, day, path, sizeof path);
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     if (!page->dir_made) { mkdir(page->dir, 0777); page->dir_made = true; }
     FILE *file = fopen(path, "wb");
     if (!file) return false;
@@ -1384,7 +1384,7 @@ static void saved_words(const Page *page, char *out, size_t size)
         struct tm local;
         const time_t t = page->saved_time;
         if (localtime_r(&t, &local)) {
-            /* the day of the clock, not of AK_TODAY: the file's time is the clock's */
+            /* the day of the clock, not of ARGAND_KIT_TODAY: the file's time is the clock's */
             const time_t now = time(NULL);
             struct tm here;
             const bool same = localtime_r(&now, &here) && here.tm_year == local.tm_year && here.tm_yday == local.tm_yday;
@@ -1440,7 +1440,7 @@ static void invite_text(int kind, int words, bool compact, char *out, size_t siz
     const char *lead = compact ? "" : "\\n\\n";
     switch (kind) {
     case INVITE_FIRST:
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
         snprintf(out, size, "%sA page for each day, kept as plain text in this browser. Begin anywhere.", lead); break;
 #else
         snprintf(out, size, "%sA page for each day, kept as plain text on this machine. Begin anywhere.", lead); break;
@@ -1676,5 +1676,5 @@ const ExhibitSpec exhibit_starwrite = {
     .id = "starwrite", .title = "STARWRITE",
     .line = "A journal under a night sky. What you write is kept in one plain text file a day, which any editor can open.",
     .medium = "prompt \xc2\xb7 backdrop \xc2\xb7 particle-view \xc2\xb7 digits \xc2\xb7 item \xc2\xb7 text-effect \xc2\xb7 panel \xc2\xb7 button",
-    .story = AK_STORY_DESERT, .document = doc_starwrite, .open = open_room, .feed = feed, .close = close_page, .input = input, .code = EXHIBIT_SOURCES_starwrite,
+    .story = ARGAND_KIT_STORY_DESERT, .document = doc_starwrite, .open = open_room, .feed = feed, .close = close_page, .input = input, .code = EXHIBIT_SOURCES_starwrite,
 };

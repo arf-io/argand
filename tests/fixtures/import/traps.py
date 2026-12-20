@@ -1,7 +1,7 @@
 """Literals a reader can get wrong, in Python."""
 import json
 
-PACK = '''{"format": "nocturne.pack.v1", "name": "mine", "version": "1.0.0",
+PACK = '''{"format": "argand.pack.v1", "name": "mine", "version": "1.0.0",
  "title": "Mine", "components": []}'''
 PLACE = '{"op":"place","pack":"mine","component":"tile","id":"tile1"}'
 WHO = "first"

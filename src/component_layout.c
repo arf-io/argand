@@ -505,12 +505,37 @@ static ArgandResult hook_blend(void *user, ArgandSurfaceBlend *cell)
     return result;
 }
 
-ArgandResult argand_render_paint_node(ArgandTree *tree, ArgandPlacement *place)
+static const ArgandPlacement *snapshot_placement(const ArgandSnapshot *snapshot, ArgandNodeId node)
+{
+    if (!snapshot || !node.tree || !argand_node_live(node.tree, node)) return NULL;
+    const ArgandPlacement *place = NULL;
+    /* Placed in this arrangement, and every ancestor with it: a reused snapshot can hold an older one's marks. */
+    for (ArgandNodeId at = node; at.tree;) {
+        if (at.slot >= snapshot->slots) return NULL;
+        const ArgandPlacement *here = &snapshot->placements[at.slot];
+        if (!here->placed || !argand_node_same(here->id, at)) return NULL;
+        if (!place) place = here;
+        at = here->parent;
+    }
+    return place;
+}
+
+const ArgandPlacement *argand_paint_placement(const ArgandPaintContext *paint, ArgandNodeId node)
+{
+    return paint ? snapshot_placement(paint->snapshot, node) : NULL;
+}
+
+const ArgandPlacement *argand_layout_placement(const ArgandLayoutContext *context, ArgandNodeId node)
+{
+    return context ? snapshot_placement(context->snapshot, node) : NULL;
+}
+
+ArgandResult argand_render_paint_node(ArgandTree *tree, const ArgandSnapshot *snapshot, ArgandPlacement *place)
 {
     const ArgandNode *node = &tree->nodes[place->id.slot];
     const ArgandCellSize assigned = place->surface.bounds.size;
     ArgandPaintContext context = {&place->surface, argand_node_owner(place->id), place,
-                                  assigned, tree->watermark, tree->motion, &tree->painting_read_time};
+                                  assigned, tree->watermark, tree->motion, &tree->painting_read_time, snapshot};
     const ArgandPaintHook *hook = node->hooked ? &node->hook : NULL;
     if (hook) tree->painting_read_time = true;   /* Its records carry the time. */
     ArgandResult result = ARGAND_RESULT_OK;

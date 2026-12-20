@@ -1,5 +1,5 @@
 // What the front page takes from the applications, checked against their sources: what it says and the programs it shows
-// (apps/front/story.h), and where each of them hangs (apps/kit/ak.h). What it draws is their cells.
+// (apps/front/story.h), and where each of them hangs (apps/kit/kit.h). What it draws is their cells.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -89,10 +89,10 @@ test('every way from one part to the next is named, and there is one for each', 
 });
 
 test('the page reads the places of the exhibits where the program writes them', () => {
-    const kit = read('apps/kit/ak.h'), front = read('site/src/js/front.mjs'), page = read('apps/front/page.c');
+    const kit = read('apps/kit/kit.h'), front = read('site/src/js/front.mjs'), page = read('apps/front/page.c');
     const number = (text, name) => Number(text.match(new RegExp(`\\b${name} = (\\d+)`))[1]);
-    assert.equal(number(front, 'SCREEN'), number(kit, 'AK_SCREEN_NUMBERS'));
-    const head = Number(page.match(/float numbers\[(\d+) \+ MAX_SCREENS \* AK_SCREEN_NUMBERS\]/)[1]);
+    assert.equal(number(front, 'SCREEN'), number(kit, 'ARGAND_KIT_SCREEN_NUMBERS'));
+    const head = Number(page.match(/float numbers\[(\d+) \+ MAX_SCREENS \* ARGAND_KIT_SCREEN_NUMBERS\]/)[1]);
     assert.equal(number(front, 'HEAD'), head);
     assert.equal(number(front, 'PLAYED'), head - 2);
     assert.equal(number(front, 'GLYPHS'), head - 1);
@@ -102,5 +102,5 @@ test('the page draws cells and nothing else', () => {
     const layers = read('site/src/js/layers.mjs'), exported = [...layers.matchAll(/^export (?:class|const|function) (\w+)/gm)].map(m => m[1]);
     assert.deepEqual(exported.sort(), ['CellLayer', 'LayerCanvas', 'cellPixels']);
     assert.equal([...layers.matchAll(/\.drawArrays\(/g)].length, 1, 'one way to draw: a grid of cells');
-    assert.doesNotMatch(read('site/src/js/front.mjs'), /drawArrays|createShader|AK_DRAWS/);
+    assert.doesNotMatch(read('site/src/js/front.mjs'), /drawArrays|createShader|ARGAND_KIT_DRAWS/);
 });

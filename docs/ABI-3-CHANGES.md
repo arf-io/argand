@@ -150,3 +150,22 @@ rebuilt against these. What else such a program can notice:
 | A window transition's polygon of more than 64 points: `ARGAND_RESULT_INVALID_ARGUMENT` | `ARGAND_RESULT_OUT_OF_RANGE`; no polygon, or fewer than three points, stays `ARGAND_RESULT_INVALID_ARGUMENT` |
 | A post to a status area holding 48 messages: `ARGAND_RESULT_OUT_OF_RANGE` | the oldest finished message, expired or dismissed, makes room; `ARGAND_RESULT_OUT_OF_RANGE` only when every message kept is queued, shown or important and not yet acknowledged |
 | `argand_simulation_restore` of a capture made by the second release | `ARGAND_RESULT_INVALID_ARGUMENT`: a capture is now version 2 and carries the limits |
+
+## One namespace, the kit's too
+
+The kit that the Studio, the Gallery, the front page and the exhibits are built with (the CMake package `ArgandKit`,
+headers in `include/argand-kit/`) had a prefix of its own. Its names are the SDK's now:
+
+| Was | Now |
+|---|---|
+| `ak_` functions, `Ak` types, `AK_` macros (`ak_app_run`, `AkApp`, `AK_FRAME_US` ...) | `argand_kit_`, `ArgandKit`, `ARGAND_KIT_` (`argand_kit_app_run`, `ArgandKitApp`, `ARGAND_KIT_FRAME_US`) |
+| `aw_` exports and `AW_` macros of a kit page on the web (`aw_frame`, `aw_cells`, `AW_EXPORT` ...) | `argand_kit_web_`, `ARGAND_KIT_WEB_` (`argand_kit_web_frame`, `argand_kit_web_cells`, `ARGAND_KIT_WEB_EXPORT`) |
+| `ak.h`, `ak_run.h`, `ak_sky.h`, `ak_harness.h` | `kit.h`, `kit_run.h`, `kit_sky.h`, `kit_harness.h` |
+| the settings `AK_TRACE`, `AK_ANONYMOUS`, `AK_TODAY`, `AK_ZONE`, `AK_COLORS` ... | `ARGAND_KIT_TRACE`, `ARGAND_KIT_ANONYMOUS`, `ARGAND_KIT_TODAY`, `ARGAND_KIT_ZONE`, `ARGAND_KIT_COLORS` ... |
+
+## Nothing from before the first release is read
+
+Settings, data folders, screen file endings, project and pack schemas, formula names and the importer's calls, imports
+and project marks are read only under Argand's names. Names from before Argand's first release are not read any more.
+`tools/name.py` rewrites the repository it is in: run in a branch of this one, or copied into a program's own
+`tools/` folder, it puts the names right there, the kit's earlier names with them.

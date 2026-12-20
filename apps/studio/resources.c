@@ -456,7 +456,7 @@ void file_path_clean(const char *path, char *full, size_t capacity)
 
 void file_unseen(const char *path, const char *reason, char *why, size_t capacity)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     (void)path; (void)reason;
     snprintf(why, capacity, "This page cannot see files on your machine. Drop the file on Argand Stage, or choose it with the button at the bottom right.");
 #else

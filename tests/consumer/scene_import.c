@@ -196,7 +196,7 @@ static void exports(void)
     /* A damaged carried project is said, and the commands are still read. */
     size_t length;
     char *c = read_file(ARGAND_IMPORT_FIXTURES "/export/main.c", &length);
-    const char *mark = strstr(c, "nocturne-project-base64 begin");  /* earlier */
+    const char *mark = strstr(c, "argand-project-base64 begin");
     char *payload = mark ? strstr(mark, "\n// ") : NULL;
     CHECK(payload != NULL);
     if (payload) {

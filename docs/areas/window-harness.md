@@ -20,20 +20,20 @@ GLib.
 
 | Header | What it gives you |
 |---|---|
-| [`ak_run.h`](../../apps/kit/ak_run.h) | The run session: `ak_run` (open, loop, close), `ak_run_open` and `ak_run_step` for an application that owns its loop, `ak_run_attach` and `ak_run_detach` for a harness at run time, `ak_run_available` (the harness kinds this build can open), `ak_run_last_origin` (which harness the last input came from) |
-| [`ak_glib.h`](../../apps/kit/ak_glib.h) | `ak_run_glib_source`: the run as a `GSource`, for an application with its own GLib loop |
-| [`ak_harness.h`](../../apps/kit/ak_harness.h) | The interface a harness implements, for a host the kit does not have |
-| [`ak.h`](../../apps/kit/ak.h) | `ak_app_run`, the simpler entry point the Gallery, Argand Stage and the front page use; it takes the same flags |
+| [`kit_run.h`](../../apps/kit/kit_run.h) | The run session: `argand_kit_run` (open, loop, close), `argand_kit_run_open` and `argand_kit_run_step` for an application that owns its loop, `argand_kit_run_attach` and `argand_kit_run_detach` for a harness at run time, `argand_kit_run_available` (the harness kinds this build can open), `argand_kit_run_last_origin` (which harness the last input came from) |
+| [`kit_glib.h`](../../apps/kit/kit_glib.h) | `argand_kit_run_glib_source`: the run as a `GSource`, for an application with its own GLib loop |
+| [`kit_harness.h`](../../apps/kit/kit_harness.h) | The interface a harness implements, for a host the kit does not have |
+| [`kit.h`](../../apps/kit/kit.h) | `argand_kit_app_run`, the simpler entry point the Gallery, Argand Stage and the front page use; it takes the same flags |
 
-The library is `ArgandKit::kit`. Its build option is `AK_GUI`:
+The library is `ArgandKit::kit`. Its build option is `ARGAND_KIT_GUI`:
 
-| `AK_GUI` | Meaning |
+| `ARGAND_KIT_GUI` | Meaning |
 |---|---|
 | `AUTO` (default) | Build the window harness when `pkg-config` finds `gtk4`. |
 | `ON` | The same, and stop with an error when it does not. |
 | `OFF` | No window harness and no GTK. |
 
-Without the harness the kit builds as before, `ak_glib.h` is not
+Without the harness the kit builds as before, `kit_glib.h` is not
 installed, and `--gui` is refused with the message "--gui is not
 available: this build has no window harness (GTK 4 was not found)" and
 exit status 1.
@@ -62,7 +62,7 @@ Enter, Escape, Backspace, the keypad and F1 to F12 as named keys, and
 printable keys with their text. The pointer is id 1 at the cell under it,
 and one wheel notch is one step of the wheel at the cell the pointer was
 last over. Hooks see which harness an input came from
-(`AkOrigin`).
+(`ArgandKitOrigin`).
 
 Two rules keep a terminal and a window from undoing each other:
 
@@ -81,7 +81,7 @@ Two rules keep a terminal and a window from undoing each other:
 
 ## Checking what the window shows
 
-`AK_GTK_CAPTURE=FILE.png` renders the window through GTK's own renderer
+`ARGAND_KIT_GTK_CAPTURE=FILE.png` renders the window through GTK's own renderer
 once a second after the first frame is shown, and once more as the window
 closes. A `%d` in the name numbers the images (`000`, `001`, ...).
 Together with `--dump`-style cell files this checks a window with no one
@@ -105,30 +105,30 @@ target_link_libraries(hello PRIVATE ArgandKit::kit)
 ```
 
 ```c
-#include "ak_run.h"
+#include "kit_run.h"
 
 int main(int argc, char **argv)
 {
     ArgandTree *tree = NULL;
     /* ... argand_tree_create, mount the components ... */
-    const AkRunOptions options = {.name = "hello", .tree = tree, .matte = {10, 10, 16, 255}, .size = {40, 4}};
-    const int status = ak_run(&options, &argc, argv);   /* hello --gui opens a window */
+    const ArgandKitRunOptions options = {.name = "hello", .tree = tree, .matte = {10, 10, 16, 255}, .size = {40, 4}};
+    const int status = argand_kit_run(&options, &argc, argv);   /* hello --gui opens a window */
     argand_tree_destroy(tree);
     return status;
 }
 ```
 
-An application with its own GLib loop opens the run with `ak_run_open`
-and attaches `ak_run_glib_source(run)` to its context instead of calling
-`ak_run`.
+An application with its own GLib loop opens the run with `argand_kit_run_open`
+and attaches `argand_kit_run_glib_source(run)` to its context instead of calling
+`argand_kit_run`.
 
 From Rust, the binding's `kit` feature declares the run session in
 `argand::raw` and links the installed kit. An application that owns its
-loop opens the run over its tree with `ak_run_open`, waits on
-`ak_run_poll_fds` until `ak_run_next_deadline`, and calls `ak_run_step`
-until `ak_run_done`; with a window, each step takes the window's pending
-events itself, so no GLib loop is needed. `ak_run_available` says whether this build has the
-window; where it does not, `ak_run_open` with `AK_HARNESS_GUI` returns
+loop opens the run over its tree with `argand_kit_run_open`, waits on
+`argand_kit_run_poll_fds` until `argand_kit_run_next_deadline`, and calls `argand_kit_run_step`
+until `argand_kit_run_done`; with a window, each step takes the window's pending
+events itself, so no GLib loop is needed. `argand_kit_run_available` says whether this build has the
+window; where it does not, `argand_kit_run_open` with `ARGAND_KIT_HARNESS_GUI` returns
 `ARGAND_RESULT_UNSUPPORTED_CAPABILITY`, and with no display
 `ARGAND_RESULT_TRANSPORT_FAILED`. The binding's `tests/kit.rs` runs a tree
 headless and reads its cells back from `--dump`.
@@ -148,4 +148,4 @@ cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH="$PWD/install" && cmake --build 
 | Test | What it checks |
 |---|---|
 | `kit_run` (applications) | On a pseudoterminal: one tick and one publish per step, signal dispositions restored, harnesses attached and detached, focus reports asked for in a terminal alone, keys and reserved keys with their origin, the clipboard (OSC 52), URL refusal, lending the terminal to a child and taking it back, headless counts, and every refused flag combination, including `--gui` in a build without GTK |
-| `kit_window` (applications, builds with GTK 4) | Under its own Xvfb: the captured window against the frame's cells (size, the background of every cell, block elements and Braille by pixel position, wide glyphs, text not blank); keys, pointer and wheel sent through XTest reach the tree with the window as their origin; the same capture and input when the application steps the run from a loop of its own, with no GLib loop (`ak-probe --own-loop`); closing the window ends the run; `--tui --gui` shows the same backgrounds and glyphs in the terminal and the window, translucent cells included; a terminal focus-out beside a window cancels nothing; the terminal lent while a window button is held; the Oblique Sky moves from capture to capture. Skips (status 77) without Xvfb, libX11 or libXtst |
+| `kit_window` (applications, builds with GTK 4) | Under its own Xvfb: the captured window against the frame's cells (size, the background of every cell, block elements and Braille by pixel position, wide glyphs, text not blank); keys, pointer and wheel sent through XTest reach the tree with the window as their origin; the same capture and input when the application steps the run from a loop of its own, with no GLib loop (`kit-probe --own-loop`); closing the window ends the run; `--tui --gui` shows the same backgrounds and glyphs in the terminal and the window, translucent cells included; a terminal focus-out beside a window cancels nothing; the terminal lent while a window button is held; the Oblique Sky moves from capture to capture. Skips (status 77) without Xvfb, libX11 or libXtst |

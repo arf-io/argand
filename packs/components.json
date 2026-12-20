@@ -2643,6 +2643,263 @@
    ]
   },
   {
+   "name": "Menu",
+   "group": "Controls",
+   "what": "A bar of names whose lists drop open below them, with lists beside their rows and a list at the pointer.",
+   "words": [
+    "menu",
+    "bar",
+    "dropdown",
+    "submenu",
+    "context"
+   ],
+   "looks": [
+    {
+     "name": "Bar",
+     "words": [],
+     "from": {
+      "starter": "Menu"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Tabs",
+   "group": "Controls",
+   "what": "A row of names, each with its own page below, and a list for the names that do not fit.",
+   "words": [
+    "tabs",
+    "pages",
+    "sections",
+    "notebook"
+   ],
+   "looks": [
+    {
+     "name": "Row",
+     "words": [],
+     "from": {
+      "starter": "Tabs"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Slider",
+   "group": "Controls",
+   "what": "One value, or a range between two, dragged, stepped or typed.",
+   "words": [
+    "slider",
+    "range",
+    "volume",
+    "number",
+    "track"
+   ],
+   "looks": [
+    {
+     "name": "Track",
+     "words": [],
+     "from": {
+      "starter": "Slider"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Split",
+   "group": "Controls",
+   "what": "Parts side by side or stacked, with edges that drag, step and go back on a double press.",
+   "words": [
+    "split",
+    "pane",
+    "panes",
+    "divider",
+    "resize"
+   ],
+   "looks": [
+    {
+     "name": "Edges",
+     "words": [],
+     "from": {
+      "starter": "Split"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Tooltip",
+   "group": "Controls",
+   "what": "Tips that show beside what they tell of when the pointer rests there, or the keys bring the focus there.",
+   "words": [
+    "tooltip",
+    "tip",
+    "hint",
+    "hover",
+    "help"
+   ],
+   "looks": [
+    {
+     "name": "Tips",
+     "words": [],
+     "from": {
+      "starter": "Tooltip"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Popover",
+   "group": "Controls",
+   "what": "A card beside what opened it, on the side that has room, closed by Escape or a press outside it.",
+   "words": [
+    "popover",
+    "popup",
+    "flyout",
+    "dropdown",
+    "card"
+   ],
+   "looks": [
+    {
+     "name": "Beside",
+     "words": [],
+     "from": {
+      "starter": "Popover"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Accordion",
+   "group": "Controls",
+   "what": "Titles that open their sections below them, one at a time or many, sharing the rows or not.",
+   "words": [
+    "accordion",
+    "collapse",
+    "expand",
+    "disclosure",
+    "sections"
+   ],
+   "looks": [
+    {
+     "name": "Sections",
+     "words": [],
+     "from": {
+      "starter": "Accordion"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Breadcrumb",
+   "group": "Controls",
+   "what": "A path along the top row; parts that do not fit fold into an ellipsis that lists them.",
+   "words": [
+    "breadcrumb",
+    "path",
+    "crumbs",
+    "trail",
+    "navigation"
+   ],
+   "looks": [
+    {
+     "name": "Path",
+     "words": [],
+     "from": {
+      "starter": "Breadcrumb"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Pages",
+   "group": "Controls",
+   "what": "Page numbers along one row; the ones that do not fit fold into an ellipsis.",
+   "words": [
+    "pages",
+    "pagination",
+    "page",
+    "numbers",
+    "paging"
+   ],
+   "looks": [
+    {
+     "name": "Numbers",
+     "words": [],
+     "from": {
+      "starter": "Pages"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Toasts",
+   "group": "Controls",
+   "what": "Notification cards that come and go in a corner over the content, the newest nearest it.",
+   "words": [
+    "toasts",
+    "toast",
+    "snackbar",
+    "notifications",
+    "alerts",
+    "cards"
+   ],
+   "looks": [
+    {
+     "name": "Cards",
+     "words": [],
+     "from": {
+      "starter": "Toasts"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Command palette",
+   "group": "Controls",
+   "what": "Everything a program can do, found by typing: a query over the commands, the best matches first.",
+   "words": [
+    "palette",
+    "command",
+    "commands",
+    "search",
+    "find",
+    "fuzzy",
+    "launcher",
+    "quick",
+    "open"
+   ],
+   "looks": [
+    {
+     "name": "Commands",
+     "words": [],
+     "from": {
+      "starter": "Command palette"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
    "name": "Colour picker",
    "group": "Controls",
    "what": "Choose a colour by typing it, dragging it, or taking it from a palette or from what goes with another.",

@@ -147,7 +147,7 @@ static void keep_proven(Project *project, SjBuffer *report, int line)
         shown(project->note, value, sizeof value);
         say(report, "line %d: the carried project's note, %zu bytes, %s, taken", line, strlen(project->note), value);
     }
-    say(report, "line %d: the carried project's colour story, %s, taken", line, ak_story(project->story)->name);
+    say(report, "line %d: the carried project's colour story, %s, taken", line, argand_kit_story(project->story)->name);
     if (project->seconds_chosen) say(report, "line %d: the carried project's timeline length, %g s, taken", line, project->seconds);
     else say(report, "line %d: the carried project chose no timeline length; the screen's own is used", line);
 }
@@ -390,7 +390,7 @@ static bool look_taken(Project *project, const char *command)
     member_text(command, "colors", colors, sizeof colors);
     member_text(command, "made", made, sizeof made);
     if (!project_glyphs_valid(glyphs) || !project_colors_valid(colors)) return false;
-    if (made[0] && (argand_page_palette_find(made, &story) != ARGAND_RESULT_OK || story >= AK_STORY_COUNT)) return false;
+    if (made[0] && (argand_page_palette_find(made, &story) != ARGAND_RESULT_OK || story >= ARGAND_KIT_STORY_COUNT)) return false;
     if (made[0]) project->story = (int)story;
     snprintf(project->glyphs, sizeof project->glyphs, "%s", glyphs);
     snprintf(project->colors, sizeof project->colors, "%s", colors);
@@ -671,7 +671,7 @@ bool import_source(const char *name, const char *source, size_t length, Project 
     for (int i = 0; i < 10; i += 2) if (!strcmp(language, language_names[i])) language_label = language_names[i + 1];
 
     Project project;
-    project_init(&project, "imported", 96, 28, AK_STORY_VELVET);
+    project_init(&project, "imported", 96, 28, ARGAND_KIT_STORY_VELVET);
     bool from_project = false;
     /* A project carried in the comments, when its scene is the file's. */
     const uint32_t carried = ok ? argand_json_field(j, 0, "project") : ARGAND_JSON_NONE;
@@ -1007,7 +1007,7 @@ bool studio_import(Studio *studio, const char *path)
     studio->code_stale = true;
     studio->unsaved = true;
     studio->edited = false;       /* nothing of the person's yet: the program can be read again */
-    ak_story_set(studio->project.story, studio->now);
+    argand_kit_story_set(studio->project.story, studio->now);
     timeline_settle(studio);
     /* The first line of the report on the status line; the rest stays in the import sheet. */
     char first[220];

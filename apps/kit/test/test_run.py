@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The run session's checks on a pseudoterminal: ak-probe with a pty as its terminal.
+"""The run session's checks on a pseudoterminal: kit-probe with a pty as its terminal.
 
     test_run.py PROBE
 

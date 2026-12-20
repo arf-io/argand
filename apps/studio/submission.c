@@ -144,7 +144,7 @@ static bool plays(Studio *studio, const char *preview, Verdict *verdict)
         if (preview && k % 8 == 0) {
             char path[1100];
             if ((size_t)snprintf(path, sizeof path, "%s/preview-%d.cells", preview, k / 4) >= sizeof path ||
-                !ak_dump_frame(studio->frame, (ArgandRgba){0, 0, 0, 255}, path)) return cannot(verdict, "A preview cannot be written in %s.", preview);
+                !argand_kit_dump_frame(studio->frame, (ArgandRgba){0, 0, 0, 255}, path)) return cannot(verdict, "A preview cannot be written in %s.", preview);
         }
     }
     if (!drawn) return refuse(verdict, "The screen is empty: nothing is drawn in its first four seconds.", NULL);

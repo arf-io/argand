@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandPromptCatalog LANGUAGES C)
 
-find_package(Argand 0.3 CONFIG REQUIRED)
+find_package(Argand 0.4 CONFIG REQUIRED)
 
 add_executable(prompt_catalog main.c looks.c)
 target_link_libraries(prompt_catalog PRIVATE Argand::argand)

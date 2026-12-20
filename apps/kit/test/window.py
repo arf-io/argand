@@ -4,8 +4,8 @@
     window.py PROBE GALLERY
 
 Starts its own X server (Xvfb, on a display number it picks) and runs
-ak-probe and the Gallery with --gui on it, GTK on X11 with its cairo
-renderer. AK_GTK_CAPTURE writes what the window shows to a PNG, which is
+kit-probe and the Gallery with --gui on it, GTK on X11 with its cairo
+renderer. ARGAND_KIT_GTK_CAPTURE writes what the window shows to a PNG, which is
 compared with the frame's cells: the size, the background of every cell,
 block elements and braille by where their pixels are, and that text cells
 are not blank. Keyboard and pointer input go through the X server with
@@ -109,7 +109,7 @@ class Picture:
         self.oy = (self.height - self.scale * rows * CELL_H) / 2
 
     def box(self, x, y, columns=1):
-        """Device pixel edges of a cell, as ak_gtk.c rounds them."""
+        """Device pixel edges of a cell, as kit_gtk.c rounds them."""
         cw, ch = self.scale * CELL_W, self.scale * CELL_H
         return (round(self.ox + cw * x), round(self.oy + ch * y), round(self.ox + cw * (x + columns)), round(self.oy + ch * (y + 1)))
 
@@ -530,7 +530,7 @@ def window_alone(work, env, x):
     """--gui alone: the capture against the frame, one driver, and the step rate."""
     log, capture, final = (os.path.join(work, n) for n in ("alone.log", "alone.png", "alone.cells"))
     run = subprocess.run([PROBE, "--log", log, "--fixture", "--final", final, "--steps", "300", "--gui", "--size", "80x24"],
-                         env=dict(env, AK_GTK_CAPTURE=capture), cwd=work, capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
+                         env=dict(env, ARGAND_KIT_GTK_CAPTURE=capture), cwd=work, capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
     text = open(log).read() if os.path.exists(log) else ""
     s = summary(text)
     check("window alone: exits 0", run.returncode == 0, run.stderr.decode()[-500:])
@@ -546,7 +546,7 @@ def window_alone(work, env, x):
     changed = [line for line in text.splitlines() if line.startswith("signal ")]
     check("window alone: only SIGPIPE changed, to ignored, by GTK", changed == ["signal 13 changed: handler (nil) -> 0x1"] or
           changed == ["signal 13 changed: handler 0x0 -> 0x1"], changed)
-    if not check("window alone: AK_GTK_CAPTURE wrote the window", os.path.exists(capture)):
+    if not check("window alone: ARGAND_KIT_GTK_CAPTURE wrote the window", os.path.exists(capture)):
         return
     picture = Picture(capture, 80, 24)
     check("window alone: the capture is 80x24 cells of 9x19 pixels", (picture.width, picture.height) == (720, 456),
@@ -561,7 +561,7 @@ def window_input(work, env, x):
     log = os.path.join(work, "input.log")
     proc = subprocess.Popen([PROBE, "--log", log, "--fixture", "--steps", "100000", "--gui", "--size", "80x24"], env=env, cwd=work,
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(os.path.join(work, "input.err"), "w"))
-    window = x.find("ak-probe")
+    window = x.find("kit-probe")
     if not check("input: the window is on the display", window is not None):
         proc.kill()
         return
@@ -606,9 +606,9 @@ def window_own_loop(work, env, x):
     """--gui stepped by a loop of the application's own: the window paints and takes input."""
     log, capture, final = (os.path.join(work, n) for n in ("own.log", "own.png", "own.cells"))
     proc = subprocess.Popen([PROBE, "--log", log, "--fixture", "--final", final, "--steps", "100000", "--own-loop", "--gui",
-                             "--size", "80x24"], env=dict(env, AK_GTK_CAPTURE=capture), cwd=work, stdin=subprocess.DEVNULL,
+                             "--size", "80x24"], env=dict(env, ARGAND_KIT_GTK_CAPTURE=capture), cwd=work, stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=open(os.path.join(work, "own.err"), "w"))
-    window = x.find("ak-probe")
+    window = x.find("kit-probe")
     if not check("own loop: the window is on the display", window is not None):
         proc.kill()
         return
@@ -639,7 +639,7 @@ def window_own_loop(work, env, x):
     rate = (int(s.get("steps", "1")) - 1) / (span / 1e6) if span else 0
     print("     the application's loop ran %s steps over %.2f s: %.1f steps per second" % (s.get("steps"), span / 1e6, rate))
     check("own loop: steps follow the frame clock, not a busy loop (75 per second at most)", 0 < rate <= 75, rate)
-    if not check("own loop: AK_GTK_CAPTURE wrote the window", os.path.exists(capture)):
+    if not check("own loop: ARGAND_KIT_GTK_CAPTURE wrote the window", os.path.exists(capture)):
         return
     picture = Picture(capture, 80, 24)
     compare_fixture(picture, read_cells(final), "own loop", (10, 12, 20), translucent_row=5)
@@ -650,7 +650,7 @@ def window_close(work, env, x):
     log = os.path.join(work, "close.log")
     proc = subprocess.Popen([PROBE, "--log", log, "--steps", "100000", "--gui"], env=env, cwd=work, stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    window = x.find("ak-probe")
+    window = x.find("kit-probe")
     time.sleep(0.3)
     if window:
         x.close_window(window)
@@ -667,7 +667,7 @@ def both(work, env, x):
     """--tui --gui on a pseudoterminal: the terminal's screen and the window show the same cells."""
     log, capture, final = (os.path.join(work, n) for n in ("both.log", "both.png", "both.cells"))
     term = Pty([PROBE, "--log", log, "--fixture", "--final", final, "--steps", "240", "--tui", "--gui"],
-               dict(env, AK_GTK_CAPTURE=capture), work)
+               dict(env, ARGAND_KIT_GTK_CAPTURE=capture), work)
     status = term.finish(60)
     text = open(log).read() if os.path.exists(log) else ""
     s = summary(text)
@@ -702,7 +702,7 @@ def both(work, env, x):
           not bg_mismatch, bg_mismatch[:8])
     painted = sum(1 for (cx, cy), (t, f, b) in grid.items() if b is not None)
     check("both: the terminal painted every cell in 24-bit colour", painted == 3000, painted)
-    print("     cells where the frame dump (ak_dump_frame) differs from the terminal: %d %s" %
+    print("     cells where the frame dump (argand_kit_dump_frame) differs from the terminal: %d %s" %
           (len(dump_differs), dump_differs[:3]))
     blank = [(cx, cy) for (cx, cy), (scalar, fg, bg, lead) in cells.items()
              if lead and scalar > 0x20 and not 0x2500 <= scalar <= 0x28FF and picture.ink(cx, cy, 1, picture.corner(cx, cy)) == 0]
@@ -714,7 +714,7 @@ def focus_report(work, env, x):
     log = os.path.join(work, "focus.log")
     term = Pty([PROBE, "--log", log, "--fixture", "--steps", "100000", "--tui", "--gui"], env, work)
     term.pump(1.0)
-    window = x.find("ak-probe")
+    window = x.find("kit-probe")
     if not check("focus: the window is on the display", window is not None):
         term.write(b"q")
         term.finish(10)
@@ -777,7 +777,7 @@ def lend_while_pressed(work, env, x):
     term = Pty([PROBE, "--log", log, "--fixture", "--steps", "100000", "--lend", "sleep 1", "--lend-on-press", "--tui", "--gui"],
                env, work)
     term.pump(0.5)
-    window = x.find("ak-probe")
+    window = x.find("kit-probe")
     if not check("lend: the window is on the display", window is not None):
         term.write(b"q")
         term.finish(10)
@@ -815,7 +815,7 @@ def attach_later(work, env, x):
     log = os.path.join(work, "later.log")
     term = Pty([PROBE, "--log", log, "--fixture", "--steps", "100000", "--glib", "--attach-gui-at", "60", "--tui"], env, work)
     attached = wait_for(log, "attach-gui result=0", 15, term)
-    window = x.find("ak-probe") if attached else None
+    window = x.find("kit-probe") if attached else None
     if not check("attach later: the window opened at step 60", window is not None, open(log).read()[-300:] if os.path.exists(log) else ""):
         term.write(b"q")
         term.finish(10)
@@ -847,7 +847,7 @@ def detach_in_step(work, env, x):
     log = os.path.join(work, "detach.log")
     proc = subprocess.Popen([PROBE, "--log", log, "--steps", "100000", "--detach-on-x", "--gui"], env=env, cwd=work,
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(os.path.join(work, "detach.err"), "w"))
-    window = x.find("ak-probe")
+    window = x.find("kit-probe")
     if window:
         check("detach in a step: the window takes input", ready(x, window, log))
         x.focus(window)
@@ -885,7 +885,7 @@ def motion(work, env, x):
     """A starfield with exposure trails keeps moving in the window."""
     pattern = os.path.join(work, "oblique-%d.png")
     proc = subprocess.Popen([GALLERY, "--exhibit", "oblique", "--inside", "--gui", "--size", "100x30"],
-                            env=dict(env, AK_GTK_CAPTURE=pattern), cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            env=dict(env, ARGAND_KIT_GTK_CAPTURE=pattern), cwd=work, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=open(os.path.join(work, "oblique.err"), "w"))
     # The capture timer can sample the same painted frame twice when the
     # renderer is slow. Leave room for repeats while looking for two moves.

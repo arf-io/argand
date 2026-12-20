@@ -1,8 +1,8 @@
 #ifndef ARGAND_STUDIO_H
 #define ARGAND_STUDIO_H
 
-#include "ak.h"
-#include "ak_sky.h"
+#include "kit.h"
+#include "kit_sky.h"
 #include "examples.h"
 #include "project.h"
 #include "sj.h"
@@ -123,7 +123,7 @@ int slide_knob(const Slide *slide, double value, int width);
 /* The value at a cell; from is the value the drag began with. */
 double slide_value(const Slide *slide, double from, int cell, int width);
 /* One line. knob is the cell it is drawn in, or -1 for none; set says the value is the person's, not a default. */
-void slide_paint(const AkInk *ink, int x, int y, int width, const Slide *slide, int knob, bool set, bool focus);
+void slide_paint(const ArgandKitInk *ink, int x, int y, int width, const Slide *slide, int knob, bool set, bool focus);
 
 enum { LAYER_BASICS, LAYER_LAYOUT, LAYER_STYLE, LAYER_MOTION, LAYER_DATA, LAYER_INTERACTION, LAYER_COUNT };
 extern const char *const layer_names[LAYER_COUNT];
@@ -153,13 +153,13 @@ typedef struct PieceList {
     char name[48];
     bool want, close;
     ArgandNodeId layer, node;
-    AkHits hits;
+    ArgandKitHits hits;
 } PieceList;
 
 typedef struct Studio {
     ArgandTree *tree;
     ArgandNodeId node;
-    AkSky *sky;
+    ArgandKitSky *sky;
     ArgandTimeUs now;
     ArgandCellSize size;
 
@@ -204,7 +204,7 @@ typedef struct Studio {
     int view_x, view_y, view_cols, view_rows, pan_x, pan_y;
     int pan_grab_x, pan_grab_y, pan_from_x, pan_from_y;
     int timeline_x, timeline_y, timeline_w, lane_x, lane_w;
-    AkHits hits;
+    ArgandKitHits hits;
 
     int selected, hover;
     int part;                   /* the part of the selected piece the desk edits, -1 the piece itself */
@@ -222,7 +222,7 @@ typedef struct Studio {
     int pointer_x, pointer_y;
     bool guide_x_on, guide_y_on;
     int guide_x, guide_y;
-    AkSpring sel[4], light_x, light_y, sheet;
+    ArgandKitSpring sel[4], light_x, light_y, sheet;
 
     /* The desk, and the All options sheet on a modal layer. One value is
      * edited as text at a time, in edit_form. */
@@ -285,7 +285,7 @@ typedef struct Studio {
     ColorSheet colors;
     int picker_x, picker_y, picker_focus, picker_scroll;
     char picker_filter[40];
-    AkHits options_hits, picker_hits;
+    ArgandKitHits options_hits, picker_hits;
 
     /* The code sheet. */
     bool sheet_open, help_open;
@@ -314,7 +314,7 @@ typedef struct Studio {
     bool want_leave, close_leave, leave_from_sheet;
     int leave_kind, leave_index, leave_focus;
     char leave_path[1024], leave_hash[64];
-    AkHits leave_hits;
+    ArgandKitHits leave_hits;
     int menu_focus;
     char import_path[1024], import_error[300];
     int import_scroll;
@@ -330,7 +330,7 @@ typedef struct Studio {
     NameEdit save_name;
     int save_focus, save_share;
     char save_error[160];
-    AkHits save_hits;
+    ArgandKitHits save_hits;
     char library_name[64];      /* the name its library file was last saved under: another one moves the file */
     /* The screen's name being typed, at the top of the window. */
     bool naming;
@@ -375,9 +375,9 @@ int timeline_hit_lane(void);
 enum { DESK_FIRST = 1 };    /* the first row of a piece's details that takes the focus: x, under its heading */
 /* How much of a bar h rows tall the list takes; it is painted at the bar's foot, and adds its hits by these ids. */
 int pieces_height(const Studio *studio, int h);
-void pieces_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h, int hit_row, int hit_all, int hit_area);
+void pieces_paint(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h, int hit_row, int hit_all, int hit_area);
 /* The tab beside the shelf and the details: every piece on the screen, by what it says or what it was placed as. */
-void pieces_tab_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h, int hit_row, int hit_area);
+void pieces_tab_paint(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h, int hit_row, int hit_area);
 /* A name for a person: never empty, whatever the piece is. */
 void piece_title(const Piece *piece, char *out, size_t capacity);
 /* Select the next piece down the list (1), or up it (-1), from the last to the first again. */
@@ -393,7 +393,7 @@ void piece_naming_end(Studio *studio, bool keep);
 bool piece_naming_key(Studio *studio, const ArgandEvent *event);
 void piece_naming_text(Studio *studio, const char *text, size_t count);
 /* The selected piece's name, or the one being typed, in w cells; the cells used. */
-int piece_name_paint(const Studio *studio, const AkInk *ink, int x, int y, int w, ArgandRgba fg);
+int piece_name_paint(const Studio *studio, const ArgandKitInk *ink, int x, int y, int w, ArgandRgba fg);
 /* studio.c: select a piece (-1 none); put the focus on a row of the desk; a key pressed with the focus on the stage. */
 void studio_select(Studio *studio, int index);
 void studio_look_close(Studio *studio);       /* the examples over the stage go */
@@ -437,7 +437,7 @@ void name_edit_start(NameEdit *edit, const char *name);
 void name_edit_text(NameEdit *edit, const char *text, size_t count);
 /* True when it used the key. */
 bool name_edit_key(NameEdit *edit, const ArgandEvent *event);
-void name_edit_paint(const AkInk *ink, int x, int y, int w, const NameEdit *edit, bool focused);
+void name_edit_paint(const ArgandKitInk *ink, int x, int y, int w, const NameEdit *edit, bool focused);
 /* Save was asked for: written at once when the screen has a file, else the Save sheet opens. */
 void studio_save_asked(struct Studio *studio);
 void studio_save_as(struct Studio *studio);
@@ -632,13 +632,13 @@ ArgandResult colors_event(void *state, ArgandEventContext *context, const Argand
 /* form.c: the desk and the options sheet. */
 void form_build(Studio *studio, Form *form);
 /* The rows in a rectangle, scrolled; describe adds each option's description where there is room. */
-void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int w, int h, AkHits *hits, bool describe);
+void form_paint(Studio *studio, Form *form, const ArgandKitInk *ink, int x, int y, int w, int h, ArgandKitHits *hits, bool describe);
 /* Lay the rows out at width w from column x: every label, value and description whole, wrapped. */
 void form_layout(Studio *studio, Form *form, int x, int w);
 /* The text a row's value reads as (what the layout wraps). */
 void form_value_text(Studio *studio, const Form *form, const Row *row, int index, char *out, size_t capacity);
 /* The desk: the selection's name and its form. */
-void desk_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h);
+void desk_paint(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h);
 /* A press on a form's hit (see form_hit); x is the window column. */
 void form_press(Studio *studio, Form *form, int data, int x, int y, bool secondary);
 bool form_key(Studio *studio, Form *form, const ArgandEvent *event);
@@ -702,7 +702,7 @@ bool form_take_file(Studio *studio, const char *path, bool in_use);
 /* Whether the message at the bottom is still shown: a long one stays as long as it takes to read. */
 bool status_fresh(const Studio *studio, ArgandTimeUs now);
 /* The message at the bottom, in as many rows as it needs. */
-void status_lines(const AkInk *ink, const char *text, ArgandRgba color);
+void status_lines(const ArgandKitInk *ink, const char *text, ArgandRgba color);
 /* Text at the end of a line being typed: whole characters, nothing that is not one; and the last one taken back. */
 void line_add(char *line, size_t capacity, const char *text, size_t count);
 void line_back(char *line);
@@ -736,7 +736,7 @@ void picker_open(Studio *studio, Form *form, const Row *row, int x, int y);
 /* Keeps the length being typed, as Enter does. */
 void timeline_keep(Studio *studio);
 void lanes_build(Studio *studio);
-void timeline_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h);
+void timeline_paint(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h);
 bool lane_read(const char *json, Lane *lane);
 char *lane_write(const Lane *lane, bool integer);
 double lane_sample(const Lane *lane, double seconds);
@@ -876,7 +876,7 @@ void board_close(void);
 /* Other looks than these, by another lot. */
 void board_shuffle(ArgandTimeUs now);
 /* Painted in this box, with a hit for each tile (data: its number, -1 the thing itself) and for "other looks". */
-void board_paint(const AkInk *ink, int x, int y, int w, int h, AkHits *hits, int hit_tile, int hit_shuffle);
+void board_paint(const ArgandKitInk *ink, int x, int y, int w, int h, ArgandKitHits *hits, int hit_tile, int hit_shuffle);
 void board_focus(int tile);
 int board_focused(void);
 /* The pack item, or the starter, a tile of the board shows as it is; -1 for none. */
@@ -956,7 +956,7 @@ void studio_escape(Studio *studio, const ArgandEvent *event);
 const char *studio_escape_says(const Studio *studio);
 /* Try the screen out, or design it again. */
 void studio_use_screen(Studio *studio, bool use);
-/* With AK_SCRIPT_TRACE set, prints what a person is in when it changed. */
+/* With ARGAND_KIT_SCRIPT_TRACE set, prints what a person is in when it changed. */
 void studio_states_trace(const Studio *studio);
 /* The desk is about to turn to a part or a resource of what it shows, and back to where it was before that. */
 void studio_deeper(Studio *studio);

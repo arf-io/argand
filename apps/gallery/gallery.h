@@ -3,15 +3,15 @@
 
 #include "exhibit.h"
 #include "look.h"
-#include "ak.h"
-#include "ak_sky.h"
+#include "kit.h"
+#include "kit_sky.h"
 
 enum { GALLERY_MAX_EXHIBITS = 32 };
 
 typedef struct Gallery {
     ArgandTree *tree;
     ArgandNodeId hall;
-    AkSky *sky;
+    ArgandKitSky *sky;
     ArgandTimeUs now;
     ArgandCellSize size;
     void *hall_state;

@@ -84,7 +84,7 @@ func writeAtomically(path string, write func(io.Writer) error) error {
 }
 
 // dumpFrame writes one line per cell, "x y scalar fg bg lead", in decimal,
-// the format of ak_dump_frame: colours flattened over an opaque matte, a cell
+// the format of argand_kit_dump_frame: colours flattened over an opaque matte, a cell
 // with no visible glyph is scalar 32, a continuation cell has lead 0.
 func dumpFrame(frame argand.SceneFrame, matte argand.Color, path string) error {
 	size, err := frame.Size()

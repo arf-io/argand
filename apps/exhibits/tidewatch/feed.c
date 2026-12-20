@@ -575,7 +575,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
     add(&batch, "{\"op\":\"plot\",\"id\":\"cores\",\"data\":[");
     const int shown_cores = tide->have_cpu ? tide->cores : 0;
     for (int i = 0; i < shown_cores; ++i)
-        add(&batch, "%s{\"x\":%.4f,\"y\":%.3f}", i ? "," : "", (i + 0.5) / shown_cores, ak_clamp(tide->core_shown[i], 0.0, 1.0));
+        add(&batch, "%s{\"x\":%.4f,\"y\":%.3f}", i ? "," : "", (i + 0.5) / shown_cores, argand_kit_clamp(tide->core_shown[i], 0.0, 1.0));
     add(&batch, "]},");
 
     /* Memory and swap. */
@@ -644,9 +644,9 @@ static void tidewatch_open(Exhibit *exhibit)
     /* A platform this feed cannot read shows the made-up machine, and so does
      * TIDEWATCH_DEMO in the environment, for pictures and tests. */
     tide->demo = !TIDEWATCH_PLATFORM || getenv("TIDEWATCH_DEMO");
-    /* AK_ANONYMOUS keeps the machine's name off screen, for pictures that are shared. */
+    /* ARGAND_KIT_ANONYMOUS keeps the machine's name off screen, for pictures that are shared. */
     if (tide->demo) snprintf(tide->host, sizeof tide->host, "a made-up machine");
-    else if (getenv("AK_ANONYMOUS")) snprintf(tide->host, sizeof tide->host, "this machine");
+    else if (getenv("ARGAND_KIT_ANONYMOUS")) snprintf(tide->host, sizeof tide->host, "this machine");
 #if TIDEWATCH_PLATFORM
     else if (gethostname(tide->host, sizeof tide->host - 1)) tide->host[0] = 0;
 #endif
@@ -689,6 +689,6 @@ const ExhibitSpec exhibit_tidewatch = {
     .id = "tidewatch", .title = "TIDEWATCH",
     .line = "Processors, memory, load, network and disk of the computer it runs on, twice a second. In a browser it makes the numbers up.",
     .medium = "panel \xc2\xb7 text-effect \xc2\xb7 digits \xc2\xb7 plot (braille line) \xc2\xb7 progress \xc2\xb7 label \xc2\xb7 paint",
-    .story = AK_STORY_TIDAL, .document = doc_tidewatch, .open = tidewatch_open, .feed = feed, .close = tidewatch_close, .input = tidewatch_input,
+    .story = ARGAND_KIT_STORY_TIDAL, .document = doc_tidewatch, .open = tidewatch_open, .feed = feed, .close = tidewatch_close, .input = tidewatch_input,
     .code = EXHIBIT_SOURCES_tidewatch,
 };

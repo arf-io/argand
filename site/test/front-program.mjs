@@ -36,7 +36,7 @@ Date.now = () => 1767225600000 + day.ms;
 // somebody points, turns and changes the colours.
 async function same(name, args, columns, rows) {
     const some = await start(name, args), whole = await start(name, args);
-    whole.x.aw_every_frame(1);
+    whole.x.argand_kit_web_every_frame(1);
     const acts = {80: app => app.pointer(0, columns - 12, 1), 110: app => app.pointer(0, columns >> 1, rows >> 1), 150: app => app.key(0x11000d),
                   180: app => app.pointer(0, 2, rows - 1), 200: app => app.key(0x76, 0, 'v')};
     const grid = new Uint32Array(columns * rows * 4), texts = new Map();
@@ -85,9 +85,9 @@ const places = [];
 // seconds at each, and the keys take it on from where they take it. Without --tour, nobody scrolling, it stays.
 {
     const says = (app, t, stop) => {
-        app.x.aw_every_frame(1);
+        app.x.argand_kit_web_every_frame(1);
         const cells = app.frame(t, 144, 62).cells, read = Array.from({length: 62}, (_, y) => line(cells, 144, y)).join(' ').replace(/\s+/g, ' ');
-        app.x.aw_every_frame(0);
+        app.x.argand_kit_web_every_frame(0);
         let from = 0;
         for (const word of story.stops[stop].text.split(' ')) { from = read.indexOf(word, from); if (from < 0) return false; }
         return true;
@@ -113,7 +113,7 @@ const at = async (place, columns, rows, {reduced = false, from = place} = {}) =>
     app.reduced = reduced;
     // A step of 50 ms is enough for it to settle.
     for (let i = 0; i < 80; i++) { app.scrolled(i < 20 ? from : place); app.change(i * 5e4, columns, rows); }
-    app.x.aw_every_frame(1);
+    app.x.argand_kit_web_every_frame(1);
     return {app, frame: app.frame(4e6, columns, rows), screens: app.screens()};
 };
 
@@ -124,7 +124,7 @@ for (const [columns, rows] of [[144, 62], [256, 88], [55, 62]]) {
     const before = process.cpuUsage();
     for (; t < 8; t += 1 / 60) { const change = app.change(t * 1e6, columns, rows); if (change) { pictures++; sent += change.words.length / 4; } }
     const spent = process.cpuUsage(before);
-    app.x.aw_every_frame(1);
+    app.x.argand_kit_web_every_frame(1);
     const shown = app.frame(8e6, columns, rows).cells, drawn = Array.from({length: columns * rows}, (_, k) => shown[k * 4]).filter(part).length;
     check(`${size}: the word and the sky are drawn in parts of cells`, drawn > columns, `${drawn} cells`);
     console.log(`     ${((spent.user + spent.system) / 1000 / 180).toFixed(1)} processor milliseconds a picture, in which ${Math.round(sent / pictures)} of ${columns * rows} cells change`);
@@ -193,7 +193,7 @@ for (const [columns, rows] of [[144, 62], [256, 88], [55, 62]]) {
 // count is the mean of a minute, since a few more or fewer pass the edges at any moment.
 for (const [name, args, columns, rows] of [['front', [], 144, 62], ['play', ['oblique'], 154, 43]]) {
     const app = await start(name, args), counts = [], what = args[0] ?? name;
-    app.x.aw_every_frame(1);
+    app.x.argand_kit_web_every_frame(1);
     for (const at of [5, 70, 140, 300, 900, 1800, 3600]) {
         let sum = 0;
         for (let i = 0; i < 30; i++) sum += stars(app.frame((at + i * 2) * 1e6, columns, rows).cells, columns);
@@ -205,7 +205,7 @@ for (const [name, args, columns, rows] of [['front', [], 144, 62], ['play', ['ob
 
 // Less motion: an exhibit that only moves stands still. What shows something arriving goes on showing it.
 for (const id of EXHIBITS) {
-    const app = await start('play', [id], {AK_PACE: 'display'});
+    const app = await start('play', [id], {ARGAND_KIT_PACE: 'display'});
     app.reduced = true;
     let again = 0;
     for (let i = 0; i < 300; i++) {
@@ -225,7 +225,7 @@ for (const columns of [45, 48, 55, 90, 144]) {
 
 // What a picture of each exhibit costs at the size it hangs, at its own pace and at the display's.
 for (const id of EXHIBITS) for (const pace of ['its own', "the display's"]) {
-    const app = await start('play', [id], pace === 'its own' ? {} : {AK_PACE: 'display'});
+    const app = await start('play', [id], pace === 'its own' ? {} : {ARGAND_KIT_PACE: 'display'});
     let t = 0, pictures = 0, cells = 0;
     for (let i = 0; i < 60; i++, t += 1e6 / 60) { day.ms = t / 1e3; app.change(t, 154, 43); }
     const before = process.cpuUsage();

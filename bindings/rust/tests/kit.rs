@@ -9,7 +9,7 @@ use std::fs;
 use std::ptr;
 use std::sync::Mutex;
 
-// The kit keeps one run per process (ak_run_current), so the runs here take
+// The kit keeps one run per process (argand_kit_run_current), so the runs here take
 // turns.
 static ONE_RUN: Mutex<()> = Mutex::new(());
 
@@ -86,7 +86,7 @@ fn tree_with_label(text: &str) -> *mut raw::ArgandTree {
 /// kit keeps one a process, and a second open is refused with WRONG_PHASE) and
 /// no tree destroyed under a run that still borrows it.
 struct Opened {
-    run: *mut raw::AkRun,
+    run: *mut raw::ArgandKitRun,
     tree: *mut raw::ArgandTree,
 }
 
@@ -94,7 +94,7 @@ impl Drop for Opened {
     fn drop(&mut self) {
         unsafe {
             if !self.run.is_null() {
-                raw::ak_run_close(self.run);
+                raw::argand_kit_run_close(self.run);
             }
             raw::argand_tree_destroy(self.tree);
         }
@@ -129,8 +129,8 @@ impl Argv {
     }
 }
 
-fn run_options(tree: *mut raw::ArgandTree, harnesses: u32) -> raw::AkRunOptions {
-    raw::AkRunOptions {
+fn run_options(tree: *mut raw::ArgandTree, harnesses: u32) -> raw::ArgandKitRunOptions {
+    raw::ArgandKitRunOptions {
         name: c"kit-test".as_ptr(),
         tree,
         size: SIZE,
@@ -143,13 +143,13 @@ fn run_options(tree: *mut raw::ArgandTree, harnesses: u32) -> raw::AkRunOptions 
 // a turn.
 #[test]
 fn the_harnesses_a_build_can_open_include_a_window_only_with_gtk() {
-    let kinds = unsafe { raw::ak_run_available() };
-    assert_ne!(kinds & raw::AK_HARNESS_TUI, 0, "{kinds:#x}");
-    assert_ne!(kinds & raw::AK_HARNESS_HEADLESS, 0, "{kinds:#x}");
+    let kinds = unsafe { raw::argand_kit_run_available() };
+    assert_ne!(kinds & raw::ARGAND_KIT_HARNESS_TUI, 0, "{kinds:#x}");
+    assert_ne!(kinds & raw::ARGAND_KIT_HARNESS_HEADLESS, 0, "{kinds:#x}");
     assert_eq!(
-        kinds & raw::AK_HARNESS_GUI != 0,
+        kinds & raw::ARGAND_KIT_HARNESS_GUI != 0,
         kit_has_window(),
-        "ak_run_available {kinds:#x}, kit built with GTK: {}",
+        "argand_kit_run_available {kinds:#x}, kit built with GTK: {}",
         kit_has_window()
     );
 }
@@ -170,7 +170,7 @@ fn a_headless_run_dumps_the_cells_of_its_tree() {
     };
     let options = run_options(opened.tree, 0);
     let result = unsafe {
-        raw::ak_run_open(
+        raw::argand_kit_run_open(
             &options,
             &mut argc,
             argv.pointers.as_mut_ptr(),
@@ -179,10 +179,10 @@ fn a_headless_run_dumps_the_cells_of_its_tree() {
     };
     assert_eq!(result, raw::ARGAND_RESULT_OK);
     assert!(!opened.run.is_null());
-    assert!(unsafe { raw::ak_run_headless(opened.run) });
+    assert!(unsafe { raw::argand_kit_run_headless(opened.run) });
     // The kit took its own flags out of argv and left the program's name.
     assert_eq!(argc, 1);
-    let status = unsafe { raw::ak_run_script(opened.run) };
+    let status = unsafe { raw::argand_kit_run_script(opened.run) };
     drop(opened);
     assert_eq!(status, 0);
 
@@ -227,9 +227,9 @@ fn a_window_is_refused_where_the_kit_cannot_open_one() {
         run: ptr::null_mut(),
         tree: tree_with_label("kit"),
     };
-    let options = run_options(refused.tree, raw::AK_HARNESS_GUI);
+    let options = run_options(refused.tree, raw::ARGAND_KIT_HARNESS_GUI);
     let opened = unsafe {
-        raw::ak_run_open(
+        raw::argand_kit_run_open(
             &options,
             &mut argc,
             argv.pointers.as_mut_ptr(),

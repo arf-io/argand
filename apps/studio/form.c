@@ -1142,7 +1142,7 @@ static void apply_change(Studio *studio, void *context)
         }
         else if (change->value && sj_number(change->value, &number)) {
             const Field *field = change->row->field;
-            const int cells = (int)ak_clamp(floor(number + 0.5), field->minimum, field->maximum);
+            const int cells = (int)argand_kit_clamp(floor(number + 0.5), field->minimum, field->maximum);
             /* Within the most cells a screen holds: the side being set gives way. */
             if (!strcmp(change->row->path, "columns")) {
                 project->columns = cells;
@@ -1163,7 +1163,7 @@ static void apply_change(Studio *studio, void *context)
         int least, most;
         geometry_limits(studio, change->row, &least, &most);
         /* Whatever way the number came: typed, stepped or wheeled. */
-        *slot = (int)ak_clamp(floor(value + 0.5), least, most);
+        *slot = (int)argand_kit_clamp(floor(value + 0.5), least, most);
         return;
     }
     char **target;
@@ -1180,7 +1180,7 @@ static void apply_change(Studio *studio, void *context)
     const bool across = !strcmp(change->row->path, "size.columns");
     if (held && grid_list(held->name) && (across || !strcmp(change->row->path, "size.rows")) && change->value && sj_number(change->value, &side) &&
         grid_size(*target, &columns, &rows)) {
-        const int most = grid_room(across ? rows : columns), wanted = (int)ak_clamp(floor(side + 0.5), 1, most);
+        const int most = grid_room(across ? rows : columns), wanted = (int)argand_kit_clamp(floor(side + 0.5), 1, most);
         if (grid_fit(target, held->name, across ? wanted : columns, across ? rows : wanted, grid_note, sizeof grid_note)) return;
     }
     /* A position of an absent tuple: the whole tuple first. */
@@ -1751,7 +1751,7 @@ static int measure_bytes(const char *text, size_t n)
     if (n >= sizeof buffer) n = sizeof buffer - 1;
     memcpy(buffer, text, n);
     buffer[n] = 0;
-    return ak_measure(buffer, 0);
+    return argand_kit_measure(buffer, 0);
 }
 
 /* Where a line of the value being typed starts in it. The lines are the text in order, without the spaces it was broken
@@ -1873,7 +1873,7 @@ void form_layout(Studio *studio, Form *form, int x, int w)
             /* The id, and its op beside it or under it. */
             const char *op = row->kind == ROW_RESOURCE ? resource_name(row->path) : row->path;
             const int lines = wrap(form, i, 'p', line, lx + 2, c.text_end - lx - 2, row->label);
-            if (lines == 1 && lx + 2 + ak_measure(row->label, 0) + 1 <= c.value_x) {
+            if (lines == 1 && lx + 2 + argand_kit_measure(row->label, 0) + 1 <= c.value_x) {
                 line += wrap(form, i, 'o', line, c.value_x, c.text_end - c.value_x, op);
             } else {
                 line += lines;
@@ -1887,7 +1887,7 @@ void form_layout(Studio *studio, Form *form, int x, int w)
             const int at = folds ? lx + 2 : lx;
             /* The label, whole: on the value's line when it fits before the value column, else above it. */
             const int label_lines = wrap(form, i, 'l', line, at, c.text_end - at, row->label);
-            const bool beside = label_lines == 1 && at + ak_measure(row->label, 0) < c.value_x - 1;
+            const bool beside = label_lines == 1 && at + argand_kit_measure(row->label, 0) < c.value_x - 1;
             int value_line = beside ? line : line + label_lines;
             char text[600] = "";
             int vx = c.value_x;
@@ -1906,7 +1906,7 @@ void form_layout(Studio *studio, Form *form, int x, int w)
                 form_value_text(studio, form, row, i, text, sizeof text);
                 if (row->value_kind == FIELD_COLOR && !(i == form->focus && studio->editing && studio->edit_form == form)) vx += 3;   /* the swatch */
             }
-            const bool slides = row_slides(row), shares = slides && c.track_w && ak_measure(text, 0) < c.track_x - vx;
+            const bool slides = row_slides(row), shares = slides && c.track_w && argand_kit_measure(text, 0) < c.track_x - vx;
             const int room = (row->kind == ROW_LIST ? c.text_end - 9 : shares ? c.track_x - 1 : c.value_end) - vx;
             const int value_lines = text[0] ? wrap(form, i, part, value_line, vx, room, text) : 0;
             line = value_line + (value_lines ? value_lines : beside ? 1 : 0);
@@ -1944,10 +1944,10 @@ void form_layout(Studio *studio, Form *form, int x, int w)
 
 /* ---- painting -------------------------------------------------------- */
 
-void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int w, int h, AkHits *hits, bool describe)
+void form_paint(Studio *studio, Form *form, const ArgandKitInk *ink, int x, int y, int w, int h, ArgandKitHits *hits, bool describe)
 {
     (void)describe;
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
     form_layout(studio, form, x, w - 1);
     const Columns c = columns_of(x, w - 1);
@@ -1975,48 +1975,48 @@ void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int 
         const int ry = y + top, lx = label_x(&c, row);
         if (row->kind == ROW_SECTION || row->kind == ROW_NOTE) {
             if (row->kind == ROW_NOTE && row->items > LIST_PAGE && top >= 0) {
-                ak_text(ink, x + w - 13, ry, "\xe2\x80\xb9 prev", s->dim);
-                ak_text(ink, x + w - 7, ry, "next \xe2\x80\xba", s->dim);
-                ak_hits_add(hits, ink, x + w - 13, ry, 6, 1, HIT_FORM, hit_data(form, i, SUB_UP));
-                ak_hits_add(hits, ink, x + w - 7, ry, 6, 1, HIT_FORM, hit_data(form, i, SUB_DOWN));
+                argand_kit_text(ink, x + w - 13, ry, "\xe2\x80\xb9 prev", s->dim);
+                argand_kit_text(ink, x + w - 7, ry, "next \xe2\x80\xba", s->dim);
+                argand_kit_hits_add(hits, ink, x + w - 13, ry, 6, 1, HIT_FORM, hit_data(form, i, SUB_UP));
+                argand_kit_hits_add(hits, ink, x + w - 7, ry, 6, 1, HIT_FORM, hit_data(form, i, SUB_DOWN));
             }
         } else {
             /* The row's lines: focus and a hit on each. */
             for (int k = 0; k < lines; ++k) {
                 if (top + k < 0 || top + k >= h) continue;
-                if (focus || (row->kind == ROW_PART && row->set)) ak_fill(ink, x + 1, ry + k, w - 2, 1, ak_alpha(s->raised, focus ? 0.9 : 0.95));
-                if (focus) ak_clear(ink, x + 1, ry + k, 1, 1, s->c);     /* the row the keys go to */
-                ak_hits_add(hits, ink, x + 1, ry + k, w - 2, 1, HIT_FORM, hit_data(form, i, row->kind == ROW_ACTION ? SUB_ALL : SUB_BODY));
+                if (focus || (row->kind == ROW_PART && row->set)) argand_kit_fill(ink, x + 1, ry + k, w - 2, 1, argand_kit_alpha(s->raised, focus ? 0.9 : 0.95));
+                if (focus) argand_kit_clear(ink, x + 1, ry + k, 1, 1, s->c);  /* the row the keys go to */
+                argand_kit_hits_add(hits, ink, x + 1, ry + k, w - 2, 1, HIT_FORM, hit_data(form, i, row->kind == ROW_ACTION ? SUB_ALL : SUB_BODY));
             }
         }
         if (top < 0) goto segments;
         /* What sits on the row's first line besides its text: fold marks, swatches, controls. */
         switch (row->kind) {
-        case ROW_PART: ak_glyph(ink, lx, ry, row->set ? "\xe2\x96\xb8" : " ", s->c, none); break;
-        case ROW_RESOURCE: ak_glyph(ink, lx, ry, "\xe2\x97\x87", s->c, none); break;
+        case ROW_PART: argand_kit_glyph(ink, lx, ry, row->set ? "\xe2\x96\xb8" : " ", s->c, none); break;
+        case ROW_RESOURCE: argand_kit_glyph(ink, lx, ry, "\xe2\x97\x87", s->c, none); break;
         case ROW_ACTION: break;
         case ROW_GROUP: case ROW_LIST: case ROW_ITEM: case ROW_VALUE: {
             const bool folds = row->kind == ROW_GROUP || row->kind == ROW_LIST || color_folds(row) ||
                                (row->kind == ROW_ITEM && (row->value_kind == FIELD_OBJECT || row->value_kind == FIELD_TUPLE));
-            if (folds) ak_glyph(ink, lx, ry, row->open ? "\xe2\x96\xbe" : "\xe2\x96\xb8", s->dim, none);
+            if (folds) argand_kit_glyph(ink, lx, ry, row->open ? "\xe2\x96\xbe" : "\xe2\x96\xb8", s->dim, none);
             if (row->kind == ROW_LIST) {
-                ak_fill(ink, c.text_end - 8, ry, 7, 1, ak_alpha(s->raised, 0.95));
-                ak_text(ink, c.text_end - 7, ry, "+ add", s->c);
-                ak_hits_add(hits, ink, c.text_end - 8, ry, 7, 1, HIT_FORM, hit_data(form, i, SUB_ADD));
+                argand_kit_fill(ink, c.text_end - 8, ry, 7, 1, argand_kit_alpha(s->raised, 0.95));
+                argand_kit_text(ink, c.text_end - 7, ry, "+ add", s->c);
+                argand_kit_hits_add(hits, ink, c.text_end - 8, ry, 7, 1, HIT_FORM, hit_data(form, i, SUB_ADD));
             }
             if (row->kind == ROW_ITEM) {
                 /* Move up, move down, remove: three cells each to press, side by side. */
                 const int ax = x + w - 9;
-                ak_glyph(ink, ax, ry, "\xe2\x86\x91", row->item > 0 ? s->dim : s->line, none);
-                ak_glyph(ink, ax + 3, ry, "\xe2\x86\x93", row->item + 1 < row->items ? s->dim : s->line, none);
-                ak_glyph(ink, ax + 6, ry, "\xc3\x97", s->bad, none);
-                ak_hits_add(hits, ink, ax - 1, ry, 3, 1, HIT_FORM, hit_data(form, i, SUB_UP));
-                ak_hits_add(hits, ink, ax + 2, ry, 3, 1, HIT_FORM, hit_data(form, i, SUB_DOWN));
-                ak_hits_add(hits, ink, ax + 5, ry, 3, 1, HIT_FORM, hit_data(form, i, SUB_REMOVE));
+                argand_kit_glyph(ink, ax, ry, "\xe2\x86\x91", row->item > 0 ? s->dim : s->line, none);
+                argand_kit_glyph(ink, ax + 3, ry, "\xe2\x86\x93", row->item + 1 < row->items ? s->dim : s->line, none);
+                argand_kit_glyph(ink, ax + 6, ry, "\xc3\x97", s->bad, none);
+                argand_kit_hits_add(hits, ink, ax - 1, ry, 3, 1, HIT_FORM, hit_data(form, i, SUB_UP));
+                argand_kit_hits_add(hits, ink, ax + 2, ry, 3, 1, HIT_FORM, hit_data(form, i, SUB_DOWN));
+                argand_kit_hits_add(hits, ink, ax + 5, ry, 3, 1, HIT_FORM, hit_data(form, i, SUB_REMOVE));
             }
             if (row->kind == ROW_GROUP && row->moving) {
-                ak_glyph(ink, x + w - 6, ry, "\xe2\x88\xbf", s->d, none);
-                ak_hits_add(hits, ink, x + w - 7, ry, 3, 1, HIT_FORM, hit_data(form, i, SUB_WAVE));
+                argand_kit_glyph(ink, x + w - 6, ry, "\xe2\x88\xbf", s->d, none);
+                argand_kit_hits_add(hits, ink, x + w - 7, ry, 3, 1, HIT_FORM, hit_data(form, i, SUB_WAVE));
             }
             if (row->kind != ROW_VALUE && !(row->kind == ROW_ITEM && !folds)) break;
             /* The value's line: a swatch, a pick mark, and key and wave. */
@@ -2027,21 +2027,21 @@ void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int 
                 char *value = form_value(studio, row);
                 ArgandRgba color;
                 if (value && color_rgba(value, &color)) {
-                    if (color.alpha < 255) { ak_fill(ink, c.value_x, vy, 1, 1, s->faint); ak_fill(ink, c.value_x + 1, vy, 1, 1, s->dim); }
-                    ak_fill(ink, c.value_x, vy, 2, 1, color);
+                    if (color.alpha < 255) { argand_kit_fill(ink, c.value_x, vy, 1, 1, s->faint); argand_kit_fill(ink, c.value_x + 1, vy, 1, 1, s->dim); }
+                    argand_kit_fill(ink, c.value_x, vy, 2, 1, color);
                 }
                 free(value);
-                if (color_opens(row)) ak_hits_add(hits, ink, c.value_x, vy, c.value_end - c.value_x, 1, HIT_FORM, hit_data(form, i, SUB_COLOR));
+                if (color_opens(row)) argand_kit_hits_add(hits, ink, c.value_x, vy, c.value_end - c.value_x, 1, HIT_FORM, hit_data(form, i, SUB_COLOR));
             }
-            if (picks(row) && !callbacks_none(row) && !(focus && editing)) ak_glyph(ink, c.value_end + 1, vy, "\xe2\x96\xbe", s->dim, none);
+            if (picks(row) && !callbacks_none(row) && !(focus && editing)) argand_kit_glyph(ink, c.value_end + 1, vy, "\xe2\x96\xbe", s->dim, none);
             const bool keys = (row->value_kind == FIELD_NUMBER || row->value_kind == FIELD_INTEGER ||
                                (row->value_kind == FIELD_COLOR && !row->moving)) && !row->special && row->kind == ROW_VALUE;
             if (keys && !row->screen && !row->resource && !strstr(row->path, ".expression.")) {
-                ak_glyph(ink, x + w - 3, vy, row->keyed ? "\xe2\x97\x86" : "\xe2\x97\x87", row->keyed ? s->d : s->faint, none);
-                ak_hits_add(hits, ink, x + w - 4, vy, 3, 1, HIT_FORM, hit_data(form, i, SUB_KEY));
+                argand_kit_glyph(ink, x + w - 3, vy, row->keyed ? "\xe2\x97\x86" : "\xe2\x97\x87", row->keyed ? s->d : s->faint, none);
+                argand_kit_hits_add(hits, ink, x + w - 4, vy, 3, 1, HIT_FORM, hit_data(form, i, SUB_KEY));
                 if (!row->geometry && !row->keyed && row->value_kind != FIELD_COLOR) {
-                    ak_glyph(ink, x + w - 6, vy, "\xe2\x88\xbf", s->faint, none);
-                    ak_hits_add(hits, ink, x + w - 7, vy, 3, 1, HIT_FORM, hit_data(form, i, SUB_WAVE));
+                    argand_kit_glyph(ink, x + w - 6, vy, "\xe2\x88\xbf", s->faint, none);
+                    argand_kit_hits_add(hits, ink, x + w - 7, vy, 3, 1, HIT_FORM, hit_data(form, i, SUB_WAVE));
                 }
             }
             break;
@@ -2057,7 +2057,7 @@ void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int 
                 const bool dragged = focus && studio->drag == DRAG_SLIDE && studio->scrub_form == form && !slide.ranged;
                 const int knob = dragged ? studio->slide_cell : form->track_known[i] || !slide.ranged ? slide_knob(&slide, form->track_value[i], tw) : -1;
                 slide_paint(ink, tx, sy, tw, &slide, knob, row->set, focus);
-                ak_hits_add(hits, ink, tx, sy, tw, 1, HIT_FORM, hit_data(form, i, SUB_TRACK));
+                argand_kit_hits_add(hits, ink, tx, sy, tw, 1, HIT_FORM, hit_data(form, i, SUB_TRACK));
             }
         }
         /* The text, exactly as laid out. */
@@ -2068,9 +2068,9 @@ void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int 
             if (sy < y || sy >= y + h) continue;
             ArgandRgba fg = s->text;
             switch (seg->part) {
-            case 'h': ak_spaced(ink, seg->x, sy, seg->text, s->faint); continue;
+            case 'h': argand_kit_spaced(ink, seg->x, sy, seg->text, s->faint); continue;
             case 'n': fg = row->items < 0 ? s->text : s->faint; break;
-            case 'a': fg = s->c; ak_fill(ink, seg->x - 1, sy, ak_measure(seg->text, 0) + 2, 1, ak_alpha(s->raised, 0.95)); break;
+            case 'a': fg = s->c; argand_kit_fill(ink, seg->x - 1, sy, argand_kit_measure(seg->text, 0) + 2, 1, argand_kit_alpha(s->raised, 0.95)); break;
             case 'p': fg = row->set ? s->bright : s->text; break;
             case 'o': fg = s->c; break;
             case 'l': fg = focus ? s->bright : row->set ? s->text : s->dim; break;
@@ -2079,19 +2079,19 @@ void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int 
                 /* Set here: bright, and x puts back what the component gives. */
                 fg = row->origin == PACK_ORIGIN_HERE ? s->bright : row->origin == PACK_ORIGIN_BASE ? s->dim : s->faint;
                 if (row->origin == PACK_ORIGIN_HERE) {
-                    const int ex = seg->x + ak_measure(seg->text, 0) + 2;
-                    ak_glyph(ink, ex, sy, "x", s->c, none);
-                    ak_hits_add(hits, ink, ex - 1, sy, 3, 1, HIT_FORM, hit_data(form, i, SUB_BACK));
+                    const int ex = seg->x + argand_kit_measure(seg->text, 0) + 2;
+                    argand_kit_glyph(ink, ex, sy, "x", s->c, none);
+                    argand_kit_hits_add(hits, ink, ex - 1, sy, 3, 1, HIT_FORM, hit_data(form, i, SUB_BACK));
                 }
                 break;
             case 'c': fg = row->items ? s->text : s->faint; break;
             case 's': fg = row->moving ? s->d : s->dim; break;
             case 'v':
                 if (focus && editing) {
-                    ak_fill(ink, seg->x - 1, sy, c.value_end - seg->x + 2, 1, s->ink);
+                    argand_kit_fill(ink, seg->x - 1, sy, c.value_end - seg->x + 2, 1, s->ink);
                     /* All of it chosen: typing replaces it. */
                     fg = studio->edit_all ? s->ink : s->bright;
-                    if (studio->edit_all) ak_fill(ink, seg->x, sy, ak_measure(seg->text, 0), 1, s->c);
+                    if (studio->edit_all) argand_kit_fill(ink, seg->x, sy, argand_kit_measure(seg->text, 0), 1, s->c);
                 }
                 else if (row->moving || row->keyed) fg = s->d;
                 else if (!row->set && !row->screen && !row->special) fg = s->faint;
@@ -2102,8 +2102,8 @@ void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int 
             }
             /* A name just opened for editing is selected whole: the first character typed replaces it. */
             const bool selected = seg->part == 'v' && focus && editing && studio->edit_all;
-            if (selected) ak_fill(ink, seg->x, sy, ak_measure(seg->text, 0), 1, s->c);
-            ak_text(ink, seg->x, sy, seg->text, selected ? s->ink : fg);
+            if (selected) argand_kit_fill(ink, seg->x, sy, argand_kit_measure(seg->text, 0), 1, s->c);
+            argand_kit_text(ink, seg->x, sy, seg->text, selected ? s->ink : fg);
         }
         if (focus && editing && top >= 0 && ((int)(ink->t * 2.0)) % 2 == 0) {
             int cx = c.value_x, cy = ry;
@@ -2129,8 +2129,8 @@ void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int 
                     while (n < sizeof under - 1 && ((unsigned char)next[n] & 0xc0) == 0x80) ++n;
                     snprintf(under, sizeof under, "%.*s", (int)n, next);
                 }
-                if (under[0] && cx < c.value_end) { ak_fill(ink, cx, cy, ak_measure(under, 0), 1, s->c); ak_text(ink, cx, cy, under, s->ink); }
-                else ak_glyph(ink, cx, cy, "\xe2\x96\x8f", s->c, none);
+                if (under[0] && cx < c.value_end) { argand_kit_fill(ink, cx, cy, argand_kit_measure(under, 0), 1, s->c); argand_kit_text(ink, cx, cy, under, s->ink); }
+                else argand_kit_glyph(ink, cx, cy, "\xe2\x96\x8f", s->c, none);
             }
         }
     }
@@ -2138,24 +2138,24 @@ void form_paint(Studio *studio, Form *form, const AkInk *ink, int x, int y, int 
         /* Where the visible lines sit in the whole. */
         const int len = h * h / form->line_count > 1 ? h * h / form->line_count : 1;
         const int at = (int)((double)form->scroll / (double)(form->line_count - h) * (h - len) + 0.5);
-        for (int j = 0; j < h; ++j) ak_glyph(ink, x + w - 1, y + j, j >= at && j < at + len ? "\xe2\x94\x83" : "\xe2\x94\x82", j >= at && j < at + len ? s->dim : s->line, none);
+        for (int j = 0; j < h; ++j) argand_kit_glyph(ink, x + w - 1, y + j, j >= at && j < at + len ? "\xe2\x94\x83" : "\xe2\x94\x82", j >= at && j < at + len ? s->dim : s->line, none);
     }
 }
 
 /* Text in lines no wider than w, whole; the lines used. */
-static int paint_wrapped(const AkInk *ink, int x, int y, int w, const char *text, ArgandRgba fg)
+static int paint_wrapped(const ArgandKitInk *ink, int x, int y, int w, const char *text, ArgandRgba fg)
 {
     static Form scratch;
     scratch.segment_count = 0;
     const int lines = wrap(&scratch, 0, 'd', 0, x, w, text);
-    for (int k = 0; k < scratch.segment_count; ++k) ak_text(ink, scratch.segments[k].x, y + scratch.segments[k].line, scratch.segments[k].text, fg);
+    for (int k = 0; k < scratch.segment_count; ++k) argand_kit_text(ink, scratch.segments[k].x, y + scratch.segments[k].line, scratch.segments[k].text, fg);
     return lines;
 }
 
 /* The configurator: what is selected, what it is, and its form. */
-void desk_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h)
+void desk_paint(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     char name[64] = "", kind[48] = "", words[400];
     const char *about = NULL;
     if (studio->pending_op[0]) {
@@ -2182,10 +2182,10 @@ void desk_paint(Studio *studio, const AkInk *ink, int x, int y, int w, int h)
         about = op ? op->help : NULL;
     }
     int line = y;
-    ak_text(ink, x + 2, line, name, s->bright);
+    argand_kit_text(ink, x + 2, line, name, s->bright);
     if (kind[0]) {
-        if (x + 4 + ak_measure(name, 0) + ak_measure(kind, 0) < x + w - 1) ak_text(ink, x + 4 + ak_measure(name, 0), line, kind, s->c);
-        else ak_text(ink, x + 2, ++line, kind, s->c);
+        if (x + 4 + argand_kit_measure(name, 0) + argand_kit_measure(kind, 0) < x + w - 1) argand_kit_text(ink, x + 4 + argand_kit_measure(name, 0), line, kind, s->c);
+        else argand_kit_text(ink, x + 2, ++line, kind, s->c);
     }
     ++line;
     if (about) line += paint_wrapped(ink, x + 2, line, w - 4, about, s->dim);
@@ -2320,7 +2320,7 @@ static bool commit_row(Studio *studio, Form *form)
             if (!seconds_read(typed, &number)) { studio_status(studio, true, "%s takes a time in seconds: 4, 0.25 or 250 ms.", row.label); return false; }
         } else if (!sj_number(typed, &number) || !isfinite(number)) { studio_status(studio, true, "%s takes a number.", row.label); return false; }
         asked = number;
-        if (row.field && row.field->bounded) number = ak_clamp(number, row.field->minimum, row.field->maximum);
+        if (row.field && row.field->bounded) number = argand_kit_clamp(number, row.field->minimum, row.field->maximum);
         if (row.geometry) {
             int least, most;
             geometry_limits(studio, &row, &least, &most);
@@ -2395,7 +2395,7 @@ static double row_number(const Studio *studio, const Row *row)
 
 static void set_number(Studio *studio, const Row *row, double number)
 {
-    if (row->field && row->field->bounded) number = ak_clamp(number, row->field->minimum, row->field->maximum);
+    if (row->field && row->field->bounded) number = argand_kit_clamp(number, row->field->minimum, row->field->maximum);
     if (row->value_kind == FIELD_INTEGER) number = floor(number + 0.5);
     char text[64], *current = form_value(studio, row);
     sj_number_text(number, text, sizeof text);
@@ -2785,7 +2785,7 @@ static bool row_key(Studio *studio, Form *form, const ArgandEvent *event)
         return true;
     }
     /* Typing over a focused value replaces it: digits for a number, anything for text or a colour. */
-    if (ak_key_types(event) && (row.kind == ROW_VALUE || row.kind == ROW_ITEM) && code != ' ') {
+    if (argand_kit_key_types(event) && (row.kind == ROW_VALUE || row.kind == ROW_ITEM) && code != ' ') {
         const FieldKind kind = row.value_kind;
         /* A point starts a number that takes a fraction; on a whole one it steps the playhead, as anywhere else. */
         const bool digit = (code >= '0' && code <= '9') || code == '-' || code == '+' || (code == '.' && (kind == FIELD_NUMBER || row_seconds(&row)));
@@ -2832,7 +2832,7 @@ void form_wave(Studio *studio, Form *form)
     if (!value || !sj_number(value, &v)) { if (row.field->fallback[0]) sj_number(row.field->fallback, &v); }
     free(value);
     double low = v * 0.5, high = v;
-    if (row.field->bounded) { low = ak_clamp(low, row.field->minimum, row.field->maximum); high = ak_clamp(high, row.field->minimum, row.field->maximum); }
+    if (row.field->bounded) { low = argand_kit_clamp(low, row.field->minimum, row.field->maximum); high = argand_kit_clamp(high, row.field->minimum, row.field->maximum); }
     if (low == high) high = low + 1.0;
     char a[32], b[32], wave[200];
     sj_number_text(low, a, sizeof a);

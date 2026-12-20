@@ -1,6 +1,6 @@
 // A hand-written screen in TypeScript: template literals, + joins and a
 // regular expression with quotes in it, read without running it.
-import { Scene } from "@arf-io/nocturne-sdk";
+import { Scene } from "@arf-io/argand";
 
 const TITLE = "Harbour";
 /* '{"op":"label"}' in a comment is not a command. */

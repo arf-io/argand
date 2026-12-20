@@ -106,8 +106,8 @@ fn main() {
     if kit {
         builder = builder
             .allowlist_type("Ak.*")
-            .allowlist_function("ak_.*")
-            .allowlist_var("AK_.*");
+            .allowlist_function("argand_kit_.*")
+            .allowlist_var("ARGAND_KIT_.*");
     }
     let mut headers = Vec::new();
     for dir in includes.lines().filter(|line| !line.is_empty()) {
@@ -143,9 +143,9 @@ fn main() {
         .into_iter()
         .map(|name| format!("#include <argand/{name}>\n"))
         .collect::<String>();
-    // The kit's run session and the interface a harness implements; ak_glib.h
+    // The kit's run session and the interface a harness implements; kit_glib.h
     // is left out: it names GLib's types, and an application that owns its loop
-    // needs only ak_run_poll_fds, ak_run_next_deadline and ak_run_step.
+    // needs only argand_kit_run_poll_fds, argand_kit_run_next_deadline and argand_kit_run_step.
     if kit {
         let mut found = Vec::new();
         for dir in read_file(&resolved.join("kit-include-dirs"))
@@ -154,7 +154,7 @@ fn main() {
         {
             println!("cargo:rerun-if-changed={dir}");
             builder = builder.clang_arg(format!("-I{dir}"));
-            for name in ["ak_run.h", "ak_harness.h"] {
+            for name in ["kit_run.h", "kit_harness.h"] {
                 let path = Path::new(dir).join(name);
                 if path.is_file() && !found.contains(&name) {
                     header_paths.push(path.display().to_string());
@@ -165,7 +165,7 @@ fn main() {
         }
         assert!(
             found.len() == 2,
-            "the kit's headers ak_run.h and ak_harness.h are not installed beside the SDK \
+            "the kit's headers kit_run.h and kit_harness.h are not installed beside the SDK \
              (install apps/kit into the SDK prefix: cmake -S apps/kit, then cmake --install)"
         );
         let gtk = read_file(&resolved.join("kit-gtk")).trim().to_owned();

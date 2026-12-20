@@ -41,7 +41,7 @@ def run(directory, name, program, flags, steps):
             lines.append(step)
     Path(work, 'steps.txt').write_text('\n'.join(lines) + '\n')
     env = dict(os.environ, HOME=str(work), XDG_DATA_HOME=str(work / 'data'), LC_ALL='C', TZ='UTC',
-               AK_ANONYMOUS='1', TIDEWATCH_DEMO='1')
+               ARGAND_KIT_ANONYMOUS='1', TIDEWATCH_DEMO='1')
     done = subprocess.run([program, *flags, '--script', 'steps.txt'], cwd=work, env=env, capture_output=True, text=True)
     if done.returncode:
         sys.exit(f'{name}: exit {done.returncode}: {done.stderr}')

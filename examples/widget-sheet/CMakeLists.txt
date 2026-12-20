@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandWidgetSheet LANGUAGES C)
 
-find_package(Argand 0.3 CONFIG REQUIRED)
+find_package(Argand 0.4 CONFIG REQUIRED)
 
 add_executable(widget_sheet main.c)
 target_link_libraries(widget_sheet PRIVATE Argand::argand)

@@ -1,6 +1,6 @@
-/* ak_scene_render counts the scenes that kept their frame. A bar that moves is painted into the frame the scene
+/* argand_kit_scene_render counts the scenes that kept their frame. A bar that moves is painted into the frame the scene
  * already shows, so the same frame comes back: that scene was painted, not kept. */
-#include "ak.h"
+#include "kit.h"
 
 #include <argand/scene.h>
 
@@ -26,16 +26,16 @@ int main(void)
     command(scene, "[{\"op\":\"box\",\"id\":\"root\",\"kind\":\"column\",\"item\":{\"growColumns\":true}},"
                    "{\"op\":\"progress\",\"id\":\"bar\",\"parent\":\"root\",\"maximum\":10,\"value\":2}]");
     CHECK(argand_scene_advance(scene, 0, ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
-    CHECK(ak_scene_render(scene, size, &first) == ARGAND_RESULT_OK);
-    CHECK(ak_scene_renders(false) == 1 && ak_scene_renders(true) == 0);
+    CHECK(argand_kit_scene_render(scene, size, &first) == ARGAND_RESULT_OK);
+    CHECK(argand_kit_scene_renders(false) == 1 && argand_kit_scene_renders(true) == 0);
 
-    CHECK(ak_scene_render(scene, size, &second) == ARGAND_RESULT_OK);
-    CHECK(second == first && ak_scene_renders(false) == 2 && ak_scene_renders(true) == 1);
+    CHECK(argand_kit_scene_render(scene, size, &second) == ARGAND_RESULT_OK);
+    CHECK(second == first && argand_kit_scene_renders(false) == 2 && argand_kit_scene_renders(true) == 1);
 
     command(scene, "{\"op\":\"progress\",\"id\":\"bar\",\"value\":9}");
-    CHECK(ak_scene_render(scene, size, &third) == ARGAND_RESULT_OK);
+    CHECK(argand_kit_scene_render(scene, size, &third) == ARGAND_RESULT_OK);
     CHECK(third == second);     /* Painted in place: what makes the frame alone no answer. */
-    CHECK(ak_scene_renders(false) == 3 && ak_scene_renders(true) == 1);
+    CHECK(argand_kit_scene_renders(false) == 3 && argand_kit_scene_renders(true) == 1);
     argand_scene_destroy(scene);
     puts("A scene painted in place is counted as painted.");
     return 0;

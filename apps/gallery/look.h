@@ -24,8 +24,8 @@ bool look_find(const char *key, LookColors *out, size_t *index);
 
 /* ---- what is kept ---------------------------------------------------- */
 
-/* Reads what was kept, which is in the folder ak_data_folder("gallery"), in looks.json. A run for a script or a picture
- * has neither read nor written it, except under AK_ANONYMOUS, which has a folder of its own. Call it once the program
+/* Reads what was kept, which is in the folder argand_kit_data_folder("gallery"), in looks.json. A run for a script or a picture
+ * has neither read nor written it, except under ARGAND_KIT_ANONYMOUS, which has a folder of its own. Call it once the program
  * runs: only then is it known which of them this is. */
 void looks_open(void);
 /* There is a file and it cannot be read: it stays as it is, and nothing is kept this time. */
@@ -44,7 +44,7 @@ typedef struct LookHost {
     void (*closed)(void *user);
     void *user;
 } LookHost;
-/* Mounted above everything else in a shell (ak_shell_mount), where it takes no room and no input until it is opened. */
+/* Mounted above everything else in a shell (argand_kit_shell_mount), where it takes no room and no input until it is opened. */
 LookSheet *look_sheet_mount(ArgandTree *tree, ArgandNodeId shell, const LookHost *host);
 void look_sheet_free(LookSheet *sheet);
 /* For the piece in front, with the look it has. */

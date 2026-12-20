@@ -166,7 +166,7 @@ static bool cover(int across, int down, int w)
     argand_canvas_destroy(canvas);
     /* The side goes down and to the right, and ends where the light does not reach it. */
     const double deep = l->lines ? set.cap[0] * DEPTH : 0.0;
-    set.depth = (int)ak_clamp(deep + 0.5, 1.0, MOST_DEPTH);
+    set.depth = (int)argand_kit_clamp(deep + 0.5, 1.0, MOST_DEPTH);
     find_side(set.face, set.side, across, down, set.depth);
     set.across = across;
     set.down = down;
@@ -177,11 +177,11 @@ static bool cover(int across, int down, int w)
 /* The colours of a heading: along it and slowly through it, there and back, so that no two that follow are far apart. */
 static ArgandRgba along(double t)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba way[] = {s->c, s->a, s->d, s->b, s->e, s->b, s->d, s->a};
     t = (t - floor(t)) * 8.0;
     const int i = (int)t % 8;
-    return ak_mix(way[i], way[(i + 1) % 8], t - floor(t));
+    return argand_kit_mix(way[i], way[(i + 1) % 8], t - floor(t));
 }
 
 static ArgandRgba blend(ArgandRgba a, ArgandRgba b, unsigned part)
@@ -195,8 +195,8 @@ static void put_point(ArgandRgba *point, unsigned face, unsigned side, int depth
 {
     if (through && face < 110 && !side) return;
     ArgandRgba c = through ? dark : *point;
-    if (side) c = blend(dark, ak_now()->ink, side * 120 / (unsigned)(depth + 1));
-    if (face) c = blend(c, edge ? blend(front, ak_now()->bright, 110) : front, face);
+    if (side) c = blend(dark, argand_kit_now()->ink, side * 120 / (unsigned)(depth + 1));
+    if (face) c = blend(c, edge ? blend(front, argand_kit_now()->bright, 110) : front, face);
     /* The face and the side are surfaces of their own (argand/shader.h), so their outline stands while the colours and the
      * sky behind them move. */
     const uint8_t surface = through || point->alpha < 255 ? point->alpha : face >= 128 ? 0 : side ? 128 : 255;
@@ -209,7 +209,7 @@ static bool cut_tape(Tape *t, const char *text, double cap)
 {
     const double size = cap / CAPITALS;
     if (t->face && !strcmp(t->text, text) && !(fabs(t->size - size) > 0.0)) return true;
-    const int depth = (int)ak_clamp(cap * DEPTH + 0.5, 1.0, MOST_DEPTH), across = (int)ceil(advance(text, strlen(text), size) + cap * 0.9), down = (int)ceil(cap * 1.12) + depth + 1;
+    const int depth = (int)argand_kit_clamp(cap * DEPTH + 0.5, 1.0, MOST_DEPTH), across = (int)ceil(advance(text, strlen(text), size) + cap * 0.9), down = (int)ceil(cap * 1.12) + depth + 1;
     uint8_t *face = malloc((size_t)across * (size_t)down), *side = malloc((size_t)across * (size_t)down);
     ArgandCanvas *canvas = NULL;
     const ArgandOutlineTextOptions o = {.size = size, .x = 1.0, .y = cap * 1.04, .ink = {.color = {255, 255, 255, 255}}, .coverage_alpha = true, .oversample = 4, .kerning = true};
@@ -233,25 +233,25 @@ static bool cut_tape(Tape *t, const char *text, double cap)
 static void tapes_into(ArgandRgba *points, int across, int down, int w, bool through)
 {
     const Lettering *l = &set.now;
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const double a = (double)across / w, flow = l->still ? 0.0 : l->t * 0.05;
     for (int i = 0; i < l->lines; ++i) {
         const LetterLine *line = &l->line[i];
         const double cap = line->cap * a * 2.0;
         if (!cut_tape(&set.tape[i], line->text, cap)) continue;
         const Tape *t = &set.tape[i];
-        const int from = (int)ak_clamp(line->from * a, 0, across), to = (int)ak_clamp(line->to * a, 0, across), top = (int)(line->base * a * 2.0 - cap * 1.04);
+        const int from = (int)argand_kit_clamp(line->from * a, 0, across), to = (int)argand_kit_clamp(line->to * a, 0, across), top = (int)(line->base * a * 2.0 - cap * 1.04);
         double run = fmod((line->run - line->x) * a, t->across);
         if (run < 0.0) run += t->across;
         for (int x = from; x < to; ++x) {
             /* The colours stay with the window, each line from another place of them, and the letters run through. */
-            const ArgandRgba c = along((double)x / across * 0.62 - flow + i * 0.31), plain = ak_mix(c, s->bright, 0.10), lit = ak_mix(c, s->bright, 0.42), dark = ak_mix(s->ink, c, 0.46);
+            const ArgandRgba c = along((double)x / across * 0.62 - flow + i * 0.31), plain = argand_kit_mix(c, s->bright, 0.10), lit = argand_kit_mix(c, s->bright, 0.42), dark = argand_kit_mix(s->ink, c, 0.46);
             const int at = (int)(run + x) % t->across;
             for (int y = top < 0 ? -top : 0; y < t->down && top + y < down; ++y) {
                 const size_t here = (size_t)y * (size_t)t->across + (size_t)at;
                 const unsigned face = t->face[here], side = t->side[here];
                 if (!face && !side) continue;
-                const unsigned fall = (unsigned)ak_clamp((cap * 1.04 - y) / cap * 255.0, 0.0, 255.0);
+                const unsigned fall = (unsigned)argand_kit_clamp((cap * 1.04 - y) / cap * 255.0, 0.0, 255.0);
                 put_point(points + (size_t)(top + y) * (size_t)across + (size_t)x, face, side, t->depth, blend(plain, lit, fall), dark, y && at && t->face[here - (size_t)t->across - 1] < 100, 255, through);
             }
         }
@@ -266,36 +266,36 @@ void letters_into(ArgandRgba *points, int across, int down, int w, int h, bool t
     if (!set.font || (!l->lines && l->veil <= 0.0)) return;
     const double flow = l->still ? 0.0 : l->t * 0.035, scale = l->scale > 0.0 ? l->scale : 1.0;
     if (l->veil > 0.0) {
-        const ArgandRgba inside = ak_mix(along(l->focus_x / w * 0.62 - flow), ak_now()->bright, 0.12);
+        const ArgandRgba inside = argand_kit_mix(along(l->focus_x / w * 0.62 - flow), argand_kit_now()->bright, 0.12);
         const unsigned part = (unsigned)(l->veil * 255.0 + 0.5);
         for (size_t i = 0, n = (size_t)across * (size_t)down; i < n; ++i) points[i] = blend(points[i], inside, part);
         return;
     }
     if (l->tape) { tapes_into(points, across, down, w, through); return; }
     if (l->fade >= 1.0 || !cover(across, down, w)) return;
-    const unsigned seen = (unsigned)((1.0 - ak_clamp(l->fade, 0.0, 1.0)) * 255.0 + 0.5);
-    const AkStory *s = ak_now();
+    const unsigned seen = (unsigned)((1.0 - argand_kit_clamp(l->fade, 0.0, 1.0)) * 255.0 + 0.5);
+    const ArgandKitStory *s = argand_kit_now();
     ArgandRgba lit[WAY], plain[WAY], dark[WAY];
     for (int i = 0; i < WAY; ++i) {
         /* Each colour goes with a place of the window, and stays with the letter as it grows. */
         const double x = l->focus_x + ((double)i / (WAY - 1) * w - (l->focus_x + (w * 0.5 - l->focus_x) * l->by)) / scale;
         const ArgandRgba c = along(x / w * 0.62 - flow);
-        const double away = fabs(x / w - (fmod(l->t * 0.16, 1.9) - 0.3)), light = l->sweep && !l->still ? ak_smooth(ak_clamp(1.0 - away / 0.10, 0.0, 1.0)) : 0.0;
-        plain[i] = ak_mix(c, s->bright, 0.10 + 0.55 * light);
-        lit[i] = ak_mix(c, s->bright, 0.42 + 0.5 * light);
-        dark[i] = ak_mix(s->ink, c, 0.46);
+        const double away = fabs(x / w - (fmod(l->t * 0.16, 1.9) - 0.3)), light = l->sweep && !l->still ? argand_kit_smooth(argand_kit_clamp(1.0 - away / 0.10, 0.0, 1.0)) : 0.0;
+        plain[i] = argand_kit_mix(c, s->bright, 0.10 + 0.55 * light);
+        lit[i] = argand_kit_mix(c, s->bright, 0.42 + 0.5 * light);
+        dark[i] = argand_kit_mix(s->ink, c, 0.46);
     }
     double up[MOST_LETTERS];
     for (int i = 0; i < set.count; ++i) {
-        const double part = l->still ? 1.0 : ak_clamp((l->age - i * EACH * l->pace) / (RISE * l->pace), 0.0, 1.0), rest = 1.0 - part;
+        const double part = l->still ? 1.0 : argand_kit_clamp((l->age - i * EACH * l->pace) / (RISE * l->pace), 0.0, 1.0), rest = 1.0 - part;
         up[i] = rest * rest * rest * (set.cap[set.line_of[i]] + set.depth) * 1.02;
     }
     for (int line = 0, first = 0; line < l->lines; ++line) {
         int last = first;
         while (last < set.count && set.line_of[last] == line) ++last;
-        const int top = (int)ak_clamp(set.top[line] - set.cap[line] * 0.08, 0, down), foot = (int)ak_clamp(set.foot[line] + set.cap[line] * 0.06 + set.depth + 1, 0, down);
+        const int top = (int)argand_kit_clamp(set.top[line] - set.cap[line] * 0.08, 0, down), foot = (int)argand_kit_clamp(set.foot[line] + set.cap[line] * 0.06 + set.depth + 1, 0, down);
         for (int y = top; y < foot; ++y) {
-            const unsigned fall = (unsigned)ak_clamp((set.foot[line] - y) / set.cap[line] * 255.0, 0.0, 255.0);
+            const unsigned fall = (unsigned)argand_kit_clamp((set.foot[line] - y) / set.cap[line] * 255.0, 0.0, 255.0);
             int letter = first;
             for (int x = 0; x < across; ++x) {
                 while (letter + 1 < last && x >= set.edge[letter]) ++letter;
@@ -314,10 +314,10 @@ void letters_into(ArgandRgba *points, int across, int down, int w, int h, bool t
     }
 }
 
-bool letters_paint(const AkInk *ink, AkStrokes *strokes)
+bool letters_paint(const ArgandKitInk *ink, ArgandKitStrokes *strokes)
 {
-    const int w = ak_w(ink), h = ak_h(ink), across = w * AK_POINTS_ACROSS, down = h * AK_POINTS_DOWN;
-    if (!ak_strokes_init(strokes, w, h)) return false;
+    const int w = argand_kit_w(ink), h = argand_kit_h(ink), across = w * ARGAND_KIT_POINTS_ACROSS, down = h * ARGAND_KIT_POINTS_DOWN;
+    if (!argand_kit_strokes_init(strokes, w, h)) return false;
     ArgandRgba *points = calloc((size_t)across * (size_t)down, sizeof *points);
     if (!points) return false;
     letters_into(points, across, down, w, h, true);
@@ -325,13 +325,13 @@ bool letters_paint(const AkInk *ink, AkStrokes *strokes)
         for (int x = 0; x < across; ++x) {
             const ArgandRgba point = points[(size_t)y * (size_t)across + (size_t)x];
             if (point.alpha < 128) continue;
-            const size_t cell = (size_t)(y / AK_POINTS_DOWN) * (size_t)w + (size_t)(x / AK_POINTS_ACROSS);
-            strokes->points[cell * AK_POINTS_ACROSS * AK_POINTS_DOWN + (size_t)(y % AK_POINTS_DOWN) * AK_POINTS_ACROSS + (size_t)(x % AK_POINTS_ACROSS)] = point;
+            const size_t cell = (size_t)(y / ARGAND_KIT_POINTS_DOWN) * (size_t)w + (size_t)(x / ARGAND_KIT_POINTS_ACROSS);
+            strokes->points[cell * ARGAND_KIT_POINTS_ACROSS * ARGAND_KIT_POINTS_DOWN + (size_t)(y % ARGAND_KIT_POINTS_DOWN) * ARGAND_KIT_POINTS_ACROSS + (size_t)(x % ARGAND_KIT_POINTS_ACROSS)] = point;
             strokes->drawn[cell] = 1;
         }
     free(points);
     strokes->glow = false;
-    ak_strokes_draw(strokes, ink, 0, 0);
+    argand_kit_strokes_draw(strokes, ink, 0, 0);
     return true;
 }
 

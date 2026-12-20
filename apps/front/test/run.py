@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 def run(front, size, seconds, *more):
     with tempfile.TemporaryDirectory(prefix='front-') as work:
         dump = os.path.join(work, 'front.cells')
-        env = dict(os.environ, AK_TRACE='1', AK_ANONYMOUS='1', HOME=work)
+        env = dict(os.environ, ARGAND_KIT_TRACE='1', ARGAND_KIT_ANONYMOUS='1', HOME=work)
         done = subprocess.run([front, *more, '--size', size, '--seconds', str(seconds), '--dump', dump],
                               cwd=work, env=env, capture_output=True, text=True, timeout=600)
         said = done.stdout + done.stderr
@@ -56,7 +56,7 @@ def main():
         steps = os.path.join(work, 'steps.txt')
         with open(steps, 'w') as f:
             f.write('wait 500\nsize 1 1\nwait 200\nsize 120 40\nwait 500\n')
-        done = subprocess.run([front, '--size', '120x40', '--script', steps], cwd=work, env=dict(os.environ, AK_ANONYMOUS='1', HOME=work),
+        done = subprocess.run([front, '--size', '120x40', '--script', steps], cwd=work, env=dict(os.environ, ARGAND_KIT_ANONYMOUS='1', HOME=work),
                               capture_output=True, text=True, timeout=600)
         assert done.returncode == 0, f'a window made tiny ended the program:\n{done.stdout}{done.stderr}'
 

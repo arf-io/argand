@@ -174,6 +174,14 @@ impl EventIntent<'_> {
         Ok(out)
     }
 
+    /// Decode a person's act on a notification card: an action performed, or
+    /// the card dismissed (action zero).
+    pub fn notification_event(&self) -> Result<raw::ArgandNotificationEvent, NativeError> {
+        let mut out = raw::ArgandNotificationEvent::default();
+        status(unsafe { raw::argand_notification_event_decode(self.native, &mut out) })?;
+        Ok(out)
+    }
+
     /// Decode a 3D graph scene's selection: the selected node's ID.
     #[cfg(feature = "spatial")]
     pub fn graph_scene_selection(&self) -> Result<u64, NativeError> {
@@ -531,4 +539,65 @@ fn status_native(
         options.ink_user = std::ptr::from_mut(&mut **state).cast();
     }
     (options, state)
+}
+
+/// Where a popover stands: beside `anchor`, a node inside its stack, or with
+/// none beside `at`, a stack-local rectangle or point. `size` is its content's,
+/// a zero dimension taking the content's own; `side` is the side wanted (below
+/// when zero) and `align` lines it up with the anchor's start, middle or end. A
+/// press outside asks for it to close unless it `stay`s.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Popover<'a> {
+    pub anchor: Option<&'a Node>,
+    pub at: Rect,
+    pub size: Size,
+    pub side: raw::ArgandPlaceSide,
+    pub align: raw::ArgandAlign,
+    pub stay: bool,
+}
+
+impl Tree {
+    fn popover_native(&self, popover: &Popover<'_>) -> Result<raw::ArgandPopoverOptions, NativeError> {
+        Ok(raw::ArgandPopoverOptions {
+            anchor: match popover.anchor {
+                Some(node) => self.id(node)?,
+                None => raw::ArgandNodeId::default(),
+            },
+            at: popover.at,
+            size: popover.size,
+            side: popover.side,
+            align: popover.align,
+            stay: popover.stay,
+        })
+    }
+
+    /// Push a popover: a modal layer whose content, mounted as its children,
+    /// stands beside the anchor on the side that has room. Escape and a press
+    /// outside it (unless it stays) emit `ARGAND_INTENT_MODAL_DISMISS`; answer
+    /// with `dismiss_modal`.
+    pub fn push_popover(&mut self, stack: &Node, popover: &Popover<'_>) -> Result<Node, CallError> {
+        let native = self.popover_native(popover)?;
+        self.mount_with_node(stack, |tree, parent, out| unsafe {
+            raw::argand_popover_push(tree, parent, &native, out)
+        })
+    }
+
+    /// Replace a popover's anchor, size, side, alignment and stay.
+    pub fn set_popover(&mut self, node: &Node, popover: &Popover<'_>) -> Result<(), CallError> {
+        let native = self.popover_native(popover)?;
+        self.call_with(node, |tree, id| unsafe { raw::argand_popover_set(tree, id, &native) })
+    }
+
+    /// Where the last publication put a popover's content, or `None` when it
+    /// put it nowhere.
+    pub fn popover_placed(&self, node: &Node) -> Result<Option<raw::ArgandPlaced>, NativeError> {
+        let id = self.id(node)?;
+        let mut out = raw::ArgandPlaced::default();
+        let result = unsafe { raw::argand_popover_placed(self.raw(), id, &mut out) };
+        if result == raw::ARGAND_RESULT_OUT_OF_RANGE {
+            return Ok(None);
+        }
+        status(result)?;
+        Ok(Some(out))
+    }
 }

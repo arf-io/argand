@@ -503,7 +503,7 @@ static ArgandResult check_component(Check *k, uint32_t c)
 
 bool scene_pack_format(const char *format)
 {
-    return !strcmp(format, "argand.pack.v1") || !strcmp(format, "argand.pack.v2") || !strcmp(format, "nocturne.pack.v1");  /* earlier */
+    return !strcmp(format, "argand.pack.v1") || !strcmp(format, "argand.pack.v2");
 }
 
 /* A component of format 2 that names a base: what it says is checked here, and what it makes is checked when it is

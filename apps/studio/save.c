@@ -99,24 +99,24 @@ bool name_edit_key(NameEdit *edit, const ArgandEvent *event)
     return false;
 }
 
-void name_edit_paint(const AkInk *ink, int x, int y, int w, const NameEdit *edit, bool focused)
+void name_edit_paint(const ArgandKitInk *ink, int x, int y, int w, const NameEdit *edit, bool focused)
 {
-    const AkStory *s = ak_now();
-    ak_clear(ink, x, y, w, 1, focused ? ak_mix(s->raised, s->line, 0.5) : s->raised);
+    const ArgandKitStory *s = argand_kit_now();
+    argand_kit_clear(ink, x, y, w, 1, focused ? argand_kit_mix(s->raised, s->line, 0.5) : s->raised);
     /* Its end, when it is longer than the field: that is where typing goes. */
     const char *shown = edit->text;
-    while (*shown && ak_measure(shown, 0) > w - 3) {
+    while (*shown && argand_kit_measure(shown, 0) > w - 3) {
         ++shown;
         while (((unsigned char)*shown & 0xc0) == 0x80) ++shown;
     }
-    const int n = ak_measure(shown, 0);
+    const int n = argand_kit_measure(shown, 0);
     if (focused && edit->all) {
-        ak_clear(ink, x + 1, y, n, 1, s->c);
-        ak_text(ink, x + 1, y, shown, s->ink);
+        argand_kit_clear(ink, x + 1, y, n, 1, s->c);
+        argand_kit_text(ink, x + 1, y, shown, s->ink);
         return;
     }
-    ak_text(ink, x + 1, y, shown, s->bright);
-    if (focused) ak_text(ink, x + 1 + n, y, "\xe2\x96\x8f", s->bright);
+    argand_kit_text(ink, x + 1, y, shown, s->bright);
+    if (focused) argand_kit_text(ink, x + 1 + n, y, "\xe2\x96\x8f", s->bright);
 }
 
 bool studio_rename(Studio *studio, const char *typed)
@@ -158,7 +158,7 @@ static bool has_file(const Studio *studio) { return studio->file_given || studio
 
 void studio_word(const Studio *studio, char *out, size_t capacity, ArgandRgba *color)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     if (studio->save_failed) { snprintf(out, capacity, "could not save"); *color = s->bad; }
     else if (!has_file(studio)) { snprintf(out, capacity, "not saved yet"); *color = s->warn; }
     else if (studio->unsaved) { snprintf(out, capacity, "changes not saved"); *color = s->warn; }
@@ -304,7 +304,7 @@ static ArgandResult save_layout(const void *state, ArgandLayoutContext *context,
 /* Where it will be kept, over at most two lines of w cells, the end of a long path kept. */
 static int where_lines(char lines[2][200], int w)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     (void)w;
     snprintf(lines[0], sizeof lines[0], "this browser");
     snprintf(lines[1], sizeof lines[1], "A copy to download shows at the bottom right.");
@@ -332,54 +332,54 @@ static int where_lines(char lines[2][200], int w)
 static ArgandResult save_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink);
-    ak_hits_clear(&studio->save_hits);
-    ak_glass(&ink, 0, 0, w, h, s->ink, 0.6);
+    const ArgandKitStory *s = argand_kit_now();
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink);
+    argand_kit_hits_clear(&studio->save_hits);
+    argand_kit_glass(&ink, 0, 0, w, h, s->ink, 0.6);
     const int sw = w - 6 < 74 ? w - 6 : 74, sh = 15 < h - 2 ? 15 : h - 2, sx = (w - sw) / 2, sy = (h - sh) / 2;
     const int lx = sx + 3, fx = sx + 13, fw = sx + sw - 3 - fx, tw = sw - 6;
-    ak_clear(&ink, sx, sy, sw, sh, s->deep);
-    ak_hits_add(&studio->save_hits, &ink, sx, sy, sw, sh, HIT_SAVE_INSIDE, 0);
-    const AkFrame frame = {.line = s->c, .line_to = s->b};
-    ak_frame(&ink, sx, sy, sw, sh, &frame);
-    const int title = ak_spaced(&ink, lx, sy + 1, studio->save_copy ? "SAVE AS" : "SAVE", s->bright);
-    const AkType sub = {.fg = s->text, .max = tw - title - 3};
-    ak_type(&ink, lx + title + 3, sy + 1, studio->save_copy && !studio->file_given ? "a copy, under a name of its own" : "keep this screen in your library", &sub);
+    argand_kit_clear(&ink, sx, sy, sw, sh, s->deep);
+    argand_kit_hits_add(&studio->save_hits, &ink, sx, sy, sw, sh, HIT_SAVE_INSIDE, 0);
+    const ArgandKitFrame frame = {.line = s->c, .line_to = s->b};
+    argand_kit_frame(&ink, sx, sy, sw, sh, &frame);
+    const int title = argand_kit_spaced(&ink, lx, sy + 1, studio->save_copy ? "SAVE AS" : "SAVE", s->bright);
+    const ArgandKitType sub = {.fg = s->text, .max = tw - title - 3};
+    argand_kit_type(&ink, lx + title + 3, sy + 1, studio->save_copy && !studio->file_given ? "a copy, under a name of its own" : "keep this screen in your library", &sub);
 
     const bool on_name = studio->save_focus == SAVE_NAME;
-    ak_text(&ink, lx, sy + 3, "name", on_name ? s->bright : s->text);
+    argand_kit_text(&ink, lx, sy + 3, "name", on_name ? s->bright : s->text);
     name_edit_paint(&ink, fx, sy + 3, fw, &studio->save_name, on_name);
-    ak_hits_add(&studio->save_hits, &ink, sx + 1, sy + 3, sw - 2, 1, HIT_SAVE_NAME, 0);
+    argand_kit_hits_add(&studio->save_hits, &ink, sx + 1, sy + 3, sw - 2, 1, HIT_SAVE_NAME, 0);
     /* Why it cannot be called that, or that another screen already is. */
-    const AkType why = {.fg = studio->save_error[0] ? s->bad : s->warn, .max = fw};
-    if (studio->save_error[0]) ak_type(&ink, fx + 1, sy + 4, studio->save_error, &why);
-    else if (studio->save_taken) ak_type(&ink, fx + 1, sy + 4, "Another screen has that name. Both are kept.", &why);
+    const ArgandKitType why = {.fg = studio->save_error[0] ? s->bad : s->warn, .max = fw};
+    if (studio->save_error[0]) argand_kit_type(&ink, fx + 1, sy + 4, studio->save_error, &why);
+    else if (studio->save_taken) argand_kit_type(&ink, fx + 1, sy + 4, "Another screen has that name. Both are kept.", &why);
 
     char where[2][200];
     const int lines = where_lines(where, fw - 1);
-    ak_text(&ink, lx, sy + 5, "kept in", s->text);
+    argand_kit_text(&ink, lx, sy + 5, "kept in", s->text);
     for (int i = 0; i < lines; ++i) {
-        const AkType path = {.fg = i ? s->text : s->bright, .max = fw - 1};
-        ak_type(&ink, fx + 1, sy + 5 + i, where[i], &path);
+        const ArgandKitType path = {.fg = i ? s->text : s->bright, .max = fw - 1};
+        argand_kit_type(&ink, fx + 1, sy + 5 + i, where[i], &path);
     }
 
     const bool on_gallery = studio->save_focus == SAVE_GALLERY;
-    ak_text(&ink, lx, sy + 8, "Show it in the public Gallery?", on_gallery ? s->bright : s->text);
+    argand_kit_text(&ink, lx, sy + 8, "Show it in the public Gallery?", on_gallery ? s->bright : s->text);
     int x = lx;
     for (int i = 0; i < GALLERY_ANSWERS; ++i) {
         char label[40];
         const bool chosen = i == studio->save_share;
         snprintf(label, sizeof label, " %s %s ", chosen ? "\xe2\x97\x8f" : "\xe2\x97\x8b", gallery_names[i]);
-        const int n = ak_measure(label, 0);
-        if (chosen && on_gallery) ak_fill(&ink, x, sy + 9, n, 1, s->c);
-        ak_text(&ink, x, sy + 9, label, chosen ? (on_gallery ? s->ink : s->bright) : s->text);
-        ak_hits_add(&studio->save_hits, &ink, x, sy + 9, n, 1, HIT_SAVE_GALLERY, i);
+        const int n = argand_kit_measure(label, 0);
+        if (chosen && on_gallery) argand_kit_fill(&ink, x, sy + 9, n, 1, s->c);
+        argand_kit_text(&ink, x, sy + 9, label, chosen ? (on_gallery ? s->ink : s->bright) : s->text);
+        argand_kit_hits_add(&studio->save_hits, &ink, x, sy + 9, n, 1, HIT_SAVE_GALLERY, i);
         x += n + 2;
     }
-    const AkType note = {.fg = s->text, .max = tw};
-    ak_type(&ink, lx, sy + 10, studio->save_share == GALLERY_YES
-#ifdef AK_WEB_PAGE
+    const ArgandKitType note = {.fg = s->text, .max = tw};
+    argand_kit_type(&ink, lx, sy + 10, studio->save_share == GALLERY_YES
+#ifdef ARGAND_KIT_WEB_PAGE
             ? "Saving opens a page where you can send it in."
 #else
             ? "Nothing is sent. Share it from the library when you want to."
@@ -392,13 +392,13 @@ static ArgandResult save_paint(const void *state, ArgandPaintContext *paint, Arg
     for (int i = 0; i < 2; ++i) {
         const bool focus = studio->save_focus == SAVE_SAVE + i;
         const int bx = lx + i * 10;
-        ak_fill(&ink, bx, by, 8, 1, focus ? s->c : s->raised);
-        ak_text(&ink, bx, by, buttons[i], focus ? s->ink : s->bright);
-        ak_hits_add(&studio->save_hits, &ink, bx, by, 8, 1, HIT_SAVE_BUTTON, i);
+        argand_kit_fill(&ink, bx, by, 8, 1, focus ? s->c : s->raised);
+        argand_kit_text(&ink, bx, by, buttons[i], focus ? s->ink : s->bright);
+        argand_kit_hits_add(&studio->save_hits, &ink, bx, by, 8, 1, HIT_SAVE_BUTTON, i);
     }
     const char *const keys = "enter saves \xc2\xb7 escape cancels";
-    const int kw = ak_measure(keys, 0);
-    if (lx + 20 + kw <= sx + sw - 3) ak_text(&ink, sx + sw - 3 - kw, by, keys, s->text);
+    const int kw = argand_kit_measure(keys, 0);
+    if (lx + 20 + kw <= sx + sw - 3) argand_kit_text(&ink, sx + sw - 3 - kw, by, keys, s->text);
     return ARGAND_RESULT_OK;
 }
 
@@ -454,13 +454,13 @@ static ArgandResult save_event(void *state, ArgandEventContext *context, const A
         else if (code == ' ') button = studio->save_focus == SAVE_CANCEL;
         else if (code == ARGAND_KEY_LEFT || code == ARGAND_KEY_RIGHT) studio->save_focus = studio->save_focus == SAVE_SAVE ? SAVE_CANCEL : SAVE_SAVE;
         /* A character is typed from the text that follows the key, so the key is left for it. */
-        if (on_name && button < 0 && !changed && ak_key_types(event)) reply->consume = false;
+        if (on_name && button < 0 && !changed && argand_kit_key_types(event)) reply->consume = false;
     } else if ((event->kind == ARGAND_EVENT_TEXT || event->kind == ARGAND_EVENT_PASTE) && on_name) {
         name_edit_text(&studio->save_name, event->data.text.data, event->data.text.count);
         changed = true;
     } else if (event->kind == ARGAND_EVENT_POINTER_DOWN && positioned) {
         /* A click beside the sheet is not an answer, and loses nothing that was typed. */
-        const AkHit *hit = ak_hits_at(&studio->save_hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->save_hits, at.x, at.y);
         if (hit && hit->id == HIT_SAVE_NAME) { if (on_name) studio->save_name.all = false; studio->save_focus = SAVE_NAME; }
         else if (hit && hit->id == HIT_SAVE_GALLERY) { studio->save_share = hit->data; studio->save_focus = SAVE_GALLERY; }
         else if (hit && hit->id == HIT_SAVE_BUTTON) button = hit->data;

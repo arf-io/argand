@@ -48,7 +48,7 @@ current directory):
 In the terminal: keys, text, paste, the pointer (with hover) and the wheel go to the
 exhibit, the window follows the terminal's size, and Ctrl+Q or Ctrl+C quits. The
 terminal is restored on every way out, including exceptions, SIGINT and SIGTERM.
-`AK_PROFILE=1` prints the achieved frame rate on exit; `AK_TRACE=1` prints refused
+`ARGAND_KIT_PROFILE=1` prints the achieved frame rate on exit; `ARGAND_KIT_TRACE=1` prints refused
 commands.
 
 Headless, giving any of `--dump`, `--seconds`:
@@ -85,6 +85,6 @@ def close(state): ...           # optional
 register callbacks and ops with `scene.register_callback` / `scene.register_op` in
 `open`. Throttle in the feed (see [signal/feed.py](../../exhibits/signal/feed.py)),
 use `argand.numeric` instead of `math` for results that must match in every language,
-and `from kit import ak_noise, ak_hash, ak_smooth, ak_clamp` for the kit's helpers
-([kit.py](kit.py), exact ports of `apps/kit/ak_color.c`). Build the JSON text the way the
+and `from kit import argand_kit_noise, argand_kit_hash, argand_kit_smooth, argand_kit_clamp` for the kit's helpers
+([kit.py](kit.py), exact ports of `apps/kit/kit_color.c`). Build the JSON text the way the
 C feed builds it, `%.3f` and all, so the commands are byte for byte the same.

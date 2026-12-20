@@ -4,7 +4,7 @@
 #ifndef ARGAND_FRONT_LETTERS_H
 #define ARGAND_FRONT_LETTERS_H
 
-#include "ak.h"
+#include "kit.h"
 
 /* The most lines a heading has: a tape wrapped one word a line on a narrow window. */
 enum { LETTER_LINES = 8 };
@@ -44,7 +44,7 @@ bool letters_moving(const Lettering *lettering);
  * what they cover is opaque. */
 void letters_into(ArgandRgba *points, int across, int down, int w, int h, bool through);
 /* Without a shader: as cells over what is there. False: out of memory. */
-bool letters_paint(const AkInk *ink, AkStrokes *strokes);
+bool letters_paint(const ArgandKitInk *ink, ArgandKitStrokes *strokes);
 /* A painter that draws what another does, and the letters into it. Both last as long as whoever uses it. */
 ArgandShaderPainter letters_painter(const ArgandShaderPainter *under, const ArgandCellSize *window);
 

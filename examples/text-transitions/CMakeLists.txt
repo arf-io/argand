@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandTextTransitions LANGUAGES C)
 
-find_package(Argand 0.3 CONFIG REQUIRED)
+find_package(Argand 0.4 CONFIG REQUIRED)
 
 add_executable(text_transitions main.c transitions.c)
 target_link_libraries(text_transitions PRIVATE Argand::argand)

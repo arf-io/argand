@@ -1,8 +1,8 @@
 // An Argand application in a page.
 //
 // The applications under apps/ are C programs on the app kit. Built for
-// wasm32-wasi they are the same programs with kit/ak_web.c as their run
-// loop: main() builds its tree, calls ak_app_run, and ak_app_run parks.
+// wasm32-wasi they are the same programs with kit/kit_web.c as their run
+// loop: main() builds its tree, calls argand_kit_app_run, and argand_kit_app_run parks.
 // This file is the other half: a small WASI host (clock, arguments, an
 // in-memory file system so fopen works), the frame loop, and the browser's
 // input turned into the SDK's events. One module instance per application.
@@ -70,7 +70,7 @@ function wasi(state) {
         clock_res_get(id, out) { view().setBigUint64(out, 1000n, true); return E.SUCCESS; },
         // The module has no zone database, so its local time is UTC: the
         // wall clock it is given is already the visitor's local time, and
-        // AK_ZONE (below) names the zone.
+        // ARGAND_KIT_ZONE (below) names the zone.
         clock_time_get(id, precision, out) {
             const ms = id === 0 ? Date.now() - new Date().getTimezoneOffset() * 60000 : performance.now();
             view().setBigUint64(out, BigInt(Math.round(ms * 1e6)), true);
@@ -244,7 +244,7 @@ export function compile(url) {
 // One running application.
 export class App {
     // options: args (after the program name), files (a Files), log(fd, line),
-    // open(url) for ak_app_open, copy(text) for ak_app_copy: the browser's
+    // open(url) for argand_kit_app_open, copy(text) for argand_kit_app_copy: the browser's
     // clipboard, which a page has only over https or on this machine; false without one;
     // env: more of the program's environment. url may be a compiled module.
     static async start(url, {args = [], env = {}, files = new Files(), log = () => {}, open = () => {},
@@ -256,7 +256,7 @@ export class App {
         const module = url instanceof WebAssembly.Module ? url : await compile(url);
         const zone = new Intl.DateTimeFormat('en', {timeZoneName: 'short'}).formatToParts(new Date()).find(p => p.type === 'timeZoneName')?.value ?? '';
         const said = Object.entries(env).map(([name, value]) => `${name}=${value}`);
-        if (/^[A-Za-z0-9+: -]{1,15}$/.test(zone)) said.push(`AK_ZONE=${zone}`);
+        if (/^[A-Za-z0-9+: -]{1,15}$/.test(zone)) said.push(`ARGAND_KIT_ZONE=${zone}`);
         const state = {memory: null, args: ['argand', ...args], env: said, files, log};
         const decoder = new TextDecoder();
         const instance = await WebAssembly.instantiate(module, {
@@ -274,7 +274,7 @@ export class App {
         } catch (error) {
             if (error !== PARK) throw error;
         }
-        if (!instance.exports.aw_running()) throw new Error('the application did not start');
+        if (!instance.exports.argand_kit_web_running()) throw new Error('the application did not start');
         return new App(instance.exports, files);
     }
 
@@ -282,30 +282,30 @@ export class App {
         this.x = exports; this.files = files; this.encoder = new TextEncoder(); this.decoder = new TextDecoder();
         this.columns = 0; this.rows = 0;
     }
-    get running() { return !!this.x.aw_running(); }
-    set reduced(value) { this.x.aw_reduced(value ? 1 : 0); }
+    get running() { return !!this.x.argand_kit_web_running(); }
+    set reduced(value) { this.x.argand_kit_web_reduced(value ? 1 : 0); }
 
     withText(text, call) {
         if (!text) return call(0, 0);
         const data = this.encoder.encode(text);
-        const at = this.x.aw_alloc(data.length);
+        const at = this.x.argand_kit_web_alloc(data.length);
         new Uint8Array(this.x.memory.buffer, at, data.length).set(data);
-        try { return call(at, data.length); } finally { this.x.aw_free(at); }
+        try { return call(at, data.length); } finally { this.x.argand_kit_web_free(at); }
     }
 
     // Advance to timeUs and return the frame: {columns, rows, cells, clusters}.
     frame(timeUs, columns, rows) {
-        const result = this.x.aw_frame(timeUs, columns, rows);
+        const result = this.x.argand_kit_web_frame(timeUs, columns, rows);
         columns = Math.max(8, columns); rows = Math.max(4, rows);
         // -1: nothing was asked to be drawn again, so the last frame stands (the presenter sees the same cells).
         if (result === -1 && this.shown && this.shown.columns === columns && this.shown.rows === rows) return this.shown;
         if (result) throw new Error(`argand: frame failed (${result})`);
-        const cells = new Uint32Array(this.x.memory.buffer, this.x.aw_cells(), columns * rows * 4).slice();
+        const cells = new Uint32Array(this.x.memory.buffer, this.x.argand_kit_web_cells(), columns * rows * 4).slice();
         const clusters = new Map();
         for (let i = 0, n = columns * rows; i < n; i++)
             if (cells[i * 4 + 3] & 4) {
-                const at = this.x.aw_glyph(i % columns, Math.floor(i / columns));
-                clusters.set(i, this.decoder.decode(new Uint8Array(this.x.memory.buffer, at, this.x.aw_length()).slice()));
+                const at = this.x.argand_kit_web_glyph(i % columns, Math.floor(i / columns));
+                clusters.set(i, this.decoder.decode(new Uint8Array(this.x.memory.buffer, at, this.x.argand_kit_web_length()).slice()));
             }
         this.columns = columns; this.rows = rows;
         this.shown = {columns, rows, cells, clusters};
@@ -317,17 +317,17 @@ export class App {
     // in the grid. The arrays are the caller's to keep or to send to another thread.
     change(timeUs, columns, rows) {
         columns = Math.max(8, columns); rows = Math.max(4, rows);
-        const result = this.x.aw_frame(timeUs, columns, rows);
+        const result = this.x.argand_kit_web_frame(timeUs, columns, rows);
         if (result === -1) return null;
         if (result) throw new Error(`argand: frame failed (${result})`);
-        const {buffer} = this.x.memory, spans = new Int32Array(buffer, this.x.aw_changed(), rows * 2), runs = [];
+        const {buffer} = this.x.memory, spans = new Int32Array(buffer, this.x.argand_kit_web_changed(), rows * 2), runs = [];
         let count = 0;
         for (let y = 0; y < rows; y++) {
             const first = spans[y * 2], last = spans[y * 2 + 1];
             if (last > first) { runs.push(y, first, last); count += last - first; }
         }
         if (!count) return null;
-        const cells = new Uint32Array(buffer, this.x.aw_cells(), columns * rows * 4), words = new Uint32Array(count * 4), clusters = [];
+        const cells = new Uint32Array(buffer, this.x.argand_kit_web_cells(), columns * rows * 4), words = new Uint32Array(count * 4), clusters = [];
         let to = 0;
         for (let r = 0; r < runs.length; r += 3) {
             const from = runs[r] * columns + runs[r + 1], n = runs[r + 2] - runs[r + 1];
@@ -336,31 +336,31 @@ export class App {
             to += n;
         }
         const texts = new Map(clusters.map(i => {
-            const at = this.x.aw_glyph(i % columns, Math.floor(i / columns));
-            return [i, this.decoder.decode(new Uint8Array(this.x.memory.buffer, at, this.x.aw_length()).slice())];
+            const at = this.x.argand_kit_web_glyph(i % columns, Math.floor(i / columns));
+            return [i, this.decoder.decode(new Uint8Array(this.x.memory.buffer, at, this.x.argand_kit_web_length()).slice())];
         }));
         return {columns, rows, runs: Int32Array.from(runs), words, texts};
     }
-    // The places the program keeps for others (apps/kit/ak.h, ak_app_screens), where they have changed since they were last
+    // The places the program keeps for others (apps/kit/kit.h, argand_kit_app_screens), where they have changed since they were last
     // asked for; null where they have not.
     screens() {
-        const version = this.x.aw_screens_version();
+        const version = this.x.argand_kit_web_screens_version();
         if (version === (this.seen ?? 0)) return null;
         this.seen = version;
-        return new Float32Array(this.x.memory.buffer, this.x.aw_screens(), this.x.aw_screens_count()).slice();
+        return new Float32Array(this.x.memory.buffer, this.x.argand_kit_web_screens(), this.x.argand_kit_web_screens_count()).slice();
     }
     // A program longer than its window: how many windows more, where the page is in it, and where the program asks it to go.
-    get scrollLength() { return this.x.aw_scroll_length(); }
-    scrolled(windows) { this.x.aw_scrolled(windows); }
-    scrollWanted() { const wanted = this.x.aw_scroll_wanted(); return wanted < 0 ? null : wanted; }
+    get scrollLength() { return this.x.argand_kit_web_scroll_length(); }
+    scrolled(windows) { this.x.argand_kit_web_scrolled(windows); }
+    scrollWanted() { const wanted = this.x.argand_kit_web_scroll_wanted(); return wanted < 0 ? null : wanted; }
     // What it is drawn with (ArgandGlyphStyle), whatever it says itself; 0 leaves it to the program.
-    set glyphs(style) { this.x.aw_glyphs(style); }
+    set glyphs(style) { this.x.argand_kit_web_glyphs(style); }
     // The name one of those numbers stands for.
-    name(index) { return this.decoder.decode(new Uint8Array(this.x.memory.buffer, this.x.aw_name(index), this.x.aw_name_length(index)).slice()); }
-    key(key, modifiers = 0, text = '') { return this.withText(text, (at, n) => this.x.aw_key(key, modifiers, 0, at, n)); }
-    text(text, paste = false) { return this.withText(text, (at, n) => this.x.aw_text(at, n, paste ? 1 : 0)); }
-    pointer(kind, x, y, button = 0, pressed = 0, modifiers = 0) { return this.x.aw_pointer(kind, x | 0, y | 0, button, pressed, modifiers); }
-    wheel(x, y, dx, dy, modifiers = 0) { return this.x.aw_wheel(x | 0, y | 0, dx | 0, dy | 0, modifiers); }
+    name(index) { return this.decoder.decode(new Uint8Array(this.x.memory.buffer, this.x.argand_kit_web_name(index), this.x.argand_kit_web_name_length(index)).slice()); }
+    key(key, modifiers = 0, text = '') { return this.withText(text, (at, n) => this.x.argand_kit_web_key(key, modifiers, 0, at, n)); }
+    text(text, paste = false) { return this.withText(text, (at, n) => this.x.argand_kit_web_text(at, n, paste ? 1 : 0)); }
+    pointer(kind, x, y, button = 0, pressed = 0, modifiers = 0) { return this.x.argand_kit_web_pointer(kind, x | 0, y | 0, button, pressed, modifiers); }
+    wheel(x, y, dx, dy, modifiers = 0) { return this.x.argand_kit_web_wheel(x | 0, y | 0, dx | 0, dy | 0, modifiers); }
 }
 
 export const modifiers = e => (e.shiftKey ? MOD.SHIFT : 0) | (e.altKey ? MOD.ALT : 0) | (e.ctrlKey ? MOD.CONTROL : 0) | (e.metaKey ? MOD.SUPER : 0);

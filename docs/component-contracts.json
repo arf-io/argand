@@ -1017,6 +1017,193 @@
       ]
     },
     {
+      "id": "placement",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#placement-menus-and-tabs",
+      "public_headers": ["argand/placement.h"],
+      "ownership": "Nothing is kept: the anchor, size and area are values.",
+      "operations": [
+        {"id": "place", "phase": "any", "symbol": "argand_place", "behavior": "Place a box beside an anchor inside an area: the wanted side, another side, moved, then smaller.", "errors": ["invalid-argument"]}
+      ]
+    },
+    {
+      "id": "menu",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#placement-menus-and-tabs",
+      "public_headers": ["argand/menu.h"],
+      "ownership": "The tree owns copies of the items, labels and shortcuts, and the menu's list nodes. Applications borrow each emitted intent until pop.",
+      "operations": [
+        {"id": "mount", "phase": "any", "symbol": "argand_menu_mount", "behavior": "Mount a menu with a bar over its children and one list node a depth.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "configure", "phase": "any", "symbol": "argand_menu_configure", "behavior": "Replace the items and look and close every list.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "open-at", "phase": "any", "symbol": "argand_menu_open_at", "behavior": "Open the bar's items as a list at a point in the menu.", "errors": ["invalid-argument", "out-of-range", "stale-reference", "wrong-phase"]},
+        {"id": "close", "phase": "any", "symbol": "argand_menu_close", "behavior": "Close every list and leave the bar.", "errors": ["invalid-argument", "stale-reference", "wrong-phase"]},
+        {"id": "get", "phase": "any", "symbol": "argand_menu_get", "behavior": "Read how many lists are open, the highlighted item and whether the menu takes keys.", "errors": ["invalid-argument", "stale-reference"]},
+        {"id": "decode-intent", "phase": "any", "symbol": "argand_menu_chosen_decode", "behavior": "Read the chosen item's number and index from a queued menu intent.", "errors": ["invalid-argument"]}
+      ]
+    },
+    {
+      "id": "tabs",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#placement-menus-and-tabs",
+      "public_headers": ["argand/tabs.h"],
+      "ownership": "The tree owns copies of the names and the tabs' list node. The program owns its pages, mounted as children. Applications borrow each emitted intent until pop.",
+      "operations": [
+        {"id": "mount", "phase": "any", "symbol": "argand_tabs_mount", "behavior": "Mount tabs with a row of names over the page of the selected one.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "configure", "phase": "any", "symbol": "argand_tabs_configure", "behavior": "Replace the names, the selection and the look and close the list.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "select", "phase": "any", "symbol": "argand_tabs_select", "behavior": "Select a page from the program, without an intent.", "errors": ["invalid-argument", "out-of-range", "stale-reference", "wrong-phase"]},
+        {"id": "get", "phase": "any", "symbol": "argand_tabs_get", "behavior": "Read the selected page, the first name that does not fit and the open list's lit name.", "errors": ["invalid-argument", "stale-reference"]},
+        {"id": "decode-intent", "phase": "any", "symbol": "argand_tabs_selected_decode", "behavior": "Read the selected page's index from a queued tabs intent.", "errors": ["invalid-argument"]}
+      ]
+    },
+    {
+      "id": "slider",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#sliders",
+      "public_headers": ["argand/slider.h"],
+      "ownership": "Nothing is borrowed: the options are copied and the style read at the call. Applications borrow each emitted intent until pop.",
+      "operations": [
+        {"id": "mount", "phase": "any", "symbol": "argand_slider_mount", "behavior": "Mount a slider with one value, or a range between two, on a track.", "errors": ["invalid-argument", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "configure", "phase": "any", "symbol": "argand_slider_configure", "behavior": "Replace the limits, the value and the look, and end any drag and typing.", "errors": ["invalid-argument", "stale-reference", "wrong-phase"]},
+        {"id": "set", "phase": "any", "symbol": "argand_slider_set", "behavior": "Set the value, and a range's high end, from the program, without an intent.", "errors": ["invalid-argument", "stale-reference", "wrong-phase"]},
+        {"id": "get", "phase": "any", "symbol": "argand_slider_get", "behavior": "Read both ends, the thumb the keys move, the thumbs held and whether a number is being typed.", "errors": ["invalid-argument", "stale-reference"]},
+        {"id": "decode-intent", "phase": "any", "symbol": "argand_slider_change_decode", "behavior": "Read both ends, the thumb that moved and whether the change is finished from a queued slider intent.", "errors": ["invalid-argument"]}
+      ]
+    },
+    {
+      "id": "split",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#splits",
+      "public_headers": ["argand/split.h"],
+      "ownership": "Nothing is borrowed: the shares and least sizes are copied and the style read at the call. Applications borrow each emitted intent until pop.",
+      "operations": [
+        {"id": "mount", "phase": "any", "symbol": "argand_split_mount", "behavior": "Mount a split whose children are its parts, side by side or stacked, with edges between them.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "configure", "phase": "any", "symbol": "argand_split_configure", "behavior": "Replace the shares, the least sizes and the look, and end any drag.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "set", "phase": "any", "symbol": "argand_split_set", "behavior": "Set the shares from the program, as a saved arrangement, without an intent.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "get", "phase": "any", "symbol": "argand_split_get", "behavior": "Read the number of parts, the edge the keys move and the edge a pointer holds.", "errors": ["invalid-argument", "stale-reference"]},
+        {"id": "sizes", "phase": "any", "symbol": "argand_split_sizes", "behavior": "Read each part's size along the split at the last publication.", "errors": ["invalid-argument", "allocation-failed", "stale-reference"]},
+        {"id": "decode-intent", "phase": "any", "symbol": "argand_split_move_decode", "behavior": "Read the edge, the cell it stands on and whether the move is finished from a queued split intent.", "errors": ["invalid-argument"]}
+      ]
+    },
+    {
+      "id": "tooltip",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#tooltips",
+      "public_headers": ["argand/tooltip.h"],
+      "ownership": "Nothing is borrowed: tip text is copied and the style read at the call.",
+      "operations": [
+        {"id": "mount", "phase": "any", "symbol": "argand_tooltips_mount", "behavior": "Mount a host whose children fill it and whose nodes can be given tips.", "errors": ["invalid-argument", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "configure", "phase": "any", "symbol": "argand_tooltips_configure", "behavior": "Replace the delay, the width, the side and the look, keeping the tips.", "errors": ["invalid-argument", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "set", "phase": "any", "symbol": "argand_tooltip_set", "behavior": "Give a node inside the host a tip, change it, or take it away with empty text.", "errors": ["invalid-argument", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "get", "phase": "any", "symbol": "argand_tooltips_get", "behavior": "Read the node whose tip shows, the one waiting for the delay and the number of tips.", "errors": ["invalid-argument", "stale-reference"]}
+      ]
+    },
+    {
+      "id": "popover",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#popovers",
+      "public_headers": ["argand/popover.h"],
+      "ownership": "The tree owns the popover as it owns every modal layer. The options are copied.",
+      "operations": [
+        {"id": "push", "phase": "any", "symbol": "argand_popover_push", "behavior": "Push a modal layer whose content stands beside a node of the stack, or a point, and asks to close on Escape or a press outside it.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "set", "phase": "any", "symbol": "argand_popover_set", "behavior": "Replace a popover's anchor, size, side, alignment and stay.", "errors": ["invalid-argument", "stale-reference", "wrong-phase"]},
+        {"id": "placed", "phase": "any", "symbol": "argand_popover_placed", "behavior": "Read where the last publication put the content, on which side, and whether it was moved or made smaller.", "errors": ["invalid-argument", "out-of-range", "stale-reference"]}
+      ]
+    },
+    {
+      "id": "accordion",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#accordions",
+      "public_headers": ["argand/accordion.h"],
+      "ownership": "The mounted accordion owns copies of its titles; the bodies are the node's children.",
+      "operations": [
+        {"id": "mount", "phase": "any", "symbol": "argand_accordion_mount", "behavior": "Mount titles on rows of their own whose open sections show the node's children below them.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "configure", "phase": "any", "symbol": "argand_accordion_configure", "behavior": "Replace the titles, the open sections and the look, keeping the current title where it is still there.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "set", "phase": "any", "symbol": "argand_accordion_set", "behavior": "Open or close a section from the program, without an intent.", "errors": ["invalid-argument", "out-of-range", "stale-reference", "wrong-phase"]},
+        {"id": "is-open", "phase": "any", "symbol": "argand_accordion_is_open", "behavior": "Read whether a section is open.", "errors": ["invalid-argument", "out-of-range", "stale-reference"]},
+        {"id": "get", "phase": "any", "symbol": "argand_accordion_get", "behavior": "Read the current title and how many sections are open.", "errors": ["invalid-argument", "stale-reference"]},
+        {"id": "toggled", "phase": "any", "symbol": "argand_accordion_toggled_decode", "behavior": "Read the section an accordion intent opened or closed.", "errors": ["invalid-argument"]}
+      ]
+    },
+    {
+      "id": "breadcrumb",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#breadcrumbs",
+      "public_headers": ["argand/breadcrumb.h"],
+      "ownership": "The mounted breadcrumb owns copies of its parts; the content is the node's children.",
+      "operations": [
+        {"id": "mount", "phase": "any", "symbol": "argand_breadcrumb_mount", "behavior": "Mount a path along the top row over the program's content, folding the parts that do not fit.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "configure", "phase": "any", "symbol": "argand_breadcrumb_configure", "behavior": "Replace the parts and the look, putting the keys on the last part and closing the list.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "get", "phase": "any", "symbol": "argand_breadcrumb_get", "behavior": "Read the part the keys are on, the parts folded at the published width and the open list.", "errors": ["invalid-argument", "stale-reference"]},
+        {"id": "chosen", "phase": "any", "symbol": "argand_breadcrumb_chosen_decode", "behavior": "Read the part a breadcrumb intent chose.", "errors": ["invalid-argument"]}
+      ]
+    },
+    {
+      "id": "pages",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#pages",
+      "public_headers": ["argand/pages.h"],
+      "ownership": "The mounted pages own their count, the page shown and a copy of the style.",
+      "operations": [
+        {"id": "mount", "phase": "any", "symbol": "argand_pages_mount", "behavior": "Mount page numbers along one row, keeping the first and the last and an ellipsis for the pages left out when they do not fit.", "errors": ["invalid-argument", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "configure", "phase": "any", "symbol": "argand_pages_configure", "behavior": "Replace the count, the page shown and the look; a page past the last is the last.", "errors": ["invalid-argument", "stale-reference", "wrong-phase"]},
+        {"id": "set", "phase": "any", "symbol": "argand_pages_set", "behavior": "Show a page from the program without an intent.", "errors": ["invalid-argument", "out-of-range", "stale-reference", "wrong-phase"]},
+        {"id": "get", "phase": "any", "symbol": "argand_pages_get", "behavior": "Read the page shown and the count.", "errors": ["invalid-argument", "stale-reference"]},
+        {"id": "chosen", "phase": "any", "symbol": "argand_pages_chosen_decode", "behavior": "Read the page a pages intent turned to.", "errors": ["invalid-argument"]}
+      ]
+    },
+    {
+      "id": "toasts",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#toasts",
+      "public_headers": ["argand/toasts.h"],
+      "ownership": "The mounted toasts own their options; the cards are notification children and the content the other children.",
+      "operations": [
+        {"id": "mount", "phase": "any", "symbol": "argand_toasts_mount", "behavior": "Mount toasts over the program's content, the cards stacked in a corner.", "errors": ["invalid-argument", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "configure", "phase": "any", "symbol": "argand_toasts_configure", "behavior": "Replace the corner, the number shown, the gap and the margin.", "errors": ["invalid-argument", "stale-reference", "wrong-phase"]},
+        {"id": "post", "phase": "any", "symbol": "argand_toasts_post", "behavior": "Mount a notification card as the newest, and remove the cards that have expired or been dismissed.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "get", "phase": "any", "symbol": "argand_toasts_get", "behavior": "Count the cards in the stack and those waiting.", "errors": ["invalid-argument", "stale-reference"]}
+      ]
+    },
+    {
+      "id": "palette-command",
+      "module": "controls",
+      "status": "implemented",
+      "capability_ids": [],
+      "contract": "docs/CONTRACTS.md#command-palette",
+      "public_headers": ["argand/palette_command.h"],
+      "ownership": "The mounted palette owns copies of its commands and placeholder, and the editor that holds the query.",
+      "operations": [
+        {"id": "mount", "phase": "any", "symbol": "argand_palette_command_mount", "behavior": "Mount a query over a menu's items, every command matching while the query is empty.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "configure", "phase": "any", "symbol": "argand_palette_command_configure", "behavior": "Replace the commands and the look, keeping the query.", "errors": ["invalid-argument", "out-of-range", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "set-query", "phase": "any", "symbol": "argand_palette_command_set_query", "behavior": "Replace the query and match it again.", "errors": ["invalid-argument", "allocation-failed", "stale-reference", "wrong-phase"]},
+        {"id": "query", "phase": "any", "symbol": "argand_palette_command_query", "behavior": "Borrow the query.", "errors": ["invalid-argument", "stale-reference"]},
+        {"id": "get", "phase": "any", "symbol": "argand_palette_command_get", "behavior": "Count the commands and the matches and name the highlighted item.", "errors": ["invalid-argument", "stale-reference"]},
+        {"id": "match", "phase": "any", "symbol": "argand_palette_command_match", "behavior": "Name the item of the match at a rank, best first.", "errors": ["invalid-argument", "out-of-range", "stale-reference"]}
+      ]
+    },
+    {
       "id": "window-chrome",
       "module": "data-views",
       "status": "implemented",

@@ -45,15 +45,15 @@ fn raw_declares_every_installed_public_name() {
     for path in env!("ARGAND_RAW_HEADERS").split(';') {
         let header = strip_comments(&fs::read_to_string(path).expect("read installed header"));
         for word in words(&header) {
-            // The kit's headers (feature `kit`) name theirs Ak, AK_ and ak_.
+            // The kit's headers (feature `kit`) name theirs Ak, ARGAND_KIT_ and argand_kit_.
             // A header's own guard, such as ARGAND_ABI_H, is no name of the API.
             let public = !(word.starts_with("ARGAND_") && word.ends_with("_H"))
                 && (word.starts_with("Argand")
                     || word.starts_with("ARGAND_")
                     || word.starts_with("argand_")
                     || word.starts_with("Ak")
-                    || word.starts_with("AK_")
-                    || word.starts_with("ak_"))
+                    || word.starts_with("ARGAND_KIT_")
+                    || word.starts_with("argand_kit_"))
                 && word.len() > 2;
             if public && !declared.contains(word) {
                 missing.push(format!("{path}: {word}"));

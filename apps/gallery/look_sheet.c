@@ -48,10 +48,10 @@ struct LookSheet {
     const ExhibitSpec *spec;
     bool open, dressed;             /* dressed: the node takes input, as it does while the sheet is open */
     bool dirty, few_colors;
-    AkSpring rise;
+    ArgandKitSpring rise;
     ArgandTimeUs now;
     ArgandCellSize size;
-    AkHits hits;
+    ArgandKitHits hits;
     int part, role;
     int style_top;                  /* the first way to draw in sight, where they do not all have room */
     Look look;
@@ -117,7 +117,7 @@ static void close_sheet(LookSheet *sheet, bool keep)
     sheet->picker = NULL;
     sheet->open = false;
     sheet->dirty = true;
-    ak_spring_to(&sheet->rise, 0.0, sheet->now);
+    argand_kit_spring_to(&sheet->rise, 0.0, sheet->now);
     if (keep && (memcmp(&sheet->before.own, looks_own(), sizeof sheet->before.own) || sheet->before.look.style != sheet->look.style ||
                  strcmp(sheet->before.look.colors, sheet->look.colors)))
         looks_keep(sheet->spec->id, &sheet->look);
@@ -156,14 +156,14 @@ static bool wide(const LookSheet *sheet) { return sheet->size.columns >= 116; }
 
 static bool dress_picker(LookSheet *sheet, const ArgandColor *color)
 {
-    const ArgandPagePalette page = ak_story_page();
+    const ArgandPagePalette page = argand_kit_story_page();
     char title[64];
     (void)snprintf(title, sizeof title, "%s", role_names[sheet->role]);
     const char *words[ARGAND_COLOR_WORDS] = {[ARGAND_COLOR_WORD_TITLE] = "COLOUR", [ARGAND_COLOR_WORD_FEWER] = "this terminal shows fewer colours\nfewer colours here",
                                              [ARGAND_COLOR_WORD_NEIGHBORS] = "neighbours\nnear", [ARGAND_COLOR_WORD_COLORS_OF] = "The colours of"};
     const ArgandColorPickerOptions options = {
         .form = wide(sheet) ? ARGAND_COLOR_PICKER_SHEET : ARGAND_COLOR_PICKER_COLUMN, .page = &page, .dialog = true, .opaque = true,
-        .palette_sets = ARGAND_COLOR_PICKER_PAGES | ARGAND_COLOR_PICKER_SHIPPED, .few_colors = !ak_app_truecolor(), .title = title, .words = words};
+        .palette_sets = ARGAND_COLOR_PICKER_PAGES | ARGAND_COLOR_PICKER_SHIPPED, .few_colors = !argand_kit_app_truecolor(), .title = title, .words = words};
     sheet->few_colors = options.few_colors;
     return (sheet->picker ? argand_color_picker_configure(sheet->picker, &options) : argand_color_picker_create(NULL, &options, *color, &sheet->picker)) == ARGAND_RESULT_OK;
 }
@@ -194,7 +194,7 @@ static void picked(LookSheet *sheet, const ArgandColorPickerReply *answer)
             show(sheet);
         }
     }
-    if (changes & ARGAND_COLOR_PICKER_COPIED) (void)ak_app_copy(answer->text.data, answer->text.count);
+    if (changes & ARGAND_COLOR_PICKER_COPIED) (void)argand_kit_app_copy(answer->text.data, answer->text.count);
     if (changes & (ARGAND_COLOR_PICKER_LEFT | ARGAND_COLOR_PICKER_KEPT)) {
         argand_color_picker_destroy(sheet->picker);
         sheet->picker = NULL;
@@ -284,7 +284,7 @@ static bool key_down(LookSheet *sheet, const ArgandKeyInput *key)
 {
     const uint32_t code = key->key, chord = ARGAND_MOD_ALT | ARGAND_MOD_CONTROL | ARGAND_MOD_SUPER | ARGAND_MOD_HYPER | ARGAND_MOD_META;
     const Places p = places_of(sheet);
-    if ((key->modifiers & ARGAND_MOD_CONTROL) && (code == 'q' || code == 'c')) { close_sheet(sheet, true); ak_app_quit(); return true; }
+    if ((key->modifiers & ARGAND_MOD_CONTROL) && (code == 'q' || code == 'c')) { close_sheet(sheet, true); argand_kit_app_quit(); return true; }
     if (key->modifiers & chord) return true;
     switch (code) {
     case ARGAND_KEY_ESCAPE: close_sheet(sheet, false); break;
@@ -310,7 +310,7 @@ static bool key_down(LookSheet *sheet, const ArgandKeyInput *key)
 
 static void pointer_down(LookSheet *sheet, ArgandCellPoint at)
 {
-    const AkHit *hit = ak_hits_at(&sheet->hits, at.x, at.y);
+    const ArgandKitHit *hit = argand_kit_hits_at(&sheet->hits, at.x, at.y);
     /* Beside the sheet: done with it. */
     if (!hit) { close_sheet(sheet, true); return; }
     const Places p = places_of(sheet);
@@ -362,50 +362,50 @@ bool look_key(const ArgandEvent *event)
 
 /* ---- painting --------------------------------------------------------- */
 
-static void swatch(const AkInk *ink, int x, int y, int w, ArgandRgba color) { ak_fill(ink, x, y, w, 1, color); }
+static void swatch(const ArgandKitInk *ink, int x, int y, int w, ArgandRgba color) { argand_kit_fill(ink, x, y, w, 1, color); }
 
 /* A row that can be chosen: the mark, its words, and the ground under the one that is. */
-static void row(const AkInk *ink, int x, int y, int w, bool chosen, bool here, const char *words, ArgandRgba color, int max)
+static void row(const ArgandKitInk *ink, int x, int y, int w, bool chosen, bool here, const char *words, ArgandRgba color, int max)
 {
-    const AkStory *s = ak_now();
-    if (chosen) ak_fill(ink, x, y, w, 1, here ? ak_mix(s->raised, s->b, 0.22) : s->raised);
-    if (chosen) ak_text(ink, x, y, here ? "\xe2\x9d\xaf" : "\xc2\xb7", here ? s->bright : s->dim);
-    const AkType type = {.fg = chosen ? s->bright : color, .max = max};
-    ak_type(ink, x + 2, y, words, &type);
+    const ArgandKitStory *s = argand_kit_now();
+    if (chosen) argand_kit_fill(ink, x, y, w, 1, here ? argand_kit_mix(s->raised, s->b, 0.22) : s->raised);
+    if (chosen) argand_kit_text(ink, x, y, here ? "\xe2\x9d\xaf" : "\xc2\xb7", here ? s->bright : s->dim);
+    const ArgandKitType type = {.fg = chosen ? s->bright : color, .max = max};
+    argand_kit_type(ink, x + 2, y, words, &type);
 }
 
-static void paint_styles(LookSheet *sheet, const AkInk *ink, const Places *p, int y)
+static void paint_styles(LookSheet *sheet, const ArgandKitInk *ink, const Places *p, int y)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const int chosen = (int)sheet->look.style, shown = p->down < STYLES ? p->down : STYLES;
     if (sheet->style_top > chosen) sheet->style_top = chosen;
     if (sheet->style_top < chosen - shown + 1) sheet->style_top = chosen - shown + 1;
     if (sheet->style_top > STYLES - shown) sheet->style_top = STYLES - shown;
-    ak_text(ink, p->styles, y, "DRAWN WITH", sheet->part == PART_STYLE ? s->bright : s->dim);
-    if (shown < STYLES) ak_textf(ink, p->styles + 11, y, s->dim, "%d of %d", chosen + 1, STYLES);
+    argand_kit_text(ink, p->styles, y, "DRAWN WITH", sheet->part == PART_STYLE ? s->bright : s->dim);
+    if (shown < STYLES) argand_kit_textf(ink, p->styles + 11, y, s->dim, "%d of %d", chosen + 1, STYLES);
     for (int at = 0; at < shown; ++at) {
         const int i = sheet->style_top + at;
         row(ink, p->styles, y + 1 + at, 19, i == chosen, sheet->part == PART_STYLE, styles[i].name, s->text, 11);
-        ak_text(ink, p->styles + 14, y + 1 + at, styles[i].marks, i == chosen ? s->bright : s->b);
-        ak_hits_add(&sheet->hits, ink, p->styles, y + 1 + at, 19, 1, HIT_STYLE, i);
+        argand_kit_text(ink, p->styles + 14, y + 1 + at, styles[i].marks, i == chosen ? s->bright : s->b);
+        argand_kit_hits_add(&sheet->hits, ink, p->styles, y + 1 + at, 19, 1, HIT_STYLE, i);
     }
 }
 
-static void paint_colors(LookSheet *sheet, const AkInk *ink, const Places *p, int y)
+static void paint_colors(LookSheet *sheet, const ArgandKitInk *ink, const Places *p, int y)
 {
     static const ArgandPageRole sample[] = {ARGAND_PAGE_A, ARGAND_PAGE_B, ARGAND_PAGE_C, ARGAND_PAGE_D, ARGAND_PAGE_E};
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const bool here = sheet->part == PART_COLORS;
     const size_t page = (size_t)(p->across * p->down), first = sheet->colors / page * page, count = look_count();
-    ak_text(ink, p->colors, y, "COLOURS", here ? s->bright : s->dim);
+    argand_kit_text(ink, p->colors, y, "COLOURS", here ? s->bright : s->dim);
     if (count > page) {
         char where[40];
         (void)snprintf(where, sizeof where, "\xe2\x80\xb9 %zu of %zu \xe2\x80\xba", first / page + 1, (count + page - 1) / page);
-        const int x = p->colors + p->across * p->entry - 2 - ak_measure(where, 0), n = ak_measure(where, 0);
+        const int x = p->colors + p->across * p->entry - 2 - argand_kit_measure(where, 0), n = argand_kit_measure(where, 0);
         if (x > p->colors + 14) {
-            ak_text(ink, x, y, where, s->dim);
-            ak_hits_add(&sheet->hits, ink, x, y, n / 2, 1, HIT_PAGE, -1);
-            ak_hits_add(&sheet->hits, ink, x + n / 2, y, n - n / 2, 1, HIT_PAGE, 1);
+            argand_kit_text(ink, x, y, where, s->dim);
+            argand_kit_hits_add(&sheet->hits, ink, x, y, n / 2, 1, HIT_PAGE, -1);
+            argand_kit_hits_add(&sheet->hits, ink, x + n / 2, y, n - n / 2, 1, HIT_PAGE, 1);
         }
     }
     for (size_t i = first; i < first + page && i < count; ++i) {
@@ -417,53 +417,53 @@ static void paint_colors(LookSheet *sheet, const AkInk *ink, const Places *p, in
         row(ink, x, at, room, i == sheet->colors, here, colors.name, colors.own ? s->c : i && i <= argand_page_palette_count() ? s->text : s->dim, room - 10);
         swatch(ink, x + room - 7, at, 7, colors.page.roles[ARGAND_PAGE_INK]);
         for (int k = 0; k < 5; ++k) swatch(ink, x + room - 6 + k, at, 1, colors.page.roles[sample[k]]);
-        ak_hits_add(&sheet->hits, ink, x, at, room, 1, HIT_COLORS, (int)i);
+        argand_kit_hits_add(&sheet->hits, ink, x, at, room, 1, HIT_COLORS, (int)i);
     }
 }
 
-static void paint_roles(LookSheet *sheet, const AkInk *ink, const Places *p, int y)
+static void paint_roles(LookSheet *sheet, const ArgandKitInk *ink, const Places *p, int y)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const bool here = sheet->part == PART_ROLES;
     const ArgandPagePalette page = page_of(sheet);
     LookColors colors;
     (void)look_colors(sheet->colors, &colors);
-    ak_text(ink, p->roles + 1, y, colors.own ? "YOURS" : "MAKE IT YOURS", here ? s->bright : s->dim);
+    argand_kit_text(ink, p->roles + 1, y, colors.own ? "YOURS" : "MAKE IT YOURS", here ? s->bright : s->dim);
     for (int i = 0; i < ARGAND_PAGE_ROLES; ++i) {
         const int half = ARGAND_PAGE_ROLES / 2, x = p->roles + i / half * (p->role_w + 1), at = y + 1 + i % half;
         const bool chosen = here && sheet->role == i;
         if (i % half >= p->down) continue;
-        if (chosen) ak_fill(ink, x, at, p->role_w, 1, ak_mix(s->raised, s->b, 0.22));
+        if (chosen) argand_kit_fill(ink, x, at, p->role_w, 1, argand_kit_mix(s->raised, s->b, 0.22));
         swatch(ink, x + 1, at, 2, page.roles[i]);
-        ak_text(ink, x + 4, at, role_names[i], chosen ? s->bright : s->text);
-        if (p->role_w >= 19) ak_textf(ink, x + 11, at, chosen ? s->text : s->dim, "#%02x%02x%02x", page.roles[i].red, page.roles[i].green, page.roles[i].blue);
-        ak_hits_add(&sheet->hits, ink, x, at, p->role_w, 1, HIT_ROLE, i);
+        argand_kit_text(ink, x + 4, at, role_names[i], chosen ? s->bright : s->text);
+        if (p->role_w >= 19) argand_kit_textf(ink, x + 11, at, chosen ? s->text : s->dim, "#%02x%02x%02x", page.roles[i].red, page.roles[i].green, page.roles[i].blue);
+        argand_kit_hits_add(&sheet->hits, ink, x, at, p->role_w, 1, HIT_ROLE, i);
     }
 }
 
 static const char *fitting(const char *const *hints, int count, int room)
 {
-    for (int i = 0; i < count; ++i) if (ak_measure(hints[i], 0) <= room) return hints[i];
+    for (int i = 0; i < count; ++i) if (argand_kit_measure(hints[i], 0) <= room) return hints[i];
     return "";
 }
 
-static void paint_sheet(LookSheet *sheet, const AkInk *ink, double rise)
+static void paint_sheet(LookSheet *sheet, const ArgandKitInk *ink, double rise)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     Places p = places_of(sheet);
-    p.y += (int)(p.h * (1.0 - ak_smooth(rise)) + 0.5);
-    ak_clear(ink, 0, p.y, p.w, p.h, s->deep);
-    const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.5)};
-    ak_frame(ink, 0, p.y, p.w, p.h + 1, &frame);
-    ak_hits_add(&sheet->hits, ink, 0, p.y, p.w, p.h, HIT_SHEET, 0);
-    int x = 2 + ak_spaced(ink, 2, p.y + 1, "LOOK", s->c) + 3;
+    p.y += (int)(p.h * (1.0 - argand_kit_smooth(rise)) + 0.5);
+    argand_kit_clear(ink, 0, p.y, p.w, p.h, s->deep);
+    const ArgandKitFrame frame = {.line = s->line, .line_to = argand_kit_mix(s->line, s->c, 0.5)};
+    argand_kit_frame(ink, 0, p.y, p.w, p.h + 1, &frame);
+    argand_kit_hits_add(&sheet->hits, ink, 0, p.y, p.w, p.h, HIT_SHEET, 0);
+    int x = 2 + argand_kit_spaced(ink, 2, p.y + 1, "LOOK", s->c) + 3;
     /* Enter on one of the sixteen opens it, so there it is the key the sheet was opened with. */
     static const char *const ways[2][3] = {{"enter: keep it    esc: as it was", "enter: keep    esc: undo", "esc: undo"},
                                            {"f4: keep it    esc: as it was", "f4: keep    esc: undo", "esc: undo"}};
     const char *const way = fitting(ways[sheet->part == PART_ROLES], 3, p.w - x - 22);
-    ak_text(ink, p.w - 2 - ak_measure(way, 0), p.y + 1, way, s->dim);
-    const AkType title = {.fg = s->dim, .max = p.w - x - 4 - ak_measure(way, 0)};
-    ak_type(ink, x, p.y + 1, sheet->spec->title, &title);
+    argand_kit_text(ink, p.w - 2 - argand_kit_measure(way, 0), p.y + 1, way, s->dim);
+    const ArgandKitType title = {.fg = s->dim, .max = p.w - x - 4 - argand_kit_measure(way, 0)};
+    argand_kit_type(ink, x, p.y + 1, sheet->spec->title, &title);
     paint_styles(sheet, ink, &p, p.y + 3);
     paint_colors(sheet, ink, &p, p.y + 3);
     paint_roles(sheet, ink, &p, p.y + 3);
@@ -477,20 +477,20 @@ static void paint_sheet(LookSheet *sheet, const AkInk *ink, double rise)
     static const char *const role_keys[] = {"arrows, then enter or a click: choose another colour for it. It is kept as one of yours.",
                                             "arrows, then enter or a click: another colour", "enter: another colour"};
     const char *const *keys = sheet->part == PART_STYLE ? style_keys : sheet->part == PART_ROLES ? role_keys : colors.own ? own_keys : color_keys;
-    const AkType type = {.fg = sheet->said[0] ? sheet->refused ? s->bad : s->text : s->dim, .max = p.w - 4};
-    ak_type(ink, 2, p.y + p.h - 1, sheet->said[0] ? sheet->said : fitting(keys, 3, p.w - 4), &type);
+    const ArgandKitType type = {.fg = sheet->said[0] ? sheet->refused ? s->bad : s->text : s->dim, .max = p.w - 4};
+    argand_kit_type(ink, 2, p.y + p.h - 1, sheet->said[0] ? sheet->said : fitting(keys, 3, p.w - 4), &type);
 }
 
 static ArgandResult sheet_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     LookSheet *sheet = (LookSheet *)state;
-    const AkInk ink = ak_ink(paint, assigned);
-    const double rise = ak_clamp(ak_spring_at(&sheet->rise, sheet->now), 0.0, 1.0);
+    const ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const double rise = argand_kit_clamp(argand_kit_spring_at(&sheet->rise, sheet->now), 0.0, 1.0);
     sheet->size = assigned;
-    ak_hits_clear(&sheet->hits);
+    argand_kit_hits_clear(&sheet->hits);
     if (!sheet->spec || (!sheet->open && rise < 0.01)) return ARGAND_RESULT_OK;
     if (!sheet->picker) { paint_sheet(sheet, &ink, rise); return ARGAND_RESULT_OK; }
-    const ArgandPagePalette page = ak_story_page();
+    const ArgandPagePalette page = argand_kit_story_page();
     ArgandResult result = argand_color_picker_set_page(sheet->picker, &page);
     const ArgandCellSize want = argand_color_picker_preferred(sheet->picker);
     const uint32_t w = want.columns < assigned.columns ? want.columns : assigned.columns, h = want.rows < assigned.rows ? want.rows : assigned.rows;
@@ -529,7 +529,7 @@ LookSheet *look_sheet_mount(ArgandTree *tree, ArgandNodeId shell, const LookHost
     if (!sheet) return NULL;
     sheet->tree = tree;
     sheet->host = *host;
-    ak_spring_set(&sheet->rise, 0.0, 0.09, 0);
+    argand_kit_spring_set(&sheet->rise, 0.0, 0.09, 0);
     if (argand_tree_mount(tree, shell, &sheet_ops, sheet, (ArgandMountOptions){false, false, false}, &sheet->node) == ARGAND_RESULT_OK) return sheet;
     free(sheet);
     return NULL;
@@ -554,7 +554,7 @@ void look_sheet_open(LookSheet *sheet, const ExhibitSpec *spec, const Look *look
     if (looks_unread()) say(sheet, true, "looks.json cannot be read, so what you choose is not kept. The file stays as it is.");
     sheet->open = sheet->dirty = true;
     sheet->now = now;
-    ak_spring_to(&sheet->rise, 1.0, now);
+    argand_kit_spring_to(&sheet->rise, 1.0, now);
 }
 
 bool look_sheet_is_open(const LookSheet *sheet) { return sheet && sheet->open; }
@@ -571,9 +571,9 @@ void look_sheet_update(LookSheet *sheet, ArgandTimeUs now, ArgandCellSize size)
     if (sheet->open) {
         const ArgandNodeId focus = argand_tree_focus(sheet->tree);
         if (focus.slot != sheet->node.slot || focus.generation != sheet->node.generation) (void)argand_tree_set_focus(sheet->tree, sheet->node);
-        if (sheet->picker && (resized || sheet->few_colors != !ak_app_truecolor())) { sheet->size = size; (void)dress_picker(sheet, NULL); sheet->dirty = true; }
+        if (sheet->picker && (resized || sheet->few_colors != !argand_kit_app_truecolor())) { sheet->size = size; (void)dress_picker(sheet, NULL); sheet->dirty = true; }
     }
-    if (sheet->dirty || resized || ak_spring_moving(&sheet->rise, now) || (sheet->open && ak_story_fading()))
+    if (sheet->dirty || resized || argand_kit_spring_moving(&sheet->rise, now) || (sheet->open && argand_kit_story_fading()))
         (void)argand_tree_invalidate(sheet->tree, sheet->node, ARGAND_INVALIDATE_PAINT);
     sheet->dirty = false;
 }

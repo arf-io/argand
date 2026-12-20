@@ -7,7 +7,7 @@ package main
 import (
 	"os"
 
-	nocturne "github.com/arf-io/nocturne-sdk/bindings/go/v2"
+	argand "github.com/arf-io/argand/bindings/go"
 )
 
 // Every piece is two commands: a slot that places it and the element itself.
@@ -20,17 +20,17 @@ const scene = "[{\"op\":\"panel\",\"id\":\"__screen\",\"fill\":\"#101820\"}," +
 	"{\"op\":\"label\",\"id\":\"clock\",\"parent\":\"clock__at\",\"text\":\"--:--\"}]"
 
 // The live data the screen shows: each entry names the element and option it
-// writes and where the values come from (see <nocturne/scene_feed.h>). Remove
+// writes and where the values come from (see <argand/scene_feed.h>). Remove
 // an entry and send your own data from feed() instead.
 const live = "[{\"field\":\"text\",\"source\":\"clock\",\"format\":\"%H:%M\",\"op\":\"label\",\"id\":\"clock\"}]"
 
 // feed is called before every frame, after the live data, with the scene's
 // time in microseconds. A command for an existing id merges into that
 // element, so send only what changed: stage.Command(json).
-func feed(stage *nocturne.Scene, now uint64) {}
+func feed(stage *argand.Scene, now uint64) {}
 
 func main() {
-	app := &App{Title: "Small \u00e9cran", Steps: scene, Live: live, Size: nocturne.Size{Columns: 40, Rows: 12}, Feed: feed}
+	app := &App{Title: "Small \u00e9cran", Steps: scene, Live: live, Size: argand.Size{Columns: 40, Rows: 12}, Feed: feed}
 	os.Exit(app.Main(os.Args[1:]))
 }
 
@@ -38,17 +38,17 @@ func main() {
 // argand-stage --import opens the program as the project it was made
 // from. The program does not read it. If the scene above is changed, the
 // import reads the scene's commands instead.
-// nocturne-project-base64 begin
-// eyJzY2hlbWEiOiJub2N0dXJuZS5wcm9qZWN0LnYyIiwibmFtZSI6IlNtYWxsIMOpY3JhbiIsInZp
-// ZXdwb3J0Ijp7ImNvbHVtbnMiOjQwLCJyb3dzIjoxMn0sImJhY2tncm91bmQiOiIjMTAxODIwIiwi
-// dGltZVVzIjowLCJzZWVkIjoyMDMwLCJzdG9yeSI6MCwic2Vjb25kcyI6NC4wMDAsInNlY29uZHND
-// aG9zZW4iOnRydWUsImNvbW1hbmRzIjpbeyJvcCI6ICJwYWludCIsICJpZCI6ICJwYWludDEiLCAi
-// a2luZCI6ICJzb2xpZCIsICJzb2xpZCI6IHsic3BhY2UiOiAic3JnYiIsICJjaGFubmVscyI6IFsw
-// LjUsIDAuNywgMC45XX19XSwiZWxlbWVudHMiOlt7ImlkIjoidGl0bGUiLCJvcCI6ImxhYmVsIiwi
-// bmFtZSI6InRpdGxlIiwieCI6MiwieSI6MSwid2lkdGgiOjIwLCJoZWlnaHQiOjEsImZpZWxkcyI6
-// eyJ0ZXh0IjogIlRpZGUgwrcgXCIxMlwiIG0iLCAiZm9yZWdyb3VuZCI6ICIjZThlMGQwIn0sImFj
-// dGl2YXRpb24iOltdfSx7ImlkIjoiY2xvY2siLCJvcCI6ImxhYmVsIiwibmFtZSI6ImNsb2NrIiwi
-// eCI6MiwieSI6Mywid2lkdGgiOjEyLCJoZWlnaHQiOjEsImZpZWxkcyI6eyJ0ZXh0IjogIi0tOi0t
-// In0sImFjdGl2YXRpb24iOltdLCJkYXRhIjp7ImZlZWRzIjogW3siZmllbGQiOiAidGV4dCIsICJz
-// b3VyY2UiOiAiY2xvY2siLCAiZm9ybWF0IjogIiVIOiVNIn1dfX1dLCJ0aW1lbGluZSI6W119
-// nocturne-project-base64 end
+// argand-project-base64 begin
+// eyJzY2hlbWEiOiJhcmdhbmQucHJvamVjdC52MiIsIm5hbWUiOiJTbWFsbCDDqWNyYW4iLCJ2aWV3
+// cG9ydCI6eyJjb2x1bW5zIjo0MCwicm93cyI6MTJ9LCJiYWNrZ3JvdW5kIjoiIzEwMTgyMCIsInRp
+// bWVVcyI6MCwic2VlZCI6MjAzMCwic3RvcnkiOjAsInNlY29uZHMiOjQuMDAwLCJzZWNvbmRzQ2hv
+// c2VuIjp0cnVlLCJjb21tYW5kcyI6W3sib3AiOiAicGFpbnQiLCAiaWQiOiAicGFpbnQxIiwgImtp
+// bmQiOiAic29saWQiLCAic29saWQiOiB7InNwYWNlIjogInNyZ2IiLCAiY2hhbm5lbHMiOiBbMC41
+// LCAwLjcsIDAuOV19fV0sImVsZW1lbnRzIjpbeyJpZCI6InRpdGxlIiwib3AiOiJsYWJlbCIsIm5h
+// bWUiOiJ0aXRsZSIsIngiOjIsInkiOjEsIndpZHRoIjoyMCwiaGVpZ2h0IjoxLCJmaWVsZHMiOnsi
+// dGV4dCI6ICJUaWRlIMK3IFwiMTJcIiBtIiwgImZvcmVncm91bmQiOiAiI2U4ZTBkMCJ9LCJhY3Rp
+// dmF0aW9uIjpbXX0seyJpZCI6ImNsb2NrIiwib3AiOiJsYWJlbCIsIm5hbWUiOiJjbG9jayIsIngi
+// OjIsInkiOjMsIndpZHRoIjoxMiwiaGVpZ2h0IjoxLCJmaWVsZHMiOnsidGV4dCI6ICItLTotLSJ9
+// LCJhY3RpdmF0aW9uIjpbXSwiZGF0YSI6eyJmZWVkcyI6IFt7ImZpZWxkIjogInRleHQiLCAic291
+// cmNlIjogImNsb2NrIiwgImZvcm1hdCI6ICIlSDolTSJ9XX19XSwidGltZWxpbmUiOltdfQ==
+// argand-project-base64 end

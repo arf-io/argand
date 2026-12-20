@@ -1,6 +1,6 @@
 #include "vocab.h"
 
-#include "ak.h"
+#include "kit.h"
 #include "sj.h"
 #include "studio.h"
 
@@ -390,7 +390,7 @@ const Starter *starter_at(int index) { load_starters(); return index >= 0 && ind
 char *starter_resolve(const char *text, int story, const char *id)
 {
     if (!text) return NULL;
-    const AkStory *s = ak_story(story);
+    const ArgandKitStory *s = argand_kit_story(story);
     const struct { const char *token; ArgandRgba color; } colors[] = {
         {"$ink", s->ink}, {"$deep", s->deep}, {"$raised", s->raised}, {"$line", s->line}, {"$faint", s->faint},
         {"$dim", s->dim}, {"$text", s->text}, {"$bright", s->bright}, {"$good", s->good}, {"$warn", s->warn}, {"$bad", s->bad},

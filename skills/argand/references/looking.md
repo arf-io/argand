@@ -43,7 +43,7 @@ The Gallery and Argand Stage take `--script`, a file of steps: `wait 500`,
 ```sh
 build-apps/gallery/argand-gallery --exhibit tidewatch --inside --size 120x36 --seconds 3 --dump out.cells
 build-apps/gallery/argand-gallery --exhibit signal --inside --size 120x36 --script steps.txt
-AK_TRACE=1 build-apps/gallery/argand-gallery --exhibit signal --inside --seconds 1 --dump out.cells   # prints refused commands
+ARGAND_KIT_TRACE=1 build-apps/gallery/argand-gallery --exhibit signal --inside --seconds 1 --dump out.cells   # prints refused commands
 ```
 
 A scene document can script itself too: `key`, `text`, `pointer`, `wheel`

@@ -18,8 +18,9 @@ while you work; read the result before you rely on it.
 | The skills | `python3 tools/skills/check_skills.py --runner build-scene/scene_json` | every skill has its frontmatter, its links resolve, its example documents render | fix the link or the document |
 
 The workflow in `.github/workflows/ci.yml` builds and tests on Linux and
-macOS and runs the coverage check on every pull request. Link its green
-run in the pull request.
+macOS and runs the coverage check on every pull request: one into main runs
+every job, one into integration the jobs for the files it changes. Link its
+green run in the pull request.
 
 ## Comparing frames
 

@@ -44,7 +44,7 @@ the detail.
 | Put it | When | What `main` gives you | Open |
 |---|---|---|---|
 | in a terminal | a tool, a dashboard, anything run from a shell or over SSH | the POSIX host (`posix_host.h`): raw mode, alternate screen, decoding, resize, differential presentation, signal-safe restore; the Windows console host (C only, from its docs) | [terminal.md](references/terminal.md) |
-| in a web page | a demonstration, documentation, the Gallery | the SDK compiled to wasm32-wasi with the page as host: `apps/kit/ak_web.c` + `site/src/js/host.mjs`, and `gallery/wasm` + `gallery/web/`. The native web host (`web_host.h`, `Argand::web_host`) serves a tree to browsers on a loopback address | [web.md](references/web.md) |
+| in a web page | a demonstration, documentation, the Gallery | the SDK compiled to wasm32-wasi with the page as host: `apps/kit/kit_web.c` + `site/src/js/host.mjs`, and `gallery/wasm` + `gallery/web/`. The native web host (`web_host.h`, `Argand::web_host`) serves a tree to browsers on a loopback address | [web.md](references/web.md) |
 | in a native window | a desktop application, or a terminal program with a linked window | no GUI code; the frame and event API, and two drawing hosts to copy (the canvas and `cells2png.py`) | [window.md](references/window.md) |
 | nowhere (headless) | tests, CI, pictures, recordings, an agent looking at its work | `--dump`, `--script`, `--record` on the runner and the applications; `cells2png.py`, `record.py` | [headless.md](references/headless.md) |
 

@@ -129,7 +129,7 @@ target_sources(argand-gallery PRIVATE clock.c)
 def capture(ref, work):
     source, gallery, runners = build(ref, work)
     dumps = work / 'dumps'
-    env = dict(os.environ, LC_ALL='C', TZ='UTC', AK_ZONE='UTC', AK_ANONYMOUS='1', TIDEWATCH_DEMO='1')
+    env = dict(os.environ, LC_ALL='C', TZ='UTC', ARGAND_KIT_ZONE='UTC', ARGAND_KIT_ANONYMOUS='1', TIDEWATCH_DEMO='1')
     env.pop('ARGAND_OBJ', None)
     exhibits = (source / 'apps/exhibits/ORDER').read_text().splitlines()
     for size in SIZES:
