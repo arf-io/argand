@@ -13,7 +13,7 @@ use crate::plot::{
 use crate::scene_function::{FnState, FunctionKind, SceneFunction};
 use crate::{
     bytes, ensure_abi, native_error, raw, status, view_str, DispatchPolicy, Frame, Input,
-    LabelStyle, MountOptions, NativeError, PaintHook, Rgba, Size,
+    LabelStyle, MountOptions, NativeError, PaintHook, Rgba, Size, TerminalColors,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -415,6 +415,8 @@ impl SceneContext<'_> {
         let options = raw::ArgandLabelOptions {
             text: bytes(text),
             style,
+            link: bytes(""),
+            letters: 0,
         };
         let tree = self.tree_ptr();
         let node = self.node();
@@ -771,6 +773,27 @@ impl Scene {
         unsafe { raw::argand_tree_glyph_style(raw::argand_scene_tree(self.raw())) }
     }
 
+    /// Say how many pixels a cell has where the scene is shown, so that its
+    /// pictures keep their shape. Zero is unknown, which counts as eight by
+    /// sixteen.
+    pub fn set_cell_pixels(&mut self, cell: Size) -> Result<(), SceneError> {
+        let result =
+            unsafe { raw::argand_tree_set_cell_pixels(raw::argand_scene_tree(self.raw()), cell) };
+        self.finish(result)
+    }
+
+    /// Say what the terminal shows, as [`crate::Tree::set_terminal_colors`]
+    /// does.
+    pub fn set_terminal_colors(&mut self, colors: &TerminalColors) -> Result<(), SceneError> {
+        let result = unsafe {
+            raw::argand_tree_set_terminal_colors(
+                raw::argand_scene_tree(self.raw()),
+                &colors.native(),
+            )
+        };
+        self.finish(result)
+    }
+
     /// Draw the scene's shaders and 3D models with a graphics processor, or
     /// with `None`: then a shader shows what its element names beside it, and
     /// a model is drawn by the processor. `restore` and a reset keep it.
@@ -879,7 +902,19 @@ impl Scene {
             reserved: out.reserved,
             consumed: out.consumed,
             text_delivered: out.text_delivered,
+            copied: out.copied,
         })
+    }
+
+    /// The text last copied or cut in the scene, empty before the first.
+    pub fn copied(&self) -> &str {
+        unsafe { view_str(raw::argand_tree_copied(raw::argand_scene_tree(self.raw()))) }
+    }
+
+    /// [`Tree::read`](crate::Tree::read) for a scene. An element is named with
+    /// `"says"`.
+    pub fn read(&self, front_only: bool) -> Result<crate::Reading, NativeError> {
+        unsafe { crate::reading::read(raw::argand_scene_tree(self.raw()), front_only, |_| None) }
     }
 
     fn document(
@@ -906,6 +941,14 @@ impl Scene {
     pub fn help(&self) -> Result<String, NativeError> {
         let scene = self.raw();
         self.document(|writer| unsafe { raw::argand_scene_help(scene, writer) })
+    }
+
+    /// The parts that the scene has and its last picture does not show, as a
+    /// JSON list of `id`, `op`, `why` (`no-room` or `nothing-drawn`) and
+    /// `bounds` (`[column, row, columns, rows]`). Render first.
+    pub fn blank(&mut self) -> Result<String, NativeError> {
+        let scene = self.raw();
+        self.document(|writer| unsafe { raw::argand_scene_blank(scene, writer) })
     }
 
     /// The whole model and runtime state as JSON.
@@ -1172,6 +1215,8 @@ pub struct SceneDispatch {
     pub reserved: bool,
     pub consumed: bool,
     pub text_delivered: bool,
+    /// Text was copied or cut: [`Scene::copied`] has it.
+    pub copied: bool,
 }
 
 impl Drop for Scene {

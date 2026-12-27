@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The run session's checks on a pseudoterminal: ak-probe with a pty as its terminal.
+"""The run session's checks on a pseudoterminal: kit-probe with a pty as its terminal.
 
     test_run.py PROBE
 
@@ -24,9 +24,11 @@ failures = []
 AVAILABLE = subprocess.run([PROBE, "--available"], capture_output=True, text=True).stdout.split()
 
 
-def run(args, timeout=30, tty=True, keys=b"", key_after=0.5, key_gap=0):
+def run(args, timeout=30, tty=True, keys=b"", key_after=0.5, key_gap=0, answers=False):
     """Run the probe; return (exit status, terminal bytes, log text). The keys are typed at once, or so many seconds
-    apart, from a moment after the program first writes: what is typed before it has the terminal is lost."""
+    apart, from a moment after the program first writes: what is typed before it has the terminal is lost. Of a list each
+    is typed whole: an escape that waits for the rest of its key is a key of its own. With answers the terminal says that
+    it has come so far, as terminals do; without, it is one that never does."""
     with tempfile.TemporaryDirectory() as tmp:
         log = os.path.join(tmp, "probe.log")
         env = dict(os.environ, TERM="xterm-256color", LC_ALL="C.UTF-8", LANG="C.UTF-8")
@@ -44,7 +46,7 @@ def run(args, timeout=30, tty=True, keys=b"", key_after=0.5, key_gap=0):
         os.close(slave)
         out = bytearray()
         start = time.monotonic()
-        sent = 0
+        sent = told = 0
         opened = None
         while True:
             if out and opened is None:
@@ -52,7 +54,7 @@ def run(args, timeout=30, tty=True, keys=b"", key_after=0.5, key_gap=0):
             since = time.monotonic() - opened - key_after if opened is not None else -1
             due = len(keys) if not key_gap else min(int(since / key_gap) + 1, len(keys))
             if since > 0 and due > sent:
-                os.write(master, keys[sent:due])
+                os.write(master, keys[sent:due] if isinstance(keys, bytes) else b"".join(keys[sent:due]))
                 sent = due
             ready, _, _ = select.select([master], [], [], key_gap or 0.05)
             if ready:
@@ -62,6 +64,10 @@ def run(args, timeout=30, tty=True, keys=b"", key_after=0.5, key_gap=0):
                     chunk = b""
                 if chunk:
                     out += chunk
+                    if answers:
+                        asked = out.count(b"\x1b[5n")
+                        os.write(master, b"\x1b[0n" * (asked - told))
+                        told = asked
                     continue
             if proc.poll() is not None:
                 break
@@ -89,8 +95,8 @@ def summary(text):
 
 print("harnesses this build can open: " + " ".join(AVAILABLE))
 
-# One tick and one publish per step, the terminal driving.
-status, out, log = run(["--tui", "--steps", "600"], timeout=60)
+# One tick and one publish per step, the terminal driving, where every picture is sent.
+status, out, log = run(["--tui", "--steps", "600", "--behind", "send"], timeout=60)
 s = summary(log)
 check("terminal: 600 steps, 600 ticks, 600 publishes", status == 0 and s.get("steps") == "600" and s.get("ticks") == "600"
       and s.get("publishes") == "600", repr(s) + " status=%s" % status)
@@ -146,6 +152,23 @@ s = summary(log)
 check("headless: ticks and publishes equal steps", status == 0 and s.get("steps") == s.get("ticks") == s.get("publishes")
       and int(s.get("steps", 0)) > 50, repr(s))
 
+# Over a slow connection pictures are left out, for which the terminal is asked how far it is; or every one is sent, unasked.
+for how, asks in (([], True), (["--behind", "skip"], True), (["--behind", "send"], False)):
+    status, out, log = run(["--tui", "--steps", "30", *how])
+    check(" ".join(how or ["without --behind"]) + (": the terminal is asked how far it is" if asks else ": nothing is asked"),
+          status == 0 and (b"\x1b[5n" in out) == asks, f"status {status}, {out.count(bytes([27]) + b'[5n')} times")
+
+# Every colour, unless the person says otherwise; and F8 changes it while the program runs.
+TRUE, SOME = b"38;2;", b"38;5;"
+for how, true, some in ((["--color", "auto"], True, False), ([], True, False), (["--color", "truecolor"], True, False), (["--color", "256"], False, True),
+                        (["--color", "indexed"], False, True), (["--color", "16"], False, False), (["--color", "none"], False, False), (["--color", "mono"], False, False)):
+    status, out, log = run(["--tui", "--steps", "30", "--behind", "send", *how])
+    painted = out.replace(b"\x1b[38;2;1;2;3m\x1bP$qm", b"")      # The question, whether it shows them all.
+    check(" ".join(how or ["without --color"]) + ": as many colours as that", status == 0 and (TRUE in painted, SOME in painted) == (true, some), f"status {status} {painted[-200:]}")
+status, out, log = run(["--tui", "--steps", "400", "--behind", "send"], keys=[b"\x1b[19~"] * 5, key_after=0.3, key_gap=0.05, timeout=60)
+last = [out.rfind(mark) for mark in (TRUE, SOME)]
+check("F8 goes from every colour through 256, 16 and none and back", status == 0 and SOME in out and last[0] > last[1] and "unknown" not in log, f"status {status} {last}")
+
 # Refusals, each with a message.
 if "gui" in AVAILABLE:
     for flag in ("--serve", "--web-only"):
@@ -160,8 +183,21 @@ else:
           and b"\x1b[?1049h" not in out, repr(out))
 status, out, log = run(["--tui", "--web-only"], tty=False)
 check("--tui with --web-only refused with exit status 2", status == 2 and b"--serve shows both" in out, repr(out))
+status, out, log = run(["--pictures", "crayon"], tty=False)
+check("an unknown --pictures refused with exit status 2", status == 2 and b"--pictures ask, characters, kitty, iterm or sixel" in out, repr(out))
+# A terminal that never answers is waited for once, for half a second. After that it has every picture.
+status, out, log = run(["--tui", "--steps", "300"], timeout=60)
+s = summary(log)
+check("a terminal that does not answer has its pictures after half a second", status == 0 and s.get("ticks") == "300"
+      and 260 <= int(s.get("publishes", 0)) < 300, repr(s))
+status, out, log = run(["--tui", "--steps", "300"], timeout=60, answers=True)
+s = summary(log)
+check("one that answers has them from the start", status == 0 and int(s.get("publishes", 0)) > 150 and out.count(b"\x1b[5n") > 150, repr(s))
+
+status, out, log = run(["--behind", "wait"], tty=False)
+check("an unknown --behind refused with exit status 2", status == 2 and b"--behind skip or send" in out, repr(out))
 status, out, log = run(["--color", "sepia"], tty=False)
-check("an unknown --color refused with exit status 2", status == 2 and b"--color mono, indexed or truecolor" in out, repr(out))
+check("an unknown --color refused with exit status 2", status == 2 and b"--color auto, truecolor, 256, 16 or none" in out, repr(out))
 
 # No terminal and no window: a clear message.
 status, out, log = run([], tty=False)

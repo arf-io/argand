@@ -470,7 +470,15 @@ export type FrameColorMap = (color: FrameColor) => Color | undefined | void;
 /** A frame lent to a callback: readable and writable until the callback returns. */
 export interface LentFrame {
   readonly size: Size;
-  cell(at: Point): { readonly glyph: string; readonly columns: number; readonly style: Style; readonly owner: bigint };
+  cell(at: Point): { readonly glyph: string; readonly columns: number; readonly style: Style; readonly owner: bigint;
+    /** The address the glyph leads to, "" for none. */
+    readonly link: string;
+    /** How the glyph's letters look, Letters together. */
+    readonly letters: number };
+  /** What is written from here on leads to an address, until the next call; "" ends it. */
+  link(address: Utf8): void;
+  /** What is written from here on has these Letters, until the next call; zero is plain again. */
+  letters(letters: number): void;
   setGlyph(at: Point, glyph: Utf8, columns: number, style: Style, owner?: bigint): void;
   clearGlyph(at: Point): void;
   /** Rewrite every foreground and background through map; a thrown cause leaves the frame as it was. */
@@ -533,7 +541,14 @@ export function lendFrame(raw: RawAPI, frame: number, live: () => void, fail: (c
       arena.setPointer(outSlot, out);
       arena.result("argand_frame_cell", slot, point(arena, at), outSlot);
       return { glyph: readByteView(arena, field(arena, out, type, "glyph")), columns: nativeField(arena, out, type, "glyph_columns"),
-        style: readCellStyle(arena, field(arena, out, type, "style")), owner: timeField(arena, out, type, "owner") };
+        style: readCellStyle(arena, field(arena, out, type, "style")), owner: timeField(arena, out, type, "owner"),
+        link: readByteView(arena, field(arena, out, type, "link")), letters: nativeField(arena, out, type, "letters") };
+    }),
+    link: address => use((arena, slot) => arena.result("argand_frame_link", slot, arena.byteView(address))),
+    letters: letters => use((arena, slot) => {
+      const marks = arena.value("uint32_t");
+      arena.setUnsigned(marks, 4, BigInt(toU32(letters)));
+      arena.result("argand_frame_letters", slot, marks);
     }),
     setGlyph: (at, glyph, columns, style, owner = 0n) => use((arena, slot) => {
       const cells = arena.value("uint8_t"), styled = arena.value("ArgandCellStyle"), ownerSlot = arena.value("ArgandOwnerToken");

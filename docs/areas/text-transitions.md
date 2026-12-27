@@ -4,7 +4,7 @@ A title can rain down, clatter into place like a station board, or stitch itself
 together behind a comet. Text effects reveal, hide, move and recolour laid-out
 text one grapheme cluster at a time, so an accent stays on its letter and an
 emoji in one piece, on a clock the caller supplies. The SDK provides the
-scheduling, sampling and painting, and 36 stock transitions, such as
+scheduling, sampling and painting, and 52 stock transitions, such as
 `glyph-rain` or `station-board`, selected by name with a seed and
 parameters from C, from a scene document or from Argand Stage. Every part of
 a stock transition can be replaced, and an effect of your own is a set of
@@ -18,6 +18,7 @@ options and callbacks on the same record.
 |---|---|
 | [`<argand/text_transition.h>`](../../include/argand/text_transition.h) | The stock transitions: `argand_text_transition_count`, `argand_text_transition_info` and `argand_text_transition_find` (names and descriptions), `argand_text_transition_create` and `argand_text_transition_effect` (a run over a text, as an `ArgandTextEffect`), `argand_text_transition_transform` and `argand_text_transition_schedule` (its callbacks, to wrap), `argand_text_transition_hue` and `argand_text_transition_wheel` (its inks) |
 | [`<argand/text_effect.h>`](../../include/argand/text_effect.h) | `ArgandTextEffect`, `argand_text_effect_paint` (onto a surface), `argand_paint_text_effect` (inside a component's paint callback), `argand_text_pose_motion` and `argand_text_pose_noise` (stock pose helpers) |
+| [`<argand/text_path.h>`](../../include/argand/text_path.h) | Letters that leave their place: the records behind an effect's `path`, `light`, `sparks` and `extras` |
 | [`<argand/paint_view.h>`](../../include/argand/paint_view.h) | `argand_text_effect_view_mount` and `argand_text_effect_view_set`: a text effect as a mounted component on the tree clock |
 | [`<argand/text_layout.h>`](../../include/argand/text_layout.h) | The layout an effect paints: graphemes, wide glyphs, bidirectional text and wrapping |
 | [`<argand/color.h>`](../../include/argand/color.h), [`<argand/timeline.h>`](../../include/argand/timeline.h) | `argand_color_to_rgba_quantized`, `argand_rgba_rotate_hue`, and `argand_hash32` for seeded per-glyph values |
@@ -53,6 +54,15 @@ pose transform, the trails, flattened ink, rounding and mix rules.
 - **Profiles.** Each transition is `SCATTERED` (seeded jitter and varied
   durations, no trails until asked) or `SEQUENCED` (in order, two echo
   trails, a sweep of hue); the profile sets the stock parameters.
+- **Paths.** In the last sixteen the letters leave their place: they fly,
+  fall, circle or trade places, or lights and drops go over the text. They
+  keep the text's own colours unless you give an ink, the last picture is
+  the plain text, and `hide` plays them backwards. `argand_text_effect_measure`
+  says how long one takes. Options you do not set leave them as they are;
+  `stagger_us` is then the step from one letter to the next, `distance` and
+  `scatter` stretch the way, `cycles` are its turns around the middle, and
+  `wind` moves where the letters set out. They have no schedule hook and
+  look the same under every placement model.
 - **Placement models.** `CANONICAL` poses each cluster relative to its
   settled cell. `SOURCE` lets `glyph-fall` and `ash-type` travel away from
   their cells whether they reveal or hide. `SOURCE_PAINT` stamps glyphs at
@@ -69,6 +79,11 @@ pose transform, the trails, flattened ink, rounding and mix rules.
   already filled in. The transform and schedule hook are public functions,
   so a transform of your own can call `argand_text_transition_transform` and
   then change the pose.
+- **Colours of spans.** With `keep_spans` the colours that a span of the
+  paint options names (its foreground, its background or both) stand instead
+  of the ink, from the first frame to the last, wherever the glyph is on its
+  way. Without it the ink is over the whole text, and where the letters leave
+  their place and no ink is given, the text's own colours are.
 
 | Name | Profile | What it does |
 |---|---|---|
@@ -108,16 +123,34 @@ pose transform, the trails, flattened ink, rounding and mix rules.
 | `orbital-type` | sequenced | Glyphs circle into place on a shared orbit. Echo trails. |
 | `folded-type` | sequenced | Alternate glyphs unfold from opposite sides and drop into place. |
 | `zipper-type` | sequenced | Alternate glyphs close in from above and below like a zipper. |
+| `gather` | path | Letters fly in from far around on curved ways of their own. |
+| `burst` | path | All letters fly out of the middle at once and swing into place. |
+| `tumble` | path | Letters fall from above in a seeded order and bounce. |
+| `orbit-in` | path | Letters circle the text once and settle. |
+| `trade-places` | path | The letters stand in each other's places and change back. |
+| `comet` | path | One light runs along the lines and writes them; what it wrote cools behind it. |
+| `spread` | path | The text soaks in like ink, from one letter to its neighbours. |
+| `line-jitter` | path | Whole lines jump sideways a few times, then lock. |
+| `spotlights` | path | Three lights wander over the dark text, then open until all is lit. |
+| `rings` | path | The letters turn in four rings, each with its own speed and direction, then go home. |
+| `rain-in` | path | Drops fall, and where one lands it splashes and leaves its letter. |
+| `storm` | path | A storm drives the letters in from the right, through slanting rain and lightning. |
+| `swarm` | path | Words fly in as swarms, over and around the text, and settle. |
+| `row-shuffle` | path | The lines stand in the wrong order and slide into the right one. |
+| `print-head` | path | A print head runs along the lines and leaves the letters behind it. |
+| `fall-and-return` | path | The text drops to the floor, lies there and springs back up. |
 
 In a scene document, a `text-effect` element names one with `transition`
 and gives its parameters in `transitionOptions` (`seed`, `phase`, `model`,
 `durationUs`, `staggerUs`, `jitterUs`, `delayUs`, `batchSize`, `distance`,
 `scatter`, `variation`, `wind`, `overshoot`, `cycles`, `scrambleHz`,
 `hueSpread`, `trailLength`, `easing`, `alphabet`, `reverseOrder`,
-`randomOrder`, `local`, `screen`). An absent member is the stock. The
-element's `layout.columns.max` is the width, `position` the origin,
-`foreground` the ink and `startUs` the clock. `transition` replaces
-`effect`; a command with both is refused.
+`randomOrder`, `local`, `inkOverSpans`, `screen`). An absent member is the
+stock. The element's `spans` keep the colours they name while the words move,
+and `inkOverSpans` paints the ink over them too. The element's
+`layout.columns.max` is the width, `position` the origin, `foreground` the
+ink and `startUs` the clock. `transition` replaces `effect`; a command with
+both is refused.
 
 `durationUs` is the time of one cluster. Clusters start one after another
 and `variation` makes some slower, so the run is over later. The scene's
@@ -143,14 +176,18 @@ All fields of `ArgandTextEffect` are zero for the stock behaviour.
 
 - **Visibility and order.** `visibility` is `ARGAND_TEXT_REVEAL`, `ARGAND_TEXT_HIDE`
   or `ARGAND_TEXT_VISIBLE`. `order` walks clusters in logical or visual order,
-  forwards or backwards.
+  by rows, columns or diagonals, in rings or a spiral out of `order_from`,
+  by chance, or like a stain from neighbour to neighbour. `order_reverse`
+  turns it round, and `order_span_us` spreads the starts over a fixed time.
 - **Timing.** `delay_us`, `duration_us` and a seeded `ArgandTrackSchedule`
   stagger. `schedule_hook` replaces the schedule with an unquantized start
   and duration per cluster.
 - **Glyphs.** `glyphs` keeps the authored glyphs, scrambles them, or flips
   them through an alphabet at a set rate.
 - **Pose.** `transform` is a callback that moves, recolours or hides each
-  cluster. With `transform_all` it also runs before a cluster starts and
+  cluster. A pose with `recolor` and `keep_spans` leaves the colours that a
+  span of the text names; one with `own_style` takes the text's own style in
+  place of a span's. With `transform_all` it also runs before a cluster starts and
   after it settles.
 - **Trails.** `trails.mode` draws earlier-time history layers
   (`ARGAND_TEXT_TRAIL_HISTORY`) or same-time echoes (`ARGAND_TEXT_TRAIL_ECHO`,
@@ -159,8 +196,38 @@ All fields of `ArgandTextEffect` are zero for the stock behaviour.
   `quantize` choosing the byte rounding. `ink = ARGAND_TEXT_INK_FLATTEN` writes
   opaque ink mixed over the colour the cell already shows, with `mix`
   choosing the rules from `<argand/mix.h>`.
+- **Letters that leave their place.** `path` gives every letter a start and
+  legs that end on its own cell, `light` puts lights and flashes over the
+  text, `sparks` fly off where a letter arrives, and `extras` are characters
+  that are not in the text, such as rain or the head of a comet. See
+  [letters that leave their place](#letters-that-leave-their-place).
 - **Placement.** `rounding` rounds sub-cell offsets to nearest, half up or
   down.
+
+## Letters that leave their place
+
+```c
+const ArgandTextWaypoint far = {.across = ARGAND_TEXT_PLACE_RING, .down = ARGAND_TEXT_PLACE_RING, .radius = 9};
+const ArgandTextLeg legs[] = {{.way = ARGAND_TEXT_WAY_AROUND, .turns = 1, .duration_us = 1200000, .easing = ARGAND_SPRING}};
+const ArgandTextEffect effect = {
+    .order = ARGAND_TEXT_EFFECT_RINGS, .order_span_us = 500000,
+    .path = {.start = far, .legs = legs, .count = 1, .rings = 3},
+};
+ArgandTimeUs length;
+argand_text_effect_measure(NULL, layout, &effect, &length);
+```
+
+A point is a place for each axis: the letter's own cell, a share of the
+text's box, a circle around its middle, the point where the leg begins, or
+another letter's cell. A leg goes through its points straight, in one bow or
+around the middle, takes a time or a speed, and can change the letter's
+character and colour on the way. Chance comes from `seed` and is shared by a
+letter, a word, a row, a column or the whole text. Everything is a function
+of the seed and the time, so any moment can be painted by itself, and
+`ARGAND_TEXT_HIDE` is the same picture sequence backwards. The records are
+described in [`<argand/text_path.h>`](../../include/argand/text_path.h); a
+scene writes them as `effect.path`, `light`, `sparks` and `extras`, and Go,
+Python, Rust and TypeScript have a type for each.
 
 [Text effect recipes](../TEXT-RECIPES.md) has a worked reveal and the
 formula of every stock transition.
@@ -190,5 +257,6 @@ run, `--run` adds another run, and `--reduced` applies reduced motion.
 |---|---|
 | `text_effect` ([`tests/consumer/text_effect.c`](../../tests/consumer/text_effect.c)) | Glyph substitution, bidirectional text and settlement, transforms, trails and atomic failure, motion sampling, travel, and the mounted component's measure, layout, update and paint |
 | `text_effect_options` ([`tests/consumer/text_effect_options.c`](../../tests/consumer/text_effect_options.c)) | The schedule hook, all-phase transforms, echo and rising-echo trails, rounding, flattened ink, OKLab hue with quantization, easings, recolouring and validation; each case also shows the stock path behaving differently |
-| `text_transition` ([`tests/consumer/text_transition.c`](../../tests/consumer/text_transition.c)) | Every name resolves and is described; every transition, revealing and hiding in both placements, changes cells during its run and ends settled or empty; `local` and reduced motion settle; parameters, the ink hook, hue and wheel change frames; unknown names and out-of-range options are refused; the scene's `transition` field paints the same frames as the C call for one case per option; help lists all 36 names in order |
+| `text_transition` ([`tests/consumer/text_transition.c`](../../tests/consumer/text_transition.c)) | Every name resolves and is described; every transition, revealing and hiding in both placements, changes cells during its run and ends settled or empty; `local` and reduced motion settle; parameters, the ink hook, hue and wheel change frames; unknown names and out-of-range options are refused; the scene's `transition` field paints the same frames as the C call for one case per option; help lists all 52 names in order; the sixteen paths end as the plain text, hide backwards, and answer every option that has something to change |
+| `text_path` ([`tests/consumer/text_path.c`](../../tests/consumer/text_path.c)) | Every place, way, group and order; characters and colours on the way; lights, sparks and extras; the last picture is the plain text and hiding is showing backwards; refusals; the mounted view when memory runs out; and the same effect told in a scene's words |
 | [`tools/scenes/check_documents.py`](../../tools/scenes/check_documents.py) | `text-glyph-rain.json` (the `text-transition` callback), `text-comet-stitch.json` and `text-glyph-fall-paint.json` (the `transition` field) in `examples/scene-json/scenes` render the same cells as `text_transitions` at 300, 600 and 1100 ms |

@@ -53,6 +53,50 @@ extern "C" {
  * clearer of the two colors is the background. The owner is zero. */
 ArgandResult argand_cell_fit(const ArgandRgba *samples, ArgandCellSize grid, uint32_t glyphs, ArgandSampledCell *out);
 
+/* A member that is taken as it stands: with SPACE a space of zero is sRGB. */
+typedef enum ArgandCellFitSet { ARGAND_CELL_FIT_SET_SPACE = 1u << 0 } ArgandCellFitSet;
+
+/* A fit for the terminal it will be shown on. */
+typedef struct ArgandCellFitOptions {
+    uint32_t glyphs;                /* As argand_cell_fit takes them, and HALF_BLOCKS, SHADES and BRAILLE with any of
+                                     * QUADRANTS to WEDGES. */
+    ArgandTerminalColors terminal;
+    ArgandCellPoint cell;           /* PALETTE and MONO: where the cell is, so that the dots of neighbors do not line up. */
+    uint32_t set;                   /* ARGAND_CELL_FIT_SET_ bits. */
+    ArgandColorSpace space;         /* What the samples are parted, averaged and compared in: OKLAB, OKLCH, LINEAR_SRGB or
+                                     * SRGB. ARGAND_COLOR_DEFAULT is OKLAB, and so is a space of zero without its bit in
+                                     * `set`. */
+    ArgandGamutPolicy gamut;        /* TRUECOLOR: what becomes of a mean that lies outside sRGB. Zero clips it, as
+                                     * argand_cell_fit does; ARGAND_GAMUT_DEFAULT reduces its chroma. */
+} ArgandCellFitOptions;
+
+/* argand_cell_fit for a terminal. NULL and a zeroed record are argand_cell_fit with sets of zero.
+ *
+ * Under TRUECOLOR the bits SHADES, HALF_BLOCKS and BRAILLE beside others add nothing; HALF_BLOCKS or BRAILLE alone leave
+ * the half blocks.
+ *
+ * Under PALETTE both colors come from the palette. The four entries that are nearest to the mean of the cell are tried
+ * alone and in pairs: a shape divides the samples between two of them, or a ramp stands for the mix, as much ink as the
+ * mix has of the one color. So a sweep between two entries becomes shades, dots or eighths and not one hard edge. The
+ * ramps are the shade blocks (SHADES), dots in the order of a dither (BRAILLE, OCTANTS) and the eighths (EIGHTHS).
+ * Sets of zero are QUADRANTS, SHADES and BRAILLE, which common fonts have. SHAPES, SHADES alone and SHAPES_SEXTANTS are
+ * the sets they are made of, with their ramps; GLOW is BRAILLE alone.
+ *
+ * Under MONO the ink is white and the ground black, so that the light of the samples becomes how much of the cell is
+ * filled. The sets are those of PALETTE.
+ *
+ * In OKLAB the colors are compared by their distance there. OKLCH is measured on the same axes, so that hue has no seam,
+ * and gives the same cells. In LINEAR_SRGB and SRGB a difference in red, green and blue counts by the light it carries,
+ * 0.2126, 0.7152 and 0.0722, and the light MONO fills a cell by is that sum. SHAPES, SHADES alone, SHAPES_SEXTANTS and
+ * GLOW have a way of their own under TRUECOLOR, with means in linear light, which no space changes. Only in
+ * OKLAB and OKLCH can the mean of colors in sRGB lie outside it: CLIP cuts each channel off, REDUCE_CHROMA keeps
+ * lightness and hue, and REJECT gives OUT_OF_RANGE.
+ *
+ * Without UTF-8 the characters are " .:-=+*#%@", taken as filled by ninths, and under TRUECOLOR a space. A cell that is
+ * clear throughout stays clear; other samples lie on the matte. INVALID_ARGUMENT: an unknown name or bit, another space, a
+ * palette with a count and no entries, or an entry that is not opaque. OUT_OF_RANGE: more than 256 entries. */
+ArgandResult argand_cell_fit_for(const ArgandRgba *samples, ArgandCellSize grid, const ArgandCellFitOptions *options, ArgandSampledCell *out);
+
 #ifdef __cplusplus
 }
 #endif

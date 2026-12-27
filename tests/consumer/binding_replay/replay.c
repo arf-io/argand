@@ -122,7 +122,7 @@ static int replay(ArgandTree *tree, Meter *meter)
 
     const ArgandKeyChord chord = {'+', 0};
     const ArgandDispatchPolicy policy = {.reserved = &chord, .reserved_count = 1};
-    const ArgandEvent key = {.kind = ARGAND_EVENT_KEY, .at = 1000, .data.key = {'+', 0, ARGAND_KEY_PRESS}};
+    const ArgandEvent key = {.kind = ARGAND_EVENT_KEY, .at = 1000, .data.key = {.key = '+'}};
     ArgandDispatchResult reserved, delivered;
     OK(argand_tree_dispatch(tree, &key, (ArgandByteView){"!", 1}, &policy, &reserved));
     CHECK(meter->keys == 0 && !argand_tree_peek_intent(tree, &(ArgandIntentView){0}));

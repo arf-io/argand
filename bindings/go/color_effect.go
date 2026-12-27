@@ -88,3 +88,40 @@ func ParseColorEffect(name string) (ColorEffectKind, error) {
 	runtime.KeepAlive(terminated)
 	return ColorEffectKind(out), check(status)
 }
+
+// ColorContrast is how far apart two colors are in the light they give, 1 to
+// 21: small text is read from 4.5, lines from 3. Alpha is ignored.
+func ColorContrast(a, b Color) float64 {
+	return float64(C.argand_color_contrast(a.native(), b.native()))
+}
+
+// ColorsApart is how colors for telling things apart are made: one lightness
+// (zero is 0.75) and one chroma (zero is 0.12) in OKLCH, and hues of which each
+// halves the widest gap left before it. With an alpha in Ground each keeps the
+// Contrast (zero is 3) with it, lighter or darker than asked where it takes
+// that. Turn turns all hues by degrees.
+type ColorsApart struct {
+	Ground                            Color
+	Contrast, Lightness, Chroma, Turn float64
+}
+
+// Colors makes that many. More of them leave the first ones as they are.
+func (apart ColorsApart) Colors(count int) ([]Color, error) {
+	if err := ensureABI(); err != nil {
+		return nil, err
+	}
+	if count < 0 {
+		return nil, InvalidArgument
+	}
+	options := C.ArgandColorsApart{ground: apart.Ground.native(), contrast: C.double(apart.Contrast),
+		lightness: C.double(apart.Lightness), chroma: C.double(apart.Chroma), turn: C.double(apart.Turn)}
+	native := make([]C.ArgandRgba, count)
+	if err := check(C.argand_colors_apart(&options, unsafe.SliceData(native), C.size_t(count))); err != nil {
+		return nil, err
+	}
+	out := make([]Color, count)
+	for i, color := range native {
+		out[i] = colorFromNative(color)
+	}
+	return out, nil
+}

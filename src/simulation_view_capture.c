@@ -2,6 +2,7 @@
  * trailing checksum, and its restore. */
 #include "simulation_view_internal.h"
 
+/* 1 and 2 are the same bytes: the number went up with nothing else, so both are read. */
 enum { MAGIC = 0x4e545356u, VERSION = 2 };
 
 typedef struct Out { uint8_t *p; size_t n, capacity; } Out;
@@ -89,9 +90,8 @@ static ArgandResult write_state(const ArgandSimulation *s, Out *o)
         f64(o,s->transfer[i].incoming); f64(o,s->transfer[i].outgoing);
         f64(o,s->water[i].received); f64(o,s->water[i].stored); u64(o,s->water[i].at_us);
     }
-    for (size_t k = 0; k < ARGAND_SIM_MAX_BODIES; ++k) {
+    for (size_t k = 0; k < s->body_count; ++k) {
         const SimBody *b = &s->bodies[k];
-        if (!b->used) continue;
         u64(o,b->id); vec(o,b->state.position); vec(o,b->state.velocity); vec(o,b->state.normal);
         f64(o,b->state.immersion); f64(o,b->state.buoyant_force);
         for (int j = 0; j < 4; ++j) f64(o,b->orientation[j]);
@@ -169,9 +169,6 @@ ArgandResult argand_simulation_capture(const ArgandSimulation *s, void *buffer, 
 
 typedef struct Restored {
     ArgandSurfaceResponse surfaces[ARGAND_SIM_MAX_SURFACES+1];
-    ArgandFloatSphere bodies[ARGAND_SIM_MAX_BODIES];
-    double orientation[ARGAND_SIM_MAX_BODIES][4];
-    ArgandVec3 angular[ARGAND_SIM_MAX_BODIES];
     SimEmitter emitters[ARGAND_SIM_MAX_EMITTERS];
 } Restored;
 
@@ -183,10 +180,13 @@ ArgandResult argand_simulation_restore(ArgandSimulation *s, const void *buffer, 
     if (g64(&tail) != fnv(bytes,size-8)) return ARGAND_RESULT_INVALID_ARGUMENT;
     In in = {.p=bytes,.n=size-8};
     In *i = &in;
-    if (g64(i) != MAGIC || g64(i) != VERSION || g64(i) != s->rate || g64(i) != s->capacity || g64(i) != s->mesh_count)
+    const uint64_t magic = g64(i), version = g64(i);
+    if (magic != MAGIC || version < 1 || version > VERSION || g64(i) != s->rate || g64(i) != s->capacity || g64(i) != s->mesh_count)
         return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandAllocator *a = &s->allocator;
     Restored *x = argand_heap_zalloc(a,sizeof(*x));
+    /* By the simulation's own order; an id of none has not been read. */
+    SimBody *bodies = s->body_count ? argand_heap_zalloc(a,s->body_count*sizeof(*bodies)) : NULL;
     ArgandFoamCell *foam = s->mesh_count ? argand_heap_alloc(a,s->mesh_count*sizeof(ArgandFoamCell)) : NULL;
     ArgandFoamTransfer *transfer = s->mesh_count ? argand_heap_alloc(a,s->mesh_count*sizeof(ArgandFoamTransfer)) : NULL;
     ArgandWaterCell *water = s->mesh_count ? argand_heap_alloc(a,s->mesh_count*sizeof(ArgandWaterCell)) : NULL;
@@ -195,7 +195,7 @@ ArgandResult argand_simulation_restore(ArgandSimulation *s, const void *buffer, 
     ArgandParticleState *states = NULL;
     SimBirth *births = NULL;
     ArgandDeposits *store = NULL;
-    ArgandResult r = !x || !normals || !contacts || (s->mesh_count && (!foam || !transfer || !water)) ? ARGAND_RESULT_ALLOCATION_FAILED
+    ArgandResult r = !x || (s->body_count && !bodies) || !normals || !contacts || (s->mesh_count && (!foam || !transfer || !water)) ? ARGAND_RESULT_ALLOCATION_FAILED
                                                                                                  : ARGAND_RESULT_OK;
     const uint64_t step = g64(i);
     const double floor_wetness = gf(i);
@@ -213,18 +213,18 @@ ArgandResult argand_simulation_restore(ArgandSimulation *s, const void *buffer, 
         water[k].stored = gf(i);
         water[k].at_us = g64(i);
     }
-    bool seen[ARGAND_SIM_MAX_BODIES] = {0};
     for (uint64_t id = g64(i); !r && id && !i->bad; id = g64(i)) {
         size_t k = 0;
-        while (k < ARGAND_SIM_MAX_BODIES && !(s->bodies[k].used && s->bodies[k].id == id)) ++k;
-        if (k == ARGAND_SIM_MAX_BODIES || seen[k]) { r = ARGAND_RESULT_INVALID_ARGUMENT; break; }
-        seen[k] = true;
-        x->bodies[k].position = gv(i); x->bodies[k].velocity = gv(i); x->bodies[k].normal = gv(i);
-        x->bodies[k].immersion = gf(i); x->bodies[k].buoyant_force = gf(i);
-        for (int j = 0; j < 4; ++j) x->orientation[k][j] = gf(i);
-        x->angular[k] = gv(i);
+        while (k < s->body_count && s->bodies[k].id != id) ++k;
+        if (k == s->body_count || bodies[k].id) { r = ARGAND_RESULT_INVALID_ARGUMENT; break; }
+        SimBody *b = &bodies[k];
+        b->id = s->bodies[k].id;
+        b->state.position = gv(i); b->state.velocity = gv(i); b->state.normal = gv(i);
+        b->state.immersion = gf(i); b->state.buoyant_force = gf(i);
+        for (int j = 0; j < 4; ++j) b->orientation[j] = gf(i);
+        b->angular_velocity = gv(i);
     }
-    for (size_t k = 0; !r && k < ARGAND_SIM_MAX_BODIES; ++k) if (s->bodies[k].used && !seen[k]) r = ARGAND_RESULT_INVALID_ARGUMENT;
+    for (size_t k = 0; !r && k < s->body_count; ++k) if (!bodies[k].id) r = ARGAND_RESULT_INVALID_ARGUMENT;
     /* Emitters return to their captured slots: a definition made again from
      * the same record may have given them others. */
     int from[ARGAND_SIM_MAX_EMITTERS];
@@ -242,7 +242,7 @@ ArgandResult argand_simulation_restore(ArgandSimulation *s, const void *buffer, 
         x->emitters[k].stop_us = g64(i);
     }
     size_t captured = 0, current = 0;
-    for (uint32_t k = 0; k < ARGAND_SIM_MAX_EMITTERS; ++k) { captured += x->emitters[k].used; current += s->emitters[k].used; }
+    for (uint32_t k = 0; !r && k < ARGAND_SIM_MAX_EMITTERS; ++k) { captured += x->emitters[k].used; current += s->emitters[k].used; }
     if (!r && captured != current) r = ARGAND_RESULT_INVALID_ARGUMENT;
     const uint64_t birth_base = g64(i), birth_count = g64(i);
     if (!r && (i->bad || birth_count > (i->n-i->at)/24)) r = ARGAND_RESULT_INVALID_ARGUMENT;
@@ -300,11 +300,10 @@ ArgandResult argand_simulation_restore(ArgandSimulation *s, const void *buffer, 
             memcpy(s->transfer,transfer,s->mesh_count*sizeof(ArgandFoamTransfer));
             memcpy(s->water,water,s->mesh_count*sizeof(ArgandWaterCell));
         }
-        for (size_t k = 0; k < ARGAND_SIM_MAX_BODIES; ++k) {
-            if (!s->bodies[k].used) continue;
-            s->bodies[k].state = x->bodies[k];
-            memcpy(s->bodies[k].orientation,x->orientation[k],sizeof(x->orientation[k]));
-            s->bodies[k].angular_velocity = x->angular[k];
+        for (size_t k = 0; k < s->body_count; ++k) {
+            s->bodies[k].state = bodies[k].state;
+            memcpy(s->bodies[k].orientation,bodies[k].orientation,sizeof(bodies[k].orientation));
+            s->bodies[k].angular_velocity = bodies[k].angular_velocity;
         }
         SimEmitter seated[ARGAND_SIM_MAX_EMITTERS];
         memset(seated,0,sizeof(seated));
@@ -326,6 +325,7 @@ ArgandResult argand_simulation_restore(ArgandSimulation *s, const void *buffer, 
         memcpy(s->contact_normal,normals,s->capacity*sizeof(ArgandVec3));
     }
     argand_deposits_destroy(store);
+    argand_heap_free(a,bodies);
     argand_heap_free(a,births);
     argand_heap_free(a,states);
     argand_heap_free(a,x);
@@ -469,6 +469,7 @@ static void definition(Out *o, const SimDefinition *d)
     const ArgandSimLimits *l = &x->limits;
     u64(o,l->max_triangles); u64(o,l->max_flows); u64(o,l->max_sinks); u64(o,l->max_changes); u64(o,l->max_colliders);
     u64(o,l->max_particles); u64(o,l->max_waves); u64(o,l->max_deposits);
+    u64(o,l->max_bodies); u64(o,l->max_rates); u64(o,l->max_hull_vertices); u64(o,l->max_hull_triangles);
 }
 
 ArgandResult sim_definition_bytes(const ArgandAllocator *allocator, const SimDefinition *d, uint8_t **out, size_t *size)

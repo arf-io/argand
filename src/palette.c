@@ -2,6 +2,7 @@
  * decoder reads untrusted text in two passes over one strict JSON reader:
  * the first validates and sizes, the second fills storage it allocated
  * from those sizes. */
+#include <argand/json.h>
 #include <argand/palette.h>
 
 #include "allocator.h"
@@ -267,6 +268,52 @@ static bool key_is(const char *key, size_t length, const char *name)
     return strlen(name) == length && !memcmp(key, name, length);
 }
 
+/* A number of a member of "apart". */
+static bool read_decimal(Reader *r, double *out)
+{
+    uint64_t unused;
+    space(r);
+    const unsigned char *start = r->at;
+    if (!read_number(r, true, 0, &unused)) return false;
+    return argand_json_decimal((ArgandByteView){(const char *)start, (size_t)(r->at - start)}, out) == ARGAND_RESULT_OK ? true :
+           fail(r, ARGAND_RESULT_INVALID_ARGUMENT);
+}
+
+/* The object "apart": how many colors to make, and how (argand_colors_apart). */
+static bool read_apart(Reader *r, size_t *count, ArgandColorsApart *options)
+{
+    static const char *const names[] = {"count", "contrast", "lightness", "chroma", "turn"};
+    double given[5] = {0};
+    unsigned seen = 0;
+    if (!expect(r, '{')) return false;
+    if (peek(r, '}')) return fail(r, ARGAND_RESULT_INVALID_ARGUMENT);
+    do {
+        const Reader key_start = *r;
+        size_t length;
+        if (!read_string(r, NULL, &length)) return false;
+        char key[16] = {0};
+        if (length < sizeof key) {
+            Reader again = key_start;
+            if (!read_string(&again, key, &length)) return false;
+        }
+        if (!expect(r, ':')) return false;
+        int which = -1;
+        for (int i = 0; i < 5; ++i) if (length < sizeof key && key_is(key, length, names[i])) which = i;
+        if (which < 0) {
+            if (!skip_value(r, 3)) return false;
+            continue;
+        }
+        if (seen & (1u << which)) return fail(r, ARGAND_RESULT_INVALID_ARGUMENT);
+        seen |= 1u << which;
+        if (!read_decimal(r, &given[which])) return false;
+    } while (peek(r, ',') && ++r->at);
+    if (!expect(r, '}')) return false;
+    if (!(given[0] >= 1 && given[0] <= UINT32_MAX) || given[0] != (double)(uint32_t)given[0]) return fail(r, ARGAND_RESULT_INVALID_ARGUMENT);
+    *count = (size_t)given[0];
+    *options = (ArgandColorsApart){.contrast = given[1], .lightness = given[2], .chroma = given[3], .turn = given[4]};
+    return true;
+}
+
 /* One palette object. Keys are decoded into a bounded buffer; a longer
  * key cannot be a member this reader uses and is skipped. */
 static bool read_palette(Reader *r, const ArgandPaletteLimits *limits, Fill *fill)
@@ -275,6 +322,7 @@ static bool read_palette(Reader *r, const ArgandPaletteLimits *limits, Fill *fil
     ArgandNamedPalette entry = {0};
     unsigned seen = 0;
     size_t colors = 0;
+    ArgandColorsApart apart = {0};
     if (peek(r, '}')) return fail(r, ARGAND_RESULT_INVALID_ARGUMENT);
     do {
         const Reader key_start = *r;
@@ -286,9 +334,9 @@ static bool read_palette(Reader *r, const ArgandPaletteLimits *limits, Fill *fil
             if (!read_string(&again, key, &key_length)) return false;
         }
         if (!expect(r, ':')) return false;
-        static const char *const names[] = {"id", "name", "group", "note", "background", "ink", "colors"};
+        static const char *const names[] = {"id", "name", "group", "note", "background", "ink", "colors", "apart"};
         int which = -1;
-        for (int i = 0; i < 7; ++i) if (key_length < sizeof key && key_is(key, key_length, names[i])) which = i;
+        for (int i = 0; i < 8; ++i) if (key_length < sizeof key && key_is(key, key_length, names[i])) which = i;
         if (which < 0) {
             if (!skip_value(r, 2)) return false;
             continue;
@@ -307,6 +355,8 @@ static bool read_palette(Reader *r, const ArgandPaletteLimits *limits, Fill *fil
             fill->bytes += length;
         } else if (which <= 5) {
             if (!read_color(r, which == 4 ? &entry.background : &entry.ink)) return false;
+        } else if (which == 7) {
+            if (!read_apart(r, &colors, &apart)) return false;
         } else {
             if (!expect(r, '[')) return false;
             if (peek(r, ']')) return fail(r, ARGAND_RESULT_INVALID_ARGUMENT);
@@ -320,7 +370,15 @@ static bool read_palette(Reader *r, const ArgandPaletteLimits *limits, Fill *fil
         }
     } while (peek(r, ',') && ++r->at);
     if (!expect(r, '}')) return false;
-    if (!(seen & 1u) || !(seen & (1u << 6)) || !entry.id.count) return fail(r, ARGAND_RESULT_INVALID_ARGUMENT);
+    const bool listed = seen & (1u << 6), made = seen & (1u << 7);
+    if (!(seen & 1u) || listed == made || !entry.id.count) return fail(r, ARGAND_RESULT_INVALID_ARGUMENT);
+    if (made) {
+        apart.ground = entry.background;                     /* Which can come after it. */
+        if (colors > limits->max_colors) return fail(r, ARGAND_RESULT_OUT_OF_RANGE);
+        ArgandRgba one;
+        const ArgandResult result = argand_colors_apart(&apart, fill->colors ? fill->colors + fill->color : &one, fill->colors ? colors : 1);
+        if (result != ARGAND_RESULT_OK) return fail(r, result);
+    }
     if (fill->entries) {
         entry.colors = (ArgandPaletteView){.colors = fill->colors + fill->color, .count = colors};
         for (size_t i = 0; i < fill->entry; ++i)

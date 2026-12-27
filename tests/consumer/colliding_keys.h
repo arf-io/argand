@@ -37,7 +37,7 @@ static size_t colliding_keys(char *out, size_t want)
     for (int i = 0; i < found && made < want; ++i)
         for (int j = 0; j < found && made < want; ++j)
             for (int k = 0; k < found && made < want; ++k, ++made)
-                at += (size_t)sprintf(out + at, ",\"%s%s%s\":1", blocks[i], blocks[j], blocks[k]);
+                at += (size_t)snprintf(out + at, 18, ",\"%s%s%s\":1", blocks[i], blocks[j], blocks[k]); /* 17 bytes a key */
     out[at] = 0;
     return made;
 }

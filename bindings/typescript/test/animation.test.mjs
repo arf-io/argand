@@ -11,6 +11,9 @@ const invalid = { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" };
 test("samples eased keys on exact uint64 boundaries in both directions", async () => {
   const sdk = await loadArgand(source);
   assert.equal(sdk.ease(Easing.easeIn, .5), .25);
+  assert.equal(sdk.ease(Easing.cubicInOut, .25), .0625);
+  assert.equal(sdk.ease(Easing.bounceOut, 1), 1);
+  assert.ok(sdk.ease(Easing.spring, .4) > 1);
   assert.throws(() => sdk.ease(Easing.linear, Infinity), invalid);
 
   const track = {

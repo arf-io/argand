@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import re
 import select
 import signal
 import struct
@@ -19,6 +20,8 @@ ENABLE = b"\x1b[?1049h\x1b[?25l\x1b[?1004h\x1b[?2004h\x1b[?1002h\x1b[?1006h"
 DISABLE = b"\x1b[0m\x1b[?1006l\x1b[?1002l\x1b[?2004l\x1b[?1004l\x1b[?25h\x1b[?1049l"
 # Any-motion tracking takes the place of button tracking in the restore order.
 HOVER_DISABLE = b"\x1b[0m\x1b[?1006l\x1b[?1003l\x1b[?2004l\x1b[?1004l\x1b[?25h\x1b[?1049l"
+# Where links are on, the last frame may have broken off inside one, and what the shell prints would belong to it.
+LINK_DISABLE = DISABLE.replace(b"\x1b[0m", b"\x1b[0m\x1b]8;;\x1b\\", 1)
 SYNC_BEGIN, SYNC_END = b"\x1b[?2026h", b"\x1b[?2026l"
 PRESS = b"\x1b[<0;2;2M"
 
@@ -109,8 +112,8 @@ class Terminal:
         self.drain_display()
         return bytes(self.display[mark:])
 
-    def tune(self, present_mode=0, unsynchronized=0, any_motion=0, tolerance=0, **expected):
-        os.write(self.commands, f"t {present_mode} {unsynchronized} {any_motion} {tolerance}\n".encode())
+    def tune(self, present_mode=0, unsynchronized=0, any_motion=0, tolerance=0, keep_up=0, **expected):
+        os.write(self.commands, f"t {present_mode} {unsynchronized} {any_motion} {tolerance} {keep_up}\n".encode())
         return self.expect(**({"result": 0} | expected))
 
     def step(self, now, data=b"", **expected):
@@ -256,6 +259,63 @@ def color_tolerance(executable):
     print("PASS color tolerance: a step of one level is not written while the picture moves, and is once it rests")
 
 
+def keep_up(executable):
+    """While the terminal is behind no picture is made, and the next one shows how things are then."""
+    question, answer = b"\x1b[5n", b"\x1b[0n"
+    with Terminal(executable) as tty:
+        mark = tty.mark()
+        tty.tune(keep_up=1, frames=0)
+        assert tty.output_since(mark) == question
+        now = 10
+        for columns in range(10, 41):                                       # 31 more, each with a question: 32 are open
+            tty.set_size(columns, 4)
+            mark = tty.mark()
+            tty.step(now := now + 1, presented=1, resized=1)
+            assert tty.output_since(mark).endswith(SYNC_END + question)
+        mark = tty.mark()
+        for columns in (41, 42, 43):
+            tty.set_size(columns, 4)
+            tty.step(now := now + 1, presented=0, resized=1, frames=31)
+        assert tty.output_since(mark) == b""
+        mark = tty.mark()
+        tty.step(now := now + 1, answer, presented=1, resized=0, events=0, frames=32, last_cells=43 * 4)
+        assert tty.output_since(mark).count(question) == 1
+        tty.step(now := now + 1, answer * 31, presented=0, events=0)
+        tty.step(now := now + 1, answer, presented=0, events=0)
+        # A terminal that has answered may stand still for ten seconds, and a picture after that begins anew.
+        tty.set_size(44, 4)
+        tty.step(now := now + 1, presented=1)
+        tty.step(now := now + 10_000_000)
+        tty.set_size(45, 4)
+        mark = tty.mark()
+        tty.step(now := now + 1, presented=1)
+        assert tty.output_since(mark).endswith(question)
+        # Off again: no question, and nothing is held back.
+        tty.tune()
+        for columns in range(46, 90):
+            tty.set_size(columns, 4)
+            mark = tty.mark()
+            tty.step(now := now + 1, presented=1)
+            assert question not in tty.output_since(mark)
+        os.write(tty.commands, b"q\n")
+        tty.expect(result=0)
+        tty.finish()
+    with Terminal(executable) as tty:                                       # never an answer: asked no more after a second
+        tty.tune(keep_up=1)
+        tty.step(10, presented=1)
+        tty.step(1_000_020)
+        for columns in range(11, 60):
+            tty.set_size(columns, 4)
+            mark = tty.mark()
+            tty.step(1_000_020 + columns, presented=1)
+            assert question not in tty.output_since(mark)
+        os.write(tty.commands, b"q\n")
+        tty.expect(result=0)
+        tty.finish()
+    print("PASS keep up: 32 pictures ahead at the most, then one with the latest state, no question typed as a key, "
+          "changed while it runs, and a terminal that never answers is sent everything")
+
+
 def hover(executable):
     with Terminal(executable) as tty:
         tty.initialize()
@@ -277,6 +337,24 @@ def hover(executable):
         tty.finish(disable=HOVER_DISABLE)
         print("PASS hover: any-motion tracking on request, button-less motion updates the tree's hover node, "
               "toggling restores button tracking, close disables any-motion tracking in its place")
+
+
+def links(executable):
+    with Terminal(executable, "links") as tty:
+        tty.initialize()
+        frame = bytes(tty.display)
+        opened = re.findall(rb"\x1b\]8;id=[0-9a-f]{8};([^\x1b]*)\x1b\\(.*?)\x1b\]8;;\x1b\\", frame, re.S)
+        assert len(opened) == 1 and opened[0][0] == b"https://example.org/" and opened[0][1].endswith(b"A"), frame
+        os.write(tty.commands, b"q\n")
+        tty.expect(result=0)
+        tty.finish(disable=LINK_DISABLE)
+    with Terminal(executable, "links-off") as tty:
+        tty.initialize()
+        os.write(tty.commands, b"q\n")
+        tty.expect(result=0)
+        tty.finish()
+        assert b"\x1b]8" not in tty.display, bytes(tty.display)
+        print("PASS links: one link around its letter, closed again when the terminal is given back, and none unless asked for")
 
 
 def callback_failure(executable):
@@ -345,7 +423,9 @@ if __name__ == "__main__":
     full_presentation(executable)
     tune_repaint(executable)
     color_tolerance(executable)
+    keep_up(executable)
     hover(executable)
+    links(executable)
     controlling_alias(executable, "input")
     controlling_alias(executable, "output")
     callback_failure(executable)

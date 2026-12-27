@@ -83,7 +83,8 @@ static void many_members(void)
 {
     enum { MEMBERS = 500000 };
     const ArgandJsonLimits limits = {.bytes = 64u << 20, .tokens = 1u << 21, .depth = 24};
-    char *text = malloc((size_t)MEMBERS * 16 + 16);
+    const size_t room = (size_t)MEMBERS * 16 + 16;
+    char *text = malloc(room);
     CHECK(text != NULL);
     for (int duplicate = 0; duplicate < 3; ++duplicate) {
         /* 0: all different; 1: the last is "k3" written as "\u006b3"; 2: the last is "k500" again. */
@@ -91,9 +92,9 @@ static void many_members(void)
         text[n++] = '{';
         const int members = duplicate ? 1000 : MEMBERS;
         for (int k = 0; k < members; ++k) {
-            if (k == members - 1 && duplicate == 1) n += (size_t)sprintf(text + n, "\"\\u006b3\":0");
-            else if (k == members - 1 && duplicate == 2) n += (size_t)sprintf(text + n, "\"k500\":0");
-            else n += (size_t)sprintf(text + n, "%s\"k%d\":0", k ? "," : "", k);
+            if (k == members - 1 && duplicate == 1) n += (size_t)snprintf(text + n, room - n, "\"\\u006b3\":0");
+            else if (k == members - 1 && duplicate == 2) n += (size_t)snprintf(text + n, room - n, "\"k500\":0");
+            else n += (size_t)snprintf(text + n, room - n, "%s\"k%d\":0", k ? "," : "", k);
             if (duplicate && k == members - 2) text[n++] = ',';
         }
         text[n++] = '}';
@@ -121,7 +122,8 @@ static void colliding_members(void)
 {
     enum { MEMBERS = 100000 };
     const ArgandJsonLimits limits = {.bytes = 64u << 20, .tokens = 1u << 21, .depth = 24};
-    char *text = malloc((size_t)MEMBERS * 17 + 64);
+    const size_t room = (size_t)MEMBERS * 17 + 64;
+    char *text = malloc(room);
     CHECK(text != NULL);
     text[0] = '{';
     const size_t made = colliding_keys(text + 1, MEMBERS);
@@ -133,7 +135,7 @@ static void colliding_members(void)
         if (repeat) {
             /* The 50,000th key again, at the end. */
             const char *key = text + 1 + 17 * 49999 + 1;
-            length += (size_t)sprintf(text + length, ",%.14s:1", key);
+            length += (size_t)snprintf(text + length, room - length, ",%.14s:1", key);
         }
         text[length] = '}';
         ArgandJson *json = NULL;
@@ -239,6 +241,21 @@ int main(void)
     CHECK(argand_json_parse(NULL,(ArgandByteView){"[1,2,3,4]",9},&tight,&json,&error) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(!strcmp(error.message,"JSON depth/token capacity") && error.offset == 7);
     CHECK(argand_json_parse(NULL,(ArgandByteView){"[1,2,3,4]",9},&(ArgandJsonLimits){.bytes=8,.tokens=0,.depth=0},&json,&error) == ARGAND_RESULT_OUT_OF_RANGE);
+    /* The stock holds 65536 tokens: an array of one fewer passes, and one more is refused. */
+    {
+        const size_t items = 65536;
+        char *many = malloc(items * 2 + 2);
+        CHECK(many != NULL);
+        for (size_t i = 0; i < items; ++i) { many[i * 2] = i ? ',' : '['; many[i * 2 + 1] = '1'; }
+        many[items * 2] = ']';
+        CHECK(argand_json_parse(NULL,(ArgandByteView){many,items * 2 + 1},NULL,&json,&error) == ARGAND_RESULT_INVALID_ARGUMENT);
+        CHECK(!strcmp(error.message,"JSON depth/token capacity"));
+        many[items * 2 - 2] = ']';
+        CHECK(argand_json_parse(NULL,(ArgandByteView){many,items * 2 - 1},NULL,&json,NULL) == ARGAND_RESULT_OK);
+        CHECK(argand_json_token(json,0)->count == items - 1);
+        argand_json_destroy(json);
+        free(many);
+    }
     /* A large document of distinct keys stays linear enough and is accepted. */
     {
         const size_t keys = 4000;

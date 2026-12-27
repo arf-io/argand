@@ -1,6 +1,7 @@
 #include <argand/viewport.h>
 
 #include "component_internal.h"
+#include "reading_internal.h"
 
 typedef struct ViewportState {
     ArgandAllocator allocator;
@@ -133,6 +134,7 @@ ArgandResult argand_viewport_mount(ArgandTree *tree, ArgandNodeId parent, Argand
     *state = (ViewportState){tree->allocator, viewport};
     const ArgandResult result = argand_tree_mount(tree, parent, &viewport_ops, state, options, out);
     if (result != ARGAND_RESULT_OK) dispose_viewport(state);
+    else argand_tree_describes(tree, *out, argand_reading_holder);
     return result;
 }
 

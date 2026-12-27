@@ -34,6 +34,8 @@ typedef struct WasmCell {
     int32_t x, y;
     uint32_t columns;
     ArgandRgba foreground, background;
+    WasmView link;
+    uint32_t letters;
 } WasmCell;
 
 EXPORT_WASM(argand_wasm_abi_version)
@@ -291,7 +293,8 @@ ArgandResult argand_wasm_tree_frame_cell(const ArgandTree *tree, int32_t x, int3
     if (result == ARGAND_RESULT_OK) {
         *out = (WasmCell){.owner = view.owner, .glyph = {view.glyph.data, (uint32_t)view.glyph.count},
             .x = view.lead.x, .y = view.lead.y, .columns = view.glyph_columns,
-            .foreground = view.style.foreground, .background = view.style.background};
+            .foreground = view.style.foreground, .background = view.style.background,
+            .link = {view.link.data, (uint32_t)view.link.count}, .letters = view.letters};
     }
     return result;
 }
@@ -303,7 +306,8 @@ typedef struct WasmComponent { uint32_t handle; } WasmComponent;
 extern IMPORT_HOST(ArgandResult host_measure, measure)(uint32_t, ArgandMeasureContext *,
     uint32_t, uint32_t, bool, uint32_t, uint32_t, bool, ArgandCellSize *);
 extern IMPORT_HOST(ArgandResult host_layout, layout)(uint32_t, ArgandLayoutContext *, uint32_t, uint32_t);
-extern IMPORT_HOST(ArgandResult host_update, update)(uint32_t, ArgandTimeUs, ArgandTimeUs, ArgandMotionPolicy, ArgandUpdateReply *);
+extern IMPORT_HOST(ArgandResult host_update, update)(uint32_t, ArgandTimeUs, ArgandTimeUs, ArgandMotionPolicy, const ArgandKeysView *,
+    ArgandUpdateReply *);
 extern IMPORT_HOST(ArgandResult host_paint, paint)(uint32_t, ArgandPaintContext *, uint32_t, uint32_t);
 extern IMPORT_HOST(ArgandResult host_event, event)(uint32_t, ArgandEventContext *, const ArgandEvent *, ArgandEventReply *,
     ArgandEventKind, ArgandTimeUs);
@@ -324,7 +328,7 @@ static ArgandResult component_layout(const void *state, ArgandLayoutContext *con
 
 static ArgandResult component_update(void *state, ArgandUpdateInfo info, ArgandUpdateReply *reply)
 {
-    return host_update(((const WasmComponent *)state)->handle, info.now, info.elapsed, info.motion, reply);
+    return host_update(((const WasmComponent *)state)->handle, info.now, info.elapsed, info.motion, info.keys.count ? &info.keys : NULL, reply);
 }
 
 static ArgandResult component_paint(const void *state, ArgandPaintContext *context, ArgandCellSize size)
@@ -470,12 +474,15 @@ typedef struct WasmInput {
     uint32_t kind, key, state, modifiers, button, pressed, has_position;
     int32_t x, y, dx, dy;
     uint32_t columns, rows, reason;
+    uint32_t place, device;
+    float pressure, way_x, way_y;
+    uint32_t cells;
 } WasmInput;
 
 typedef struct WasmDelivery {
     uint32_t admitted;
     WasmNode target;
-    uint32_t reserved, consumed, text_delivered;
+    uint32_t reserved, consumed, text_delivered, copied;
 } WasmDelivery;
 
 typedef struct WasmIntent {
@@ -486,7 +493,7 @@ typedef struct WasmIntent {
 
 EXPORT_WASM(argand_wasm_tree_dispatch)
 ArgandResult argand_wasm_tree_dispatch(ArgandTree *tree, const WasmInput *input, const char *bytes, uint32_t count,
-                                    const ArgandKeyChord *reserved, uint32_t reserved_count, bool traverse_focus,
+                                    const ArgandKeyChord *reserved, uint32_t reserved_count, bool traverse_focus, bool clipboard,
                                     WasmDelivery *delivery)
 {
     ArgandEvent event = {.kind = (ArgandEventKind)input->kind, .at = input->at};
@@ -495,7 +502,8 @@ ArgandResult argand_wasm_tree_dispatch(ArgandTree *tree, const WasmInput *input,
     ArgandByteView key_text = {0};
     switch (event.kind) {
     case ARGAND_EVENT_KEY:
-        event.data.key = (ArgandKeyInput){input->key, input->modifiers, (ArgandKeyState)input->state};
+        event.data.key = (ArgandKeyInput){.key = input->key, .modifiers = input->modifiers, .state = (ArgandKeyState)input->state,
+                                           .place = input->place};
         key_text = text;
         break;
     case ARGAND_EVENT_TEXT:
@@ -506,10 +514,11 @@ ArgandResult argand_wasm_tree_dispatch(ArgandTree *tree, const WasmInput *input,
     case ARGAND_EVENT_POINTER_MOVE:
     case ARGAND_EVENT_POINTER_UP:
         event.data.pointer = (ArgandPointerInput){input->pointer, position, input->button,
-            input->pressed, input->has_position != 0, input->modifiers};
+            input->pressed, input->has_position != 0, input->modifiers, (ArgandPointerKind)input->device, input->pressure,
+            input->way_x, input->way_y};
         break;
     case ARGAND_EVENT_WHEEL:
-        event.data.wheel = (ArgandWheelInput){position, input->dx, input->dy, input->modifiers};
+        event.data.wheel = (ArgandWheelInput){position, input->dx, input->dy, input->modifiers, input->cells != 0};
         break;
     case ARGAND_EVENT_POINTER_CANCEL:
         event.data.pointer_cancel = (ArgandPointerCancel){input->pointer, (ArgandCancelReason)input->reason};
@@ -523,13 +532,13 @@ ArgandResult argand_wasm_tree_dispatch(ArgandTree *tree, const WasmInput *input,
     default:
         break;
     }
-    const ArgandDispatchPolicy policy = {reserved, reserved_count, traverse_focus};
+    const ArgandDispatchPolicy policy = {reserved, reserved_count, traverse_focus, clipboard};
     ArgandDispatchResult out = {.target = {.slot = UINT32_MAX}};
     const ArgandResult result = argand_tree_dispatch(tree, &event, key_text, &policy, &out);
     *delivery = (WasmDelivery){0};
     if (out.target.slot != UINT32_MAX) {
         *delivery = (WasmDelivery){1, {out.target.slot, out.target.generation},
-            out.reserved, out.consumed, out.text_delivered};
+            out.reserved, out.consumed, out.text_delivered, out.copied};
     }
     return result;
 }
@@ -576,6 +585,18 @@ EXPORT_WASM(argand_wasm_event_capture)
 void argand_wasm_event_capture(ArgandEventReply *reply, uint32_t capture)
 {
     reply->capture = (ArgandCaptureRequest)capture;
+}
+
+EXPORT_WASM(argand_wasm_event_yield)
+void argand_wasm_event_yield(ArgandEventReply *reply, uint32_t yield)
+{
+    reply->yield = (ArgandPressYield)yield;
+}
+
+EXPORT_WASM(argand_wasm_event_wake)
+void argand_wasm_event_wake(ArgandEventReply *reply, bool scheduled, ArgandTimeUs next)
+{
+    reply->next = (ArgandDeadline){scheduled, next};
 }
 
 EXPORT_WASM(argand_wasm_tree_focus)

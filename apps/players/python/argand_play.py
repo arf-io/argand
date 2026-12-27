@@ -13,7 +13,7 @@ Headless time is exact: frame k is fed, advanced and rendered at k * 1000000 / f
 microseconds, k = 0, 1, ... and the last frame is dumped.
 
 The scene is rendered into its own tree, and a stage component in the player's tree
-projects that frame (the C player's `ak_blit`), so the terminal host, the dump and the
+projects that frame (the C player's `argand_kit_blit`), so the terminal host, the dump and the
 input routing see the same structure as the reference.
 """
 
@@ -31,11 +31,12 @@ sys.path.insert(0, str(HERE))  # feeds import `kit` from here
 
 from argand import Component, NativeError, Tree  # noqa: E402
 from argand.blend import composite_rgba  # noqa: E402
+from argand.clipboard import clipboard_key  # noqa: E402
 from argand.raw import ffi, lib  # noqa: E402
 from argand.scene import Scene, SceneError  # noqa: E402
 
 FRAME_US = 16666
-BAD = (0xE0, 0x7A, 0x86, 255)  # the colour of a failure message (ak_now()->bad)
+BAD = (0xE0, 0x7A, 0x86, 255)  # the colour of a failure message (argand_kit_now()->bad)
 ID_PATTERN = re.compile(r"[a-z0-9_]+")
 
 
@@ -123,7 +124,7 @@ class Exhibit:
         self.failed = True
         why = cause if cause is not None else (self.scene.error if self.scene else "no scene")
         self.error = f"{what}: {why}"
-        if os.environ.get("AK_TRACE"):
+        if os.environ.get("ARGAND_KIT_TRACE"):
             print(f"exhibit {self.id}: {self.error}", file=sys.stderr)
 
     def open(self) -> bool:
@@ -182,7 +183,7 @@ class Exhibit:
             try:
                 feeder(self.scene, local, self.state)
             except SceneError as refused:  # a refused feed command is not fatal
-                if os.environ.get("AK_TRACE"):
+                if os.environ.get("ARGAND_KIT_TRACE"):
                     print(f"exhibit {self.id}: {refused.explanation}", file=sys.stderr)
             except Exception as problem:
                 self.fail("feed", f"{type(problem).__name__}: {problem}")
@@ -207,16 +208,19 @@ class Exhibit:
         self.spent[2] += t3 - t2
         self.calls += 1
 
-    def dispatch(self, event: object) -> bool:
-        """Route a native event (a cdata ArgandEvent) into the scene; True when it consumed it."""
+    def dispatch(self, event: object, context: object) -> bool:
+        """Route a native event (a cdata ArgandEvent) into the scene; True when it consumed it. What the scene copies is
+        copied for the host too, through the context of the event around it."""
         if self.scene is None or self.failed:
             return False
         scene = self.scene
-        policy = ffi.new("ArgandDispatchPolicy *", {"traverse_focus": True})
+        policy = ffi.new("ArgandDispatchPolicy *", {"traverse_focus": True, "clipboard": True})
         result = ffi.new("ArgandDispatchResult *")
         with scene._lock:
             status = lib.argand_scene_dispatch(scene._handle(), event, ffi.new("ArgandByteView *")[0], policy, result)
             scene._after()
+        if status == lib.ARGAND_RESULT_OK and result.copied:
+            context.copy(scene.tree.copied)
         return status == lib.ARGAND_RESULT_OK and bool(result.consumed)
 
 
@@ -229,8 +233,8 @@ def types(key: int, modifiers: int, state: int) -> bool:
 
 
 class Stage(Component):
-    """The one component of the player's tree: it projects the scene's frame (ak_blit) and
-    hands input to the scene. Ctrl+Q and Ctrl+C quit."""
+    """The one component of the player's tree: it projects the scene's frame (argand_kit_blit) and
+    hands input to the scene. Ctrl+C copies what is selected there; with nothing selected it quits, and so does Ctrl+Q."""
 
     def __init__(self, player: "Player") -> None:
         self.player = player
@@ -267,19 +271,25 @@ class Stage(Component):
         if event.phase != lib.ARGAND_EVENT_TARGET:
             return
         kind = event.kind
+        pastes = False
         if kind == lib.ARGAND_EVENT_KEY:
-            key, modifiers, _ = event.key
-            if modifiers & lib.ARGAND_MOD_CONTROL and key in (ord("q"), ord("c")):
-                self.player.quit = True
+            key, modifiers, state = event.key
+            if modifiers & lib.ARGAND_MOD_CONTROL and key in (ord("q"), ord("c")) and state != lib.ARGAND_KEY_RELEASE:
+                selected = ffi.new("ArgandEvent *", {"kind": lib.ARGAND_EVENT_COPY, "at": event._event.at})
+                if key == ord("q") or not self.player.exhibit.dispatch(selected, event):
+                    self.player.quit = True
+                else:
+                    event.consume()
                 return
-        used = self.player.exhibit.dispatch(event._event)
+            pastes = clipboard_key(key, modifiers=modifiers, state=state) == lib.ARGAND_EVENT_PASTE
+        used = self.player.exhibit.dispatch(event._event, event)
         if kind == lib.ARGAND_EVENT_POINTER_DOWN:
             event.take_capture()
         elif kind == lib.ARGAND_EVENT_POINTER_UP:
             event._reply.capture = lib.ARGAND_CAPTURE_RELEASE
         # The tree sends a key's text only when the key was not consumed: a key that types a character is left for its
-        # text to follow, unless the exhibit used the key itself.
-        if used or not (kind == lib.ARGAND_EVENT_KEY and types(*event.key)):
+        # text to follow, unless the exhibit used the key itself. A paste key that nothing used is the host's, which pastes.
+        if used or not (kind == lib.ARGAND_EVENT_KEY and (pastes or types(*event.key))):
             event.consume()
         event.invalidate()
 
@@ -321,7 +331,8 @@ def _rgba(native) -> tuple:
 
 
 def dump_frame(frame, matte: tuple, path: str) -> None:
-    """Write one line per cell, `x y scalar fg bg lead`, as ak_dump_frame does."""
+    """Write one line per cell, `x y scalar fg bg lead`, and the marks of its letters where it has any, as
+    argand_kit_dump_frame does."""
     if frame == ffi.NULL:
         raise RuntimeError("no frame to dump")
     size = lib.argand_frame_size(frame)
@@ -348,8 +359,9 @@ def dump_frame(frame, matte: tuple, path: str) -> None:
                 lib.argand_utf8_decode(cell.glyph, offset, scalar)
                 glyph = scalar[0]
             flat = _over(bg, foreground)
-            lines.append("%d %d %d %d %d %d\n" % (x, y, glyph, flat[0] << 16 | flat[1] << 8 | flat[2],
-                                                  bg[0] << 16 | bg[1] << 8 | bg[2], 1 if lead else 0))
+            lines.append("%d %d %d %d %d %d%s\n" % (x, y, glyph, flat[0] << 16 | flat[1] << 8 | flat[2],
+                                                    bg[0] << 16 | bg[1] << 8 | bg[2], 1 if lead else 0,
+                                                    " %d" % cell.letters if cell.letters else ""))
     with open(path, "w") as out:
         out.writelines(lines)
 
@@ -387,7 +399,7 @@ def run_headless(player: Player, size: tuple[int, int], fps: float, seconds: flo
         index += 1
     if dump:
         dump_frame(lib.argand_tree_frame(player.tree._handle()), (0, 0, 0, 255), dump)
-    if os.environ.get("AK_PROFILE") and frames:
+    if os.environ.get("ARGAND_KIT_PROFILE") and frames:
         ex = player.exhibit
         print("%d frames: update %.2f ms (feed %.2f, advance %.2f, render %.2f), tick %.2f ms, publish %.2f ms per frame"
               % (frames, totals[0] / frames * 1e3, ex.spent[0] / frames * 1e3, ex.spent[1] / frames * 1e3,
@@ -400,7 +412,7 @@ def run_headless(player: Player, size: tuple[int, int], fps: float, seconds: flo
 def run_terminal(player: Player, size: tuple[int, int]) -> int:
     """Raw mode, alternate screen, mouse, paste and focus reporting, resize, synchronized
     differential presentation and signal-safe restore are the SDK's POSIX host's; this
-    loop is ak_app_run's."""
+    loop is argand_kit_app_run's."""
     report = ffi.new("ArgandPosixTerminalReport *")
     if lib.argand_posix_terminal_probe(0, 1, ffi.NULL, report) != lib.ARGAND_RESULT_OK or not report.host_available:
         print("argand-play needs a terminal on stdin and stdout (or --dump PATH)", file=sys.stderr)
@@ -416,9 +428,13 @@ def run_terminal(player: Player, size: tuple[int, int]) -> int:
     options = ffi.new("ArgandPosixHostOptions *", {
         "input_fd": 0, "output_fd": 1, "matte": {"red": 0, "green": 0, "blue": 0, "alpha": 255},
         "palette": {"colors": indexed, "count": lib.ARGAND_XTERM256_COLORS}, "motion": player.motion,
-        "output_timeout_ms": 250, "alternate_screen": True, "hide_cursor": True, "report_focus": True,
+        "output_timeout_ms": 5000, "alternate_screen": True, "hide_cursor": True, "report_focus": True,
         "catch_signals": True})
     options.capabilities = report.capabilities
+    options.color_reason, options.ask_color = report.color_reason, report.ask_color
+    options.capabilities.clipboard = options.capabilities.links = report.extensions
+    # Pictures: with its own pixels where the terminal says it can, else with characters.
+    options.capabilities.pictures.way = lib.ARGAND_PICTURES_ASK if report.extensions else lib.ARGAND_PICTURES_CHARACTERS
     epoch = time.monotonic_ns() // 1000
     host = ffi.new("ArgandPosixHost **")
     if lib.argand_posix_host_open(player.tree._handle(), 0, ffi.NULL, options, host) != lib.ARGAND_RESULT_OK:
@@ -431,13 +447,15 @@ def run_terminal(player: Player, size: tuple[int, int]) -> int:
         # picture moves. At the end of a synchronized frame tmux paints its whole pane again: it gets the changes alone.
         lib.argand_posix_host_tune(host[0], ffi.new("ArgandPosixHostTuning *",
                                                     {"hover": True, "color_tolerance": 1, "unsynchronized": "TMUX" in os.environ}))
-        policy = ffi.new("ArgandDispatchPolicy *", {"traverse_focus": False})
+        policy = ffi.new("ArgandDispatchPolicy *", {"clipboard": True})
         step = ffi.new("ArgandPosixStep *")
         current = size
         deadline = time.perf_counter()
         while not player.quit:
             began = time.perf_counter()
             now = time.monotonic_ns() // 1000 - epoch
+            if player.exhibit.scene is not None:  # its pictures keep their shape by the cells of this terminal
+                player.exhibit.scene.tree.set_cell_pixels(player.tree.cell_pixels)
             player.frame(now, current)
             result = lib.argand_posix_host_step(host[0], now, policy, step)
             if result != lib.ARGAND_RESULT_OK:
@@ -468,7 +486,7 @@ def run_terminal(player: Player, size: tuple[int, int]) -> int:
     if status == 1:
         for failure in player.tree._failures:
             print(f"argand-play: {failure}", file=sys.stderr)
-    if os.environ.get("AK_PROFILE") and frames:
+    if os.environ.get("ARGAND_KIT_PROFILE") and frames:
         print("%d frames in %.2f s: %.1f fps, %.2f ms busy and %.2f ms waiting per frame"
               % (frames, elapsed, frames / elapsed, busy / frames * 1e3, slept / frames * 1e3), file=sys.stderr)
     return status

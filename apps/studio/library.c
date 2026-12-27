@@ -22,7 +22,7 @@
  * attach the downloaded files to (page). Nothing is sent by Argand Stage. */
 #include "studio.h"
 
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
 #include <dirent.h>
 #endif
 #include <errno.h>
@@ -33,7 +33,7 @@
 #include <sys/stat.h>
 #include <time.h>
 
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
 #include <fcntl.h>
 #include <spawn.h>
 #include <sys/wait.h>
@@ -46,12 +46,12 @@ static char library[600];
 void library_set(const char *directory)
 {
     if (directory && directory[0]) { snprintf(library, sizeof library, "%s", directory); return; }
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     snprintf(library, sizeof library, "/library");
 #else
-    const char *env = ak_setting("STUDIO_LIBRARY");
+    const char *env = argand_kit_setting("STUDIO_LIBRARY");
     if (env) snprintf(library, sizeof library, "%s", env);
-    else if (!ak_data_folder("studio/screens", library, sizeof library)) snprintf(library, sizeof library, "./.local/share/argand/studio/screens");
+    else if (!argand_kit_data_folder("studio/screens", library, sizeof library)) snprintf(library, sizeof library, "./.local/share/argand/studio/screens");
 #endif
 }
 
@@ -63,7 +63,7 @@ const char *library_path(void)
 
 bool library_holds(const char *path)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     /* The page's files have no links: a path is in the library when it starts with it and has no . or .. part. */
     const char *where = library_path();
     const size_t n = strlen(where);
@@ -92,7 +92,7 @@ static bool make_directories(const char *path)
     return !mkdir(partial, 0777) || errno == EEXIST;
 }
 
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
 static bool exists(const char *path)
 {
     struct stat info;
@@ -105,7 +105,7 @@ static bool exists(const char *path)
  * are written whole anyway. */
 static bool write_whole(const char *path, const char *text)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     FILE *file = fopen(path, "w");
     if (!file) return false;
     const bool ok = fputs(text, file) >= 0;
@@ -160,7 +160,7 @@ static void now_text(char *out, size_t capacity, const char *format)
 
 /* ---- git ------------------------------------------------------------- */
 
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
 /* Run git with these arguments in the library. The exit status, or -1 when
  * git could not be started; what it printed goes to out. */
 static int git(char *out, size_t capacity, const char *const *args)
@@ -274,10 +274,10 @@ static int newest_first(const void *a, const void *b)
  * no screen. A page cannot read a folder. */
 static void list_found(LibraryEntry **entries, int *count)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     (void)entries; (void)count; (void)newest_first;
 #else
-    static const char *const endings[] = {".argand.json", ".nocturne.json"};  /* earlier */
+    static const char *const endings[] = {".argand.json"};
     DIR *folder = opendir(library_path());
     if (!folder) return;
     const int listed = *count;
@@ -285,7 +285,7 @@ static void list_found(LibraryEntry **entries, int *count)
         LibraryEntry entry = {0};
         const size_t n = strlen(found->d_name);
         size_t name = 0;
-        for (size_t i = 0; i < 2 && !name; ++i) if (n > strlen(endings[i]) && !strcmp(found->d_name + n - strlen(endings[i]), endings[i])) name = n - strlen(endings[i]);
+        for (size_t i = 0; i < sizeof endings / sizeof endings[0] && !name; ++i) if (n > strlen(endings[i]) && !strcmp(found->d_name + n - strlen(endings[i]), endings[i])) name = n - strlen(endings[i]);
         if (found->d_name[0] == '.' || !name || n >= sizeof entry.file) continue;
         bool known = false;
         for (int i = 0; i < listed && !known; ++i) known = !strcmp((*entries)[i].file, found->d_name);
@@ -358,7 +358,7 @@ void library_detail(LibraryEntry *entry)
     struct stat held;
     snprintf(path, sizeof path, "%s/%s", library_path(), entry->file);
     if (stat(path, &held)) { entry->gone = true; snprintf(entry->message, sizeof entry->message, "%s is not in the folder any more", entry->file); return; }
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
     /* The last commit that touched it: its date and message. */
     char line[300];
     const char *log[] = {"log", "-1", "--format=%cd %s", "--date=format:%Y-%m-%d %H:%M", "--", entry->file, NULL};
@@ -387,7 +387,7 @@ static void index_update(const char *file, const char *before, const char *name,
 {
     char path[700];
     snprintf(path, sizeof path, "%s/index.json", library_path());
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     /* A list that cannot be read is kept beside the new one: what it named cannot be found again without it. */
     char *index = read_whole(path);
     if (index && !sj_valid(index)) {
@@ -413,7 +413,7 @@ static void index_update(const char *file, const char *before, const char *name,
 
 int library_history(const char *file, LibraryVersion *versions, int capacity)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     (void)file; (void)versions; (void)capacity;
     return -1;
 #else
@@ -449,7 +449,7 @@ int library_history(const char *file, LibraryVersion *versions, int capacity)
 
 bool library_has_remote(void)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     return false;
 #else
     if (!repository()) return false;
@@ -483,7 +483,7 @@ static bool library_move(const char *from, const char *to, const char *old_name,
     if (rename(before, after)) return false;
     now_text(saved, sizeof saved, "%Y-%m-%d %H:%M");
     index_update(to, from, name, saved);
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     (void)old_name;
 #else
     if (repository()) {
@@ -548,7 +548,7 @@ bool library_save(Studio *studio)
     snprintf(studio->library_file, sizeof studio->library_file, "%s", file);
     snprintf(studio->library_name, sizeof studio->library_name, "%s", studio->project.name);
     studio_saved(studio, true);
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     if (moves) studio_status(studio, false, "Saved %s in this browser. It was called %s.", studio->project.name, old_name);
     else studio_status(studio, false, "Saved %s to the library in this browser. A copy to download is at the bottom right.", studio->project.name);
 #else
@@ -595,7 +595,7 @@ bool library_delete(Studio *studio, const char *file)
         studio->unsaved = studio->edited = true;
     }
     const char *stays = open ? " It is still open here, not saved." : "";
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     studio_status(studio, false, "Deleted %s from this browser.%s", name, stays);
 #else
     char out[1024], message[200];
@@ -624,7 +624,7 @@ bool library_open(Studio *studio, const char *file)
     return true;
 }
 
-#ifndef AK_WEB_PAGE    /* restoring an earlier version, which a page does not have, is all that asks */
+#ifndef ARGAND_KIT_WEB_PAGE  /* restoring an earlier version, which a page does not have, is all that asks */
 /* The Gallery answer a library file holds, and its date; neither when the file has none or it is not one of the three. */
 static void answer_in(const char *path, char *share, size_t share_size, char *date, size_t date_size)
 {
@@ -643,7 +643,7 @@ static void answer_in(const char *path, char *share, size_t share_size, char *da
 
 bool library_restore(Studio *studio, const char *file, const char *hash)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     (void)file; (void)hash;
     studio_status(studio, true, "Earlier versions need Git, which a page does not have.");
     return false;
@@ -692,7 +692,7 @@ bool library_restore(Studio *studio, const char *file, const char *hash)
 
 void library_push(Studio *studio)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     studio_status(studio, true, "A page has no Git to push.");
 #else
     if (!library_has_remote()) { studio_status(studio, true, "The library has no remote. Add one with git remote add, then push from here."); return; }
@@ -719,7 +719,7 @@ void library_answer(Studio *studio, const char *answer)
     library_mark(studio, answer);
     snprintf(studio->library_message, sizeof studio->library_message, "%s", !strcmp(answer, "yes") ? "Allow the Gallery to show" : "Keep out of the Gallery");
     if (!library_save(studio)) return;
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     /* A page has nowhere to keep a submission: a yes opens the issue to attach it to. */
     if (!strcmp(answer, "yes")) { library_share(studio); return; }
 #endif
@@ -735,7 +735,7 @@ void library_share(Studio *studio)
     }
     char slug[64];
     slug_of(studio->project.name, slug, sizeof slug);
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     /* The page sends nothing: it opens a new issue to attach the saved file to. Written again as it is, the file is
      * offered as a download again: the page shows one for a short while. */
     char url[700], path[800], file[100];
@@ -749,7 +749,7 @@ void library_share(Studio *studio)
                               "Attach%%20%s%%2C%%20which%%20the%%20Argand Stage%%20offers%%20at%%20its%%20bottom%%20right.%%20"
                               "I%%20agree%%20that%%20this%%20screen%%20may%%20be%%20shown%%20in%%20the%%20public%%20Gallery%%20(answered%%20%s).",
              slug, file, studio->project.share_date);
-    ak_app_open(url);
+    argand_kit_app_open(url);
     studio_status(studio, false, "A new issue opens in another tab. Attach %s, from the bottom right.", file);
 #else
     char directory[800], path[900], author[200] = "", when[32];
@@ -782,7 +782,7 @@ void library_share(Studio *studio)
     snprintf(path, sizeof path, "%s/README.md", directory);
     ok = ok && write_whole(path, readme);
     snprintf(path, sizeof path, "%s/preview.cells", directory);
-    if (ok && studio->frame) ok = ak_dump_frame(studio->frame, ak_now()->ink, path);
+    if (ok && studio->frame) ok = argand_kit_dump_frame(studio->frame, argand_kit_now()->ink, path);
     free(document); free(saved); free(pretty_document); free(pretty_saved); free(readme);
     if (!ok) { studio_status(studio, true, "Could not write the submission in %s", directory); return; }
     if (repository()) {

@@ -21,6 +21,12 @@ if(TARGET Argand::gtk_host)
     endif()
 endif()
 foreach(_Argand_component IN ITEMS argand gpu posix_host web_host gtk_host windows_host graph spatial simulation)
+    # A package's headers are system headers, and the compiler looks into the folders of CPATH before those: on a Mac
+    # its cc puts /usr/local/include there, and an older Argand in it would win. These headers are searched first.
+    # CMake before 3.25 does not know the property (docs/COMPATIBILITY.md).
+    if(TARGET Argand::${_Argand_component})
+        set_property(TARGET Argand::${_Argand_component} PROPERTY SYSTEM FALSE)
+    endif()
     if(TARGET Argand::${_Argand_component} AND (NOT _Argand_component STREQUAL "gtk_host" OR _Argand_gtk_host_usable))
         set(Argand_${_Argand_component}_FOUND TRUE)
         list(APPEND Argand_INSTALLED_COMPONENTS "${_Argand_component}")

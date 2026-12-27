@@ -460,7 +460,7 @@ static void editor_snapshot(void)
 static ArgandResult tap(ArgandScene *scene, uint32_t code, uint32_t modifiers)
 {
     ArgandEvent event = {.kind = ARGAND_EVENT_KEY, .at = argand_scene_time(scene)};
-    event.data.key = (ArgandKeyInput){code, modifiers, ARGAND_KEY_PRESS};
+    event.data.key = (ArgandKeyInput){.key = code, .modifiers = modifiers};
     ArgandDispatchResult routed;
     return argand_scene_dispatch(scene,&event,(ArgandByteView){0},NULL,&routed);
 }

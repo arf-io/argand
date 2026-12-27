@@ -1,5 +1,5 @@
 import { glyphStyles, pagePaletteRecord } from "./palettes.js";
-import { enumSlot, nativeField, packedColor, paintColorSlot, pointerSlot, readCString, readPaintColor, setNativeField, sizeSlot, toU32, valueArray } from "./native.js";
+import { enumSlot, nativeField, packedColor, paintColorSlot, pointerSlot, readCString, readPaintColor, readRGBA, rgbaSlot, setNativeField, setRealField, sizeSlot, toU32, valueArray } from "./native.js";
 import { cString } from "./skin.js";
 /* The color picker (<argand/color_picker.h>) and colors in words
  * (<argand/color.h>). */
@@ -117,6 +117,17 @@ export function colorPickerBindings(raw) {
                 return { name: readCString(arena, arena.pointer(out + arena.api.field(type, "name").offset)), minimum: real("minimum"),
                     maximum: real("maximum"), low: real("low"), high: real("high"), turns: nativeField(arena, out, type, "turns") !== 0 };
             });
+        }),
+        colorContrast: (a, b) => raw.withArena(arena => arena.float64(arena.call("argand_color_contrast", rgbaSlot(arena, a), rgbaSlot(arena, b)))),
+        colorsApart: (count, options = {}) => raw.withArena(arena => {
+            const type = "ArgandColorsApart", record = arena.value(type), size = arena.api.size("ArgandRgba");
+            if (options.ground)
+                setNativeField(arena, record, type, "ground", packedColor(options.ground));
+            for (const name of ["contrast", "lightness", "chroma", "turn"])
+                setRealField(arena, record, type, name, options[name] ?? 0);
+            const out = valueArray(arena, "ArgandRgba", toU32(count));
+            arena.result("argand_colors_apart", pointerSlot(arena, record), pointerSlot(arena, out), sizeSlot(arena, count));
+            return Array.from({ length: count }, (_, index) => readRGBA(arena, out + index * size));
         }),
         colorPickerWord: word => raw.withArena(arena => {
             const index = colorPickerWords.indexOf(word);

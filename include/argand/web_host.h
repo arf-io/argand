@@ -1,6 +1,7 @@
 #ifndef ARGAND_WEB_HOST_H
 #define ARGAND_WEB_HOST_H
 
+#include <argand/clipboard.h>
 #include <argand/component.h>
 
 #ifdef __cplusplus
@@ -52,6 +53,23 @@ typedef struct ArgandWebHostOptions {
     /* HTTP connections not yet a browser's, kept while they arrive; zero:
      * ARGAND_WEB_HOST_PENDING_LIMIT. A full pool closes its oldest. */
     uint32_t max_pending;
+    /* What the program links (paint.h) is a link on the page too: the pointer shows the address, and a click opens
+     * it in a new tab. The page opens http, https and mailto addresses and no others. The program gets the click
+     * as well. */
+    bool links;
+    /* The browser's copy, cut, select all and menu reach the tree, with ArgandDispatchPolicy.clipboard for every
+     * dispatch, and what a browser's input copied goes to the clipboard of that browser alone (clipboard.h). */
+    bool clipboard;
+    uint32_t link_bytes;        /* the longest address a browser gets; zero: ARGAND_LINK_TERMINAL_BYTES; at most 65535 */
+    uint32_t page_link_bytes;   /* the links of one screen together; what does not fit is plain text; zero: ARGAND_WEB_HOST_LINK_BYTES */
+    uint32_t clipboard_bytes;   /* the longest text a browser gets to copy; zero: ARGAND_WEB_HOST_COPY_BYTES */
+    /* Browsers tell when keys are let go, and the tree knows which keys are down (argand_tree_keys_down). The keys a
+     * browser holds are let go when its window loses the keyboard and when it goes away. */
+    bool key_release;
+    /* Each finger on a browser's screen is a pointer of its own (fingers.h says what they mean together), and every
+     * pointer says what it is, how hard it is pressed and how far it went in parts of a cell. Otherwise a browser is one
+     * pointer, wherever its first finger or its mouse is. */
+    bool fingers;
 } ArgandWebHostOptions;
 
 typedef struct ArgandWebStep {
@@ -63,7 +81,13 @@ typedef struct ArgandWebStep {
     size_t admissions;          /* browsers admitted with an address from argand_web_host_url */
     bool resized, broadcast;
     uint64_t bytes_sent;
+    ArgandCopyStatus copied;    /* with options.clipboard: SENT to the browser that copied, or TOO_LONG */
 } ArgandWebStep;
+
+/* The stock page_link_bytes and clipboard_bytes. More than 2 MiB of either is OUT_OF_RANGE: a browser that far
+ * behind is dropped. */
+#define ARGAND_WEB_HOST_LINK_BYTES 262144
+#define ARGAND_WEB_HOST_COPY_BYTES 1048576
 
 /* The stock max_pending; 16 browsers, which max_clients was held to before
  * it was a setting alone; and the descriptors of a host with no more of

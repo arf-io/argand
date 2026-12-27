@@ -4,6 +4,7 @@
 #include "plot_internal.h"
 #include "property_internal.h"
 #include "skin_internal.h"
+#include "reading_internal.h"
 
 #include <string.h>
 
@@ -409,6 +410,15 @@ static void keep_text(Digits *state)
     state->options.text.data = text.count ? state->text : NULL;
 }
 
+static ArgandResult describe_digits(const void *value, ReadingContext *context, ArgandCellSize assigned)
+{
+    (void)assigned;
+    const DigitsText shown = format(((const Digits *)value)->options);
+    char text[TEXT_LIMIT];
+    for (size_t i = 0; i < shown.count; ++i) text[i] = shown.characters[shown.count - 1 - i];
+    return argand_reading_say(context, &(ReadingPart){.role = ARGAND_ROLE_TEXT, .name = {text, shown.count}});
+}
+
 static const ArgandComponentOps digits_ops = {.measure=measure,.layout=layout,.update=update,.paint=paint_digits,.event=NULL,.dispose=dispose};
 
 ArgandResult argand_digits_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount,
@@ -431,6 +441,7 @@ ArgandResult argand_digits_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMo
     ArgandNodeId node;
     const ArgandResult result = argand_tree_mount(tree,parent,&digits_ops,state,mount,&node);
     if (result == ARGAND_RESULT_OK) {
+        argand_tree_describes(tree,node,describe_digits);
         argand_property_stock_table(tree,node,properties,sizeof(properties)/sizeof(*properties));
         *out = node;
     } else {

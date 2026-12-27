@@ -1,6 +1,8 @@
 /* The color picker as a component: one node that holds an ArgandColorPicker, and the intent its changes are sent as. */
+#include "clipboard_internal.h"
 #include "color_picker_internal.h"
 #include "controls_internal.h"
+#include "reading_internal.h"
 
 #include <argand/color_map.h>
 
@@ -88,7 +90,14 @@ static ArgandResult event_view(void *value, ArgandEventContext *context, const A
     ArgandCellPoint at = {0, 0};
     const bool positioned = argand_event_local_position(context, &at);
     ArgandColorPickerReply answer;
-    const ArgandResult result = argand_color_picker_event(state->picker, event, positioned ? &at : NULL, &answer);
+    /* A menu's copy or cut is the picker's own key for it. */
+    ArgandEvent key = *event;
+    if (event->kind == ARGAND_EVENT_COPY || event->kind == ARGAND_EVENT_CUT) {
+        key.kind = ARGAND_EVENT_KEY;
+        key.data.key = (ArgandKeyInput){.key = event->kind == ARGAND_EVENT_COPY ? 'c' : 'x', .modifiers = ARGAND_MOD_CONTROL};
+    }
+    ArgandResult result = argand_color_picker_event(state->picker, &key, positioned ? &at : NULL, &answer);
+    if (result == ARGAND_RESULT_OK && answer.changes & ARGAND_COLOR_PICKER_COPIED && argand_event_clipboard(context)) result = argand_event_copy(context, answer.text);
     if (result != ARGAND_RESULT_OK) return result;
     if (answer.paint) reply->invalidate = ARGAND_INVALIDATE_PAINT;
     reply->consume = answer.consume;
@@ -103,6 +112,22 @@ static void dispose_view(void *value)
     const ArgandAllocator allocator = state->allocator;
     argand_color_picker_destroy(state->picker);
     argand_release(&allocator, state, sizeof *state, ARGAND_ALIGNMENT(PickerView));
+}
+
+/* The color, as it is written. */
+static ArgandResult describe_view(const void *value, ReadingContext *context, ArgandCellSize assigned)
+{
+    (void)assigned;
+    static const char hex[] = "0123456789abcdef";
+    const PickerView *state = value;
+    const ArgandRgba color = argand_picker_shown(argand_color_picker_color(state->picker), ARGAND_GAMUT_CLIP);
+    const uint8_t channels[3] = {color.red, color.green, color.blue};
+    char written[7] = "#";
+    for (int i = 0; i < 3; ++i) {
+        written[1 + 2 * i] = hex[channels[i] >> 4];
+        written[2 + 2 * i] = hex[channels[i] & 15];
+    }
+    return argand_reading_say(context, &(ReadingPart){.role = ARGAND_ROLE_GROUP, .value = {written, sizeof written}});
 }
 
 static const ArgandComponentOps view_ops = {.measure = measure_view, .layout = argand_control_leaf, .paint = paint_view, .event = event_view, .dispose = dispose_view};
@@ -126,6 +151,7 @@ ArgandResult argand_color_picker_view_mount(ArgandTree *tree, ArgandNodeId paren
         return result;
     }
     tree->nodes[state->node.slot].closed = true;
+    argand_tree_describes(tree, state->node, describe_view);
     (void)argand_tree_set_own_colors(tree, state->node, true);
     *out = state->node;
     return ARGAND_RESULT_OK;

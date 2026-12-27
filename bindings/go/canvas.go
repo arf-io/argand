@@ -92,6 +92,8 @@ const (
 	CellGlyphsShades         CellGlyphs = C.ARGAND_GLYPH_SET_SHADES
 	CellGlyphsShapesSextants CellGlyphs = C.ARGAND_GLYPH_SET_SHAPES_SEXTANTS
 	CellGlyphsGlow           CellGlyphs = C.ARGAND_GLYPH_SET_GLOW
+	CellGlyphsHalfBlocks     CellGlyphs = C.ARGAND_GLYPH_SET_HALF_BLOCKS
+	CellGlyphsBraille        CellGlyphs = C.ARGAND_GLYPH_SET_BRAILLE
 )
 
 // FitCell finds the character and the two colors closest to the samples of a cell, row by row from the upper left on a
@@ -109,6 +111,50 @@ func FitCell(samples []Color, grid Size, glyphs CellGlyphs) (SampledCell, error)
 	}
 	var out C.ArgandSampledCell
 	if err := check(C.argand_cell_fit(&input[0], grid.native(), C.uint32_t(glyphs), &out)); err != nil {
+		return SampledCell{}, err
+	}
+	return sampledCellFromNative(out), nil
+}
+
+// CellFit says what FitCellFor may choose from: the characters, and what the terminal shows. Cell is where the cell is, so
+// that the dots which mix two colors of a palette do not line up with those of its neighbors.
+type CellFit struct {
+	Glyphs   CellGlyphs
+	Terminal TerminalColors
+	Cell     Point
+	// Space is what the samples are averaged and compared in: ColorOKLab, ColorOKLCH, ColorLinearSRGB or ColorSRGB. Nil
+	// is ColorOKLab.
+	Space *ColorSpace
+	// Gamut is what becomes of a mean in OKLab that lies outside sRGB. Zero clips it.
+	Gamut GamutPolicy
+}
+
+// FitCellFor is FitCell for the terminal that shows the cell. CellGlyphsHalfBlocks, CellGlyphsShades and CellGlyphsBraille
+// may join the others.
+func FitCellFor(samples []Color, grid Size, fit CellFit) (SampledCell, error) {
+	if err := ensureABI(); err != nil {
+		return SampledCell{}, err
+	}
+	if grid.Columns > 4 || grid.Rows > 8 || len(samples) != int(grid.Columns*grid.Rows) {
+		return SampledCell{}, InvalidArgument
+	}
+	var arena RawArena
+	defer arena.close()
+	terminal, err := fit.Terminal.native(&arena)
+	if err != nil {
+		return SampledCell{}, err
+	}
+	var input [32]C.ArgandRgba
+	for index, sample := range samples {
+		input[index] = sample.native()
+	}
+	options := C.ArgandCellFitOptions{glyphs: C.uint32_t(fit.Glyphs), terminal: terminal, cell: fit.Cell.native(),
+		gamut: C.ArgandGamutPolicy(fit.Gamut)}
+	if fit.Space != nil {
+		options.set, options.space = C.ARGAND_CELL_FIT_SET_SPACE, C.ArgandColorSpace(*fit.Space)
+	}
+	var out C.ArgandSampledCell
+	if err := check(C.argand_cell_fit_for(&input[0], grid.native(), &options, &out)); err != nil {
 		return SampledCell{}, err
 	}
 	return sampledCellFromNative(out), nil

@@ -66,8 +66,9 @@ The modules in `gallery/web/`:
 - the SDK, built from an install of the SDK's wasm32-wasi build
   (`tools/wasi/toolchain.cmake`);
 - the scene layer;
-- the runner `examples/scene-json/main.c`, with its entry point renamed so
-  that its stream registration and input delivery are the runner's own
+- the scene-json runner's vocabulary (`examples/scene-json/runner_streams.h`) and
+  its rule for a cell (`screen.c`), so that what a stream registers is the
+  runner's own
   (`rule-hue` and `segment-hue` are the SDK's stock widget looks);
 - the named callbacks of every stream in `examples/scene-json/streams/`,
   compiled from where they are.
@@ -130,8 +131,8 @@ of the selected element's scalar fields and the scene's values, generated from
 the registry's field tables, with a value editor), the entry's title, a view of
 its scene and a transport row (play button, time, a progress bar as the scrub
 bar). Each entry plays in its own `ArgandScene`, at its document's size, in its
-runner's vocabulary (`player.c` compiles the scene-json runner with its
-callbacks, and every stream family and the catalog vocabulary through
+runner's vocabulary (`player.c` takes the scene-json runner's vocabulary and
+its steps of a document, and every stream family and the catalog vocabulary through
 `catalog/cmake/families.cmake`); the view copies that scene's frame cell for
 cell through a blend paint hook. Edits are scene commands sent to the live
 scene: `{op, id, field: value}` for a field (a catalog command for a catalog record),

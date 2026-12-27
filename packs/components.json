@@ -28,6 +28,22 @@
      "settings": []
     },
     {
+     "name": "Link",
+     "words": [
+      "link",
+      "url",
+      "address",
+      "web",
+      "page",
+      "open"
+     ],
+     "from": {
+      "starter": "Link"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
      "name": "Departures date line",
      "words": [
       "departures",
@@ -387,6 +403,48 @@
      "settings": []
     },
     {
+     "name": "Night collection title",
+     "words": [
+      "collection",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-collection",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Postcard title",
+     "words": [
+      "postcard",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-postcard",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Dictation title",
+     "words": [
+      "dictation",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-dictation",
+      "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
      "name": "Signal title",
      "words": [
       "signal",
@@ -438,6 +496,96 @@
      "from": {
       "pack": "exhibit-writing",
       "entry": "piece-title"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Gradient text",
+   "group": "Text",
+   "what": "A line whose letters run from one colour to the next, still, moving, or over a gradient of its own.",
+   "words": [
+    "gradient",
+    "text",
+    "headline",
+    "title",
+    "colours",
+    "hue"
+   ],
+   "looks": [
+    {
+     "name": "Headline",
+     "words": [
+      "headline",
+      "title"
+     ],
+     "from": {
+      "starter": "Gradient text"
+     },
+     "same": [
+      {
+       "pack": "gradients",
+       "entry": "headline"
+      }
+     ],
+     "settings": []
+    },
+    {
+     "name": "Moving headline",
+     "words": [
+      "light",
+      "sweep",
+      "shine",
+      "moving"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "headline-moving"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Every hue",
+     "words": [
+      "hue",
+      "rainbow",
+      "oklch"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "headline-hues"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "In sixteen colours",
+     "words": [
+      "ansi",
+      "sixteen",
+      "old",
+      "terminal"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "headline-sixteen"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Banner",
+     "words": [
+      "banner",
+      "over",
+      "ground"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "banner"
      },
      "same": [],
      "settings": []
@@ -531,6 +679,58 @@
      "from": {
       "pack": "exhibit-writing",
       "entry": "piece-reader-text"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Code",
+   "group": "Text",
+   "what": "The text of a program in the colours of its language, one of ten or one of your own, with its lines numbered if you like.",
+   "words": [
+    "code",
+    "source",
+    "program",
+    "syntax",
+    "highlight"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [
+      "lines",
+      "numbers"
+     ],
+     "from": {
+      "starter": "Code"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Markdown",
+   "group": "Text",
+   "what": "Headings, lists, quotes, tables and code out of plain text, laid out for the width there is, even while it is still being written.",
+   "words": [
+    "markdown",
+    "md",
+    "document",
+    "text",
+    "table",
+    "list",
+    "quote",
+    "answer"
+   ],
+   "looks": [
+    {
+     "name": "Plain",
+     "words": [],
+     "from": {
+      "starter": "Markdown"
      },
      "same": [],
      "settings": []
@@ -668,6 +868,35 @@
        }
       }
      ]
+    },
+    {
+     "name": "Comet",
+     "words": [
+      "light",
+      "runs",
+      "writes",
+      "line"
+     ],
+     "from": {
+      "starter": "Comet"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Storm",
+     "words": [
+      "wind",
+      "rain",
+      "lightning",
+      "blown",
+      "letters"
+     ],
+     "from": {
+      "starter": "Storm"
+     },
+     "same": [],
+     "settings": []
     },
     {
      "name": "Ink dissolve",
@@ -2267,6 +2496,19 @@
      "settings": []
     },
     {
+     "name": "Spring",
+     "words": [
+      "easing",
+      "spring"
+     ],
+     "from": {
+      "pack": "motion",
+      "entry": "ease-spring"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
      "name": "Breathing",
      "words": [
       "breathe",
@@ -2643,6 +2885,263 @@
    ]
   },
   {
+   "name": "Menu",
+   "group": "Controls",
+   "what": "A bar of names whose lists drop open below them, with lists beside their rows and a list at the pointer.",
+   "words": [
+    "menu",
+    "bar",
+    "dropdown",
+    "submenu",
+    "context"
+   ],
+   "looks": [
+    {
+     "name": "Bar",
+     "words": [],
+     "from": {
+      "starter": "Menu"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Tabs",
+   "group": "Controls",
+   "what": "A row of names, each with its own page below, and a list for the names that do not fit.",
+   "words": [
+    "tabs",
+    "pages",
+    "sections",
+    "notebook"
+   ],
+   "looks": [
+    {
+     "name": "Row",
+     "words": [],
+     "from": {
+      "starter": "Tabs"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Slider",
+   "group": "Controls",
+   "what": "One value, or a range between two, dragged, stepped or typed.",
+   "words": [
+    "slider",
+    "range",
+    "volume",
+    "number",
+    "track"
+   ],
+   "looks": [
+    {
+     "name": "Track",
+     "words": [],
+     "from": {
+      "starter": "Slider"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Split",
+   "group": "Controls",
+   "what": "Parts side by side or stacked, with edges that drag, step and go back on a double press.",
+   "words": [
+    "split",
+    "pane",
+    "panes",
+    "divider",
+    "resize"
+   ],
+   "looks": [
+    {
+     "name": "Edges",
+     "words": [],
+     "from": {
+      "starter": "Split"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Tooltip",
+   "group": "Controls",
+   "what": "Tips that show beside what they tell of when the pointer rests there, or the keys bring the focus there.",
+   "words": [
+    "tooltip",
+    "tip",
+    "hint",
+    "hover",
+    "help"
+   ],
+   "looks": [
+    {
+     "name": "Tips",
+     "words": [],
+     "from": {
+      "starter": "Tooltip"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Popover",
+   "group": "Controls",
+   "what": "A card beside what opened it, on the side that has room, closed by Escape or a press outside it.",
+   "words": [
+    "popover",
+    "popup",
+    "flyout",
+    "dropdown",
+    "card"
+   ],
+   "looks": [
+    {
+     "name": "Beside",
+     "words": [],
+     "from": {
+      "starter": "Popover"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Accordion",
+   "group": "Controls",
+   "what": "Titles that open their sections below them, one at a time or many, sharing the rows or not.",
+   "words": [
+    "accordion",
+    "collapse",
+    "expand",
+    "disclosure",
+    "sections"
+   ],
+   "looks": [
+    {
+     "name": "Sections",
+     "words": [],
+     "from": {
+      "starter": "Accordion"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Breadcrumb",
+   "group": "Controls",
+   "what": "A path along the top row; parts that do not fit fold into an ellipsis that lists them.",
+   "words": [
+    "breadcrumb",
+    "path",
+    "crumbs",
+    "trail",
+    "navigation"
+   ],
+   "looks": [
+    {
+     "name": "Path",
+     "words": [],
+     "from": {
+      "starter": "Breadcrumb"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Pages",
+   "group": "Controls",
+   "what": "Page numbers along one row; the ones that do not fit fold into an ellipsis.",
+   "words": [
+    "pages",
+    "pagination",
+    "page",
+    "numbers",
+    "paging"
+   ],
+   "looks": [
+    {
+     "name": "Numbers",
+     "words": [],
+     "from": {
+      "starter": "Pages"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Toasts",
+   "group": "Controls",
+   "what": "Notification cards that come and go in a corner over the content, the newest nearest it.",
+   "words": [
+    "toasts",
+    "toast",
+    "snackbar",
+    "notifications",
+    "alerts",
+    "cards"
+   ],
+   "looks": [
+    {
+     "name": "Cards",
+     "words": [],
+     "from": {
+      "starter": "Toasts"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Command palette",
+   "group": "Controls",
+   "what": "Everything a program can do, found by typing: a query over the commands, the best matches first.",
+   "words": [
+    "palette",
+    "command",
+    "commands",
+    "search",
+    "find",
+    "fuzzy",
+    "launcher",
+    "quick",
+    "open"
+   ],
+   "looks": [
+    {
+     "name": "Commands",
+     "words": [],
+     "from": {
+      "starter": "Command palette"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
    "name": "Colour picker",
    "group": "Controls",
    "what": "Choose a colour by typing it, dragging it, or taking it from a palette or from what goes with another.",
@@ -3010,6 +3509,184 @@
      "words": [],
      "from": {
       "starter": "Scroll view"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Table",
+   "group": "Controls",
+   "what": "Pick a row, wheel through the rest, and click the pinned headings to sort.",
+   "words": [
+    "table",
+    "grid",
+    "data",
+    "row",
+    "column",
+    "sort"
+   ],
+   "looks": [
+    {
+     "name": "Archive",
+     "words": [],
+     "from": {
+      "starter": "Table"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Numbers",
+     "words": [
+      "number",
+      "decimal",
+      "price"
+     ],
+     "from": {
+      "starter": "Table of numbers"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Kinds",
+     "words": [
+      "bar",
+      "sparkline",
+      "time",
+      "state",
+      "cell"
+     ],
+     "from": {
+      "starter": "Table of kinds"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Night collection",
+     "words": [
+      "collection",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-collection",
+      "entry": "piece-ledger"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Lanes over time",
+   "group": "Controls",
+   "what": "A line for each thing that goes on and a mark for when it did, to point at, zoom into and drag along.",
+   "words": [
+    "lanes",
+    "timeline",
+    "time",
+    "gantt",
+    "trace",
+    "mark",
+    "zoom"
+   ],
+   "looks": [
+    {
+     "name": "A night",
+     "words": [],
+     "from": {
+      "starter": "Lanes over time"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Difference",
+   "group": "Controls",
+   "what": "What became of a text: what went, what came, the very letters that changed, and all the rest folded away.",
+   "words": [
+    "diff",
+    "difference",
+    "compare",
+    "patch",
+    "review",
+    "change",
+    "merge"
+   ],
+   "looks": [
+    {
+     "name": "In one column",
+     "words": [],
+     "from": {
+      "starter": "Difference"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Side by side",
+     "words": [
+      "split",
+      "two"
+     ],
+     "from": {
+      "starter": "Difference side by side"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Terminal",
+   "group": "Controls",
+   "what": "The screen of a program that runs somewhere else: colors, scrolling back, selecting, and every key goes to it.",
+   "words": [
+    "terminal",
+    "console",
+    "shell",
+    "pty",
+    "screen",
+    "program",
+    "ansi"
+   ],
+   "looks": [
+    {
+     "name": "A shell",
+     "words": [],
+     "from": {
+      "starter": "Terminal"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Form",
+   "group": "Controls",
+   "what": "Fields with their rules, each error under its field, and a button that says what is still missing.",
+   "words": [
+    "form",
+    "field",
+    "input",
+    "entry",
+    "validate",
+    "sign",
+    "register"
+   ],
+   "looks": [
+    {
+     "name": "Reservation",
+     "words": [],
+     "from": {
+      "starter": "Form"
      },
      "same": [],
      "settings": []
@@ -4838,6 +5515,322 @@
    ]
   },
   {
+   "name": "Gradient",
+   "group": "Backgrounds",
+   "what": "Colours that run into one another, down, across, around a point or out from the middle, behind your text, on its letters, or drawn in characters.",
+   "words": [
+    "gradient",
+    "colours",
+    "blend",
+    "fade",
+    "ramp",
+    "background",
+    "fill",
+    "linear",
+    "radial",
+    "conic",
+    "diamond"
+   ],
+   "looks": [
+    {
+     "name": "Sunset",
+     "words": [
+      "gradient",
+      "down",
+      "vertical"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "sunset"
+     },
+     "fills": "any box",
+     "same": [
+      {
+       "starter": "Gradient"
+      }
+     ],
+     "settings": [
+      {
+       "name": "Drawn in characters",
+       "from": {
+        "pack": "gradients",
+        "entry": "sunset-fine"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Across",
+     "words": [
+      "gradient",
+      "sideways",
+      "horizontal"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "across"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Silk",
+     "words": [
+      "gradient",
+      "moving",
+      "bands",
+      "light"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "silk"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Glow",
+     "words": [
+      "gradient",
+      "radial",
+      "circle",
+      "light"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "glow"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Rings",
+     "words": [
+      "gradient",
+      "radial",
+      "circles",
+      "hard",
+      "edges"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "rings"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Colour wheel",
+     "words": [
+      "gradient",
+      "conic",
+      "round",
+      "hue",
+      "oklch"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "wheel"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Facets",
+     "words": [
+      "gradient",
+      "diamond",
+      "reflect"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "facets"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Stripes",
+     "words": [
+      "gradient",
+      "diagonal",
+      "stripes",
+      "hard",
+      "edges"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "stripes"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Veil",
+     "words": [
+      "gradient",
+      "fade",
+      "transparent",
+      "overlay"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "veil"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Inked page",
+     "words": [
+      "gradient",
+      "letters",
+      "foreground",
+      "text"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "ink"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": [
+      {
+       "name": "On the ground as well",
+       "from": {
+        "pack": "gradients",
+        "entry": "ink-and-ground"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Edges by character",
+     "words": [
+      "gradient",
+      "glyphs",
+      "blocks",
+      "characters",
+      "edges"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "edges-half-blocks"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": [
+      {
+       "name": "Quadrants",
+       "from": {
+        "pack": "gradients",
+        "entry": "edges-quadrants"
+       }
+      },
+      {
+       "name": "Eighth blocks",
+       "from": {
+        "pack": "gradients",
+        "entry": "edges-eighths"
+       }
+      },
+      {
+       "name": "Sextants",
+       "from": {
+        "pack": "gradients",
+        "entry": "edges-sextants"
+       }
+      },
+      {
+       "name": "Wedges",
+       "from": {
+        "pack": "gradients",
+        "entry": "edges-wedges"
+       }
+      },
+      {
+       "name": "Octants",
+       "from": {
+        "pack": "gradients",
+        "entry": "edges-octants"
+       }
+      },
+      {
+       "name": "Shades",
+       "from": {
+        "pack": "gradients",
+        "entry": "edges-shades"
+       }
+      },
+      {
+       "name": "Glowing dots",
+       "from": {
+        "pack": "gradients",
+        "entry": "edges-dots"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Fewer colours",
+     "words": [
+      "gradient",
+      "ansi",
+      "sixteen",
+      "256",
+      "mono",
+      "palette",
+      "old",
+      "terminal"
+     ],
+     "from": {
+      "pack": "gradients",
+      "entry": "sixteen-shades"
+     },
+     "fills": "any box",
+     "same": [],
+     "settings": [
+      {
+       "name": "Sixteen, in dots",
+       "from": {
+        "pack": "gradients",
+        "entry": "sixteen-dots"
+       }
+      },
+      {
+       "name": "Sixteen, in eighths",
+       "from": {
+        "pack": "gradients",
+        "entry": "sixteen-eighths"
+       }
+      },
+      {
+       "name": "256 colours",
+       "from": {
+        "pack": "gradients",
+        "entry": "two-hundred-and-fifty-six"
+       }
+      },
+      {
+       "name": "With and without colour",
+       "from": {
+        "pack": "gradients",
+        "entry": "no-colour"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
    "name": "Stars",
    "group": "Sky",
    "what": "Twinkling stars, and a camera to fly among them.",
@@ -5412,6 +6405,46 @@
      },
      "same": [],
      "settings": []
+    },
+    {
+     "name": "Lit",
+     "words": [
+      "edge",
+      "width",
+      "label",
+      "light",
+      "pulse"
+     ],
+     "from": {
+      "starter": "Lit graph in space"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
+  },
+  {
+   "name": "Labels in space",
+   "group": "Space",
+   "what": "Words tied to points of a model or a graph: they turn with it, and go out of sight with what they name.",
+   "words": [
+    "label",
+    "pin",
+    "note",
+    "callout",
+    "model",
+    "space",
+    "3d"
+   ],
+   "looks": [
+    {
+     "name": "On a house",
+     "words": [],
+     "from": {
+      "starter": "Labels on a model"
+     },
+     "same": [],
+     "settings": []
     }
    ]
   },
@@ -5895,9 +6928,162 @@
     "blur",
     "shade",
     "pane",
-    "frame"
+    "frame",
+    "modal",
+    "overlay",
+    "tint"
    ],
    "looks": [
+    {
+     "name": "Tinted",
+     "words": [
+      "tint",
+      "coloured",
+      "pane"
+     ],
+     "from": {
+      "starter": "Glass panel"
+     },
+     "same": [
+      {
+       "pack": "glass",
+       "entry": "tinted"
+      }
+     ],
+     "settings": [
+      {
+       "name": "By whole cells",
+       "from": {
+        "pack": "glass",
+        "entry": "whole-cells"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Frosted",
+     "words": [
+      "frost",
+      "blur",
+      "pane"
+     ],
+     "from": {
+      "pack": "glass",
+      "entry": "frosted"
+     },
+     "same": [],
+     "settings": [
+      {
+       "name": "Breathing",
+       "from": {
+        "pack": "glass",
+        "entry": "breathing"
+       }
+      }
+     ]
+    },
+    {
+     "name": "Smoked",
+     "words": [
+      "dark",
+      "dim",
+      "pane"
+     ],
+     "from": {
+      "pack": "glass",
+      "entry": "smoked"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Milk",
+     "words": [
+      "pale",
+      "white",
+      "frost",
+      "pane"
+     ],
+     "from": {
+      "pack": "glass",
+      "entry": "milk"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Thick",
+     "words": [
+      "refraction",
+      "lens",
+      "bent",
+      "pane"
+     ],
+     "from": {
+      "pack": "glass",
+      "entry": "thick"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Frosted caption",
+     "words": [
+      "caption",
+      "line",
+      "strip"
+     ],
+     "from": {
+      "pack": "glass",
+      "entry": "caption"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Frosted modal",
+     "words": [
+      "modal",
+      "dialog",
+      "card",
+      "confirm"
+     ],
+     "from": {
+      "pack": "glass",
+      "entry": "modal"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Overlay",
+     "words": [
+      "overlay",
+      "tint",
+      "picture",
+      "moving"
+     ],
+     "from": {
+      "pack": "glass",
+      "entry": "overlay"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Glass window",
+     "words": [
+      "window",
+      "frost",
+      "picture"
+     ],
+     "from": {
+      "pack": "glass",
+      "entry": "window"
+     },
+     "same": [],
+     "settings": []
+    },
     {
      "name": "Caption",
      "words": [
@@ -5999,9 +7185,89 @@
      "settings": []
     }
    ]
+  },
+  {
+   "name": "Picture",
+   "group": "Pictures",
+   "what": "A photograph, a GIF that plays or a bit of pixel art, with your terminal's own pixels where it has them. Bring a file of your own.",
+   "words": [
+    "picture",
+    "image",
+    "photo",
+    "png",
+    "jpeg",
+    "jpg",
+    "gif",
+    "film",
+    "pixel",
+    "art"
+   ],
+   "looks": [
+    {
+     "name": "Picture",
+     "words": [],
+     "from": {
+      "starter": "Picture"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Moving picture",
+     "words": [],
+     "from": {
+      "starter": "Moving picture"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Pixel art",
+     "words": [],
+     "from": {
+      "starter": "Pixel art"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Harbour photograph",
+     "words": [
+      "postcard",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-postcard",
+      "entry": "piece-photograph"
+     },
+     "same": [],
+     "settings": []
+    },
+    {
+     "name": "Stamp",
+     "words": [
+      "postcard",
+      "exhibit",
+      "piece"
+     ],
+     "from": {
+      "pack": "exhibit-postcard",
+      "entry": "piece-stamp"
+     },
+     "same": [],
+     "settings": []
+    }
+   ]
   }
  ],
  "screens": [
+  {
+   "pack": "exhibit-collection",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "collection"
+  },
   {
    "pack": "exhibit-departures",
    "entry": "whole-screen",
@@ -6049,6 +7315,24 @@
    "entry": "section-footer",
    "kind": "section",
    "exhibit": "departures"
+  },
+  {
+   "pack": "exhibit-dictation",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "dictation"
+  },
+  {
+   "pack": "exhibit-dictation",
+   "entry": "section-reading",
+   "kind": "section",
+   "exhibit": "dictation"
+  },
+  {
+   "pack": "exhibit-dictation",
+   "entry": "section-writing",
+   "kind": "section",
+   "exhibit": "dictation"
   },
   {
    "pack": "exhibit-logbook",
@@ -6175,6 +7459,18 @@
    "entry": "section-sample-numbers",
    "kind": "section",
    "exhibit": "palettes"
+  },
+  {
+   "pack": "exhibit-postcard",
+   "entry": "whole-screen",
+   "kind": "whole",
+   "exhibit": "postcard"
+  },
+  {
+   "pack": "exhibit-postcard",
+   "entry": "section-writing",
+   "kind": "section",
+   "exhibit": "postcard"
   },
   {
    "pack": "exhibit-prompts",

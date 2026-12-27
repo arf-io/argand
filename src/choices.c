@@ -1,5 +1,6 @@
 #include "controls_internal.h"
 #include "property_internal.h"
+#include "reading_internal.h"
 
 typedef struct ChoiceEntry {
     ArgandText *text;
@@ -212,6 +213,14 @@ static ArgandResult choose(Choice *choice, size_t index, ArgandEventContext *con
     return result;
 }
 
+/* Whether there are entries out of view. */
+static bool scrolls(const Choice *choice)
+{
+    const ArgandPlacement *placement = argand_tree_placement(choice->node.tree,choice->node);
+    const ChoicePaint *snapshot = placement ? placement->paint_data : NULL;
+    return snapshot && snapshot->count && snapshot->count < choice->model.count;
+}
+
 static ArgandResult event_choice(void *value, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
 {
     if (argand_event_phase(context) != ARGAND_EVENT_TARGET) return ARGAND_RESULT_OK;
@@ -219,7 +228,10 @@ static ArgandResult event_choice(void *value, ArgandEventContext *context, const
     const ChoiceModel *model = &choice->model;
     const bool select = model->kind == ARGAND_CHOICE_SELECT;
     const bool click = argand_control_press(choice->node,&choice->press,event,reply);
-    if (reply->capture == ARGAND_CAPTURE_TAKE) choice->pressed_revision = choice->revision;
+    if (reply->capture == ARGAND_CAPTURE_TAKE) {
+        choice->pressed_revision = choice->revision;
+        if (scrolls(choice)) reply->yield = ARGAND_PRESS_YIELDS;
+    }
     if (event->kind == ARGAND_EVENT_FOCUS_LOSS) expand_choice(choice,false,reply);
     if (click) {
         const ArgandPlacement *placement = argand_tree_placement(choice->node.tree,choice->node);
@@ -254,8 +266,15 @@ static ArgandResult event_choice(void *value, ArgandEventContext *context, const
     if (!backwards && key != ARGAND_KEY_DOWN && key != ARGAND_KEY_RIGHT && key != ARGAND_KEY_HOME && wheel <= 0)
         return ARGAND_RESULT_OK;
     reply->consume = true;
-    const size_t from = key == ARGAND_KEY_HOME || key == ARGAND_KEY_END ? ARGAND_CHOICE_NONE : model->selected;
-    return choose(choice,walk_choice(model,from,backwards),context,reply);
+    size_t to = walk_choice(model,key == ARGAND_KEY_HOME || key == ARGAND_KEY_END ? ARGAND_CHOICE_NONE : model->selected,backwards);
+    /* A finger takes an entry with every row it goes. */
+    if (wheel && event->data.wheel.cells)
+        for (uint32_t left = (wheel < 0 ? 0u - (uint32_t)wheel : (uint32_t)wheel) - 1; left && to != ARGAND_CHOICE_NONE; --left) {
+            const size_t next = walk_choice(model,to,backwards);
+            if (next == to || next == ARGAND_CHOICE_NONE) break;
+            to = next;
+        }
+    return choose(choice,to,context,reply);
 }
 
 static void dispose_choice(void *value)
@@ -264,6 +283,36 @@ static void dispose_choice(void *value)
     const ArgandAllocator allocator = choice->allocator;
     dispose_model(&allocator,choice->model);
     argand_release(&allocator,choice,sizeof(*choice),ARGAND_ALIGNMENT(Choice));
+}
+
+static ArgandResult describe_choice(const void *value, ReadingContext *context, ArgandCellSize assigned)
+{
+    static const ArgandRole roles[] = {[ARGAND_CHOICE_LIST]=ARGAND_ROLE_LIST,[ARGAND_CHOICE_RADIO]=ARGAND_ROLE_RADIO_GROUP,
+                                       [ARGAND_CHOICE_SELECT]=ARGAND_ROLE_SELECT};
+    const Choice *choice = value;
+    const ChoiceModel *model = &choice->model;
+    ReadingPart whole = {.role=roles[model->kind]};
+    if (model->kind == ARGAND_CHOICE_SELECT) {
+        whole.state = choice->expanded ? ARGAND_READING_EXPANDED : ARGAND_READING_COLLAPSED;
+        if (model->selected != ARGAND_CHOICE_NONE) whole.value = argand_reading_of(model->entries[model->selected].text);
+    }
+    ArgandResult result = argand_reading_say(context,&whole);
+    argand_reading_in(context);
+    /* The rows of the last paint, as a press finds them. */
+    const ChoicePaint *shown = argand_reading_paint_data(context);
+    if (!shown || shown->revision != choice->revision) return result;
+    for (size_t row = 0; row < shown->count && result == ARGAND_RESULT_OK; ++row) {
+        const size_t i = shown->first + row;
+        const ChoiceEntry *entry = &model->entries[i];
+        const bool radio = model->kind == ARGAND_CHOICE_RADIO;
+        result = argand_reading_say(context,&(ReadingPart){
+            .role=radio ? ARGAND_ROLE_RADIO : ARGAND_ROLE_LIST_ITEM,
+            .state=(i != model->selected ? 0 : radio ? ARGAND_READING_CHECKED : ARGAND_READING_SELECTED) |
+                   (entry->disabled ? ARGAND_READING_DISABLED : 0),
+            .name=argand_reading_of(entry->text),.place=i+1,.places=model->count,
+            .bounds={{0,(int32_t)row+shown->header},{assigned.columns,1}}});
+    }
+    return result;
 }
 
 static const ArgandComponentOps choice_ops = {.measure=measure_choice,.layout=argand_control_leaf,.update=NULL,.paint=paint_choice,.event=event_choice,.dispose=dispose_choice};
@@ -327,6 +376,7 @@ ArgandResult argand_choice_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMo
     result = argand_tree_mount(tree,parent,&choice_ops,choice,mount,&choice->node);
     if (result == ARGAND_RESULT_OK) {
         tree->nodes[choice->node.slot].closed = true;
+        argand_tree_describes(tree,choice->node,describe_choice);
         argand_property_stock_table(tree, choice->node, &choice_property, 1);
         *out = choice->node;
     } else {

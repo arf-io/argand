@@ -288,6 +288,18 @@ function isGeometric(cp) {
            (cp >= 0x25e2 && cp <= 0x25e5);
 }
 
+// How a glyph's letters look, from the flags of its cell: 1 bold, 2 italic, 4 underlined and 8 struck, added together
+// (ARGAND_LETTERS_ in argand/frame.h).
+const lettersOf = flags => flags >>> 24 & 15;
+const fontOf = (letters, px, family) => `${letters & 2 ? 'italic ' : ''}${letters & 1 ? 'bold ' : ''}${px}px ${family}`;
+
+// The lines of underlined and struck letters, through all of the glyph's cells, so that words run on under one line.
+function paintLines(ctx, letters, x, y, w, h) {
+    const thick = Math.max(1, Math.round(h / 16));
+    if (letters & 4) ctx.fillRect(x, y + Math.round(h * 0.86), w, thick);
+    if (letters & 8) ctx.fillRect(x, y + Math.round(h * 0.52), w, thick);
+}
+
 // Paint cp in the context's current fillStyle.
 function paintGeometric(ctx, cp, x, y, w, h) {
     if (cp >= 0x2800 && cp <= 0x28ff) braille(ctx, cp - 0x2800, x, y, w, h);
@@ -394,15 +406,20 @@ class Canvas2DCells {
     }
 
     glyph(frame, i) {
-        const c = frame.cells, k = i * 4, flags = c[k + 3];
-        if (!(flags & 1) || (flags & 2) || c[k] === 32) return;
+        const c = frame.cells, k = i * 4, flags = c[k + 3], letters = lettersOf(flags);
+        if (!(flags & 1) || (flags & 2) || (c[k] === 32 && !(letters & 12))) return;
         const {ctx, w, h} = this;
         const x = (i % frame.columns) * w, y = Math.floor(i / frame.columns) * h;
-        ctx.fillStyle = css(c[k + 1]);
-        if (!(flags & 4) && paintGeometric(ctx, c[k], x, y, w, h)) return;
         const columns = Math.max(1, (flags >> 8) & 255);
-        const text = flags & 4 ? frame.clusters.get(i) ?? String.fromCodePoint(c[k]) : String.fromCodePoint(c[k]);
-        ctx.fillText(text, x + (w * columns) / 2, y + h / 2 + h * 0.03);
+        ctx.fillStyle = css(c[k + 1]);
+        if ((flags & 4) || !paintGeometric(ctx, c[k], x, y, w, h)) {
+            const text = flags & 4 ? frame.clusters.get(i) ?? String.fromCodePoint(c[k]) : String.fromCodePoint(c[k]);
+            const plain = ctx.font;
+            if (letters & 3) ctx.font = fontOf(letters, Math.round(h * 0.7), FONT);
+            ctx.fillText(text, x + (w * columns) / 2, y + h / 2 + h * 0.03);
+            if (letters & 3) ctx.font = plain;
+        }
+        paintLines(ctx, letters, x, y, w * columns, h);
     }
 
     // The cell under a client point (CSS pixels), clamped to the frame.
@@ -553,11 +570,11 @@ class WebGLCells {
 
     // The glyph's place in the atlas, drawn there the first time it is seen; 0 for a cell without one.
     place(frame, i) {
-        const c = frame.cells, k = i * 4, flags = c[k + 3];
-        if (!(flags & 1) || (flags & 2) || c[k] === 32) return 0;
+        const c = frame.cells, k = i * 4, flags = c[k + 3], letters = lettersOf(flags);
+        if (!(flags & 1) || (flags & 2) || (c[k] === 32 && !(letters & 12))) return 0;
         const columns = Math.max(1, (flags >> 8) & 255);
         const text = flags & 4 ? frame.clusters.get(i) ?? String.fromCodePoint(c[k]) : null;
-        const key = text === null ? c[k] * 4 + columns : `${columns}:${text}`;
+        const key = text === null ? (c[k] * 4 + columns) * 16 + letters : `${columns}:${letters}:${text}`;
         let at = this.places.get(key);
         if (at !== undefined) return at;
         if (this.places.size >= this.capacity) return -1;
@@ -569,11 +586,12 @@ class WebGLCells {
         ink.fillStyle = '#ffffff';
         if (text !== null || !paintGeometric(ink, c[k], 0, 0, w, h)) {
             ink.globalAlpha = 1;
-            ink.font = `${Math.round(h * 0.7)}px ${FONT}`;
+            ink.font = fontOf(letters, Math.round(h * 0.7), FONT);
             ink.textAlign = 'center';
             ink.textBaseline = 'middle';
             ink.fillText(text ?? String.fromCodePoint(c[k]), (w * columns) / 2, h / 2 + h * 0.03);
         }
+        paintLines(ink, letters, 0, 0, w * columns, h);
         // Drawn in white, a glyph with any other colour in it is a colour glyph.
         const pixels = ink.getImageData(0, 0, 2 * w, h).data;
         let colour = false;
@@ -658,6 +676,273 @@ class CellCanvas {
         return gpu ?? new Canvas2DCells(canvas, options);
     }
 }
+// Copy, cut, paste and select all for a program drawn on a canvas.
+//
+// The browser's own events carry them, from its keys and from its menus, and
+// an event asks nobody for permission. The page keeps a textarea for text.
+// When the browser's menu opens over the canvas, or a finger is held on it,
+// the textarea lies under the pointer with something selected in it, so that
+// the menu offers Cut, Copy, Paste and Select all; what it then does goes to
+// the program.
+const HELD = '  ';              // what the textarea holds then; the first space is selected, so Select all can be seen
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
+
+// 'copy', 'cut' or 'paste' for a key the browser answers with that event: a
+// page must let it go by. Null for any other key.
+function browserChord(e) {
+    const letter = e.key.toLowerCase(), command = MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+    if (e.altKey) return null;
+    if (letter === 'v' && e.ctrlKey !== e.metaKey) return 'paste';
+    if (e.key === 'Insert' && e.shiftKey && !e.ctrlKey && !e.metaKey) return 'paste';
+    return command && !e.shiftKey && (letter === 'c' ? 'copy' : letter === 'x' ? 'cut' : null) || null;
+}
+
+class Clipboard {
+    // ask(kind, keyed): tell the program to 'copy', 'cut' or select 'all'.
+    //   It returns the text that was copied, null for none, or a promise of
+    //   that. keyed says a key was pressed for it, and not a menu.
+    // paste(text): a paste. active(): whether the keyboard is the program's.
+    // cancel(): the browser's menu opened, and takes the press with it.
+    // signal: an AbortSignal that ends all listening.
+    constructor(canvas, field, {ask, paste, active = () => document.activeElement === field, cancel = () => {}, signal}) {
+        Object.assign(this, {canvas, field, ask, paste, active, cancel, held: false, outgoing: null, chord: -1e9,
+                             still: field.style.cssText});
+        document.addEventListener('keydown', e => { if (browserChord(e)) this.chord = performance.now(); }, {capture: true, signal});
+        for (const kind of ['copy', 'cut']) document.addEventListener(kind, e => this.copied(kind, e), {signal});
+        document.addEventListener('paste', e => {
+            if (!this.mine(e)) return;
+            e.preventDefault();
+            this.release();
+            const text = e.clipboardData?.getData('text/plain');
+            if (text) this.paste(text);
+        }, {signal});
+        field.addEventListener('select', () => {
+            if (!this.held || field.selectionEnd - field.selectionStart < HELD.length) return;
+            field.setSelectionRange(0, 1);
+            this.ask('all', false);
+        });
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+        field.addEventListener('contextmenu', e => { if (this.held) this.cancel(); else e.preventDefault(); });
+        // The pointer over the textarea is the canvas's.
+        for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel'])
+            field.addEventListener(type, e => {
+                if (type === 'wheel') e.preventDefault();
+                // A finger that is held moves a little.
+                if (type !== 'pointerup' && (type !== 'pointermove' || e.pointerType !== 'touch')) this.release();
+                canvas.dispatchEvent(new e.constructor(type, e));
+            }, {passive: false});
+    }
+
+    // Text chosen elsewhere on the page is the browser's to copy.
+    mine(e) {
+        return e.target === this.field || (this.active() && (document.activeElement === this.field || !String(getSelection())));
+    }
+
+    copied(kind, e) {
+        if (this.outgoing !== null) {               // put(), below
+            e.clipboardData.setData('text/plain', this.outgoing);
+            e.preventDefault();
+            return;
+        }
+        if (!this.mine(e)) return;
+        const text = this.ask(kind, performance.now() - this.chord < 1000);
+        this.release();                             // else the browser copies what the textarea holds
+        if (text instanceof Promise) { e.preventDefault(); this.later(text); }
+        else if (text) { e.preventDefault(); e.clipboardData.setData('text/plain', text); }
+    }
+
+    // The program answers later. The clipboard is given the promise at once, while the key or the menu still counts.
+    later(answer) {
+        const failed = error => { if (error !== this.none) console.warn('not copied:', error); };
+        this.none ??= new Error('nothing was selected');
+        const text = answer.then(got => { if (!got) throw this.none; return got; });
+        if (!navigator.clipboard) { text.then(got => { if (!this.put(got)) throw new Error('no clipboard here'); }).catch(failed); return; }
+        if (!globalThis.ClipboardItem) { text.then(got => navigator.clipboard.writeText(got)).catch(failed); return; }
+        const item = new ClipboardItem({'text/plain': text.then(got => new Blob([got], {type: 'text/plain'}))});
+        navigator.clipboard.write([item]).catch(error => text.then(() => failed(error), failed));
+    }
+
+    // Text the program copied with a key the browser has no event for, or on
+    // its own (a Copy button). False when the browser refuses it.
+    put(text) {
+        const before = document.activeElement, held = this.held, field = this.field;
+        this.outgoing = text;
+        field.value = HELD;
+        field.focus({preventScroll: true});
+        field.select();
+        let done = false;
+        try { done = document.execCommand('copy'); } catch { /* not in this browser */ }
+        this.outgoing = null;
+        if (held) field.setSelectionRange(0, 1); else field.value = '';
+        if (before && before !== field) before.focus?.({preventScroll: true});
+        if (done || !navigator.clipboard) return done;
+        navigator.clipboard.writeText(text).catch(error => console.warn('not copied:', error));
+        return true;
+    }
+
+    // Before the browser's menu or a held finger: e is the press.
+    hold(e) {
+        const {field} = this, size = 48;
+        this.held = true;
+        field.value = HELD;
+        Object.assign(field.style, {left: '0', top: '0', width: `${size}px`, height: `${size}px`, fontSize: '16px', zIndex: '5', pointerEvents: 'auto', touchAction: 'none'});
+        const at = field.getBoundingClientRect();
+        field.style.left = `${e.clientX - at.left - size / 2}px`;
+        field.style.top = `${e.clientY - at.top - size / 2}px`;
+        field.focus({preventScroll: true});
+        field.setSelectionRange(0, 1);
+    }
+    release() {
+        if (!this.held) return;
+        this.held = false;
+        this.field.value = '';
+        this.field.style.cssText = this.still;
+    }
+    // Whether a press opens the browser's menu: the secondary button, or a finger that may be held.
+    static opens(e) { return e.button === 2 || e.pointerType === 'touch' || (MAC && e.button === 0 && e.ctrlKey); }
+
+    // What an input event of the textarea typed. The textarea is empty after it.
+    typed(e) {
+        const text = this.held ? e.data ?? '' : this.field.value;
+        this.release();
+        this.field.value = '';
+        return text;
+    }
+}
+// Which keys this page holds down, and where each of them is.
+//
+// The browser says where a key is by a name of its own (event.code). A
+// program is told the letter that a US keyboard has there, in lower case, so
+// that W, A, S and D are the same four keys on every layout.
+const FIRST_NAMED = 0x110000;       // ARGAND_KEY_ESCAPE; a key without a letter is where it is
+const PLACES = new Map(Object.entries({
+    Space: ' ', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'",
+    Backquote: '`', Comma: ',', Period: '.', Slash: '/'}));
+
+// ArgandKeyInput.place for a key; 0 for the number pad, a key that a US
+// keyboard does not have and a keyboard on the screen.
+function keyPlace(code, key) {
+    if (code.startsWith('Numpad')) return 0;
+    if (key >= FIRST_NAMED) return key;
+    const letter = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(code);
+    return (letter ? (letter[1] ?? letter[2]).toLowerCase() : PLACES.get(code) ?? '\0').codePointAt(0);
+}
+
+class KeysHeld {
+    constructor() { this.held = new Map(); }
+    // The program was given this key. Returns its place.
+    down(e, key) {
+        const place = keyPlace(e.code, key);
+        if (e.code) this.held.set(e.code, {key, place});
+        return place;
+    }
+    // A key came up: the {key, place} of each key the program has to be told
+    // of. A Mac says nothing of a key that comes up while Command is down, so
+    // Command takes all of them with it.
+    up(e) {
+        if (e.key === 'Meta') return this.all();
+        const was = this.held.get(e.code);
+        this.held.delete(e.code);
+        return was ? [was] : [];
+    }
+    all() {
+        const every = [...this.held.values()];
+        this.held.clear();
+        return every;
+    }
+}
+// The links of a program drawn on a canvas: where they are, the hand and the
+// address when the pointer is over one, and a click that opens it.
+//
+// A program can put any address into a link, and so can whoever wrote what it
+// shows. So a page opens web and mail addresses only, never one that would run
+// a script here.
+const OPENED = new Set(['http:', 'https:', 'mailto:']);
+
+// The address as the browser reads it, or null for one a page does not open.
+function openable(address) {
+    try {
+        const url = new URL(address);
+        return OPENED.has(url.protocol) ? url.href : null;
+    } catch { return null; }
+}
+
+function openAddress(href) {
+    const a = Object.assign(document.createElement('a'), {href, rel: 'noopener noreferrer'});
+    if (!href.startsWith('mailto:')) a.target = '_blank';
+    a.click();
+}
+
+class Links {
+    // open(href) is called with an address that openable() let through.
+    constructor(canvas, open = openAddress) { Object.assign(this, {canvas, open, rows: new Map(), pressed: null, shown: null}); }
+
+    // The list a program gives (apps/kit/kit_page_links.h): a count, then the runs. Null leaves what is there.
+    take(list) { if (list) this.read(list.subarray(2), list[0] | list[1] << 8); }
+    // Runs of linked cells: column, row, columns and length as 16 bit numbers, low byte first, then the address.
+    read(bytes, count) {
+        const u16 = at => bytes[at] | bytes[at + 1] << 8, text = new TextDecoder();
+        this.rows.clear();
+        for (let at = 0; count-- > 0 && at + 8 <= bytes.length;) {
+            const x = u16(at), y = u16(at + 2), columns = u16(at + 4), length = u16(at + 6);
+            const address = text.decode(bytes.slice(at + 8, at + 8 + length));
+            if (!this.rows.has(y)) this.rows.set(y, []);
+            this.rows.get(y).push({x, end: x + columns, address});
+            at += 8 + length;
+        }
+        if (this.shown) this.hover(this.shown);
+    }
+    at(p) { return this.rows.get(p.y)?.find(run => p.x >= run.x && p.x < run.end)?.address ?? null; }
+
+    hover(p) {
+        this.shown = {x: p.x, y: p.y};
+        const address = this.at(p), href = address && openable(address);
+        if ((this.canvas.title || '') !== (address ?? '')) this.canvas.title = address ?? '';
+        this.canvas.style.cursor = href ? 'pointer' : '';
+    }
+    press(p, e) { this.pressed = e.button === 0 ? this.at(p) : null; }
+    // A press and its release on one link open it.
+    release(p) {
+        const address = this.pressed, href = address && this.at(p) === address ? openable(address) : null;
+        this.pressed = null;
+        if (href) this.open(href);
+        return !!href;
+    }
+}
+// What a browser knows of a pointer besides the cell it is over, for the web
+// host's page and for the website: which finger it is, what points, how hard it
+// is pressed and how far it went in parts of a cell.
+
+const DEVICE = {mouse: 1, touch: 2, pen: 3};
+
+class Pointers {
+    constructor() { this.known = new Map(); }
+
+    // finger: a number of its own for each finger that is down, from 1; 0 for a mouse and a pen, of which there is one.
+    // cell: how large a cell is on the page, {width, height}.
+    say(e, cell) {
+        let was = this.known.get(e.pointerId);
+        const down = e.type === 'pointerdown';
+        if (!was || (down && !was.down)) {
+            let finger = 0;
+            if (e.pointerType === 'touch') for (finger = 1; [...this.known.values()].some(p => p.finger === finger); finger++);
+            this.known.set(e.pointerId, was = {finger, x: e.clientX, y: e.clientY, down: false});
+        }
+        if (down) was.down = true;
+        const dx = (e.clientX - was.x) / cell.width, dy = (e.clientY - was.y) / cell.height;
+        was.x = e.clientX; was.y = e.clientY;
+        // A mouse says 0.5 for any button, which is no pressure.
+        const pressure = e.pointerType === 'mouse' ? 0 : Math.min(1, Math.max(0, e.pressure || 0));
+        return {finger: was.finger, device: DEVICE[e.pointerType] ?? 0, pressure, dx: Number.isFinite(dx) ? dx : 0, dy: Number.isFinite(dy) ? dy : 0};
+    }
+    // It went up, or the browser took it away. The finger it was, or null for one that was never down.
+    gone(e) {
+        const was = this.known.get(e.pointerId);
+        if (e.pointerType === 'touch') this.known.delete(e.pointerId);
+        else if (was) was.down = false;
+        return was ? was.finger : null;
+    }
+}
 // The browser side of Argand's web host. The page holds no secret of its
 // own: the address the application printed carries a single-use secret in
 // its fragment, which this page moves to sessionStorage and removes from
@@ -708,6 +993,7 @@ let gotHello = false, noHello = 0, retry = 0, viaAddress = false, openAccess = f
 const RETRY_LIMIT = 120000;
 let failingSince = 0;
 let columns = 0, rows = 0, grid = null, clusters = new Map(), wide = false, scheduled = false, matte = 0;
+let copying = false, releases = false, fingers = false, answer = null;
 let violations = 0, frames = 0, bytes = 0, draws = 0, drawMs = 0, lastCell = '';
 
 function status(text, keep = false) {
@@ -749,6 +1035,7 @@ function connect() {
     socket.onmessage = e => { if (e.data instanceof ArrayBuffer) receive(new Uint8Array(e.data)); };
     socket.onclose = e => {
         if (ws === socket) ws = null;
+        copied('');
         verified = false;
         if (stopped) return;
         if (e.code === 1001) { stop('The application has closed'); return; }
@@ -809,6 +1096,8 @@ function receive(b) {
     if (b[0] === 0x53) admitted(b);
     else if (b[0] === 0x48) hello(b);
     else if (b[0] === 0x46 && verified) frame(b);
+    else if (b[0] === 0x4c && verified) links.read(b.subarray(3), u16(b, 1));
+    else if (b[0] === 0x43 && verified) copied(decoder.decode(b.subarray(1)));
 }
 
 // This connection's session: 'S', version, token (16 bytes), verifier (16 bytes).
@@ -835,6 +1124,11 @@ function hello(b) {
     document.documentElement.style.background = body.style.background = `#${matte.toString(16).padStart(6, '0')}`;
     viewOnly = !!(flags & 2);
     lead = !!(flags & 1);
+    copying = !!(flags & 4);
+    releases = !!(flags & 8);
+    fingers = !!(flags & 16);
+    keys.all(); taken.clear();
+    links.read(new Uint8Array(0), 0);
     columns = c; rows = r;
     grid = new Uint32Array(c * r * 4);
     for (let i = 0; i < c * r; i++) { grid[i * 4] = 32; grid[i * 4 + 2] = matte; grid[i * 4 + 3] = 1 << 8; }
@@ -860,13 +1154,13 @@ function frame(b) {
             const length = b[o++];
             const text = length ? decoder.decode(b.subarray(o, o + length)) : '';
             o += length;
-            const span = b[o++] || 1;
+            const shape = b[o++], span = shape & 15 || 1, letters = shape >> 4;
             const fg = b[o] << 16 | b[o + 1] << 8 | b[o + 2], bg = b[o + 3] << 16 | b[o + 4] << 8 | b[o + 5];
             o += 6;
             const i = y * columns + x, cp = text ? text.codePointAt(0) : 32;
             const several = text.length > (cp > 0xffff ? 2 : 1);
             grid[i * 4] = cp; grid[i * 4 + 1] = fg; grid[i * 4 + 2] = bg;
-            grid[i * 4 + 3] = (text ? 1 : 0) | (several ? 4 : 0) | (span << 8);
+            grid[i * 4 + 3] = (text ? 1 : 0) | (several ? 4 : 0) | (span << 8) | (letters << 24);
             if (several) clusters.set(i, text); else clusters.delete(i);
             if (span === 2 && x + 1 < columns) {
                 const j = i + 1;
@@ -930,20 +1224,36 @@ function send(message) {
 
 const modifiers = e => (e.shiftKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.ctrlKey ? 4 : 0) | (e.metaKey ? 8 : 0);
 
+const keys = new KeysHeld();
+function press(e, key) {
+    const place = keys.down(e, key);
+    send({type: 'key', key, mods: modifiers(e), state: e.repeat ? 1 : 0, ...place && {place}});
+}
 input.addEventListener('keydown', e => {
-    if (e.isComposing || e.keyCode === 229 || e.metaKey) return;
+    if (e.isComposing || e.keyCode === 229) return;
+    if (copying && browserChord(e)) return;         // copy, cut and paste come as events
+    if (copying && e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        send({type: 'clipboard', act: 'all'});
+        return;
+    }
+    if (e.metaKey) return;
     const named = NAMED[e.key];
-    const state = e.repeat ? 1 : 0;
     if (named !== undefined) {
         e.preventDefault();
-        send({type: 'key', key: named, mods: modifiers(e), state});
+        press(e, named);
         return;
     }
     const scalars = [...e.key];
     if (scalars.length !== 1) return;
-    if (e.ctrlKey && !e.altKey && 'vcx'.includes(e.key.toLowerCase())) return;
+    if (!copying && e.ctrlKey && !e.altKey && 'vcx'.includes(e.key.toLowerCase())) return;
     e.preventDefault();
-    send({type: 'key', key: scalars[0].codePointAt(0), mods: modifiers(e), state});
+    press(e, scalars[0].codePointAt(0));
+});
+// A key keeps its name until it comes up, whatever Shift does meanwhile.
+addEventListener('keyup', e => {
+    for (const {key, place} of keys.up(e))
+        if (releases) send({type: 'key', key, mods: modifiers(e), state: 2, ...place && {place}});
 });
 let composing = false;
 input.addEventListener('compositionstart', () => { composing = true; });
@@ -970,47 +1280,80 @@ function cut(text, limit) {
     }
     return text.slice(0, end);
 }
-input.addEventListener('paste', e => {
-    e.preventDefault();
-    const whole = (e.clipboardData?.getData('text/plain') ?? '').toWellFormed();
-    if (!whole) return;
+// The application copies, and answers with the text: '' when nothing was
+// selected. What it copies unasked, by a key of its own or a Copy button,
+// comes the same way.
+function copied(text) {
+    const waiting = answer;
+    answer = null;
+    if (waiting) waiting(text);
+    else if (text) clipboard.put(text);
+}
+function ask(act, keyed) {
+    if (!copying || !send({type: 'clipboard', act, keyed})) return null;
+    if (act === 'all') return null;
+    answer?.('');
+    return new Promise(resolve => { answer = resolve; });
+}
+function paste(given) {
+    const whole = given.toWellFormed();
     let text = cut(whole, PASTE_LIMIT);
     while (text && encoder.encode(JSON.stringify({type: 'paste', text})).length > MESSAGE_LIMIT)
         text = cut(text, Math.floor(encoder.encode(text).length * 0.9));
     if (send({type: 'paste', text}) && text.length < whole.length)
         status(`Paste cut to ${Math.round(encoder.encode(text).length / 1024)} KiB`, true);
-});
+}
+const clipboard = new Clipboard(canvas, input, {ask, paste});
+const links = new Links(canvas);
 
 let captured = null;
+// With fingers each of them is a pointer of its own, and the host hears the parts of a cell it moves.
+const taken = new Set(), pointers = new Pointers();
+const more = e => {
+    if (!fingers) return {};
+    const r = canvas.getBoundingClientRect(), {finger, device, pressure, dx, dy} = pointers.say(e, {width: r.width / columns, height: r.height / rows});
+    return {finger, device, pressure: Math.round(pressure * 1000), dx: Math.round(dx * 1000), dy: Math.round(dy * 1000)};
+};
+const holds = e => fingers ? taken.has(e.pointerId) : captured === e.pointerId;
 const at = e => cells.cellAt(e.clientX, e.clientY);
 canvas.addEventListener('pointerdown', e => {
     input.focus({preventScroll: true});
     e.preventDefault();
     captured = e.pointerId;
+    taken.add(e.pointerId);
     canvas.setPointerCapture(e.pointerId);
     const p = at(e);
-    send({type: 'down', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e)});
+    links.press(p, e);
+    send({type: 'down', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e), ...more(e)});
 });
 canvas.addEventListener('pointermove', e => {
     if (!document.hasFocus()) return;
     const p = at(e);
-    if (!p.inside && captured !== e.pointerId) return;
+    links.hover(p);
+    if (!holds(e) && (!p.inside || (fingers && e.pointerType === 'touch'))) return;
     const key = `${p.x},${p.y}`;
-    if (key === lastCell) return;
+    if (key === lastCell && !fingers) return;
     lastCell = key;
-    send({type: 'move', x: p.x, y: p.y, mods: modifiers(e)});
+    send({type: 'move', x: p.x, y: p.y, mods: modifiers(e), ...more(e)});
 });
 canvas.addEventListener('pointerup', e => {
-    if (captured !== e.pointerId) return;
+    if (!holds(e)) return;
     captured = null;
+    taken.delete(e.pointerId);
     const p = at(e);
-    send({type: 'up', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e)});
+    links.release(p);
+    send({type: 'up', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e), ...more(e)});
+    pointers.gone(e);
 });
 // A pointer the browser takes away is cancelled on the host as a blur is.
-const lost = e => { if (captured === e.pointerId) { captured = null; send({type: 'focus', gained: false}); } };
+const lost = e => {
+    if (!holds(e)) return;
+    captured = null;
+    taken.delete(e.pointerId);
+    send(fingers ? {type: 'gone', finger: pointers.gone(e)} : {type: 'focus', gained: false});
+};
 canvas.addEventListener('pointercancel', lost);
 canvas.addEventListener('lostpointercapture', lost);
-canvas.addEventListener('contextmenu', e => e.preventDefault());
 const wheel = {x: 0, y: 0};
 canvas.addEventListener('wheel', e => {
     e.preventDefault();
@@ -1022,7 +1365,8 @@ canvas.addEventListener('wheel', e => {
     const p = at(e);
     send({type: 'wheel', x: p.x, y: p.y, dx, dy, mods: modifiers(e)});
 }, {passive: false});
-addEventListener('blur', () => send({type: 'focus', gained: false}));
+// The application lets go of the keys this page holds by itself then.
+addEventListener('blur', () => { keys.all(); taken.clear(); send({type: 'focus', gained: false}); });
 addEventListener('focus', () => send({type: 'focus', gained: true}));
 addEventListener('pointerdown', () => input.focus({preventScroll: true}));
 

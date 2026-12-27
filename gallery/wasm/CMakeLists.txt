@@ -14,7 +14,7 @@ project(ArgandGalleryWasm LANGUAGES C)
 # include directories, so the lists have one owner. Each family is compiled
 # twice: once to list the external symbols it defines, then with a header
 # renaming them under a family prefix, so all families link into one module.
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial graph simulation)
+find_package(Argand 0.5 CONFIG REQUIRED COMPONENTS spatial graph simulation)
 find_program(NODE node REQUIRED)
 
 get_filename_component(REPO "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
@@ -83,8 +83,8 @@ if(NOT FAMILY_DEFINES)
 endif()
 
 file(GLOB CATALOG_SOURCES CONFIGURE_DEPENDS "${REPO}/catalog/vocabulary/*.c")
-add_executable(argand_gallery gallery.c "${RUNNER_DIR}/streams/common.c" ${CATALOG_SOURCES} ${FAMILY_OBJECTS})
-target_include_directories(argand_gallery PRIVATE "${REPO}/catalog/vocabulary" "${RUNNER_DIR}/streams")
+add_executable(argand_gallery gallery.c "${RUNNER_DIR}/screen.c" "${RUNNER_DIR}/streams/common.c" ${CATALOG_SOURCES} ${FAMILY_OBJECTS})
+target_include_directories(argand_gallery PRIVATE "${REPO}/catalog/vocabulary" "${RUNNER_DIR}" "${RUNNER_DIR}/streams")
 set_target_properties(argand_gallery PROPERTIES OUTPUT_NAME argand SUFFIX .wasm
                       C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_compile_definitions(argand_gallery PRIVATE ${FAMILY_DEFINES})

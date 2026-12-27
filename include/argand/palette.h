@@ -10,8 +10,10 @@ extern "C" {
 /* Named palettes in the palettes.json format:
  * a JSON array of objects, each with a string "id", an array "colors" of
  * "#rrggbb" strings or 0..0xffffff integers, and optional "background"
- * and "ink" colors and "name", "group" and "note" strings. Other members
- * are skipped. Strings are borrowed from the set and are UTF-8 without a
+ * and "ink" colors and "name", "group" and "note" strings. In place of
+ * "colors" an object "apart" with a "count", and "contrast", "lightness",
+ * "chroma" and "turn" as wanted, has them made by argand_colors_apart for
+ * the background. Other members are skipped. Strings are borrowed from the set and are UTF-8 without a
  * terminator; an absent background or ink has alpha zero. */
 typedef struct ArgandNamedPalette {
     ArgandByteView id, name, group, note;

@@ -71,11 +71,12 @@ def prompts():
     return out
 
 
-EASINGS = ["linear", "ease-in", "ease-out", "ease-in-out", "smooth", "smoother", "sine", "step-start", "step-end", "cubic-in-out", "bounce-out"]
+EASINGS = ["linear", "ease-in", "ease-out", "ease-in-out", "smooth", "smoother", "sine", "step-start", "step-end", "cubic-in-out", "bounce-out", "spring"]
 EASING_NAMES = {"linear": "Even", "ease-in": "Slow start", "ease-out": "Slow end", "ease-in-out": "Slow start and end", "smooth": "Smooth", "smoother": "Smoother",
-                "sine": "Sine", "step-start": "Jump at the start", "step-end": "Jump at the end", "cubic-in-out": "Cubic", "bounce-out": "Bounce"}
+                "sine": "Sine", "step-start": "Jump at the start", "step-end": "Jump at the end", "cubic-in-out": "Cubic", "bounce-out": "Bounce",
+                "spring": "Spring"}
 # The order a person meets the groups in.
-GROUPS = ["Text", "Numbers", "Charts", "Controls", "Writing", "Layout", "Windows", "Messages", "Backgrounds", "Sky", "Space", "Camera", "Effects"]
+GROUPS = ["Text", "Numbers", "Charts", "Controls", "Writing", "Layout", "Windows", "Messages", "Backgrounds", "Sky", "Space", "Camera", "Effects", "Pictures"]
 
 READERS = [("Ink dissolve", "ink-dissolve"), ("Velvet dissolve", "velvet-dissolve"), ("Rising ink", "rising-ink"), ("Ink tide", "ink-tide"),
            ("Curtain type", "curtain-type"), ("Satellite type", "satellite-type"), ("Constellation type", "constellation-type"),
@@ -189,6 +190,12 @@ PIECES = {
     "exhibit-logbook/piece-title": ("Title", "Logbook title"),
     "exhibit-logbook/piece-lines-chart": ("Bar chart", "Logbook lines over time"),
     "exhibit-logbook/piece-level-list": ("Choice", "Logbook levels"),
+    "exhibit-collection/piece-ledger": ("Table", "Night collection"),
+    "exhibit-collection/piece-title": ("Title", "Night collection title"),
+    "exhibit-postcard/piece-photograph": ("Picture", "Harbour photograph"),
+    "exhibit-postcard/piece-stamp": ("Picture", "Stamp"),
+    "exhibit-postcard/piece-title": ("Title", "Postcard title"),
+    "exhibit-dictation/piece-title": ("Title", "Dictation title"),
     "exhibit-signal/piece-title": ("Title", "Signal title"),
     "exhibit-signal/piece-state": ("Label", "Signal state"),
     "exhibit-signal/piece-panel-frame": ("Panel", "Signal panel frame"),
@@ -218,6 +225,25 @@ PIECES = {
     "exhibit-writing/piece-word-count": ("Label", "Writing word count"),
 }
 
+
+def gradients():
+    def G(name, slug, words, settings=(), same=()):
+        return L(name, f"gradients/{slug}", same=same, settings=settings, fills="any box", words=f"gradient {words}")
+    return C("Gradient", "Backgrounds", "Colours that run into one another, down, across, around a point or out from the middle, behind your text, on its letters, or drawn in characters.",
+             "gradient colours blend fade ramp background fill linear radial conic diamond",
+             [G("Sunset", "sunset", "down vertical", settings=[("Drawn in characters", "gradients/sunset-fine")], same=["Gradient"]),
+              G("Across", "across", "sideways horizontal"), G("Silk", "silk", "moving bands light"), G("Glow", "glow", "radial circle light"),
+              G("Rings", "rings", "radial circles hard edges"), G("Colour wheel", "wheel", "conic round hue oklch"),
+              G("Facets", "facets", "diamond reflect"), G("Stripes", "stripes", "diagonal stripes hard edges"), G("Veil", "veil", "fade transparent overlay"),
+              G("Inked page", "ink", "letters foreground text", settings=[("On the ground as well", "gradients/ink-and-ground")]),
+              G("Edges by character", "edges-half-blocks", "glyphs blocks characters edges",
+                settings=[("Quadrants", "gradients/edges-quadrants"), ("Eighth blocks", "gradients/edges-eighths"), ("Sextants", "gradients/edges-sextants"),
+                          ("Wedges", "gradients/edges-wedges"), ("Octants", "gradients/edges-octants"), ("Shades", "gradients/edges-shades"),
+                          ("Glowing dots", "gradients/edges-dots")]),
+              G("Fewer colours", "sixteen-shades", "ansi sixteen 256 mono palette old terminal",
+                settings=[("Sixteen, in dots", "gradients/sixteen-dots"), ("Sixteen, in eighths", "gradients/sixteen-eighths"),
+                          ("256 colours", "gradients/two-hundred-and-fifty-six"), ("With and without colour", "gradients/no-colour")])])
+
 STARTER_LABELS = set()
 PACK_ENTRIES = {}   # "pack/entry" -> component dict
 
@@ -227,19 +253,29 @@ def components():
     add = comps.append
 
     add(C("Label", "Text", "One line of text, in your colours, that always says the latest thing you told it.", "text line caption label",
-          [L("Plain", "Label", words="plain text")]))
+          [L("Plain", "Label", words="plain text"), L("Link", "Link", words="link url address web page open")]))
     add(C("Title", "Text", "A heading that stands out from the text under it, and can make an entrance.", "title heading header",
           [L("Plain", "Title", words="heading")]))
+    add(C("Gradient text", "Text", "A line whose letters run from one colour to the next, still, moving, or over a gradient of its own.", "gradient text headline title colours hue",
+          [L("Headline", "Gradient text", same=["gradients/headline"], words="headline title"), L("Moving headline", "gradients/headline-moving", words="light sweep shine moving"),
+           L("Every hue", "gradients/headline-hues", words="hue rainbow oklch"), L("In sixteen colours", "gradients/headline-sixteen", words="ansi sixteen old terminal"),
+           L("Banner", "gradients/banner", words="banner over ground")]))
     add(C("Paragraph", "Text", "Text that wraps to the width it is given, emoji and double-width letters included.", "paragraph body wrap text reader",
           [L("Plain", "Paragraph"), L("Reader", "writing/reader", words="document scroll read"),
            L("Notes", "writing/notes", words="editor write notes")]))
+    add(C("Code", "Text", "The text of a program in the colours of its language, one of ten or one of your own, with its lines numbered if you like.", "code source program syntax highlight",
+          [L("Plain", "Code", words="lines numbers")]))
+    add(C("Markdown", "Text", "Headings, lists, quotes, tables and code out of plain text, laid out for the width there is, even while it is still being written.", "markdown md document text table list quote answer",
+          [L("Plain", "Markdown")]))
     reveal = [L("Ink in", "Ink-in text", same=["writing/ink-in-title"], words="ink entrance letters"),
               L("Glyph rain", "Glyph rain", words="rain falling scatter wind"),
               L("Station board", "Station board", words="flipboard departures"),
               L("Comet stitch", "Comet stitch", settings=[("As a paragraph", "writing/reader-comet-stitch")], words="comet trail"),
               L("Prism weave", "Prism weave", settings=[("As a paragraph", "writing/reader-prism-weave")], words="prism light hue"),
               L("Cipher resolve", "Cipher resolve", words="cipher scramble decode"),
-              L("Iris type", "Iris", settings=[("As a paragraph", "writing/reader-iris-type")], words="iris opening")]
+              L("Iris type", "Iris", settings=[("As a paragraph", "writing/reader-iris-type")], words="iris opening"),
+              L("Comet", "Comet", words="light runs writes line"),
+              L("Storm", "Storm", words="wind rain lightning blown letters")]
     for title, slug in READERS:
         reveal.append(L(title, f"writing/reader-{slug}", words=f"reveal paragraph {title.lower()}"))
     reveal += [L("Slide in", "motion/slide-in", words="slide arrive left"), L("Drop in", "motion/drop-in", words="drop bounce fall"),
@@ -262,8 +298,13 @@ def components():
              L("Stage text, palette", "Palette stage text", words="stage palette")]
     add(C("Coloured text", "Text", "Text that wears a material: a hue that cycles, a moving pattern or the colours of a palette.", "colour color ink material text gradient hue rainbow", inks))
 
-    add(C("Glass", "Effects", "A pane, frame, caption or shade of tinted glass, with what lies beneath it showing through.", "glass translucent frost blur shade pane frame",
-          [L("Caption", "Glass text", same=["writing/glass-caption"], words="caption text"), L("Frame", "Glass frame", same=["windows/glass-frame"]),
+    add(C("Glass", "Effects", "A pane, frame, caption or shade of tinted glass, with what lies beneath it showing through.", "glass translucent frost blur shade pane frame modal overlay tint",
+          [L("Tinted", "Glass panel", same=["glass/tinted"], words="tint coloured pane", settings=[("By whole cells", "glass/whole-cells")]),
+           L("Frosted", "glass/frosted", words="frost blur pane", settings=[("Breathing", "glass/breathing")]), L("Smoked", "glass/smoked", words="dark dim pane"),
+           L("Milk", "glass/milk", words="pale white frost pane"), L("Thick", "glass/thick", words="refraction lens bent pane"),
+           L("Frosted caption", "glass/caption", words="caption line strip"), L("Frosted modal", "glass/modal", words="modal dialog card confirm"),
+           L("Overlay", "glass/overlay", words="overlay tint picture moving"), L("Glass window", "glass/window", words="window frost picture"),
+           L("Caption", "Glass text", same=["writing/glass-caption"], words="caption text"), L("Frame", "Glass frame", same=["windows/glass-frame"]),
            L("Pane", "Glass pane", same=["windows/glass-pane"]), L("Shade", "Shade", words="dim region")]))
 
     add(C("Digits", "Numbers", "A large number made of strokes, segments or blocks, for the one reading that everybody should see.", "digits number clock counter segment",
@@ -307,6 +348,28 @@ def components():
            L("Radio group", "Radio group", settings=[("With a readout", "interaction/radio-readout")]),
            L("Select", "Select", settings=[("With a readout", "interaction/select-readout")]),
            L("Item", "Item", words="selectable label"), L("Item menu", "interaction/item-menu", words="menu"), L("Tabs", "interaction/tabs", words="pages")]))
+    add(C("Menu", "Controls", "A bar of names whose lists drop open below them, with lists beside their rows and a list at the pointer.",
+          "menu bar dropdown submenu context", [L("Bar", "Menu")]))
+    add(C("Tabs", "Controls", "A row of names, each with its own page below, and a list for the names that do not fit.",
+          "tabs pages sections notebook", [L("Row", "Tabs")]))
+    add(C("Slider", "Controls", "One value, or a range between two, dragged, stepped or typed.",
+          "slider range volume number track", [L("Track", "Slider")]))
+    add(C("Split", "Controls", "Parts side by side or stacked, with edges that drag, step and go back on a double press.",
+          "split pane panes divider resize", [L("Edges", "Split")]))
+    add(C("Tooltip", "Controls", "Tips that show beside what they tell of when the pointer rests there, or the keys bring the focus there.",
+          "tooltip tip hint hover help", [L("Tips", "Tooltip")]))
+    add(C("Popover", "Controls", "A card beside what opened it, on the side that has room, closed by Escape or a press outside it.",
+          "popover popup flyout dropdown card", [L("Beside", "Popover")]))
+    add(C("Accordion", "Controls", "Titles that open their sections below them, one at a time or many, sharing the rows or not.",
+          "accordion collapse expand disclosure sections", [L("Sections", "Accordion")]))
+    add(C("Breadcrumb", "Controls", "A path along the top row; parts that do not fit fold into an ellipsis that lists them.",
+          "breadcrumb path crumbs trail navigation", [L("Path", "Breadcrumb")]))
+    add(C("Pages", "Controls", "Page numbers along one row; the ones that do not fit fold into an ellipsis.",
+          "pages pagination page numbers paging", [L("Numbers", "Pages")]))
+    add(C("Toasts", "Controls", "Notification cards that come and go in a corner over the content, the newest nearest it.",
+          "toasts toast snackbar notifications alerts cards", [L("Cards", "Toasts")]))
+    add(C("Command palette", "Controls", "Everything a program can do, found by typing: a query over the commands, the best matches first.",
+          "palette command commands search find fuzzy launcher quick open", [L("Commands", "Command palette")]))
     add(C("Colour picker", "Controls", "Choose a colour by typing it, dragging it, or taking it from a palette or from what goes with another.", "colour color picker chooser oklch rgb hsl palette",
           [L("Sheet", "Colour picker", same=["color-picker/sheet"], words="whole"), L("Wheel", "color-picker/wheel", words="round hue"), L("Column", "color-picker/column", words="side"),
            L("Strip", "Colour strip", same=["color-picker/strip"], words="rows small"), L("Web colours", "color-picker/web-colours", words="rgb hex css"),
@@ -322,6 +385,15 @@ def components():
     add(C("Editor", "Controls", "Text to write in, with selection, undo, pasting and, if you like, a key map of your own.", "editor text input write", [L("Plain", "Editor")]))
     add(C("Scrollbar", "Controls", "How far along you are, and a handle to go somewhere else.", "scrollbar scroll", [L("Plain", "Scrollbar")]))
     add(C("Scroll view", "Controls", "A window onto something larger than itself, to scroll about in.", "scroll view viewport clip", [L("Plain", "Scroll view")]))
+    add(C("Table", "Controls", "Pick a row, wheel through the rest, and click the pinned headings to sort.", "table grid data row column sort", [L("Archive", "Table"), L("Numbers", "Table of numbers", words="number decimal price"),
+           L("Kinds", "Table of kinds", words="bar sparkline time state cell")]))
+    add(C("Lanes over time", "Controls", "A line for each thing that goes on and a mark for when it did, to point at, zoom into and drag along.",
+          "lanes timeline time gantt trace mark zoom", [L("A night", "Lanes over time")]))
+    add(C("Difference", "Controls", "What became of a text: what went, what came, the very letters that changed, and all the rest folded away.",
+          "diff difference compare patch review change merge", [L("In one column", "Difference"), L("Side by side", "Difference side by side", words="split two")]))
+    add(C("Terminal", "Controls", "The screen of a program that runs somewhere else: colors, scrolling back, selecting, and every key goes to it.",
+          "terminal console shell pty screen program ansi", [L("A shell", "Terminal")]))
+    add(C("Form", "Controls", "Fields with their rules, each error under its field, and a button that says what is still missing.", "form field input entry validate sign register", [L("Reservation", "Form")]))
     prompt = prompts() + [L("Command", "Prompt", same=["writing/command-prompt"], words="command"),
                           L("Starlit", "Starlit prompt", same=["writing/starlit-prompt"], words="stars"),
                           L("Typing sparks", "interaction/typing-sparks", words="sparks keystroke")]
@@ -351,6 +423,7 @@ def components():
     add(C("Departures board", "Layout", "Rows like those of a station board, whose letters flip over until they say where to go.", "departures board flip rows", []))
 
     add(backgrounds())
+    add(gradients())
     add(C("Stars", "Sky", "Twinkling stars, and a camera to fly among them.", "stars starfield sky night",
           [L("Starfield", "Starfield", same=["sky/cruise-stars"]), L("Night sky", "Night sky", same=["sky/night-sky"]), L("Study stars", "sky/study-stars"),
            L("Source stars", "Source stars", same=["sky/source-stars"]),
@@ -367,7 +440,9 @@ def components():
           [L("Haze plate", "Haze", same=["sky/haze-plate"], settings=[("Aurora ground", "exhibit-signal/piece-aurora-ground"), ("Haze ground", "exhibit-tidewatch/piece-haze-ground"),
                                                                        ("Pearl haze", "exhibit-departures/piece-pearl-haze")])]))
     add(C("Model", "Space", "A 3D model turning in view, solid, in wire or in points. Bring an OBJ file of your own.", "model mesh 3d", [L("Model", "Model"), L("Turning knot", "exhibit-orrery/piece-turning-model")]))
-    add(C("Graph in space", "Space", "A graph laid out and drawn in three dimensions, to fly around.", "graph space 3d nodes", [L("Plain", "Graph in space")]))
+    add(C("Graph in space", "Space", "A graph laid out and drawn in three dimensions, to fly around.", "graph space 3d nodes", [L("Plain", "Graph in space"), L("Lit", "Lit graph in space", words="edge width label light pulse")]))
+    add(C("Labels in space", "Space", "Words tied to points of a model or a graph: they turn with it, and go out of sight with what they name.", "label pin note callout model space 3d",
+          [L("On a house", "Labels on a model")]))
     add(C("Hung panel", "Space", "A panel that hangs in space like a picture, and can be looked at from an angle.", "panel space 3d hung", [L("Plain", "Hung panel")]))
     add(C("Water", "Space", "Water that runs down a slope, simulated step by step.", "water simulation", [L("Plain", "Water")]))
     add(C("Drawn content", "Space", "A place where your own code draws whatever it likes.", "content custom draw", [L("Plain", "Drawn content")]))
@@ -376,6 +451,8 @@ def components():
                [("Cruise", "flight-cruise"), ("Banked turn", "flight-banked-turn"), ("Orbit", "flight-orbit"), ("Climb and dive", "flight-climb-dive"),
                 ("Fly-by", "flight-fly-by"), ("Slow pan", "flight-slow-pan"), ("Roam", "flight-roam")]]
     add(C("Camera flight", "Camera", "A camera that flies by itself, over a sky, through the weather or around a model.", "camera flight fly orbit dolly crane pan cruise", flights))
+    add(C("Picture", "Pictures", "A photograph, a GIF that plays or a bit of pixel art, with your terminal's own pixels where it has them. Bring a file of your own.",
+          "picture image photo png jpeg jpg gif film pixel art", [L("Picture", "Picture"), L("Moving picture", "Moving picture"), L("Pixel art", "Pixel art")]))
     return comps
 
 

@@ -252,6 +252,15 @@ static ArgandResult plan_row(ArgandTextLayout *layout, const ArgandTextLayoutOpt
         uint32_t width = item_width(item, options->tab_stop, row->columns);
         if (!row->clipped && width > max - row->columns) {
             if (!options->bounds.columns.bounded) return ARGAND_RESULT_OUT_OF_RANGE;
+            if (wrap && i != start && options->wrap == ARGAND_WRAP_WORD && layout->source.data[item->source.begin] == ' ' &&
+                item->source.end - item->source.begin == 1) {
+                /* The space behind a word hangs over the edge, or the word would go along to the next row. */
+                item->columns = 0;
+                row->end = ++i;
+                break_at = row->end;
+                break_width = row->columns;
+                continue;
+            }
             if (wrap && i != start) {
                 if (options->wrap == ARGAND_WRAP_WORD && break_at != start) {
                     i = break_at;

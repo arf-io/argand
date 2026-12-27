@@ -27,7 +27,7 @@ def verify(executable):
         root = Path(directory)
         command = (tmux, "-u", "-S", str(root / "tmux.sock"), "-f", "/dev/null")
         env = {key: value for key, value in os.environ.items()
-               if key not in ("TMUX", "TMUX_PANE", "NO_COLOR", "COLORTERM")}
+               if key not in ("TMUX", "TMUX_PANE", "NO_COLOR", "COLORTERM", "ARGAND_COLORS")}
         env["LC_ALL"] = "C.UTF-8"
 
         def run(*args):
@@ -43,8 +43,8 @@ def verify(executable):
             raise AssertionError(f"Signal did not display {contains!r} in {target}")
 
         profiles = [
-            ("truecolor", "xterm-256color", ("COLORTERM=truecolor",), "38;2;"),
-            ("indexed", "xterm-256color", (), "38;5;"),
+            ("truecolor", "xterm-256color", (), "38;2;"),
+            ("indexed", "xterm-256color", ("ARGAND_COLORS=256",), "38;5;"),
             ("monochrome", "vt100", ("NO_COLOR=1",), None),
         ]
         try:

@@ -4,6 +4,7 @@
 #include "cell_fit_internal.h"
 #include "controls_internal.h"
 #include "heap_internal.h"
+#include "reading_internal.h"
 
 #include <string.h>
 
@@ -169,6 +170,7 @@ ArgandResult argand_layer_view_mount(ArgandTree *tree, ArgandNodeId parent, Arga
     if (r) { argand_heap_free(&tree->allocator, v); return r; }
     r = argand_tree_mount(tree, parent, &layer_ops, v, mount, out);
     if (r) dispose_layer(v);
+    else argand_tree_describes(tree, *out, argand_reading_drawing);
     return r;
 }
 

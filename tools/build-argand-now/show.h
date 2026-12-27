@@ -77,6 +77,7 @@ void word_close(Word *word);
 ArgandShaderPainter word_painter(Word *word);
 
 struct Source;
+struct ArgandPosixTerminalReport;      /* posix_host.h, which the web has not: this screen runs there too */
 
 /* The screen, in a scene and with a shader that belong to whoever shows it. Times are seconds on one clock. */
 enum { LINES_SHOWN = 48, LABELS = 160 };
@@ -106,7 +107,7 @@ ArgandResult screen_arrange(Screen *screen, ArgandCellSize size);
 ArgandResult screen_refresh(Screen *screen, double now);
 
 /* What differs from the release, until the person goes back. self is this program, which fetches the release first. */
-ArgandResult review_show(const char *self, const char *root, const struct Source *source, const ArgandTerminalCapabilities *capabilities, ArgandPaletteView palette,
+ArgandResult review_show(const char *self, const char *root, const struct Source *source, const struct ArgandPosixTerminalReport *terminal, ArgandPaletteView palette,
                          ArgandMotionPolicy motion, int *signal_number);
 /* The same in lines, when the release has been fetched. */
 void review_print(const char *root, const struct Source *source);

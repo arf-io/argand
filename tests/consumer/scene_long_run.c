@@ -264,12 +264,14 @@ static void reads_the_clock(void)
     /* Such guards are read at every step, so the way to day 400 is a snapshot moved there. */
     CHECK(advance(scene, 999 * SECOND) && value_of(scene, "/stamp") == 0);
     CHECK(advance(scene, 1001 * SECOND) && value_of(scene, "/stamp") == 1000008333);
-    char *snapshot = snapshot_of(scene), *later = malloc(strlen(snapshot) + 64);
+    char *snapshot = snapshot_of(scene);
+    const size_t room = strlen(snapshot) + 64;
+    char *later = malloc(room);
     const char *const time_key = "\"timeUs\":1001000000", *const step_key = "\"step\":120120", *const stamp = "1000008333";
     const char *a = strstr(snapshot, time_key), *b = a ? strstr(a, step_key) : NULL, *c = b ? strstr(b, stamp) : NULL;
     CHECK(a && b && c);
     if (a && b && c) {
-        sprintf(later, "%.*s\"timeUs\":%llu%.*s\"step\":%llu%.*s34560000000000%s", (int)(a - snapshot), snapshot, (unsigned long long)at,
+        snprintf(later, room, "%.*s\"timeUs\":%llu%.*s\"step\":%llu%.*s34560000000000%s", (int)(a - snapshot), snapshot, (unsigned long long)at,
                 (int)(b - a - (long)strlen(time_key)), a + strlen(time_key), (unsigned long long)(400 * 86400 * 120ull),
                 (int)(c - b - (long)strlen(step_key)), b + strlen(step_key), c + strlen(stamp));
         CHECK(argand_scene_create(NULL, NULL, &copy) == ARGAND_RESULT_OK && argand_scene_register_stock(copy) == ARGAND_RESULT_OK);

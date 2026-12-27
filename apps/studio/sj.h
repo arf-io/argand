@@ -10,7 +10,7 @@
 #include <stddef.h>
 
 /* What one read of anything Argand Stage edits may hold: the limits of a project file, the largest of them (a project
- * the import accepts is a few MiB; the stock limits hold 16384 tokens, far fewer). */
+ * the import accepts is a few MiB; the stock limits hold 65536 tokens, far fewer). */
 extern const ArgandJsonLimits sj_limits;
 
 typedef struct SjBuffer { char *text; size_t count, capacity; bool failed; } SjBuffer;

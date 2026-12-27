@@ -14,8 +14,10 @@ argand-play-go --list [--exhibits DIR]
 Giving `--dump` or `--seconds` selects headless mode: frame k (k = 0, 1, ...)
 is fed, advanced and rendered at `round(k * 1e6 / fps)` microseconds while
 that time is within `--seconds`, and the last frame is written to `PATH`
-(`x y scalar fg bg lead`, one line per cell). Defaults: 120x36, 30 fps, 4 s.
-Without them it is an interactive terminal program: Ctrl+Q or Ctrl+C quits.
+(`x y scalar fg bg lead`, one line per cell, and how its letters look where
+they are bold, italic, underlined or struck). Defaults: 120x36, 30 fps, 4 s.
+Without them it is an interactive terminal program: Ctrl+C copies
+what is selected, Ctrl+Q quits, and so does Ctrl+C when nothing is selected.
 
 ## Prerequisites
 
@@ -43,6 +45,7 @@ apps/players/go/argand-play-go --list
 apps/players/go/argand-play-go signal
 apps/players/go/argand-play-go signal --size 120x36 --fps 60 --seconds 2 --dump out.cells
 go test -C apps/players/go -tags "$ARGAND_GO_TAGS" ./...
+python3 apps/players/copy_test.py --exhibits apps/players/go/argand-play-go    # copying and links, on a terminal of its own
 ```
 
 `argand-config` prints the cgo flags for the installed SDK; the tags it
@@ -65,11 +68,11 @@ cmp ref.cells go.cells
 |---|---|
 | `main.go` | arguments, `--list` |
 | `exhibit.go` | the exhibit: document, feed, and the feed / advance / render order of `exhibit_advance` |
-| `headless.go` | the exact clock and the dump format of `ak_dump_frame` |
-| `terminal.go`, `tty.go`, `present.go` | the interactive loop, termios, and the differential presenter |
+| `headless.go` | the exact clock and the dump format of `argand_kit_dump_frame` |
+| `terminal.go`, `tty.go`, `present.go` | the interactive loop, termios, and the SDK's differential presenter with the question about pictures |
 | `exhibits.go` | one import per exhibit that has a Go feed |
 | `feed/` | the `Feed` interface (`Open`, `Feed`, `Close`) and its registry |
-| `kit/` | `Clamp`, `Smooth`, `Hash`, `Noise` (as `ak_*`) and `Sin` (`argand_sin`) |
+| `kit/` | `Clamp`, `Smooth`, `Hash`, `Noise` (as `argand_kit_*`) and `Sin` (`argand_sin`) |
 | `exhibits/<id>/feed.go` | symlinks to `apps/exhibits/<id>/feed.go` |
 
 The document's `steps` array is sent as one command, byte for byte. An exhibit
@@ -83,9 +86,11 @@ motion (1003 and 1006). Input goes through the SDK's own decoder
 wrapped in `ESC[?2026h` / `ESC[?2026l` (not in tmux, which paints its whole pane
 again at the end of such a frame), of only the cells that changed against the
 previous frame. Colour is truecolor, xterm-256 or none, as the SDK's
-terminal probe reports. Every way out (quit keys, `SIGINT`, `SIGTERM`, `SIGHUP`,
-`SIGQUIT`, end of input, an error, a panic) leaves the alternate screen and
-restores the tty first.
+terminal probe reports. The terminal is asked how it shows pictures: one that knows
+the kitty protocol, the inline images of iTerm2 or sixels gets their pixels, and
+every other gets characters. Every way out (quit keys, `SIGINT`, `SIGTERM`, `SIGHUP`,
+`SIGQUIT`, end of input, an error, a panic) takes the pictures back, leaves the
+alternate screen and restores the tty first.
 
 ## Adding the feed of an exhibit
 
@@ -117,11 +122,8 @@ the same throttle, the same arithmetic, the same JSON text. Read
 
 ## What the binding does not give this player yet
 
-- A `Scene` does not lend out its tree or its published frame. So the
-  POSIX host (`argand_posix_host_*`), `Frame.WriteANSI` and the differential
-  presenter (`argand_ansi_diff_*`), which all take an `ArgandTree` or `ArgandFrame`,
-  cannot drive a scene, and `present.go` re-implements the differencing over
-  `SceneFrame.Cell`. A `Scene.Tree()` (or `SceneFrame.Frame()`) would remove
-  it.
-- `ProbeTerminal` and the decoder exist, but there is no wrapper for terminal
-  mode: raw mode and the window size are done with termios in `tty.go`.
+The SDK's POSIX host (`argand_posix_host_*`) drives an `ArgandTree`, and a
+`Scene` does not lend out its own. So the player has a loop of its own around the
+parts that the binding wraps: `ProbeTerminal`, `InputDecoder` and `ANSIDiff`, which
+takes a scene's frame as `SceneFrame.Frame()`. Raw mode and the window size have no
+wrapper: they are termios, in `tty.go`.

@@ -22,7 +22,7 @@ drawn from the same inputs is the same everywhere.
 | [`<argand/palette.h>`](../../include/argand/palette.h) | `argand_palette_set_decode_json` (the `palettes.json` format; the SDK ships forty-eight in `palettes/argand.json`), `argand_palette_set_find`, `argand_color_parse_hex`, `argand_palette_xterm` |
 | [`<argand/material.h>`](../../include/argand/material.h), [`<argand/paint_sample.h>`](../../include/argand/paint_sample.h) | `argand_material_hook` paints everything a node writes, text included, from an `ArgandPaint`; `ArgandPaintTrack` and channel paints for colours that move |
 | [`<argand/pattern_material.h>`](../../include/argand/pattern_material.h) | The 24 stock materials (`argand_material_stock_count`, `_info`, `_find`, `argand_material_stock` with `ArgandMaterialStockOptions`, `argand_material_stock_bind`, `argand_material_stock_hook`) and the pattern material (`ArgandPatternMaterial`, `argand_pattern_material_defaults`, `_valid`, `_field`, `_palette`, `_color`, and the samplers `argand_pattern_material_paint`, `_point_paint`, `_palette_paint`) |
-| [`<argand/color.h>`](../../include/argand/color.h) | `ArgandColorEffect` and `argand_rgba_apply_effects`: invert, opacity, grayscale, exposure, contrast, gamma, posterize, threshold, hue, saturate and brightness, applied in order |
+| [`<argand/color.h>`](../../include/argand/color.h) | `ArgandColorEffect` and `argand_rgba_apply_effects`: invert, opacity, grayscale, exposure, contrast, gamma, posterize, threshold, hue, saturate and brightness, applied in order; `argand_colors_apart` for colours that tell things apart, and `argand_color_contrast` |
 | [`<argand/numeric.h>`](../../include/argand/numeric.h) | `argand_sin`, `argand_cos`, `argand_tan`, `argand_atan`, `argand_atan2`, `argand_exp`, `argand_log`, `argand_pow`, `argand_cbrt`, `argand_hypot` and more from fdlibm 5.3; table and series trigonometry; `ArgandMath` to choose a source per component |
 
 ## The forty-eight palettes
@@ -58,6 +58,28 @@ whole screen its sixteen colours by role. Five names are in both (`tidal`,
 `copper`, `pearl`, `ember`, `moss`), with colours of their own in each. The
 Gallery's Palettes room shows all forty-eight moving
 (`argand-gallery --exhibit ramps --inside`).
+
+## Colours made to tell things apart
+
+The lines of a plot, the authors of a log, the lanes of a history: they need as
+many colours as there are, none louder than another, each far from the ones
+before it, and all of them readable on the ground. `argand_colors_apart` makes
+them at one lightness and one chroma in OKLCH. Each new hue halves the widest gap
+that is left, so a colour that something has stays its own when more join. On a
+ground it holds a contrast: 3 to 1 when you say nothing, 4.5 to 1 for small text.
+A light ground makes all of them darker by the same amount, and a contrast that no
+lightness has is refused.
+
+An entry of a palette file can be made of them. In place of `colors` it has
+`apart` with a `count`, and `contrast`, `lightness`, `chroma` and `turn` (degrees
+that all hues are turned by) as you like; the ground is its `background`:
+
+```json
+[{"op": "palette-set", "id": "ours", "json": [
+   {"id": "runs", "background": "#faf8f0", "apart": {"count": 8, "contrast": 4.5}}]},
+ {"op": "paint", "id": "runs", "kind": "palette", "field": {"pattern": "linear", "scaleX": 40, "scaleY": 1},
+  "palette": {"named": {"set": "ours", "palette": "runs"}}}]
+```
 
 ## TheDraw fonts and tdfiglet
 

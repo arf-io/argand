@@ -1,9 +1,9 @@
 # Text effect recipes
 
 A word can fade in letter by letter, come up out of a scramble, or fall into place
-one character at a time. These are effects you put together yourself. For the 36
+one character at a time. These are effects you put together yourself. For the 52
 that come ready, by name, go to
-[stock transitions](#the-36-named-transitions). An effect paints a text
+[stock transitions](#the-52-named-transitions). An effect paints a text
 layout, the same one you measured with. For each frame set
 `ArgandTextPaintOptions.elapsed_us` to how long it has been running, say whether
 motion is full or reduced, and paint. Inside a component's paint callback, use
@@ -41,11 +41,14 @@ Set `visibility` to `ARGAND_TEXT_HIDE` to run an exit, and schedule its start
 from the caller's clock. A trail example is `.trails = {2, 16000, .5}`,
 which draws history layers 16 ms apart.
 
-## The 36 named transitions
+## The 52 named transitions
 
-`<argand/text_transition.h>` holds 36 stock transitions, selected by
-name. Each is an ordinary effect record over public options, which is what
-`argand_text_transition_effect` returns:
+`<argand/text_transition.h>` holds 52 stock transitions, selected by
+name. Each is an ordinary effect record over public options. In sixteen of
+them, `gather` to `fall-and-return`, the letters
+[leave their place](areas/text-transitions.md#letters-that-leave-their-place),
+and the record holds data. In the other 36 a formula moves each letter about
+its own cell, and `argand_text_transition_effect` returns:
 
 ```c
 const ArgandTextEffect effect = {
@@ -61,7 +64,7 @@ const ArgandTextEffect effect = {
 };
 ```
 
-How they are built (profile 0 is `ARGAND_TEXT_TRANSITION_SCATTERED`, profile 1
+How those 36 are built (profile 0 is `ARGAND_TEXT_TRANSITION_SCATTERED`, profile 1
 `ARGAND_TEXT_TRANSITION_SEQUENCED`):
 
 - **Clock.** The schedule hook returns `start_us` and `duration_us` from the

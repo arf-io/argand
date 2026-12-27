@@ -18,15 +18,19 @@ import "unsafe"
 type Easing uint32
 
 const (
-	Linear    Easing = C.ARGAND_LINEAR
-	EaseIn    Easing = C.ARGAND_EASE_IN
-	EaseOut   Easing = C.ARGAND_EASE_OUT
-	EaseInOut Easing = C.ARGAND_EASE_IN_OUT
-	Smooth    Easing = C.ARGAND_SMOOTH
-	Smoother  Easing = C.ARGAND_SMOOTHER
-	Sine      Easing = C.ARGAND_SINE
-	StepStart Easing = C.ARGAND_STEP_START
-	StepEnd   Easing = C.ARGAND_STEP_END
+	Linear     Easing = C.ARGAND_LINEAR
+	EaseIn     Easing = C.ARGAND_EASE_IN
+	EaseOut    Easing = C.ARGAND_EASE_OUT
+	EaseInOut  Easing = C.ARGAND_EASE_IN_OUT
+	Smooth     Easing = C.ARGAND_SMOOTH
+	Smoother   Easing = C.ARGAND_SMOOTHER
+	Sine       Easing = C.ARGAND_SINE
+	StepStart  Easing = C.ARGAND_STEP_START
+	StepEnd    Easing = C.ARGAND_STEP_END
+	CubicInOut Easing = C.ARGAND_CUBIC_IN_OUT
+	BounceOut  Easing = C.ARGAND_BOUNCE_OUT
+	// SpringEasing eases like a spring with little friction; Spring is a segment that can be retargeted.
+	SpringEasing Easing = C.ARGAND_SPRING
 )
 
 type Repeat uint32

@@ -269,7 +269,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
         snprintf(board->date, sizeof board->date, "%s", text);
         add(&batch, "{\"op\":\"label\",\"id\":\"date\",\"text\":\"%s\"},", text);
         /* A host with no zone database (a web page) names the zone itself. */
-        const char *zone = getenv("AK_ZONE");
+        const char *zone = getenv("ARGAND_KIT_ZONE");
         if (zone && *zone && strlen(zone) < 16 && !strpbrk(zone, "\"\\")) snprintf(text, sizeof text, "LOCAL TIME  \\u00b7  %s", zone);
         else strftime(text, sizeof text, "LOCAL TIME  \\u00b7  %Z", &local);
         add(&batch, "{\"op\":\"label\",\"id\":\"zone\",\"text\":\"%s\"},", text);
@@ -304,6 +304,6 @@ const ExhibitSpec exhibit_departures = {
     .id = "departures", .title = "DEPARTURES",
     .line = "A station board on your own clock. Each departure flips into place letter by letter, for towns that you will not find on a map.",
     .medium = "text-effect (flipboard, scramble, trails) \xc2\xb7 digits \xc2\xb7 status-area \xc2\xb7 rule \xc2\xb7 panel \xc2\xb7 paint",
-    .story = AK_STORY_PEARL, .document = doc_departures, .open = departures_open, .feed = feed, .close = departures_close,
+    .story = ARGAND_KIT_STORY_PEARL, .document = doc_departures, .open = departures_open, .feed = feed, .close = departures_close,
     .code = EXHIBIT_SOURCES_departures,
 };

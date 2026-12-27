@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HEADERS = ROOT / "include" / "argand"
 OPTIONAL = {
     "graph": ("graph.h", "scene_graph.h"),
-    "spatial": ("spatial.h", "spatial_mesh.h", "spatial_surface.h", "model_view.h", "camera_rig.h",
+    "spatial": ("spatial.h", "spatial_mesh.h", "spatial_surface.h", "model_view.h", "pins.h", "camera_rig.h",
                 "backdrop.h", "layer_raster.h", "spatial_ribbon.h", "graph_spatial.h", "layer_view.h",
                 "scene_spatial.h", "window_background_warp.h", "weather.h", "sky.h", "stage_background.h"),
     "simulation": ("simulation.h", "simulation_view.h", "scene_simulation.h"),
@@ -28,7 +28,9 @@ PRIMITIVES = {
     "_Bool", "char", "int", "unsigned int", "float", "double", "size_t", "ptrdiff_t",
     "uintptr_t", *(f"{sign}int{bits}_t" for sign in ("", "u") for bits in (8, 16, 32, 64)),
 }
-MACROS = {"ARGAND_ABI_VERSION", "ARGAND_CHOICE_NONE", "ARGAND_BIDI_REMOVED_LEVEL", "ARGAND_JSON_NONE", "ARGAND_DATA_NUMBER_LIMIT"}
+MACROS = {"ARGAND_ABI_VERSION", "ARGAND_CHOICE_NONE", "ARGAND_MENU_NONE", "ARGAND_TABS_NONE", "ARGAND_BREADCRUMB_NONE",
+          "ARGAND_SPLIT_NONE", "ARGAND_TABLE_NONE", "ARGAND_LANES_NONE", "ARGAND_DIFF_NONE", "ARGAND_TERMINAL_NO_SCROLLBACK", "ARGAND_TERMINAL_END", "ARGAND_BIDI_REMOVED_LEVEL", "ARGAND_JSON_NONE", "ARGAND_FORM_NONE", "ARGAND_DATA_NUMBER_LIMIT",
+          "ARGAND_GLASS_FROST_MAX"}
 OUTPUTS = ("bindings/go/raw_api.inc", "bindings/typescript/native/raw_api.inc")
 
 

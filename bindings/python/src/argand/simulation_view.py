@@ -278,7 +278,8 @@ class SimulationOptions:
     deposit_capacity: int = 0
     tile_capacity: int = 0
     # The most of each list and capacity, zero for the stock value (ArgandSimLimits): max_triangles, max_flows,
-    # max_sinks, max_changes, max_colliders, max_particles, max_waves, max_deposits.
+    # max_sinks, max_changes, max_colliders, max_particles, max_waves, max_deposits,
+    # max_bodies, max_rates, max_hull_vertices, max_hull_triangles.
     limits: dict = field(default_factory=dict)
     fill: object = None
 

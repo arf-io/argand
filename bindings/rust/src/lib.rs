@@ -20,27 +20,40 @@ mod assets;
 mod camera;
 mod canvas;
 mod cell_layer;
+mod clipboard;
 mod color;
 mod color_picker;
 mod component;
 mod damage;
 mod controls;
 mod deposit;
+mod diff;
+mod fingers;
 mod frame;
 #[cfg(feature = "gpu")]
 mod gpu;
+mod glass;
+mod gradient;
 #[cfg(feature = "spatial")]
 mod graph_spatial;
+#[cfg(feature = "spatial")]
+mod pins;
 mod hook;
 mod input;
+mod keys_down;
+mod lanes;
 mod layout;
+mod markdown;
 pub mod math;
 mod paint;
 mod palettes;
 mod particle;
+mod picture;
 mod plot;
 mod presentation;
 mod prompt;
+mod reading;
+mod rows;
 mod scene;
 mod scene_function;
 mod shade;
@@ -53,6 +66,8 @@ mod skin;
 mod spatial;
 mod text;
 mod text_effect;
+mod table;
+mod terminal;
 mod tree;
 mod twinkle;
 
@@ -76,8 +91,9 @@ pub use canvas::{
 };
 pub use cell_layer::{CellCompositeOptions, CellLayer, LayerCell, PlacementFn};
 pub use color::{
-    apply_effects, color_channels, color_effects_valid, color_space_name, parse_color,
-    parse_color_effect, parse_color_space, Color, ColorChannel, ColorEffect,
+    apply_effects, color_channels, color_contrast, color_effects_valid, color_space_name,
+    colors_apart, parse_color, parse_color_effect, parse_color_space, Color, ColorChannel,
+    ColorEffect, ColorsApart,
 };
 pub use color_picker::{color_picker_word, ColorPickerEvent, ColorPickerOptions};
 pub use component::{
@@ -85,15 +101,21 @@ pub use component::{
     Constraints, Event, Layout, Measure, MountOptions, Paint,
 };
 pub use controls::{
-    ChoiceEntry, ChoiceOptions, ChoiceState, ControlEvent, CursorOptions, LabelStyle,
-    PanelBackground, PanelOptions, ProgressOptions, RuleOptions, ScrollBarOptions, WaitOptions,
+    place, ChoiceEntry, ChoiceOptions, ChoiceState, ControlEvent, CursorOptions, LabelStyle, MenuItem,
+    MenuOptions, MenuState, PanelBackground, PanelOptions, ProgressOptions, RuleOptions, ScrollBarOptions,
+    SliderChange, SliderOptions, SliderState, SplitMove, SplitOptions, SplitState, TabsOptions, TabsState, AccordionOptions, AccordionState, BreadcrumbOptions, BreadcrumbState, PagesOptions, PagesState, PaletteCommandOptions, PaletteCommandState, Toast, ToastsOptions, ToastsState,
+    TooltipOptions, TooltipState, WaitOptions,
 };
 pub use deposit::{
     deposit_fade, Deposit, DepositOutcome, DepositRules, DepositShape, DepositTile, Deposits,
     Expired, ExpiredFn,
 };
+pub use diff::{
+    diff_style, Diff, DiffEvent, DiffInfo, DiffLine, DiffOptions, DiffSection, DiffShown, DiffState, DiffStyle,
+    DiffText, DiffViewOptions,
+};
 pub use frame::{
-    Cell, Frame, FrameColor, FrameMut, OffscreenFrame, Surface, SurfaceBlend, SurfaceFill,
+    Cell, Frame, FrameColor, FrameMut, Letters, LinkRun, OffscreenFrame, Surface, SurfaceBlend, SurfaceFill,
     SurfaceGlyph, SurfaceMask, SurfaceTap,
 };
 #[cfg(feature = "gpu")]
@@ -103,8 +125,19 @@ pub use graph_spatial::{
     graph_scene_card_size, graph_spatial_layout, GraphSpatialEdge, GraphSpatialLayout,
     GraphSpatialNode, GraphSpatialPlacement, GraphSpatialSummary, PlaceFn,
 };
+pub use glass::Glass;
+pub use gradient::{
+    fit_cell_for, fit_cell_with, CellFit, Gradient, GradientFill, GradientShape, GradientTarget,
+    GradientText, TerminalColors,
+};
+pub use fingers::Fingers;
 pub use hook::{BlendCell, FillCell, GlyphCell, PaintHook, PaintHookMembers};
+pub use clipboard::{clipboard_key, copy_to_terminal};
 pub use input::{DispatchError, DispatchPolicy, Input};
+pub use keys_down::KeysDown;
+pub use lanes::{
+    lanes_style, Lane, LaneMark, LanesEvent, LanesOptions, LanesState, LanesStyle, LanesView,
+};
 pub use layout::{BoxInsets, BoxItem, BoxLayout};
 pub use math::{AngleUnit, Math, MathSource};
 pub use paint::{
@@ -118,12 +151,20 @@ pub use particle::{
     LayerPaint, ParticleClock, ParticleContext, ParticleEmitter, ParticlePrimitive,
     ParticleProgram, ParticleSample, ParticleSink, ParticleState, ParticleTrail, Stepping,
 };
+pub use markdown::{
+    CodeLanguage, CodeOptions, CodeStyle, MarkdownOptions, MarkdownStyle, MarkdownView,
+};
+pub use picture::{
+    picture_cells, sniff_picture, Picture, PictureCrop, PictureError, PictureFit, PictureFormat,
+    PictureInfo, PictureLimits, PictureLook, PicturePaint, PicturePlace, PicturePlay,
+    PictureReport, PictureView,
+};
 pub use plot::{
     DigitsCell, DigitsCellFace, DigitsCellFn, DigitsInkFn, DigitsOptions, DigitsSegment, PlotDatum,
     PlotInkAt, PlotInkFn, PlotOptions, PlotTurnFn, SamplePaint,
 };
 pub use presentation::{
-    EventIntent, ModalLayer, StatusAction, StatusAreaOptions, StatusInkFn, StatusMessage,
+    EventIntent, ModalLayer, Popover, StatusAction, StatusAreaOptions, StatusInkFn, StatusMessage,
     StatusRecord, Tint, WindowChrome, WindowControl,
 };
 pub use prompt::{
@@ -134,6 +175,7 @@ pub use raw::ArgandRgba as Rgba;
 pub use raw::ArgandVec3 as Vec3;
 pub use raw::{ArgandAnimationSample as AnimationSample, ArgandTween as Tween};
 pub use raw::{ArgandCellPoint as Point, ArgandCellRect as Rect, ArgandCellSize as Size};
+pub use rows::{RowCell, RowSource, RowSourceOptions, RowSourceView};
 pub use scene::{
     Factory, FactoryShape, Instance, MakeFn, RawNodeId, Scene, SceneApplyFn, SceneArg, SceneArgs,
     SceneCallback, SceneCallbackKind, SceneContext, SceneDispatch, SceneError, SceneFeedOptions,
@@ -155,9 +197,12 @@ pub use simulation_draw::{
     Point2, SurfaceResponse, SurfaceResponseOptions, SurfaceResponseShade, WaterSurfacePoint,
     WaveSample,
 };
+pub use reading::{role_name, Reading, ReadingItem};
 pub use skin::{
     BorderGlyphs, ControlMarks, ControlStyle, Glyph, GlyphPattern, GlyphRamp, Mark,
 };
+#[cfg(feature = "spatial")]
+pub use pins::{Pin, PinReport, PinsOptions};
 #[cfg(feature = "spatial")]
 pub use spatial::{
     rasterize, FragmentShadeFn, Lines, MeshData, MeshInstance, ModelView, Points, RasterOptions,
@@ -167,10 +212,18 @@ pub use spatial::{
 };
 pub use text::{Cluster, Text};
 pub use text_effect::{
-    pose_motion, pose_noise, PoseFn, ScheduleFn, TextEffectSample, TextEffectView, TextMotion,
-    TextPose, TextSlot,
+    pose_motion, pose_noise, PoseFn, ScheduleFn, TextEffectSample, TextEffectView, TextExtra,
+    TextLeg, TextMotion, TextPath, TextPose, TextSlot, TextSparks,
 };
-pub use tree::{CallError, Dispatch, Geometry, Intent, Node, Tree};
+pub use table::{
+    TableColumn, TableEvent, TableOptions, TablePage, TableSort, TableState, TableStateMark,
+    TableView,
+};
+pub use terminal::{
+    Terminal, TerminalCell, TerminalColorScheme, TerminalInfo, TerminalLine, TerminalOptions,
+    TerminalRange, TerminalShown, TerminalViewOptions,
+};
+pub use tree::{CallError, Dispatch, Geometry, Intent, Label, Node, Tree};
 pub use twinkle::{twinkle_level, CellStar, CellStars, Twinkle};
 
 use std::ffi::CStr;

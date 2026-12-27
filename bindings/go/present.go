@@ -17,6 +17,8 @@ const (
 	TerminalMono      TerminalColorMode = C.ARGAND_COLOR_MONO
 	TerminalIndexed   TerminalColorMode = C.ARGAND_COLOR_INDEXED
 	TerminalTruecolor TerminalColorMode = C.ARGAND_COLOR_TRUECOLOR
+	// TerminalSixteen is the nearest of the palette's first sixteen. It is not less than TerminalTruecolor as a number.
+	TerminalSixteen TerminalColorMode = C.ARGAND_COLOR_SIXTEEN
 )
 
 type TerminalCapabilities struct {
@@ -25,7 +27,16 @@ type TerminalCapabilities struct {
 	HalfBlocks, Braille     bool
 	Pointer, BracketedPaste bool
 	Width                   WidthPolicy
+	Clipboard               bool    // Copied text goes to the terminal's clipboard, for a host that reads it (clipboard.go).
+	Links                   bool    // Glyphs that lead to an address are sent as links, OSC 8. Off, they are plain text.
+	LinkBytes               uint32  // A longer address is sent as plain text; zero is LinkTerminalBytes.
+	Letters                 Letters // The marks the terminal shows, sent without colors too. A mark not named here is not sent.
+	// Pictures says how an ANSIDiff sends pictures; zero is as characters.
+	Pictures TerminalPictures
 }
+
+// LinkTerminalBytes is the longest address a terminal is sent when nothing else is asked for.
+const LinkTerminalBytes = C.ARGAND_LINK_TERMINAL_BYTES
 
 func (caps TerminalCapabilities) native() C.ArgandTerminalCapabilities {
 	var glyphs C.ArgandGlyphSet
@@ -39,6 +50,8 @@ func (caps TerminalCapabilities) native() C.ArgandTerminalCapabilities {
 		color: C.ArgandColorMode(caps.Color), interactive: C.bool(caps.Interactive), utf8: C.bool(caps.UTF8),
 		glyphs: glyphs, pointer: C.bool(caps.Pointer),
 		bracketed_paste: C.bool(caps.BracketedPaste), width: caps.Width.native(),
+		clipboard: C.bool(caps.Clipboard), links: C.bool(caps.Links), link_bytes: C.uint32_t(caps.LinkBytes),
+		pictures: caps.Pictures.native(), letters: C.uint32_t(caps.Letters),
 	}
 }
 
@@ -82,6 +95,14 @@ func (frame Frame) WriteANSI(writer io.Writer, options ANSIOptions, now uint64) 
 		return err
 	}
 	defer release()
+	return withWriter(writer, func(handle C.uintptr_t) error {
+		return options.withPalette(func(palette C.ArgandPaletteView) error {
+			return check(C.argand_go_present_ansi(native, handle, options.Capabilities.native(), options.Matte.native(), palette, C.ArgandTimeUs(now)))
+		})
+	})
+}
+
+func (options ANSIOptions) withPalette(call func(C.ArgandPaletteView) error) error {
 	var arena RawArena
 	defer arena.close()
 	palette, err := nativeSlice[C.ArgandRgba](&arena, len(options.Palette))
@@ -91,15 +112,22 @@ func (frame Frame) WriteANSI(writer io.Writer, options ANSIOptions, now uint64) 
 	for index, color := range options.Palette {
 		palette[index] = color.native()
 	}
+	return call(C.ArgandPaletteView{colors: unsafe.SliceData(palette), count: C.size_t(len(palette))})
+}
+
+// withWriter lends a writer to native code as a handle. Its own failure comes before the result that it led to.
+func withWriter(writer io.Writer, call func(C.uintptr_t) error) error {
+	if writer == nil {
+		return InvalidArgument
+	}
 	state := &ansiWriter{writer: writer}
 	handle := cgo.NewHandle(state)
 	defer handle.Delete()
-	result := C.argand_go_present_ansi(native, C.uintptr_t(handle), options.Capabilities.native(),
-		options.Matte.native(), C.ArgandPaletteView{colors: unsafe.SliceData(palette), count: C.size_t(len(palette))}, C.ArgandTimeUs(now))
+	err := call(C.uintptr_t(handle))
 	if state.err != nil {
 		return state.err
 	}
-	return check(result)
+	return err
 }
 
 //export argandGoANSIWrite

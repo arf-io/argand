@@ -2,16 +2,12 @@
  * 53191655ec77. Copyright (c) 2026 Damien Heiser, and Augment Research Foundry (arf.io), with contributions by D.L.V. Apache-2.0, see LICENSE. */
 #include <argand/paint_sample.h>
 
+#include "animation_internal.h"
 #include "paint_internal.h"
 #include "paint_material_internal.h"
 #include "argand_math.h"
 
 static const double full_turn = 6.2831853071795864769;
-
-static bool easing_valid(ArgandEasing easing)
-{
-    return easing >= ARGAND_LINEAR && easing <= ARGAND_BOUNCE_OUT;
-}
 
 static ArgandResult animation_result(ArgandStatus result)
 {
@@ -30,7 +26,7 @@ ArgandResult argand_gradient_sample(const ArgandGradient *gradient, double coord
     const size_t count = gradient->count;
     for (size_t i = 0; i < count; ++i) {
         const ArgandGradientStop stop = stops[i];
-        if (!argand_unit_interval(stop.position) || !easing_valid(stop.from_here) ||
+        if (!argand_unit_interval(stop.position) || !argand_easing_valid(stop.from_here) ||
             (i && stop.position < stops[i - 1].position))
             return ARGAND_RESULT_INVALID_ARGUMENT;
         ArgandColor checked;
@@ -42,13 +38,14 @@ ArgandResult argand_gradient_sample(const ArgandGradient *gradient, double coord
     const double t = argand_address_coordinate(coordinate, gradient->address);
     size_t next = 0;
     while (next < count && stops[next].position <= t) ++next;
-    const ArgandColorInterpolation spec = gradient->interpolation;
+    ArgandColorInterpolation spec = gradient->interpolation;
+    spec.space = argand_space_chosen(spec.space, spec.hue);
     if (!next || next == count || stops[next - 1].position == t)
         return argand_color_convert(stops[next ? next - 1 : 0].color, spec.space, spec.gamut, out);
     const ArgandGradientStop a = stops[next - 1], b = stops[next];
     const double fraction = (t - a.position) / (b.position - a.position);
     double eased;
-    const ArgandStatus status = argand_ease(a.from_here, fraction, &eased);
+    const ArgandStatus status = argand_ease_share(a.from_here, fraction, &eased);
     if (status != ARGAND_OK) return animation_result(status);
     return argand_color_mix(a.color, b.color, eased, spec, out);
 }
@@ -57,7 +54,7 @@ ArgandResult argand_palette_validate(const ArgandPaletteRamp *ramp)
 {
     if (!ramp || !ramp->palette.colors || !ramp->palette.count ||
         !argand_address_valid(ramp->address) || !argand_color_interpolation_valid(ramp->interpolation) ||
-        !easing_valid(ramp->easing) || (ramp->filter != ARGAND_PALETTE_STEP &&
+        !argand_easing_valid(ramp->easing) || (ramp->filter != ARGAND_PALETTE_STEP &&
                                         ramp->filter != ARGAND_PALETTE_LINEAR))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     const size_t count = ramp->palette.count;
@@ -71,7 +68,8 @@ ArgandResult argand_palette_sample(const ArgandPaletteRamp *ramp, double coordin
     if (valid != ARGAND_RESULT_OK) return valid;
     const size_t count = ramp->palette.count;
     const ArgandRgba *colors = ramp->palette.colors;
-    const ArgandColorInterpolation spec = ramp->interpolation;
+    ArgandColorInterpolation spec = ramp->interpolation;
+    spec.space = argand_space_chosen(spec.space, spec.hue);
     if (count == 1) return argand_color_convert(argand_color_from_rgba(colors[0]), spec.space, spec.gamut, out);
 
     const double t = argand_address_coordinate(coordinate, ramp->address);
@@ -86,7 +84,7 @@ ArgandResult argand_palette_sample(const ArgandPaletteRamp *ramp, double coordin
     const ArgandColor b = argand_color_from_rgba(colors[(index + 1) % count]);
     const double left = (double)index / intervals, right = (double)(index + 1) / intervals;
     double eased;
-    const ArgandStatus status = argand_ease(ramp->easing, (t - left) / (right - left), &eased);
+    const ArgandStatus status = argand_ease_share(ramp->easing, (t - left) / (right - left), &eased);
     if (status != ARGAND_OK) return animation_result(status);
     return argand_color_mix(a, b, eased, spec, out);
 }

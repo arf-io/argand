@@ -65,7 +65,7 @@ func TestNativeTerminalProbeAndDiscovery(t *testing.T) {
 	defer reader.Close()
 	defer writer.Close()
 	report, err := ProbeTerminal(-1, int32(writer.Fd()))
-	if got := must(t, report, err); got.InputTTY || got.OutputTTY || got.HostAvailable {
+	if got := must(t, report, err); got.InputTTY || got.OutputTTY || got.HostAvailable || got.ColorReason != "output" {
 		t.Fatalf("pipe capabilities = %+v", got)
 	}
 	expected := []string{"argand", "posix_host", "gpu", "graph", "spatial", "simulation"}

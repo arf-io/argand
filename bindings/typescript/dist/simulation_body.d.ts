@@ -40,6 +40,9 @@ export type HullTriangle = readonly [number, number, number];
 export interface HullGeometry {
     readonly vertices: readonly Vec3[];
     readonly triangles: readonly HullTriangle[];
+    /** The most of each, past which is OUT_OF_RANGE; zero or absent: the stock 128 and 252. */
+    readonly maxVertices?: number;
+    readonly maxTriangles?: number;
 }
 export interface WaterPlane {
     readonly point: Vec3;

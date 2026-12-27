@@ -90,7 +90,7 @@ static const ArgandSceneField stage_fields[] = {INT("transitUs", 0, US, NULL), I
 static const ArgandSceneField rate_fields[] = {INT("atUs", 0, CLOCK, NULL), NUM("rate", NULL)};
 static const ArgandSceneField flow_fields[] = {
     NEED_INT("id", 1, 65535, NULL), LST("stages", stage_fields, 0, ARGAND_FLOW_MAX_STAGES - 1, NULL),
-    LST("rates", rate_fields, 0, ARGAND_SIM_MAX_RATES, "Each rate holds from atUs to the next."), CHOICE("method", METHODS, NULL),
+    LST("rates", rate_fields, 0, 4294967295u, "Each rate holds from atUs to the next; at most limits.maxRates."), CHOICE("method", METHODS, NULL),
     INT("seriesTerms", 0, 64, NULL), NUM("scalingNorm", NULL),
 };
 static const ArgandSceneField sink_fields[] = {
@@ -98,8 +98,8 @@ static const ArgandSceneField sink_fields[] = {
     INT("evaporationUs", 0, US, NULL), INT("createdUs", 0, CLOCK, NULL),
 };
 static const ArgandSceneField hull_fields[] = {
-    TUP("vertices", xyz, ARGAND_SCENE_LIST, 4, ARGAND_HULL_MAX_VERTICES, NULL),
-    TUP("triangles", index3, ARGAND_SCENE_LIST, 4, ARGAND_HULL_MAX_TRIANGLES, NULL), VEC("inertia", NULL), VEC("centerOfMass", NULL),
+    TUP("vertices", xyz, ARGAND_SCENE_LIST, 4, 0, NULL),
+    TUP("triangles", index3, ARGAND_SCENE_LIST, 4, 0, NULL), VEC("inertia", NULL), VEC("centerOfMass", NULL),
     TUP("orientation", xyzw, 0, 0, 0, "Quaternion (zero: identity)."), VEC("angularVelocity", NULL),
 };
 static const ArgandSceneField body_fields[] = {
@@ -137,13 +137,16 @@ static const ArgandSceneField limit_fields[] = {
     INT("maxSinks", 0, 4294967295.0, "Zero: 64."), INT("maxChanges", 0, 4294967295.0, "Changes to a thickness's section; zero: 64."),
     INT("maxColliders", 0, 4294967295.0, "Colliders to an emitter; zero: 64."), INT("maxParticles", 0, 4294967295.0, "The particle capacity; zero: 8192."),
     INT("maxWaves", 0, 4294967295.0, "Waves on a surface; zero: 32."), INT("maxDeposits", 0, 4294967295.0, "The deposit and tile capacities; zero: 4096 each."),
+    INT("maxBodies", 0, 4294967295.0, "Zero: 64."), INT("maxRates", 0, 4294967295.0, "Rates of a flow; zero: 128."),
+    INT("maxHullVertices", 0, 4294967295.0, "Vertices of a body's hull; zero: 128."),
+    INT("maxHullTriangles", 0, 4294967295.0, "Triangles of a body's hull; zero: 252."),
 };
 static const ArgandSceneField view_fields[] = {
     COLOR("background", NULL), CHOICE("sampling", SAMPLINGS, NULL), CHOICE("meshSampling", SAMPLINGS, NULL),
     OBJ("camera", camera_fields, NULL), OBJ("floor", floor_fields, NULL),
     LST("triangles", triangle_fields, 0, 4294967295u, "At most limits.maxTriangles."), LST("surfaces", surface_fields, 0, ARGAND_SIM_MAX_SURFACES, NULL),
     LST("thickness", thickness_fields, 0, ARGAND_SIM_MAX_SURFACES, NULL), LST("flows", flow_fields, 0, 4294967295u, "At most limits.maxFlows."),
-    LST("sinks", sink_fields, 0, 4294967295u, "At most limits.maxSinks."), LST("bodies", body_fields, 0, ARGAND_SIM_MAX_BODIES, NULL),
+    LST("sinks", sink_fields, 0, 4294967295u, "At most limits.maxSinks."), LST("bodies", body_fields, 0, 4294967295u, "At most limits.maxBodies."),
     LST("emitters", emitter_fields, 0, ARGAND_SIM_MAX_EMITTERS, NULL),
     INT("stepsPerSecond", 0, 100000, "Zero: 120."), INT("particleCapacity", 0, 4294967295.0, "Zero: 2048; at most limits.maxParticles."),
     INT("depositCapacity", 0, 4294967295.0, "Zero: 512; at most limits.maxDeposits."),
@@ -401,7 +404,10 @@ static ArgandResult options_of(ArgandSceneContext *c, const ArgandSceneArgs *a, 
     o->limits = (ArgandSimLimits){.max_triangles = (uint32_t)integer(lo, "maxTriangles"), .max_flows = (uint32_t)integer(lo, "maxFlows"),
                                   .max_sinks = (uint32_t)integer(lo, "maxSinks"), .max_changes = (uint32_t)integer(lo, "maxChanges"),
                                   .max_colliders = (uint32_t)integer(lo, "maxColliders"), .max_particles = (uint32_t)integer(lo, "maxParticles"),
-                                  .max_waves = (uint32_t)integer(lo, "maxWaves"), .max_deposits = (uint32_t)integer(lo, "maxDeposits")};
+                                  .max_waves = (uint32_t)integer(lo, "maxWaves"), .max_deposits = (uint32_t)integer(lo, "maxDeposits"),
+                                  .max_bodies = (uint32_t)integer(lo, "maxBodies"), .max_rates = (uint32_t)integer(lo, "maxRates"),
+                                  .max_hull_vertices = (uint32_t)integer(lo, "maxHullVertices"),
+                                  .max_hull_triangles = (uint32_t)integer(lo, "maxHullTriangles")};
     o->quantum = argand_scene_number(argand_scene_get(a, "quantum"));
     o->limit = argand_scene_number(argand_scene_get(a, "limit"));
     ArgandResult r = provide(c, argand_scene_get(a, "math"), &o->math);
@@ -455,7 +461,25 @@ static ArgandResult explain(ArgandSceneContext *c, const ArgandSimulationOptions
         return past(c, "particleCapacity", o->particle_capacity, "particles", l->max_particles, ARGAND_SIM_MAX_PARTICLES, "maxParticles");
     if (o->deposit_capacity > deposits) return past(c, "depositCapacity", o->deposit_capacity, "deposits", l->max_deposits, ARGAND_DEPOSIT_MAX, "maxDeposits");
     if (o->tile_capacity > deposits) return past(c, "tileCapacity", o->tile_capacity, "tiles", l->max_deposits, ARGAND_DEPOSIT_MAX, "maxDeposits");
+    if (o->body_count > (l->max_bodies ? l->max_bodies : ARGAND_SIM_MAX_BODIES))
+        return past(c, "bodies", o->body_count, "bodies", l->max_bodies, ARGAND_SIM_MAX_BODIES, "maxBodies");
     char at[96];
+    for (size_t i = 0; i < o->body_count; ++i) {
+        const ArgandSimHull *h = o->bodies[i].hull;
+        if (h && h->vertex_count > (l->max_hull_vertices ? l->max_hull_vertices : ARGAND_HULL_MAX_VERTICES)) {
+            snprintf(at, sizeof at, "bodies[%zu].hull.vertices", i);
+            return past(c, at, h->vertex_count, "vertices", l->max_hull_vertices, ARGAND_HULL_MAX_VERTICES, "maxHullVertices");
+        }
+        if (h && h->triangle_count > (l->max_hull_triangles ? l->max_hull_triangles : ARGAND_HULL_MAX_TRIANGLES)) {
+            snprintf(at, sizeof at, "bodies[%zu].hull.triangles", i);
+            return past(c, at, h->triangle_count, "triangles", l->max_hull_triangles, ARGAND_HULL_MAX_TRIANGLES, "maxHullTriangles");
+        }
+    }
+    for (size_t i = 0; i < o->flow_count; ++i)
+        if (o->flows[i].rate_count > (l->max_rates ? l->max_rates : ARGAND_SIM_MAX_RATES)) {
+            snprintf(at, sizeof at, "flows[%zu].rates", i);
+            return past(c, at, o->flows[i].rate_count, "rates", l->max_rates, ARGAND_SIM_MAX_RATES, "maxRates");
+        }
     for (size_t i = 0; i < o->surface_count; ++i)
         if (o->surfaces[i].wave_count > (l->max_waves ? l->max_waves : ARGAND_WATER_MAX_WAVES)) {
             snprintf(at, sizeof at, "surfaces[%zu].waves", i);

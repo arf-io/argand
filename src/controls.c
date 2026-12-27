@@ -1,6 +1,7 @@
 #include "controls_internal.h"
 #include "property_internal.h"
 #include "skin_internal.h"
+#include "reading_internal.h"
 
 #include <string.h>
 
@@ -119,7 +120,8 @@ ArgandResult argand_control_lookup(const ArgandTree *tree, ArgandNodeId node, co
     if (!tree) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandResult result = argand_node_validate(tree, node);
     if (result != ARGAND_RESULT_OK) return result;
-    if (tree->nodes[node.slot].ops.measure != ops->measure) return ARGAND_RESULT_INVALID_ARGUMENT;
+    /* Components that measure alike differ in what they hold. */
+    if (tree->nodes[node.slot].ops.measure != ops->measure || tree->nodes[node.slot].ops.dispose != ops->dispose) return ARGAND_RESULT_INVALID_ARGUMENT;
     *out = tree->nodes[node.slot].state;
     return ARGAND_RESULT_OK;
 }
@@ -229,15 +231,38 @@ uint32_t argand_control_key(const ArgandEvent *event, bool repeat)
     return key.state == ARGAND_KEY_PRESS || (repeat && key.state == ARGAND_KEY_REPEAT) ? key.key : 0;
 }
 
+static bool forget_finger(ArgandControlPress *press, ArgandPointerId id)
+{
+    for (uint32_t i = 0; i < press->more_count; ++i) if (press->more[i] == id) {
+        press->more[i] = press->more[--press->more_count];
+        return true;
+    }
+    return false;
+}
+
+/* The press goes on with another finger that is still on the control. */
+static bool next_finger(ArgandNodeId node, ArgandControlPress *press)
+{
+    while (press->more_count) {
+        press->pointer = press->more[--press->more_count];
+        press->inside = true;
+        if (argand_node_same(argand_tree_capture(node.tree,press->pointer),node)) return true;
+    }
+    return false;
+}
+
 bool argand_control_press(ArgandNodeId node, ArgandControlPress *press, const ArgandEvent *event, ArgandEventReply *reply)
 {
     if (event->kind == ARGAND_EVENT_FOCUS_GAIN || event->kind == ARGAND_EVENT_FOCUS_LOSS) {
-        if (event->kind == ARGAND_EVENT_FOCUS_LOSS) press->tracking = false;
+        /* A finger that went down elsewhere takes the focus and leaves this press as it is. */
+        if (event->kind == ARGAND_EVENT_FOCUS_LOSS && !argand_node_same(argand_tree_capture(node.tree,press->pointer),node)) press->tracking = false;
         reply->invalidate = ARGAND_INVALIDATE_PAINT;
         return false;
     }
     if (event->kind == ARGAND_EVENT_POINTER_CANCEL) {
-        if (press->tracking && press->pointer == event->data.pointer_cancel.id) {
+        const ArgandPointerId id = event->data.pointer_cancel.id;
+        forget_finger(press,id);
+        if (press->tracking && press->pointer == id && !next_finger(node,press)) {
             press->tracking = false;
             reply->invalidate = ARGAND_INVALIDATE_PAINT;
         }
@@ -249,11 +274,19 @@ bool argand_control_press(ArgandNodeId node, ArgandControlPress *press, const Ar
     const bool owns = press->tracking && argand_node_same(argand_tree_capture(node.tree,press->pointer),node);
     if (event->kind == ARGAND_EVENT_POINTER_DOWN && pointer->button == ARGAND_BUTTON_PRIMARY && !owns &&
         argand_control_pointer_inside(node,pointer)) {
-        *press = (ArgandControlPress){pointer->id,true,true};
+        *press = (ArgandControlPress){.pointer = pointer->id, .tracking = true, .inside = true};
         reply->capture = ARGAND_CAPTURE_TAKE;
         reply->focus = node.tree->nodes[node.slot].options.focusable;
         reply->consume = true;
         reply->invalidate = ARGAND_INVALIDATE_PAINT;
+    } else if (event->kind == ARGAND_EVENT_POINTER_DOWN && pointer->button == ARGAND_BUTTON_PRIMARY && press->pointer != pointer->id &&
+               pointer->kind == ARGAND_POINTER_FINGER && press->more_count < ARGAND_CONTROL_PRESS_MORE && argand_control_pointer_inside(node,pointer)) {
+        press->more[press->more_count++] = pointer->id;
+        reply->capture = ARGAND_CAPTURE_TAKE;
+        reply->consume = true;
+    } else if (event->kind == ARGAND_EVENT_POINTER_UP && press->pointer != pointer->id && forget_finger(press,pointer->id)) {
+        reply->capture = ARGAND_CAPTURE_RELEASE;
+        reply->consume = true;
     } else if (owns && press->pointer == pointer->id) {
         const bool inside = argand_control_pointer_inside(node,pointer);
         if (event->kind == ARGAND_EVENT_POINTER_MOVE) {
@@ -261,9 +294,10 @@ bool argand_control_press(ArgandNodeId node, ArgandControlPress *press, const Ar
             press->inside = inside;
             reply->consume = true;
         } else if (event->kind == ARGAND_EVENT_POINTER_UP && pointer->button == ARGAND_BUTTON_PRIMARY) {
-            press->tracking = false;
             reply->capture = ARGAND_CAPTURE_RELEASE;
             reply->consume = true;
+            if (next_finger(node,press)) return false;
+            press->tracking = false;
             reply->invalidate = ARGAND_INVALIDATE_PAINT;
             return inside;
         }
@@ -375,6 +409,15 @@ static void dispose_press(void *value)
     argand_release(&allocator,state,sizeof(*state),ARGAND_ALIGNMENT(PressControl));
 }
 
+static ArgandResult describe_press(const void *value, ReadingContext *context, ArgandCellSize assigned)
+{
+    (void)assigned;
+    static const ArgandRole roles[] = {[BUTTON]=ARGAND_ROLE_BUTTON,[ITEM]=ARGAND_ROLE_LIST_ITEM,[CHECKBOX]=ARGAND_ROLE_CHECKBOX};
+    const PressControl *state = value;
+    const uint32_t on = state->kind == ITEM ? ARGAND_READING_SELECTED : ARGAND_READING_CHECKED;
+    return argand_reading_say(context,&(ReadingPart){.role=roles[state->kind],.state=state->value ? on : 0,.name=argand_reading_of(state->label)});
+}
+
 static const ArgandComponentOps press_ops = {.measure=measure_press,.layout=argand_control_leaf,.update=NULL,.paint=paint_press,.event=event_press,.dispose=dispose_press};
 
 static ArgandResult read_press_flag(const void *value, ArgandValue *out)
@@ -422,6 +465,7 @@ static ArgandResult mount_press(ArgandTree *tree, ArgandNodeId parent, ArgandMou
         return result;
     }
     tree->nodes[state->node.slot].closed = true;
+    argand_tree_describes(tree,state->node,describe_press);
     if (kind != BUTTON)
         argand_property_stock_table(tree, state->node,
                                     kind == ITEM ? &item_property : &checkbox_property, 1);

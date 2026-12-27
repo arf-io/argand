@@ -110,15 +110,12 @@ func inputFromDecoder(event *C.ArgandEvent, keyText C.ArgandByteView) Input {
 	switch input.Kind {
 	case KeyEvent:
 		key := C.argand_go_event_key(event)
-		input.Key = KeyInput{Code: uint32(key.key), Modifiers: uint32(key.modifiers), State: KeyState(key.state)}
+		input.Key = KeyInput{Code: uint32(key.key), Modifiers: uint32(key.modifiers), State: KeyState(key.state), Place: uint32(key.place)}
 		input.Text = decodedText(keyText)
 	case TextEvent, PasteEvent:
 		input.Text = decodedText(C.argand_go_event_text(event))
 	case PointerDownEvent, PointerMoveEvent, PointerUpEvent:
-		pointer := C.argand_go_event_pointer(event)
-		input.Pointer = PointerInput{ID: uint64(pointer.id), Position: pointFromNative(pointer.position),
-			Button: uint32(pointer.button), Pressed: uint32(pointer.pressed), HasPosition: bool(pointer.has_position),
-			Modifiers: uint32(pointer.modifiers)}
+		input.Pointer = pointerFromNative(C.argand_go_event_pointer(event))
 	case WheelEvent:
 		wheel := C.argand_go_event_wheel(event)
 		input.Wheel = WheelInput{Position: pointFromNative(wheel.position), DX: int32(wheel.dx), DY: int32(wheel.dy),

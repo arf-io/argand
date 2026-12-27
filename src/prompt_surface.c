@@ -9,6 +9,7 @@
 
 #include "controls_internal.h"
 #include "heap_internal.h"
+#include "reading_internal.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -503,6 +504,24 @@ static ArgandResult paint_overlay(const void *state, ArgandPaintContext *paint, 
 static const ArgandComponentOps overlay_ops = {.measure = measure_fill, .layout = argand_control_leaf, .update = NULL,
                                                .paint = paint_overlay, .event = NULL, .dispose = NULL};
 
+/* Its texts, in the order they are drawn in; the overlay, which draws some of them, tells nothing. The input row follows. */
+static ArgandResult describe_surface(const void *state, ReadingContext *context, ArgandCellSize size)
+{
+    const Surface *s = state;
+    Plan p;
+    ArgandResult r = argand_reading_say(context, &(ReadingPart){.role = ARGAND_ROLE_GROUP});
+    if (!size.columns || !size.rows) return r;
+    argand_reading_in(context);
+    plan(&s->options.material, size, &p);
+    for (size_t i = 0; i < p.count && r == ARGAND_RESULT_OK; i++) {
+        const Item *item = &p.items[i];
+        if (item->kind != TEXT || item->x < 0 || item->y < 0) continue;
+        r = argand_reading_say(context, &(ReadingPart){.role = ARGAND_ROLE_TEXT, .name = item->text,
+                                                       .bounds = {{item->x, item->y}, {(uint32_t)item->w, (uint32_t)item->h}}});
+    }
+    return r;
+}
+
 static ArgandResult validate(const ArgandPromptSurfaceOptions *o)
 {
     if (!o || !argand_prompt_material_valid(&o->material)) return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -575,6 +594,8 @@ ArgandResult argand_prompt_surface_mount(ArgandTree *tree, ArgandNodeId parent, 
     r = argand_tree_mount(tree, node, &overlay_ops, s, PLAIN, &s->overlay);
     if (r == ARGAND_RESULT_OK && has_row(s->options.material.layout)) r = argand_prompt_mount(tree, node, ROW_MOUNT, &row, &s->row);
     if (r != ARGAND_RESULT_OK) { argand_tree_remove(tree, node); return r; }
+    argand_tree_describes(tree, node, describe_surface);
+    argand_tree_describes(tree, s->overlay, argand_reading_holder);
     *out = node;
     return ARGAND_RESULT_OK;
 }

@@ -24,8 +24,8 @@ import {escapeHtml, renderMarkdown} from './markdown.mjs';
 import {highlight} from './src/js/highlight.mjs';
 import {PALETTE, readComponents} from './components.mjs';
 import {partsOf} from './parts.mjs';
-import {decorateCode, searchIndex} from './docs-html.mjs';
-import {DOCS, home, storyOf, appPage, componentPage, componentsPage, docPage, docsIndex, livePictures, notFound, moved, cataloguePatch, setAssetVersions} from './pages.mjs';
+import {decorateCode, guardAddresses, searchIndex, withinSite} from './docs-html.mjs';
+import {ADDRESS, DOCS, home, storyOf, appPage, componentPage, componentsPage, docPage, docsIndex, livePictures, notFound, moved, cataloguePatch, setAssetVersions} from './pages.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const at = (...p) => join(repo, ...p);
@@ -36,7 +36,7 @@ const run = (cmd, args) => {
     execFileSync(cmd, args, {stdio: 'inherit', cwd: repo});
 };
 const jobs = process.env.ARGAND_JOBS ?? String(Math.max(2, (await import('node:os')).availableParallelism?.() ?? 4));
-const write = (path, text) => { mkdirSync(dirname(path), {recursive: true}); writeFileSync(path, text); };
+const write = (path, text) => { mkdirSync(dirname(path), {recursive: true}); writeFileSync(path, path.endsWith('.html') ? guardAddresses(text) : text); };
 const copy = (from, to) => { mkdirSync(dirname(to), {recursive: true}); copyFileSync(from, to); };
 
 function buildApps() {
@@ -55,6 +55,8 @@ const bySource = new Map(DOCS.flatMap(group => group.pages).filter(page => page.
 // Where a link written in `from` (a repository path) goes on the site,
 // seen from a page `depth` directories below the site's root.
 function resolveLink(href, from, depth, assets) {
+    const own = withinSite(href, ADDRESS, '../'.repeat(depth));
+    if (own !== href) return own;
     if (/^([a-z][a-z0-9+.-]*:|#|\/\/)/i.test(href)) return href;
     const [path, fragment = ''] = href.split('#');
     const target = posix.normalize(posix.join(posix.dirname(from), path)).replace(/\/$/, '');
@@ -162,9 +164,14 @@ async function buildPages() {
     const geometry = script(at('gallery', 'web', 'glyph-geometry.mjs'), 'glyph-geometry.mjs');
     const glyphs = script(at('gallery', 'web', 'glyphs.mjs'), 'glyphs.mjs', {'glyph-geometry.mjs': geometry});
     const canvas = script(at('gallery', 'web', 'canvas.mjs'), 'canvas.mjs', {'glyphs.mjs': glyphs});
+    const clipboard = script(at('gallery', 'web', 'clipboard.mjs'), 'clipboard.mjs');
+    const links = script(at('gallery', 'web', 'links.mjs'), 'links.mjs');
+    const keys = script(at('gallery', 'web', 'keys.mjs'), 'keys.mjs');
+    const pointers = script(at('gallery', 'web', 'pointers.mjs'), 'pointers.mjs');
     const files = script(at('site', 'src', 'js', 'files.mjs'), 'files.mjs');
     const painter = script(at('gallery', 'web', 'painter.mjs'), 'painter.mjs');
-    const host = script(at('site', 'src', 'js', 'host.mjs'), 'host.mjs', {'canvas.mjs': canvas, 'files.mjs': files, 'painter.mjs': painter});
+    const fetched = script(at('site', 'src', 'js', 'programs.mjs'), 'programs.mjs');
+    const host = script(at('site', 'src', 'js', 'host.mjs'), 'host.mjs', {'canvas.mjs': canvas, 'clipboard.mjs': clipboard, 'keys.mjs': keys, 'links.mjs': links, 'files.mjs': files, 'painter.mjs': painter, 'pointers.mjs': pointers, 'programs.mjs': fetched});
     // The screens of components on the front page, which take the page's own host to put together.
     const shelf = await readShelf(), parts = JSON.stringify(partsOf(shelf.components));
     write(out('parts.json'), parts);
@@ -173,16 +180,18 @@ async function buildPages() {
     const player = script(at('site', 'src', 'js', 'player.mjs'), 'player.mjs', {'host.mjs': host});
     const demo = script(at('site', 'src', 'js', 'demo.mjs'), 'demo.mjs');
     const front = script(at('site', 'src', 'js', 'front.mjs'), 'front.mjs',
-                         {'host.mjs': host, 'canvas.mjs': canvas, 'layers.mjs': layers, 'player.mjs': player, 'demo.mjs': demo});
+                         {'programs.mjs': fetched, 'host.mjs': host, 'canvas.mjs': canvas, 'layers.mjs': layers, 'player.mjs': player, 'demo.mjs': demo});
     const downloads = script(at('site', 'src', 'js', 'downloads.mjs'), 'downloads.mjs');
     const heard = script(at('site', 'src', 'js', 'console.mjs'), 'console.mjs');
-    const site = script(at('site', 'src', 'js', 'site.mjs'), 'site.mjs', {'host.mjs': host, 'front.mjs': front, 'downloads.mjs': downloads, 'console.mjs': heard, 'demo.mjs': demo}, text => {
+    const letters = script(at('site', 'src', 'js', 'letters.mjs'), 'letters.mjs');
+    const site = script(at('site', 'src', 'js', 'site.mjs'), 'site.mjs', {'host.mjs': host, 'front.mjs': front, 'downloads.mjs': downloads, 'console.mjs': heard, 'demo.mjs': demo, 'letters.mjs': letters}, text => {
         if (!text.includes('/*VERSIONS*/{}')) throw new Error('site.mjs has no /*VERSIONS*/{} for the build to fill');
-        return text.replace('/*VERSIONS*/{}', JSON.stringify(programs));
+        if (!text.includes('/*SIZES*/{}')) throw new Error('site.mjs has no /*SIZES*/{} for the build to fill');
+        return text.replace('/*VERSIONS*/{}', JSON.stringify(programs)).replace('/*SIZES*/{}', JSON.stringify(Object.fromEntries(['front', 'studio', 'play'].map(name => [name, statSync(out('wasm', `${name}.wasm`)).size]))));
     });
     // What the front page needs before its first picture, asked for before its script has been read.
-    const ahead = {'js/glyph-geometry.mjs': geometry, 'js/glyphs.mjs': glyphs, 'js/canvas.mjs': canvas, 'js/files.mjs': files, 'js/painter.mjs': painter, 'js/host.mjs': host, 'js/layers.mjs': layers, 'js/player.mjs': player,
-                   'js/front.mjs': front, 'js/demo.mjs': demo, 'js/downloads.mjs': downloads, 'js/console.mjs': heard, 'wasm/front.wasm': programs.front};
+    const ahead = {'js/glyph-geometry.mjs': geometry, 'js/glyphs.mjs': glyphs, 'js/canvas.mjs': canvas, 'js/files.mjs': files, 'js/painter.mjs': painter, 'js/host.mjs': host, 'js/layers.mjs': layers, 'js/player.mjs': player, 'js/programs.mjs': fetched,
+                   'js/front.mjs': front, 'js/demo.mjs': demo, 'js/downloads.mjs': downloads, 'js/console.mjs': heard, 'js/letters.mjs': letters, 'wasm/front.wasm': programs.front};
     const coloured = script(at('site', 'src', 'js', 'highlight.mjs'), 'highlight.mjs'), written = script(at('site', 'src', 'js', 'program.mjs'), 'program.mjs');
     const live = script(at('site', 'src', 'js', 'live.mjs'), 'live.mjs', {'host.mjs': host, 'files.mjs': files, 'program.mjs': written, 'highlight.mjs': coloured}, text => {
         if (!text.includes('/*VERSIONS*/{}')) throw new Error('live.mjs has no /*VERSIONS*/{} for the build to fill');

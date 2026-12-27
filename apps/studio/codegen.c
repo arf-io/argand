@@ -36,7 +36,7 @@ static bool uses(const Project *project, const char *const *ops)
 }
 
 static const char *const graph_ops[] = {"graph", NULL};
-static const char *const spatial_ops[] = {"model-view", "backdrop", "graph-scene", "layer-view", "mesh", "image", NULL};
+static const char *const spatial_ops[] = {"model-view", "backdrop", "graph-scene", "layer-view", "mesh", NULL};
 static const char *const simulation_ops[] = {"simulation-view", NULL};
 
 /* Whether one of the screen's own commands is of this op. */
@@ -53,7 +53,7 @@ static bool commands_use(const Project *project, const char *op)
 
 static bool uses_spatial(const Project *project)
 {
-    return uses(project, spatial_ops) || commands_use(project, "mesh") || commands_use(project, "image");
+    return uses(project, spatial_ops) || commands_use(project, "mesh");
 }
 
 /* A name safe to use as a file and target name. */
@@ -291,7 +291,7 @@ static char *generate_cmake(const Project *project)
     SjBuffer out = {0};
     sj_printf(&out, "cmake_minimum_required(VERSION 3.20)\nproject(%s LANGUAGES C)\n\n", name);
     sj_printf(&out, "# cmake -S . -B build -DCMAKE_PREFIX_PATH=/path/to/argand-install && cmake --build build\n"
-                    "find_package(Argand 0.3 CONFIG REQUIRED%s%s%s%s)\n\n", graph || spatial || simulation ? " COMPONENTS" : "",
+                    "find_package(Argand 0.5 CONFIG REQUIRED%s%s%s%s)\n\n", graph || spatial || simulation ? " COMPONENTS" : "",
               graph ? " graph" : "", spatial || simulation ? " spatial" : "", simulation ? " simulation" : "");
     sj_printf(&out, "add_executable(%s main.c)\ntarget_link_libraries(%s PRIVATE Argand::posix_host%s%s%s)\n", name, name,
               graph ? " Argand::graph" : "", spatial || simulation ? " Argand::spatial" : "", simulation ? " Argand::simulation" : "");
@@ -708,8 +708,8 @@ static char *cargo_toml(const char *name)
     sj_printf(&out, "[package]\nname = \"%s\"\nversion = \"0.1.0\"\nedition = \"2021\"\nrust-version = \"1.82\"\npublish = false\n\n"
                     "[[bin]]\nname = \"%s\"\npath = \"src/main.rs\"\n\n"
                     "[dependencies]\n# The Argand Rust binding: bindings/rust of the SDK, or an unpacked\n"
-                    "# argand-0.3.0.crate, at this path (see README.md).\n"
-                    "argand = { version = \"=0.3.0\", path = \"argand-0.3.0\", features = [\"graph\", \"spatial\", \"simulation\", \"posix-host\"] }\n",
+                    "# argand-0.5.1.crate, at this path (see README.md).\n"
+                    "argand = { version = \"=0.5.1\", path = \"argand-0.5.1\", features = [\"graph\", \"spatial\", \"simulation\", \"posix-host\"] }\n",
               name, name);
     return sj_take(&out);
 }
@@ -717,7 +717,7 @@ static char *cargo_toml(const char *name)
 static char *go_mod(const char *name)
 {
     SjBuffer out = {0};
-    sj_printf(&out, "module %s\n\ngo 1.23\n\nrequire github.com/arf-io/argand/bindings/go v0.3.0\n", name);
+    sj_printf(&out, "module %s\n\ngo 1.23\n\nrequire github.com/arf-io/argand/bindings/go v0.5.1\n", name);
     return sj_take(&out);
 }
 
@@ -725,7 +725,7 @@ static char *pyproject(const char *name)
 {
     SjBuffer out = {0};
     sj_printf(&out, "[project]\nname = \"%s\"\nversion = \"0.1.0\"\nrequires-python = \">=3.10\"\n"
-                    "dependencies = [\"argand==0.3.0\"]\n\n[tool.setuptools]\npy-modules = [\"main\", \"argand_app\"]\n", name);
+                    "dependencies = [\"argand==0.5.1\"]\n\n[tool.setuptools]\npy-modules = [\"main\", \"argand_app\"]\n", name);
     return sj_take(&out);
 }
 
@@ -734,7 +734,7 @@ static char *package_json(const char *name)
     SjBuffer out = {0};
     sj_printf(&out, "{\n  \"name\": \"%s\",\n  \"version\": \"0.1.0\",\n  \"private\": true,\n  \"type\": \"module\",\n"
                     "  \"engines\": { \"node\": \">=24\" },\n  \"scripts\": { \"start\": \"node main.ts\" },\n"
-                    "  \"dependencies\": { \"@arf-io/argand\": \"0.3.0\" }\n}\n", name);
+                    "  \"dependencies\": { \"@arf-io/argand\": \"0.5.1\" }\n}\n", name);
     return sj_take(&out);
 }
 
@@ -830,12 +830,13 @@ static char *readme_for(const Project *project, const char *name)
                     "| `single/` | Each program in one file with its runtime: `%s.c`, `.rs`, `.go`, `.py` and `.ts`. |\n\n",
               name);
     sj_printf(&out, "Every program draws the screen at %d x %d, centred in the terminal. Keys, text,\n"
-                    "paste, the pointer and the wheel reach the screen; Ctrl+Q leaves. `feed()` in each\n"
+                    "paste, the pointer and the wheel reach the screen; Ctrl+C copies, Ctrl+Q leaves. `feed()` in each\n"
                     "main file runs before every frame, after the live data: send scene commands from\n"
                     "it to show your own data.\n\n", project->columns, project->rows);
     sj_puts(&out, "Every program also runs without a terminal: `--seconds S [--fps N] [--dump PATH]`\n"
                   "plays S seconds at N frames a second (30 by default) and writes the last frame,\n"
-                  "one line per cell (`x y scalar fg bg lead`). There the live data's clock shows\n"
+                  "one line per cell (`x y scalar fg bg lead`, and a seventh number where letters are\n"
+                  "bold, italic, underlined or struck). There the live data's clock shows\n"
                   "midnight, 1 January 1970, plus the screen's time, so every language writes the\n"
                   "same file, and `argand-stage project.json --scene-dump PATH --scene-seconds S`\n"
                   "writes it too.\n\n");
@@ -858,9 +859,9 @@ static char *readme_for(const Project *project, const char *name)
                   "POSIX host components); `/path/to/argand-install` below is where it is, and\n"
                   "`/path/to/argand` the SDK's source tree, for the bindings.\n\n");
     sj_printf(&out, "## C\n\n```sh\ncmake -S c -B c/build -DCMAKE_PREFIX_PATH=/path/to/argand-install\ncmake --build c/build\n./c/build/%s\n```\n\n", name);
-    sj_printf(&out, "## Rust\n\n`Cargo.toml` finds the binding at `rust/argand-0.3.0`: link or copy the SDK's\n"
-                    "`bindings/rust` there (or unpack `argand-0.3.0.crate`). It builds against the\n"
-                    "installed C SDK and needs libclang.\n\n```sh\nln -s /path/to/argand/bindings/rust rust/argand-0.3.0\n"
+    sj_printf(&out, "## Rust\n\n`Cargo.toml` finds the binding at `rust/argand-0.5.1`: link or copy the SDK's\n"
+                    "`bindings/rust` there (or unpack `argand-0.5.1.crate`). It builds against the\n"
+                    "installed C SDK and needs libclang.\n\n```sh\nln -s /path/to/argand/bindings/rust rust/argand-0.5.1\n"
                     "ARGAND_SDK_PREFIX=/path/to/argand-install cargo run --release --manifest-path rust/Cargo.toml\n```\n\n");
     sj_printf(&out, "## Go\n\nThe binding uses cgo; `argand-config` prints the flags and build tags for the\ninstalled SDK.\n\n"
                     "```sh\ncd go\ngo mod edit -replace=github.com/arf-io/argand/bindings/go=/path/to/argand/bindings/go\n"

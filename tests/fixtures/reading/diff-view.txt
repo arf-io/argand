@@ -1,0 +1,15 @@
+group
+  text "Onion soup"
+  text
+  text "4 onions, thinly sliced" = "-"
+  text "1 spoon of butter" = "-"
+  text "6 onions, thinly sliced" = "+"
+  text "2 spoons of butter" = "+"
+  text "1 litre of water"
+  text "A glass of white wine"
+  section "5 unchanged lines", collapsed
+  text "After an hour they are brown."
+  text "Pour in the wine and let it hiss."
+  text "Add the water." = "-"
+  text "Add the water, and a leaf of bay." = "+"
+  text "Serve it with bread."

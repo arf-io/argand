@@ -6,6 +6,7 @@
 #include <gtk/gtk.h>
 
 #include "allocator.h"
+#include "host_points.h"
 
 /* The defaults a zero option stands for: one place, so the header, the code
  * that sizes the window and the code that draws it cannot disagree. */
@@ -30,6 +31,7 @@ typedef struct GtkCell {
     uint32_t scalar;            /* the glyph's first scalar */
     uint32_t glyph_offset, glyph_length;
     uint8_t columns;            /* the glyph's footprint on its lead */
+    uint8_t letters;            /* how it looks, ARGAND_LETTERS_ bits */
     bool lead, cluster;         /* cluster: more than one scalar */
 } GtkCell;
 
@@ -52,11 +54,18 @@ typedef struct GtkHeldKey {
     uint32_t code, key;
 } GtkHeldKey;
 
+/* What the window system says of a pointer or a touch, in the drawing's coordinates. */
+typedef struct GtkSeen {
+    double x, y, pressure;
+    GdkInputSource source;
+    GdkModifierType state;
+} GtkSeen;
+
 typedef struct GtkQueued {
     ArgandEvent event;
     char text[8];
     uint8_t length;
-    bool cancel_focus;          /* an internal request: cancel the held pointer */
+    bool cancel_focus;          /* an internal request: cancel the held pointers, or the finger the event names */
     char *payload;              /* text or paste too long for text[]: the host's allocation, freed when the event is */
     size_t payload_length;
 } GtkQueued;
@@ -106,8 +115,7 @@ struct ArgandGtkHost {
     bool paint_failed;          /* a paint could not allocate */
     bool resync;                /* an ending event could not be kept: cancel what is held */
 
-    uint32_t buttons;           /* buttons the tree holds for the window's pointer */
-    bool had_capture;
+    ArgandHostPoints points;    /* the window's pointer, and the fingers that are down (options.fingers) */
     double px, py;              /* where the pointer was last seen, for the wheel */
     bool pointer_seen;
     double wheel_x, wheel_y;    /* smooth scroll not yet a whole step */
@@ -148,5 +156,8 @@ void argand_gtk_host_paint_free(ArgandGtkHost *host);
 void argand_gtk_host_resized(ArgandGtkHost *host);
 /* A paint could not allocate: the next step reports it and the window is asked to draw again. Wakes the caller's loop. */
 void argand_gtk_host_paint_failed(ArgandGtkHost *host);
+
+/* A finger did something on the window. False: it is nobody's. Here for the tests, which have no touch screen. */
+bool argand_gtk_host_touch(ArgandGtkHost *host, const ArgandHostTouch *touch, GtkSeen seen);
 
 #endif

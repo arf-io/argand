@@ -192,19 +192,16 @@ static bool starts(const char *text, size_t length, const char *with)
 /* The lines around the project that an exported program carries. */
 static bool is_mark(const char *text, size_t length, const char *which)
 {
-    const char *const names[] = {"argand-project-base64", "nocturne-project-base64"};  /* earlier */
-    for (int i = 0; i < 2; ++i) {
-        const size_t n = strlen(names[i]);
-        if (starts(text, length, names[i]) && length == n + strlen(which) && !memcmp(text + n, which, length - n)) return true;
-    }
-    return false;
+    static const char name[] = "argand-project-base64";
+    const size_t n = sizeof name - 1;
+    return starts(text, length, name) && length == n + strlen(which) && !memcmp(text + n, which, length - n);
 }
 
-static bool is_call(const char *text, size_t length) { return (length > 7 && starts(text, length, "argand_")) || (length > 3 && starts(text, length, "nt_")); }  /* earlier */
+static bool is_call(const char *text, size_t length) { return (length > 7 && starts(text, length, "argand_")); }
 
 static bool is_package(const char *text, size_t length)
 {
-    return starts(text, length, "arf-io/argand") || starts(text, length, "nocturne-sdk");  /* earlier */
+    return starts(text, length, "arf-io/argand");
 }
 
 /* ---- the lexer ---- */
@@ -1980,13 +1977,6 @@ static const char *op_realizing(Import *im, const char *name, size_t length)
 {
     if (!im->realized) realized_all(im);
     if (!im->realized) return NULL;
-    char now[64];
-    if (starts(name, length, "nt_") && length + 5 < sizeof now) {  /* earlier */
-        memcpy(now, "argand_", 7);
-        memcpy(now + 7, name + 3, length - 3);
-        name = now;
-        length += 4;
-    }
     for (size_t at = hash_bytes(name, length) & (im->realized_capacity - 1);; at = (at + 1) & (im->realized_capacity - 1)) {
         const Realized *r = &im->realized[at];
         if (!r->name) return NULL;
@@ -2022,7 +2012,7 @@ static void count_calls(Import *im)
             for (size_t i = 0; i < n && !binding; ++i) binding = is_package(im->pool + p->from + i, n - i);
             if (binding) ++im->calls;
         } else if ((im->lang == LANG_PYTHON || im->lang == LANG_RUST) && t->kind == K_IDENT && (is_word(im, k, "import") || is_word(im, k, "from") || is_word(im, k, "use")) &&
-                   (is_word(im, k + 1, "argand") || is_word(im, k + 1, "nocturne")))  /* earlier */
+                   is_word(im, k + 1, "argand"))
             ++im->calls;
     }
 }

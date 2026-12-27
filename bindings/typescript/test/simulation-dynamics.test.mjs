@@ -95,6 +95,15 @@ test("owns hull geometry and composes plane and patch immersion with body advanc
     assert.equal(dry.fullVolume, 8);
     assert.equal(dry.displacedVolume, 0);
     assert.throws(() => hull.immerseWater(body, [patch[0], patch[0]]), { code: 1 });
+    const fine = [];
+    for (let z = -2; z < 2; z += .5) for (let x = -2; x < 2; x += .5) {
+      fine.push([v(x, 0, z), v(x, 0, z + .5), v(x + .5, 0, z)], [v(x + .5, 0, z), v(x, 0, z + .5), v(x + .5, 0, z + .5)]);
+    }
+    assert.equal(fine.length, 128);
+    assert.deepEqual(hull.immerseWater(body, fine), half);
+    assert.throws(() => sdk.createHull({ ...cube(), maxVertices: 7 }), { code: 2 });
+    assert.throws(() => sdk.createHull({ ...cube(), maxTriangles: 11 }), { code: 2 });
+    sdk.createHull({ ...cube(), maxVertices: 8, maxTriangles: 12 }).close();
     const buoyancy = sdk.hullBuoyancy(half, body, 1, 10);
     nearVector(buoyancy.lift, v(0, 40));
     nearVector(buoyancy.weight, v(0, -30));

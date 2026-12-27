@@ -316,21 +316,6 @@ int argand_picker_match_group(int match)
     return at;
 }
 
-/* How much light a color gives, 0 to 1, and how far apart two are: 1 to 21. Text is read from 4.5. */
-static double luminance(ArgandRgba color)
-{
-    ArgandColor linear;
-    color.alpha = 255;
-    if (argand_color_convert(argand_color_from_rgba(color), ARGAND_COLOR_LINEAR_SRGB, ARGAND_GAMUT_CLIP, &linear) != ARGAND_RESULT_OK) return 0;
-    return 0.2126 * linear.channel[0] + 0.7152 * linear.channel[1] + 0.0722 * linear.channel[2];
-}
-
-static double apart(ArgandRgba a, ArgandRgba b)
-{
-    const double x = luminance(a), y = luminance(b);
-    return ((x > y ? x : y) + 0.05) / ((x > y ? y : x) + 0.05);
-}
-
 /* A text color for a ground: nearly white or nearly black with a little of its hue, whichever is further from it, and
  * white or black where that is not far enough. */
 static ArgandColor text_for(ArgandColor ground, ArgandRgba on, double *far)
@@ -343,7 +328,7 @@ static ArgandColor text_for(ArgandColor ground, ArgandRgba on, double *far)
             const double most = dark ? 0.04 : 0.02;
             if (!plain) text.channel[1] = ground.channel[1] < most ? ground.channel[1] : most;
             text = argand_picker_nearest(text);
-            const double ratio = apart(argand_picker_shown(text, ARGAND_GAMUT_CLIP), on);
+            const double ratio = argand_color_contrast(argand_picker_shown(text, ARGAND_GAMUT_CLIP), on);
             if (ratio > *far) { *far = ratio; best = text; }
         }
     return best;

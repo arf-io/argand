@@ -372,11 +372,14 @@ typedef struct ArgandSimPainters {
  * counting those a thickness adds (ARGAND_SIM_MAX_TRIANGLES); flows, sinks,
  * changes to a thickness's section and colliders to an emitter (_FLOWS,
  * _SINKS, _CHANGES, _COLLIDERS); the particle capacity (_PARTICLES); waves
- * on a surface (ARGAND_WATER_MAX_WAVES); and the deposit and tile capacities
- * (ARGAND_DEPOSIT_MAX). Past one is OUT_OF_RANGE. Each costs time a step or a
- * frame, and the capacities their memory, held from creation. */
+ * on a surface (ARGAND_WATER_MAX_WAVES); the deposit and tile capacities
+ * (ARGAND_DEPOSIT_MAX); bodies, and rates of a flow (_BODIES, _RATES); the
+ * vertices and triangles of a body's hull (ARGAND_HULL_MAX_VERTICES,
+ * ARGAND_HULL_MAX_TRIANGLES). Past one is OUT_OF_RANGE. Each costs time a step or a frame, and the capacities
+ * their memory, held from creation. */
 typedef struct ArgandSimLimits {
     uint32_t max_triangles, max_flows, max_sinks, max_changes, max_colliders, max_particles, max_waves, max_deposits;
+    uint32_t max_bodies, max_rates, max_hull_vertices, max_hull_triangles;
 } ArgandSimLimits;
 
 typedef struct ArgandSimulationOptions {

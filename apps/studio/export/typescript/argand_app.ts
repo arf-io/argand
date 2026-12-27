@@ -12,18 +12,23 @@
 // called before every frame with the scene and its time in microseconds.
 //
 // The document is drawn at its designed size, centred in the terminal. Keys,
-// text, paste, the pointer and the wheel go to the scene; Ctrl+Q and Ctrl+C
-// leave. Headless:
+// text, paste, the pointer and the wheel go to the scene. Ctrl+C copies what
+// is selected in it; with nothing selected it leaves, and so does Ctrl+Q. In
+// a terminal of a kind that knows more than the least, a copy goes to its
+// clipboard and the document's links can be opened; one that answers that it has
+// pixels gets the document's pictures with them. Headless:
 //
 //   node main.ts --seconds S [--fps N] [--dump PATH]
 //
-// runs frame k at round(k * 1e6 / N) microseconds (N defaults to 30) while
+// runs frame k at round(k * 1e6 / N) microseconds (N defaults to 60) while
 // that is within S, the live data's clock showing midnight, 1 January 1970,
 // plus the scene's time, and writes the last frame to PATH, one line per cell:
-// x y scalar fg bg lead, colours flattened over black. Every Argand Stage export, in
+// x y scalar fg bg lead, colours flattened over black, and how its letters look
+// where they are not plain. Every Argand Stage export, in
 // every language, writes the same cells for the same screen.
 import { EventKind, KeyModifier, KeyState, loadArgand } from "@arf-io/argand";
-import type { Color, Frame, Input, Argand, Scene, SceneFeeds, SceneInput } from "@arf-io/argand";
+import type { AnsiDiff, AnsiOptions, Argand, Color, Frame, Input, InputDecoder, OffscreenFrame, Scene, SceneFeeds, SceneInput, Size,
+  TerminalPictures } from "@arf-io/argand";
 import { readFileSync, writeFileSync, writeSync } from "node:fs";
 import { createRequire } from "node:module";
 
@@ -67,7 +72,8 @@ export function dumpFrame(frame: Frame, path: string): void {
       const lead = cell.lead.x === x && cell.lead.y === y;
       let scalar = 0x20;
       if (cell.glyph.length && cell.style.foreground[3] && lead) scalar = cell.glyph.codePointAt(0) ?? 0x20;
-      lines.push(`${x} ${y} ${scalar} ${packed(over(bg, cell.style.foreground))} ${packed(bg)} ${lead ? 1 : 0}\n`);
+      const letters = cell.letters ? ` ${cell.letters}` : ""; // How its letters look, only where they are not plain.
+      lines.push(`${x} ${y} ${scalar} ${packed(over(bg, cell.style.foreground))} ${packed(bg)} ${lead ? 1 : 0}${letters}\n`);
     }
   }
   writeFileSync(path, lines.join(""));
@@ -135,8 +141,8 @@ const enter = `${ESC}[?1049h${ESC}[?25l${ESC}[?7l${ESC}[?2004h${ESC}[?1003h${ESC
 const leave = `${ESC}[?2026l${ESC}[0m${ESC}[?1004l${ESC}[?1006l${ESC}[?1003l${ESC}[?2004l${ESC}[?7h${ESC}[?25h${ESC}[?1049l`;
 
 /** A synchronous write of everything, so nothing is lost at exit. */
-function writeAll(text: string): void {
-  const data = new TextEncoder().encode(text);
+function writeAll(text: string | Uint8Array): void {
+  const data = typeof text === "string" ? new TextEncoder().encode(text) : text;
   for (let at = 0; at < data.length;) {
     try {
       at += writeSync(1, data.subarray(at));
@@ -146,93 +152,112 @@ function writeAll(text: string): void {
   }
 }
 
-type ColorMode = "truecolor" | "indexed" | "mono";
+type ColorMode = "truecolor" | "indexed" | "sixteen" | "mono";
 
-function colorMode(): ColorMode {
-  const colorterm = process.env["COLORTERM"] ?? "", term = process.env["TERM"] ?? "";
-  if (/truecolor|24bit/i.test(colorterm)) return "truecolor";
-  return term === "dumb" || term === "" ? "mono" : "indexed";
+/** Every colour, unless the person (ARGAND_COLORS), NO_COLOR or the kind of terminal says otherwise: the rule of the SDK's
+ * own probe (src/posix_host.c). A name that ends in -256color says nothing, for nearly every terminal has one. */
+function colorMode(env: Readonly<Record<string, string | undefined>> = process.env): ColorMode {
+  const chosen: Readonly<Record<string, ColorMode>> = { truecolor: "truecolor", "24bit": "truecolor", "256": "indexed", indexed: "indexed",
+    "16": "sixteen", none: "mono", mono: "mono" };
+  const choice = env["ARGAND_COLORS"] ?? "", term = env["TERM"] ?? "", version = /^\d+/.exec(env["TERM_PROGRAM_VERSION"] ?? "");
+  if (Object.hasOwn(chosen, choice)) return chosen[choice] as ColorMode;
+  if (env["NO_COLOR"] || term === "" || term === "dumb") return "mono";
+  if (/^(truecolor|24bit)$/i.test(env["COLORTERM"] ?? "")) return "truecolor";
+  if (/^vt\d|-mono$|-m$/.test(term)) return "mono";
+  if (/-16color$|^(linux|ansi|cygwin|pcansi|cons25|wsvt25|pccon)(-|$)/.test(term)) return "sixteen";
+  // Apple's Terminal shows every colour since macOS 26. What stands between it and this program has a name of its own.
+  if (env["TERM_PROGRAM"] === "Apple_Terminal" && version && Number(version[0]) <= 466 && !/^(tmux|screen)/.test(term)) return "indexed";
+  return "truecolor";
 }
 
-interface Shown { glyph: string; fg: number; bg: number; wide: boolean }
+/** The terminals whose clipboard and links are tried: the families that the SDK's own probe asks (src/posix_host.c). */
+function extended(): boolean {
+  return /^(xterm|screen|tmux|rxvt|alacritty|foot|kitty|wezterm|konsole|st|putty)(-|$)/.test(process.env["TERM"] ?? "");
+}
 
-/** Writes frames at an origin, only the cells that changed, one synchronized write per frame. At the end of a
- * synchronized frame tmux paints its whole pane again: in tmux it writes the changes alone. */
+/** Shows the screen in the middle of the terminal with the SDK's differential presenter: the cells that changed and,
+ * where the terminal answers that it has them, the pixels of pictures. */
 class Presenter {
-  readonly mode: ColorMode;
-  readonly palette: readonly Color[];
-  readonly nearestCache = new Map<number, number>();
-  previous: (Shown | undefined)[] = [];
-  known = false;
-  origin = { x: 0, y: 0 };
-  readonly begin = process.env["TMUX"] ? "" : `${ESC}[?2026h`;
-  readonly end = process.env["TMUX"] ? "" : `${ESC}[?2026l`;
+  /** The terminal is of a kind that knows more than the least. */
+  readonly extended = extended();
+  readonly diff: AnsiDiff;
+  readonly decoder: InputDecoder;
+  readonly window: OffscreenFrame;
+  /** At the end of a synchronized frame tmux paints its whole pane again: it gets the changes alone. */
+  readonly synchronized = !process.env["TMUX"];
+  readonly fixed: AnsiOptions;
+  pictures: TerminalPictures;
+  /** The terminal was asked how it shows pictures and has not answered; and is to be asked once more, for its font may
+   * be another. */
+  asking = false;
+  again = false;
 
-  constructor(sdk: Argand, mode: ColorMode) {
-    this.mode = mode;
-    this.palette = mode === "indexed" ? sdk.xterm256Palette() : [];
+  constructor(sdk: Argand, decoder: InputDecoder) {
+    this.decoder = decoder;
+    this.diff = sdk.createAnsiDiff();
+    this.window = sdk.createOffscreenFrame({ columns: 0, rows: 0 });
+    this.fixed = { matte: black, palette: sdk.xterm256Palette(),
+      capabilities: { color: colorMode(), interactive: true, utf8: true, halfBlocks: true, braille: true, links: this.extended } };
+    // Pictures have numbers that all programs in a terminal share: begin somewhere of our own.
+    this.pictures = { way: this.extended ? "ask" : "characters", firstId: (Math.imul(process.pid ^ Date.now(), 0x9e3779b1) >>> 8) | 1 };
   }
 
-  invalidate(): void {
-    this.known = false;
+  get options(): AnsiOptions {
+    return { ...this.fixed, capabilities: { ...this.fixed.capabilities, pictures: this.pictures } };
   }
 
-  present(frame: Frame, origin: { x: number; y: number }): string {
+  /** The pixels of a cell, zero while they are unknown. Pictures keep their shape by it. */
+  get cell(): Size {
+    return this.pictures.cell ?? { columns: 0, rows: 0 };
+  }
+
+  /** Ask the terminal how it shows pictures. Its answer comes with the input. */
+  ask(now: bigint): void {
+    if (!this.extended) return;
+    this.again = this.asking;
+    if (this.asking) return;
+    this.asking = true;
+    this.decoder.askPictures(now, writeAll);
+  }
+
+  /** Take the answer once it is there. Until then pictures are characters. */
+  settle(now: bigint): void {
+    if (!this.asking) return;
+    const { answer, pictures } = this.decoder.picturesAnswered(now, writeAll, this.pictures);
+    if (answer === "waiting") return;
+    this.asking = false;
+    if (this.again) this.ask(now);
+    // A terminal that once said how, and is too busy to say it again, still shows them that way.
+    else if (answer === "answered" || this.pictures.way === "ask") this.pictures = pictures;
+  }
+
+  /** The terminal has another size: the next frame writes every cell. */
+  resized(now: bigint): void {
+    this.diff.invalidate();
+    this.ask(now);
+  }
+
+  present(frame: Frame, window: Size, origin: { x: number; y: number }): void {
     const { columns, rows } = frame.size;
-    if (origin.x !== this.origin.x || origin.y !== this.origin.y) {
-      this.origin = origin;
-      this.known = false;
+    let shown = frame;
+    if (columns !== window.columns || rows !== window.rows) {
+      this.window.resize({ columns: 0, rows: 0 }); // emptied first: what was there would show through
+      this.window.resize(window);
+      this.window.surface().compose([{ source: frame, position: origin, region: { origin: { x: 0, y: 0 },
+        size: { columns: Math.min(columns, window.columns), rows: Math.min(rows, window.rows) } } }]);
+      shown = this.window;
     }
-    let out = this.begin;
-    const header = out.length;
-    if (!this.known) out += `${ESC}[0m${ESC}[2J`;
-    let fg = -1, bg = -1, cx = -1, cy = -1;
-    const cells: (Shown | undefined)[] = new Array(columns * rows);
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < columns; x++) {
-        const cell = frame.cell({ x, y });
-        if (cell.lead.x !== x || cell.lead.y !== y) continue;
-        const back = over(black, cell.style.background);
-        const visible = cell.glyph.length > 0 && cell.style.foreground[3] !== 0 && !/[\x00-\x1f\x7f]/.test(cell.glyph);
-        const shown: Shown = { glyph: visible ? cell.glyph : " ", fg: visible ? packed(over(back, cell.style.foreground)) : 0,
-          bg: packed(back), wide: visible && cell.columns === 2 };
-        cells[y * columns + x] = shown;
-        const before = this.previous[y * columns + x];
-        if (this.known && before && before.glyph === shown.glyph && before.fg === shown.fg && before.bg === shown.bg) continue;
-        if (cy !== y || cx !== x) out += `${ESC}[${y + 1 + origin.y};${x + 1 + origin.x}H`;
-        if (this.mode !== "mono") {
-          if (shown.fg !== fg && shown.glyph !== " ") { out += this.sgr(38, shown.fg); fg = shown.fg; }
-          if (shown.bg !== bg) { out += this.sgr(48, shown.bg); bg = shown.bg; }
-        }
-        out += shown.glyph;
-        cx = x + (shown.wide ? 2 : 1);
-        cy = y;
-        if (cx >= columns) cx = -1;
-      }
-    }
-    this.previous = cells;
-    this.known = true;
-    return out.length === header ? "" : out + this.end;
+    this.diff.present(shown, this.options, writeAll, this.synchronized);
   }
 
-  sgr(plane: number, rgb: number): string {
-    if (this.mode === "truecolor") return `${ESC}[${plane};2;${rgb >>> 16 & 255};${rgb >>> 8 & 255};${rgb & 255}m`;
-    return `${ESC}[${plane};5;${this.nearest(rgb)}m`;
+  /** Take the pictures back, before the terminal is left. */
+  drop(): void {
+    this.diff.dropPictures(this.options, writeAll);
   }
 
-  /** The xterm-256 index closest to rgb; the first sixteen follow the terminal's theme, so they are not candidates. */
-  nearest(rgb: number): number {
-    const cached = this.nearestCache.get(rgb);
-    if (cached !== undefined) return cached;
-    const r = rgb >>> 16 & 255, g = rgb >>> 8 & 255, b = rgb & 255;
-    let best = 16, distance = Infinity;
-    for (let index = 16; index < this.palette.length; index++) {
-      const c = this.palette[index]!;
-      const d = (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2;
-      if (d < distance) { best = index; distance = d; }
-    }
-    this.nearestCache.set(rgb, best);
-    return best;
+  close(): void {
+    this.diff.close();
+    this.window.close();
   }
 }
 
@@ -260,23 +285,26 @@ function sceneInput(input: Input, origin: { x: number; y: number }): SceneInput 
   }
 }
 
-const quits = (input: Input): boolean =>
-  input.kind === EventKind.key && ((input.key.modifiers ?? 0) & KeyModifier.control) !== 0 &&
-  (input.key.code === 0x71 || input.key.code === 0x63) && (input.key.state ?? 0) !== KeyState.release;
+/** Ctrl+Q leaves; Ctrl+C copies what is selected, and leaves when nothing is. */
+function ends(input: Input): "leave" | "copy" | undefined {
+  if (input.kind !== EventKind.key || !((input.key.modifiers ?? 0) & KeyModifier.control) || input.key.state === KeyState.release) return undefined;
+  return input.key.code === 0x71 ? "leave" : input.key.code === 0x63 ? "copy" : undefined;
+}
 
 async function terminal(app: App, sdk: Argand): Promise<number> {
   if (!process.stdin.isTTY || !process.stdout.isTTY || !process.stdin.setRawMode) {
     process.stderr.write(`${app.options.title} needs a terminal on stdin and stdout (or --dump PATH)\n`);
     return 1;
   }
-  const presenter = new Presenter(sdk, colorMode());
   const decoder = sdk.createInputDecoder();
+  const presenter = new Presenter(sdk, decoder);
   const queue: Input[] = [];
   let quit = false, inside = true, status = 0;
   const restore = (): void => {
     if (!inside) return;
     inside = false;
-    try { process.stdin.setRawMode?.(false); } catch { /* the terminal may be gone */ }
+    try { presenter.drop(); } catch { /* the terminal may be gone */ }
+    try { process.stdin.setRawMode?.(false); } catch { /* likewise */ }
     try { writeAll(leave); } catch { /* likewise */ }
   };
   const abort = (code: number) => (): void => { restore(); process.exit(code); };
@@ -297,10 +325,11 @@ async function terminal(app: App, sdk: Argand): Promise<number> {
   };
   process.stdin.on("data", (chunk: Uint8Array) => read(chunk));
   process.stdin.on("end", () => { quit = true; });
-  process.stdout.on("resize", () => presenter.invalidate());
+  process.stdout.on("resize", () => presenter.resized(micro() - epoch));
   writeAll(enter);
   process.stdin.setRawMode(true);
   process.stdin.resume();
+  presenter.ask(micro() - epoch);
   let next = performance.now();
   try {
     while (!quit) {
@@ -311,16 +340,24 @@ async function terminal(app: App, sdk: Argand): Promise<number> {
       const origin = { x: Math.max(0, Math.floor((window.columns - app.options.columns) / 2)),
         y: Math.max(0, Math.floor((window.rows - app.options.rows) / 2)) };
       for (const input of queue.splice(0)) {
-        if (quits(input)) { quit = true; break; }
-        const event = sceneInput(input, origin);
-        if (event) {
-          try { app.scene.dispatch(now, event, { traverseFocus: true }); } catch { /* a refused event changes nothing */ }
-        }
+        const end = ends(input);
+        if (end === "leave") { quit = true; break; }
+        const event: SceneInput | undefined = end ? { kind: "copy" } : sceneInput(input, origin);
+        if (!event) continue;
+        try {
+          const report = app.scene.dispatch(now, event, { traverseFocus: true, clipboard: true });
+          if (end && !report.consumed) { quit = true; break; }
+          if (report.copied && presenter.extended) sdk.copyToTerminal(app.scene.copied, bytes => writeAll(bytes));
+          // A paste key the screen did not use pastes the program's own copy; the terminal pastes what others copied.
+          if (input.kind === EventKind.key && !report.consumed && sdk.clipboardKey(input.key) === "paste" && app.scene.copied)
+            app.scene.dispatch(now, { kind: "paste", text: app.scene.copied }, { traverseFocus: true, clipboard: true });
+        } catch { /* a refused event changes nothing */ }
       }
       if (quit) break;
+      presenter.settle(now);
+      app.scene.cellPixels = presenter.cell;
       app.step(now, false);
-      const bytes = presenter.present(app.frame, origin);
-      if (bytes) writeAll(bytes);
+      presenter.present(app.frame, window, origin);
       next += 1000 / 60;
       const wait = next - performance.now();
       if (wait < -100) next = performance.now();
@@ -333,6 +370,7 @@ async function terminal(app: App, sdk: Argand): Promise<number> {
   } finally {
     process.stdin.pause();
     restore();
+    presenter.close();
     decoder.close();
   }
   return status;

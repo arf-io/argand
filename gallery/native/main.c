@@ -1234,11 +1234,11 @@ static int run_terminal(App *app)
     caps.interactive = true;
     caps.pointer = true;
     caps.bracketed_paste = true;
-    /* A terminal of 256 colours (TERM=xterm-256color without COLORTERM) is written in the reference xterm palette;
-     * the host refuses indexed colour without one. It is borrowed until the host closes, below. */
+    /* A terminal of 256 colours is written in the reference xterm palette. It is borrowed until the host closes, below. */
     ArgandRgba indexed[ARGAND_XTERM256_COLORS];
     argand_xterm256_palette(indexed, ARGAND_XTERM256_COLORS);
     const ArgandPosixHostOptions options = {.input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = caps,
+                                            .color_reason = probe.color_reason, .ask_color = probe.ask_color,
                                             .palette = {indexed, ARGAND_XTERM256_COLORS},
                                             .matte = RGB(SCREEN), .motion = app->motion, .output_timeout_ms = 200,
                                             .alternate_screen = true, .hide_cursor = true, .report_focus = true, .catch_signals = true,

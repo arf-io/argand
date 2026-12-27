@@ -25,7 +25,8 @@ same rules:
 
 The library is `Argand::web_host`, built on POSIX platforms when the
 configure step finds Python 3 (it generates the page from
-`gallery/web/glyph-geometry.mjs`, `glyphs.mjs` and `canvas.mjs`). Turn it off with
+`gallery/web/glyph-geometry.mjs`, `glyphs.mjs`, `canvas.mjs`, `clipboard.mjs`,
+`keys.mjs` and `links.mjs`). Turn it off with
 `-DARGAND_BUILD_WEB_HOST=OFF`.
 
 ## Options
@@ -39,6 +40,12 @@ configure step finds Python 3 (it generates the page from
 | `view_only` | input allowed | Discards every browser's input except the lead's `resize`. |
 | `size`, `min_size`, `max_size` | follow the first browser; 20x6; 400x120 | DRIVE only; at most 1024x512 and 50,000 cells on the wire. |
 | `matte`, `motion` | black, full motion | As the terminal host's. |
+| `links` | off | What the program links is a link on the page: the pointer shows the address and a click opens it in a new tab. `http`, `https` and `mailto` only. |
+| `clipboard` | off | The browser's copy, cut and select all reach the focus, and what it copied goes to the clipboard of the browser that asked. |
+| `link_bytes`, `page_link_bytes` | 2083; 262,144 | The longest address, and all addresses of one screen together. What does not fit is plain text. |
+| `clipboard_bytes` | 1,048,576 | The longest text a browser gets to copy. A longer one is `TOO_LONG` in the step. |
+| `key_release` | off | Browsers tell when a key is let go, and the tree knows [which keys are down](keys.md). |
+| `fingers` | off | Each [finger](fingers.md) is a pointer of its own, and every pointer says what it is, how hard it is pressed and how far it went. |
 | `max_clients` | 8 | Browsers at once. |
 | `max_pending` | 64 | HTTP connections not yet a browser's; at capacity a new one replaces the earliest. |
 | `reserved_key`, `after_input` | none | As the terminal host's callbacks; a failure drops that event only. |
@@ -64,6 +71,19 @@ not in a log, and never open `localhost` (another user can own `::1` on
 the same port). Under OPEN, any local user or process can watch the screen
 and type into the application. The [contract](../CONTRACTS.md#web-host)
 states all of it, with the MIRROR caller contract.
+
+## Links and copying
+
+Turn on `links` and `clipboard`, and the page behaves as people expect of a
+page. A browser copies only when its person does, so what one browser copies
+never lands on the clipboard of another, nor on the terminal's beside it. The
+page has no menu of its own for it: the keys work, and so do the entries of
+the browser's Edit menu where it has one. What the program copies by itself,
+without anyone's key, goes to no browser, because browsers refuse a page that
+writes to the clipboard on its own.
+[Links and copying](links-and-copy.md) has the rest.
+
+A [picture](pictures.md) is drawn with characters on the page.
 
 ## In an application
 
@@ -124,4 +144,4 @@ ssh -o ExitOnForwardFailure=yes -L 127.0.0.1:8800:127.0.0.1:8800 the-host
 | `web_host_page` | The committed `src/web_host_page.html` is what the generator makes, and the generator refuses imports and exports it cannot inline |
 | `kit_serve` (applications) | The Gallery and Argand Stage with `--serve` and `--web-only` on a pseudoterminal; `--web-only` with no terminal exits 2 and writes no address; the refused ports |
 
-Run the real-browser fixture against an installed SDK example with `python3 -I tests/consumer/web_host_browser.py /path/to/web-mirror`. It checks that Chromium displays a frame and that a keypress reaches the application.
+Run the real-browser fixture against an installed SDK example with `python3 -I tests/consumer/web_host_browser.py /path/to/web-mirror`. It checks that Chromium displays a frame and that a keypress reaches the application. `python3 -I tests/consumer/web_page.py build/argand_web_host_probe` does the same for links and copying, with a clipboard of its own.

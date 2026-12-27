@@ -502,7 +502,7 @@ class Geometry:
         return (left + right) // 2, (top + bottom) // 2
 
 
-SPECIAL = {(x, 0) for x in range(8)} | {(0, 2), (1, 2)} | {(x, 3) for x in range(8)} | {(x, 4) for x in range(6)} | \
+SPECIAL = {(x, y) for x in range(8) for y in (0, 1)} | {(0, 2), (1, 2)} | {(x, 3) for x in range(8)} | {(x, 4) for x in range(6)} | \
     {(0, 5), (1, 5)} | {(x, 6) for x in range(7)} | {(x, 7) for x in range(7)}
 
 
@@ -584,6 +584,24 @@ def geometry_checks(picture, geo, name):
     check(name + ": a translucent foreground is flattened over its background in linear light (%s)" % (mixed,),
           near(block, mixed), block)
     check(name + ": text cells are not blank", all(geo.ink(picture, x, 0, 1, base(x, 0)) > 0 for x in range(8) if "GTK host"[x] != " "))
+    # Letters: how much of a cell is ink, and the rows that are ink from edge to edge.
+    def weight(x):
+        left, top, right, bottom = geo.box(x, 1)
+        return sum(abs(p - q) for yy in range(top, bottom) for xx in range(left, right) for p, q in zip(picture.pixel(xx, yy), base(x, 1)))
+
+    def lines(x, columns=1):
+        left, top, right, bottom = geo.box(x, 1, columns)
+        return [round((yy - top) / (bottom - top), 2) for yy in range(top, bottom) if all(picture.pixel(xx, yy) == (250, 250, 230) for xx in range(left, right))]
+
+    def shape(x):
+        left, top, right, bottom = geo.box(x, 1)
+        return [[max(abs(p - q) for p, q in zip(picture.pixel(xx, yy), base(x, 1))) > 60 for xx in range(left, right)] for yy in range(top, bottom)]
+    check(name + ": a bold letter has more ink", weight(1) > weight(0) * 1.1 > 0, (weight(0), weight(1)))
+    check(name + ": a slanted letter has another shape", shape(3) != shape(2) and weight(3) > 0)
+    under, struck, both = lines(4), lines(5), lines(6, 2)
+    check(name + ": an underlined space is a line below, a struck one a line in the middle",
+          under and struck and min(under) > 0.75 and all(0.4 < y < 0.7 for y in struck) and not lines(0) and not lines(1), (under, struck))
+    check(name + ": the lines of a wide glyph go through both of its cells", both == struck + under, both)
     # The glyphs are in the foreground colour the frame gave them (250, 250, 230), not just different from the background.
     def near_fg(cx):
         left, top, right, bottom = geo.box(cx, 0)
@@ -1537,6 +1555,14 @@ def group_extra(env, work, x, binary):
     # right to record: on a busy machine the focus comes back after the repeats have begun (0.66 seconds after
     # the press), and the check below then finds that key released a second time.
     x.key_edge("b", False)
+    # Two keys at once, and where they are.
+    x.focus(window)
+    start = len(probe.lines)
+    sent(lambda: (x.key_edge("w", True), x.key_edge("d", True), x.key_edge("w", False), x.key_edge("d", False)))
+    held = [line for line in probe.lines[start:] if line.startswith("H")]
+    # (A repeat of the second key may stand between them.)
+    check("keyboard: the keys that are down are known together, with their places",
+          "H 119 at 119 100 at 100" in held and held[-2:] == ["H 100 at 100", "H"], held)
     # A key is released as the key that was pressed: Shift+1 is "!", Shift is let go of first, and the 1 is released.
     x.focus(window)
     events = sent(lambda: (x.key_edge("Shift_L", True), x.key_edge("1", True), x.key_edge("Shift_L", False), x.key_edge("1", False)))
@@ -1656,6 +1682,20 @@ def group_text(env, work, x, binary):
     probe.ask("primary selected", "CLIP")
     events, _ = until(lambda: (x.key_edge("Shift_L", True), x.button(2, True), x.button(2, False), x.key_edge("Shift_L", False)), paste_line("8 selected"))
     check("paste: Shift and the middle button paste the primary selection and are not a click", "E paste 8 selected" in events and not any(e.startswith("E down") or e.startswith("E up") for e in events), events)
+    # Copy: what is copied in the tree is on the desktop's clipboard, and nothing else is.
+    probe.ask("clip from before", "CLIP")
+    events = sent(lambda: x.key("c", ["Control_L", "Shift_L"]))
+    check("copy: without the policy the copy key is a key", any(e.startswith("E key") for e in events) and probe.ask("clipped", "CLIPPED") == "CLIPPED from before", events)
+    probe.ask("copies ", "COPIES")
+    events = sent(lambda: x.key("c", ["Control_L", "Shift_L"]))
+    check("copy: with nothing selected the clipboard stays", probe.ask("clipped", "CLIPPED") == "CLIPPED from before", events)
+    probe.ask("copies some \u00e9 text", "COPIES")
+    events = sent(lambda: x.key("c", ["Control_L", "Shift_L"]))
+    reply = probe.ask("clipped", "CLIPPED")
+    check("copy: a copy key puts what is selected on the clipboard", reply == "CLIPPED some \u00e9 text", (reply, events))
+    reply = probe.ask("copy by the program", "COPY")
+    probe.settle()
+    check("copy: what the program copies goes there too", reply == "COPY 0" and probe.ask("clipped", "CLIPPED") == "CLIPPED by the program", (reply, probe.lines[-5:]))
     check("the probe exits 0", probe.finish() == 0)
 
     # With the chords left to the application, nothing pastes by itself, and the application sees the keys and the button.
@@ -1811,6 +1851,9 @@ def group_unit(env, work, x, binary):
     run = subprocess.run([binary, "no-display"], env=bare, cwd=work, capture_output=True, timeout=120)
     sys.stdout.write(run.stdout.decode())
     check("unit: with no display open reports UNSUPPORTED_CAPABILITY and leaves nothing", run.returncode == 0, run.stderr.decode()[-800:])
+    run = subprocess.run([binary, "fingers"], env=bare, cwd=work, capture_output=True, timeout=120)
+    sys.stdout.write(run.stdout.decode())
+    check("unit: fingers become pointers of their own", run.returncode == 0 and b"PASS fingers" in run.stdout, run.stderr.decode()[-800:])
 
 
 GROUPS = {"unit": group_unit, "render": group_render, "input": group_input, "close": group_close,

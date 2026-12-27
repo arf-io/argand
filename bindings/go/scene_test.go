@@ -210,3 +210,23 @@ func TestSceneGoOpsAndCallbacks(t *testing.T) {
 		t.Fatalf("closing the scene's tree = %v", err)
 	}
 }
+
+func TestSceneNamesWhatNobodySees(t *testing.T) {
+	scene, err := NewScene(nil)
+	mustOK(t, err)
+	defer scene.Close()
+	mustOK(t, scene.Command(`[{"op":"box","id":"page","kind":"column"},{"op":"label","id":"ghost","parent":"page","text":"boo","foreground":"#00000000"},{"op":"label","id":"seen","parent":"page","text":"here","foreground":"#ffffff"}]`))
+	_, err = scene.Render(Size{40, 8})
+	mustOK(t, err)
+	blank, err := scene.Blank()
+	mustOK(t, err)
+	if blank != `[{"id":"ghost","op":"label","why":"nothing-drawn","bounds":[0,0,3,1]}]` {
+		t.Fatalf("blank = %s", blank)
+	}
+	mustOK(t, scene.Command(`{"op":"label","id":"ghost","foreground":"#ffffff"}`))
+	_, err = scene.Render(Size{40, 8})
+	mustOK(t, err)
+	if blank, err = scene.Blank(); err != nil || blank != "[]" {
+		t.Fatalf("blank = %s, %v", blank, err)
+	}
+}

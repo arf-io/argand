@@ -1,4 +1,5 @@
 #include "cell_fit_internal.h"
+#include "animation_internal.h"
 #include "canvas_internal.h"
 #include "plot_internal.h"
 #include "property_internal.h"
@@ -7,6 +8,7 @@
 #include <math.h>
 #include <string.h>
 #include "argand_math.h"
+#include "reading_internal.h"
 
 typedef struct Plot {
     ArgandAllocator allocator;
@@ -41,7 +43,7 @@ static ArgandResult validate(const ArgandPlotOptions *options)
 {
     if (!options || options->kind < ARGAND_PLOT_BARS || options->kind > ARGAND_PLOT_EDGES ||
         !argand_sampling_valid(options->sampling) ||
-        options->reveal.easing < ARGAND_LINEAR || options->reveal.easing > ARGAND_BOUNCE_OUT ||
+        !argand_easing_valid(options->reveal.easing) ||
         (options->count && !options->data) || (options->kind == ARGAND_PLOT_EDGES && options->count % 2) ||
         !argand_plot_aspect_valid(options->cell_aspect)) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (options->reveal.style < ARGAND_PLOT_REVEAL_WIPE || options->reveal.style > ARGAND_PLOT_REVEAL_GROW ||
@@ -140,7 +142,7 @@ double argand_plot_reveal_at(ArgandPlotReveal reveal, ArgandTimeUs now, ArgandMo
     if (motion == ARGAND_MOTION_REDUCED || !reveal.duration_us) return 1;
     const ArgandTween tween = {.from=0,.to=1,.duration_us=reveal.duration_us,.delay_us=reveal.start_us,.easing=reveal.easing,.repeat=ARGAND_ONCE};
     ArgandAnimationSample sample;
-    return argand_tween_sample(&tween,now,&sample) == ARGAND_OK ? sample.value : 0;
+    return argand_tween_sample(&tween,now,&sample) == ARGAND_OK ? fmin(sample.value,1) : 0;
 }
 
 ArgandTimeUs argand_plot_cadence(ArgandTimeUs ink, ArgandPlotPaint paint)
@@ -151,7 +153,7 @@ ArgandTimeUs argand_plot_cadence(ArgandTimeUs ink, ArgandPlotPaint paint)
 
 bool argand_plot_reveal_valid(ArgandPlotReveal reveal)
 {
-    return reveal.easing >= ARGAND_LINEAR && reveal.easing <= ARGAND_BOUNCE_OUT &&
+    return argand_easing_valid(reveal.easing) &&
            reveal.style >= ARGAND_PLOT_REVEAL_WIPE && reveal.style <= ARGAND_PLOT_REVEAL_GROW &&
            reveal.duration_us <= UINT64_MAX - reveal.start_us;
 }
@@ -624,6 +626,7 @@ ArgandResult argand_plot_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMoun
     ArgandNodeId node;
     result = argand_tree_mount(tree,parent,&plot_ops,state,mount,&node);
     if (result == ARGAND_RESULT_OK) {
+        argand_tree_describes(tree,node,argand_reading_drawing);
         argand_property_stock_table(tree,node,properties,sizeof(properties)/sizeof(*properties));
         *out = node;
     } else {

@@ -8,7 +8,7 @@ characters, in a terminal as in a window. The wheel has it when it was built wit
     except NativeError:
         pass    # none here: a shader shows what its element names beside it, a model is drawn by the processor
 
-It is OpenGL ES 3, found while the program runs. One thread uses it.
+It is OpenGL ES 3, or on macOS the OpenGL 4.1 that the system has, found while the program runs. One thread uses it.
 """
 
 from ._base import NativeError, check, ensure_abi

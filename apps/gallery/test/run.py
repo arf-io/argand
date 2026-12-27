@@ -8,7 +8,7 @@ click, drag, wheel, dump). Its first lines say `# exhibit ID` and may say
 `# size CxR`, and `# hall` to start in the hall in front of the exhibit
 rather than inside it. The Gallery opens at the exhibit, steps inside (the piece is
 the whole window, so script coordinates are the exhibit's cells) and runs
-the script in a fresh directory with AK_TRACE set; then the check named
+the script in a fresh directory with ARGAND_KIT_TRACE set; then the check named
 NAME below reads the dumps and fails with a reason. Any command the
 exhibit's scene refused fails every test.
 
@@ -27,17 +27,21 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The Gallery under test is built against an SDK with the sanitizers (--sanitized), which slow every access: an
+# exhibit's session that takes 343 seconds plainly took 496 and then 728 seconds with them on the same runner.
+SANITIZED = 1
 
 
 def patient(seconds):
     """A time limit chosen for a free machine, stretched by how overcommitted this one is now: load over
     processors, at least 1 and at most 10 (the same rule as tools/gallery/chrome.mjs). On a runner with 142
     ready to run on 32 processors, Argand Stage's check of every choice ran past its 600 seconds with nothing
-    wrong in it. Limits only, never a measurement. Where the load cannot be read, the limit is as written."""
+    wrong in it. Limits only, never a measurement. Where the load cannot be read, the limit is as written. A
+    sanitized Gallery has three times as long."""
     try:
-        return seconds * min(max(os.getloadavg()[0] / (os.cpu_count() or 1), 1), 10)
+        return seconds * SANITIZED * min(max(os.getloadavg()[0] / (os.cpu_count() or 1), 1), 10)
     except (AttributeError, OSError):
-        return seconds
+        return seconds * SANITIZED
 
 
 class Failure(Exception):
@@ -167,7 +171,7 @@ def check_oblique(work, out):
     with open(os.path.join(steady, 'oblique.script'), 'w') as f:
         f.write(script)
     run = subprocess.run([a_gallery(), '--exhibit', 'oblique', '--inside', '--size', '120x36', '--script', 'oblique.script'], cwd=steady,
-                         env=dict(os.environ, AK_TRACE='1', AK_ANONYMOUS='1', HOME=steady), capture_output=True, text=True, timeout=patient(600))
+                         env=dict(os.environ, ARGAND_KIT_TRACE='1', ARGAND_KIT_ANONYMOUS='1', HOME=steady), capture_output=True, text=True, timeout=patient(600))
     expect(run.returncode == 0, f'the Gallery exited with {run.returncode}:\n{run.stdout}{run.stderr}')
     unchanged = dump(steady, 'oblique-steady')
     expect(find(unchanged, '\u276f speed') and not find(unchanged, '10.0'), 'the run without the keys raised the speed too')
@@ -270,6 +274,41 @@ def check_late(work, out):
     late_shows(work, 'late-show', 4)
 
 
+def light_of(grid):
+    """How much light comes from the floor, in cells of full white."""
+    grey = lambda color: sum((color >> shift & 255) for shift in (0, 8, 16)) / 765
+    return sum(max(grey(fg) if c > 32 else 0, grey(bg)) for at, (c, fg, bg) in grid.items() if 9 < at[1] < 34)
+
+
+def mirror_said(grid):
+    """What the readout at the top says about the mirror, or nothing."""
+    # A star may stand between the two words, after them, or touch one of them.
+    rows = [''.join(c if c.isascii() else ' ' for c in line).split() for line in screen(grid).split('\n')[:12]]
+    return next((word for row in rows if 'mirror' in row for word in row[row.index('mirror') + 1:] if word in ('clear', 'soft', 'off')), None)
+
+
+def check_late_mirror(work, out):
+    # The mirror ball reflects the stars: it is dark between them, and they run over it. m makes it glass, step by step.
+    clear, later, soft, plain, again = (late_shows(work, f'mirror-{name}', 5) for name in ('clear', 'later', 'soft', 'off', 'again'))
+    expect([mirror_said(grid) for grid in (clear, soft, plain, again)] == ['clear', 'soft', 'off', 'clear'], 'the keys do not say how the mirror is:\n' + screen(soft))
+    expect(light_of(clear) * 1.2 < light_of(soft) and light_of(soft) * 1.2 < light_of(plain), f'm changes nothing: {light_of(clear)}, {light_of(soft)}, {light_of(plain)}')
+    floor = lambda grid: {at: cell for at, cell in grid.items() if 9 < at[1] < 34}
+    expect(floor(clear) != floor(later), 'no star runs over the ball')
+    wire, points = dump(work, 'mirror-wire'), dump(work, 'mirror-points')
+    expect(model_cells(wire) and model_cells(points) and floor(wire) != floor(points), 'the ball has no lines or no points')
+    # The setting of the environment is how it begins, and a word that is none of the three says so.
+    gallery = os.path.abspath(sys.argv[sys.argv.index('--gallery') + 1])
+    script = os.path.join(work, 'mirror-set.script')
+    for word, said in (('off', 'off'), ('soft', 'soft'), ('foggy', 'clear')):
+        with open(script, 'w') as f:
+            f.write(f'wait 3200\ndump mirror-{word}-first.cells\n' + 'key n\n' * 5 + f'wait 2700\ndump mirror-{word}-set.cells\n')
+        run = subprocess.run([gallery, '--exhibit', 'orrery', '--inside', '--size', '120x36', '--script', script], cwd=work, env=dict(os.environ, ARGAND_KIT_ANONYMOUS='1', HOME=work, ARGAND_MIRROR=word), capture_output=True, text=True, timeout=patient(120))
+        expect(run.returncode == 0, f'{word}: the Gallery exited with {run.returncode}: {run.stdout}{run.stderr}')
+        first, grid = dump(work, f'mirror-{word}-first'), dump(work, f'mirror-{word}-set')
+        expect(mirror_said(grid) == said and mirror_said(first) is None, f'ARGAND_MIRROR={word} is not {said}:\n' + screen(grid))
+        expect(bool(find(first, 'ARGAND_MIRROR is clear')) == (word == 'foggy'), f'ARGAND_MIRROR={word}:\n' + screen(first))
+
+
 def check_late_own(work, out):
     own = dump(work, 'own-0')
     expect(find(own, 'own.obj') and find(own, 'came with you') and find(own, '1 / 13') and len(model_cells(own)) > 100, 'the model of one\'s own is not the first, or did not stay:\n' + screen(own))
@@ -279,7 +318,7 @@ def check_late_own(work, out):
     gallery = os.path.abspath(sys.argv[sys.argv.index('--gallery') + 1])
 
     def session(name, text=None, *options, obj=True):
-        path, env = os.path.join(work, f'{name}.obj'), dict(os.environ, AK_ANONYMOUS='1', HOME=work)
+        path, env = os.path.join(work, f'{name}.obj'), dict(os.environ, ARGAND_KIT_ANONYMOUS='1', HOME=work)
         env.pop('ARGAND_OBJ', None)
         if text is not None:
             with open(path, 'w') as f:
@@ -451,7 +490,7 @@ def check_logbook_open(work, out):
     # A log the system writes, where there is one: what it says, or that it needs sudo. Nothing of it is left running.
     if sys.platform.startswith('linux') and shutil.which('journalctl'):
         run = subprocess.run([a_gallery(), '--log', 'journal', '--size', '120x36', '--script', os.path.join(HERE, 'logbook_journal.txt')], cwd=work,
-                             env=dict(os.environ, AK_TRACE='1', AK_ANONYMOUS='1', HOME=work), capture_output=True, text=True, timeout=patient(600))
+                             env=dict(os.environ, ARGAND_KIT_TRACE='1', ARGAND_KIT_ANONYMOUS='1', HOME=work), capture_output=True, text=True, timeout=patient(600))
         expect(run.returncode == 0, f'the Gallery exited with {run.returncode}:\n{run.stdout}{run.stderr}')
         journal = dump(work, 'journal')
         expect(find(journal, "the system's journal") and (find(journal, 'sudo') or find(journal, ' LINES OVER ') or find(journal, 'ended without writing') or find(journal, 'written nothing')),
@@ -492,7 +531,7 @@ def check_palette_swatches(work, out):
 
 # ---- starwrite: the journal ------------------------------------------------------
 
-JOURNAL_TODAY = '2026-03-14'          # a Saturday; AK_TODAY fixes the room's date
+JOURNAL_TODAY = '2026-03-14'          # a Saturday; ARGAND_KIT_TODAY fixes the room's date
 SEED_TIME = 1700000000                # the modification time of every page the test puts in the journal
 JOURNAL_SEEDS = {
     '2026-03-13.txt': b'Rain all day. The harbour was grey and the ferry late.\n',
@@ -506,7 +545,7 @@ PRIVATE = ('tide', 'harbour', 'oranges', 'Rain all day', 'notebook', 'ferry', 'z
 
 
 def journal_directory(work):
-    """Where the room keeps the journal under AK_ANONYMOUS: under HOME, whatever XDG_DATA_HOME says."""
+    """Where the room keeps the journal under ARGAND_KIT_ANONYMOUS: under HOME, whatever XDG_DATA_HOME says."""
     return os.path.join(work, '.local', 'share', 'argand', 'journal-anonymous')
 
 
@@ -600,9 +639,8 @@ def check_starwrite(work, out):
         expect(open(os.path.join(where, name), 'rb').read() == content and info.st_mtime_ns == SEED_TIME * 10 ** 9 and stat.S_IMODE(info.st_mode) == 0o600,
                f'{name} was changed; a page that was only read, or cannot be read, is left as it was')
     expect(os.path.isdir(os.path.join(where, JOURNAL_DIRECTORY)) and not os.listdir(os.path.join(where, JOURNAL_DIRECTORY)), 'the directory in a page\'s place was changed')
-    both = ('argand', 'nocturne')  # earlier
-    expect(not any(os.path.exists(os.path.join(work, '.local', 'share', name, 'journal')) for name in both), 'the person\'s own journal path was used under AK_ANONYMOUS')
-    expect(not os.path.exists(os.path.join(work, 'decoy')), 'XDG_DATA_HOME was used under AK_ANONYMOUS')
+    expect(not os.path.exists(os.path.join(work, '.local', 'share', 'argand', 'journal')), 'the person\'s own journal path was used under ARGAND_KIT_ANONYMOUS')
+    expect(not os.path.exists(os.path.join(work, 'decoy')), 'XDG_DATA_HOME was used under ARGAND_KIT_ANONYMOUS')
     # nothing written or read goes out on stdout or stderr
     for word in PRIVATE:
         expect(word not in out, f'"{word}" from the journal was printed')
@@ -770,11 +808,58 @@ def check_hang(work, out):
     pass
 
 
+def check_collection(work, out):
+    first, end, sorted_rows = (dump(work, f'collection-{name}') for name in ('first', 'end', 'sorted'))
+    expect(find(first, 'NC-000001') and find(first, 'Brass compass'), 'the first accession did not draw')
+    expect(find(end, 'NC-100000') and find(end, 'ACC. NO.'), 'End did not reach the last accession with its header')
+    expect(find(sorted_rows, 'NC-100000') and find(sorted_rows, 'NC-099999') and not find(sorted_rows, 'NC-000001'),
+           'the descending table did not open at its highest accession')
+
+
+def check_postcard(work, out):
+    """Three cards, turned by keys and by a click. Without a terminal that shows pixels the pictures are characters."""
+    photo, film, turned, stamp, back, clicked = (dump(work, f'postcard-{name}') for name in ('photo', 'film', 'turned', 'stamp', 'back', 'clicked'))
+    for grid, words in ((photo, 'a photograph  1/3'), (film, 'a film  2/3'), (stamp, 'pixel art  3/3'), (back, 'pixel art  3/3'), (clicked, 'a photograph  1/3')):
+        expect(find(grid, words), f'the card is not "{words}":\n' + screen(grid))
+    for grid, words in ((photo, 'Yours, a cell'), (film, 'Yours, wide awake'), (stamp, 'Yours, unsmoothed')):
+        expect(find(grid, words), f'the card is not signed "{words}":\n' + screen(grid))
+    side = lambda grid: {at: cell for at, cell in grid.items() if 4 <= at[0] < 60 and 5 <= at[1] < 30}
+    colours = lambda grid: {ground for _, _, ground in side(grid).values()}
+    expect(len(colours(photo)) > 200, f'the photograph has {len(colours(photo))} colours')
+    moved = sum(side(film)[at] != side(turned)[at] for at in side(film))
+    expect(moved > 100, f'the film stands still: {moved} cells changed')
+    # Pixel art keeps the colours it was drawn in; nothing between two of them.
+    expect({0x262c60, 0x227a84, 0xffe082, 0xd63a3e} <= colours(stamp) and len(colours(stamp)) < 30, f'the stamp has {len(colours(stamp))} colours: {[hex(c) for c in colours(stamp)][:12]}')
+    expect(side(stamp) == side(back), 'the card before the first is not the last')
+
+
+def check_dictation(work, out):
+    """Letters that arrive: no mark is seen on the reading side while one comes, and the end stays in view."""
+    comes, whole, duck, atonce, top, end = (dump(work, f'dictation-{name}') for name in ('comes', 'whole', 'duck', 'atonce', 'top', 'end'))
+    edge = next(x for (x, y) in sorted(comes) if find({at: cell for at, cell in comes.items() if at[0] >= x}, 'AS YOU READ IT') is None) - 1
+    reading = lambda grid: {at: cell for at, cell in grid.items() if at[0] >= edge}
+    writing = lambda grid: {at: cell for at, cell in grid.items() if at[0] < edge}
+    expect(find(writing(comes), '**not**') and find(writing(comes), '- [x] salt'), 'the letter does not come with its marks:\n' + screen(comes))
+    for grid in (comes, whole, duck, atonce, top, end):
+        # The duck's shell has a || of its own.
+        for mark in ('**', '~~', '`', '# S', '## A') + (('|',) if grid is not duck and grid is not atonce else ()):
+            expect(not find(reading(grid), mark), f'"{mark}" is seen on the reading side:\n' + screen(grid))
+    expect(find(reading(comes), 'it is only long.') and not find(reading(comes), 'two chairs'), 'the letter is not on its way:\n' + screen(comes))
+    expect(find(reading(whole), 'Bring two chairs.') and find(reading(whole), 'opinion on carrots'), 'the letter did not come to its end:\n' + screen(whole))
+    expect(find(duck, 'letter 2/3') and find(reading(duck), 'from a duck') and not find(reading(duck), 'talk to'), 'the second letter does not come:\n' + screen(duck))
+    expect(find(reading(atonce), 'fix it before Sunday.') and find(reading(atonce), 'static int ducks(const Pond *pond)'), 'the rest did not come at once:\n' + screen(atonce))
+    expect(find(top, 'letter 1/3') and find(reading(top), 'Soup for nine'), 'home does not show the beginning:\n' + screen(top))
+    expect(find(reading(end), 'Bring two chairs.'), 'end does not show the end:\n' + screen(end))
+
+
 def check_player(work, out):
     """argand-play: one exhibit alone. Every one opens and draws, and the sheet is there with a look of its own."""
     for ident in order(HERE):
         grid = dump(work, f'{ident}-alone')
         expect(sum(1 for scalar, _, _ in grid.values() if scalar > 32) > 200, f'{ident} alone shows next to nothing:\n' + screen(grid))
+    # A feed knows the size of its very first frame: the journal's line of keys has room here and is there from the start.
+    journal = dump(work, 'starwrite-alone')
+    expect(find(journal, 'pgup pgdn day') and find(journal, 'ctrl+z undo'), 'the journal leaves its keys out, though they have room:\n' + screen(journal))
     made, sheet, kept = (dump(work, f'player-{i}') for i in range(3))
     expect(find(made, 'S I G N A L') and not find(made, 'L O O K'), 'the exhibit did not open alone:\n' + screen(made))
     expect(find(sheet, '\u276f sextants') and find(sheet, '\u00b7 Tidal'), 'the sheet is not on sextants and Tidal:\n' + screen(sheet))
@@ -797,15 +882,18 @@ def main():
     parser.add_argument('--test', required=True)
     parser.add_argument('--work')
     parser.add_argument('--keep', action='store_true')
+    parser.add_argument('--sanitized', action='store_true', help='the Gallery is built with the sanitizers')
     a = parser.parse_args()
+    global SANITIZED
+    SANITIZED = 3 if a.sanitized else 1
     gallery = os.path.abspath(a.gallery)
     source = os.path.abspath(a.source)
     work = a.work or tempfile.mkdtemp(prefix=f'gallery-{a.test}-')
     os.makedirs(work, exist_ok=True)
-    env = dict(os.environ, AK_TRACE='1', AK_ANONYMOUS='1', HOME=work)
+    env = dict(os.environ, ARGAND_KIT_TRACE='1', ARGAND_KIT_ANONYMOUS='1', HOME=work)
     if a.test in ('starwrite', 'starwrite_first'):
-        # a fixed date, and a data directory that the room must not use under AK_ANONYMOUS
-        env.update(AK_TODAY=JOURNAL_TODAY, XDG_DATA_HOME=os.path.join(work, 'decoy'))
+        # a fixed date, and a data directory that the room must not use under ARGAND_KIT_ANONYMOUS
+        env.update(ARGAND_KIT_TODAY=JOURNAL_TODAY, XDG_DATA_HOME=os.path.join(work, 'decoy'))
         seed_starwrite(work, seeded=a.test == 'starwrite')
     else:
         env.pop('XDG_DATA_HOME', None)
@@ -814,6 +902,7 @@ def main():
     if a.test == 'logbook_open':
         env['ARGAND_LOG'] = seed_logs(work, source)
     env.pop('ARGAND_OBJ', None)
+    env.pop('ARGAND_MIRROR', None)
     if a.test == 'late_own':
         env['ARGAND_OBJ'] = os.path.join(work, 'own.obj')
         with open(env['ARGAND_OBJ'], 'w') as f:

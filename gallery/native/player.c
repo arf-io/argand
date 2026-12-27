@@ -1,12 +1,12 @@
-/* Entry scenes. The runner's source is compiled here with its entry point
- * renamed, as gallery/wasm/gallery.c does, so the callbacks, stream
- * registration and input delivery are the runner's own. */
-#define main scene_json_main
-#include "../../examples/scene-json/main.c"
-#undef main
+/* Entry scenes. The vocabulary, the stream registration and the steps of a
+ * document are the scene-json runner's own. */
+#include "document.h"
+#include "runner_streams.h"
 
 #include "catalog.h"
 #include "player.h"
+
+#include <stdio.h>
 
 bool player_catalog_document(const ArgandJson *doc)
 {
@@ -50,32 +50,13 @@ static ArgandResult create(Player *p)
     return r;
 }
 
-static ArgandResult step(Player *p, uint32_t s)
+static void step(Player *p, uint32_t s)
 {
     const ArgandJson *doc = p->doc;
-    const bool plain = argand_json_token(doc, s)->type == ARGAND_JSON_OBJECT && argand_json_field(doc, s, "op") == ARGAND_JSON_NONE;
-    const uint32_t advance = argand_json_field(doc, s, "advance");
-    if (advance != ARGAND_JSON_NONE) return argand_scene_advance(p->scene, (ArgandTimeUs)argand_json_token(doc, advance)->number, ARGAND_MOTION_FULL);
-    static const char *const inputs[] = {"move", "press", "release", "text", "paste", "key"};
-    for (int k = 0; plain && k < 6; k++) {
-        const uint32_t input = argand_json_field(doc, s, inputs[k]);
-        if (input != ARGAND_JSON_NONE) return deliver(p->scene, p->size, doc, s, k, input, &p->held);
-    }
-    const ArgandFrame *ignored;
-    if (plain && argand_json_field(doc, s, "render") != ARGAND_JSON_NONE) return argand_scene_render(p->scene, p->size, &ignored);
-    const uint32_t click = plain ? argand_json_field(doc, s, "click") : ARGAND_JSON_NONE;
-    if (click != ARGAND_JSON_NONE) {
-        const ArgandCellPoint at = {(int32_t)argand_json_token(doc, click + 1)->number, (int32_t)argand_json_token(doc, click + 2)->number};
-        const ArgandTimeUs now = argand_scene_time(p->scene);
-        const ArgandEvent down = {.kind = ARGAND_EVENT_POINTER_DOWN, .at = now, .data = {.pointer = {.id = 1, .position = at, .button = ARGAND_BUTTON_PRIMARY, .pressed = ARGAND_BUTTON_PRIMARY, .has_position = true, .modifiers = 0}}};
-        const ArgandEvent up = {.kind = ARGAND_EVENT_POINTER_UP, .at = now, .data = {.pointer = {.id = 1, .position = at, .button = ARGAND_BUTTON_PRIMARY, .pressed = 0, .has_position = true, .modifiers = 0}}};
-        ArgandDispatchResult routed;
-        ArgandResult r = argand_scene_render(p->scene, p->size, &ignored);
-        if (!r) r = argand_scene_dispatch(p->scene, &down, (ArgandByteView){0}, NULL, &routed);
-        if (!r) r = argand_scene_dispatch(p->scene, &up, (ArgandByteView){0}, NULL, &routed);
-        return r;
-    }
-    return player_command(p, argand_json_span(doc, s));
+    char why[SCENE_WHY_BYTES];
+    const bool command = argand_json_token(doc, s)->type != ARGAND_JSON_OBJECT || argand_json_field(doc, s, "op") != ARGAND_JSON_NONE;
+    if (!command) { if (scene_step(p->scene, p->size, doc, s, &p->held, why, sizeof why)) fail(p, why); }
+    else if (player_command(p, argand_json_span(doc, s))) fail(p, argand_scene_error(p->scene));
 }
 
 ArgandResult player_play(Player *p, ArgandTimeUs time_us, ArgandMotionPolicy motion)
@@ -84,7 +65,7 @@ ArgandResult player_play(Player *p, ArgandTimeUs time_us, ArgandMotionPolicy mot
     for (; p->next != ARGAND_JSON_NONE; p->next = argand_json_after(p->doc, p->steps, p->next)) {
         const uint32_t advance = argand_json_field(p->doc, p->next, "advance");
         if (advance != ARGAND_JSON_NONE && argand_json_token(p->doc, advance)->number > (double)time_us) break;
-        if (step(p, p->next)) fail(p, argand_scene_error(p->scene));
+        step(p, p->next);
     }
     const ArgandResult r = argand_scene_advance(p->scene, time_us, motion);
     if (r) fail(p, argand_scene_error(p->scene));

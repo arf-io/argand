@@ -2,6 +2,7 @@
  * process CPU cost of the same sequence of input changes on each run. */
 #include "../../src/component_internal.h"
 #include "counting_allocator.h"
+#include <argand/cell_fit.h>
 #include <argand/controls.h>
 #include <argand/scene.h>
 #include <argand/widgets.h>
@@ -10,6 +11,7 @@
 #endif
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -241,11 +243,56 @@ static ArgandResult sample(const char *name, unsigned frames)
     return heap.live ? ARGAND_RESULT_CALLBACK_FAILED : result;
 }
 
+/* A plane of 200 by 60 cells that changes everywhere at each frame, fitted cell by cell from samples made before the clock
+ * starts: rings over a sweep of colors, so that next to no cell is of one color. "fit" is in true color, "fit-palette"
+ * for a terminal of xterm's 256 colors, each with the sets that zero is there: the finest, and
+ * quadrants, shades and braille. */
+enum { FIT_COLUMNS = 200, FIT_ROWS = 60, FIT_CELLS = FIT_COLUMNS * FIT_ROWS, FIT_POINTS = 32, FIT_PLANES = 4 };
+
+static bool fit_screen(const char *name) { return !strcmp(name, "fit") || !strcmp(name, "fit-palette"); }
+
+static ArgandRgba fit_sample(unsigned plane, unsigned x, unsigned y)
+{
+    const int dx = (int)x - FIT_COLUMNS * 2, dy = (int)y - FIT_ROWS * 4;
+    const unsigned ring = ((unsigned)(dx * dx + dy * dy) / 64 + plane * 32) % 128, up = ring < 64 ? ring * 4 : (127 - ring) * 4;
+    return (ArgandRgba){(uint8_t)(x * 255 / (FIT_COLUMNS * 4)), (uint8_t)up, (uint8_t)(255 - y * 255 / (FIT_ROWS * 8)), 255};
+}
+
+static ArgandResult sample_fit(const char *name, unsigned frames)
+{
+    ArgandRgba *points = malloc(sizeof *points * FIT_PLANES * FIT_CELLS * FIT_POINTS);
+    if (!points) return ARGAND_RESULT_ALLOCATION_FAILED;
+    for (unsigned i = 0; i < FIT_PLANES * FIT_CELLS * FIT_POINTS; ++i) {
+        const unsigned cell = i / FIT_POINTS % FIT_CELLS, point = i % FIT_POINTS;
+        points[i] = fit_sample(i / FIT_POINTS / FIT_CELLS, cell % FIT_COLUMNS * 4 + point % 4, cell / FIT_COLUMNS * 8 + point / 4);
+    }
+    ArgandCellFitOptions options = {.terminal.depth = strcmp(name, "fit") ? ARGAND_DEPTH_PALETTE : ARGAND_DEPTH_TRUECOLOR};
+    ArgandResult result = ARGAND_RESULT_OK;
+    uint64_t shapes = 0;
+    const clock_t start = clock();
+    for (unsigned frame = 0; !result && frame < frames; ++frame)
+        for (unsigned cell = 0; !result && cell < FIT_CELLS; ++cell) {
+            ArgandSampledCell out;
+            options.cell = (ArgandCellPoint){(int32_t)(cell % FIT_COLUMNS), (int32_t)(cell / FIT_COLUMNS)};
+            result = argand_cell_fit_for(points + ((size_t)(frame % FIT_PLANES) * FIT_CELLS + cell) * FIT_POINTS, (ArgandCellSize){4, 8}, &options, &out);
+            shapes += !result && !(out.glyph_size == 1 && out.glyph[0] == ' ');
+        }
+    const clock_t end = clock();
+    free(points);
+    if (!result && (start == (clock_t)-1 || end == (clock_t)-1 || end < start)) result = ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
+    if (!result)
+        printf("{\"screen\":\"%s\",\"frames\":%u,\"columns\":%d,\"rows\":%d,\"cells_fitted\":%" PRIu64 ",\"cells_with_a_shape\":%" PRIu64
+               ",\"cpu_seconds\":%.9f}\n",
+               name, frames, FIT_COLUMNS, FIT_ROWS, (uint64_t)frames * FIT_CELLS, shapes, (double)(end - start) / CLOCKS_PER_SEC);
+    else fprintf(stderr, "%s: result %d\n", name, (int)result);
+    return result;
+}
+
 int main(int argc, char **argv)
 {
     unsigned frames = 1000;
     if (argc != 2 && argc != 3) goto usage;
-    if (strcmp(argv[1], "quiet") && strcmp(argv[1], "dashboard") && !controls_screen(argv[1])
+    if (strcmp(argv[1], "quiet") && strcmp(argv[1], "dashboard") && !controls_screen(argv[1]) && !fit_screen(argv[1])
 #ifdef ARGAND_BENCH_SPATIAL
         && strcmp(argv[1], "sky")
 #endif
@@ -257,9 +304,9 @@ int main(int argc, char **argv)
         if (*end || !n || n > 1000000) goto usage;
         frames = (unsigned)n;
     }
-    return (controls_screen(argv[1]) ? sample_controls : sample)(argv[1], frames) != ARGAND_RESULT_OK;
+    return (fit_screen(argv[1]) ? sample_fit : controls_screen(argv[1]) ? sample_controls : sample)(argv[1], frames) != ARGAND_RESULT_OK;
 usage:
-    fputs("usage: argand-bench quiet|dashboard|bar|scroll|button|choice|label|large"
+    fputs("usage: argand-bench quiet|dashboard|bar|scroll|button|choice|label|large|fit|fit-palette"
 #ifdef ARGAND_BENCH_SPATIAL
           "|sky"
 #endif

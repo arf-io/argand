@@ -14,8 +14,8 @@ enum { GROUPS_MOST = 24, SCREEN_PACKS_MOST = 32 };
 
 /* Where a look comes from: a starter by its label, or a pack's component. */
 typedef struct From { char starter[64], pack[64], entry[64]; } From;
-typedef struct Look { char name[120]; From from; } Look;
-typedef struct Component { char name[64], what[300]; int group, first, count; } Component;
+typedef struct Look { char name[120], words[128]; From from; } Look;
+typedef struct Component { char name[64], what[300], words[256]; int group, first, count; } Component;
 /* Every name the list gives a thing under a component, its looks' "same" included: where a chain may end. */
 typedef struct Alias { From from; int component; } Alias;
 
@@ -46,6 +46,23 @@ static void text_of(const ArgandJson *j, uint32_t object, const char *key, char 
         out[0] = 0;
 }
 
+/* A list of words as one text, a space between them; one that does not fit is left out. */
+static void words_of(const ArgandJson *j, uint32_t object, char *out, size_t capacity)
+{
+    size_t used = 0;
+    out[0] = 0;
+    const uint32_t words = argand_json_field(j, object, "words");
+    for (uint32_t w = words == ARGAND_JSON_NONE ? ARGAND_JSON_NONE : argand_json_first(j, words); w != ARGAND_JSON_NONE; w = argand_json_after(j, words, w)) {
+        char word[64];
+        if (argand_json_token(j, w)->type != ARGAND_JSON_STRING || argand_json_string(j, w, word, sizeof word, NULL) != ARGAND_RESULT_OK) continue;
+        const size_t length = strlen(word), gap = used ? 1 : 0;
+        if (used + gap + length >= capacity) continue;
+        if (gap) out[used++] = ' ';
+        memcpy(out + used, word, length + 1);
+        used += length;
+    }
+}
+
 static void from_of(const ArgandJson *j, uint32_t object, From *from)
 {
     memset(from, 0, sizeof *from);
@@ -72,11 +89,12 @@ static bool alias_add(const From *from, int component, int *capacity)
     return true;
 }
 
-static bool look_add(const char *name, const From *from, int *capacity)
+static bool look_add(const char *name, const char *words, const From *from, int *capacity)
 {
     if (!grow((void **)&list.looks, list.look_count, capacity, sizeof *list.looks)) return false;
     Look *look = &list.looks[list.look_count++];
     snprintf(look->name, sizeof look->name, "%s", name);
+    snprintf(look->words, sizeof look->words, "%s", words);
     look->from = *from;
     return true;
 }
@@ -109,15 +127,17 @@ static void read_list(void)
         memset(component, 0, sizeof *component);
         text_of(j, c, "name", component->name, sizeof component->name);
         text_of(j, c, "what", component->what, sizeof component->what);
+        words_of(j, c, component->words, sizeof component->words);
         component->group = g;
         component->first = list.look_count;
         const uint32_t looks = argand_json_field(j, c, "looks");
         for (uint32_t l = looks == ARGAND_JSON_NONE ? ARGAND_JSON_NONE : argand_json_first(j, looks); ok && l != ARGAND_JSON_NONE; l = argand_json_after(j, looks, l)) {
-            char name[96];
+            char name[96], words[128];
             From from;
             text_of(j, l, "name", name, sizeof name);
+            words_of(j, l, words, sizeof words);
             from_of(j, argand_json_field(j, l, "from"), &from);
-            ok = look_add(name, &from, &look_capacity) && alias_add(&from, index, &alias_capacity);
+            ok = look_add(name, words, &from, &look_capacity) && alias_add(&from, index, &alias_capacity);
             /* The same thing under another name is one look; a setting of it is a look of its own. */
             const uint32_t same = argand_json_field(j, l, "same");
             for (uint32_t s = same == ARGAND_JSON_NONE ? ARGAND_JSON_NONE : argand_json_first(j, same); ok && s != ARGAND_JSON_NONE; s = argand_json_after(j, same, s)) {
@@ -133,7 +153,7 @@ static void read_list(void)
                 text_of(j, s, "name", setting, sizeof setting);
                 from_of(j, argand_json_field(j, s, "from"), &also);
                 snprintf(both, sizeof both, "%s, %s", name, setting);
-                ok = look_add(both, &also, &look_capacity) && alias_add(&also, index, &alias_capacity);
+                ok = look_add(both, words, &also, &look_capacity) && alias_add(&also, index, &alias_capacity);
             }
         }
         component->count = list.look_count - component->first;
@@ -206,6 +226,20 @@ int catalog_count(void) { read_list(); return list.count; }
 int catalog_group_of(int component) { read_list(); return component >= 0 && component < list.count ? list.components[component].group : -1; }
 const char *catalog_name(int component) { read_list(); return component >= 0 && component < list.count ? list.components[component].name : ""; }
 const char *catalog_what(int component) { read_list(); return component >= 0 && component < list.count ? list.components[component].what : ""; }
+
+bool catalog_answers(const char *starter, const char *wanted)
+{
+    read_list();
+    if (list.failed || !starter[0]) return false;
+    for (int k = 0; k < list.alias_count; ++k) {
+        if (strcmp(list.aliases[k].from.starter, starter)) continue;
+        const Component *c = &list.components[list.aliases[k].component];
+        if (studio_text_has(list.groups[c->group], wanted) || studio_text_has(c->name, wanted) || studio_text_has(c->words, wanted)) return true;
+    }
+    for (int k = 0; k < list.look_count; ++k)
+        if (!strcmp(list.looks[k].from.starter, starter) && (studio_text_has(list.looks[k].name, wanted) || studio_text_has(list.looks[k].words, wanted))) return true;
+    return false;
+}
 
 int catalog_of_item(int item)
 {

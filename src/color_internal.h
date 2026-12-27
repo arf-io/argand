@@ -38,6 +38,7 @@ static inline bool argand_unit_interval(double value)
     return value >= 0.0 && value <= 1.0;
 }
 
+/* A space a color can be in. DEFAULT is none; the options that may hold it go through argand_space_chosen. */
 static inline bool argand_color_space_valid(ArgandColorSpace space)
 {
     return space >= ARGAND_COLOR_SRGB && space <= ARGAND_COLOR_CMYK;
@@ -45,12 +46,18 @@ static inline bool argand_color_space_valid(ArgandColorSpace space)
 
 static inline bool argand_gamut_valid(ArgandGamutPolicy gamut)
 {
-    return gamut >= ARGAND_GAMUT_CLIP && gamut <= ARGAND_GAMUT_REJECT;
+    return gamut >= ARGAND_GAMUT_CLIP && gamut <= ARGAND_GAMUT_DEFAULT;
+}
+
+/* What the space of an option stands for. A direction of hue is of use only to a space that has one. */
+static inline ArgandColorSpace argand_space_chosen(ArgandColorSpace space, ArgandHueInterpolation hue)
+{
+    return space != ARGAND_COLOR_DEFAULT ? space : hue == ARGAND_HUE_SHORTER ? ARGAND_COLOR_OKLAB : ARGAND_COLOR_OKLCH;
 }
 
 static inline bool argand_color_interpolation_valid(ArgandColorInterpolation spec)
 {
-    return argand_color_space_valid(spec.space) && argand_gamut_valid(spec.gamut) &&
+    return argand_color_space_valid(argand_space_chosen(spec.space, spec.hue)) && argand_gamut_valid(spec.gamut) &&
            spec.hue >= ARGAND_HUE_SHORTER && spec.hue <= ARGAND_HUE_DECREASING &&
            (spec.alpha == ARGAND_ALPHA_PREMULTIPLIED || spec.alpha == ARGAND_ALPHA_STRAIGHT);
 }

@@ -288,3 +288,104 @@ func TestMountedModelView(t *testing.T) {
 		t.Fatal("removed model view kept its lease")
 	}
 }
+
+func TestModelViewGestures(t *testing.T) {
+	mesh, err := DecodeSpatialOBJ(modelCube)
+	mustOK(t, err)
+	defer mesh.Close()
+	tree, err := NewTree()
+	mustOK(t, err)
+	defer tree.Close()
+	options := DefaultModelViewOptions(mesh)
+	node, err := tree.MountModelView(Node{}, MountOptions{Enabled: true, HitTestable: true}, options)
+	mustOK(t, err)
+	mustOK(t, tree.Publish(Size{40, 20}))
+	touch := func(kind EventKind, x int32) {
+		t.Helper()
+		input := PointerInput{ID: 1, Position: Point{X: x, Y: 10}, HasPosition: true, Device: FingerPointer}
+		if kind != PointerMoveEvent {
+			input.Button = uint32(PrimaryButton)
+		}
+		if kind != PointerUpEvent {
+			input.Pressed = uint32(PrimaryButton)
+		}
+		_, err := tree.Dispatch(1, Input{Kind: kind, Pointer: input}, DispatchPolicy{})
+		mustOK(t, err)
+		mustOK(t, tree.Publish(Size{40, 20}))
+	}
+	drag := func() ModelOrbit {
+		t.Helper()
+		touch(PointerDownEvent, 10)
+		touch(PointerMoveEvent, 20)
+		touch(PointerUpEvent, 20)
+		orbit, err := tree.ModelViewOrbit(node)
+		mustOK(t, err)
+		return orbit
+	}
+	if orbit := drag(); orbit != (ModelOrbit{Zoom: 1}) {
+		t.Fatalf("nothing was asked for, and the orbit is %+v", orbit)
+	}
+	options.Gestures = ModelGestureTurn | ModelGestureZoom | ModelGestureReturn | ModelGestureMouse
+	mustOK(t, tree.SetModelView(node, options))
+	if orbit := drag(); math.Abs(orbit.Azimuth+math.Pi/4) > 1e-9 || orbit.Elevation != 0 || orbit.Zoom != 1 {
+		t.Fatalf("a quarter of the width turned it %+v", orbit)
+	}
+	mustOK(t, tree.SetModelViewOrbit(node, ModelOrbit{Elevation: .25, Zoom: 2}))
+	if orbit, err := tree.ModelViewOrbit(node); err != nil || orbit != (ModelOrbit{Elevation: .25, Zoom: 2}) {
+		t.Fatalf("the orbit put there is %+v %v", orbit, err)
+	}
+	if err := tree.SetModelViewOrbit(node, ModelOrbit{}); err != InvalidArgument {
+		t.Fatalf("a zoom of nothing = %v", err)
+	}
+}
+
+// A model that mirrors the nearest backdrop beneath it, one it names, or none.
+func TestModelViewMirror(t *testing.T) {
+	mesh, err := DecodeSpatialOBJ(modelCube)
+	mustOK(t, err)
+	defer mesh.Close()
+	tree, err := NewTree()
+	mustOK(t, err)
+	defer tree.Close()
+	mount := MountOptions{Enabled: true}
+	stack, err := tree.MountBoxLayout(Node{}, mount, BoxLayout{Box: Box{Kind: BoxStack}, Fallback: BoxItem{
+		Columns: Extent{Min: skySize.Columns, Max: skySize.Columns, Bounded: true}, Rows: Extent{Min: skySize.Rows, Max: skySize.Rows, Bounded: true}}})
+	mustOK(t, err)
+	stars, err := tree.MountBackdrop(stack, mount, starOptions(lattice(StarStyle{}), 0))
+	mustOK(t, err)
+	_, err = tree.MountBackdrop(stack, mount, BackdropOptions{View: skyView(0)})
+	mustOK(t, err)
+	options := DefaultModelViewOptions(mesh)
+	if options.Mirror.Strength != 0 || !options.Mirror.Backdrop.IsZero() {
+		t.Fatalf("a model mirrors unasked: %+v", options.Mirror)
+	}
+	node, err := tree.MountModelView(stack, mount, options)
+	mustOK(t, err)
+	mustOK(t, tree.Tick(0, MotionFull))
+	look := func(mirror ModelMirror) skyShot {
+		options.Mirror = mirror
+		mustOK(t, tree.SetModelView(node, options))
+		mustOK(t, tree.Publish(skySize))
+		frame, err := tree.Frame()
+		mustOK(t, err)
+		return shotOf(t, frame.Cell)
+	}
+	plain, dark, starry := look(ModelMirror{}), look(ModelMirror{Strength: 1}), look(ModelMirror{1, stars})
+	if sameShots(plain, dark) || sameShots(dark, starry) || sameShots(plain, starry) {
+		t.Fatal("the mirror does not show what it is given")
+	}
+	if !sameShots(plain, look(ModelMirror{0, stars})) {
+		t.Fatal("no strength is not no mirror")
+	}
+	other, err := NewTree()
+	mustOK(t, err)
+	defer other.Close()
+	foreign, err := other.MountBackdrop(Node{}, mount, starOptions(lattice(StarStyle{}), 0))
+	mustOK(t, err)
+	for _, wrong := range []ModelMirror{{Strength: 1.5}, {Strength: -1}, {1, node}, {1, foreign}} {
+		options.Mirror = wrong
+		if err := tree.SetModelView(node, options); err != InvalidArgument {
+			t.Fatalf("%+v = %v", wrong, err)
+		}
+	}
+}

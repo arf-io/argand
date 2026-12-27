@@ -1,9 +1,11 @@
 // A scene on the page: the cell canvas, a real (visually hidden) textarea
-// that takes keyboard text, IME composition and paste, pointer and wheel
-// routing to cells, and an accessible text mirror of the scene's elements,
+// that takes keyboard text, IME composition, copy, cut and paste, pointer and
+// wheel routing to cells, the scene's links, and an accessible text mirror of the scene's elements,
 // values and focus. Input goes to the scene at its current time.
 import {BUTTON, KEY, MOD, POINTER} from './argand.mjs';
 import {CellCanvas} from './canvas.mjs';
+import {Clipboard, browserChord} from './clipboard.mjs';
+import {Links} from './links.mjs';
 import {h} from './dom.mjs';
 
 const NAMED = {
@@ -51,6 +53,7 @@ export class Stage {
         if (!this.scene) return null;
         this.frame = this.scene.render();
         this.cells.draw(this.frame);
+        this.links.take(this.scene.links());
         return this.frame;
     }
 
@@ -58,6 +61,9 @@ export class Stage {
         if (!this.scene) return;
         const result = call(this.scene);
         if (!result.ok) this.status.textContent = `${kind}: ${result.error}`;
+        // A key the browser has no event for (Ctrl+Insert, Shift+Delete).
+        const copied = kind === 'clipboard' ? '' : this.scene.copied;
+        if (copied) this.clipboard.put(copied);
         this.paint();
         this.onInput(kind, result);
         return result;
@@ -69,12 +75,17 @@ export class Stage {
         input.addEventListener('keydown', e => {
             if (e.isComposing || e.keyCode === 229 || e.key === 'Tab') return;
             if (this.keyHandler && this.keyHandler(e) !== false) { e.preventDefault(); return; }
+            if (browserChord(e)) return;        // copy, cut and paste come as events
+            if (e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 'a' && this.typing()) {
+                e.preventDefault();
+                this.deliver('clipboard', s => s.clipboard('all'));
+                return;
+            }
             const named = NAMED[e.key];
             if (named !== undefined) {
                 e.preventDefault();
                 this.deliver('key', s => s.key(named, modifiers(e)));
-            } else if ((e.ctrlKey || e.altKey) && !e.metaKey && [...e.key].length === 1 &&
-                       !(e.ctrlKey && 'vcx'.includes(e.key.toLowerCase()))) {
+            } else if ((e.ctrlKey || e.altKey) && !e.metaKey && [...e.key].length === 1) {
                 e.preventDefault();
                 this.deliver('key', s => s.key(e.key.codePointAt(0), modifiers(e)));
             }
@@ -82,35 +93,42 @@ export class Stage {
         input.addEventListener('compositionstart', () => { this.composing = true; });
         input.addEventListener('compositionend', e => {
             this.composing = false;
+            this.clipboard.typed(e);
             if (e.data && this.typing()) this.deliver('text', s => s.text(e.data));
-            input.value = '';
         });
         input.addEventListener('input', e => {
             if (this.composing || e.isComposing) return;
-            const text = input.value;
-            input.value = '';
+            const text = this.clipboard.typed(e);
             if (text && e.inputType !== 'insertFromPaste' && this.typing()) this.deliver('text', s => s.text(text));
-        });
-        input.addEventListener('paste', e => {
-            e.preventDefault();
-            const text = e.clipboardData?.getData('text/plain') ?? '';
-            if (text && this.typing()) this.deliver('paste', s => s.text(text, {paste: true}));
         });
         input.addEventListener('focus', () => this.surface.classList.add('focused'));
         input.addEventListener('blur', () => this.surface.classList.remove('focused'));
 
         let captured = null;
+        this.links = new Links(canvas);
+        this.clipboard = new Clipboard(canvas, input, {
+            ask: kind => {
+                if (!this.scene || !this.typing()) return null;
+                this.deliver('clipboard', s => s.clipboard(kind));
+                return this.scene.copied;
+            },
+            paste: text => { if (this.typing()) this.deliver('paste', s => s.text(text, {paste: true})); },
+            cancel: () => { captured = null; this.deliver('pointer', s => s.pointer(POINTER.CANCEL, 0, 0)); },
+        });
         const route = (kind, e, button = 0) => {
             const at = this.cells.cellAt(e.clientX, e.clientY);
             if (this.pointerHandler && this.pointerHandler(kind, at, e) !== false) return;
+            if (kind === POINTER.DOWN) this.links.press(at, e); else if (kind === POINTER.UP) this.links.release(at); else this.links.hover(at);
             this.deliver('pointer', s => s.pointer(kind, at.x, at.y, button, pressedBits(e), modifiers(e)));
         };
         canvas.addEventListener('pointerdown', e => {
             focusInput();
             e.preventDefault();
             captured = e.pointerId;
-            canvas.setPointerCapture(e.pointerId);
             route(POINTER.DOWN, e, BUTTONS[e.button] ?? 0);
+            // Over text the press also opens the browser's menu, and a finger the keyboard.
+            if (Clipboard.opens(e) && this.typing() && this.scene?.takesText) this.clipboard.hold(e);
+            else canvas.setPointerCapture(e.pointerId);
         });
         canvas.addEventListener('pointermove', e => {
             const at = this.cells.cellAt(e.clientX, e.clientY);
@@ -129,7 +147,6 @@ export class Stage {
         };
         canvas.addEventListener('pointercancel', cancel);
         canvas.addEventListener('lostpointercapture', cancel);
-        canvas.addEventListener('contextmenu', e => e.preventDefault());
         canvas.addEventListener('wheel', e => {
             if (!this.scene || (this.pointerHandler && this.pointerHandler('wheel', null, e) !== false)) return;
             const lines = e.deltaMode === 1 ? 1 : e.deltaMode === 2 ? 20 : 1 / 40;

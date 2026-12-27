@@ -22,7 +22,10 @@ def parse_composite_operator(name):
 class Composite:
     """How a color joins the color behind it: blend mode, Porter-Duff operator and the space it mixes in.
 
-    All fields are the native enumerators (`lib.ARGAND_BLEND_*`, `lib.ARGAND_COMPOSITE_*`, `lib.ARGAND_COLOR_*`)."""
+    All fields are the native enumerators (`lib.ARGAND_BLEND_*`, `lib.ARGAND_COMPOSITE_*`, `lib.ARGAND_COLOR_*`).
+    `method` CHANNELS mixes the ground with the ground and the ink with the ink. SUBCELL mixes the pictures inside the cells
+    and draws the result with the characters of `glyphs` (`argand.canvas.CellGlyphs`); a single color, a canvas and a mesh
+    refuse it."""
 
     blend: int = lib.ARGAND_BLEND_NORMAL
     operation: int = lib.ARGAND_COMPOSITE_SOURCE_OVER
@@ -31,11 +34,16 @@ class Composite:
     hue: int = 0
     seed: int = 0
     sample_index: int = 0
+    method: int = lib.ARGAND_COMPOSITE_METHOD_CHANNELS
+    glyphs: int = 0
+
+    def _record(self):
+        return {"blend": self.blend, "operation": self.operation, "space": self.space, "gamut": self.gamut,
+                "hue": self.hue, "seed": self.seed, "sample_index": self.sample_index, "method": self.method,
+                "glyphs": int(self.glyphs)}
 
     def _native(self, keep):
-        native = ffi.new("ArgandCompositeOptions *", {
-            "blend": self.blend, "operation": self.operation, "space": self.space, "gamut": self.gamut,
-            "hue": self.hue, "seed": self.seed, "sample_index": self.sample_index})
+        native = ffi.new("ArgandCompositeOptions *", self._record())
         keep.append(native)
         return native
 

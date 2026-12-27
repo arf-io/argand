@@ -367,8 +367,135 @@ static void allocation_failure_and_long_document(void)
     puts("PASS allocation rollback and retry, empty and 32,768-byte documents");
 }
 
+static bool press(ArgandEditor *editor, uint32_t key, uint32_t modifiers)
+{
+    const ArgandEvent event = {.kind = ARGAND_EVENT_KEY, .data.key = {.key = key, .modifiers = modifiers, .state = ARGAND_KEY_PRESS}};
+    bool handled = false;
+    CHECK(argand_editor_input(editor, &event, argand_editor_stock_keys(), &handled) == ARGAND_RESULT_OK);
+    return handled;
+}
+
+/* A word to the left and to the right, a word deleted, and a word and a line selected. */
+static void words_and_lines(void)
+{
+    /*                            0    5  7     13 15    20 21 */
+    ArgandEditor *editor = create(BYTES("alpha  beta_2, gamma\nnext"), NULL);
+    static const size_t forward[] = {7, 13, 15, 21, 25, 25}, back[] = {21, 15, 13, 7, 0, 0};
+    for (size_t i = 0; i < sizeof forward / sizeof *forward; ++i) {
+        CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_WORD_NEXT, false) == ARGAND_RESULT_OK);
+        selection(editor, forward[i], forward[i]);
+    }
+    for (size_t i = 0; i < sizeof back / sizeof *back; ++i) {
+        CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_WORD_PREVIOUS, false) == ARGAND_RESULT_OK);
+        selection(editor, back[i], back[i]);
+    }
+    /* Extending keeps the anchor; from inside a word the move back reaches its beginning. */
+    select_range(editor, 10, 10);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_WORD_PREVIOUS, true) == ARGAND_RESULT_OK);
+    selection(editor, 10, 7);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_WORD_NEXT, true) == ARGAND_RESULT_OK);
+    selection(editor, 10, 13);
+
+    /* A word deleted backward and forward; a selection is what is deleted when there is one; undo brings each back. */
+    CHECK(argand_editor_set_undo_limit(editor, 8) == ARGAND_RESULT_OK);
+    select_range(editor, 13, 13);
+    CHECK(argand_editor_delete_word(editor, true) == ARGAND_RESULT_OK);
+    equal(argand_text_bytes(argand_editor_text(editor)), BYTES("alpha  , gamma\nnext"));
+    selection(editor, 7, 7);
+    bool changed = false;
+    CHECK(argand_editor_undo(editor, &changed) == ARGAND_RESULT_OK && changed);
+    equal(argand_text_bytes(argand_editor_text(editor)), BYTES("alpha  beta_2, gamma\nnext"));
+    select_range(editor, 0, 0);
+    CHECK(argand_editor_delete_word(editor, false) == ARGAND_RESULT_OK);
+    equal(argand_text_bytes(argand_editor_text(editor)), BYTES("beta_2, gamma\nnext"));
+    CHECK(argand_editor_undo(editor, &changed) == ARGAND_RESULT_OK && changed);
+    select_range(editor, 1, 3);
+    CHECK(argand_editor_delete_word(editor, true) == ARGAND_RESULT_OK);
+    equal(argand_text_bytes(argand_editor_text(editor)), BYTES("aha  beta_2, gamma\nnext"));
+    CHECK(argand_editor_undo(editor, &changed) == ARGAND_RESULT_OK && changed);
+    /* At either end of the document there is nothing to delete, and nothing changes. */
+    select_range(editor, 0, 0);
+    CHECK(argand_editor_delete_word(editor, true) == ARGAND_RESULT_OK);
+    select_range(editor, 25, 25);
+    CHECK(argand_editor_delete_word(editor, false) == ARGAND_RESULT_OK);
+    equal(argand_text_bytes(argand_editor_text(editor)), BYTES("alpha  beta_2, gamma\nnext"));
+
+    /* The word around the caret: letters, blanks or signs, each a run of its own that ends at a line's end. */
+    static const struct { size_t caret, from, to; } words[] = {{9, 7, 13}, {7, 7, 13}, {6, 5, 7}, {13, 13, 14}, {25, 21, 25}, {20, 15, 20}, {0, 0, 5}};
+    for (size_t i = 0; i < sizeof words / sizeof *words; ++i) {
+        select_range(editor, words[i].caret, words[i].caret);
+        CHECK(argand_editor_select_word(editor) == ARGAND_RESULT_OK);
+        selection(editor, words[i].from, words[i].to);
+    }
+    /* An empty line has no word: the caret stays where it is. */
+    CHECK(argand_editor_replace(editor, (ArgandByteSpan){20, 20}, BYTES("\n"), (ArgandEditorSelection){.anchor = {.offset = 21}, .active = {.offset = 21}}) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_select_word(editor) == ARGAND_RESULT_OK);
+    selection(editor, 21, 21);
+    CHECK(argand_editor_select_line(editor) == ARGAND_RESULT_OK);
+    selection(editor, 21, 21);
+    CHECK(argand_editor_undo(editor, &changed) == ARGAND_RESULT_OK && changed);
+    /* The line the caret is in, without its break. */
+    select_range(editor, 9, 9);
+    CHECK(argand_editor_select_line(editor) == ARGAND_RESULT_OK);
+    selection(editor, 0, 20);
+    select_range(editor, 22, 22);
+    CHECK(argand_editor_select_line(editor) == ARGAND_RESULT_OK);
+    selection(editor, 21, 25);
+    equal(argand_editor_selected_text(editor), BYTES("next"));
+
+    /* The stock keys: Control or Alt with an arrow moves by a word, with Shift it selects, with Backspace or Delete it deletes. */
+    select_range(editor, 0, 0);
+    CHECK(press(editor, ARGAND_KEY_RIGHT, ARGAND_MOD_CONTROL));
+    selection(editor, 7, 7);
+    CHECK(press(editor, ARGAND_KEY_RIGHT, ARGAND_MOD_ALT | ARGAND_MOD_SHIFT));
+    selection(editor, 7, 13);
+    CHECK(press(editor, ARGAND_KEY_LEFT, ARGAND_MOD_ALT));
+    selection(editor, 7, 7);
+    CHECK(press(editor, ARGAND_KEY_LEFT, ARGAND_MOD_CONTROL | ARGAND_MOD_SHIFT));
+    selection(editor, 7, 0);
+    select_range(editor, 13, 13);
+    CHECK(press(editor, ARGAND_KEY_BACKSPACE, ARGAND_MOD_CONTROL));
+    equal(argand_text_bytes(argand_editor_text(editor)), BYTES("alpha  , gamma\nnext"));
+    CHECK(press(editor, ARGAND_KEY_DELETE, ARGAND_MOD_ALT));
+    equal(argand_text_bytes(argand_editor_text(editor)), BYTES("alpha  gamma\nnext"));
+    CHECK(!press(editor, ARGAND_KEY_LEFT, ARGAND_MOD_SUPER));         /* a chord nobody bound */
+    argand_editor_destroy(editor);
+
+    /* Letters beyond ASCII are letters, however wide: a word of them is one word, and so is one with an accent. */
+    editor = create(BYTES(WIDE WIDE " " ACCENT "t" ACCENT " x"), NULL);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_WORD_NEXT, false) == ARGAND_RESULT_OK);
+    selection(editor, 7, 7);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_WORD_NEXT, false) == ARGAND_RESULT_OK);
+    selection(editor, 15, 15);
+    CHECK(argand_editor_select_word(editor) == ARGAND_RESULT_OK);
+    selection(editor, 15, 16);
+    select_range(editor, 3, 3);
+    CHECK(argand_editor_select_word(editor) == ARGAND_RESULT_OK);
+    selection(editor, 0, 6);
+    argand_editor_destroy(editor);
+
+    /* Nothing to select in an empty document; a document that may not be edited keeps its words; no editor is refused. */
+    editor = create(BYTES(""), NULL);
+    CHECK(argand_editor_select_word(editor) == ARGAND_RESULT_OK && argand_editor_select_line(editor) == ARGAND_RESULT_OK);
+    selection(editor, 0, 0);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_WORD_NEXT, false) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_delete_word(editor, true) == ARGAND_RESULT_OK);
+    argand_editor_destroy(editor);
+    const ArgandEditorOptions fixed = {.lines = ARGAND_EDITOR_MULTILINE, .read_only = true};
+    editor = create(BYTES("one two"), &fixed);
+    CHECK(argand_editor_delete_word(editor, false) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY);
+    CHECK(argand_editor_move(editor, ARGAND_TEXT_MOVE_WORD_NEXT, false) == ARGAND_RESULT_OK);
+    selection(editor, 4, 4);
+    equal(argand_text_bytes(argand_editor_text(editor)), BYTES("one two"));
+    argand_editor_destroy(editor);
+    CHECK(argand_editor_delete_word(NULL, true) == ARGAND_RESULT_INVALID_ARGUMENT && argand_editor_select_word(NULL) == ARGAND_RESULT_INVALID_ARGUMENT &&
+          argand_editor_select_line(NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
+    puts("PASS words: moves, deletion with undo, a word and a line selected, the stock keys, wide and accented letters");
+}
+
 int main(void)
 {
+    words_and_lines();
     selection_replacement_and_aliasing();
     resegmentation_relocates_the_caret();
     line_navigation_and_policy();

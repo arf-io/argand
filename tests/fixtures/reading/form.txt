@@ -1,0 +1,6 @@
+form
+  text field "Name", highlighted
+  text field "Guests" = "2"
+  select "Room" = "Garden", 1 of 3
+  checkbox "I have read the rules"
+  button "Reserve"

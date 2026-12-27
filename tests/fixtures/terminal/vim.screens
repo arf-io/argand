@@ -1,0 +1,376 @@
+80 24
+@ 1445 4 0 24
+[38;5;130m  1 [35m#include [31m<stdio.h>[39m                  
+[38;5;130m  2 [39m                
+[38;5;130m  3 [34m/* Counts down, and says so. */[39m     
+[38;5;130m  4 [32mstatic[39m [32mint[39m count([32mint[39m from)          
+[38;5;130m  5 [39m{               
+[38;5;130m  6 [39m        [38;5;130mfor[39m ([32mint[39m i = from; i > [31m0[39m; --i)                                      
+[38;5;130m  7 [39m                printf([31m"[35m%d[31m [35m\u2026[31m café 漢字[35m\n[31m"[39m, i);                         
+[38;5;130m  8 [39m        [38;5;130mreturn[39m [31m0[39m;                   
+[38;5;130m  9 [39m}               
+[38;5;130m 10 [39m                
+[38;5;130m 11 [32mint[39m main([32mvoid[39m)  
+[38;5;130m 12 [39m{               
+[38;5;130m 13 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m 14 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 15 [39m        [38;5;130mreturn[39m count([31m10[39m);           
+[38;5;130m 16 [39m}               
+[38;5;130m 17 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 18 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 19 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 20 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[38;5;130m 21 [32mint[39m value_4 = [31m4[39m * [31m0x4[39m;              
+[38;5;130m 22 [32mint[39m value_5 = [31m5[39m * [31m0x5[39m;              
+"count.c" 76L, 1882B                    
+@ 2276 4 0 24
+[38;5;130m 12 [39m{               
+[38;5;130m 13 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m 14 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 15 [39m        [38;5;130mreturn[39m count([31m10[39m);           
+[38;5;130m 16 [39m}               
+[38;5;130m 17 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 18 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 19 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 20 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[38;5;130m 21 [32mint[39m value_4 = [31m4[39m * [31m0x4[39m;              
+[38;5;130m 22 [32mint[39m value_5 = [31m5[39m * [31m0x5[39m;              
+[38;5;130m 23 [32mint[39m value_6 = [31m6[39m * [31m0x6[39m;              
+[38;5;130m 24 [32mint[39m value_7 = [31m7[39m * [31m0x7[39m;              
+[38;5;130m 25 [32mint[39m value_8 = [31m8[39m * [31m0x8[39m;              
+[38;5;130m 26 [32mint[39m value_9 = [31m9[39m * [31m0x9[39m;              
+[38;5;130m 27 [32mint[39m value_10 = [31m10[39m * [31m0xa[39m;            
+[38;5;130m 28 [32mint[39m value_11 = [31m11[39m * [31m0xb[39m;            
+[38;5;130m 29 [32mint[39m value_12 = [31m12[39m * [31m0xc[39m;            
+[38;5;130m 30 [32mint[39m value_13 = [31m13[39m * [31m0xd[39m;            
+[38;5;130m 31 [32mint[39m value_14 = [31m14[39m * [31m0xe[39m;            
+[38;5;130m 32 [32mint[39m value_15 = [31m15[39m * [31m0xf[39m;            
+[38;5;130m 33 [32mint[39m value_16 = [31m16[39m * [31m0x10[39m;           
+
+@ 3115 4 0 24
+[38;5;130m 22 [32mint[39m value_5 = [31m5[39m * [31m0x5[39m;              
+[38;5;130m 23 [32mint[39m value_6 = [31m6[39m * [31m0x6[39m;              
+[38;5;130m 24 [32mint[39m value_7 = [31m7[39m * [31m0x7[39m;              
+[38;5;130m 25 [32mint[39m value_8 = [31m8[39m * [31m0x8[39m;              
+[38;5;130m 26 [32mint[39m value_9 = [31m9[39m * [31m0x9[39m;              
+[38;5;130m 27 [32mint[39m value_10 = [31m10[39m * [31m0xa[39m;            
+[38;5;130m 28 [32mint[39m value_11 = [31m11[39m * [31m0xb[39m;            
+[38;5;130m 29 [32mint[39m value_12 = [31m12[39m * [31m0xc[39m;            
+[38;5;130m 30 [32mint[39m value_13 = [31m13[39m * [31m0xd[39m;            
+[38;5;130m 31 [32mint[39m value_14 = [31m14[39m * [31m0xe[39m;            
+[38;5;130m 32 [32mint[39m value_15 = [31m15[39m * [31m0xf[39m;            
+[38;5;130m 33 [32mint[39m value_16 = [31m16[39m * [31m0x10[39m;           
+[38;5;130m 34 [32mint[39m value_17 = [31m17[39m * [31m0x11[39m;           
+[38;5;130m 35 [32mint[39m value_18 = [31m18[39m * [31m0x12[39m;           
+[38;5;130m 36 [32mint[39m value_19 = [31m19[39m * [31m0x13[39m;           
+[38;5;130m 37 [32mint[39m value_20 = [31m20[39m * [31m0x14[39m;           
+[38;5;130m 38 [32mint[39m value_21 = [31m21[39m * [31m0x15[39m;           
+[38;5;130m 39 [32mint[39m value_22 = [31m22[39m * [31m0x16[39m;           
+[38;5;130m 40 [32mint[39m value_23 = [31m23[39m * [31m0x17[39m;           
+[38;5;130m 41 [32mint[39m value_24 = [31m24[39m * [31m0x18[39m;           
+[38;5;130m 42 [32mint[39m value_25 = [31m25[39m * [31m0x19[39m;           
+[38;5;130m 43 [32mint[39m value_26 = [31m26[39m * [31m0x1a[39m;           
+[38;5;130m 44 [32mint[39m value_27 = [31m27[39m * [31m0x1b[39m;           
+                                                                                
+@ 4756 4 0 24
+[38;5;130m  1 [35m#include [31m<stdio.h>[39m                  
+[38;5;130m  2 [39m                                    
+[38;5;130m  3 [34m/* Counts down, and says so. */[39m     
+[38;5;130m  4 [32mstatic[39m [32mint[39m count([32mint[39m from)          
+[38;5;130m  5 [39m{                                   
+[38;5;130m  6 [39m        [38;5;130mfor[39m ([32mint[39m i = from; i > [31m0[39m; --i)                                      
+[38;5;130m  7 [39m                printf([31m"[35m%d[31m [35m\u2026[31m café 漢字[35m\n[31m"[39m, i);                         
+[38;5;130m  8 [39m        [38;5;130mreturn[39m [31m0[39m;                   
+[38;5;130m  9 [39m}                                   
+[38;5;130m 10 [39m                                    
+[38;5;130m 11 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m 12 [39m{                                   
+[38;5;130m 13 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m 14 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 15 [39m        [38;5;130mreturn[39m count([31m10[39m);           
+[38;5;130m 16 [39m}                                   
+[38;5;130m 17 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 18 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 19 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 20 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[38;5;130m 21 [32mint[39m value_4 = [31m4[39m * [31m0x4[39m;              
+[38;5;130m 22 [32mint[39m value_5 = [31m5[39m * [31m0x5[39m;              
+                                                                                
+@ 4820 15 3 24
+[38;5;130m  1 [35m#include [31m<stdio.h>[39m                  
+[38;5;130m  2 [39m                                    
+[38;5;130m  3 [34m/* Counts down, and says so. */[39m     
+[38;5;130m  4 [32mstatic[39m [32mint[39m [103mcount[49m([32mint[39m from)          
+[38;5;130m  5 [39m{                                   
+[38;5;130m  6 [39m        [38;5;130mfor[39m ([32mint[39m i = from; i > [31m0[39m; --i)                                      
+[38;5;130m  7 [39m                printf([31m"[35m%d[31m [35m\u2026[31m café 漢字[35m\n[31m"[39m, i);                         
+[38;5;130m  8 [39m        [38;5;130mreturn[39m [31m0[39m;                   
+[38;5;130m  9 [39m}                                   
+[38;5;130m 10 [39m                                    
+[38;5;130m 11 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m 12 [39m{                                   
+[38;5;130m 13 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m 14 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 15 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);           
+[38;5;130m 16 [39m}                                   
+[38;5;130m 17 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 18 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 19 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 20 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[38;5;130m 21 [32mint[39m value_4 = [31m4[39m * [31m0x4[39m;              
+[38;5;130m 22 [32mint[39m value_5 = [31m5[39m * [31m0x5[39m;              
+/count                                                                          
+@ 4945 15 3 24
+[38;5;130m  1 [35m#include [31m<stdio.h>[39m                  
+[38;5;130m  2 [39m                                    
+[38;5;130m  3 [34m/* Counts down, and says so. */[39m     
+[38;5;130m  4 [32mstatic[39m [32mint[39m [103mcount[49m([32mint[39m from)          
+[38;5;130m  5 [39m{                                   
+[38;5;130m  6 [39m        [38;5;130mfor[39m ([32mint[39m i = from; i > [31m0[39m; --i)                                      
+[38;5;130m  7 [39m                printf([31m"[35m%d[31m [35m\u2026[31m café 漢字[35m\n[31m"[39m, i);                         
+[38;5;130m  8 [39m        [38;5;130mreturn[39m [31m0[39m;                   
+[38;5;130m  9 [39m}                                   
+[38;5;130m 10 [39m                                    
+[38;5;130m 11 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m 12 [39m{                                   
+[38;5;130m 13 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m 14 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 15 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);           
+[38;5;130m 16 [39m}                                   
+[38;5;130m 17 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 18 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 19 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 20 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[38;5;130m 21 [32mint[39m value_4 = [31m4[39m * [31m0x4[39m;              
+[38;5;130m 22 [32mint[39m value_5 = [31m5[39m * [31m0x5[39m;              
+[31msearch hit BOTTOM, continuing at TOP[39m                                            
+@ 5481 4 3 24
+[38;5;130m  1 [35m#include [31m<stdio.h>[39m                  
+[38;5;130m  2 [39m                                    
+[38;5;130m  3 [34m/* Counts down, and says so. */[39m     
+[38;5;130m  4 [39m}                                   
+[38;5;130m  5 [39m                                    
+[38;5;130m  6 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m  7 [39m{                                   
+[38;5;130m  8 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m  9 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 10 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);           
+[38;5;130m 11 [39m}                                   
+[38;5;130m 12 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 13 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 14 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 15 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[38;5;130m 16 [32mint[39m value_4 = [31m4[39m * [31m0x4[39m;              
+[38;5;130m 17 [32mint[39m value_5 = [31m5[39m * [31m0x5[39m;              
+[38;5;130m 18 [32mint[39m value_6 = [31m6[39m * [31m0x6[39m;              
+[38;5;130m 19 [32mint[39m value_7 = [31m7[39m * [31m0x7[39m;              
+[38;5;130m 20 [32mint[39m value_8 = [31m8[39m * [31m0x8[39m;              
+[38;5;130m 21 [32mint[39m value_9 = [31m9[39m * [31m0x9[39m;              
+[38;5;130m 22 [32mint[39m value_10 = [31m10[39m * [31m0xa[39m;            
+5 fewer lines       
+@ 5783 22 3 24
+[38;5;130m  1 [35m#include [31m<stdio.h>[39m                  
+[38;5;130m  2 [39m                                    
+[38;5;130m  3 [34m/* Counts down, and says so. */[39m     
+[38;5;130m  4 [32mint[39m added; [34m/* 漢 */[39m                 
+[38;5;130m  5 [39m}                                   
+[38;5;130m  6 [39m                                    
+[38;5;130m  7 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m  8 [39m{                                   
+[38;5;130m  9 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m 10 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 11 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);           
+[38;5;130m 12 [39m}                                   
+[38;5;130m 13 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 14 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 15 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 16 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[38;5;130m 17 [32mint[39m value_4 = [31m4[39m * [31m0x4[39m;              
+[38;5;130m 18 [32mint[39m value_5 = [31m5[39m * [31m0x5[39m;              
+[38;5;130m 19 [32mint[39m value_6 = [31m6[39m * [31m0x6[39m;              
+[38;5;130m 20 [32mint[39m value_7 = [31m7[39m * [31m0x7[39m;              
+[38;5;130m 21 [32mint[39m value_8 = [31m8[39m * [31m0x8[39m;              
+[38;5;130m 22 [32mint[39m value_9 = [31m9[39m * [31m0x9[39m;              
+[1m-- INSERT --[0m                                                         ^[         
+@ 6161 4 3 24
+[38;5;130m  1 [35m#include [31m<stdio.h>[39m                  
+[38;5;130m  2 [39m                                    
+[38;5;130m  3 [34m/* Counts down, and says so. */[39m     
+[38;5;130m  4 [39m}                                   
+[38;5;130m  5 [39m                                    
+[38;5;130m  6 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m  7 [39m{                                   
+[38;5;130m  8 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m  9 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 10 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);           
+[38;5;130m 11 [39m}                                   
+[38;5;130m 12 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 13 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 14 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 15 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[38;5;130m 16 [32mint[39m value_4 = [31m4[39m * [31m0x4[39m;              
+[38;5;130m 17 [32mint[39m value_5 = [31m5[39m * [31m0x5[39m;              
+[38;5;130m 18 [32mint[39m value_6 = [31m6[39m * [31m0x6[39m;              
+[38;5;130m 19 [32mint[39m value_7 = [31m7[39m * [31m0x7[39m;              
+[38;5;130m 20 [32mint[39m value_8 = [31m8[39m * [31m0x8[39m;              
+[38;5;130m 21 [32mint[39m value_9 = [31m9[39m * [31m0x9[39m;              
+[38;5;130m 22 [32mint[39m value_10 = [31m10[39m * [31m0xa[39m;            
+1 line less; before #2  1 second ago    
+@ 7785 4 1 24
+[38;5;130m  3 [34m/* Counts down, and says so. */[39m     
+[38;5;130m  4 [39m}                                   
+[38;5;130m  5 [39m                                    
+[38;5;130m  6 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m  7 [39m{                                   
+[38;5;130m  8 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m  9 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 10 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);                                                   
+[38;5;130m 11 [39m}                                                                           
+[38;5;130m 12 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[1;7mcount.c [+]                                                                     
+[0m[38;5;130m  3 [34m/* Counts down, and says so. */[39m     
+[38;5;130m  4 [39m}                                   
+[38;5;130m  5 [39m                                    
+[38;5;130m  6 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m  7 [39m{                                   
+[38;5;130m  8 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m  9 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 10 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);           
+[38;5;130m 11 [39m}                                   
+[7mcount.c [+]                                                                     
+[0m:split              
+@ 8166 4 0 24
+[38;5;130m  6 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m  7 [39m{                                   
+[38;5;130m  8 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m  9 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 10 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);                                                   
+[38;5;130m 11 [39m}                                                                           
+[38;5;130m 12 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 13 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 14 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 15 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[1;7mcount.c [+]                                                                     
+[0m[38;5;130m  3 [34m/* Counts down, and says so. */[39m     
+[38;5;130m  4 [39m}                                   
+[38;5;130m  5 [39m                                    
+[38;5;130m  6 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m  7 [39m{                                   
+[38;5;130m  8 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m  9 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 10 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);           
+[38;5;130m 11 [39m}                                   
+[7mcount.c [+]                                                                     
+[0m                                                                                
+@ 9224 4 21 24
+[38;5;130m  6 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m  7 [39m{                                   
+[38;5;130m  8 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m  9 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 10 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);                                                   
+[38;5;130m 11 [39m}                                                                           
+[38;5;130m 12 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 13 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 14 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 15 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[7mcount.c [+]                                                                     
+[0m[38;5;130m 62 [32mint[39m value_50 = [31m50[39m * [31m0x32[39m;           
+[38;5;130m 63 [32mint[39m value_51 = [31m51[39m * [31m0x33[39m;           
+[38;5;130m 64 [32mint[39m value_52 = [31m52[39m * [31m0x34[39m;           
+[38;5;130m 65 [32mint[39m value_53 = [31m53[39m * [31m0x35[39m;           
+[38;5;130m 66 [32mint[39m value_54 = [31m54[39m * [31m0x36[39m;           
+[38;5;130m 67 [32mint[39m value_55 = [31m55[39m * [31m0x37[39m;                                                   
+[38;5;130m 68 [32mint[39m value_56 = [31m56[39m * [31m0x38[39m;                                                   
+[38;5;130m 69 [32mint[39m value_57 = [31m57[39m * [31m0x39[39m;                                                   
+[38;5;130m 70 [32mint[39m value_58 = [31m58[39m * [31m0x3a[39m;           
+[38;5;130m 71 [32mint[39m value_59 = [31m59[39m * [31m0x3b[39m;           
+[1;7mcount.c [+]                                                                     
+[0m                                                                                
+@ 9359 4 21 24
+[38;5;130m  6 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m  7 [39m{                                   
+[38;5;130m  8 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m  9 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 10 [39m        [38;5;130mreturn[39m [103mcount[49m([31m10[39m);                                                   
+[38;5;130m 11 [39m}                                                                           
+[38;5;130m 12 [32mint[39m value_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 13 [32mint[39m value_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 14 [32mint[39m value_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 15 [32mint[39m value_3 = [31m3[39m * [31m0x3[39m;              
+[7mcount.c [+]                                                                     
+[0m[38;5;130m 62 [32mint[39m value_50 = [31m50[39m * [31m0x32[39m;[94m$[39m          
+[38;5;130m 63 [32mint[39m value_51 = [31m51[39m * [31m0x33[39m;[94m$[39m          
+[38;5;130m 64 [32mint[39m value_52 = [31m52[39m * [31m0x34[39m;[94m$[39m          
+[38;5;130m 65 [32mint[39m value_53 = [31m53[39m * [31m0x35[39m;[94m$[39m          
+[38;5;130m 66 [32mint[39m value_54 = [31m54[39m * [31m0x36[39m;[94m$[39m          
+[38;5;130m 67 [32mint[39m value_55 = [31m55[39m * [31m0x37[39m;[94m$[39m                                                  
+[38;5;130m 68 [32mint[39m value_56 = [31m56[39m * [31m0x38[39m;[94m$[39m                                                  
+[38;5;130m 69 [32mint[39m value_57 = [31m57[39m * [31m0x39[39m;[94m$[39m                                                  
+[38;5;130m 70 [32mint[39m value_58 = [31m58[39m * [31m0x3a[39m;[94m$[39m          
+[38;5;130m 71 [32mint[39m value_59 = [31m59[39m * [31m0x3b[39m;[94m$[39m          
+[1;7mcount.c [+]                                                                     
+[0m:set nowrap list                                                                
+@ 9622 4 21 24
+[38;5;130m  6 [32mint[39m main([32mvoid[39m)                      
+[38;5;130m  7 [39m{                                   
+[38;5;130m  8 [39m        [32mconst[39m [32mchar[39m *name = [31m"a string that is long enough to go over the end 
+[38;5;130m    [31mof a line of eighty columns, and then some more"[39m;                           
+[38;5;130m  9 [39m        [38;5;130mif[39m (!name) [38;5;130mreturn[39m [31m1[39m;   [34m// never[39m                                     
+[38;5;130m 10 [39m        [38;5;130mreturn[39m count([31m10[39m);                                                   
+[38;5;130m 11 [39m}                                                                           
+[38;5;130m 12 [32mint[39m VALUE_0 = [31m0[39m * [31m0x0[39m;              
+[38;5;130m 13 [32mint[39m VALUE_1 = [31m1[39m * [31m0x1[39m;              
+[38;5;130m 14 [32mint[39m VALUE_2 = [31m2[39m * [31m0x2[39m;              
+[38;5;130m 15 [32mint[39m VALUE_3 = [31m3[39m * [31m0x3[39m;              
+[7mcount.c [+]                                                                     
+[0m[38;5;130m 62 [32mint[39m VALUE_50 = [31m50[39m * [31m0x32[39m;[94m$[39m          
+[38;5;130m 63 [32mint[39m VALUE_51 = [31m51[39m * [31m0x33[39m;[94m$[39m          
+[38;5;130m 64 [32mint[39m VALUE_52 = [31m52[39m * [31m0x34[39m;[94m$[39m          
+[38;5;130m 65 [32mint[39m VALUE_53 = [31m53[39m * [31m0x35[39m;[94m$[39m          
+[38;5;130m 66 [32mint[39m VALUE_54 = [31m54[39m * [31m0x36[39m;[94m$[39m          
+[38;5;130m 67 [32mint[39m VALUE_55 = [31m55[39m * [31m0x37[39m;[94m$[39m                                                  
+[38;5;130m 68 [32mint[39m VALUE_56 = [31m56[39m * [31m0x38[39m;[94m$[39m                                                  
+[38;5;130m 69 [32mint[39m VALUE_57 = [31m57[39m * [31m0x39[39m;[94m$[39m                                                  
+[38;5;130m 70 [32mint[39m VALUE_58 = [31m58[39m * [31m0x3a[39m;[94m$[39m          
+[38;5;130m 71 [32mint[39m VALUE_59 = [31m59[39m * [31m0x3b[39m;[94m$[39m          
+[1;7mcount.c [+]                                                                     
+[0m60 substitutions on 60 lines            
+@ 9738 0 0 24
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

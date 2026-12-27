@@ -3,6 +3,11 @@
 You need a C99 compiler, CMake 3.20 or newer and Python 3. Pictures need
 Pillow (`pip install pillow`).
 
+To use the SDK, `./build-argand-now` is enough: it builds in `build`, installs
+into `install` and builds the Gallery, Argand Stage and the player in
+`build-apps`. The scene runner is step 3a below. To change the SDK, build it
+with its tests, in the same folders.
+
 ## The three builds
 
 ```sh
@@ -34,7 +39,7 @@ tree. A change that "has no effect" is usually a stale install.
 An application of your own is a separate CMake project:
 
 ```cmake
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial)
+find_package(Argand 0.5 CONFIG REQUIRED COMPONENTS spatial)
 target_link_libraries(my_app PRIVATE Argand::argand Argand::spatial)
 ```
 

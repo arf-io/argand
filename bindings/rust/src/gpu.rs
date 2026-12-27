@@ -16,8 +16,8 @@ impl Drop for Open {
     }
 }
 
-/// One that is open: OpenGL ES 3, found while the program runs. A clone is the
-/// same one, and it ends with the last clone and the last [`crate::Scene`]
+/// One that is open: OpenGL ES 3, or on macOS the OpenGL 4.1 that the system
+/// has, found while the program runs. A clone is the same one, and it ends with the last clone and the last [`crate::Scene`]
 /// that draws with it. One thread uses it.
 #[derive(Clone)]
 pub struct Gpu {

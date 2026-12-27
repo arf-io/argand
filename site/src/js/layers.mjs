@@ -1,7 +1,7 @@
 // Several terminals on one canvas, with WebGL2: each a grid of cells of its own size, at a place of its own, drawn one over
 // another. Nothing but cells is drawn here: what is in them comes from the programs, put together by the SDK's composer as
 // in any terminal. A grid's cells stay on the graphics card, and only those that changed are sent.
-import {paintGeometric} from './glyphs.mjs';
+import {fontOf, lettersOf, paintGeometric, paintLines} from './glyphs.mjs';
 
 const FONT = 'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
 
@@ -68,8 +68,9 @@ class Atlas {
     }
     // Place plus one, with the top bit set for a colour glyph; 0 for an empty cell; -1 when there is no room left.
     place(scalar, flags, text) {
-        if (!(flags & 1) || (flags & 2) || scalar === 32) return 0;
-        const columns = Math.max(1, (flags >> 8) & 255), key = text === undefined ? scalar * 4 + columns : `${columns}:${text}`;
+        const letters = lettersOf(flags);
+        if (!(flags & 1) || (flags & 2) || (scalar === 32 && !(letters & 12))) return 0;
+        const columns = Math.max(1, (flags >> 8) & 255), key = text === undefined ? (scalar * 4 + columns) * 16 + letters : `${columns}:${letters}:${text}`;
         let at = this.places.get(key);
         if (at !== undefined) return at;
         if (this.places.size >= this.capacity) return -1;
@@ -79,11 +80,12 @@ class Atlas {
         ink.fillStyle = '#ffffff';
         ink.globalAlpha = 1;
         if (text !== undefined || !paintGeometric(ink, scalar, 0, 0, w, h)) {
-            ink.font = `${Math.round(h * 0.7)}px ${FONT}`;
+            ink.font = fontOf(letters, Math.round(h * 0.7), FONT);
             ink.textAlign = 'center';
             ink.textBaseline = 'middle';
             ink.fillText(text ?? String.fromCodePoint(scalar), (w * columns) / 2, h / 2 + h * 0.03);
         }
+        paintLines(ink, letters, 0, 0, w * columns, h);
         const {data} = ink.getImageData(0, 0, 2 * w, h);
         let colour = false;
         for (let k = 0; k < data.length && !colour; k += 4)

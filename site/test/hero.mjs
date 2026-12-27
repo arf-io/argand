@@ -53,7 +53,7 @@ const complain = (name, page) => {
 // Runs in the page before anything of its own: counts WebGL's draw calls and the bytes handed to it, and notes when
 // the front's stage first stood.
 const COUNT = `(() => {
-    const n = window.__gpu = {draws: 0, bytes: 0, frames: 0, first: null, exhibit: null};
+    const n = window.__gpu = {draws: 0, bytes: 0, frames: 0, first: null};
     const size = (type, format) => {
         const G = WebGL2RenderingContext, parts = {[G.RGBA]: 4, [G.RGBA_INTEGER]: 4, [G.RG]: 2, [G.RG_INTEGER]: 2, [G.RED]: 1, [G.RED_INTEGER]: 1, [G.RGB]: 3}[format] ?? 4;
         return parts * ({[G.UNSIGNED_INT]: 4, [G.FLOAT]: 4, [G.HALF_FLOAT]: 2, [G.UNSIGNED_SHORT]: 2}[type] ?? 1);
@@ -73,8 +73,7 @@ const COUNT = `(() => {
     }
     const look = () => {
         n.frames++;
-        if (n.first === null && document.querySelector('.hero .stage')?.dataset.state === 'running') requestAnimationFrame(() => { n.first ??= performance.now(); });
-        if (n.exhibit === null && [...(document.querySelector('.hero .stage')?.stage?.slots?.values() ?? [])].some(r => r.frames)) n.exhibit = performance.now();
+        if (n.first === null && document.querySelector('.story .stage')?.dataset.state === 'running') requestAnimationFrame(() => { n.first ??= performance.now(); });
         requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
@@ -86,20 +85,22 @@ async function open(browser, {width, height, query = '', reduced = false, script
     if (reduced) await page.call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-reduced-motion', value: 'reduce'}]});
     if (!script) await page.call('Emulation.setScriptExecutionDisabled', {value: true});
     if (slow) await page.call('Network.enable');
+    // Nothing of an earlier opening is used again: a visitor on that line has nothing yet.
+    if (slow) await page.call('Network.setCacheDisabled', {cacheDisabled: true});
     if (slow) await page.call('Network.emulateNetworkConditions', {offline: false, latency: 40, downloadThroughput: 10e6 / 8, uploadThroughput: 5e6 / 8});
     await page.call('Page.navigate', {url: base + query});
-    if (script && await page.waitFor(`document.querySelector('.hero .stage')?.dataset.state === 'failed' ? 'failed' : window.__gpu?.first`, 60000) === 'failed')
+    if (script && await page.waitFor(`document.querySelector('.story .stage')?.dataset.state === 'failed' ? 'failed' : window.__gpu?.first`, 60000) === 'failed')
         throw new Error(`the front did not start: ${page.logs.slice(0, 5).join(' | ')}`);
     return page;
 }
-const painter = page => page.evaluate(`(() => { const s = document.querySelector('.hero .stage')?.stage; const c = document.querySelector('.hero canvas');
+const painter = page => page.evaluate(`(() => { const s = document.querySelector('.story .stage')?.stage; const c = document.querySelector('.story canvas');
     return JSON.stringify({painter: s?.cells?.constructor.name ?? s?.painter ?? 'none', canvas: c ? [c.width, c.height] : null, dpr: devicePixelRatio,
                            grids: s?.describe?.() ?? (s ? [s.grid()] : [])}); })()`);
 
 // Until the front's own clock has come so far, and how that clock has kept to the time that passed meanwhile.
 async function until(page, ms) {
-    await page.waitFor(`(() => { const s = document.querySelector('.hero .stage')?.stage; return s && (s.at === undefined ? performance.now() - window.__gpu.first > ${ms} : s.at > ${ms}); })()`, 120000);
-    const [own, passed, pictures] = await page.evaluate(`(() => { const s = document.querySelector('.hero .stage').stage; return [s.at ?? 0, performance.now() - window.__gpu.first, s.pictures ?? 0]; })()`);
+    await page.waitFor(`(() => { const s = document.querySelector('.story .stage')?.stage; return s && (s.at === undefined ? performance.now() - window.__gpu.first > ${ms} : s.at > ${ms}); })()`, 120000);
+    const [own, passed, pictures] = await page.evaluate(`(() => { const s = document.querySelector('.story .stage').stage; return [s.at ?? 0, performance.now() - window.__gpu.first, s.pictures ?? 0]; })()`);
     console.log(`  the program's clock is at ${Math.round(own)} ms, ${Math.round(passed)} ms after the first picture, with ${pictures} pictures`);
 }
 
@@ -127,8 +128,6 @@ if (only.includes('open')) {
                 console.log(`  ${String(bytes).padStart(9)} bytes, ${String(gz).padStart(8)} sent  ${file.slice(dist.length + 1)}`);
             }
             console.log(`  ${String(raw).padStart(9)} bytes, ${String(sent).padStart(8)} sent  in all`);
-            const exhibit = await page.waitFor('window.__gpu.exhibit', 30000).catch(() => null);
-            if (exhibit) console.log(`  the first exhibit's first picture: ${Math.round(exhibit)} ms after the page was asked for`);
             complain(`open (${label})`, page);
             await page.close();
         }
@@ -144,7 +143,7 @@ if (only.includes('cost')) {
             await wait(6000);
             for (let i = 0; i < SECONDS; i++) {
                 const [draws, bytes, frames, cost] = JSON.parse(await page.evaluate(`(async () => { const g = window.__gpu, a = [g.draws, g.bytes, g.frames];
-                    await new Promise(done => setTimeout(done, 1000)); const s = document.querySelector('.hero .stage').stage;
+                    await new Promise(done => setTimeout(done, 1000)); const s = document.querySelector('.story .stage').stage;
                     return JSON.stringify([g.draws - a[0], g.bytes - a[1], g.frames - a[2], s?.cost ?? null]); })()`));
                 console.log(`  ${frames} pictures offered by the display, ${draws} draw calls, ${bytes} bytes to the GPU` +
                             `${frames ? `: ${(draws / frames).toFixed(1)} calls and ${Math.round(bytes / frames)} bytes a picture` : ''}; ` +
@@ -175,20 +174,6 @@ if (only.includes('pictures')) {
                 await page.close();
             }
             if (scale === 1) {
-                // Each exhibit in the middle, in a window that shows all of it.
-                const row = await open(browser, {width: 1440, height: 1380});
-                await wait(6000);
-                for (let i = 0; i < 6; i++) {
-                    await row.evaluate(`document.querySelector('.hero canvas').focus({preventScroll: true})`);
-                    await wait(4000);
-                    const shown = await row.evaluate(`(() => { const s = document.querySelector('.hero .stage').stage; return s.describe().find(g => g.slot === ${i})?.name ?? 'none'; })()`);
-                    await picture(row, `middle-${i}-${shown}`);
-                    for (const type of ['rawKeyDown', 'keyUp']) await row.key(type, {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39});
-                    if (i === 0) { await wait(250); await picture(row, 'turning'); }
-                }
-                console.log(`after five turns: ${await painter(row)}`);
-                complain('the row', row);
-                await row.close();
                 const still = await open(browser, {width: 1440, height: 900, reduced: true});
                 await until(still, 5000);
                 await picture(still, '1440x900@1-less-motion');

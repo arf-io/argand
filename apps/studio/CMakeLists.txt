@@ -1,8 +1,8 @@
 add_executable(argand-stage main.c studio.c catalog.c stage.c form.c layers.c pieces.c library.c timeline.c codegen.c project.c vocab.c sj.c resources.c colors.c relations.c packs.c board.c examples.c fonts.c import.c save.c escape.c slider.c typing.c words.c grids.c colorpicker.c)
 target_link_libraries(argand-stage PRIVATE argand_kit argand_exhibits Argand::graph Argand::simulation)
 argand_app_program(argand-stage)
-if(AK_WEB_PAGE)
-    target_compile_definitions(argand-stage PRIVATE AK_WEB_PAGE)
+if(ARGAND_KIT_WEB_PAGE)
+    target_compile_definitions(argand-stage PRIVATE ARGAND_KIT_WEB_PAGE)
 else()
     target_sources(argand-stage PRIVATE submission.c)
 endif()
@@ -32,7 +32,7 @@ set(pack_listed "")
 foreach(pack_file ${pack_first} ${pack_files})
     set(pack_format "")
     if(EXISTS ${packs}/${pack_file})
-        file(STRINGS ${packs}/${pack_file} pack_format LIMIT_COUNT 1 REGEX "argand[.]pack[.]v1")
+        file(STRINGS ${packs}/${pack_file} pack_format LIMIT_COUNT 1 REGEX "argand[.]pack[.]v[12]")
     endif()
     if(pack_format)
         get_filename_component(pack ${pack_file} NAME_WE)
@@ -47,7 +47,7 @@ target_include_directories(argand-stage PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../p
 
 # Each test is test/NAME.script run in a fresh directory (HOME and
 # XDG_DATA_HOME inside it), then checked by test/run.py.
-if(NOT AK_WEB_PAGE AND Python3_Interpreter_FOUND)
+if(NOT ARGAND_KIT_WEB_PAGE AND Python3_Interpreter_FOUND)
     set(studio_tests select_cover keyed_select big_screen layout starters looks board every_kind fields editors timeline interaction pages restart library demo logs inkin resources materials submission readable choices published packs pack_sheet pack_follow pack_levels pack_base shelf_components examples gallery_values gallery_script gallery_sample menu unsaved desk_keys help save_sheet screen_name one_press escape nothing_lost dropped code_view command_line numbers colors colors_idle few_colors typing copying pack_broken pictures wheel matches)
     foreach(test ${studio_tests})
         add_test(NAME studio_${test}
@@ -70,6 +70,11 @@ if(NOT AK_WEB_PAGE AND Python3_Interpreter_FOUND)
              COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/test/run.py --studio $<TARGET_FILE:argand-stage>
                      --source ${CMAKE_CURRENT_SOURCE_DIR}/test --test samples --prefix "${CMAKE_PREFIX_PATH}")
     set_tests_properties(studio_samples PROPERTIES TIMEOUT 900)
+    # Pictures from PNG, JPEG and GIF files: a drop, the desk row, the screen's own image, bad files, the exports.
+    add_test(NAME studio_photos
+             COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/test/run.py --studio $<TARGET_FILE:argand-stage>
+                     --source ${CMAKE_CURRENT_SOURCE_DIR}/test --test photos --prefix "${CMAKE_PREFIX_PATH}")
+    set_tests_properties(studio_photos PROPERTIES TIMEOUT 900)
     # Models from OBJ files: the desk row and a pasted path, bad files refused, the saved project and the exports.
     add_test(NAME studio_models
              COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/test/run.py --studio $<TARGET_FILE:argand-stage>

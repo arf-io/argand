@@ -8,10 +8,10 @@
 #define OK(e) CHECK((e) == ARGAND_RESULT_OK)
 #define VIEW(s) ((ArgandByteView){(s), sizeof(s)-1})
 
-enum { PREVIEW = 10, RAW, DIRECT, DERIVED, EMPTY, BUBBLE, FOCUS_LOSS };
+enum { PREVIEW = 10, RAW, DIRECT, DERIVED, EMPTY, BUBBLE, FOCUS_LOSS, CHOOSE };
 enum { TITLE = 100, COUNT };
 typedef enum Mode {
-    NORMAL, BAD_FIELD, CALLBACK_FAILURE, STALE_SOURCE, BAD_ORDER, REFUSAL, BAD_NOTIFICATION
+    NORMAL, BAD_FIELD, CALLBACK_FAILURE, STALE_SOURCE, BAD_ORDER, REFUSAL, BAD_NOTIFICATION, BAD_EVENT
 } Mode;
 
 typedef struct Allocation {
@@ -162,13 +162,16 @@ static ArgandResult on_child(void *state, ArgandEventContext *context, const Arg
     Model *model = state;
     CHECK(model->disposed == 0);
     ++model->events;
-    const ArgandEventRule loss = {.event=ARGAND_EVENT_FOCUS_LOSS,.phase=ARGAND_EVENT_TARGET,.intent_kind=FOCUS_LOSS};
+    const ArgandEventRule others[] = {
+        {.event=ARGAND_EVENT_FOCUS_LOSS,.phase=ARGAND_EVENT_TARGET,.intent_kind=FOCUS_LOSS},
+        {.event=ARGAND_EVENT_SELECT_ALL,.phase=ARGAND_EVENT_TARGET,.intent_kind=CHOOSE}
+    };
     if (event->kind != ARGAND_EVENT_KEY) {
         if (model->mode == BAD_NOTIFICATION && event->kind == ARGAND_EVENT_FOCUS_LOSS) {
             reply->capture = (ArgandCaptureRequest)(ARGAND_CAPTURE_RELEASE + 1);
             reply->invalidate = ARGAND_INVALIDATE_PAINT;
         }
-        return argand_event_apply_rules(context,&loss,1,NULL);
+        return argand_event_apply_rules(context,others,2,NULL);
     }
     if (event->data.key.state == ARGAND_KEY_PRESS) {
         char bytes[] = {0,'r',0};
@@ -186,7 +189,8 @@ static ArgandResult on_child(void *state, ArgandEventContext *context, const Arg
     const ArgandEventRule rules[] = {
         {.event=ARGAND_EVENT_KEY,.phase=ARGAND_EVENT_TARGET,.properties=properties,.property_count=2,
          .predicate=allows,.intent_kind=DERIVED,.fields=fields,.field_count=2,.context=model},
-        {.event=ARGAND_EVENT_KEY,.phase=ARGAND_EVENT_TARGET,.intent_kind=EMPTY,.properties=&stale,
+        {.event=model->mode == BAD_EVENT ? (ArgandEventKind)(ARGAND_EVENT_SELECT_ALL + 1) : ARGAND_EVENT_KEY,
+         .phase=ARGAND_EVENT_TARGET,.intent_kind=EMPTY,.properties=&stale,
          .property_count=model->mode == STALE_SOURCE},
         {.event=ARGAND_EVENT_TEXT,.phase=ARGAND_EVENT_TARGET,.intent_kind=EMPTY,.properties=&stale,.property_count=1}
     };
@@ -299,6 +303,15 @@ int main(void)
     argand_tree_pop_intent(model.tree);
     empty(model.tree);
 
+    /* A key that no component used comes a second time, as the wish to select all, and a rule can answer that. */
+    const ArgandEvent all = {.kind=ARGAND_EVENT_KEY,.at=7,.data.key={.key='a',.modifiers=ARGAND_MOD_CONTROL,.state=ARGAND_KEY_PRESS}};
+    ArgandDispatchResult report;
+    OK(argand_tree_dispatch(model.tree,&all,(ArgandByteView){0},&(ArgandDispatchPolicy){.clipboard=true},&report));
+    ArgandEventIntentView last = {.intent.kind=0};
+    uint32_t chosen = 0;
+    for (; argand_tree_peek_event_intent(model.tree,&last); argand_tree_pop_intent(model.tree)) chosen += last.intent.kind == CHOOSE;
+    CHECK(chosen == 1);
+
     const ArgandFrame *frame = argand_tree_frame(model.tree);
     model.mode = CALLBACK_FAILURE;
     CHECK(key(model.tree,8,ARGAND_KEY_PRESS,false) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY);
@@ -311,6 +324,9 @@ int main(void)
     CHECK(key(model.tree,9,ARGAND_KEY_PRESS,false) == ARGAND_RESULT_STALE_REFERENCE);
     CHECK(model.predicates == predicates && model.fields == fields && model.reads == reads);
     model.mode = BAD_ORDER;
+    CHECK(key(model.tree,10,ARGAND_KEY_PRESS,false) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(model.predicates == predicates && model.fields == fields && model.reads == reads);
+    model.mode = BAD_EVENT;
     CHECK(key(model.tree,10,ARGAND_KEY_PRESS,false) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(model.predicates == predicates && model.fields == fields && model.reads == reads);
     model.mode = BAD_FIELD;

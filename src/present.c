@@ -4,6 +4,7 @@
 #include <argand/text.h>
 
 #include "allocator.h"
+#include "frame_internal.h"
 #include "grapheme_internal.h"
 #include "present_internal.h"
 
@@ -24,24 +25,65 @@ ArgandResult argand_frame_present(const ArgandFrameSink *sink, const ArgandFrame
 
 #define LITERAL(text) ((ArgandByteView){text, sizeof(text) - 1})
 
+/* The reference xterm palette: the 16 system colours, the 6x6x6 cube of levels 0, 95, 135, ... 255, and 24 greys
+ * from 8 to 238. A constant, so that a presenter given no palette can read it without filling one. */
+#define XTERM_LEVEL(i) ((uint8_t)((i) ? 55 + 40 * (i) : 0))
+#define XTERM_CUBE(n) {XTERM_LEVEL((n) / 36), XTERM_LEVEL((n) / 6 % 6), XTERM_LEVEL((n) % 6), 255}
+#define XTERM_GREY(n) {(uint8_t)(8 + 10 * (n)), (uint8_t)(8 + 10 * (n)), (uint8_t)(8 + 10 * (n)), 255}
+#define XTERM_6(m, b) m(b), m((b) + 1), m((b) + 2), m((b) + 3), m((b) + 4), m((b) + 5)
+#define XTERM_36(m, b) XTERM_6(m, b), XTERM_6(m, (b) + 6), XTERM_6(m, (b) + 12), XTERM_6(m, (b) + 18), \
+                       XTERM_6(m, (b) + 24), XTERM_6(m, (b) + 30)
+static const ArgandRgba xterm256[ARGAND_XTERM256_COLORS] = {
+    {0,0,0,255}, {205,0,0,255}, {0,205,0,255}, {205,205,0,255},
+    {0,0,238,255}, {205,0,205,255}, {0,205,205,255}, {229,229,229,255},
+    {127,127,127,255}, {255,0,0,255}, {0,255,0,255}, {255,255,0,255},
+    {92,92,255,255}, {255,0,255,255}, {0,255,255,255}, {255,255,255,255},
+    XTERM_36(XTERM_CUBE, 0), XTERM_36(XTERM_CUBE, 36), XTERM_36(XTERM_CUBE, 72),
+    XTERM_36(XTERM_CUBE, 108), XTERM_36(XTERM_CUBE, 144), XTERM_36(XTERM_CUBE, 180),
+    XTERM_6(XTERM_GREY, 0), XTERM_6(XTERM_GREY, 6), XTERM_6(XTERM_GREY, 12), XTERM_6(XTERM_GREY, 18),
+};
+
+ArgandPaletteView argand_xterm256_view(void) { return (ArgandPaletteView){.colors = xterm256, .count = ARGAND_XTERM256_COLORS}; }
+
+static const char *const choice_names[] = {"auto", "truecolor", "256", "16", "none"};
+static const char *const reason_names[] = {"program", "chosen", "NO_COLOR", "COLORTERM", "TERM", "TERM_PROGRAM", "assumed", "answered", "output"};
+
+const char *argand_color_choice_name(ArgandColorChoice choice) { return (unsigned)choice < sizeof choice_names / sizeof *choice_names ? choice_names[choice] : NULL; }
+const char *argand_color_reason_name(ArgandColorReason reason) { return (unsigned)reason < sizeof reason_names / sizeof *reason_names ? reason_names[reason] : NULL; }
+
+ArgandResult argand_color_choice_parse(const char *name, ArgandColorChoice *out)
+{
+    static const struct { const char *name; ArgandColorChoice choice; } others[] = {
+        {"24bit", ARGAND_COLORS_TRUECOLOR}, {"indexed", ARGAND_COLORS_256}, {"mono", ARGAND_COLORS_NONE}};
+    if (!name || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
+    for (unsigned i = 0; i < sizeof choice_names / sizeof *choice_names; ++i)
+        if (!strcmp(name, choice_names[i])) { *out = (ArgandColorChoice)i; return ARGAND_RESULT_OK; }
+    for (unsigned i = 0; i < sizeof others / sizeof *others; ++i)
+        if (!strcmp(name, others[i].name)) { *out = others[i].choice; return ARGAND_RESULT_OK; }
+    return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
+}
+
+ArgandColorMode argand_color_choice_mode(ArgandColorChoice choice, ArgandColorMode automatic)
+{
+    static const ArgandColorMode modes[] = {ARGAND_COLOR_MONO, ARGAND_COLOR_TRUECOLOR, ARGAND_COLOR_INDEXED, ARGAND_COLOR_SIXTEEN, ARGAND_COLOR_MONO};
+    return choice == ARGAND_COLORS_AUTO ? automatic : modes[choice];
+}
+
+ArgandTerminalColors argand_presenter_colors(const ArgandAnsiPresenter *presenter)
+{
+    const ArgandTerminalCapabilities *caps = &presenter->capabilities;
+    return (ArgandTerminalColors){
+        .depth = caps->color == ARGAND_COLOR_TRUECOLOR ? ARGAND_DEPTH_TRUECOLOR : argand_color_by_palette(caps->color) ? ARGAND_DEPTH_PALETTE : ARGAND_DEPTH_MONO,
+        .palette = argand_color_by_palette(caps->color) ? argand_presenter_palette(presenter) : (ArgandPaletteView){0},
+        .matte = presenter->matte, .ascii = !caps->utf8, .width = caps->width,
+        .lacks = ~(uint32_t)caps->glyphs & (ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE)};
+}
+
 ArgandResult argand_xterm256_palette(ArgandRgba *colors, size_t count)
 {
     if (!colors) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (count < ARGAND_XTERM256_COLORS) return ARGAND_RESULT_INSUFFICIENT_BUFFER;
-    static const ArgandRgba basic[] = {
-        {0,0,0,255}, {205,0,0,255}, {0,205,0,255}, {205,205,0,255},
-        {0,0,238,255}, {205,0,205,255}, {0,205,205,255}, {229,229,229,255},
-        {127,127,127,255}, {255,0,0,255}, {0,255,0,255}, {255,255,0,255},
-        {92,92,255,255}, {255,0,255,255}, {0,255,255,255}, {255,255,255,255},
-    };
-    for (size_t i = 0; i < sizeof(basic) / sizeof(*basic); ++i) colors[i] = basic[i];
-    static const uint8_t levels[] = {0, 95, 135, 175, 215, 255};
-    for (size_t i = 0; i < 216; ++i)
-        colors[16 + i] = (ArgandRgba){levels[i / 36], levels[i / 6 % 6], levels[i % 6], 255};
-    for (size_t i = 232; i < ARGAND_XTERM256_COLORS; ++i) {
-        const uint8_t value = (uint8_t)(8 + 10 * (i - 232));
-        colors[i] = (ArgandRgba){value, value, value, 255};
-    }
+    for (size_t i = 0; i < ARGAND_XTERM256_COLORS; ++i) colors[i] = xterm256[i];
     return ARGAND_RESULT_OK;
 }
 
@@ -139,15 +181,17 @@ ArgandResult argand_ansi_cell_colors(const ArgandAnsiPresenter *presenter, Argan
     matte.alpha = 255;
     const ArgandRgba bg = flatten(matte, style.background);
     const ArgandRgba fg = flatten(bg, style.foreground);
-    if (presenter->capabilities.color != ARGAND_COLOR_INDEXED) {
+    if (!argand_color_by_palette(presenter->capabilities.color)) {
         *foreground = rgb_code(fg);
         *background = rgb_code(bg);
         return ARGAND_RESULT_OK;
     }
+    /* No palette is the reference xterm palette. */
+    const ArgandPaletteView palette = argand_presenter_palette(presenter);
     size_t near_fg, near_bg;
-    ArgandResult result = argand_palette_nearest(presenter->palette, argand_color_from_rgba(fg), ARGAND_GAMUT_CLIP, &near_fg);
+    ArgandResult result = argand_palette_nearest(palette, argand_color_from_rgba(fg), ARGAND_GAMUT_CLIP, &near_fg);
     if (result != ARGAND_RESULT_OK) return result;
-    result = argand_palette_nearest(presenter->palette, argand_color_from_rgba(bg), ARGAND_GAMUT_CLIP, &near_bg);
+    result = argand_palette_nearest(palette, argand_color_from_rgba(bg), ARGAND_GAMUT_CLIP, &near_bg);
     if (result != ARGAND_RESULT_OK) return result;
     *foreground = (uint32_t)near_fg;
     *background = (uint32_t)near_bg;
@@ -165,6 +209,7 @@ char *argand_ansi_put_decimal(char *at, uint32_t value)
 
 char *argand_ansi_put_color(char *at, ArgandColorMode mode, bool foreground, uint32_t code)
 {
+    if (mode == ARGAND_COLOR_SIXTEEN) return argand_ansi_put_decimal(at, (code < 8 ? 30 : 90 - 8) + (foreground ? 0 : 10) + code);
     *at++ = foreground ? '3' : '4';
     *at++ = '8';
     *at++ = ';';
@@ -180,6 +225,37 @@ char *argand_ansi_put_color(char *at, ArgandColorMode mode, bool foreground, uin
     at = argand_ansi_put_decimal(at, code >> 8 & 0xff);
     *at++ = ';';
     return argand_ansi_put_decimal(at, code & 0xff);
+}
+
+const ArgandLinkEntry *argand_ansi_link(ArgandTerminalCapabilities caps, const ArgandFrame *frame, uint32_t link)
+{
+    const ArgandLinkEntry *entry = link && caps.links ? argand_links_find(frame->links, link) : NULL;
+    return entry && entry->bytes <= (caps.link_bytes ? caps.link_bytes : ARGAND_LINK_TERMINAL_BYTES) ? entry : NULL;
+}
+
+char *argand_ansi_put_link(char *at, uint32_t hash)
+{
+    memcpy(at, "\x1b]8;id=", 7);
+    at += 7;
+    for (int shift = 28; shift >= 0; shift -= 4) *at++ = "0123456789abcdef"[hash >> shift & 15];
+    *at++ = ';';
+    return at;
+}
+
+char *argand_ansi_put_letters(char *at, uint32_t from, uint32_t to)
+{
+    static const struct { uint8_t mark, on, off; } codes[] = {
+        {ARGAND_LETTERS_BOLD, 1, 22}, {ARGAND_LETTERS_ITALIC, 3, 23}, {ARGAND_LETTERS_UNDERLINE, 4, 24}, {ARGAND_LETTERS_STRIKE, 9, 29}};
+    if (from == to) return at;
+    *at++ = '\x1b';
+    *at++ = '[';
+    for (size_t i = 0; i < sizeof codes / sizeof *codes; ++i) {
+        if (!((from ^ to) & codes[i].mark)) continue;
+        at = argand_ansi_put_decimal(at, to & codes[i].mark ? codes[i].on : codes[i].off);
+        *at++ = ';';
+    }
+    at[-1] = 'm';
+    return at;
 }
 
 char *argand_ansi_buffer_reserve(ArgandAnsiBuffer *buffer, size_t extra)
@@ -252,6 +328,33 @@ static ArgandResult emit_style(const AnsiOutput *output, ArgandCellStyle style, 
     return written;
 }
 
+/* Begin the letters of the next glyph and end those of the one before it, where they differ. */
+static ArgandResult emit_letters(const AnsiOutput *output, uint32_t letters, uint32_t *open)
+{
+    char sequence[ARGAND_ANSI_LETTERS];
+    const ArgandResult result = out(output, (ArgandByteView){sequence, (size_t)(argand_ansi_put_letters(sequence, *open, letters) - sequence)});
+    if (result == ARGAND_RESULT_OK) *open = letters;
+    return result;
+}
+
+/* Open the link of the next glyph and close the one before it, where they differ. */
+static ArgandResult emit_link(const AnsiOutput *output, const ArgandFrame *frame, uint32_t link, uint32_t *open)
+{
+    const ArgandLinkEntry *entry = argand_ansi_link(output->presenter->capabilities, frame, link);
+    if (!entry) link = 0;
+    if (*open == link) return ARGAND_RESULT_OK;
+    ArgandResult result;
+    if (!entry) result = out(output, LITERAL(ARGAND_ANSI_LINK_END));
+    else {
+        char start[ARGAND_ANSI_LINK_START];
+        result = out(output, (ArgandByteView){start, (size_t)(argand_ansi_put_link(start, entry->hash) - start)});
+        if (result == ARGAND_RESULT_OK) result = out(output, (ArgandByteView){entry->address, entry->bytes});
+        if (result == ARGAND_RESULT_OK) result = out(output, LITERAL(ARGAND_ANSI_STRING_END));
+    }
+    if (result == ARGAND_RESULT_OK) *open = link;
+    return result;
+}
+
 static ArgandResult emit_row_position(const AnsiOutput *output, uint32_t row)
 {
     char position[24] = "\x1b[";
@@ -275,6 +378,7 @@ static ArgandResult present_frame(const ArgandAnsiPresenter *presenter, const Ar
     }
     const ArgandCellSize size = argand_frame_size(frame);
     AnsiStyle previous = {0};
+    uint32_t link = 0, letters = 0;
     /* The cell to the left can be the based form of a mark, so keep two. */
     char based[2][3 + ARGAND_ANSI_BASED_LIMIT];
     for (uint32_t y = 0; size.columns && y < size.rows; ++y) {
@@ -291,6 +395,10 @@ static ArgandResult present_frame(const ArgandAnsiPresenter *presenter, const Ar
             const uint8_t columns = cell.glyph_columns ? cell.glyph_columns : 1;
             if (interactive) {
                 result = emit_style(&output, cell.style, &previous);
+                if (result == ARGAND_RESULT_OK) result = emit_link(&output, frame, cell.link.count ? frame->cells[argand_frame_index(frame, cell.lead)].link : 0, &link);
+                /* Only the marks the terminal is said to show. */
+                const uint32_t shown = cell.letters & presenter->capabilities.letters;
+                if (result == ARGAND_RESULT_OK && shown != letters) result = emit_letters(&output, shown, &letters);
                 if (result != ARGAND_RESULT_OK) return result;
             }
             const uint8_t glyph_class = argand_ansi_glyph_class(presenter->capabilities, cell.glyph, columns);
@@ -309,7 +417,9 @@ static ArgandResult present_frame(const ArgandAnsiPresenter *presenter, const Ar
             if (result != ARGAND_RESULT_OK) return result;
         }
     }
-    return interactive ? out(&output, LITERAL("\x1b[0m")) : ARGAND_RESULT_OK;
+    if (!interactive) return ARGAND_RESULT_OK;
+    result = emit_link(&output, frame, 0, &link);
+    return result == ARGAND_RESULT_OK ? out(&output, LITERAL("\x1b[0m")) : result;
 }
 
 ArgandResult argand_ansi_encode_full(const ArgandAnsiPresenter *presenter, const ArgandFrame *frame, ArgandByteView clear,

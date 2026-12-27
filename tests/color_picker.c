@@ -91,7 +91,7 @@ static ArgandColorPickerReply send(Page *page, ArgandEvent event, int x, int y)
 }
 static ArgandColorPickerReply key(Page *page, uint32_t code, uint32_t modifiers)
 {
-    return send(page, (ArgandEvent){.kind = ARGAND_EVENT_KEY, .data.key = {code, modifiers, ARGAND_KEY_PRESS}}, 0, 0);
+    return send(page, (ArgandEvent){.kind = ARGAND_EVENT_KEY, .data.key = {.key = code, .modifiers = modifiers}}, 0, 0);
 }
 static ArgandColorPickerReply type(Page *page, const char *words)
 {
@@ -183,7 +183,7 @@ static void options(void)
     const ArgandNamedPalette empty = {.name = {"none", 4}}, broken = {.name = {"\xff", 1}, .colors = {&red, 1}};
     const char *words[ARGAND_COLOR_WORDS] = {[ARGAND_COLOR_WORD_HEX] = "\xc3"};
     const ArgandColorPickerOptions bad[] = {
-        {.form = (ArgandColorPickerForm)8}, {.form = (ArgandColorPickerForm)-1}, {.parts = 512}, {.spaces = 128}, {.channel = 5}, {.glyphs = (ArgandGlyphStyle)(ARGAND_GLYPHS_SHAPES_SEXTANTS + 1)}, {.palette_sets = 8}, {.give_sets = 8}, {.gamut = ARGAND_GAMUT_REJECT}, {.gamut = (ArgandGamutPolicy)-1},
+        {.form = (ArgandColorPickerForm)8}, {.form = (ArgandColorPickerForm)-1}, {.parts = 512}, {.spaces = 128}, {.channel = 5}, {.glyphs = (ArgandGlyphStyle)(ARGAND_GLYPHS_SHAPES_SEXTANTS + 1)}, {.palette_sets = 8}, {.give_sets = 8}, {.gamut = ARGAND_GAMUT_REJECT}, {.gamut = (ArgandGamutPolicy)-1}, {.gamut = (ArgandGamutPolicy)(ARGAND_GAMUT_DEFAULT + 1)},
         {.palette_count = 1}, {.palettes = &empty, .palette_count = 1}, {.palettes = &broken, .palette_count = 1}, {.title = "\xe2\x82"}, {.words = words},
         {.form = ARGAND_COLOR_PICKER_SWATCHES_ONLY, .palette = 57}, {.form = ARGAND_COLOR_PICKER_SWATCHES_ONLY, .palette_sets = ARGAND_COLOR_PICKER_PAGES, .palette = 9}};
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) REFUSED(argand_color_picker_create(NULL, &bad[i], oklch(0.5, 0.1, 20), &p));
@@ -470,6 +470,16 @@ static void programs(void)
     OK(argand_color_picker_configure(page.picker, &(ArgandColorPickerOptions){.gamut = ARGAND_GAMUT_REDUCE_CHROMA}));
     page_draw(&page);
     CHECK(written(&page, reduced) && !written(&page, clipped));
+    /* There and back while it runs: the default of a gamut is reduced chroma, zero clips. The nearest color, which is
+     * written beside it, has its chroma reduced either way. */
+    OK(argand_color_picker_configure(page.picker, &(ArgandColorPickerOptions){0}));
+    page_draw(&page);
+    CHECK(written(&page, clipped));
+    OK(argand_color_picker_configure(page.picker, &(ArgandColorPickerOptions){.gamut = ARGAND_GAMUT_DEFAULT}));
+    page_draw(&page);
+    CHECK(written(&page, reduced) && !written(&page, clipped));
+    OK(argand_color_picker_configure(page.picker, &(ArgandColorPickerOptions){.gamut = ARGAND_GAMUT_REDUCE_CHROMA}));
+    page_draw(&page);
     /* In another space it looks the same. */
     (void)key(&page, 'r', 0);
     CHECK(argand_color_picker_color(page.picker).space == ARGAND_COLOR_SRGB && written(&page, reduced));

@@ -1,0 +1,30 @@
+table
+  column header "HARBOUR", 1 of 4
+  column header "DEPTH", ascending, 2 of 4
+  column header "BOATS", 3 of 4
+  column header "DRIFT", 4 of 4
+  row, selected, 1 of 8
+    cell "Owl Landing", 1 of 4
+    cell "0.5", 2 of 4
+    cell "4", 3 of 4
+    cell "-11.2", 4 of 4
+  row, 2 of 8
+    cell "Old Slip", 1 of 4
+    cell "7", 2 of 4
+    cell "9", 3 of 4
+    cell "12.5", 4 of 4
+  row, 3 of 8
+    cell "Foghorn Quay", 1 of 4
+    cell "9.5", 2 of 4
+    cell "1,204", 3 of 4
+    cell "-0.4", 4 of 4
+  row, 4 of 8
+    cell "Moth Harbour", 1 of 4
+    cell "9.75", 2 of 4
+    cell "57", 3 of 4
+    cell "0", 4 of 4
+  row, 5 of 8
+    cell "Lantern Bay", 1 of 4
+    cell "10.25", 2 of 4
+    cell "86", 3 of 4
+    cell "1.2", 4 of 4

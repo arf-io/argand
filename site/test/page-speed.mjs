@@ -58,7 +58,7 @@ async function frames(dir, program, args, count, each) {
     }
     // The program's memory only grows, so its size at the end is the most it held. Programs built before scenes kept
     // an unchanged frame do not count their scene renders.
-    const renders = app.x.aw_scene_renders;
+    const renders = app.x.argand_kit_web_scene_renders;
     return {held: app.x.memory ? app.x.memory.buffer.byteLength : 0,
             scenes: renders ? [renders(1), renders(0)] : null};
 }
@@ -68,7 +68,7 @@ if (compare || skipCheck) {
     // Two builds through the same timeline must show the same frames, cell for cell and cluster for cluster.
     // The first build is the reference. Exits 1 on any difference.
     // --skip-check compares one build with itself: drawing every frame (the page publishes each one and every scene
-    // is painted each time, through ak_app_every_frame) against skipping what did not change.
+    // is painted each time, through argand_kit_app_every_frame) against skipping what did not change.
     if (skipCheck ? builds.length !== 1 : builds.length !== 2) { console.log('--compare needs two --build NAME=DIR, --skip-check one'); process.exit(2); }
     const [[nameA, dirA], [nameB, dirB]] = skipCheck ? [[`${builds[0][0]} drawing every frame`, builds[0][1]], [`${builds[0][0]} skipping unchanged frames`, builds[0][1]]] : builds;
     console.log(`${nameB} against ${nameA}: ${FRAMES} frames after ${WARM}, ${COLUMNS} by ${ROWS} cells, at 60 a second, with input`);
@@ -89,7 +89,7 @@ if (compare || skipCheck) {
     const run = async (dir, program, args, every = false) => {
         fixed.us = 0; fixed.state = 1;
         const app = await App.start(`${dir}/${program}.wasm`, {args});
-        if (every) app.x.aw_every_frame(1);
+        if (every) app.x.argand_kit_web_every_frame(1);
         const frames = [];
         for (let i = 0, t = 0; i < WARM + FRAMES; i++, t += STEP) {
             fixed.us = t;
@@ -221,7 +221,7 @@ if (compare || skipCheck) {
             merged.set(here, (merged.get(here) ?? 0) + under(n));
             for (const c of n.children ?? []) walk(byId.get(c), here);
         };
-        for (const n of p.nodes) if (called(n) === 'aw_frame' && !p.nodes.some(m => (m.children ?? []).includes(n.id) && called(m) === 'aw_frame')) walk(n, '');
+        for (const n of p.nodes) if (called(n) === 'argand_kit_web_frame' && !p.nodes.some(m => (m.children ?? []).includes(n.id) && called(m) === 'argand_kit_web_frame')) walk(n, '');
         console.log(`  the frame as a tree, with what each calls (2% and over):`);
         for (const [path, n] of [...merged].filter(([, n]) => n / total >= 0.02).sort(([a], [b]) => a < b ? -1 : 1)) {
             const depth = path.split(' > ').length - 1;

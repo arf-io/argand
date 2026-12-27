@@ -8,13 +8,17 @@
 #include <math.h>
 #include "argand_math.h"
 
-static ArgandTextPaintStyle text_style(const ArgandTextPaintOptions *options, ArgandClusterView cluster)
+/* The style of the last span that holds the cluster, else the text's own. */
+static ArgandTextPaintStyle text_style(const ArgandTextPaintOptions *options, ArgandClusterView cluster, bool *spanned)
 {
+    *spanned = false;
     if (cluster.id) {
         for (size_t i = options->count; i-- > 0;) {
             const ArgandTextPaintSpan span = options->spans[i];
-            if (cluster.source.begin >= span.source.begin && cluster.source.begin < span.source.end)
+            if (cluster.source.begin >= span.source.begin && cluster.source.begin < span.source.end) {
+                *spanned = true;
                 return span.style;
+            }
         }
     }
     return options->base;
@@ -53,6 +57,9 @@ typedef struct TextDrawing {
     ArgandTextStyleResolve resolve_style;
     void *style_context;
     bool stage_frame, force_owner, staged;
+    bool loose;                /* What is drawn is not of the text: no background and no link. */
+    uint32_t link;             /* Where text without a link of its own leads. */
+    uint8_t letters;           /* The letters of the view's writing, which every text has beside its own. */
 } TextDrawing;
 
 static ArgandResult placed(ArgandTextRounding rounding, int64_t base, double offset, int64_t *out)
@@ -135,7 +142,8 @@ static ArgandResult draw_cluster(TextDrawing *draw, ArgandClusterView cluster, b
     }
     if (!visible) return ARGAND_RESULT_OK;
 
-    ArgandTextPaintStyle style = text_style(draw->options,cluster);
+    bool spanned;
+    ArgandTextPaintStyle style = text_style(draw->options,cluster,&spanned);
     if (draw->resolve_style) {
         const ArgandResult result = draw->resolve_style(draw->style_context, cluster, &style);
         if (result != ARGAND_RESULT_OK) return result;
@@ -143,7 +151,20 @@ static ArgandResult draw_cluster(TextDrawing *draw, ArgandClusterView cluster, b
     if (draw->force_owner) style.owner = draw->owner;
     ArgandCellStyle color;
     ArgandResult result = paint_style(style,cluster,draw->options,elapsed,&color);
-    if (pose.recolor) color = pose.color;
+    if (result == ARGAND_RESULT_OK && (pose.recolor || (pose.own_style && spanned))) {
+        const ArgandCellStyle own = color;
+        color = pose.color;
+        if (!pose.recolor) {
+            ArgandTextPaintStyle base = draw->options->base;
+            if (draw->resolve_style) result = draw->resolve_style(draw->style_context, cluster, &base);
+            if (result == ARGAND_RESULT_OK) result = paint_style(base,cluster,draw->options,elapsed,&color);
+        }
+        if (pose.keep_spans && spanned) {
+            if (style.foreground || own.foreground.alpha) color.foreground = own.foreground;
+            if (style.background || own.background.alpha) color.background = own.background;
+        }
+    }
+    if (draw->loose) color.background = (ArgandRgba){0};
     if (result == ARGAND_RESULT_OK && draw->effect) result = argand_text_effect_color(draw->effect->effect,&color,&pose,opacity);
     const bool flatten = draw->effect && draw->effect->effect->ink == ARGAND_TEXT_INK_FLATTEN;
     if (result != ARGAND_RESULT_OK || (!color.foreground.alpha && !color.background.alpha)) return result;
@@ -153,6 +174,11 @@ static ArgandResult draw_cluster(TextDrawing *draw, ArgandClusterView cluster, b
         draw->staged = true;
         draw->view.frame = &draw->stage;
     }
+    if (style.link.count && !draw->loose) {
+        result = argand_links_number(draw->view.frame->links,style.link,&draw->view.frame->link);
+        if (result != ARGAND_RESULT_OK) return result;
+    } else draw->view.frame->link = draw->link;
+    draw->view.frame->letters = (uint8_t)(draw->letters | style.letters);
     if (flatten && !tab)
         return flatten_glyph(draw,x,y,begin,end,pose.glyph,(uint8_t)cluster.columns,color,style.owner,opacity);
     if (flatten) {
@@ -168,6 +194,12 @@ static ArgandResult draw_cluster(TextDrawing *draw, ArgandClusterView cluster, b
     return result;
 }
 
+/* The clock of the materials, which goes on while a hiding effect plays backwards. */
+static ArgandTimeUs paint_clock(const TextDrawing *draw, ArgandTimeUs elapsed)
+{
+    return draw->effect && draw->effect->mirrored ? draw->effect->length-elapsed : elapsed;
+}
+
 static ArgandResult draw_echoes(TextDrawing *draw, const EffectEntry *entry, ArgandTimeUs elapsed,
                                 const ArgandTextPose *current)
 {
@@ -181,13 +213,51 @@ static ArgandResult draw_echoes(TextDrawing *draw, const EffectEntry *entry, Arg
         ArgandResult result = argand_text_effect_echo(draw->effect,entry,elapsed,draw->options->motion,n,current,&echo);
         const double opacity = echo.opacity * argand_pow(trails.decay,(double)n);
         if (result == ARGAND_RESULT_OK && (opacity > 0 || echo.stamp))
-            result = draw_cluster(draw,entry->cluster,entry->tab,echo,elapsed,opacity);
+            result = draw_cluster(draw,entry->cluster,entry->tab,echo,paint_clock(draw,elapsed),opacity);
         if (result != ARGAND_RESULT_OK) return result;
     }
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult draw_pass(TextDrawing *draw, ArgandTimeUs elapsed, uint32_t trail, double opacity)
+/* Whether a letter is on its way at a time, and so above those that stand. */
+static bool on_its_way(const EffectEntry *entry, ArgandTimeUs elapsed)
+{
+    return elapsed >= entry->start && elapsed-entry->start < entry->duration;
+}
+
+/* What flies about the letters, over all of them. */
+static ArgandResult draw_loose(TextDrawing *draw, ArgandTimeUs elapsed)
+{
+    const EffectWork *work = draw->effect;
+    if (!work->playing || draw->options->motion == ARGAND_MOTION_REDUCED) return ARGAND_RESULT_OK;
+    draw->loose = true;
+    ArgandResult result = ARGAND_RESULT_OK;
+    ArgandClusterView cluster;
+    ArgandTextPose pose;
+    const size_t extras = argand_text_path_extras_(work);
+    for (size_t i = 0; i < extras && result == ARGAND_RESULT_OK; ++i) {
+        result = argand_text_path_extra_(work,i,elapsed,&cluster,&pose);
+        if (result != ARGAND_RESULT_OK || !pose.opacity) continue;
+        result = argand_text_path_light_(work,elapsed,(ArgandPoint){cluster.position.x,cluster.position.y},&pose);
+        if (result == ARGAND_RESULT_OK) result = draw_cluster(draw,cluster,false,pose,paint_clock(draw,elapsed),pose.opacity);
+    }
+    for (size_t i = 0; work->effect->sparks.count && i < work->count; ++i)
+        for (uint32_t n = 0; n < work->effect->sparks.count && result == ARGAND_RESULT_OK; ++n) {
+            result = argand_text_path_spark_(work,&work->entries[i],n,elapsed,&cluster,&pose);
+            if (result != ARGAND_RESULT_OK || !(pose.opacity > 0)) continue;
+            /* A spark has the color of its letter. */
+            ArgandTextPose letter;
+            result = argand_text_effect_sample(work,&work->entries[i],elapsed,draw->options->motion,0,&letter);
+            pose.own_style = letter.own_style;
+            pose.keep_spans = letter.keep_spans;
+            if (result == ARGAND_RESULT_OK) result = draw_cluster(draw,cluster,false,pose,paint_clock(draw,elapsed),pose.opacity);
+        }
+    draw->loose = false;
+    return result;
+}
+
+/* With `part` only the letters that stand (0) or are on their way (1). */
+static ArgandResult draw_pass(TextDrawing *draw, ArgandTimeUs elapsed, uint32_t trail, double opacity, int part)
 {
     const ArgandTextLayout *layout = draw->layout;
     const ArgandByteView source = argand_text_layout_source(layout);
@@ -199,6 +269,7 @@ static ArgandResult draw_pass(TextDrawing *draw, ArgandTimeUs elapsed, uint32_t 
         ArgandResult result;
         if (draw->effect) {
             const EffectEntry *entry = &draw->effect->entries[i];
+            if (part >= 0 && on_its_way(entry,elapsed) != (part == 1)) continue;
             cluster = entry->cluster;
             tab = entry->tab;
             result = argand_text_effect_sample(draw->effect,entry,elapsed,draw->options->motion,trail,&pose);
@@ -210,17 +281,16 @@ static ArgandResult draw_pass(TextDrawing *draw, ArgandTimeUs elapsed, uint32_t 
             pose = (ArgandTextPose){.glyph=cluster.glyph,.opacity=1};
         }
         if (result != ARGAND_RESULT_OK) return result;
-        result = draw_cluster(draw,cluster,tab,pose,elapsed,pose.opacity * opacity);
+        result = draw_cluster(draw,cluster,tab,pose,paint_clock(draw,elapsed),pose.opacity * opacity);
         if (result != ARGAND_RESULT_OK) return result;
     }
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult draw_trails(TextDrawing *draw)
+static ArgandResult draw_trails(TextDrawing *draw, ArgandTimeUs elapsed)
 {
     const EffectWork *work = draw->effect;
     const ArgandTextTrails trails = work->effect->trails;
-    const ArgandTimeUs elapsed = draw->options->elapsed_us;
     if (trails.mode != ARGAND_TEXT_TRAIL_HISTORY || !trails.count || !trails.decay ||
         draw->options->motion == ARGAND_MOTION_REDUCED ||
         !work->last_end || elapsed < work->first_start) return ARGAND_RESULT_OK;
@@ -230,10 +300,25 @@ static ArgandResult draw_trails(TextDrawing *draw)
     for (; n >= newest; --n) {
         const double opacity = argand_pow(trails.decay,(double)n);
         if (!opacity) continue;
-        const ArgandResult result = draw_pass(draw,elapsed-n*trails.spacing_us,(uint32_t)n,opacity);
+        const ArgandResult result = draw_pass(draw,elapsed-n*trails.spacing_us,(uint32_t)n,opacity,-1);
         if (result != ARGAND_RESULT_OK) return result;
     }
     return ARGAND_RESULT_OK;
+}
+
+static ArgandResult draw_effect(TextDrawing *draw)
+{
+    const EffectWork *work = draw->effect;
+    ArgandTimeUs elapsed = draw->options->elapsed_us;
+    if (work->mirrored) {
+        if (elapsed >= work->length || draw->options->motion == ARGAND_MOTION_REDUCED) return ARGAND_RESULT_OK;
+        elapsed = work->length-elapsed;
+    }
+    ArgandResult result = draw_trails(draw,elapsed);
+    const bool paths = work->effect->path.count != 0;
+    if (result == ARGAND_RESULT_OK) result = draw_pass(draw,elapsed,0,1,paths ? 0 : -1);
+    if (result == ARGAND_RESULT_OK && paths) result = draw_pass(draw,elapsed,0,1,1);
+    return result == ARGAND_RESULT_OK ? draw_loose(draw,elapsed) : result;
 }
 
 static ArgandResult paint_text(const ArgandSurfaceView *view, ArgandCellPoint position,
@@ -247,10 +332,14 @@ static ArgandResult paint_text(const ArgandSurfaceView *view, ArgandCellPoint po
         (options->motion != ARGAND_MOTION_FULL && options->motion != ARGAND_MOTION_REDUCED))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     if (options->count > SIZE_MAX / sizeof(*options->spans)) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (options->base.link.count && !argand_link_valid(options->base.link)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (options->base.letters & ~(uint32_t)ARGAND_LETTERS_ALL) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandByteView source = argand_text_layout_source(layout);
     for (size_t i = 0; i < options->count; ++i) {
         const ArgandByteSpan span = options->spans[i].source;
         if (span.begin > span.end || span.end > source.count) return ARGAND_RESULT_OUT_OF_RANGE;
+        if (options->spans[i].style.link.count && !argand_link_valid(options->spans[i].style.link)) return ARGAND_RESULT_INVALID_ARGUMENT;
+        if (options->spans[i].style.letters & ~(uint32_t)ARGAND_LETTERS_ALL) return ARGAND_RESULT_INVALID_ARGUMENT;
     }
     ArgandCellRect clip;
     ArgandResult result = argand_surface_clip(view,&clip);
@@ -265,13 +354,13 @@ static ArgandResult paint_text(const ArgandSurfaceView *view, ArgandCellPoint po
         .view=*view,.left=left,.top=top,.origin_x=view->bounds.origin.x,.origin_y=view->bounds.origin.y,.right=(int64_t)clip.origin.x+clip.size.columns,
         .bottom=(int64_t)clip.origin.y+clip.size.rows,.clip=clip,.owner=owner,
         .stage_frame=stage_frame,.force_owner=force_owner,
-        .resolve_style=resolve_style,.style_context=style_context};
+        .resolve_style=resolve_style,.style_context=style_context,.link=view->frame->link,.letters=view->frame->letters};
     draw.view.bounds.origin = (ArgandCellPoint){0};
     if (effect) result = argand_text_effect_prepare(&view->frame->allocator,layout,effect,&work);
-    if (result == ARGAND_RESULT_OK && clip.size.columns && clip.size.rows) {
-        if (effect) result = draw_trails(&draw);
-        if (result == ARGAND_RESULT_OK) result = draw_pass(&draw,options->elapsed_us,0,1);
-    }
+    if (result == ARGAND_RESULT_OK && clip.size.columns && clip.size.rows)
+        result = effect ? draw_effect(&draw) : draw_pass(&draw,options->elapsed_us,0,1,-1);
+    view->frame->link = draw.link;
+    view->frame->letters = draw.letters;
     if (draw.staged) {
         if (result == ARGAND_RESULT_OK) argand_frame_publish(view->frame,&draw.stage);
         else argand_frame_discard(&draw.stage);

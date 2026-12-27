@@ -12,20 +12,21 @@ Contents:
 - Seeing a lower colour depth before a user does
 - Glyphs the terminal cannot show
 - ASCII forms of the stock components
+- Gradients on a terminal with fewer colours
 - Widths: never measure by hand
 - Motion: the host decides
 
 ## The capability record
 
 `ArgandTerminalCapabilities` (`present.h`): `color` (`ARGAND_COLOR_MONO`,
-`ARGAND_COLOR_INDEXED`, `ARGAND_COLOR_TRUECOLOR`), `interactive`, `utf8`,
+`ARGAND_COLOR_SIXTEEN`, `ARGAND_COLOR_INDEXED`, `ARGAND_COLOR_TRUECOLOR`), `interactive`, `utf8`,
 `glyphs` (an `ArgandGlyphSet`: `ARGAND_GLYPH_SET_HALF_BLOCKS` and
 `ARGAND_GLYPH_SET_BRAILLE` say what the terminal shows), `pointer`,
 `bracketed_paste`, and `width` (an `ArgandWidthPolicy`). A terminal host gets a suggestion from its probe
 ([terminal.md](terminal.md)); a page or a window sets its own (a canvas can
 draw every colour and every glyph). The record goes to the presenter, not to
-the tree: the tree does not know what terminal it is on and paints what its
-options say, and the presenter reduces at output. Anything a screen should do differently on a
+the tree: the tree paints what its options say, and the presenter reduces at
+output. One part reads the terminal, a gradient inside the cells (below). Anything a screen should do differently on a
 poor terminal (an ASCII border, a text cue in place of a colour) is the
 host's choice, made by setting options on the tree.
 
@@ -36,18 +37,20 @@ flattens the background over the `matte` and the foreground over that, then
 
 - truecolour: `38;2;R;G;B` and `48;2;R;G;B`;
 - indexed: the nearest entry of the presenter's palette
-  (`argand_palette_nearest`), written as `38;5;N`. The palette is required for
-  interactive indexed output, 1 to 256 opaque colours in the terminal's index
-  order. `argand_xterm256_palette` fills the reference xterm 256; a 16-colour
-  terminal gets a 16-entry palette;
+  (`argand_palette_nearest`), written as `38;5;N`. A palette given for
+  interactive indexed output is 1 to 256 opaque colours in the terminal's index
+  order; none is the reference xterm 256, which `argand_xterm256_palette` also
+  fills;
+- sixteen: the nearest of the palette's first sixteen, written as `30`-`37`, `90`-`97` and
+  the same for the ground from `40` and `100`;
 - monochrome: no colour sequences. `docs/COMPATIBILITY.md`: "Monochrome
   output retains glyphs and drops cell colors. Use a text or glyph cue for
   state such as focus, selection or a draft caret". `examples/field-log`
   checks `color == ARGAND_COLOR_MONO` and changes its footer.
 
-Do not assume truecolour. Under `TERM=xterm` or with `NO_COLOR` set the
-probe does not say truecolour, and over SSH `COLORTERM` may not reach the
-remote shell (not tested here). A design that relies on two close dark
+Give every colour in full; what a terminal shows of it is made here, at the end.
+Most terminals get it in full, but not all: `NO_COLOR`, `ARGAND_COLORS`, a console and
+an answer of the terminal give fewer (`docs/OVER-SSH.md`). A design that relies on two close dark
 colours (a panel on a background) then becomes one colour.
 
 ## Seeing a lower colour depth before a user does
@@ -101,6 +104,26 @@ and `ARGAND_BORDER_ASCII` (`skin.h`). A host that finds `utf8` or `braille`
 false sends the same commands again with `"ascii": true`; a later command
 with the same `id` updates the element.
 
+## Gradients on a terminal with fewer colours
+
+A gradient fill with the target `cell` mixes the colours a terminal has with
+the characters it has: shades, dots and eighths of a cell in place of bands.
+It does so when it knows the terminal. A terminal host tells the tree as it
+opens (`argand_tree_set_terminal_colors`, from the capabilities, the matte and
+the palette); tell it yourself in a host of your own, or after the open to say
+something else. One fill may be told by itself (`terminal` of
+`ArgandGradientFill`, `depth` on the scene op). `argand_cell_fit_for`
+(`cell_fit.h`) does one cell from samples of yours, in OKLab or in the space
+you name.
+
+- 256 or 16 colours: two entries of the palette to a cell.
+- Monochrome: how much of the cell is filled is how light it is.
+- No UTF-8: the ten characters ` .:-=+*#%@`.
+- Ambiguous characters two wide: no block elements, so sextants, wedges,
+  octants or dots.
+
+Everything else is painted as in true colour, and the presenter reduces it.
+
 ## Widths: never measure by hand
 
 A cell grid only lines up if every party agrees how many columns each
@@ -130,10 +153,10 @@ under reduced motion.
 
 There is nothing for a terminal host to probe: `ArgandTerminalCapabilities`
 has no motion field and terminals report no preference. So a terminal
-program takes a flag: `--reduced` in `ak_app_run` and the players,
+program takes a flag: `--reduced` in `argand_kit_app_run` and the players,
 `--reduced-motion` in `examples/field-log`. A page reads the browser's
 preference: `site/src/js/host.mjs` follows `matchMedia('(prefers-reduced-motion:
-reduce)')` and its changes, and passes it to the module (`aw_reduced`).
+reduce)')` and its changes, and passes it to the module (`argand_kit_web_reduced`).
 A window host can read the platform's accessibility setting through its
 toolkit. Whatever the source, pass the same policy on every tick and
 advance.

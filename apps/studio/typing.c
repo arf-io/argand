@@ -70,6 +70,12 @@ void typing_take(Studio *studio, const char *bytes, size_t count, bool lines)
     if (left) studio_status(studio, true, "A row holds %zu bytes of text: the last %zu were not taken.", sizeof studio->edit - 1, left);
 }
 
+ArgandEvent copying_key(const ArgandEvent *event)
+{
+    const uint32_t key = event->kind == ARGAND_EVENT_COPY ? 'c' : event->kind == ARGAND_EVENT_CUT ? 'x' : 'a';
+    return (ArgandEvent){ARGAND_EVENT_KEY, event->at, {.key = {.key = key, .modifiers = ARGAND_MOD_CONTROL, .state = ARGAND_KEY_PRESS}}};
+}
+
 bool field_key(Studio *studio, const ArgandEvent *event, char *text)
 {
     const uint32_t code = event->data.key.key;
@@ -121,7 +127,7 @@ bool typing_key(Studio *studio, const ArgandEvent *event)
 bool studio_copy(Studio *studio, const char *text, const char *what)
 {
     if (!text || !text[0]) { studio_status(studio, false, "There is nothing to copy."); return false; }
-    if (!ak_app_copy(text, strlen(text))) {
+    if (!argand_kit_app_copy(text, strlen(text))) {
         studio_status(studio, true, "Copying is not possible in this window.");
         return false;
     }

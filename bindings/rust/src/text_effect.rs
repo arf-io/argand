@@ -44,8 +44,117 @@ fn pose_of(native: &raw::ArgandTextPose) -> TextPose {
     }
 }
 
+/// One leg of a letter's way. The pointer members of `options` are set from
+/// the typed members, whatever they hold; so in the types below.
+#[derive(Clone, Copy, Default)]
+pub struct TextLeg<'a> {
+    pub options: raw::ArgandTextLeg,
+    pub points: &'a [raw::ArgandTextWaypoint],
+    pub glyphs: &'a [&'a str],
+    pub colors: &'a [raw::ArgandRgba],
+}
+
+/// Letters that leave their place: each sets out from the start in
+/// `options`, follows its legs and ends on its own cell.
+#[derive(Clone, Copy, Default)]
+pub struct TextPath<'a> {
+    pub options: raw::ArgandTextPath,
+    pub legs: &'a [TextLeg<'a>],
+}
+
+/// Sparks thrown where a letter arrives.
+#[derive(Clone, Copy, Default)]
+pub struct TextSparks<'a> {
+    pub options: raw::ArgandTextSparks,
+    pub glyphs: &'a [&'a str],
+    pub colors: &'a [raw::ArgandRgba],
+}
+
+/// Characters that are not in the text: copies on a path of their own or,
+/// with `writes`, on the letter that set out last.
+#[derive(Clone, Copy, Default)]
+pub struct TextExtra<'a> {
+    pub options: raw::ArgandTextExtra,
+    pub path: TextPath<'a>,
+    pub glyphs: &'a [&'a str],
+    pub colors: &'a [raw::ArgandRgba],
+}
+
+/// The arrays a native record points to while a call runs. What a pushed
+/// vector points to stays where it is when the outer vectors grow.
+#[derive(Default)]
+struct Store {
+    views: Vec<Vec<raw::ArgandByteView>>,
+    legs: Vec<Vec<raw::ArgandTextLeg>>,
+    extras: Vec<raw::ArgandTextExtra>,
+}
+
+fn pointer<T>(items: &[T]) -> *const T {
+    if items.is_empty() {
+        std::ptr::null()
+    } else {
+        items.as_ptr()
+    }
+}
+
+impl Store {
+    fn views(&mut self, texts: &[&str]) -> *const raw::ArgandByteView {
+        self.views
+            .push(texts.iter().map(|text| bytes(text)).collect());
+        pointer(&self.views[self.views.len() - 1])
+    }
+
+    fn path(&mut self, path: &TextPath<'_>) -> raw::ArgandTextPath {
+        let legs: Vec<_> = path
+            .legs
+            .iter()
+            .map(|leg| raw::ArgandTextLeg {
+                points: pointer(leg.points),
+                count: leg.points.len(),
+                glyphs: self.views(leg.glyphs),
+                glyph_count: leg.glyphs.len(),
+                colors: pointer(leg.colors),
+                color_count: leg.colors.len(),
+                ..leg.options
+            })
+            .collect();
+        self.legs.push(legs);
+        raw::ArgandTextPath {
+            legs: pointer(&self.legs[self.legs.len() - 1]),
+            count: path.legs.len(),
+            ..path.options
+        }
+    }
+
+    fn sparks(&mut self, sparks: &TextSparks<'_>) -> raw::ArgandTextSparks {
+        raw::ArgandTextSparks {
+            glyphs: self.views(sparks.glyphs),
+            glyph_count: sparks.glyphs.len(),
+            colors: pointer(sparks.colors),
+            color_count: sparks.colors.len(),
+            ..sparks.options
+        }
+    }
+
+    fn extras(&mut self, extras: &[TextExtra<'_>]) -> *const raw::ArgandTextExtra {
+        self.extras = extras
+            .iter()
+            .map(|extra| raw::ArgandTextExtra {
+                glyphs: self.views(extra.glyphs),
+                glyph_count: extra.glyphs.len(),
+                path: self.path(&extra.path),
+                colors: pointer(extra.colors),
+                color_count: extra.colors.len(),
+                ..extra.options
+            })
+            .collect();
+        pointer(&self.extras)
+    }
+}
+
 /// The text of a transition view and how it moves. Native pointer members
-/// of `options` (the alphabet, the formulas, the paint spans and paints) are
+/// of `options` (the alphabet, the formulas, the path, sparks and extras of the
+/// effect, the paint spans and paints) are
 /// set from the typed members, whatever they hold.
 #[derive(Default)]
 pub struct TextEffectView<'a> {
@@ -53,6 +162,10 @@ pub struct TextEffectView<'a> {
     pub text: &'a str,
     /// The alphabet of the scramble and flipboard glyph effects.
     pub alphabet: &'a [&'a str],
+    /// The effect's path, sparks and extras. Its light is in `options`.
+    pub path: TextPath<'a>,
+    pub sparks: TextSparks<'a>,
+    pub extras: &'a [TextExtra<'a>],
     pub transform: Option<Box<PoseFn>>,
     pub schedule: Option<Box<ScheduleFn>>,
 }
@@ -111,12 +224,8 @@ impl TextEffectView<'_> {
     fn build(
         self,
         failures: CallbackFailures,
-    ) -> (
-        raw::ArgandTextEffectViewOptions,
-        Vec<raw::ArgandByteView>,
-        Box<State>,
-    ) {
-        let alphabet: Vec<raw::ArgandByteView> = self.alphabet.iter().map(|g| bytes(g)).collect();
+    ) -> (raw::ArgandTextEffectViewOptions, Store, Box<State>) {
+        let mut store = Store::default();
         let mut state = Box::new(State {
             transform: self.transform,
             schedule: self.schedule,
@@ -126,12 +235,12 @@ impl TextEffectView<'_> {
         let user: *mut c_void = std::ptr::from_mut(&mut *state).cast();
         let mut native = self.options;
         native.text = bytes(self.text);
-        native.effect.glyphs.alphabet = if alphabet.is_empty() {
-            std::ptr::null()
-        } else {
-            alphabet.as_ptr()
-        };
-        native.effect.glyphs.count = alphabet.len();
+        native.effect.glyphs.alphabet = store.views(self.alphabet);
+        native.effect.glyphs.count = self.alphabet.len();
+        native.effect.path = store.path(&self.path);
+        native.effect.sparks = store.sparks(&self.sparks);
+        native.effect.extras = store.extras(self.extras);
+        native.effect.extra_count = self.extras.len();
         native.effect.transform = state
             .transform
             .is_some()
@@ -145,7 +254,7 @@ impl TextEffectView<'_> {
         native.paint.count = 0;
         native.paint.base.foreground = std::ptr::null();
         native.paint.base.background = std::ptr::null();
-        (native, alphabet, state)
+        (native, store, state)
     }
 }
 
@@ -158,7 +267,7 @@ impl Tree {
         mount: MountOptions,
         view: TextEffectView<'_>,
     ) -> Result<Node, CallError> {
-        let (native, _alphabet, state) = view.build(self.failures());
+        let (native, _store, state) = view.build(self.failures());
         let node = self.mount_with(parent, |tree, parent, out| unsafe {
             raw::argand_text_effect_view_mount(tree, parent, mount, &native, out)
         })?;
@@ -171,7 +280,7 @@ impl Tree {
         node: &Node,
         view: TextEffectView<'_>,
     ) -> Result<(), CallError> {
-        let (native, _alphabet, state) = view.build(self.failures());
+        let (native, _store, state) = view.build(self.failures());
         self.call_with(node, |tree, id| unsafe {
             raw::argand_text_effect_view_set(tree, id, &native)
         })?;

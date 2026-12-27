@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(ArgandSceneJson LANGUAGES C)
 
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial graph)
-find_package(Argand 0.3 CONFIG OPTIONAL_COMPONENTS simulation)
+find_package(Argand 0.5 CONFIG REQUIRED COMPONENTS spatial graph)
+find_package(Argand 0.5 CONFIG OPTIONAL_COMPONENTS simulation posix_host)
 
 # One runner source. Each stream's formulas come from that stream's example
 # sources; examples whose sources define the same helper names cannot link
@@ -10,11 +10,26 @@ find_package(Argand 0.3 CONFIG OPTIONAL_COMPONENTS simulation)
 # linked with scene_libraries (each library once, so the linker sees no
 # duplicate).
 set(scene_libraries Argand::spatial Argand::graph)
+# What every build of the runner has apart from its streams: a document as something that can be played, what stays after a
+# save, tests of screens and, where there is a terminal host, --watch. A library, because the Galleries read the runners'
+# own sources to know their streams.
+add_library(scene_json_parts STATIC document.c screen.c check.c carry.c)
+target_link_libraries(scene_json_parts PUBLIC ${scene_libraries})
+if(TARGET Argand::posix_host)
+    target_sources(scene_json_parts PRIVATE watch.c)
+    target_compile_definitions(scene_json_parts PUBLIC RUNNER_TERMINAL PRIVATE _XOPEN_SOURCE=700 _DARWIN_C_SOURCE _DEFAULT_SOURCE)
+    target_link_libraries(scene_json_parts PUBLIC Argand::posix_host)
+endif()
+set_target_properties(scene_json_parts PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(scene_json_parts PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 function(scene_runner name define)
     add_executable(${name} main.c streams/common.c ${ARGN})
     target_compile_definitions(${name} PRIVATE ${define})
     target_include_directories(${name} PRIVATE ../camera-sky ../stage-sheet)
     target_link_libraries(${name} PRIVATE ${scene_libraries})
+    target_link_libraries(${name} PRIVATE scene_json_parts)
     set_target_properties(${name} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
     if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
         target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic)

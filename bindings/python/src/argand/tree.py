@@ -4,7 +4,7 @@ from weakref import ref
 
 from ._base import NativeError, check, copy_view, counted, ensure_abi
 from ._bridge import CallbackOwner, CallError
-from ._cells import Cell, read_cell  # noqa: F401  (Cell is re-exported)
+from ._cells import Cell, Letters, LinkRun, read_background, read_cell, read_links  # noqa: F401  (three are re-exported)
 from ._components import available_components
 from ._values import mount_options
 from .damage import read_damage
@@ -13,14 +13,25 @@ from .color_picker import ColorPickerMixin
 from .component import OPS, point, size, style
 from .controls import ControlsMixin
 from .input import DispatchError, Input
+from .diff import DiffMixin
+from .lanes import LanesMixin
+from .fingers import FingerWheel
+from .keys_down import KeyHold, keys_down
+from .markdown import MarkdownMixin
 from .material import MaterialMixin
 from .paint import PaintHookMixin
 from .palettes import StoryMixin
+from .glass import GlassMixin
+from .gradient import GradientMixin
+from .picture import PictureMixin, read_picture
 from .plot import PlotMixin
 from .prompt import PromptMixin
 from .raw import ffi, lib
+from .reading import ReadingMixin
 from .status import StatusMixin
 from .surface import PostProcessMixin
+from .table import TableMixin
+from .terminal import TerminalMixin
 from .window import WindowMixin
 
 
@@ -53,6 +64,8 @@ class Dispatch:
     reserved: bool
     consumed: bool
     text_delivered: bool
+    #: Text was copied or cut: the tree's or the scene's `copied` has it.
+    copied: bool = False
 
 
 @dataclass
@@ -91,15 +104,17 @@ def _bounds(rect):
     return rect.origin.x, rect.origin.y, rect.size.columns, rect.size.rows
 
 
-def _label(text, foreground, background):
+def _label(text, foreground, background, link, letters):
     owner, view = counted(text)
+    link_owner, address = counted(link)
     label_style = {
         "width": {"ambiguous": lib.ARGAND_WIDTH_ONE, "emoji": lib.ARGAND_WIDTH_TWO},
         "wrap": lib.ARGAND_WRAP_NONE, "align": lib.ARGAND_ALIGN_START,
         "direction": lib.ARGAND_DIRECTION_AUTO, "tab_stop": 4,
         "color": style(foreground, background),
     }
-    return owner, ffi.new("ArgandLabelOptions *", {"text": view, "style": label_style})
+    return (owner, link_owner), ffi.new("ArgandLabelOptions *", {"text": view, "style": label_style, "link": address,
+                                                                  "letters": letters})
 
 
 class Frame:
@@ -132,14 +147,43 @@ class Frame:
         with tree._lock:
             return read_cell(self._frame(tree), at)
 
+    def background(self, at):
+        """The ground of the cell at (x, y), which its glyph does not carry, and whose it is: ((r, g, b, a), owner)."""
+        tree = self._owner()
+        with tree._lock:
+            return read_background(self._frame(tree), at)
+
+    @property
+    def links(self):
+        """The frame's links as `LinkRun`s, in reading order. A host that opens an address should take only the kinds it
+        knows, such as https: a program may link what somebody else wrote."""
+        tree = self._owner()
+        with tree._lock:
+            return read_links(self._frame(tree))
+
+    def picture(self, at):
+        """The `argand.picture.PicturePlace` of the cell at (x, y), or None where it shows no picture. A host of your own
+        that has pixels puts them there in place of the character."""
+        tree = self._owner()
+        with tree._lock:
+            return read_picture(self._frame(tree), at)
+
+    def copy(self):
+        """An `OffscreenFrame` that stays when this one is replaced, with its links and its pictures."""
+        from .surface import OffscreenFrame
+        tree = self._owner()
+        with tree._lock:
+            return OffscreenFrame._copy(self._frame(tree))
+
 
 def _optional_mixins():
     """Tree methods that need an optional native component."""
     mixins = []
     if "spatial" in available_components():
         from .backdrop import BackdropMixin
+        from .pins import PinsMixin
         from .spatial import ModelViewMixin
-        mixins.extend((ModelViewMixin, BackdropMixin))
+        mixins.extend((ModelViewMixin, BackdropMixin, PinsMixin))
         if "simulation" in available_components():
             from .simulation_view import SimulationViewMixin
             mixins.append(SimulationViewMixin)
@@ -147,7 +191,8 @@ def _optional_mixins():
 
 
 class Tree(CallbackOwner, ControlsMixin, PlotMixin, PaintHookMixin, PostProcessMixin, WindowMixin,
-           StatusMixin, AssetsMixin, MaterialMixin, PromptMixin, StoryMixin, ColorPickerMixin,
+           StatusMixin, AssetsMixin, MaterialMixin, PromptMixin, StoryMixin, ColorPickerMixin, TableMixin,
+           PictureMixin, GradientMixin, GlassMixin, MarkdownMixin, LanesMixin, DiffMixin, TerminalMixin, ReadingMixin,
            *_optional_mixins()):
     """Owns a native component tree and forwards caller-driven operations."""
 
@@ -304,14 +349,18 @@ class Tree(CallbackOwner, ControlsMixin, PlotMixin, PaintHookMixin, PostProcessM
         with self._lock:
             self._finish(self._call(operation, self._id(node)))
 
-    def mount_label(self, text, *, parent=None, foreground=(235, 240, 250, 255), background=(0, 0, 0, 0)):
-        owner, options = _label(text, foreground, background)
+    def mount_label(self, text, *, parent=None, foreground=(235, 240, 250, 255), background=(0, 0, 0, 0), link="",
+                    letters=Letters(0)):
+        """A line of text. `link` is the address it leads to, printable ASCII without spaces, and `letters` how it looks:
+        `Letters.BOLD | Letters.UNDERLINE`."""
+        owner, options = _label(text, foreground, background, link, letters)
         mount = mount_options(True, False, False)
         return self.mount_native(lambda tree, host, out: lib.argand_label_mount(tree, host, mount, options, out),
                                  parent=parent)
 
-    def set_label(self, node, text, *, foreground=(235, 240, 250, 255), background=(0, 0, 0, 0)):
-        owner, options = _label(text, foreground, background)
+    def set_label(self, node, text, *, foreground=(235, 240, 250, 255), background=(0, 0, 0, 0), link="",
+                  letters=Letters(0)):
+        owner, options = _label(text, foreground, background, link, letters)
         self.call_native(node, lambda tree, mounted: lib.argand_label_set(tree, mounted, options))
 
     def remove(self, node):
@@ -374,12 +423,13 @@ class Tree(CallbackOwner, ControlsMixin, PlotMixin, PaintHookMixin, PostProcessM
         with self._lock:
             return self._node(lib.argand_tree_focus(self._handle()))
 
-    def dispatch(self, at, value, *, reserved=(), traverse_focus=False):
+    def dispatch(self, at, value, *, reserved=(), traverse_focus=False, clipboard=False):
+        """Route one input. With `clipboard` the copy, cut and select-all keys work where no component uses them."""
         owners, event, key_text = value._native(at)
         chords = ffi.new("ArgandKeyChord[]", [{"key": key, "modifiers": modifiers}
                                               for key, modifiers in reserved])
         policy = ffi.new("ArgandDispatchPolicy *", {"reserved": chords, "reserved_count": len(chords),
-                                                   "traverse_focus": traverse_focus})
+                                                   "traverse_focus": traverse_focus, "clipboard": clipboard})
         with self._lock:
             out = ffi.new("ArgandDispatchResult *")
             sentinel = 2**32 - 1
@@ -388,7 +438,7 @@ class Tree(CallbackOwner, ControlsMixin, PlotMixin, PaintHookMixin, PostProcessM
             delivery = None
             if out.target.slot != sentinel:
                 delivery = Dispatch(self._node(out.target), bool(out.reserved), bool(out.consumed),
-                                    bool(out.text_delivered))
+                                    bool(out.text_delivered), bool(out.copied))
             try:
                 self._finish(result)
             except (NativeError, CallError) as cause:
@@ -397,6 +447,75 @@ class Tree(CallbackOwner, ControlsMixin, PlotMixin, PaintHookMixin, PostProcessM
 
     def paste(self, at, text):
         return self.dispatch(at, Input.paste(text))
+
+    @property
+    def copied(self):
+        """The text last copied or cut in this tree, empty before the first."""
+        with self._lock:
+            return copy_view(lib.argand_tree_copied(self._handle())).decode("utf-8")
+
+    def copy(self, text):
+        """Copy text for the program itself, as a Copy button does. The next dispatch reports it as copied."""
+        owner, view = counted(text)
+        with self._lock:
+            self._finish(self._call(lib.argand_tree_copy, view))
+
+    @property
+    def takes_text(self):
+        """Whether a paste would go into something now."""
+        with self._lock:
+            takes = bool(self._call(lib.argand_tree_takes_text))
+            self._abandon()
+            return takes
+
+    @property
+    def keys_down(self):
+        """The keys that are down (`KeysDown`). The tree knows them once `key_releases` or `key_hold` is set, or a host
+        that has releases told it; until then there are none."""
+        with self._lock:
+            return keys_down(lib.argand_tree_keys_down(self._handle()))
+
+    @property
+    def key_releases(self):
+        """Whether every key that is pressed is let go in a later event. A component that loses the focus then gets the
+        releases of the keys that are down."""
+        with self._lock:
+            return bool(lib.argand_tree_key_releases(self._handle()))
+
+    @key_releases.setter
+    def key_releases(self, come):
+        with self._lock:
+            self._finish(self._call(lib.argand_tree_set_key_releases, come))
+
+    @property
+    def key_hold(self):
+        """How a key is let go when the host has no releases (`KeyHold`)."""
+        with self._lock:
+            hold = lib.argand_tree_key_hold(self._handle())
+            return KeyHold(bool(hold.repeats), hold.first_us, hold.next_us)
+
+    @key_hold.setter
+    def key_hold(self, hold):
+        with self._lock:
+            self._finish(self._call(lib.argand_tree_set_key_hold, hold._native()))
+
+    @property
+    def finger_wheel(self):
+        """Whether fingers scroll and zoom as the wheel does (`FingerWheel`). Fingers that are down at a change go on as
+        they began, but scroll no more."""
+        with self._lock:
+            wheel = lib.argand_tree_finger_wheel(self._handle())
+            return FingerWheel(wheel.scroll, bool(wheel.pinch))
+
+    @finger_wheel.setter
+    def finger_wheel(self, wheel):
+        with self._lock:
+            self._finish(self._call(lib.argand_tree_set_finger_wheel, wheel._native()))
+
+    def let_go_keys(self, at):
+        """Let go of every key now, as when the keyboard goes to another window. The focus stays."""
+        with self._lock:
+            self._finish(self._call(lib.argand_tree_let_go_keys, at))
 
     def capture(self, pointer):
         with self._lock:

@@ -9,6 +9,17 @@ export type { CellRule, DigitsCellFace, DigitsInk, DigitsSegment, Flatten, LineR
 import { type Scene, type SceneOptions } from "./scene.js";
 export type { Scene, SceneArg, SceneArgs, SceneCallback, SceneContext, SceneFeedOptions, SceneFeeds, SceneField, SceneFieldType, SceneDispatchPolicy, SceneInput, SceneNativeScope, SceneOp, SceneOptions, PackLimits } from "./scene.js";
 export type { ModelPicture, ShaderFrame, ShaderPainter } from "./painter.js";
+import { type RowSource, type RowSources } from "./rows.js";
+export type { RowCell, RowSource, RowSourceOptions, RowSources } from "./rows.js";
+import { type LanesEvent, type LanesOptions, type LanesState, type LanesView } from "./lanes.js";
+export { LanesIntent } from "./lanes.js";
+export type { Lane, LaneMark, LanesEvent, LanesOptions, LanesState, LanesStyle, LanesView } from "./lanes.js";
+import { type Diffs, type DiffEvent, type DiffLine, type DiffSection, type DiffShown, type DiffState, type DiffViewOptions } from "./diff.js";
+export { DiffIntent } from "./diff.js";
+export type { Diff, DiffEvent, DiffInfo, DiffLine, DiffOptions, Diffs, DiffSection, DiffShown, DiffState, DiffStyle, DiffViewOptions } from "./diff.js";
+import { type TerminalEvent, type TerminalRange, type Terminals, type TerminalShown, type TerminalViewOptions } from "./terminal.js";
+export { TerminalIntent } from "./terminal.js";
+export type { Terminal, TerminalColorScheme, TerminalEvent, TerminalInfo, TerminalLine, TerminalOptions, TerminalRange, Terminals, TerminalShown, TerminalViewOptions } from "./terminal.js";
 import { type CellLayers } from "./cell_layer.js";
 export type { CellCompositeOptions, CellLayer, CellLayers, LayerCell } from "./cell_layer.js";
 import { type CameraPoses, type DeterministicMath, type MathSource } from "./math.js";
@@ -18,13 +29,21 @@ export type { CellStar, CellStars, Twinkle, TwinkleLevel, TwinkleShape, Twinkles
 import { type BackdropOptions, type Backdrops } from "./backdrop.js";
 export type { BackdropLayer, BackdropOptions, BackdropView, Backdrops, CellStarsLayer, StarDrift, StarLayer, StarStyle } from "./backdrop.js";
 import { type Assets, type CellArt, type CellArtOptions } from "./assets.js";
+import { type Picture, type PicturePaint, type PicturePlace, type PictureViewOptions } from "./pictures.js";
+export { PictureError } from "./pictures.js";
+export type { Picture, PictureDraw, PictureFit, PictureFormat, PictureInfo, PictureLimits, PictureLook, PicturePaint, PicturePlace, PicturePlay, PictureReport, Pictures, PictureViewOptions } from "./pictures.js";
+import { type CellFitOptions, type CompositeMethod, type GradientFill, type GradientText, type TerminalColors } from "./gradients.js";
+export { colorDepths, compositeMethods, gradientShapes, gradientTargets } from "./gradients.js";
+export type { CellFitOptions, ColorDepth, CompositeMethod, GradientFill, GradientShape, GradientTarget, GradientText, TerminalColors } from "./gradients.js";
+import { type BlendedCell, type Glass } from "./glass.js";
+export type { BlendedCell, Glass } from "./glass.js";
 export type { AnsiArtOptions, ArtCell, Assets, CellArt, CellArtOptions, NamedPalette } from "./assets.js";
 import { type ColorMap, type GlyphStyle, type Palettes } from "./palettes.js";
 export { glyphStyles, pageRoles } from "./palettes.js";
 export type { ColorMap, GlyphStyle, PagePalette, PageRole, Palettes } from "./palettes.js";
 import { type ColorPickerOptions, type ColorPickers } from "./color_picker.js";
 export { ColorPickerIntent, colorPickerWords } from "./color_picker.js";
-export type { ColorChannel, ColorPickerChange, ColorPickerEvent, ColorPickerForm, ColorPickerOptions, ColorPickerPart, ColorPickers, ColorPickerWord, PaletteSet } from "./color_picker.js";
+export type { ColorChannel, ColorPickerChange, ColorPickerEvent, ColorPickerForm, ColorPickerOptions, ColorPickerPart, ColorPickers, ColorPickerWord, ColorsApartOptions, PaletteSet } from "./color_picker.js";
 import { type SpatialGraphs } from "./graph3d.js";
 export type { SpatialGraphEdge, SpatialGraphLayout, SpatialGraphLayoutOptions, SpatialGraphNode, SpatialGraphPlacement, SpatialGraphs } from "./graph3d.js";
 import { type LayerRasters } from "./layer_raster.js";
@@ -37,8 +56,18 @@ import { type InputEffect, type ModalEditorOptions, type PromptLook } from "./pr
 export type { CaretChange, CaretOptions, CaretShape, CaretState, InputEffect, InputEffectOptions, ModalBinding, ModalEditorOptions, ModalMode, PromptLabel, PromptLook } from "./prompt.js";
 import type { HostEvent } from "./native.js";
 export type { HostEvent } from "./native.js";
+export { CopyStatus, type ClipboardKey } from "./clipboard.js";
+import { type Reading, type ReadingOptions } from "./reading.js";
+export { readingStates, roles, type Reading, type ReadingItem, type ReadingOptions, type ReadingState, type Role } from "./reading.js";
+export { KeysDown, type HeldKey, type KeyHold } from "./keys_down.js";
+export { Fingers, type FingersEvent, type FingersOptions, type FingersReport, type FingerWheel, type PressYield } from "./fingers.js";
+export { PointerDevice, type PointerDeviceInput } from "./native.js";
 export type { BorderGlyphs, BorderGlyphSet, BorderStyle, ControlMarks, Glyph, GlyphPattern, GlyphRamp, GlyphRampKind } from "./skin.js";
 import { type BorderGlyphs, type BorderGlyphSet, type BorderStyle, type ControlMarks, type Glyph, type GlyphPattern, type GlyphRamp, type GlyphRampKind } from "./skin.js";
+import { type PointerDeviceInput } from "./native.js";
+import { Fingers, type FingersOptions, type FingerWheel, type PressYield } from "./fingers.js";
+import { type ClipboardKey, type CopyStatus } from "./clipboard.js";
+import { type KeyHold, type KeysDown } from "./keys_down.js";
 import { type SpatialGeometry } from "./spatial.js";
 import { type SpatialCellSampling, type SpatialCellHit, type SpatialLight, type SpatialLines, type SpatialMesh, type SpatialMeshes, type SpatialPoints, type SpatialRaster, type SpatialShade } from "./spatial_mesh.js";
 import { type FlowSimulation } from "./simulation_flow.js";
@@ -67,6 +96,9 @@ export declare const Easing: Readonly<{
     readonly sine: 6;
     readonly stepStart: 7;
     readonly stepEnd: 8;
+    readonly cubicInOut: 9;
+    readonly bounceOut: 10;
+    readonly spring: 11;
 }>;
 export declare const Repeat: Readonly<{
     readonly once: 0;
@@ -215,6 +247,9 @@ export interface SurfaceLayer {
     readonly opacity?: number;
     readonly mask?: SurfaceMask;
     readonly owners?: SurfaceOwners;
+    /** How the layer lies on what is beneath. Without it, source over in linear light, in which a character over another
+     * replaces it. */
+    readonly composite?: CompositeOptions;
 }
 export interface SurfacePanelLayer extends PanelLayer {
     readonly owners?: SurfaceOwners;
@@ -413,7 +448,8 @@ export interface Selection {
     readonly anchor: Caret;
     readonly active: Caret;
 }
-export type TextMove = "previousCluster" | "nextCluster" | "lineStart" | "lineEnd" | "documentStart" | "documentEnd";
+/** Where a caret goes. An editor takes `previousCluster` to `documentEnd`, `wordNext` and `wordPrevious`, and refuses the rest. */
+export type TextMove = "previousCluster" | "nextCluster" | "lineStart" | "lineEnd" | "documentStart" | "documentEnd" | "rowUp" | "rowDown" | "lineFirst" | "lineLast" | "wordNext" | "wordPrevious" | "wordEnd";
 export declare const EditorAction: Readonly<{
     readonly move: 0;
     readonly deletePrevious: 1;
@@ -425,6 +461,8 @@ export declare const EditorAction: Readonly<{
     readonly historyNewer: 7;
     readonly registerCopy: 8;
     readonly registerPaste: 9;
+    readonly deleteWordPrevious: 10;
+    readonly deleteWordNext: 11;
 }>;
 export interface EditorBinding {
     readonly chord: KeyChord;
@@ -455,6 +493,8 @@ export interface Editor {
     readonly value: string;
     readonly selection: Selection;
     readonly selectedText: string;
+    /** Whether the text is kept from being copied or cut, as a password's. */
+    private: boolean;
     readonly undoState: EditorUndoState;
     readonly historyCount: number;
     setSelection(selection: Selection): void;
@@ -496,6 +536,7 @@ declare const terminalColors: {
     readonly mono: 0;
     readonly indexed: 1;
     readonly truecolor: 2;
+    readonly sixteen: 3;
 };
 export type TerminalColorMode = keyof typeof terminalColors;
 export interface TerminalCapabilities {
@@ -507,6 +548,62 @@ export interface TerminalCapabilities {
     readonly pointer?: boolean;
     readonly bracketedPaste?: boolean;
     readonly width?: WidthPolicy;
+    /** Say where linked text leads (OSC 8). */
+    readonly links?: boolean;
+    /** The longest address that is sent; zero, or absent, is 2083. */
+    readonly linkBytes?: number;
+    /** The marks the terminal shows, Letters together. They are sent without colors too; a mark not named here is not
+     * sent. */
+    readonly letters?: number;
+    /** How an AnsiDiff sends pictures; as characters where nothing is said. */
+    readonly pictures?: TerminalPictures;
+}
+/** The ways pictures go to a terminal: characters, which every one shows, the kitty graphics protocol with placeholders,
+ * the inline images of iTerm2, and sixels, which need a cell. "ask" is for a host that asks: InputDecoder.askPictures. */
+export declare const pictureWays: readonly ["characters", "ask", "kitty", "iterm", "sixel"];
+export type PictureWay = typeof pictureWays[number];
+/** Zero, or absent, is stock: characters, 65,536 pixels with a frame, 4,194,304 pixels to a picture and 128 MiB in the
+ * terminal, 256 colors and images of 1,000 by 1,000 pixels for sixels. */
+export interface TerminalPictures {
+    readonly way?: PictureWay;
+    /** The pixels of a cell. */
+    readonly cell?: Size;
+    readonly stepPixels?: number;
+    readonly mostPixels?: number;
+    readonly terminalBytes?: number;
+    readonly firstId?: number;
+    /** Wrap what kitty gets for tmux to pass on, which needs its option allow-passthrough. */
+    readonly tmux?: boolean;
+    readonly colors?: number;
+    readonly imagePixels?: Size;
+}
+export type TerminalAnswer = "unasked" | "waiting" | "answered" | "silent";
+/** What an AnsiDiff wrote since it was made. pictureWay is how pictures went out with the last frame. */
+export interface AnsiDiffStats {
+    readonly frames: bigint;
+    readonly bytes: bigint;
+    readonly cellsChanged: bigint;
+    readonly lastBytes: number;
+    readonly lastCellsChanged: number;
+    readonly pictures: bigint;
+    readonly pictureBytes: bigint;
+    readonly pictureWay: PictureWay;
+}
+/** Writes frames to a terminal and remembers what it shows, so that only the cells that changed are written. With a way
+ * in capabilities.pictures it sends the pixels of pictures too. */
+export interface AnsiDiff {
+    /** Write what changed since the last frame. With synchronized the terminal is asked to show it all at once. */
+    present(frame: Frame, options: AnsiOptions, write: (bytes: Uint8Array) => void, synchronized?: boolean): void;
+    /** Some of a picture is still on its way: present again soon, the same frame if there is no newer one. */
+    readonly pending: boolean;
+    readonly stats: AnsiDiffStats;
+    /** The next present writes every cell: after a resize, or when something else wrote to the terminal. */
+    invalidate(): void;
+    /** Leave a color that is this near to what is shown, in levels of 255, where that saves a write. Zero is exact. */
+    setTolerance(levels: number): void;
+    /** Take back the pictures the terminal was given: when the program leaves it, before the alternate screen is left. */
+    dropPictures(options: AnsiOptions, write: (bytes: Uint8Array) => void): void;
+    close(): void;
 }
 export interface AnsiOptions {
     readonly capabilities: TerminalCapabilities;
@@ -525,12 +622,15 @@ export declare const ColorSpace: Readonly<{
     readonly oklab: 4;
     readonly oklch: 5;
     readonly cmyk: 6;
+    /** No space of a color. In options it stands for oklab, or oklch where a direction of hue is named. */
+    readonly default: 7;
 }>;
 export type ColorSpace = typeof ColorSpace[keyof typeof ColorSpace];
 export declare const GamutPolicy: Readonly<{
     readonly clip: 0;
     readonly reduceChroma: 1;
     readonly reject: 2;
+    readonly default: 3;
 }>;
 export type GamutPolicy = typeof GamutPolicy[keyof typeof GamutPolicy];
 export declare const HueInterpolation: Readonly<{
@@ -661,6 +761,9 @@ export interface CompositeOptions {
     readonly hue?: HueInterpolation;
     readonly seed?: bigint;
     readonly sampleIndex?: bigint;
+    readonly method?: CompositeMethod;
+    /** "subcell": the characters it may use. */
+    readonly glyphs?: readonly CellGlyphs[];
 }
 /** One adjustment of a color (<argand/color.h>). invert, opacity, grayscale and threshold take 0 to 1;
  * exposure is in photographic stops; contrast, saturate and brightness are not negative (1 is unchanged); gamma
@@ -855,6 +958,10 @@ export interface TextPaintStyle {
     readonly owner?: bigint;
     readonly foreground?: PaintSource;
     readonly background?: PaintSource;
+    /** The address the text leads to: printable ASCII without spaces. */
+    readonly link?: Utf8;
+    /** Letters, beside those of the view's writing. */
+    readonly letters?: number;
 }
 /** A half-open UTF-8 byte range matched against a cluster's first byte. */
 export interface TextPaintSpan {
@@ -874,6 +981,13 @@ export declare const TextEffectOrder: Readonly<{
     readonly reverseLogical: 1;
     readonly visual: 2;
     readonly reverseVisual: 3;
+    readonly rows: 4;
+    readonly columns: 5;
+    readonly diagonals: 6;
+    readonly rings: 7;
+    readonly spiral: 8;
+    readonly random: 9;
+    readonly spread: 10;
 }>;
 export type TextEffectOrder = typeof TextEffectOrder[keyof typeof TextEffectOrder];
 export declare const TextVisibility: Readonly<{
@@ -952,6 +1066,92 @@ export type TextSchedule = (sample: TextEffectSample, slot: {
     readonly startUs: number;
     readonly durationUs: number;
 } | undefined | void;
+/** Where a waypoint is on one axis: the letter's own cell, a share of the text's box, a circle around its middle,
+ * where the leg begins, the cell of another letter, or the row of another line. */
+export type TextPlace = "home" | "box" | "ring" | "here" | "other" | "otherRow";
+/** One point of a way; an empty one is the letter's own cell. */
+export interface TextWaypoint {
+    readonly across?: TextPlace;
+    readonly down?: TextPlace;
+    readonly share?: Point;
+    readonly offset?: Point;
+    /** Cells at most to either side by chance, one chance for each of the path's groups. */
+    readonly scatter?: Point;
+    /** The same with a chance for each letter. */
+    readonly stray?: Point;
+    readonly radius?: number;
+    readonly angleDegrees?: number;
+    readonly angleScatterDegrees?: number;
+}
+/** One leg of a letter's way, over its points in `durationUs` or at `speed` columns a second. `glyphs` stand in for the
+ * letter and `colors` are laid over its own, along the way or in steps of `glyphUs` and `colorUs`. */
+export interface TextLeg {
+    readonly points?: readonly TextWaypoint[];
+    readonly way?: "straight" | "curved" | "around";
+    readonly turns?: number;
+    readonly turnsStep?: number;
+    readonly counter?: boolean;
+    readonly waitUs?: bigint;
+    readonly durationUs?: bigint;
+    readonly speed?: number;
+    readonly easing?: Keyframe["easing"];
+    readonly repeat?: number;
+    readonly glyphs?: readonly Utf8[];
+    readonly glyphUs?: bigint;
+    readonly colors?: readonly Color[];
+    readonly colorUs?: bigint;
+    readonly dim?: number;
+}
+/** Letters that leave their place: each sets out from `start`, follows its `legs` and ends on its own cell. */
+export interface TextPath {
+    readonly start?: TextWaypoint;
+    readonly legs?: readonly TextLeg[];
+    readonly group?: "letter" | "word" | "row" | "column" | "all";
+    readonly rings?: number;
+    /** The letters stand at the start before they set out. */
+    readonly shown?: boolean;
+    /** The share of the way on which a letter appears. */
+    readonly fade?: number;
+}
+/** Lights that wander over the text and show what they fall on, and flashes that light all of it. */
+export interface TextLight {
+    readonly count?: number;
+    readonly radius?: number;
+    readonly soft?: number;
+    readonly rest?: number;
+    readonly color?: Color;
+    readonly wanderUs?: bigint;
+    readonly durationUs?: bigint;
+    readonly openUs?: bigint;
+    readonly flashEveryUs?: bigint;
+    readonly flashUs?: bigint;
+}
+/** Sparks thrown where a letter arrives. */
+export interface TextSparks {
+    readonly count: number;
+    readonly every?: number;
+    readonly lifeUs?: bigint;
+    readonly speed?: number;
+    readonly spreadDegrees?: number;
+    readonly gravity?: number;
+    readonly glyphs?: readonly Utf8[];
+    readonly colors?: readonly Color[];
+}
+/** Characters that are not in the text: `count` copies on a `path` of their own or, with `writes`, on the letter that
+ * set out last. */
+export interface TextExtra {
+    readonly glyphs: readonly Utf8[];
+    readonly glyphUs?: bigint;
+    readonly count?: number;
+    readonly writes?: boolean;
+    readonly path?: TextPath;
+    readonly startUs?: bigint;
+    readonly stepUs?: bigint;
+    readonly jitterUs?: bigint;
+    readonly offset?: Point;
+    readonly colors?: readonly Color[];
+    readonly dim?: number;
+}
 export interface TextEffect {
     readonly delayUs?: bigint;
     readonly durationUs?: bigint;
@@ -975,17 +1175,55 @@ export interface TextEffect {
     readonly rounding?: "nearest" | "halfUp" | "floor";
     /** The flatten and mix of flatten ink. */
     readonly mix?: MixRules;
+    /** Where rings, spirals and spreads begin, in shares of the way from the text's middle to its edges. */
+    readonly orderFrom?: Point;
+    readonly orderReverse?: boolean;
+    /** The time from the first beginning to the last, in place of the schedule's stagger. */
+    readonly orderSpanUs?: bigint;
+    readonly path?: TextPath;
+    readonly light?: TextLight;
+    readonly sparks?: TextSparks;
+    readonly extras?: readonly TextExtra[];
 }
+/** Cells side by side that lead to one address. */
+export interface LinkRun {
+    readonly at: Point;
+    readonly columns: number;
+    readonly address: string;
+}
+/** How the letters of a glyph look, beside its two colors: any of these together, Letters.bold | Letters.underline, and
+ * zero for plain. A terminal shows those it knows, a window and a page draw them. A mark that is none of these is
+ * refused. */
+export declare const Letters: {
+    readonly plain: 0;
+    readonly bold: 1;
+    readonly italic: 2;
+    readonly underline: 4;
+    readonly strike: 8;
+    readonly all: 15;
+};
 export interface Cell {
     readonly owner: bigint;
     readonly glyph: string;
     readonly lead: Point;
     readonly columns: number;
     readonly style: Style;
+    /** The address the glyph leads to, "" for none. */
+    readonly link: string;
+    /** How the glyph's letters look, Letters together. */
+    readonly letters: number;
 }
 export interface Frame {
     readonly size: Size;
     cell(at: Point): Cell;
+    /** The frame's links, in reading order. A host that opens an address should take only the kinds it knows, such as
+     * https: a program may link what somebody else wrote. */
+    links(): readonly LinkRun[];
+    /** The picture a cell is a part of. A page or host of your own that has pixels puts them there in place of the
+     * character. */
+    picture(at: Point): PicturePlace | undefined;
+    /** A frame of its own that stays when this one is replaced, with its links and its pictures. */
+    copy(): OffscreenFrame;
 }
 export interface CellBackground {
     readonly color: Color;
@@ -995,6 +1233,10 @@ export interface CellBackground {
 export interface OffscreenFrame extends Frame {
     background(at: Point): CellBackground;
     resize(size: Size): void;
+    /** What is written from here on leads to an address, until the next call; "" ends it. */
+    link(address: Utf8): void;
+    /** What is written from here on has these Letters, until the next call; zero is plain again. */
+    letters(letters: number): void;
     setGlyph(at: Point, glyph: Utf8, columns: number, style: Style, owner?: bigint): void;
     clearGlyph(at: Point): void;
     surface(): Surface;
@@ -1010,6 +1252,20 @@ export interface Surface {
     fill(bounds: Bounds, color: Color, owner?: bigint): void;
     glyph(at: Point, glyph: Utf8, columns: number, style: Style, owner?: bigint): void;
     eraseGlyph(at: Point): void;
+    /** What is written into the frame from here on leads to an address, until the next call; "" ends it. */
+    link(address: Utf8): void;
+    /** What is written into the frame from here on has these Letters, until the next call; zero is plain again. */
+    letters(letters: number): void;
+    /** Draw a picture over bounds. Where it is clear, what is beneath stays. */
+    picture(bounds: Bounds, picture: Picture, paint?: PicturePaint, owner?: bigint): void;
+    /** Color the rectangle. What is refused changes nothing. */
+    fillGradient(bounds: Bounds, fill: GradientFill): void;
+    /** Lay a pane of glass over the rectangle. With the owner zero each cell keeps the one it has. */
+    glass(bounds: Bounds, glass: Glass, owner?: bigint): void;
+    /** Lay one color over the rectangle; without `composite`, normal in linear light. */
+    blendFill(bounds: Bounds, color: Color, composite?: CompositeOptions, owner?: bigint): void;
+    /** Lay cells, row by row, over the rectangle. The cell after a wide character gives only its background. */
+    blendCells(bounds: Bounds, cells: readonly BlendedCell[], composite?: CompositeOptions, owner?: bigint): void;
     /** Paint a layout atomically, with the last matching byte span winning. */
     paintText(at: Point, layout: TextLayout, options: TextPaintOptions): void;
     paintStyledText(at: Point, layout: TextLayout, options: TextPaintOptions, styles: TextStyles): void;
@@ -1105,6 +1361,440 @@ export interface ChoiceOptions {
 export interface ChoiceState {
     readonly selected: number | undefined;
     readonly expanded: boolean;
+}
+export declare const menuIntentKind = 1314193409;
+/** One item of a menu. The items are an outline: `depth` 0 is on the bar, and an item's list is the items after it
+ * one deeper. `id` is the program's own number, given back when it is chosen. */
+export interface MenuItem {
+    readonly label?: Utf8;
+    readonly shortcut?: Utf8;
+    readonly depth?: number;
+    readonly id?: number | bigint;
+    readonly separator?: boolean;
+    readonly disabled?: boolean;
+    readonly checked?: boolean;
+}
+/** A menu's items and look. No style draws the stock palette. */
+export interface MenuOptions {
+    readonly items: readonly MenuItem[];
+    readonly hideBar?: boolean;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** Lists open, the highlighted item, and whether the menu takes keys. */
+export interface MenuState {
+    readonly open: number;
+    readonly highlighted: number | undefined;
+    readonly active: boolean;
+}
+/** A command palette's commands, given as a menu's items (each item without a list is a command, named by its path),
+ * the placeholder drawn while the query is empty, and the look. No style draws the stock palette. */
+export interface PaletteCommandOptions {
+    readonly items: readonly MenuItem[];
+    readonly placeholder?: Utf8;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** The commands, those that match the query, and the highlighted item. */
+export interface PaletteCommandState {
+    readonly commands: number;
+    readonly matches: number;
+    readonly highlighted: number | undefined;
+}
+export interface MenuChosen {
+    readonly id: bigint;
+    readonly index: number;
+}
+export declare const tabsIntentKind = 1314193410;
+/** Tabs' names, one per page, the selected page and the look. The pages are the children mounted on the tabs, in the
+ * order of the names. No style draws the stock palette. */
+export interface TabsOptions {
+    readonly names: readonly string[];
+    readonly selected?: number;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** The selected page, the first name that does not fit, and the lit name in the open list of those that do not. */
+export interface TabsState {
+    readonly selected: number;
+    readonly hidden: number;
+    readonly highlighted: number | undefined;
+    readonly open: boolean;
+}
+/** Where toasts stack their cards; zero is the bottom end. */
+export declare const ToastsCorner: {
+    readonly bottomEnd: 0;
+    readonly bottomStart: 1;
+    readonly bottomCenter: 2;
+    readonly topEnd: 3;
+    readonly topStart: 4;
+    readonly topCenter: 5;
+};
+/** The corner the cards stack in, the most shown at once (zero is three), the rows between two cards and the cells
+ * between the cards and the edges. */
+export interface ToastsOptions {
+    readonly corner?: number;
+    readonly shown?: number;
+    readonly gap?: number;
+    readonly margin?: number;
+}
+/** The cards in the stack and those waiting for room. */
+export interface ToastsState {
+    readonly shown: number;
+    readonly waiting: number;
+}
+export declare const pagesIntentKind = 1314193415;
+/** How many pages, the page shown (counted from zero; past the last is the last) and the look. No style draws the
+ * stock palette. */
+export interface PagesOptions {
+    readonly count: number;
+    readonly current?: number;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** The page shown and the number of pages. */
+export interface PagesState {
+    readonly current: number;
+    readonly count: number;
+}
+export declare const breadcrumbIntentKind = 1314193414;
+/** A breadcrumb's parts, first to last, and the look. The content is the children mounted on it. No style draws the
+ * stock palette. */
+export interface BreadcrumbOptions {
+    readonly parts: readonly string[];
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** The part the keys are on, the parts folded into the ellipsis at the published width (from `hiddenFrom` up to
+ * `hiddenTo`, equal when every part shows), the lit part of the open list, and whether that list is open. */
+export interface BreadcrumbState {
+    readonly current: number;
+    readonly hiddenFrom: number;
+    readonly hiddenTo: number;
+    readonly highlighted: number | undefined;
+    readonly open: boolean;
+}
+export declare const accordionIntentKind = 1314193413;
+/** An accordion's titles, one per section, the sections open (counted from zero) and the look. The bodies are the
+ * children mounted on it, in the order of the titles. With `single` at most one section is open; with `fill` the open
+ * bodies share the rows the titles leave. No style draws the stock palette. */
+export interface AccordionOptions {
+    readonly titles: readonly string[];
+    readonly open?: readonly number[];
+    readonly single?: boolean;
+    readonly fill?: boolean;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** The title the keys act on, and how many sections are open. */
+export interface AccordionState {
+    readonly current: number;
+    readonly opened: number;
+}
+/** What a person did on an accordion: the section, and whether it is now open. */
+export interface AccordionToggle {
+    readonly index: number;
+    readonly open: boolean;
+}
+export declare const sliderIntentKind = 1314193411;
+/** A slider: one value, or with `range` a low and a high end that never cross, between `minimum` and `maximum` (both
+ * zero: 0 to 1), on whole steps from the minimum when `step` is not zero. `page` is what PageUp and PageDown move
+ * (zero: a tenth of the range, at least a step). No style draws the stock palette. */
+export interface SliderOptions {
+    readonly minimum?: number;
+    readonly maximum?: number;
+    readonly step?: number;
+    readonly page?: number;
+    readonly value?: number;
+    readonly high?: number;
+    readonly range?: boolean;
+    readonly vertical?: boolean;
+    readonly showValue?: boolean;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** Both ends, the thumb the keys move, the thumbs held by a pointer (bit 0 the low, bit 1 the high) and whether a
+ * number is being typed. */
+export interface SliderState {
+    readonly value: number;
+    readonly high: number;
+    readonly thumb: number;
+    readonly held: number;
+    readonly typing: boolean;
+}
+/** What a person changed: both ends after the change, the thumb that moved, and whether the change is finished (a
+ * release, a cancel, a key or a typed number), so one drag can be one undo step. */
+export interface SliderChange {
+    readonly value: number;
+    readonly high: number;
+    readonly thumb: number;
+    readonly done: boolean;
+}
+export declare const splitIntentKind = 1314193412;
+/** A split: its children are its parts, side by side, or one above another when `stacked`, each given its share of
+ * the room and never less than its least size in cells. A part past `shares` has share 1, and one past `least` least
+ * size 1; a second press on an edge within `doublePressUs` (zero: 400 ms) puts it back. No style draws the stock
+ * palette. */
+export interface SplitOptions {
+    readonly shares?: readonly number[];
+    readonly least?: readonly number[];
+    readonly doublePressUs?: bigint;
+    readonly stacked?: boolean;
+    readonly ascii?: boolean;
+    readonly style?: ControlStyle;
+}
+/** Its parts, the edge the keys move, and the edge a pointer holds. */
+export interface SplitState {
+    readonly parts: number;
+    readonly edge: number;
+    readonly held: number | undefined;
+}
+/** An edge a person moved: which, the cell it stands on counted from the split's start, and whether the move is
+ * finished (a release, a cancel, a key or a double press), so one drag can be one undo step. */
+/** How a tooltip host shows its tips. Absent is stock: a 500 ms rest, 40 columns, above its node. */
+export interface TooltipOptions {
+    /** How long the pointer rests on a node before its tip shows, in microseconds; 0 is 500 ms. */
+    readonly delayUs?: bigint;
+    /** The most columns of a tip's text before it wraps; 0 is 40. */
+    readonly width?: number;
+    /** Below its node when it fits there; otherwise above. */
+    readonly below?: boolean;
+    /** The look; the tips take its focused colours. */
+    readonly style?: ControlStyle;
+}
+/** What a tooltip host shows. */
+export interface TooltipState {
+    /** The node whose tip shows. */
+    readonly showing: Node | undefined;
+    /** The node whose tip waits for the delay. */
+    readonly waiting: Node | undefined;
+    /** How many nodes have a tip. */
+    readonly tips: number;
+}
+export interface SplitMove {
+    readonly edge: number;
+    readonly at: number;
+    readonly done: boolean;
+}
+export declare const placeSides: readonly ["below", "above", "right", "left"];
+export declare const placeAligns: readonly ["start", "center", "end"];
+export interface CellRect {
+    readonly x: number;
+    readonly y: number;
+    readonly columns: number;
+    readonly rows: number;
+}
+/** Where the placement rule put a box. */
+export interface Placed {
+    readonly rect: CellRect;
+    readonly side: typeof placeSides[number];
+    readonly moved: boolean;
+    readonly smaller: boolean;
+}
+declare const tableOrders: readonly ["unsorted", "ascending", "descending"];
+declare const tableKinds: readonly ["text", "number", "time", "bar", "sparkline", "state"];
+declare const tableEvents: readonly ["selected", "scrolled", "sorted", "resized", "movedSideways"];
+/** A state that a cell of a "state" column can name. */
+export interface TableStateMark {
+    readonly name: Utf8;
+    /** Before the name, one glyph. It stands alone where there is no room for both. */
+    readonly mark?: Utf8;
+    /** Left out: as the column. */
+    readonly ink?: Color;
+}
+export interface TableColumn {
+    readonly title: Utf8;
+    /** Zero shares the width left by the fixed columns. */
+    readonly width?: number;
+    readonly unsortable?: boolean;
+    /** Where the title and the cells sit. Numbers go at the end. */
+    readonly align?: typeof placeAligns[number];
+    /** Cells kept after the decimal point of a column aligned to the end, so that points stand under one another. */
+    readonly decimals?: number;
+    /** Literal rows sort by the number in the cell. Cells without one come last. */
+    readonly numeric?: boolean;
+    /** What the cells hold, and so how they look and sort: a "time" is a count of seconds, a "sparkline" numbers with spaces
+     * between, a "state" the name of one of the table's states. A cell that holds anything else is shown as the text it is. */
+    readonly kind?: typeof tableKinds[number];
+    /** What an empty and a full bar stand for, and the lowest and highest small column. Both left out: 0 and 1 for a bar, the
+     * least and greatest number of the cell for a sparkline. */
+    readonly minimum?: number;
+    readonly maximum?: number;
+    /** Of its cells, unless a cell has its own. Left out: as the row. */
+    readonly ink?: Color;
+    /** A column that shares the width left over gets at least so many cells. */
+    readonly least?: number;
+    /** Left out: always there. When the columns do not fit, the one with the greatest number is left out first. */
+    readonly hide?: number;
+}
+export interface TableSort {
+    readonly order: typeof tableOrders[number];
+    readonly column?: number;
+}
+export interface TableState {
+    readonly selected?: number;
+    readonly firstRow?: number;
+    readonly sort?: TableSort;
+    /** With selectCells: of the selected cell. */
+    readonly column?: number;
+    /** With sideways: how many columns after the pinned ones are scrolled off. */
+    readonly firstColumn?: number;
+}
+export interface TableOptions {
+    readonly columns: readonly TableColumn[];
+    readonly rows?: readonly (readonly Utf8[])[];
+    /** Where each cell leads, in the shape of rows; "" for nowhere. */
+    readonly links?: readonly (readonly Utf8[])[];
+    readonly page?: {
+        readonly rowCount: number;
+        readonly start?: number;
+    };
+    readonly state?: TableState;
+    /** Focused supplies the header colors; engaged supplies selected rows. */
+    readonly style?: ControlStyle;
+    readonly preferredRows?: number;
+    readonly maxColumns?: number;
+    readonly maxLoadedRows?: number;
+    readonly maxCellBytes?: number;
+    /** "^" and "v" by the sorted title and "|" for the position, for want of finer marks. */
+    readonly ascii?: boolean;
+    /** A mark at the right edge says which rows are in view. */
+    readonly position?: boolean;
+    /** Text of a cell that leads somewhere, outside the selected row. Left out: as its row. */
+    readonly linkForeground?: Color;
+    /** How the letters of the headings look, Letters together. */
+    readonly headerLetters?: number;
+    /** Gives the rows in place of rows, links and page. The table shows its first columns, and none once it is closed. */
+    readonly source?: RowSource;
+    /** With source: when the last row is in view and rows are added, so are they. */
+    readonly follow?: boolean;
+    /** What the state columns name. */
+    readonly states?: readonly TableStateMark[];
+    /** One cell of a row is selected, and Left and Right go to the next column. */
+    readonly selectCells?: boolean;
+    /** Columns that do not fit keep their width and are scrolled, but the first pinnedColumns. */
+    readonly sideways?: boolean;
+    readonly pinnedColumns?: number;
+    /** A drag on the end of a heading changes the width of its column. */
+    readonly resizable?: boolean;
+    /** No headings: one column, a source and follow make a list or a log. */
+    readonly bare?: boolean;
+}
+export declare const TableIntent = 1314127873;
+export interface TableEvent {
+    /** "movedSideways": index is how many columns are scrolled off. */
+    readonly kind: typeof tableEvents[number];
+    /** A row for select or scroll, a column for sort and resize. */
+    readonly index: number;
+    readonly order: typeof tableOrders[number];
+    /** Of the cell that was selected, with selectCells. */
+    readonly column: number;
+    /** Of a column that was resized. */
+    readonly width: number;
+}
+/** A language as far as its colors go: lists of words and marks with spaces between, and pairs of what opens and what
+ * closes. */
+export interface CodeLanguage {
+    /** What it is called, in any case: "c h". */
+    readonly names: Utf8;
+    readonly keywords?: Utf8;
+    readonly types?: Utf8;
+    readonly constants?: Utf8;
+    /** What begins a comment that ends with its line. */
+    readonly comments?: Utf8;
+    readonly commentPairs?: Utf8;
+    /** Pairs around a string of one line, in which a backslash takes the next character with it. */
+    readonly strings?: Utf8;
+    /** The same over many lines. */
+    readonly longStrings?: Utf8;
+    /** Over many lines, and a backslash is only itself. */
+    readonly rawStrings?: Utf8;
+    /** Marks around one character. */
+    readonly characters?: Utf8;
+    /** A word right after one of these is a name: "@" or "$". */
+    readonly marks?: Utf8;
+    readonly nestedComments?: boolean;
+    readonly capitalTypes?: boolean;
+    /** A string before a colon is a name. */
+    readonly keys?: boolean;
+    readonly anyCase?: boolean;
+}
+/** The colors of code. What is left out has the stock color. */
+export interface CodeStyle {
+    readonly plain?: Color;
+    readonly comment?: Color;
+    readonly keyword?: Color;
+    readonly type?: Color;
+    readonly constant?: Color;
+    readonly string?: Color;
+    readonly number?: Color;
+    readonly name?: Color;
+    readonly function?: Color;
+    readonly background?: Color;
+    readonly numbers?: Color;
+    readonly ambiguousWidth?: 1 | 2;
+    readonly emojiWidth?: 1 | 2;
+}
+export interface CodeOptions {
+    readonly text: Utf8;
+    /** Plain text without it. A name that nobody has is refused. */
+    readonly language?: Utf8;
+    /** Yours, asked before the stock ones. */
+    readonly languages?: readonly CodeLanguage[];
+    readonly style?: CodeStyle;
+    /** A line that is too long goes on in the next row. Otherwise it ends in an ellipsis. */
+    readonly wrap?: boolean;
+    readonly numbers?: boolean;
+    readonly firstNumber?: number;
+    readonly tabStop?: number;
+    readonly maxBytes?: number;
+}
+/** The colors of Markdown. What is left out has the stock color; without a background, what is there stays. */
+export interface MarkdownStyle {
+    readonly text?: Color;
+    readonly marks?: Color;
+    /** Up to six, from the largest heading down. */
+    readonly headings?: readonly Color[];
+    readonly strong?: Color;
+    readonly emphasis?: Color;
+    readonly strike?: Color;
+    readonly link?: Color;
+    readonly code?: Color;
+    readonly codeBackground?: Color;
+    readonly background?: Color;
+    readonly blocks?: CodeStyle;
+    readonly ambiguousWidth?: 1 | 2;
+    readonly emojiWidth?: 1 | 2;
+}
+export interface MarkdownOptions {
+    readonly text?: Utf8;
+    /** More of it is on its way: what is begun at its end is shown as if it were finished. */
+    readonly open?: boolean;
+    readonly style?: MarkdownStyle;
+    readonly languages?: readonly CodeLanguage[];
+    /** - + | in place of bullets, lines and bars. */
+    readonly ascii?: boolean;
+    readonly tabStop?: number;
+    readonly maxBytes?: number;
+    readonly maxDepth?: number;
+    readonly maxColumns?: number;
+    /** Emphasis as colors alone: nothing bold, slanted, underlined or struck. */
+    readonly plain?: boolean;
+}
+/** How much text has come, in how many blocks. */
+export interface MarkdownView {
+    readonly bytes: number;
+    readonly blocks: number;
+    readonly open: boolean;
+}
+export interface TableView {
+    readonly state: TableState;
+    readonly firstRow: number;
+    readonly visibleRows: number;
+    /** How many there are now. */
+    readonly rows: number;
+    /** The rows of the source are still being put in order: they stand as before. */
+    readonly sorting: boolean;
 }
 export interface ProgressOptions {
     readonly value: number;
@@ -1222,8 +1912,9 @@ export interface Damage {
     readonly rects: readonly Bounds[];
 }
 declare const plotKinds: readonly ["bars", "pie", "donut", "scatter", "line", "edges"];
-/** A set of characters that fitCell may choose from; finest is every set but the octants, which many fonts lack. */
-export type CellGlyphs = "quadrants" | "sextants" | "octants" | "eighths" | "wedges" | "finest" | "shapes" | "shades" | "shapesSextants" | "glow";
+/** A set of characters that fitCell may choose from; finest is every set but the octants, which many fonts lack. Half
+ * blocks and Braille are for fitCellFor and a gradient. */
+export type CellGlyphs = "quadrants" | "sextants" | "octants" | "eighths" | "wedges" | "finest" | "shapes" | "shades" | "shapesSextants" | "glow" | "halfBlocks" | "braille";
 export interface CanvasPixel {
     readonly color: Color;
     readonly owner: bigint;
@@ -1457,6 +2148,17 @@ export interface ModelViewOptions {
     readonly layers?: number;
     readonly composite?: CompositeOptions;
     readonly shade?: SpatialShade;
+    readonly mirror?: ModelMirror;
+}
+/**
+ * A surface that shows the stars of the backdrop the model stands in. It follows them by itself as they
+ * twinkle, drift and turn.
+ */
+export interface ModelMirror {
+    /** 0 to 1: how much of the surface is mirror. Zero reflects nothing. */
+    readonly strength: number;
+    /** The backdrop to reflect, wherever it is in the tree. Without one, the nearest beneath the model. */
+    readonly backdrop?: Node;
 }
 /** A color mixed in at alpha. */
 export interface Tint {
@@ -1521,6 +2223,49 @@ export interface StatusRecord {
     readonly replacements: number;
     readonly important: boolean;
     readonly acknowledged: boolean;
+}
+/**
+ * Where a popover stands: beside `anchor`, a node inside its stack, or with none beside `at`, a stack-local
+ * rectangle or point. `size` is its content's, a zero dimension taking the content's own; `side` is the side wanted
+ * (below when absent) and `align` lines it up with the anchor's start, middle or end. A press outside asks for it to
+ * close unless it `stay`s.
+ */
+export interface PopoverOptions {
+    readonly anchor?: Node;
+    readonly at?: Bounds;
+    readonly size?: Size;
+    readonly side?: typeof placeSides[number];
+    readonly align?: typeof placeAligns[number];
+    readonly stay?: boolean;
+}
+/** `gap` cells stay free between two pins; with `crowd` they may cover each other. */
+export interface PinsOptions {
+    readonly gap?: number;
+    readonly crowd?: boolean;
+}
+/**
+ * What a pin is tied to and how it stands there. `point` is in the space of a model's vertices, with `world` in the world,
+ * and of a graph scene in its world; with `node` the pin stands beside that node's card. The highest `rank` has the first
+ * choice of a place, `through` shows a pin also where something is in front of its point, and `over` lays its middle on
+ * the point.
+ */
+export interface Pin {
+    readonly point?: Vec3;
+    readonly node?: bigint;
+    readonly world?: boolean;
+    readonly rank?: number;
+    readonly through?: boolean;
+    readonly over?: boolean;
+    readonly side?: typeof placeSides[number];
+    readonly align?: typeof placeAligns[number];
+}
+export declare const pinStates: readonly ["nowhere", "shown", "outside", "behind", "crowded"];
+/** What became of a pin in the last publication; `at`, in the cells of the pins node, and `side` when it is shown. */
+export interface PinReport {
+    readonly state: typeof pinStates[number];
+    readonly at?: Bounds;
+    readonly side?: typeof placeSides[number];
+    readonly depth: number;
 }
 export interface ModalLayerOptions {
     /** Stack-local content rectangle; omission or a zero size fills the stack. */
@@ -1885,6 +2630,14 @@ export interface Paint {
     /** Paintable rectangle in component-local coordinates. */
     readonly clip: Bounds;
     eraseGlyph(at: Point): void;
+    /** What is written from here on leads to an address, until the next call; "" ends it. Printable ASCII without spaces.
+     * It ends with this paint. */
+    link(address: Utf8): void;
+    /** What is written from here on has these Letters, however it is written, until the next call; zero is plain again.
+     * It ends with this paint. */
+    letters(letters: number): void;
+    /** Paint a picture over bounds. Where it is clear, what is beneath stays. */
+    picture(bounds: Bounds, picture: Picture, paint?: PicturePaint): void;
     glyph(at: Point, value: Utf8, columns: number, style: Style): void;
     fill(bounds: Bounds, color: Color): void;
     /** Paint a layout into this component's clip, using its mounted owner. */
@@ -1911,6 +2664,8 @@ export interface Update {
     readonly now: bigint;
     readonly elapsed: bigint;
     readonly motion: Motion;
+    /** The keys that are down, for the component with the focus and those around it. */
+    readonly keys: KeysDown;
 }
 export interface UpdateReply {
     readonly invalidate?: Invalidation;
@@ -1929,6 +2684,9 @@ export declare const EventKind: Readonly<{
     readonly focusLoss: 9;
     readonly hostCancel: 10;
     readonly resize: 11;
+    readonly copy: 12;
+    readonly cut: 13;
+    readonly selectAll: 14;
 }>;
 export declare const EventPhase: Readonly<{
     readonly preview: 0;
@@ -1986,6 +2744,8 @@ export interface KeyChord {
 }
 export interface KeyInput extends KeyChord {
     readonly state?: number;
+    /** Where the key is, whatever it types: the key that is there on a US keyboard, in lower case. 0: the host does not know. */
+    readonly place?: number;
 }
 export type Input = {
     readonly kind: typeof EventKind.key;
@@ -2001,7 +2761,7 @@ export type Input = {
     readonly button?: number;
     readonly pressed?: number;
     readonly modifiers?: number;
-} | {
+} & PointerDeviceInput | {
     readonly kind: typeof EventKind.pointerCancel;
     readonly pointer: bigint;
     readonly reason?: number;
@@ -2014,13 +2774,20 @@ export type Input = {
     readonly dx: number;
     readonly dy: number;
     readonly modifiers?: number;
+    /** dx and dy are cells to scroll by, as a finger went, and not notches of a wheel. */ readonly cells?: boolean;
 } | {
     readonly kind: typeof EventKind.resize;
     readonly size: Size;
+}
+/** What a menu asks of the focus. Consumed when something was selected, or could be. */
+ | {
+    readonly kind: typeof EventKind.copy | typeof EventKind.cut | typeof EventKind.selectAll;
 };
 export interface DispatchPolicy {
     readonly reserved?: readonly KeyChord[];
     readonly traverseFocus?: boolean;
+    /** The copy, cut and select-all keys work where no component uses them. */
+    readonly clipboard?: boolean;
 }
 export interface Delivery {
     readonly admitted: boolean;
@@ -2028,6 +2795,8 @@ export interface Delivery {
     readonly reserved: boolean;
     readonly consumed: boolean;
     readonly textDelivered: boolean;
+    /** Text was copied or cut: the tree's `copied` has it. */
+    readonly copied: boolean;
 }
 export interface Intent {
     readonly source?: Node;
@@ -2077,6 +2846,14 @@ export interface InputDecoder {
     read(bytes: Uint8Array, now: bigint): InputRead;
     deadline(): bigint | undefined;
     expectCursorReport(expected: boolean): void;
+    /** Ask the terminal how it shows pictures. Its answers come in with the input and never become events. */
+    askPictures(now: bigint, write: (bytes: Uint8Array) => void): void;
+    /** How far the question got; call it after reading, for it may ask again. Once it is answered or silent, the way, the
+     * cell and the limits of sixels in pictures are the terminal's; before that, and in all else, they are those given. */
+    picturesAnswered(now: bigint, write: (bytes: Uint8Array) => void, pictures?: TerminalPictures): {
+        readonly answer: TerminalAnswer;
+        readonly pictures: TerminalPictures;
+    };
     cancel(now: bigint, reason: number): Input;
     close(): void;
 }
@@ -2126,14 +2903,22 @@ export interface Event {
     readonly input: ObservedInput;
     readonly phase: EventPhaseValue;
     readonly key?: KeyInput;
+    /** The keys that are down now. */
+    readonly keysDown: KeysDown;
     readonly text?: string;
     readonly localPosition?: Point;
     emit(kind: number, value: Utf8): void;
     emitFields(kind: number, fields: readonly IntentField[]): void;
     applyRules(rules: readonly EventRule[]): number;
+    /** Answer a copy or cut event with the text; consume the event too. */
+    copy(value: Utf8): void;
     consume(): void;
     invalidate(reason?: Invalidation): void;
-    capture(request: "keep" | "take" | "release"): void;
+    /** Hear this pointer until it is let go. `yields` says whether a finger's press gives way when fingers scroll
+     * (`Tree.fingerWheel`): not in the beginning, "two" to two fingers, "one" to one as well. */
+    capture(request: "keep" | "take" | "release", yields?: PressYield): void;
+    /** Have `update` called at this time if nothing calls it sooner; undefined leaves it as it is. */
+    wakeAt(time: bigint | undefined): void;
     requestFocus(): void;
 }
 export interface Component {
@@ -2181,6 +2966,20 @@ export interface GraphLabel {
     readonly node: bigint;
     readonly text: Utf8;
 }
+/** How one edge looks and what it says; what is absent is as the view has it. */
+export interface GraphEdgeLook {
+    readonly edge: bigint;
+    /** Of the line and its label. */
+    readonly color?: Color;
+    /** From 2 on the line is heavy; the heavier edge lies on top. */
+    readonly weight?: number;
+    readonly label?: Utf8;
+    /** The time a light takes from source to target, over and over; absent or zero: none. */
+    readonly pulseUs?: bigint;
+    /** 0 to 1, how far the light is at time zero. */
+    readonly pulsePhase?: number;
+    readonly pulseColor?: Color;
+}
 export interface GraphViewColors {
     readonly node?: Color;
     readonly pinned?: Color;
@@ -2205,6 +3004,7 @@ export interface Graph {
     readonly forceIterations?: number;
     readonly preferred?: Size;
     readonly labels?: readonly GraphLabel[];
+    readonly edgeLooks?: readonly GraphEdgeLook[];
     readonly width?: WidthPolicy;
     readonly colors?: GraphViewColors;
     /** The most nodes, edges and force iterations it takes; absent or zero: 512, 4096 and 64. */
@@ -2265,6 +3065,22 @@ export interface Tree {
     /** A leaf that measures to its art and draws it; the cells are copied. */
     mountCellArt(art: CellArt, draw?: CellArtOptions, options?: MountOptions): Node;
     updateCellArt(node: Node, art: CellArt, draw?: CellArtOptions): void;
+    /** Mount a picture. A moving one wakes the tree when its frame changes. */
+    /** A gradient colors all of its rectangle over what lies beneath. */
+    mountGradientFill(fill: GradientFill, options?: MountOptions): Node;
+    configureGradientFill(node: Node, fill: GradientFill): void;
+    mountGradientText(text: GradientText, options?: MountOptions): Node;
+    /** Changes all of it: what is left out is gone. */
+    configureGradientText(node: Node, text: GradientText): void;
+    mountPicture(view: PictureViewOptions, options?: MountOptions): Node;
+    configurePicture(node: Node, view: PictureViewOptions): void;
+    /** The pixels of a cell where the tree is shown, so that pictures keep their shape. Zero by zero, as it begins, is
+     * unknown and counts as eight by sixteen. */
+    cellPixels: Size;
+    /** What the terminal shows. A gradient with the target "cell" chooses its characters and colors by it; everything
+     * else is drawn as in true color, and the presenter reduces it. A terminal host sets it as it opens. */
+    get terminalColors(): Required<TerminalColors>;
+    set terminalColors(colors: TerminalColors);
     /** A color chosen by key, press or drag, typed, or taken from a palette. A person's change is an intent of the kind
      * ColorPickerIntent, which decodeColorPickerIntent reads. */
     mountColorPicker(color: PaintColor, picker?: ColorPickerOptions, options?: MountOptions): Node;
@@ -2299,11 +3115,27 @@ export interface Tree {
     /** The most layers the stack takes; zero restores the stock limit of 8. */
     setModalMaxLayers(stack: Node, most: number): void;
     modalTop(stack: Node): Node | undefined;
+    /**
+     * Push a popover: a modal layer whose content, mounted as its children, stands beside the anchor on the side that
+     * has room. Escape and a press outside it (unless it stays) emit a modal-dismiss intent; answer with dismissModal.
+     */
+    pushPopover(stack: Node, popover?: PopoverOptions): Node;
+    /** Replace a popover's anchor, size, side, alignment and stay. */
+    setPopover(popover: Node, options: PopoverOptions): void;
+    /** Where the last publication put a popover's content, or undefined when it put it nowhere. */
+    popoverPlaced(popover: Node): Placed | undefined;
     /** Mount a view of one mesh (spatial module). */
     mountModelView(view: ModelViewOptions, options?: MountOptions): Node;
     setModelView(node: Node, view: ModelViewOptions): void;
     /** The mesh fragment under a component-local cell of the last painted frame. */
     modelViewHit(node: Node, cell: Point): SpatialCellHit | undefined;
+    /** Mount a node that holds a model view or a graph scene and, over it, pins that follow points of it (spatial module). */
+    mountPins(pins?: PinsOptions, options?: MountOptions): Node;
+    setPins(node: Node, pins: PinsOptions): void;
+    /** Put a pin in a pins node; what it holds is mounted with the returned node as parent. */
+    mountPin(pins: Node, pin: Pin, options?: Omit<MountOptions, "parent">): Node;
+    setPin(node: Node, pin: Pin): void;
+    pinReport(node: Node): PinReport;
     /** Run process on every painted frame before it is published; undefined clears it. A thrown cause fails the publish. */
     setPostProcess(process?: (frame: LentFrame, now: bigint, motion: Motion) => void): void;
     /** Install, replace or clear (undefined) the paint hook of one node. */
@@ -2316,7 +3148,9 @@ export interface Tree {
     mountBackdrop(backdrop: BackdropOptions, options?: MountOptions): Node;
     setBackdrop(node: Node, backdrop: BackdropOptions): void;
     setRule(node: Node, rule: RuleOptions): void;
-    mountLabel(value: Utf8, options?: MountOptions, style?: Style): Node;
+    /** A line of text. `link` is the address it leads to, printable ASCII without spaces, and `letters` is how it looks,
+     * Letters together. */
+    mountLabel(value: Utf8, options?: MountOptions, style?: Style, link?: Utf8, letters?: number): Node;
     mountButton(label: Utf8, options?: MountOptions, style?: ControlStyle): Node;
     /** Replace a mounted control's label and style, keeping its node, focus, state and any press. */
     configureButton(node: Node, label: Utf8, style?: ControlStyle): void;
@@ -2330,9 +3164,152 @@ export interface Tree {
     checkbox(node: Node): boolean;
     setCheckbox(node: Node, checked: boolean): void;
     mountChoice(choice: ChoiceOptions, options?: MountOptions): Node;
+    mountTable(table: TableOptions, options?: MountOptions): Node;
+    configureTable(node: Node, table: TableOptions): void;
+    setTable(node: Node, state: TableState): void;
+    table(node: Node): TableView;
+    /** Which row of the literal data, or of the source, a display index is now: what an event's index stands for once the
+     * table has sorted. */
+    tableRow(node: Node, index: number): number;
+    /** Give a column a width, as a person's drag does. Zero goes back to what it was configured with. */
+    resizeTableColumn(node: Node, column: number, width: number): void;
+    /** How wide the first columns are on the last published frame. Zero is one that is not there. */
+    tableWidths(node: Node, count: number): readonly number[];
+    /** Mount lanes over time: a line for each thing that goes on, marks for when it did, one axis for all of them. */
+    mountLanes(lanes: LanesOptions, options?: MountOptions): Node;
+    /** Replace everything. With no state what is in view, the cursor and the selection stay. */
+    configureLanes(node: Node, lanes: LanesOptions): void;
+    /** Write state without an intent. A mark that is newly selected is brought into view. */
+    setLanes(node: Node, state: LanesState): void;
+    lanes(node: Node): LanesView;
+    /** Where a mark stands on the last published frame, in cells of the view; undefined when it is not in it. */
+    laneMarkPlace(node: Node, mark: number): CellRect | undefined;
+    /** Mount a view of two texts or of a patch: in one column or side by side, with what changed within a line, and with the
+     * parts that did not change folded away. */
+    mountDiff(diff: DiffViewOptions, options?: MountOptions): Node;
+    /** Replace everything. With no state the place and the selection stay as far as they are still there. */
+    configureDiff(node: Node, diff: DiffViewOptions): void;
+    /** Write state without an intent. What is newly selected is brought into view, and unfolded if it has to be. */
+    setDiff(node: Node, state: DiffState): void;
+    /** Fold or unfold a section without an intent; undefined does so with all that have a heading. */
+    foldDiff(node: Node, section?: number, folded?: boolean): void;
+    diffFolded(node: Node, section: number): boolean;
+    /** What is shown of the difference. */
+    diff(node: Node): DiffShown;
+    /** Lines of the difference that is shown: all of them, or count from the line first on. */
+    diffLines(node: Node, first?: number, count?: number): readonly DiffLine[];
+    diffSections(node: Node): readonly DiffSection[];
+    /** Mount a view of a terminal. It takes the keys, text, pastes and the pointer to the program, and lets a person scroll,
+     * select and copy. */
+    mountTerminal(terminal: TerminalViewOptions, options?: MountOptions): Node;
+    /** Replace the options. With the same terminal the place and the selection stay. */
+    configureTerminal(node: Node, terminal: TerminalViewOptions): void;
+    /** What of the terminal is in view. */
+    terminalShown(node: Node): TerminalShown;
+    /** Show from this line on, as near as there is, without an intent; undefined follows the screen. */
+    scrollTerminal(node: Node, line?: number): void;
+    /** Select without an intent and without scrolling, or nothing. */
+    selectTerminal(node: Node, range?: TerminalRange): void;
+    /** Mount the text of a program, in color. Put it into a viewport to scroll it. */
+    mountCode(code: CodeOptions, options?: MountOptions): Node;
+    configureCode(node: Node, code: CodeOptions): void;
+    /** Mount Markdown, laid out for the width there is. Put it into a viewport to scroll it. */
+    mountMarkdown(markdown: MarkdownOptions, options?: MountOptions): Node;
+    configureMarkdown(node: Node, markdown: MarkdownOptions): void;
+    /** Replace the text. When it begins with the text that is there, only what is new is read. */
+    setMarkdown(node: Node, text: Utf8, open?: boolean): void;
+    /** Add to the text as it arrives. While it is open it may end within a character. */
+    appendMarkdown(node: Node, more: Utf8, open?: boolean): void;
+    markdown(node: Node): MarkdownView;
     configureChoice(node: Node, choice: ChoiceOptions): void;
     choice(node: Node): ChoiceState;
     setChoice(node: Node, selected?: number): void;
+    /** Mount a bar over the children mounted on it, with dropdowns, menus in menus and a menu at the pointer. */
+    mountMenu(menu: MenuOptions, options?: MountOptions): Node;
+    /** Replace the items and look; every list closes. */
+    configureMenu(node: Node, menu: MenuOptions): void;
+    /** Open the bar's items as a list at a point in the menu. */
+    openMenuAt(node: Node, x: number, y: number): void;
+    closeMenu(node: Node): void;
+    menu(node: Node): MenuState;
+    /** Mount a command palette: a query over the commands, the best matches first. Choosing one raises the menu's
+     * intent, which decodeMenuIntent reads. */
+    mountPaletteCommand(palette: PaletteCommandOptions, options?: MountOptions): Node;
+    /** Replace the commands and look, keeping the query. */
+    configurePaletteCommand(node: Node, palette: PaletteCommandOptions): void;
+    /** Replace the query, one line, and match it again. */
+    setPaletteQuery(node: Node, query: Utf8): void;
+    paletteQuery(node: Node): string;
+    paletteCommand(node: Node): PaletteCommandState;
+    /** The item indexes of the matches, best first. */
+    paletteMatches(node: Node): number[];
+    /** Mount a row of names over the page of the selected one; the pages are the children mounted on it, in order. */
+    mountTabs(tabs: TabsOptions, options?: MountOptions): Node;
+    /** Replace the names, the selection and the look; the list closes. */
+    configureTabs(node: Node, tabs: TabsOptions): void;
+    /** Select a page from the program: no intent is emitted. */
+    selectTab(node: Node, index: number): void;
+    tabs(node: Node): TabsState;
+    /** Mount notification cards stacked in a corner over the content that is the node's other children, the newest
+     * nearest the corner. */
+    mountToasts(toasts?: ToastsOptions, options?: MountOptions): Node;
+    /** Replace the corner, the number shown, the gap and the margin. */
+    configureToasts(node: Node, toasts?: ToastsOptions): void;
+    /** Post a card as the newest; a nonzero `lasts` (microseconds) sets it to expire that long after the tree's latest
+     * time. The cards that have expired or been dismissed are removed. */
+    postToast(node: Node, card: NotificationOptions, lasts?: bigint): Node;
+    toasts(node: Node): ToastsState;
+    /** Mount page numbers along one row; numbers that do not fit fold into an ellipsis, the first and the last kept. */
+    mountPages(pages: PagesOptions, options?: MountOptions): Node;
+    /** Replace the count, the page shown and the look. */
+    configurePages(node: Node, pages: PagesOptions): void;
+    /** Show a page from the program: no intent is emitted. */
+    setPage(node: Node, page: number): void;
+    pages(node: Node): PagesState;
+    /** Mount a path along the top row over the content, the children mounted on it; parts that do not fit fold into an
+     * ellipsis that lists them. */
+    mountBreadcrumb(breadcrumb: BreadcrumbOptions, options?: MountOptions): Node;
+    /** Replace the parts and the look; the keys go to the last part and the list closes. */
+    configureBreadcrumb(node: Node, breadcrumb: BreadcrumbOptions): void;
+    breadcrumb(node: Node): BreadcrumbState;
+    /** Mount titles on rows of their own, each open section's body below its title; the bodies are the children mounted
+     * on it, in order. */
+    mountAccordion(accordion: AccordionOptions, options?: MountOptions): Node;
+    /** Replace the titles, the open sections and the look. */
+    configureAccordion(node: Node, accordion: AccordionOptions): void;
+    /** Open or close a section from the program: no intent is emitted. */
+    setSection(node: Node, index: number, open: boolean): void;
+    sectionOpen(node: Node, index: number): boolean;
+    accordion(node: Node): AccordionState;
+    /** Mount a slider. */
+    mountSlider(slider: SliderOptions, options?: MountOptions): Node;
+    /** Replace everything, the value included; any drag and typing end without an intent. */
+    configureSlider(node: Node, slider: SliderOptions): void;
+    /** Set the value, and a range's high end, from the program: no intent is emitted. */
+    setSlider(node: Node, value: number, high?: number): void;
+    slider(node: Node): SliderState;
+    /** Mount a split; its children, mounted under it, are its parts. */
+    mountSplit(split: SplitOptions, options?: MountOptions): Node;
+    /** Replace everything, the shares included; a drag ends without an intent. */
+    configureSplit(node: Node, split: SplitOptions): void;
+    /** Set the shares from the program, as a saved arrangement: no intent is emitted, and a double press still puts an
+     * edge back where the configured shares place it. */
+    setSplit(node: Node, shares: readonly number[]): void;
+    split(node: Node): SplitState;
+    /** Each part's size in cells along the split at the last publication. */
+    splitSizes(node: Node): number[];
+    /**
+     * Mount a tooltip host: its children fill it, and any node inside it can be given a tip with `setTooltip`.
+     * A tip shows beside its node when the pointer rests on it, or on anything inside it, or when a key leaves
+     * the focus there. The host never takes the focus and emits nothing; it is hit-testable unless told not to be.
+     */
+    mountTooltips(tooltips?: TooltipOptions, options?: MountOptions): Node;
+    /** Replace the delay, the width, the side and the look; the tips are kept. */
+    configureTooltips(node: Node, tooltips: TooltipOptions): void;
+    /** Give a node inside the host a tip, change it, or take it away with empty text. A removed node loses its tip. */
+    setTooltip(host: Node, node: Node, text: Utf8): void;
+    /** The node whose tip shows, the one waiting for the delay and how many tips there are. */
+    tooltips(node: Node): TooltipState;
     mountProgress(progress: ProgressOptions, options?: MountOptions): Node;
     setProgress(node: Node, progress: ProgressOptions): void;
     progress(node: Node): ProgressOptions;
@@ -2350,6 +3327,10 @@ export interface Tree {
     /** Mount a leaf with a required paint callback and optional update, event and disposal. */
     mountPanelContent(provider: PanelContentProvider, options?: MountOptions): Node;
     setPanel(node: Node, panel: PanelOptions): void;
+    /** A panel of glass over what lies beneath it. A fill of the panel lies on the glass. */
+    mountGlassPanel(panel: PanelOptions, glass: Glass, options?: MountOptions): Node;
+    /** Changes all of it, the panel and its glass. */
+    setGlassPanel(node: Node, panel: PanelOptions, glass: Glass): void;
     mountViewport(viewport: ViewportOptions, options?: MountOptions): Node;
     setViewport(node: Node, viewport: ViewportOptions): void;
     viewport(node: Node): ViewportState;
@@ -2377,7 +3358,8 @@ export interface Tree {
     setParticleView(node: Node, view: ParticleViewOptions): void;
     mountComponent(component: Component, options?: MountOptions): Node;
     mountGraph(graph: Graph, options?: MountOptions): Node;
-    setLabel(node: Node, value: Utf8, style?: Style): void;
+    /** Change all of a label: a link or letters that are left out are gone. */
+    setLabel(node: Node, value: Utf8, style?: Style, link?: Utf8, letters?: number): void;
     setGraph(node: Node, graph: Graph): void;
     graphHitAt(node: Node, at: Point): GraphHit;
     graphSelection(node: Node): GraphHit;
@@ -2412,15 +3394,42 @@ export interface Tree {
     tick(now: bigint, motion?: Motion): void;
     setFocus(node?: Node): void;
     focusAdvance(reverse?: boolean): void;
+    /** The keys that are down. The tree knows them once `keyReleases` or `keyHold` is set; until then there are none. */
+    readonly keysDown: KeysDown;
+    /** Whether every key that is pressed is let go in a later event. A component that loses the focus then gets the
+     * releases of the keys that are down. */
+    keyReleases: boolean;
+    /** How a key is let go when the host has no releases. Off in the beginning. */
+    get keyHold(): Required<KeyHold>;
+    set keyHold(hold: KeyHold);
+    /** Let go of every key now, as when the keyboard goes to another window. The focus stays. */
+    letGoKeys(now: bigint): void;
+    /** Whether fingers scroll and zoom as the wheel does. Off in the beginning: every finger is a pointer of its own.
+     * Fingers that are down at a change go on as they began, but scroll no more. */
+    get fingerWheel(): Required<FingerWheel>;
+    set fingerWheel(wheel: FingerWheel);
     capture(pointer: bigint): Node | undefined;
     dispatch(now: bigint, input: Input, policy?: DispatchPolicy): Delivery;
+    /** The text last copied or cut in this tree, "" before the first. */
+    readonly copied: string;
+    /** Copy text for the program itself, as a Copy button does. The next dispatch reports it as copied. */
+    copy(value: Utf8): void;
+    /** Whether a paste would go into something now. */
+    takesText(): boolean;
+    /** Tell what the tree published last, in the order a person reads it. Refused before the first publish. */
+    read(options?: ReadingOptions): Reading;
+    /** Say what a component is called, for one that has no words of its own, such as a slider or a drawing, or in place of
+     * those it has. An empty name takes it away. */
+    setName(node: Node, name: Utf8): void;
+    /** The name given with setName, "" for none. */
+    name(node: Node): string;
     peekIntent(): Intent | undefined;
     peekEventIntent(): EventIntent | undefined;
     popIntent(): void;
     publish(size: Size): void;
     close(): void;
 }
-export interface Argand extends FlowSimulation, SurfaceTransportSimulation, BodySimulation, CellLayers, Assets, Palettes, ColorPickers, DepositStores, Twinkles {
+export interface Argand extends FlowSimulation, SurfaceTransportSimulation, BodySimulation, CellLayers, RowSources, Diffs, Terminals, Assets, Palettes, ColorPickers, DepositStores, Twinkles {
     readonly abiVersion: number;
     readonly unicodeVersion: string;
     readonly availableComponents: readonly ArgandModule[];
@@ -2428,6 +3437,11 @@ export interface Argand extends FlowSimulation, SurfaceTransportSimulation, Body
     readonly spatial: SpatialGeometry & SpatialMeshes & CameraPoses & SpatialGraphs & LayerRasters & Backdrops;
     /** Bundled deterministic math: the same bits on every host. */
     readonly math: DeterministicMath;
+    /** What a key asks for, undefined for any other key and for a release. A program that reads the keys itself gives a
+     * key to the tree first, and pastes when nothing used it. */
+    clipboardKey(key: KeyInput): ClipboardKey | undefined;
+    /** Write text to a terminal's clipboard with OSC 52. The limit, 0 or absent, is 74,994 bytes. */
+    copyToTerminal(value: Utf8, write: (bytes: Uint8Array) => void, limit?: number): CopyStatus;
     createText(value: Utf8): Text;
     /** The conventional editor key map (argand_editor_stock_keys), as bindings to pass or change. */
     editorStockKeys(): EditorKeyMap;
@@ -2494,17 +3508,22 @@ export interface Argand extends FlowSimulation, SurfaceTransportSimulation, Body
     createEditorRegisters(slots: number): EditorRegisters;
     createTree(): Tree;
     createInputDecoder(options?: InputDecoderOptions): InputDecoder;
+    /** Gestures of the fingers on a component. */
+    createFingers(options?: FingersOptions): Fingers;
     resolveScroll(options: ViewportOptions, viewport: Size, content: Size): Size;
     anchorRect(parent: Size, child: Size, horizontal: BoxAlign, vertical: BoxAlign, offset: Point): Bounds;
     xterm256Palette(): readonly Color[];
     /** Present one frame synchronously to a caller-owned byte writer. */
     writeAnsi(frame: Frame, now: bigint, options: AnsiOptions, write: (bytes: Uint8Array) => void): void;
+    createAnsiDiff(): AnsiDiff;
     createCanvas(size: Size): Canvas;
     /** Resolve the native name, including "half-block" for the "halfBlock" mode. */
     parseGlyphStyle(name: string): GlyphStyle;
     /** The character and the two colors closest to the samples of a cell, row by row from the upper left on a grid of
      *  2 x 2, 2 x 3, 2 x 4 or 4 x 8. No sets are the finest. */
     fitCell(samples: readonly Color[], grid: Size, glyphs?: readonly CellGlyphs[]): SampledCell;
+    /** fitCell for the terminal that shows the cell. */
+    fitCellFor(samples: readonly Color[], grid: Size, options?: CellFitOptions): SampledCell;
     /** Reduce eight row-major final pixels and their underlying background colors. */
     /** Reduce eight samples to a cell; options choose the average, and a cell rule what a covered tile writes. */
     reduceCellSamples(pixels: readonly CanvasPixel[], background: readonly Color[], mode: GlyphStyle | SampleOptions, cellRule?: CellRule): SampledCell;
@@ -2544,8 +3563,33 @@ export interface Argand extends FlowSimulation, SurfaceTransportSimulation, Body
     clipPlotSegment(domain: PlotBounds, segment: PlotSegment): PlotSegment | undefined;
     /** Decode the kind and payload of a queued stock-control intent. */
     decodeControlIntent(intent: Intent): ControlEvent;
+    /** Decode the item a menu's user chose. */
+    decodeMenuIntent(intent: Intent): MenuChosen;
+    /** Decode the page a person selected in tabs. */
+    decodeTabsIntent(intent: Intent): number;
+    /** Decode the page a person turned to on page numbers. */
+    decodePagesIntent(intent: Intent): number;
+    /** Decode the part a person chose on a breadcrumb. */
+    decodeBreadcrumbIntent(intent: Intent): number;
+    /** Decode the section a person opened or closed on an accordion. */
+    decodeAccordionIntent(intent: Intent): AccordionToggle;
+    /** Decode what a person changed on a slider. */
+    decodeSliderIntent(intent: Intent): SliderChange;
+    /** Decode the edge a person moved on a split. */
+    decodeSplitIntent(intent: Intent): SplitMove;
+    /** The one placement rule of tooltips, popovers and menus: a box of a size beside an anchor inside an area, on the
+     * wanted side, another side, moved, and only then smaller. */
+    place(anchor: CellRect, columns: number, rows: number, area: CellRect, wanted?: typeof placeSides[number], align?: typeof placeAligns[number]): Placed;
     /** Decode a typed notification FIFO item. */
     decodeNotificationIntent(intent: EventIntent): NotificationEvent;
+    /** What a person did with a table, of a TableIntent. */
+    decodeTableIntent(intent: EventIntent): TableEvent;
+    /** What a person did with lanes, of a LanesIntent. */
+    decodeLanesIntent(intent: EventIntent): LanesEvent;
+    /** What a person did with a view of a difference, of a DiffIntent. */
+    decodeDiffIntent(intent: EventIntent): DiffEvent;
+    /** What a person did with a terminal, of a TerminalIntent. */
+    decodeTerminalIntent(intent: EventIntent): TerminalEvent;
     layoutGraph(graph: Graph): GraphSnapshot;
     decodeGraphIntent(intent: EventIntent): GraphHit;
     crossVector(left: Vec3, right: Vec3): Vec3;

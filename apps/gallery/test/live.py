@@ -38,7 +38,7 @@ class Terminal:
         self.sent, self.status = b'', None
         self.pid, self.fd = pty.fork()
         if not self.pid:
-            os.environ.update(TERM='xterm-256color', COLORTERM='truecolor', HOME=home, XDG_DATA_HOME=home, AK_TRACE='1')
+            os.environ.update(TERM='xterm-256color', COLORTERM='truecolor', HOME=home, XDG_DATA_HOME=home, ARGAND_KIT_TRACE='1')
             os.environ.pop('TMUX', None)
             if tmux:
                 os.environ['TMUX'] = '/nowhere,1,0'

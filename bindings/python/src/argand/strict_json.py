@@ -25,7 +25,7 @@ class JsonError(ValueError):
 
 @dataclass(frozen=True)
 class JsonLimits:
-    """Zero members select the stock limits: 16 MiB of text, 16384 entries and a depth of 24 values."""
+    """Zero members select the stock limits: 16 MiB of text, 65536 entries and a depth of 24 values."""
 
     bytes: int = 0
     entries: int = 0

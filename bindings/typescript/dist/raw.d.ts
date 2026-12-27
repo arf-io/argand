@@ -71,6 +71,8 @@ export declare class RawArena {
     unsigned(address: number, size: number): bigint;
     setFloat64(address: number, value: number): void;
     float64(address: number): number;
+    setFloat32(address: number, value: number): void;
+    float32(address: number): number;
     setPointer(address: number, target: number): void;
     pointer(address: number): number;
     byteView(value: string | Uint8Array): number;

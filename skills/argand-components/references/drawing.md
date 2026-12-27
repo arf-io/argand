@@ -77,6 +77,13 @@ glyph and two colours; you choose the reduction.
   ramp, channel tracks or a sampler, sampled at a position, time and index
   (`argand_paint_sample_rgba`, `argand_paint_sample_index_rgba`). Use it when the
   colour should be data the caller supplies.
+- `<argand/gradient_fill.h>`: `argand_surface_fill_gradient` colours a
+  rectangle of cells by a gradient: the ground, the letters, both, or
+  finer than a cell. Use it before writing a loop over cells.
+- `<argand/cell_blend.h>` and `<argand/glass.h>`: lay cells, a colour or a pane of
+  glass over what is drawn (`argand_surface_blend_cells`, `argand_surface_blend_fill`,
+  `argand_surface_glass`; `argand_paint_...` inside a component). The method
+  `ARGAND_COMPOSITE_METHOD_SUBCELL` mixes the shapes inside the cells.
 - `<argand/material.h>`: `argand_material_hook(&record)` turns paints into a
   paint hook that recolours any node, stock or custom, without changing
   its code. In a scene this is the `material` resource and the common

@@ -7,6 +7,9 @@
 //   {tick: {timeUs, columns, rows, reduced, glyphs}}           answers {change}: what App.change gave, null for no change
 //   {input: ['key' | 'text' | 'pointer' | 'wheel', ...]}   what App's own method of that name takes; answered only by
 //                                                      {ended: true}, when the program has left
+//   {ask: ['copy' | 'cut' | 'all', keyed]}                 the browser's copy, cut or select all, and whether a key was
+//                                                      pressed for it: answers {answer: the text copied, or null}
+//   {copied: text}                                     what the program copied without being asked
 //   {failed: text}                                     instead of either, and then nothing more
 import {App, Files} from './host.mjs';
 
@@ -14,12 +17,16 @@ const INPUT = new Set(['key', 'text', 'pointer', 'wheel']);
 
 export function player(post) {
     let app = null, failed = false, before = Promise.resolve();
-    const act = async ({start, tick, input}) => {
+    const act = async ({start, tick, input, ask}) => {
         if (start) {
             const files = new Files();
             for (const [path, text] of Object.entries(start.files ?? {})) files.set(path, text);
             app = await App.start(start.module, {args: start.args, env: start.env, files, log: (fd, line) => console.debug(`[${start.args[0]}] ${line}`)});
+            app.oncopy = text => { post({copied: text}); return true; };
             post({ready: true});
+        } else if (ask && app) {
+            post({answer: app.ask(...ask)});
+            if (!app.running) post({ended: true});
         } else if (input && app) {
             const [what, ...args] = input;
             if (INPUT.has(what)) app[what](...args);

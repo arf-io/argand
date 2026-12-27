@@ -1,7 +1,7 @@
 //! One exhibit: its scene, its feed, and the per-frame order the Gallery
 //! uses (apps/gallery/exhibit.c): feed, advance, render.
 use crate::feeds::Feed;
-use crate::stage::{Shared, Snapshot};
+use crate::stage::Shared;
 use argand::{raw, Scene, SceneOptions, Size};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -80,7 +80,7 @@ impl Exhibit {
             id: id.to_owned(),
             shared: Rc::new(Shared {
                 scene: RefCell::new(scene),
-                snapshot: RefCell::new(Snapshot::default()),
+                picture: RefCell::new(None),
                 quit: Cell::new(false),
                 failure: RefCell::new(None),
                 trace,
@@ -130,9 +130,9 @@ impl Exhibit {
             columns: size.columns.max(8),
             rows: size.rows.max(4),
         };
-        match scene.render(size) {
-            Ok(frame) => self.shared.snapshot.borrow_mut().update(&frame),
-            Err(_) => self.fail("render", &scene),
+        match scene.render(size).map(|frame| frame.copy()) {
+            Ok(Ok(picture)) => *self.shared.picture.borrow_mut() = Some(picture),
+            _ => self.fail("render", &scene),
         }
     }
 }

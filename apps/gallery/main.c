@@ -14,8 +14,8 @@ static void frame(void *user, ArgandTimeUs now, ArgandCellSize size)
     gallery->now = now;
     gallery->size = size;
     if (!gallery->looked) { gallery->looked = true; hall_looks(gallery, now); }
-    ak_story_tick(now);
-    ak_sky_update(gallery->sky, now);
+    argand_kit_story_tick(now);
+    argand_kit_sky_update(gallery->sky, now);
     hall_update(gallery, now, size);
     look_sheet_update(gallery->sheet, now, size);
     if (!argand_tree_focus(gallery->tree).tree) (void)argand_tree_set_focus(gallery->tree, gallery->hall);
@@ -35,7 +35,7 @@ static const char usage[] =
 int main(int argc, char **argv)
 {
     static const char *const own[] = {"--exhibit=", "--inside", "--palette=", "--log=", NULL};
-    const int left = ak_app_options("argand-gallery", usage, own, argc, argv);
+    const int left = argand_kit_app_options("argand-gallery", usage, own, argc, argv);
     if (left >= 0) return left;
     for (int i = 1; i + 1 < argc; ++i) {
         size_t k = 0;
@@ -61,13 +61,13 @@ int main(int argc, char **argv)
     if (log) (void)setenv("ARGAND_LOG", log, 1);
     if (argand_tree_create(NULL, &gallery.tree) != ARGAND_RESULT_OK) return 1;
     ArgandNodeId shell;
-    if (ak_shell_mount(gallery.tree, &shell) != ARGAND_RESULT_OK) {
+    if (argand_kit_shell_mount(gallery.tree, &shell) != ARGAND_RESULT_OK) {
         fprintf(stderr, "shell mount failed\n");
         return 1;
     }
     for (size_t i = 0; i < exhibit_count() && i < GALLERY_MAX_EXHIBITS; ++i)
         if (exhibit_open(&gallery.exhibits[gallery.count], exhibit_spec(i)) || gallery.exhibits[gallery.count].failed) ++gallery.count;
-    gallery.sky = ak_sky_mount(gallery.tree, shell, NULL);
+    gallery.sky = argand_kit_sky_mount(gallery.tree, shell, NULL);
     if (!gallery.sky) { fprintf(stderr, "sky mount failed\n"); return 1; }
     if (!hall_mount(&gallery, shell)) { fprintf(stderr, "hall mount failed\n"); return 1; }
     (void)argand_tree_set_focus(gallery.tree, gallery.hall);
@@ -78,8 +78,8 @@ int main(int argc, char **argv)
             size_t index;
             if (argand_page_palette_find(argv[i + 1], &index) == ARGAND_RESULT_OK) hall_palette(&gallery, (int)index, 0);
         }
-    const AkAppOptions options = {.name = "Argand Gallery", .tree = gallery.tree, .matte = ak_now()->ink,
-                                  .frame = frame, .user = &gallery, .size = {160, 48}};
+    const ArgandKitAppOptions options = {.name = "Argand Gallery", .tree = gallery.tree, .matte = argand_kit_now()->ink,
+                                         .frame = frame, .user = &gallery, .size = {160, 48}};
     /* --exhibit ID opens at a piece; --inside steps into it. */
     for (int i = 1; i + 1 < argc; ++i)
         if (!strcmp(argv[i], "--exhibit"))
@@ -92,12 +92,12 @@ int main(int argc, char **argv)
     if (log)
         for (size_t k = 0; k < gallery.count; ++k)
             if (!strcmp(gallery.exhibits[k].spec->id, "logbook")) hall_goto(&gallery, (int)k, true, 0);
-    const int status = ak_app_run(&options, &argc, argv);
+    const int status = argand_kit_app_run(&options, &argc, argv);
     side_close();
     for (size_t i = 0; i < gallery.count; ++i) exhibit_close(&gallery.exhibits[i]);
-    if (getenv("AK_PROFILE")) exhibit_profile();
+    if (getenv("ARGAND_KIT_PROFILE")) exhibit_profile();
     argand_tree_destroy(gallery.tree);
     look_sheet_free(gallery.sheet);
-    ak_sky_free(gallery.sky);
+    argand_kit_sky_free(gallery.sky);
     return status;
 }

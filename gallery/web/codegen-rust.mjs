@@ -1,6 +1,6 @@
 // The standalone Rust program decodes the scene with the installed SDK's JSON reader.
 export function generateRust({name}) {
-    const main = String.raw`use argand::{raw, Frame, Point, Rgba, Scene, SceneOptions, Size};
+    const main = String.raw`use argand::{raw, Frame, Letters, Point, Rgba, Scene, SceneOptions, Size};
 use std::error::Error;
 use std::ffi::CStr;
 use std::fs::{self, File};
@@ -152,13 +152,17 @@ fn write_frame(dst: impl Write, frame: &Frame<'_>, dump: bool) -> Result<(), Fai
             let cell = frame.cell(point)?;
             let (fg, bg) = (cell.style.foreground, cell.style.background);
             if dump {
-                writeln!(
+                write!(
                     out,
                     "{x}\t{y}\t{}\t{}\t{}",
                     scalar(cell.glyph),
                     packed(fg),
                     packed(bg)
                 )?;
+                if cell.letters != Letters::PLAIN {
+                    write!(out, "\t{}\t{}", u8::from(cell.lead == point), cell.letters.0)?;
+                }
+                writeln!(out)?;
             } else if cell.glyph.is_empty() || cell.lead == point {
                 let glyph = if cell.glyph.is_empty() {
                     " "
@@ -238,16 +242,16 @@ name = "${name}"
 path = "main.rs"
 
 [dependencies]
-argand = { version = "=0.3.0", path = "argand-0.3.0", features = ["graph", "spatial", "simulation"] }
+argand = { version = "=0.5.1", path = "argand-0.5.1", features = ["graph", "spatial", "simulation"] }
 `;
     const readme = `# Argand Workshop scene for Rust
 
 Use an installed complete Argand 3 SDK with CMake and libclang. Put the
 Argand 3 Rust crate beside this project by unpacking the release's
-argand-0.3.0.crate. Cargo also needs the binding's build dependencies
+argand-0.5.1.crate. Cargo also needs the binding's build dependencies
 available in its local cache or vendor directory for an offline build.
 
-    tar -xzf /path/to/argand-0.3.0.crate
+    tar -xzf /path/to/argand-0.5.1.crate
     ${''}export ARGAND_SDK_PREFIX=/path/to/argand
     cargo run --offline
     cargo run --offline -- --time 500 --dump cells.tsv

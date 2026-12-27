@@ -1,0 +1,3 @@
+button "Colours", behind
+dialog, focused
+  text "Pick the title's colour."

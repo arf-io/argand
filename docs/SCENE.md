@@ -17,7 +17,19 @@ The value layer (`define`, `set`, `bind`, `remove-value`, `trigger`,
 `ack-intent`) is described below. The component vocabulary is
 the SDK's own: one element op per stock component, with fields that mirror
 the component's options record, and resource ops for the objects elements
-share (art, fonts, palettes, paints, materials, frames, meshes, images).
+share (art, fonts, palettes, paints, materials, frames, meshes, images, rows).
+
+For a scrollable, sortable collection, see the [table op](areas/tables.md).
+It accepts literal rows, a page of an indexed collection, a named row
+callback, or a `rows` resource that `rows-write` adds to. `lane-view` shows
+[when things went on](areas/lanes.md), and `diff-view` shows
+[what became of a text](areas/differences.md). `terminal-view` is
+[the screen of a program](areas/terminal.md), and `terminal-write` gives it the
+program's bytes. `pins` holds a `model-view` or a `graph-scene` and
+[labels tied to its points](areas/spatial.md#labels-in-space). Text that leads to an address takes a `link`
+([links and copying](areas/links-and-copy.md)), and `bold`, `italic`,
+`underline` and `strike` say how [its letters](areas/letters.md) look. A photograph, a GIF or pixel
+art is an `image` that an `image-view` shows ([pictures](areas/pictures.md)).
 
 ## Using a scene
 
@@ -32,6 +44,7 @@ argand_scene_advance(scene, now_us, ARGAND_MOTION_FULL);
 argand_scene_render(scene, (ArgandCellSize){80, 24}, &frame);
 argand_scene_dispatch(scene, &event, key_text, NULL, &routed);
 argand_scene_info(scene, writer);  argand_scene_help(scene, writer);
+argand_scene_blank(scene, writer);                             /* what the last picture does not show although the document says it */
 argand_scene_snapshot(scene, writer);  argand_scene_restore(scene, bytes);
 ```
 
@@ -50,8 +63,11 @@ Common fields:
 mounts at the tree root, which holds one element), `role`, `enabled`,
 `focusable`, `hitTestable`, `ownColors` (the element and what is in it keep
 their colours when the scene is shown through a colour map, as a swatch
-must), `paintHook` (a registered paint hook) and `material` (a material
-resource, exclusive with `paintHook`).
+must), `paintHook` (a registered paint hook), `material` (a material
+resource, exclusive with `paintHook`), `tip` (a tip shown beside the
+element by the nearest `tooltip` element it is inside; refused with none) and
+`says` (what the element is called when [the screen is read](areas/reading.md);
+nothing is drawn differently).
 `{"op":"remove","id":...}` removes an element and its descendants.
 `{"op":"focus","id":...}` moves focus to an element at the next render:
 to its node, or, when that node takes no focus, to the first node inside
@@ -69,6 +85,16 @@ it leaves both to the host (`argand_tree_set_glyph_style`,
 `argand_tree_set_color_map`), and what the host sets after a look stays until
 the next one that differs. `reset` ends it, and a snapshot holds it.
 
+`gradient-fill` and `gradient-text` run one colour into another over a box or
+along the letters of a text. `stops` are positions from 0 to 1 with a colour
+each, `target` says whether the ground, the characters or the inside of the
+cells takes them ([Gradients](areas/gradients.md)).
+
+`glass-panel` is a panel of glass over what lies beneath it: `tint` colours it,
+`frost` blurs what is behind it, `refraction` displaces it. `composite`, here and in
+a material or a gradient, takes a `method`: `channels` mixes colour with colour,
+`subcell` mixes the shapes inside the cells ([Glass](areas/gradients.md#glass)).
+
 A later command for an existing element updates the node through the
 component's setter: node, focus and pressed state are kept. A node is
 mounted again only when the component kind changes (or, for `content`, the
@@ -76,8 +102,18 @@ content's shape). Property-backed fields the command leaves unchanged keep
 the value input gave them.
 
 Absent fields read as the zero value of the C record, exactly as a
-zero-initialized options struct. Colors in particular are transparent when
-absent. Colors are `"#rrggbb"`, `"#rrggbbaa"`, `0xRRGGBB` as a number, or
+zero-initialized options struct. A part that would be drawn in nothing then has
+an ink all the same: a `label` or a `text-effect` that names no `foreground` is
+drawn in the `text` of the scene's palette, `digits` and a `cursor` in `bright`,
+a `rule` in `faint`, a panel's frame in `line`, a `plot` in `b`, a `progress`
+bar in `c` on `raised`; `wait`, `scrollbar` and `graph` have theirs. The scene's
+palette is the one its `look` names as `made`, and velvet without one, as for a
+component that is placed. Only the ink is filled in: a background that is absent
+is transparent, and so is a color written as `"#00000000"`. A part that a
+material, a paint hook or an ink formula draws gets nothing. `argand_scene_info`
+shows the ink among an element's resolved fields, and the vocabulary names it as
+the field's `ink`. This is the scene's doing: an options struct of zeros in C
+stays transparent. Colors are `"#rrggbb"`, `"#rrggbbaa"`, `0xRRGGBB` as a number, or
 `{"space":"oklch","channels":[l,c,h],"alpha":1,"gamut":"clip"}`.
 
 **Any element field, at any depth, may be `{"expression": E}`**, where E is a
@@ -108,8 +144,11 @@ without a callback and plays the same in every binding:
   `atUs` (absent is zero). A key's `easing` shapes the segment that starts
   at it (the easing names of every other field: `linear`, `ease-in`,
   `ease-out`, `ease-in-out`, `smooth`, `smoother`, `sine`, `step-start`,
-  `step-end`, `cubic-in-out`, `bounce-out`). Before the first key the track
-  holds its value. `repeat` is `once` (hold the last value), `loop` or
+  `step-end`, `cubic-in-out`, `bounce-out`, `spring`). A `spring` passes the
+  next key by a tenth of the way, comes back and rests on it; a field with a
+  least or a greatest value is held there meanwhile, and the channel of a
+  color stays between the track's keys. Before the first key the track holds
+  its value. `repeat` is `once` (hold the last value), `loop` or
   `ping-pong`. `startUs` is the scene time the keys count from, so a
   command sent at scene time T with `startUs: T` starts a motion now.
 - **`wave`** oscillates between `min` (default 0) and `max` (default 1)
@@ -132,7 +171,7 @@ expressions, so restored scenes keep moving
 
 Data and art are kept apart. Glyph ramps, patterns, border sets, marks,
 colors, averaging rules and chart options are fields, and so are the SDK's
-stock effects: a `text-effect` names one of its 36 transitions with
+stock effects: a `text-effect` names one of its 52 transitions with
 `transition` and its parameters with `transitionOptions`, and a
 `panel-mesh` item names one of its 43 window transitions the same way, a
 `shade` names one of its 15 window backgrounds or draws its glass, a
@@ -748,6 +787,7 @@ What an op can use from its context:
 | A simulation-view keeps its running state through a failed transaction, lands scheduled changes at their time, and resumes from a snapshot exactly | `tests/consumer/simulation_view.c` |
 | Packs register, place in a palette, roll back, keep their rules apart, merge into a target, survive reset and restore and stay out of snapshots | `tests/consumer/scene_pack.c`, `scene_pack_shipped.c` |
 | A program's scene commands are read without running it: every literal form of five languages, the lines of commands and of what could not be read, Argand Stage's exports to their scene document, and each refusal | `tests/consumer/scene_import.c` |
+| A `rows` resource written a few rows at a time draws only the cells that differ, survives a snapshot, and refuses what does not fit | `tests/consumer/scene_rows.c` |
 | Op override, unregister and op composition | `scene.c` |
 | A snapshot taken mid-run and restored into a fresh scene continues identically; a failed restore changes nothing; restore seeks back | `scene.c` |
 | Element expressions re-evaluate on values, time and element state; bindings write element fields | `scene.c` |

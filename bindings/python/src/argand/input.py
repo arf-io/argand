@@ -14,9 +14,11 @@ class Input:
     _key_text: str | bytes = b""
 
     @classmethod
-    def key(cls, key, *, modifiers=0, state=lib.ARGAND_KEY_PRESS, text=b""):
+    def key(cls, key, *, modifiers=0, state=lib.ARGAND_KEY_PRESS, text=b"", place=0):
+        """`place` is where the key is, whatever it types: the key that is there on a US keyboard, in lower case."""
         code = ord(key) if isinstance(key, str) else key
-        return cls(lib.ARGAND_EVENT_KEY, {"key": code, "modifiers": modifiers, "state": state}, text)
+        return cls(lib.ARGAND_EVENT_KEY, {"key": code, "modifiers": modifiers, "state": state,
+                                          "place": ord(place) if isinstance(place, str) else place}, text)
 
     @classmethod
     def text(cls, text):
@@ -27,17 +29,22 @@ class Input:
         return cls(lib.ARGAND_EVENT_PASTE, text)
 
     @classmethod
-    def pointer(cls, kind, pointer, position=None, *, button=0, pressed=0, modifiers=0):
+    def pointer(cls, kind, pointer, position=None, *, button=0, pressed=0, modifiers=0,
+                device=lib.ARGAND_POINTER_UNKNOWN, pressure=0.0, way=(0.0, 0.0)):
+        """`device` is what points (`lib.ARGAND_POINTER_FINGER` and its like), `pressure` how hard it is pressed, from 0 to
+        1, and `way` how far it went since its last event, in cells and parts of one. Zeros: the host does not know."""
         if kind not in (lib.ARGAND_EVENT_POINTER_DOWN, lib.ARGAND_EVENT_POINTER_MOVE, lib.ARGAND_EVENT_POINTER_UP):
             raise ValueError("pointer requires down, move, or up")
         return cls(kind, {"id": pointer, "position": point(position or (0, 0)),
                           "has_position": position is not None, "button": button,
-                          "pressed": pressed, "modifiers": modifiers})
+                          "pressed": pressed, "modifiers": modifiers, "kind": device,
+                          "pressure": pressure, "dx": way[0], "dy": way[1]})
 
     @classmethod
-    def wheel(cls, position, dx, dy, *, modifiers=0):
+    def wheel(cls, position, dx, dy, *, modifiers=0, cells=False):
+        """`cells`: `dx` and `dy` are cells to scroll by, as a finger went, and not notches of a wheel."""
         return cls(lib.ARGAND_EVENT_WHEEL, {"position": point(position), "dx": dx, "dy": dy,
-                                       "modifiers": modifiers})
+                                       "modifiers": modifiers, "cells": cells})
 
     @classmethod
     def cancel(cls, reason=lib.ARGAND_CANCEL_HOST, *, pointer=None):
@@ -48,6 +55,19 @@ class Input:
     @classmethod
     def resize(cls, width, height):
         return cls(lib.ARGAND_EVENT_RESIZE, (width, height))
+
+    @classmethod
+    def copy(cls):
+        """Copy what is selected in the focus, as a menu asks for it. Consumed when something was."""
+        return cls(lib.ARGAND_EVENT_COPY, None)
+
+    @classmethod
+    def cut(cls):
+        return cls(lib.ARGAND_EVENT_CUT, None)
+
+    @classmethod
+    def select_all(cls):
+        return cls(lib.ARGAND_EVENT_SELECT_ALL, None)
 
     def _native(self, at):
         key_owner, key_text = counted(self._key_text)
@@ -60,6 +80,8 @@ class Input:
             field, payload = "resize", size(payload)
         elif self.kind in (lib.ARGAND_EVENT_POINTER_DOWN, lib.ARGAND_EVENT_POINTER_MOVE, lib.ARGAND_EVENT_POINTER_UP):
             field = "pointer"
+        elif self.kind in (lib.ARGAND_EVENT_COPY, lib.ARGAND_EVENT_CUT, lib.ARGAND_EVENT_SELECT_ALL):
+            field, payload = "reason", 0
         else:
             field = {lib.ARGAND_EVENT_KEY: "key", lib.ARGAND_EVENT_WHEEL: "wheel",
                      lib.ARGAND_EVENT_POINTER_CANCEL: "pointer_cancel", lib.ARGAND_EVENT_HOST_CANCEL: "reason"}[self.kind]

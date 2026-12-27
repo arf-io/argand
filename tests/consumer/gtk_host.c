@@ -23,6 +23,7 @@
 #define _XOPEN_SOURCE 700
 
 #include <argand/backdrop.h>
+#include <argand/clipboard.h>
 #include <argand/gtk_host.h>
 #include <argand/layout.h>
 #include <argand/paint.h>
@@ -91,6 +92,7 @@ typedef struct App {
     bool destroy_on_host_cancel;    /* the application destroys the host while close runs its handlers */
     const char *kill_title;         /* the window with this title is destroyed by the application, not the host */
     bool kill_on_resize;            /* ... from inside a step: when the tree is handed its size */
+    char selected[64];              /* what a copy key copies; empty for nothing */
     bool kill_on_cancel;            /* ... from inside close: when the tree is handed the host cancel */
 } App;
 
@@ -226,6 +228,16 @@ static ArgandResult paint(const void *value, ArgandPaintContext *context, Argand
     for (int i = 0; i < 8 && (uint32_t)i < assigned.columns; ++i)
         if (argand_paint_glyph(context, (ArgandCellPoint){i, 0}, (ArgandByteView){hello + i, 1}, 1, text) != ARGAND_RESULT_OK) return ARGAND_RESULT_OK;
     if (assigned.rows < 8 || assigned.columns < 8) return ARGAND_RESULT_OK;
+    /* Letters: plain and bold, plain and slanted, a space underlined and one struck, and a wide glyph with both lines. */
+    static const struct { const char *text; uint8_t columns; uint32_t letters; } looks[] = {
+        {"H", 1, 0}, {"H", 1, ARGAND_LETTERS_BOLD}, {"l", 1, 0}, {"l", 1, ARGAND_LETTERS_ITALIC}, {" ", 1, ARGAND_LETTERS_UNDERLINE},
+        {" ", 1, ARGAND_LETTERS_STRIKE}, {"\xe6\xbc\xa2", 2, ARGAND_LETTERS_UNDERLINE | ARGAND_LETTERS_STRIKE}};
+    int32_t at = 0;
+    for (size_t i = 0; i < sizeof looks / sizeof *looks; at += looks[i++].columns) {
+        (void)argand_paint_letters(context, looks[i].letters);
+        (void)argand_paint_glyph(context, (ArgandCellPoint){at, 1}, (ArgandByteView){looks[i].text, strlen(looks[i].text)}, looks[i].columns, text);
+    }
+    (void)argand_paint_letters(context, 0);
     /* A wide glyph over its own background. */
     (void)argand_paint_glyph(context, (ArgandCellPoint){0, 2}, BYTES("\xe6\xbc\xa2"), 2,
                              (ArgandCellStyle){rgba(255, 255, 255, 255), rgba(10, 60, 10, 255)});
@@ -267,10 +279,20 @@ static ArgandResult paint(const void *value, ArgandPaintContext *context, Argand
 static ArgandResult event(void *value, ArgandEventContext *context, const ArgandEvent *input, ArgandEventReply *reply)
 {
     App *app = value;
-    (void)context;
     switch (input->kind) {
+    case ARGAND_EVENT_COPY:
+        reply->consume = app->selected[0] != 0;
+        if (reply->consume) return argand_event_copy(context, (ArgandByteView){app->selected, strlen(app->selected)});
+        break;
     case ARGAND_EVENT_KEY:
         say(app, "E key %u mods %u state %d", input->data.key.key, input->data.key.modifiers, (int)input->data.key.state);
+        if (argand_tree_key_releases(app->tree)) {
+            char held[256] = "";
+            const ArgandKeysView keys = argand_event_keys_down(context);
+            for (size_t i = 0, at = 0; i < keys.count && at < sizeof held; ++i)
+                at += (size_t)snprintf(held + at, sizeof held - at, " %u at %u", keys.keys[i].key, keys.keys[i].place);
+            say(app, "H%s", held);
+        }
         break;
     case ARGAND_EVENT_TEXT:
         say(app, "E text %.*s", (int)input->data.text.count, input->data.text.data);
@@ -713,6 +735,21 @@ static void answer(Loop *loop, const char *line)
         say(app, "LIVE %ld", probe_memory.live);
     } else if (!strncmp(line, "paste ", 6)) {
         say(app, "PASTE %d", (int)argand_gtk_host_paste(app->gtk, line[6] == 'p' ? ARGAND_GTK_PASTE_PRIMARY : ARGAND_GTK_PASTE_CLIPBOARD));
+    } else if (!strncmp(line, "copies ", 7)) {
+        /* The copy keys work from here on, and this is selected. */
+        loop->policy.clipboard = true;
+        snprintf(app->selected, sizeof app->selected, "%s", line + 7);
+        say(app, "COPIES");
+    } else if (!strncmp(line, "copy ", 5)) {
+        say(app, "COPY %d", (int)argand_tree_copy(app->tree, (ArgandByteView){line + 5, strlen(line + 5)}));
+    } else if (!strncmp(line, "clipped", 7)) {
+        /* What this program put on the desktop's clipboard. */
+        GdkContentProvider *content = gdk_clipboard_get_content(gdk_display_get_clipboard(gdk_display_get_default()));
+        GValue text = G_VALUE_INIT;
+        g_value_init(&text, G_TYPE_STRING);
+        const bool is_text = content && gdk_content_provider_get_value(content, &text, NULL);
+        say(app, "CLIPPED %s", is_text ? g_value_get_string(&text) : "");
+        g_value_unset(&text);
     } else if (!strncmp(line, "destroy-in-close", 16)) {
         app->destroy_on_host_cancel = true;
         say(app, "ARMED");
@@ -855,6 +892,120 @@ static ArgandResult letter_paint(const void *value, ArgandPaintContext *context,
     const ArgandCellStyle ink = {.foreground = rgba(250, 250, 250, 255), .background = ground};
     return argand_paint_glyph(context, (ArgandCellPoint){0, 0}, (ArgandByteView){&leaf->letter, 1}, 1, ink);
 }
+
+#ifdef ARGAND_GTK_HOST_INTERNAL_H
+/* Fingers on a window, from what the window system says of them to what the tree is told. The host has no window here, so
+ * the test needs neither a display nor a touch screen; what it leaves out is GDK's own telling of a touch. */
+typedef struct Fingers {
+    ArgandEvent told[32];
+    size_t count;
+} Fingers;
+
+static ArgandResult finger_event(void *value, ArgandEventContext *context, const ArgandEvent *input, ArgandEventReply *reply)
+{
+    Fingers *fingers = value;
+    (void)context;
+    if (input->kind < ARGAND_EVENT_POINTER_DOWN || input->kind > ARGAND_EVENT_POINTER_CANCEL) return ARGAND_RESULT_OK;
+    if (fingers->count < sizeof fingers->told / sizeof *fingers->told) fingers->told[fingers->count++] = *input;
+    if (input->kind == ARGAND_EVENT_POINTER_DOWN) reply->capture = ARGAND_CAPTURE_TAKE;
+    return ARGAND_RESULT_OK;
+}
+
+static ArgandResult finger_paint(const void *value, ArgandPaintContext *context, ArgandCellSize assigned)
+{
+    (void)value; (void)context; (void)assigned;
+    return ARGAND_RESULT_OK;
+}
+
+static bool put_finger(ArgandGtkHost *host, const char *name, ArgandEventKind kind, double x, double y)
+{
+    static const char glass[128];     /* one address for each name, as the window system has one for each touch */
+    const ArgandHostTouch touch = {&glass[(unsigned char)*name & 127], kind, host->options.fingers, *name == 'a'};
+    return argand_gtk_host_touch(host, &touch, (GtkSeen){.x = x, .y = y, .pressure = 0.25, .source = GDK_SOURCE_TOUCHSCREEN});
+}
+
+static int fingers_on_a_window(void)
+{
+    Fingers fingers = {0};
+    ArgandTree *tree = NULL;
+    ArgandNodeId node;
+    const ArgandComponentOps ops = {.measure = measure, .layout = layout, .paint = finger_paint, .event = finger_event};
+    CHECK(argand_tree_create(NULL, &tree) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_mount(tree, (ArgandNodeId){0}, &ops, &fingers, (ArgandMountOptions){.enabled = true, .hit_testable = true}, &node) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree, (ArgandCellSize){20, 6}) == ARGAND_RESULT_OK);
+    Counting counting = {0};
+    ArgandGtkHost *host = counting_allocate(&counting, sizeof *host, 16);
+    char *title = counting_allocate(&counting, 1, 1), *font = counting_allocate(&counting, 1, 1);
+    CHECK(host && title && font);
+    *title = *font = 0;
+    *host = (ArgandGtkHost){.allocator = {&counting, counting_allocate, counting_release}, .tree = tree, .open = true,
+                            .title = title, .font_family = font, .context = g_main_context_new(),
+                            .options = {.fingers = true, .mode = ARGAND_HOST_MODE_MIRROR, .queue_limit = 4},
+                            .columns = 20, .rows = 6, .cell_w = 10, .cell_h = 20};
+    argand_host_points_start(&host->points, 5);
+    ArgandGtkStep step;
+    ArgandTimeUs now = 0;
+#define STEP() do { fingers.count = 0; CHECK(argand_gtk_host_step(host, now += 1000, NULL, &step) == ARGAND_RESULT_OK); } while (0)
+    /* Two at once, each its own, with what a finger says of itself. */
+    CHECK(put_finger(host, "a", ARGAND_EVENT_POINTER_DOWN, 15, 30) && put_finger(host, "b", ARGAND_EVENT_POINTER_DOWN, 105, 30));
+    CHECK(put_finger(host, "b", ARGAND_EVENT_POINTER_MOVE, 110, 30) && put_finger(host, "b", ARGAND_EVENT_POINTER_MOVE, 120, 50));
+    STEP();
+    CHECK(fingers.count == 3 && fingers.told[0].data.pointer.id == 6 && fingers.told[1].data.pointer.id == 7 && fingers.told[2].data.pointer.id == 7);
+    CHECK(fingers.told[0].data.pointer.kind == ARGAND_POINTER_FINGER && fingers.told[0].data.pointer.pressure == 0.25f);
+    CHECK(fingers.told[2].data.pointer.dx == 1.5f && fingers.told[2].data.pointer.dy == 1 && fingers.told[2].data.pointer.position.x == 12);
+    CHECK(argand_tree_capture(tree, 6).tree && argand_tree_capture(tree, 7).tree);
+    /* The window system takes one away: that one is cancelled, the other goes on. */
+    CHECK(!put_finger(host, "a", ARGAND_EVENT_POINTER_CANCEL, 0, 0) && !put_finger(host, "a", ARGAND_EVENT_POINTER_UP, 15, 30));
+    STEP();
+    CHECK(fingers.count == 1 && fingers.told[0].kind == ARGAND_EVENT_POINTER_CANCEL && fingers.told[0].data.pointer_cancel.id == 6);
+    CHECK(!argand_tree_capture(tree, 6).tree && argand_tree_capture(tree, 7).tree);
+    CHECK(put_finger(host, "b", ARGAND_EVENT_POINTER_UP, 120, 50));
+    STEP();
+    CHECK(fingers.count == 1 && fingers.told[0].kind == ARGAND_EVENT_POINTER_UP && !argand_tree_capture(tree, 7).tree);
+    /* The queue has room for four: the fifth press is refused, and its finger was never down. */
+    static const char *const names[5] = {"p", "q", "r", "s", "t"};
+    for (int i = 0; i < 5; ++i) CHECK(put_finger(host, names[i], ARGAND_EVENT_POINTER_DOWN, 10 * i, 10));
+    CHECK(!put_finger(host, "t", ARGAND_EVENT_POINTER_MOVE, 0, 10) && !put_finger(host, "t", ARGAND_EVENT_POINTER_UP, 0, 10));
+    STEP();
+    CHECK(fingers.count == 4 && step.dropped_events == 1);
+    /* An event that ends one could not be kept: all are let go of. */
+    host->resync = true;
+    STEP();
+    CHECK(fingers.count == 4 && fingers.told[3].kind == ARGAND_EVENT_POINTER_CANCEL && !argand_tree_capture(tree, 11).tree);
+    /* Fingers put down before the window has drawn once take no place for good. */
+    host->columns = 0;
+    for (int i = 0; i < 2 * ARGAND_HOST_POINTS; ++i) {
+        (void)put_finger(host, "x", ARGAND_EVENT_POINTER_DOWN, 10, 10);
+        (void)put_finger(host, "x", ARGAND_EVENT_POINTER_UP, 10, 10);
+    }
+    host->columns = 20;
+    CHECK(put_finger(host, "x", ARGAND_EVENT_POINTER_DOWN, 10, 10) && put_finger(host, "x", ARGAND_EVENT_POINTER_UP, 10, 10));
+    STEP();
+    CHECK(fingers.count == 2);
+    /* Without fingers the first stands for the mouse, and no other counts. */
+    host->options.fingers = false;
+    CHECK(put_finger(host, "a", ARGAND_EVENT_POINTER_DOWN, 10, 10) && !put_finger(host, "b", ARGAND_EVENT_POINTER_DOWN, 30, 10));
+    STEP();
+    CHECK(fingers.count == 1 && fingers.told[0].data.pointer.id == 5 && fingers.told[0].data.pointer.kind == ARGAND_POINTER_UNKNOWN);
+    CHECK(!put_finger(host, "a", ARGAND_EVENT_POINTER_CANCEL, 0, 0));
+    STEP();
+    CHECK(fingers.count == 1 && fingers.told[0].kind == ARGAND_EVENT_POINTER_CANCEL);
+    host->options.view_only = true;
+    CHECK(!put_finger(host, "a", ARGAND_EVENT_POINTER_DOWN, 10, 10));
+#undef STEP
+    argand_gtk_host_destroy(host);
+    CHECK(counting.live == 0);
+    argand_tree_destroy(tree);
+    printf("PASS fingers: two at once, one cancelled, one refused, before the first picture, and as the mouse\n");
+    return 0;
+}
+#else
+static int fingers_on_a_window(void)
+{
+    printf("SKIP fingers: the host's own header is not here\n");
+    return 0;
+}
+#endif
 
 static int unit(bool display)
 {
@@ -1291,6 +1442,7 @@ int main(int argc, char **argv)
     signal(SIGPIPE, SIG_IGN);       /* a clipboard source writing to a read that has ended is an error, not the end of the process */
     if (argc == 2 && !strcmp(argv[1], "unit")) return unit(true);
     if (argc == 2 && !strcmp(argv[1], "no-display")) return unit(false);
+    if (argc == 2 && !strcmp(argv[1], "fingers")) return fingers_on_a_window();
     CHECK(argc >= 3);
     App app = {0};
     Loop loop = {.app = &app, .command_fd = atoi(argv[1])};

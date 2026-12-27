@@ -84,7 +84,7 @@ func (e *exhibit) advance(now uint64, size argand.Size) error {
 	}
 	local := now - e.born
 	if e.feed != nil {
-		if err := e.feed.Feed(e.scene, local); err != nil && os.Getenv("AK_TRACE") != "" {
+		if err := e.feed.Feed(e.scene, local); err != nil && os.Getenv("ARGAND_KIT_TRACE") != "" {
 			fmt.Fprintf(os.Stderr, "exhibit %s: %v\n", e.id, err)
 		}
 	}
@@ -100,13 +100,14 @@ func (e *exhibit) advance(now uint64, size argand.Size) error {
 	return nil
 }
 
-// dispatch hands one input event to the scene.
-func (e *exhibit) dispatch(now uint64, input argand.Input) {
+// dispatch hands one input event to the scene and reports what became of it.
+func (e *exhibit) dispatch(now uint64, input argand.Input) argand.Dispatch {
 	if !e.started {
-		return
+		return argand.Dispatch{}
 	}
-	err := e.scene.Dispatch(now-e.born, input, argand.DispatchPolicy{TraverseFocus: true})
-	if err != nil && os.Getenv("AK_TRACE") != "" {
+	report, err := e.scene.DispatchReport(now-e.born, input, argand.DispatchPolicy{TraverseFocus: true, Clipboard: true})
+	if err != nil && os.Getenv("ARGAND_KIT_TRACE") != "" {
 		fmt.Fprintf(os.Stderr, "exhibit %s: dispatch: %v\n", e.id, err)
 	}
+	return report
 }

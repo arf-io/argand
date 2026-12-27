@@ -60,7 +60,8 @@ help, and is not merged until it has them.
 3. **A green run of the checks.** The workflow in
    [.github/workflows/ci.yml](.github/workflows/ci.yml) builds and tests on
    Linux and macOS and runs the coverage check. It runs on every pull
-   request. Link the green run.
+   request: one into main runs every job, one into integration the jobs for
+   the files it changes. Link the green run.
 
 Screens are held to the same three, in the form that fits a screen: a
 scripted test that drives the screen and checks what changed (see
@@ -88,7 +89,11 @@ Every change under `src/` also needs the committed WebAssembly bundle rebuilt
 and committed with it: `bindings/typescript/dist/` holds the SDK compiled for
 wasm32-wasi, and its producers record the compiler (zig's clang 20.1.2), so a
 bundle built with another compiler differs even from unchanged sources. Use
-zig 0.15.2 exactly. The CI rebuilds it and fails when `dist/` differs.
+zig 0.15.2 exactly, as ziglang.org ships it: a packaged zig of the same version
+can carry another clang (Homebrew's carries 20.1.8), so check that
+`zig cc --version` says 20.1.2, and give it a cache of its own
+(`ZIG_GLOBAL_CACHE_DIR`) so nothing another zig compiled is reused. The CI
+rebuilds it and fails when `dist/` differs.
 
 ```sh
 cmake -S . -B build-wasi -DCMAKE_TOOLCHAIN_FILE=tools/wasi/toolchain.cmake \

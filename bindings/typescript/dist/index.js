@@ -4,11 +4,23 @@ import { cellShade, guarded, paintHookRecord, Registration, surfaceTapRecord } f
 import { mixRoundings } from "./charts.js";
 import { averageCode, cellRuleCode, writeMixRules, digitsCellFaceRecord, digitsInkRecord, lineRuleCode, plotInkRecord, plotTurnRecord, writeGround } from "./charts.js";
 import { createScene } from "./scene.js";
+import { rowSourceBindings, rowSourceHandle } from "./rows.js";
+import { laneMarkPlace, lanesEvent, lanesOptions, lanesState, lanesView } from "./lanes.js";
+export { LanesIntent } from "./lanes.js";
+import { diffBindings, diffEvent, diffState, diffViewOptions, readDiffLines, readDiffSections, readDiffShown } from "./diff.js";
+export { DiffIntent } from "./diff.js";
+import { readTerminalShown, terminalBindings, terminalEvent, terminalLineSlot, terminalRange, terminalViewOptions } from "./terminal.js";
+export { TerminalIntent } from "./terminal.js";
 import { cellLayerBindings } from "./cell_layer.js";
 import { cameraPoses, deterministicMath, mathPointer } from "./math.js";
 import { twinkleBindings, writeCellStars } from "./twinkle.js";
 import { backdropBindings, writeBackdropOptions } from "./backdrop.js";
 import { assetBindings, cellArtOptions } from "./assets.js";
+import { copyFrame, pictureBindings, pictureHandle, picturePaint, pictureView, readPicture, setTreeCellPixels, treeCellPixels } from "./pictures.js";
+export { PictureError } from "./pictures.js";
+import { cellGlyphs, cellSamples, compositePointer, fitCellFor, gradientFill, gradientText, setTreeTerminalColors, treeTerminalColors, writeColorInterpolation, writeGradient, writePalette } from "./gradients.js";
+export { colorDepths, compositeMethods, gradientShapes, gradientTargets } from "./gradients.js";
+import { blendedCells, glassPanelPointer, glassPointer } from "./glass.js";
 import { colorMapHandle, glyphStyles, paletteBindings } from "./palettes.js";
 export { glyphStyles, pageRoles } from "./palettes.js";
 import { colorPickerBindings, colorPickerOptions } from "./color_picker.js";
@@ -18,10 +30,19 @@ import { layerRasterBindings } from "./layer_raster.js";
 import { depositBindings } from "./deposits.js";
 import { writeRecord } from "./simulation_view.js";
 import { readInputEffect, writeModalOptions, writePromptLook } from "./prompt.js";
+export { CopyStatus } from "./clipboard.js";
+import { readTree } from "./reading.js";
+export { readingStates, roles } from "./reading.js";
+export { KeysDown } from "./keys_down.js";
+export { Fingers } from "./fingers.js";
+export { PointerDevice } from "./native.js";
 import { borderGlyphs, defaultControlMarks, glyph as checkedGlyph, glyphPattern, glyphRamp, readGlyph, readRamp, writeBorder, writeGlyph, writeMarks, writePattern, writeRamp } from "./skin.js";
 import { writeTint } from "./native.js";
-import { writeEvent } from "./native.js";
-import { boolSlot, cellPointSlot, colorAt, copyNativeValue, enumSlot, floatSlot, nativeBounds, nativeCellPoint, nativeField, nativeSize, packedColor, paintColorSlot, pointerSlot, readCellStyle, readPaintColor, readRGBA, rgbaSlot, setNativeField, sizeSlot, timeSlot, toI32, toI64, toU32, toU64, valueArray, writeCellPoint, writeCellStyle, writeNativeBounds, writeNativeSize, writePaintColor } from "./native.js";
+import { nonzero, readPointerDevice, writeEvent } from "./native.js";
+import { Fingers, fingerWheelValue, readFingerWheel } from "./fingers.js";
+import { clipboardKey, clipboardSequence, readLinks, readText, readTruth } from "./clipboard.js";
+import { keyHoldValue, noKeysDown, readKeyHold, readKeysDown } from "./keys_down.js";
+import { boolSlot, cellPointSlot, colorAt, copyNativeValue, enumSlot, floatSlot, nativeBounds, nativeCellPoint, nativeField, nativeSize, packedColor, paintColorSlot, pointerSlot, readCellStyle, readPaintColor, readRGBA, rgbaSlot, setNativeField, setRealField, setTextField, sizeSlot, timeSlot, toI32, toI64, toU32, toU64, valueArray, writeCellPoint, writeCellStyle, writeNativeBounds, writeNativeSize, writePaintColor } from "./native.js";
 import { spatialGeometry } from "./spatial.js";
 import { geometryArray, spatialMeshBindings, spatialShade, writeLight, writeSampleOptions as writeSpatialSampleOptions } from "./spatial_mesh.js";
 import { flowSimulation } from "./simulation_flow.js";
@@ -44,6 +65,7 @@ export class NativeError extends Error {
 export const Easing = Object.freeze({
     linear: 0, easeIn: 1, easeOut: 2, easeInOut: 3, smooth: 4,
     smoother: 5, sine: 6, stepStart: 7, stepEnd: 8,
+    cubicInOut: 9, bounceOut: 10, spring: 11,
 });
 export const Repeat = Object.freeze({ once: 0, loop: 1, pingPong: 2 });
 export const AnimationPhase = Object.freeze({ delayed: 0, running: 1, finished: 2 });
@@ -57,12 +79,18 @@ export const GlyphPresentation = Object.freeze({
 export const EditorAction = Object.freeze({
     move: 0, deletePrevious: 1, deleteNext: 2, newline: 3, undo: 4, redo: 5,
     historyOlder: 6, historyNewer: 7, registerCopy: 8, registerPaste: 9,
+    deleteWordPrevious: 10, deleteWordNext: 11,
 });
-const terminalColors = { mono: 0, indexed: 1, truecolor: 2 };
+const terminalColors = { mono: 0, indexed: 1, truecolor: 2, sixteen: 3 };
+/** The ways pictures go to a terminal: characters, which every one shows, the kitty graphics protocol with placeholders,
+ * the inline images of iTerm2, and sixels, which need a cell. "ask" is for a host that asks: InputDecoder.askPictures. */
+export const pictureWays = ["characters", "ask", "kitty", "iterm", "sixel"];
 export const ColorSpace = Object.freeze({
     srgb: 0, linearSrgb: 1, hsl: 2, hsv: 3, oklab: 4, oklch: 5, cmyk: 6,
+    /** No space of a color. In options it stands for oklab, or oklch where a direction of hue is named. */
+    default: 7,
 });
-export const GamutPolicy = Object.freeze({ clip: 0, reduceChroma: 1, reject: 2 });
+export const GamutPolicy = Object.freeze({ clip: 0, reduceChroma: 1, reject: 2, /** reduceChroma. */ default: 3 });
 export const HueInterpolation = Object.freeze({ shorter: 0, longer: 1, increasing: 2, decreasing: 3 });
 export const AlphaInterpolation = Object.freeze({ premultiplied: 0, straight: 1 });
 export const PaintAddress = Object.freeze({ pad: 0, repeat: 1, reflect: 2 });
@@ -97,14 +125,36 @@ export const PaintPattern = Object.freeze({
     interference: 7, chevrons: 8, diamond: 9, checker: 10, uniform: 11,
 });
 export const PaintRotation = Object.freeze({ fixed: 0, spin: 1, swing: 2 });
-export const TextEffectOrder = Object.freeze({ logical: 0, reverseLogical: 1, visual: 2, reverseVisual: 3 });
+export const TextEffectOrder = Object.freeze({ logical: 0, reverseLogical: 1, visual: 2, reverseVisual: 3,
+    rows: 4, columns: 5, diagonals: 6, rings: 7, spiral: 8, random: 9, spread: 10 });
 export const TextVisibility = Object.freeze({ reveal: 0, hide: 1, visible: 2 });
 export const TextGlyphEffectKind = Object.freeze({ original: 0, scramble: 1, flipboard: 2 });
+/** How the letters of a glyph look, beside its two colors: any of these together, Letters.bold | Letters.underline, and
+ * zero for plain. A terminal shows those it knows, a window and a page draw them. A mark that is none of these is
+ * refused. */
+export const Letters = { plain: 0, bold: 1, italic: 2, underline: 4, strike: 8, all: 15 };
 export const NotificationStatus = Object.freeze({ active: 0, expired: 1, dismissed: 2 });
 export const NotificationIntentKind = 0x4e4e0001;
 export const NotificationEventKind = Object.freeze({ performed: 1, dismissed: 2 });
 const choiceKinds = ["list", "radio", "select"];
 const choiceNone = 0xffffffff;
+export const menuIntentKind = 0x4e550001;
+export const tabsIntentKind = 0x4e550002;
+/** Where toasts stack their cards; zero is the bottom end. */
+export const ToastsCorner = {
+    bottomEnd: 0, bottomStart: 1, bottomCenter: 2, topEnd: 3, topStart: 4, topCenter: 5,
+};
+export const pagesIntentKind = 0x4e550007;
+export const breadcrumbIntentKind = 0x4e550006;
+export const accordionIntentKind = 0x4e550005;
+export const sliderIntentKind = 0x4e550003;
+export const splitIntentKind = 0x4e550004;
+export const placeSides = ["below", "above", "right", "left"];
+export const placeAligns = ["start", "center", "end"];
+const tableOrders = ["unsorted", "ascending", "descending"];
+const tableKinds = ["text", "number", "time", "bar", "sparkline", "state"];
+const tableEvents = ["selected", "scrolled", "sorted", "resized", "movedSideways"];
+export const TableIntent = 0x4e540001;
 const windowModes = ["normal", "minimized", "maximized"];
 const windowDocks = ["float", "left", "right", "top", "bottom"];
 /** Why a publish changed every cell, or "partial" when only its rectangles changed; by the number of their
@@ -112,6 +162,7 @@ const windowDocks = ["float", "left", "right", "top", "bottom"];
 export const damageReasons = ["partial", "first", "resize", "layout", "unnamed", "explicit", "postProcess", "motion", "glyphs",
     "colors", "hook", "overlap", "beneath", "many", "replan", "gap"];
 const plotKinds = ["bars", "pie", "donut", "scatter", "line", "edges"];
+export const pinStates = ["nowhere", "shown", "outside", "behind", "crowded"];
 const particleRecipes = ["burst", "nova", "glitter", "rain", "snow", "embers", "leaves", "sparks", "firework"];
 export const VisualBranchNoParent = 0xffffffff;
 export const Property = Object.freeze({ text: 1, value: 2, checked: 3, selected: 4,
@@ -140,6 +191,7 @@ export class ScheduleError extends NativeError {
 export const EventKind = Object.freeze({
     key: 0, text: 1, paste: 2, pointerDown: 3, pointerMove: 4, pointerUp: 5, wheel: 6,
     pointerCancel: 7, focusGain: 8, focusLoss: 9, hostCancel: 10, resize: 11,
+    copy: 12, cut: 13, selectAll: 14,
 });
 export const EventPhase = Object.freeze({ preview: 0, target: 1, bubble: 2 });
 export const KeyState = Object.freeze({ press: 0, repeat: 1, release: 2 });
@@ -403,6 +455,7 @@ const boxKind = { row: 0, column: 1, stack: 2 };
 const motionCode = { full: 0, reduced: 1 };
 const invalidationCode = { none: 0, paint: 1, layout: 2 };
 const captureCode = { keep: 0, take: 1, release: 2 };
+const yieldCode = { keeps: 0, two: 1, one: 2 };
 const defaultStyle = { foreground: [235, 240, 250, 255], background: [0, 0, 0, 0] };
 function mountFlags(options) {
     return (options.enabled === false ? 0 : 1) | (options.focusable ? 2 : 0) | (options.hitTestable ? 4 : 0);
@@ -1150,6 +1203,19 @@ function intentFieldArray(arena, fields) {
     }
     return address;
 }
+/** An intent as the tree had it, for a native decoder. */
+function eventIntentInput(arena, intent) {
+    const type = "ArgandEventIntentView", viewType = "ArgandIntentView", out = arena.value(type);
+    const view = out + arena.api.field(type, "intent").offset;
+    setNativeField(arena, view, viewType, "kind", toU32(intent.kind));
+    setTextField(arena, view, viewType, "payload", intent.payload);
+    if (intent.payloadKind === "fields") {
+        setNativeField(arena, out, type, "payload_kind", arena.api.constant("ARGAND_INTENT_FIELDS"));
+        setNativeField(arena, out, type, "fields", intentFieldArray(arena, intent.fields));
+        setNativeField(arena, out, type, "field_count", intent.fields.length);
+    }
+    return out;
+}
 function readEventIntent(runtime, arena, address, node) {
     const type = "ArgandEventIntentView";
     const viewType = "ArgandIntentView";
@@ -1182,7 +1248,8 @@ function readObservedInput(runtime, arena, address) {
             const key = at("key");
             return { kind, key: { code: nativeField(arena, key, "ArgandKeyInput", "key"),
                     modifiers: nativeField(arena, key, "ArgandKeyInput", "modifiers"),
-                    state: nativeField(arena, key, "ArgandKeyInput", "state") } };
+                    state: nativeField(arena, key, "ArgandKeyInput", "state"),
+                    ...nonzero("place", nativeField(arena, key, "ArgandKeyInput", "place")) } };
         }
         case EventKind.text:
         case EventKind.paste:
@@ -1198,7 +1265,7 @@ function readObservedInput(runtime, arena, address) {
                     ? nativeCellPoint(arena, pointer + arena.api.field(pointerType, "position").offset) : undefined,
                 button: nativeField(arena, pointer, pointerType, "button"),
                 pressed: nativeField(arena, pointer, pointerType, "pressed"),
-                modifiers: nativeField(arena, pointer, pointerType, "modifiers") };
+                modifiers: nativeField(arena, pointer, pointerType, "modifiers"), ...readPointerDevice(arena, pointer) };
         }
         case EventKind.wheel: {
             const wheel = at("wheel");
@@ -1206,7 +1273,8 @@ function readObservedInput(runtime, arena, address) {
             return { kind, at: nativeCellPoint(arena, wheel + arena.api.field(wheelType, "position").offset),
                 dx: nativeField(arena, wheel, wheelType, "dx", true),
                 dy: nativeField(arena, wheel, wheelType, "dy", true),
-                modifiers: nativeField(arena, wheel, wheelType, "modifiers") };
+                modifiers: nativeField(arena, wheel, wheelType, "modifiers"),
+                ...nativeField(arena, wheel, wheelType, "cells") && { cells: true } };
         }
         case EventKind.pointerCancel: {
             const cancel = at("pointer_cancel");
@@ -1220,6 +1288,9 @@ function readObservedInput(runtime, arena, address) {
             return { kind, size: nativeSize(arena, at("resize")) };
         case EventKind.focusGain:
         case EventKind.focusLoss:
+        case EventKind.copy:
+        case EventKind.cut:
+        case EventKind.selectAll:
             return { kind };
         default:
             throw runtime.failure(1);
@@ -1336,6 +1407,7 @@ function writeCaret(arena, address, caret) {
 }
 const editorMove = {
     previousCluster: 0, nextCluster: 1, lineStart: 2, lineEnd: 3, documentStart: 4, documentEnd: 5,
+    rowUp: 6, rowDown: 7, lineFirst: 8, lineLast: 9, wordNext: 10, wordPrevious: 11, wordEnd: 12,
 };
 function readByteViewBytes(arena, address) {
     return arena.read(nativeField(arena, address, "ArgandByteView", "data"), nativeField(arena, address, "ArgandByteView", "count"));
@@ -1678,6 +1750,12 @@ class OwnedEditor {
             return nativeCellPoint(arena, out);
         });
     }
+    get private() {
+        return this.#call((arena, editor) => readTruth(arena, arena.call("argand_editor_private", editor)));
+    }
+    set private(value) {
+        this.#call((arena, editor) => arena.result("argand_editor_set_private", editor, boolSlot(arena, value)));
+    }
     replaceSelection(value) {
         this.#call((arena, editor) => arena.result("argand_editor_replace_selection", editor, arena.byteView(value)));
     }
@@ -1736,6 +1814,7 @@ class OwnedEditor {
                 setNativeField(arena, data, "ArgandKeyInput", "key", toU32(key.code));
                 setNativeField(arena, data, "ArgandKeyInput", "modifiers", toU32(key.modifiers ?? 0));
                 setNativeField(arena, data, "ArgandKeyInput", "state", toU32(key.state ?? KeyState.press));
+                setNativeField(arena, data, "ArgandKeyInput", "place", toU32(key.place ?? 0));
                 const map = keymap ? editorKeyMap(arena, keymap, registers) : pointerSlot(arena, 0);
                 const out = arena.value("_Bool");
                 arena.result("argand_editor_input", editor, pointerSlot(arena, event), map, pointerSlot(arena, out));
@@ -1974,26 +2053,6 @@ function imageSampling(arena, sampling) {
     setNativeField(arena, address, type, "vertical", toU32(sampling.vertical ?? PaintAddress.pad));
     return address;
 }
-function writeColorInterpolation(arena, address, value = {}) {
-    const type = "ArgandColorInterpolation";
-    setNativeField(arena, address, type, "space", toU32(value.space ?? ColorSpace.srgb));
-    setNativeField(arena, address, type, "gamut", toU32(value.gamut ?? GamutPolicy.clip));
-    setNativeField(arena, address, type, "hue", toU32(value.hue ?? HueInterpolation.shorter));
-    setNativeField(arena, address, type, "alpha", toU32(value.alpha ?? AlphaInterpolation.premultiplied));
-}
-function compositePointer(arena, options) {
-    if (!options)
-        return pointerSlot(arena, 0);
-    const type = "ArgandCompositeOptions", address = arena.value(type);
-    setNativeField(arena, address, type, "blend", toU32(options.blend ?? BlendMode.normal));
-    setNativeField(arena, address, type, "operation", toU32(options.operation ?? CompositeOperator.sourceOver));
-    setNativeField(arena, address, type, "space", toU32(options.space ?? ColorSpace.linearSrgb));
-    setNativeField(arena, address, type, "gamut", toU32(options.gamut ?? GamutPolicy.clip));
-    setNativeField(arena, address, type, "hue", toU32(options.hue ?? HueInterpolation.shorter));
-    setNativeField(arena, address, type, "seed", toU64(options.seed ?? 0n));
-    setNativeField(arena, address, type, "sample_index", toU64(options.sampleIndex ?? 0n));
-    return pointerSlot(arena, address);
-}
 function parseNativeName(runtime, name, type, operation) {
     if (typeof name !== "string" || name.includes("\0"))
         throw runtime.failure(1);
@@ -2005,36 +2064,6 @@ function parseNativeName(runtime, name, type, operation) {
         arena.result(operation, pointerSlot(arena, input), pointerSlot(arena, out));
         return Number(arena.unsigned(out, arena.api.size(type)));
     });
-}
-function writeGradient(arena, address, gradient) {
-    const type = "ArgandGradient";
-    const stopType = "ArgandGradientStop";
-    const stops = gradient.stops;
-    const count = toU32(stops.length);
-    const size = arena.api.size(stopType);
-    const array = count ? arena.allocate(count * size) : 0;
-    for (let index = 0; index < count; index++) {
-        const stop = stops[index];
-        const at = array + index * size;
-        arena.setFloat64(at + arena.api.field(stopType, "position").offset, stop.position);
-        writePaintColor(arena, at + arena.api.field(stopType, "color").offset, stop.color);
-        setNativeField(arena, at, stopType, "from_here", toU32(stop.easing ?? Easing.linear));
-    }
-    setNativeField(arena, address, type, "stops", array);
-    setNativeField(arena, address, type, "count", count);
-    setNativeField(arena, address, type, "address", toU32(gradient.address ?? PaintAddress.pad));
-    writeColorInterpolation(arena, address + arena.api.field(type, "interpolation").offset, gradient.interpolation);
-}
-function writePalette(arena, address, palette) {
-    const type = "ArgandPaletteView";
-    const count = toU32(palette.length);
-    const size = arena.api.size("ArgandRgba");
-    const array = count ? arena.allocate(count * size) : 0;
-    for (let index = 0; index < count; index++) {
-        arena.setUnsigned(array + index * size, size, BigInt(packedColor(palette[index])));
-    }
-    setNativeField(arena, address, type, "colors", array);
-    setNativeField(arena, address, type, "count", count);
 }
 function writePaletteRamp(arena, address, ramp) {
     const type = "ArgandPaletteRamp";
@@ -2224,6 +2253,9 @@ function writeTextPaintStyle(runtime, arena, address, style) {
         setNativeField(arena, address, type, "foreground", paintSourceAddress(runtime, arena, foreground));
     if (background !== undefined)
         setNativeField(arena, address, type, "background", paintSourceAddress(runtime, arena, background));
+    if (style.link !== undefined)
+        copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "link").offset, arena.byteView(style.link));
+    setNativeField(arena, address, type, "letters", toU32(style.letters ?? 0));
 }
 function textPaintOptions(runtime, arena, options) {
     const type = "ArgandTextPaintOptions";
@@ -2300,7 +2332,121 @@ function textEffectAddress(arena, effect) {
     setNativeField(arena, out, type, "ink", choiceCode(arena, ["over", "flatten"], effect.ink));
     setNativeField(arena, out, type, "rounding", choiceCode(arena, ["nearest", "halfUp", "floor"], effect.rounding));
     writeMixRules(arena, out + arena.api.field(type, "mix").offset, effect.mix);
+    if (effect.orderFrom !== undefined)
+        writeContinuousPoint(arena, out + arena.api.field(type, "order_from").offset, effect.orderFrom);
+    setNativeField(arena, out, type, "order_reverse", effect.orderReverse ? 1 : 0);
+    setNativeField(arena, out, type, "order_span_us", toU64(effect.orderSpanUs ?? 0n));
+    if (effect.path !== undefined)
+        writeTextPath(arena, out + arena.api.field(type, "path").offset, effect.path);
+    if (effect.light !== undefined)
+        writeTextLight(arena, out + arena.api.field(type, "light").offset, effect.light);
+    if (effect.sparks !== undefined)
+        writeTextSparks(arena, out + arena.api.field(type, "sparks").offset, effect.sparks);
+    writeRecords(arena, out, type, "extras", "extra_count", "ArgandTextExtra", effect.extras, writeTextExtra);
     return out;
+}
+/** Writes an array of records and the pointer and count that lead to it. */
+function writeRecords(arena, address, type, field, countField, itemType, items, write) {
+    const count = toU32(items?.length ?? 0);
+    if (!count)
+        return;
+    const size = arena.api.size(itemType);
+    const array = arena.allocate(count * size);
+    for (let index = 0; index < count; index++)
+        write(arena, array + index * size, items[index]);
+    setNativeField(arena, address, type, field, array);
+    setNativeField(arena, address, type, countField, count);
+}
+function writeUtf8(arena, address, text) {
+    copyNativeValue(arena, "ArgandByteView", address, arena.byteView(text));
+}
+function writeColor(arena, address, color) {
+    copyNativeValue(arena, "ArgandRgba", address, rgbaSlot(arena, color));
+}
+function writeNumber(arena, address, type, field, value) {
+    arena.setFloat64(address + arena.api.field(type, field).offset, value ?? 0);
+}
+function writeTextWaypoint(arena, address, point) {
+    const type = "ArgandTextWaypoint";
+    const places = ["home", "box", "ring", "here", "other", "otherRow"];
+    setNativeField(arena, address, type, "across", choiceCode(arena, places, point.across));
+    setNativeField(arena, address, type, "down", choiceCode(arena, places, point.down));
+    for (const [field, value] of [["share", point.share], ["offset", point.offset], ["scatter", point.scatter],
+        ["stray", point.stray]])
+        if (value !== undefined)
+            writeContinuousPoint(arena, address + arena.api.field(type, field).offset, value);
+    writeNumber(arena, address, type, "radius", point.radius);
+    writeNumber(arena, address, type, "angle_degrees", point.angleDegrees);
+    writeNumber(arena, address, type, "angle_scatter_degrees", point.angleScatterDegrees);
+}
+function writeTextLeg(arena, address, leg) {
+    const type = "ArgandTextLeg";
+    writeRecords(arena, address, type, "points", "count", "ArgandTextWaypoint", leg.points, writeTextWaypoint);
+    setNativeField(arena, address, type, "way", choiceCode(arena, ["straight", "curved", "around"], leg.way));
+    setNativeField(arena, address, type, "turns", toI32(leg.turns ?? 0));
+    setNativeField(arena, address, type, "turns_step", toI32(leg.turnsStep ?? 0));
+    setNativeField(arena, address, type, "counter", leg.counter ? 1 : 0);
+    setNativeField(arena, address, type, "wait_us", toU64(leg.waitUs ?? 0n));
+    setNativeField(arena, address, type, "duration_us", toU64(leg.durationUs ?? 0n));
+    writeNumber(arena, address, type, "speed", leg.speed);
+    setNativeField(arena, address, type, "easing", toU32(leg.easing ?? Easing.linear));
+    setNativeField(arena, address, type, "repeat", toU32(leg.repeat ?? 0));
+    writeRecords(arena, address, type, "glyphs", "glyph_count", "ArgandByteView", leg.glyphs, writeUtf8);
+    setNativeField(arena, address, type, "glyph_us", toU64(leg.glyphUs ?? 0n));
+    writeRecords(arena, address, type, "colors", "color_count", "ArgandRgba", leg.colors, writeColor);
+    setNativeField(arena, address, type, "color_us", toU64(leg.colorUs ?? 0n));
+    writeNumber(arena, address, type, "dim", leg.dim);
+}
+function writeTextPath(arena, address, path) {
+    const type = "ArgandTextPath";
+    if (path.start !== undefined)
+        writeTextWaypoint(arena, address + arena.api.field(type, "start").offset, path.start);
+    writeRecords(arena, address, type, "legs", "count", "ArgandTextLeg", path.legs, writeTextLeg);
+    setNativeField(arena, address, type, "group", choiceCode(arena, ["letter", "word", "row", "column", "all"], path.group));
+    setNativeField(arena, address, type, "rings", toU32(path.rings ?? 0));
+    setNativeField(arena, address, type, "shown", path.shown ? 1 : 0);
+    writeNumber(arena, address, type, "fade", path.fade);
+}
+function writeTextLight(arena, address, light) {
+    const type = "ArgandTextLight";
+    setNativeField(arena, address, type, "count", toU32(light.count ?? 0));
+    writeNumber(arena, address, type, "radius", light.radius);
+    writeNumber(arena, address, type, "soft", light.soft);
+    writeNumber(arena, address, type, "rest", light.rest);
+    if (light.color !== undefined)
+        writeColor(arena, address + arena.api.field(type, "color").offset, light.color);
+    setNativeField(arena, address, type, "wander_us", toU64(light.wanderUs ?? 0n));
+    setNativeField(arena, address, type, "duration_us", toU64(light.durationUs ?? 0n));
+    setNativeField(arena, address, type, "open_us", toU64(light.openUs ?? 0n));
+    setNativeField(arena, address, type, "flash_every_us", toU64(light.flashEveryUs ?? 0n));
+    setNativeField(arena, address, type, "flash_us", toU64(light.flashUs ?? 0n));
+}
+function writeTextSparks(arena, address, sparks) {
+    const type = "ArgandTextSparks";
+    setNativeField(arena, address, type, "count", toU32(sparks.count));
+    setNativeField(arena, address, type, "every", toU32(sparks.every ?? 0));
+    setNativeField(arena, address, type, "life_us", toU64(sparks.lifeUs ?? 0n));
+    writeNumber(arena, address, type, "speed", sparks.speed);
+    writeNumber(arena, address, type, "spread_degrees", sparks.spreadDegrees);
+    writeNumber(arena, address, type, "gravity", sparks.gravity);
+    writeRecords(arena, address, type, "glyphs", "glyph_count", "ArgandByteView", sparks.glyphs, writeUtf8);
+    writeRecords(arena, address, type, "colors", "color_count", "ArgandRgba", sparks.colors, writeColor);
+}
+function writeTextExtra(arena, address, extra) {
+    const type = "ArgandTextExtra";
+    writeRecords(arena, address, type, "glyphs", "glyph_count", "ArgandByteView", extra.glyphs, writeUtf8);
+    setNativeField(arena, address, type, "glyph_us", toU64(extra.glyphUs ?? 0n));
+    setNativeField(arena, address, type, "count", toU32(extra.count ?? 0));
+    setNativeField(arena, address, type, "writes", extra.writes ? 1 : 0);
+    if (extra.path !== undefined)
+        writeTextPath(arena, address + arena.api.field(type, "path").offset, extra.path);
+    setNativeField(arena, address, type, "start_us", toU64(extra.startUs ?? 0n));
+    setNativeField(arena, address, type, "step_us", toU64(extra.stepUs ?? 0n));
+    setNativeField(arena, address, type, "jitter_us", toU64(extra.jitterUs ?? 0n));
+    if (extra.offset !== undefined)
+        writeContinuousPoint(arena, address + arena.api.field(type, "offset").offset, extra.offset);
+    writeRecords(arena, address, type, "colors", "color_count", "ArgandRgba", extra.colors, writeColor);
+    writeNumber(arena, address, type, "dim", extra.dim);
 }
 /** The index of an optional choice name; omission is the zero constant. */
 function choiceCode(arena, names, value) {
@@ -2547,6 +2693,364 @@ function choiceOptions(arena, choice) {
     setNativeField(arena, address, type, "selected", choiceIndex(choice.selected));
     setNativeField(arena, address, type, "visible_rows", toU32(choice.visibleRows ?? 0));
     setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, choice.style)));
+    return pointerSlot(arena, address);
+}
+/** A menu's items as the C calls take them, for a menu or a command palette: their address and count. */
+function menuItems(arena, source) {
+    const itemType = "ArgandMenuItem";
+    const itemSize = arena.api.size(itemType);
+    const count = source.length;
+    const items = count ? arena.allocate(count * itemSize) : 0;
+    const label = arena.api.field(itemType, "label"), shortcut = arena.api.field(itemType, "shortcut");
+    for (let index = 0; index < count; index++) {
+        const item = source[index];
+        const start = items + index * itemSize;
+        arena.write(start + label.offset, arena.read(arena.byteView(item.label ?? ""), label.size));
+        arena.write(start + shortcut.offset, arena.read(arena.byteView(item.shortcut ?? ""), shortcut.size));
+        setNativeField(arena, start, itemType, "depth", toU32(item.depth ?? 0));
+        setNativeField(arena, start, itemType, "id", BigInt(item.id ?? 0));
+        setNativeField(arena, start, itemType, "flags", (item.separator ? 1 : 0) | (item.disabled ? 2 : 0) | (item.checked ? 4 : 0));
+    }
+    return [items, count];
+}
+function menuOptions(arena, menu) {
+    const type = "ArgandMenuOptions";
+    const address = arena.value(type);
+    const [items, count] = menuItems(arena, menu.items);
+    setNativeField(arena, address, type, "items", items);
+    setNativeField(arena, address, type, "count", count);
+    setNativeField(arena, address, type, "hide_bar", menu.hideBar ? 1 : 0);
+    setNativeField(arena, address, type, "ascii", menu.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, menu.style)));
+    return pointerSlot(arena, address);
+}
+function paletteCommandOptions(arena, palette) {
+    const type = "ArgandPaletteCommandOptions";
+    const address = arena.value(type);
+    const [items, count] = menuItems(arena, palette.items);
+    setNativeField(arena, address, type, "items", items);
+    setNativeField(arena, address, type, "count", count);
+    const placeholder = arena.api.field(type, "placeholder");
+    arena.write(address + placeholder.offset, arena.read(arena.byteView(palette.placeholder ?? ""), placeholder.size));
+    setNativeField(arena, address, type, "ascii", palette.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, palette.style)));
+    return pointerSlot(arena, address);
+}
+function tabsOptions(arena, tabs) {
+    const type = "ArgandTabsOptions";
+    const address = arena.value(type);
+    const viewSize = arena.api.size("ArgandByteView");
+    const count = tabs.names.length;
+    const names = count ? arena.allocate(count * viewSize) : 0;
+    for (let index = 0; index < count; index++)
+        arena.write(names + index * viewSize, arena.read(arena.byteView(tabs.names[index]), viewSize));
+    setNativeField(arena, address, type, "names", names);
+    setNativeField(arena, address, type, "count", count);
+    setNativeField(arena, address, type, "selected", toU32(tabs.selected ?? 0));
+    setNativeField(arena, address, type, "ascii", tabs.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, tabs.style)));
+    return pointerSlot(arena, address);
+}
+function toastsOptions(arena, toasts) {
+    const type = "ArgandToastsOptions";
+    const address = arena.value(type);
+    setNativeField(arena, address, type, "corner", toU32(toasts.corner ?? 0));
+    setNativeField(arena, address, type, "shown", toU32(toasts.shown ?? 0));
+    setNativeField(arena, address, type, "gap", toU32(toasts.gap ?? 0));
+    setNativeField(arena, address, type, "margin", toU32(toasts.margin ?? 0));
+    return pointerSlot(arena, address);
+}
+function pagesOptions(arena, pages) {
+    const type = "ArgandPagesOptions";
+    const address = arena.value(type);
+    setNativeField(arena, address, type, "count", toU32(pages.count));
+    setNativeField(arena, address, type, "current", toU32(pages.current ?? 0));
+    setNativeField(arena, address, type, "ascii", pages.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, pages.style)));
+    return pointerSlot(arena, address);
+}
+function breadcrumbOptions(arena, breadcrumb) {
+    const type = "ArgandBreadcrumbOptions";
+    const address = arena.value(type);
+    const viewSize = arena.api.size("ArgandByteView");
+    const count = breadcrumb.parts.length;
+    const parts = count ? arena.allocate(count * viewSize) : 0;
+    for (let index = 0; index < count; index++)
+        arena.write(parts + index * viewSize, arena.read(arena.byteView(breadcrumb.parts[index]), viewSize));
+    setNativeField(arena, address, type, "parts", parts);
+    setNativeField(arena, address, type, "count", count);
+    setNativeField(arena, address, type, "ascii", breadcrumb.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, breadcrumb.style)));
+    return pointerSlot(arena, address);
+}
+function accordionOptions(arena, accordion) {
+    const type = "ArgandAccordionOptions";
+    const address = arena.value(type);
+    const viewSize = arena.api.size("ArgandByteView"), boolSize = arena.api.size("_Bool");
+    const count = accordion.titles.length;
+    const open = new Set(accordion.open ?? []);
+    for (const index of open)
+        if (!Number.isInteger(index) || index < 0 || index >= count)
+            throw new RangeError("An open section is one of the titles, counted from zero");
+    const titles = count ? arena.allocate(count * viewSize) : 0;
+    const flags = count ? arena.allocate(count * boolSize) : 0;
+    for (let index = 0; index < count; index++) {
+        arena.write(titles + index * viewSize, arena.read(arena.byteView(accordion.titles[index]), viewSize));
+        arena.setUnsigned(flags + index * boolSize, boolSize, open.has(index) ? 1n : 0n);
+    }
+    setNativeField(arena, address, type, "titles", titles);
+    setNativeField(arena, address, type, "count", count);
+    setNativeField(arena, address, type, "open", flags);
+    setNativeField(arena, address, type, "single", accordion.single ? 1 : 0);
+    setNativeField(arena, address, type, "fill", accordion.fill ? 1 : 0);
+    setNativeField(arena, address, type, "ascii", accordion.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, accordion.style)));
+    return pointerSlot(arena, address);
+}
+function sliderOptions(arena, slider) {
+    const type = "ArgandSliderOptions";
+    const address = arena.value(type);
+    for (const [name, value] of [["minimum", slider.minimum], ["maximum", slider.maximum], ["step", slider.step],
+        ["page", slider.page], ["value", slider.value], ["high", slider.high]])
+        arena.setFloat64(address + arena.api.field(type, name).offset, value ?? 0);
+    setNativeField(arena, address, type, "range", slider.range ? 1 : 0);
+    setNativeField(arena, address, type, "vertical", slider.vertical ? 1 : 0);
+    setNativeField(arena, address, type, "show_value", slider.showValue ? 1 : 0);
+    setNativeField(arena, address, type, "ascii", slider.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, slider.style)));
+    return pointerSlot(arena, address);
+}
+function tooltipOptions(arena, tooltips) {
+    const type = "ArgandTooltipOptions";
+    const address = arena.value(type);
+    setNativeField(arena, address, type, "delay_us", toU64(tooltips.delayUs ?? 0n));
+    setNativeField(arena, address, type, "width", toU32(tooltips.width ?? 0));
+    setNativeField(arena, address, type, "below", tooltips.below ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, tooltips.style)));
+    return pointerSlot(arena, address);
+}
+function splitOptions(arena, split) {
+    const type = "ArgandSplitOptions";
+    const address = arena.value(type);
+    const shares = split.shares ?? [], least = split.least ?? [];
+    const count = Math.max(shares.length, least.length);
+    const shareList = count ? arena.allocate(count * 8) : 0, leastList = count ? arena.allocate(count * 4) : 0;
+    for (let index = 0; index < count; index++) {
+        arena.setFloat64(shareList + index * 8, shares[index] ?? 1);
+        arena.setUnsigned(leastList + index * 4, 4, BigInt(toU32(least[index] ?? 1)));
+    }
+    setNativeField(arena, address, type, "shares", shareList);
+    setNativeField(arena, address, type, "least", leastList);
+    setNativeField(arena, address, type, "count", count);
+    setNativeField(arena, address, type, "double_press_us", toU64(split.doublePressUs ?? 0n));
+    setNativeField(arena, address, type, "stacked", split.stacked ? 1 : 0);
+    setNativeField(arena, address, type, "ascii", split.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, split.style)));
+    return pointerSlot(arena, address);
+}
+function tableState(arena, state) {
+    const type = "ArgandTableState";
+    const address = arena.value(type);
+    setNativeField(arena, address, type, "selected", choiceIndex(state.selected));
+    setNativeField(arena, address, type, "first_row", toU32(state.firstRow ?? 0));
+    setNativeField(arena, address, type, "column", toU32(state.column ?? 0));
+    setNativeField(arena, address, type, "first_column", toU32(state.firstColumn ?? 0));
+    const sort = address + arena.api.field(type, "sort").offset;
+    setNativeField(arena, sort, "ArgandTableSort", "order", toU32(tableOrders.indexOf(state.sort?.order ?? "unsorted")));
+    setNativeField(arena, sort, "ArgandTableSort", "column", toU32(state.sort?.column ?? 0));
+    return address;
+}
+/** The binding's label, one unwrapped line, with a link, letters, or both. */
+function labelOptions(arena, value, style, link, letters) {
+    const address = arena.value("ArgandLabelOptions");
+    writeLabel(arena, address, value, style, link, letters);
+    return pointerSlot(arena, address);
+}
+function gradientTextOptions(arena, text) {
+    return gradientText(arena, text, label => writeLabel(arena, label, text.text, text.style ?? defaultStyle, text.link ?? "", text.letters ?? 0));
+}
+function writeLabel(arena, address, value, style, link, letters) {
+    const type = "ArgandLabelOptions", styleType = "ArgandLabelStyle";
+    copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "text").offset, arena.byteView(value));
+    copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "link").offset, arena.byteView(link));
+    setNativeField(arena, address, type, "letters", toU32(letters));
+    const native = address + arena.api.field(type, "style").offset;
+    const width = native + arena.api.field(styleType, "width").offset;
+    setNativeField(arena, width, "ArgandWidthPolicy", "ambiguous", 1);
+    setNativeField(arena, width, "ArgandWidthPolicy", "emoji", 2);
+    setNativeField(arena, native, styleType, "tab_stop", 4);
+    writeCellStyle(arena, native + arena.api.field(styleType, "color").offset, style);
+}
+function codeLanguages(arena, languages) {
+    const type = "ArgandCodeLanguage", size = arena.api.size(type);
+    const first = languages.length ? arena.allocate(languages.length * size) : 0;
+    languages.forEach((own, index) => {
+        const entry = first + index * size;
+        for (const [name, list] of [["names", own.names], ["keywords", own.keywords], ["types", own.types], ["constants", own.constants],
+            ["comments", own.comments], ["comment_pairs", own.commentPairs], ["strings", own.strings],
+            ["long_strings", own.longStrings], ["raw_strings", own.rawStrings], ["characters", own.characters],
+            ["marks", own.marks]])
+            copyNativeValue(arena, "ArgandByteView", entry + arena.api.field(type, name).offset, arena.byteView(list ?? ""));
+        for (const [name, set] of [["nested_comments", own.nestedComments], ["capital_types", own.capitalTypes], ["keys", own.keys],
+            ["any_case", own.anyCase]])
+            setNativeField(arena, entry, type, name, set ? 1 : 0);
+    });
+    return first;
+}
+function widthPolicy(arena, address, type, style) {
+    const width = address + arena.api.field(type, "width").offset;
+    setNativeField(arena, width, "ArgandWidthPolicy", "ambiguous", style.ambiguousWidth ?? 1);
+    setNativeField(arena, width, "ArgandWidthPolicy", "emoji", style.emojiWidth ?? 2);
+}
+function codeStyle(arena, style) {
+    const type = "ArgandCodeStyle", address = arena.value(type);
+    const first = address + arena.api.field(type, "foreground").offset;
+    [style.plain, style.comment, style.keyword, style.type, style.constant, style.string, style.number, style.name, style.function].forEach((color, index) => {
+        if (color)
+            arena.setUnsigned(first + 4 * index, 4, BigInt(packedColor(color)));
+    });
+    if (style.background)
+        setNativeField(arena, address, type, "background", packedColor(style.background));
+    if (style.numbers)
+        setNativeField(arena, address, type, "numbers", packedColor(style.numbers));
+    widthPolicy(arena, address, type, style);
+    return address;
+}
+function codeOptions(arena, code) {
+    const type = "ArgandCodeOptions", address = arena.value(type), languages = code.languages ?? [];
+    copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "text").offset, arena.byteView(code.text));
+    copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "language").offset, arena.byteView(code.language ?? ""));
+    setNativeField(arena, address, type, "languages", codeLanguages(arena, languages));
+    setNativeField(arena, address, type, "language_count", languages.length);
+    if (code.style)
+        setNativeField(arena, address, type, "style", codeStyle(arena, code.style));
+    setNativeField(arena, address, type, "wrap", code.wrap ? 1 : 0);
+    setNativeField(arena, address, type, "numbers", code.numbers ? 1 : 0);
+    setNativeField(arena, address, type, "first_number", toU32(code.firstNumber ?? 0));
+    setNativeField(arena, address, type, "tab_stop", toU32(code.tabStop ?? 0));
+    setNativeField(arena, address, type, "max_bytes", toU32(code.maxBytes ?? 0));
+    return pointerSlot(arena, address);
+}
+function markdownStyle(arena, style) {
+    const type = "ArgandMarkdownStyle", address = arena.value(type), headings = style.headings ?? [];
+    if (headings.length > 6)
+        throw new RangeError("There are six headings");
+    for (const [name, color] of [["text", style.text], ["marks", style.marks], ["strong", style.strong], ["emphasis", style.emphasis],
+        ["strike", style.strike], ["link", style.link], ["code", style.code], ["code_background", style.codeBackground],
+        ["background", style.background]])
+        if (color)
+            setNativeField(arena, address, type, name, packedColor(color));
+    const first = address + arena.api.field(type, "heading").offset;
+    headings.forEach((color, index) => arena.setUnsigned(first + 4 * index, 4, BigInt(packedColor(color))));
+    if (style.blocks)
+        setNativeField(arena, address, type, "blocks", codeStyle(arena, style.blocks));
+    widthPolicy(arena, address, type, style);
+    return address;
+}
+function markdownOptions(arena, markdown) {
+    const type = "ArgandMarkdownOptions", address = arena.value(type), languages = markdown.languages ?? [];
+    copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "text").offset, arena.byteView(markdown.text ?? ""));
+    setNativeField(arena, address, type, "open", markdown.open ? 1 : 0);
+    if (markdown.style)
+        setNativeField(arena, address, type, "style", markdownStyle(arena, markdown.style));
+    setNativeField(arena, address, type, "languages", codeLanguages(arena, languages));
+    setNativeField(arena, address, type, "language_count", languages.length);
+    setNativeField(arena, address, type, "ascii", markdown.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "tab_stop", toU32(markdown.tabStop ?? 0));
+    setNativeField(arena, address, type, "max_bytes", toU32(markdown.maxBytes ?? 0));
+    setNativeField(arena, address, type, "max_depth", toU32(markdown.maxDepth ?? 0));
+    setNativeField(arena, address, type, "max_columns", toU32(markdown.maxColumns ?? 0));
+    setNativeField(arena, address, type, "plain", markdown.plain ? 1 : 0);
+    return pointerSlot(arena, address);
+}
+function tableOptions(arena, table) {
+    const type = "ArgandTableOptions";
+    const address = arena.value(type);
+    const rows = table.rows ?? [];
+    const columns = toU32(table.columns.length);
+    const count = toU32(columns * rows.length);
+    if (rows.some(row => row.length !== columns))
+        throw new RangeError("Every row needs one cell per column");
+    const columnType = "ArgandTableColumn", columnSize = arena.api.size(columnType);
+    const specs = columns ? arena.allocate(columns * columnSize) : 0;
+    table.columns.forEach((column, index) => {
+        const entry = specs + index * columnSize;
+        const title = entry + arena.api.field(columnType, "title").offset;
+        copyNativeValue(arena, "ArgandByteView", title, arena.byteView(column.title));
+        setNativeField(arena, entry, columnType, "columns", toU32(column.width ?? 0));
+        setNativeField(arena, entry, columnType, "unsortable", Number(Boolean(column.unsortable)));
+        setNativeField(arena, entry, columnType, "align", toU32(placeAligns.indexOf(column.align ?? "start")));
+        setNativeField(arena, entry, columnType, "decimals", toU32(column.decimals ?? 0));
+        setNativeField(arena, entry, columnType, "numeric", Number(Boolean(column.numeric)));
+        setNativeField(arena, entry, columnType, "kind", toU32(tableKinds.indexOf(column.kind ?? "text")));
+        setRealField(arena, entry, columnType, "minimum", column.minimum ?? 0);
+        setRealField(arena, entry, columnType, "maximum", column.maximum ?? 0);
+        if (column.ink)
+            setNativeField(arena, entry, columnType, "ink", packedColor(column.ink));
+        setNativeField(arena, entry, columnType, "least", toU32(column.least ?? 0));
+        setNativeField(arena, entry, columnType, "hide", toU32(column.hide ?? 0));
+    });
+    const links = table.links;
+    if (links && (links.length !== rows.length || links.some(row => row.length !== columns)))
+        throw new RangeError("links has the shape of rows");
+    const views = (values) => {
+        const size = arena.api.size("ArgandByteView"), out = count ? arena.allocate(count * size) : 0;
+        let offset = out;
+        for (const row of values)
+            for (const value of row) {
+                copyNativeValue(arena, "ArgandByteView", offset, arena.byteView(value));
+                offset += size;
+            }
+        return out;
+    };
+    setNativeField(arena, address, type, "columns", specs);
+    setNativeField(arena, address, type, "column_count", columns);
+    setNativeField(arena, address, type, "cells", views(rows));
+    if (links)
+        setNativeField(arena, address, type, "links", views(links));
+    setNativeField(arena, address, type, "cell_count", count);
+    setNativeField(arena, address, type, "row_count", toU32(table.page?.rowCount ?? rows.length));
+    setNativeField(arena, address, type, "page_start", toU32(table.page?.start ?? 0));
+    setNativeField(arena, address, type, "paged", Number(table.page !== undefined));
+    setNativeField(arena, address, type, "preferred_rows", toU32(table.preferredRows ?? 0));
+    setNativeField(arena, address, type, "max_columns", toU32(table.maxColumns ?? 0));
+    setNativeField(arena, address, type, "max_loaded_rows", toU32(table.maxLoadedRows ?? 0));
+    setNativeField(arena, address, type, "max_cell_bytes", toU32(table.maxCellBytes ?? 0));
+    setNativeField(arena, address, type, "ascii", table.ascii ? 1 : 0);
+    setNativeField(arena, address, type, "position", table.position ? 1 : 0);
+    if (table.linkForeground)
+        setNativeField(arena, address, type, "link_foreground", packedColor(table.linkForeground));
+    setNativeField(arena, address, type, "header_letters", toU32(table.headerLetters ?? 0));
+    if (table.source)
+        setNativeField(arena, address, type, "source", rowSourceHandle(arena, table.source));
+    setNativeField(arena, address, type, "follow", table.follow ? 1 : 0);
+    const states = table.states ?? [], markType = "ArgandTableStateMark", marks = valueArray(arena, markType, states.length);
+    states.forEach((state, index) => {
+        const entry = marks + index * arena.api.size(markType);
+        setTextField(arena, entry, markType, "name", state.name);
+        setTextField(arena, entry, markType, "mark", state.mark ?? "");
+        if (state.ink)
+            setNativeField(arena, entry, markType, "ink", packedColor(state.ink));
+    });
+    setNativeField(arena, address, type, "states", marks);
+    setNativeField(arena, address, type, "state_count", states.length);
+    setNativeField(arena, address, type, "select_cells", table.selectCells ? 1 : 0);
+    setNativeField(arena, address, type, "sideways", table.sideways ? 1 : 0);
+    setNativeField(arena, address, type, "pinned_columns", toU32(table.pinnedColumns ?? 0));
+    setNativeField(arena, address, type, "resizable", table.resizable ? 1 : 0);
+    setNativeField(arena, address, type, "bare", table.bare ? 1 : 0);
+    if (table.state !== undefined)
+        setNativeField(arena, address, type, "state", tableState(arena, table.state));
+    if (table.style !== undefined) {
+        const styleType = "ArgandTableStyle", style = arena.value(styleType);
+        for (const [name, colors] of [["header", table.style.focused], ["normal", table.style.normal],
+            ["selected", table.style.engaged]])
+            writeCellStyle(arena, style + arena.api.field(styleType, name).offset, colors);
+        const width = style + arena.api.field(styleType, "width").offset;
+        setNativeField(arena, width, "ArgandWidthPolicy", "ambiguous", table.style.ambiguousWidth ?? 1);
+        setNativeField(arena, width, "ArgandWidthPolicy", "emoji", table.style.emojiWidth ?? 2);
+        setNativeField(arena, address, type, "style", style);
+    }
     return pointerSlot(arena, address);
 }
 function progressOptions(arena, progress) {
@@ -3417,6 +3921,17 @@ function ownedInputDecoder(runtime, handle) {
         expectCursorReport: expected => use((arena, decoder) => {
             arena.result("argand_input_expect_cursor_report", decoder, boolSlot(arena, expected));
         }),
+        askPictures: (now, write) => use((arena, decoder) => withAnsiWriter(runtime, write, (writer, context) => arena.result("argand_pictures_ask_terminal", decoder, timeSlot(arena, now), pointerSlot(arena, writer), pointerSlot(arena, context)))),
+        picturesAnswered: (now, write, pictures = {}) => use((arena, decoder) => withAnsiWriter(runtime, write, (writer, context) => {
+            const type = "ArgandTerminalPictures", out = arena.value(type), answer = arena.value("ArgandTerminalAnswer");
+            writeTerminalPictures(runtime, arena, out, pictures);
+            arena.result("argand_pictures_answered", decoder, timeSlot(arena, now), pointerSlot(arena, writer), pointerSlot(arena, context), pointerSlot(arena, answer), pointerSlot(arena, out));
+            const small = (name) => nativeField(arena, out, type, name), size = (name) => nativeSize(arena, out + arena.api.field(type, name).offset);
+            return { answer: ["unasked", "waiting", "answered", "silent"][Number(arena.unsigned(answer, arena.api.size("ArgandTerminalAnswer")))],
+                pictures: { way: pictureWays[small("way")], cell: size("cell"), stepPixels: small("step_pixels"), mostPixels: small("most_pixels"),
+                    terminalBytes: small("terminal_bytes"), firstId: small("first_id"), tmux: small("tmux") !== 0, colors: small("colors"),
+                    imagePixels: size("image_pixels") } };
+        })),
         cancel: (now, reason) => use((arena, decoder) => {
             const out = arena.value("ArgandEvent");
             arena.result("argand_input_cancel", decoder, timeSlot(arena, now), enumSlot(arena, "ArgandCancelReason", reason), pointerSlot(arena, out));
@@ -3451,8 +3966,10 @@ function ownedParticleEmitter(runtime, handle) {
     particleEmitterSources.set(emitter, source);
     return emitter;
 }
+/* sizeof(WasmInput) of native/bridge.c. */
+const inputBytes = 96;
 function storeInput(runtime, address, now, input) {
-    new Uint8Array(runtime.native.memory.buffer, address, 72).fill(0);
+    new Uint8Array(runtime.native.memory.buffer, address, inputBytes).fill(0);
     const word = (offset, value) => runtime.view().setUint32(address + offset, toU32(value), true);
     const coordinate = (offset, value) => runtime.view().setInt32(address + offset, toI32(value), true);
     const identity = (offset, value) => runtime.view().setBigUint64(address + offset, toU64(value), true);
@@ -3463,6 +3980,7 @@ function storeInput(runtime, address, now, input) {
             word(20, input.key.code);
             word(24, input.key.state ?? KeyState.press);
             word(28, input.key.modifiers ?? 0);
+            word(72, input.key.place ?? 0);
             return input.text ?? "";
         case EventKind.text:
         case EventKind.paste:
@@ -3475,6 +3993,9 @@ function storeInput(runtime, address, now, input) {
             word(28, input.modifiers ?? 0);
             word(32, input.button ?? 0);
             word(36, input.pressed ?? 0);
+            word(76, input.device ?? 0);
+            for (const [index, value] of [input.pressure ?? 0, input.way?.x ?? 0, input.way?.y ?? 0].entries())
+                runtime.view().setFloat32(address + 80 + 4 * index, value, true);
             if (at) {
                 word(40, 1);
                 coordinate(44, at.x);
@@ -3495,10 +4016,15 @@ function storeInput(runtime, address, now, input) {
             coordinate(48, input.at.y);
             coordinate(52, input.dx);
             coordinate(56, input.dy);
+            word(92, input.cells ? 1 : 0);
             break;
         case EventKind.resize:
             word(60, input.size.columns);
             word(64, input.size.rows);
+            break;
+        case EventKind.copy:
+        case EventKind.cut:
+        case EventKind.selectAll:
             break;
     }
     return "";
@@ -3513,15 +4039,33 @@ function createOffscreen(runtime, size) {
         return new OwnedOffscreenFrame(runtime, arena.pointer(out));
     });
 }
+function writeTerminalPictures(runtime, arena, address, pictures) {
+    const type = "ArgandTerminalPictures", way = pictureWays.indexOf(pictures.way ?? "characters");
+    if (way < 0)
+        throw runtime.failure(1);
+    setNativeField(arena, address, type, "way", way);
+    for (const [field, value] of [["step_pixels", pictures.stepPixels], ["most_pixels", pictures.mostPixels], ["terminal_bytes", pictures.terminalBytes],
+        ["first_id", pictures.firstId], ["colors", pictures.colors]])
+        setNativeField(arena, address, type, field, toU32(value ?? 0));
+    setNativeField(arena, address, type, "tmux", pictures.tmux ? 1 : 0);
+    if (pictures.cell)
+        writeNativeSize(arena, address + arena.api.field(type, "cell").offset, pictures.cell);
+    if (pictures.imagePixels)
+        writeNativeSize(arena, address + arena.api.field(type, "image_pixels").offset, pictures.imagePixels);
+}
 function ansiOptions(runtime, arena, options) {
     const type = "ArgandAnsiPresenter", address = arena.value(type);
     const capsType = "ArgandTerminalCapabilities", caps = address + arena.api.field(type, "capabilities").offset;
     const settings = options.capabilities;
     setNativeField(arena, caps, capsType, "color", enumCode(runtime, terminalColors, settings.color ?? "mono"));
     for (const [field, value] of [["interactive", settings.interactive], ["utf8", settings.utf8], ["pointer", settings.pointer],
-        ["bracketed_paste", settings.bracketedPaste]]) {
+        ["bracketed_paste", settings.bracketedPaste], ["links", settings.links]]) {
         setNativeField(arena, caps, capsType, field, value ? 1 : 0);
     }
+    setNativeField(arena, caps, capsType, "link_bytes", toU32(settings.linkBytes ?? 0));
+    setNativeField(arena, caps, capsType, "letters", toU32(settings.letters ?? 0));
+    if (settings.pictures)
+        writeTerminalPictures(runtime, arena, caps + arena.api.field(capsType, "pictures").offset, settings.pictures);
     const glyphBit = (name) => Number(arena.api.constant(name));
     setNativeField(arena, caps, capsType, "glyphs", (settings.halfBlocks ? glyphBit("ARGAND_GLYPH_SET_HALF_BLOCKS") : 0) |
         (settings.braille ? glyphBit("ARGAND_GLYPH_SET_BRAILLE") : 0));
@@ -3541,39 +4085,95 @@ function ansiOptions(runtime, arena, options) {
     }
     return address;
 }
-function writeAnsi(runtime, frame, now, options, write) {
+/** Lend a writer to one native call as a function and its context. A cause of its own comes before what it led to. */
+function withAnsiWriter(runtime, write, call) {
     if (typeof write !== "function")
         throw runtime.failure(1);
-    runtime.raw.withArena(arena => {
-        const args = new FrameArguments(runtime, arena);
-        try {
-            const native = args.frame(frame), context = ansiOptions(runtime, arena, options);
-            const handler = args.callback(runtime.raw.callbacks({
-                ArgandOutputWrite(callback) {
-                    const bytes = readByteViewBytes(callback.arena, callback.argument(0));
-                    synchronousCompositionValue(write(bytes), "ANSI writer must complete synchronously");
-                },
-            }));
-            setNativeField(arena, context, "ArgandAnsiPresenter", "write", handler.function("ArgandOutputWrite"));
-            setNativeField(arena, context, "ArgandAnsiPresenter", "write_context", handler.context);
-            try {
-                arena.result("argand_ansi_present", pointerSlot(arena, context), pointerSlot(arena, native), pointerSlot(arena, 0), timeSlot(arena, now));
-            }
-            catch (error) {
-                const failures = handler.takeErrors();
-                if (failures.length)
-                    throw failures[0];
-                throw error;
-            }
-        }
-        finally {
-            args.close();
-        }
+    const handler = runtime.raw.callbacks({
+        ArgandOutputWrite(callback) {
+            const bytes = readByteViewBytes(callback.arena, callback.argument(0));
+            synchronousCompositionValue(write(bytes), "ANSI writer must complete synchronously");
+        },
     });
+    try {
+        return call(handler.function("ArgandOutputWrite"), handler.context);
+    }
+    catch (error) {
+        const failures = handler.takeErrors();
+        if (failures.length)
+            throw failures[0];
+        throw error;
+    }
+    finally {
+        handler.close();
+    }
+}
+/** An ArgandAnsiPresenter for one call. */
+function withAnsiPresenter(runtime, arena, options, write, call) {
+    return withAnsiWriter(runtime, write, (writer, context) => {
+        const presenter = ansiOptions(runtime, arena, options);
+        setNativeField(arena, presenter, "ArgandAnsiPresenter", "write", writer);
+        setNativeField(arena, presenter, "ArgandAnsiPresenter", "write_context", context);
+        return call(pointerSlot(arena, presenter));
+    });
+}
+function withFrame(runtime, arena, frame, call) {
+    const args = new FrameArguments(runtime, arena);
+    try {
+        return call(pointerSlot(arena, args.frame(frame)));
+    }
+    finally {
+        args.close();
+    }
+}
+function writeAnsi(runtime, frame, now, options, write) {
+    runtime.raw.withArena(arena => withFrame(runtime, arena, frame, native => withAnsiPresenter(runtime, arena, options, write, presenter => arena.result("argand_ansi_present", presenter, native, pointerSlot(arena, 0), timeSlot(arena, now)))));
+}
+function ownedAnsiDiff(runtime) {
+    const { use, close } = ownedNativeSource(runtime, runtime.raw.withArena(arena => {
+        const out = arena.value("pointer");
+        arena.result("argand_ansi_diff_create", pointerSlot(arena, 0), pointerSlot(arena, out));
+        return arena.pointer(out);
+    }), "argand_ansi_diff_destroy");
+    return Object.freeze({
+        present: (frame, options, write, synchronized = true) => use((arena, diff) => withFrame(runtime, arena, frame, native => withAnsiPresenter(runtime, arena, options, write, presenter => arena.result("argand_ansi_diff_present", diff, presenter, native, pointerSlot(arena, 0), boolSlot(arena, synchronized))))),
+        get pending() {
+            return use((arena, diff) => readTruth(arena, arena.call("argand_ansi_diff_pending", diff)));
+        },
+        get stats() {
+            return use((arena, diff) => {
+                const type = "ArgandAnsiDiffStats", out = arena.call("argand_ansi_diff_stats", diff);
+                const big = (name) => unsignedNativeField(arena, out, type, name), small = (name) => nativeField(arena, out, type, name);
+                return { frames: big("frames"), bytes: big("bytes"), cellsChanged: big("cells_changed"), lastBytes: small("last_bytes"),
+                    lastCellsChanged: small("last_cells_changed"), pictures: big("pictures"), pictureBytes: big("picture_bytes"),
+                    pictureWay: pictureWays[small("picture_way")] };
+            });
+        },
+        invalidate: () => use((arena, diff) => { arena.call("argand_ansi_diff_invalidate", diff); }),
+        setTolerance: levels => use((arena, diff) => {
+            const near = arena.value("uint8_t");
+            if (toU32(levels) > 255)
+                throw runtime.failure(1);
+            arena.setUnsigned(near, 1, BigInt(levels));
+            arena.result("argand_ansi_diff_set_tolerance", diff, near);
+        }),
+        dropPictures: (options, write) => use((arena, diff) => withAnsiPresenter(runtime, arena, options, write, presenter => arena.result("argand_ansi_diff_drop_pictures", diff, presenter))),
+        close,
+    });
+}
+function boundsSlot(arena, bounds) {
+    const out = arena.value("ArgandCellRect");
+    writeNativeBounds(arena, out, bounds);
+    return out;
 }
 function ownerSlot(arena, owner) {
     const out = arena.value("ArgandOwnerToken");
     arena.setUnsigned(out, arena.api.size("ArgandOwnerToken"), toU64(owner));
+    return out;
+}
+function u32Slot(arena, value) {
+    const out = arena.value("uint32_t");
+    arena.setUnsigned(out, 4, BigInt(toU32(value)));
     return out;
 }
 function glyphColumns(runtime, arena, columns) {
@@ -3663,6 +4263,27 @@ function graphViewOptions(runtime, arena, graph) {
         }
         setNativeField(arena, address, type, "labels", start);
         setNativeField(arena, address, type, "label_count", count);
+    }
+    if (graph.edgeLooks) {
+        const count = toU32(graph.edgeLooks.length), lookType = "ArgandGraphEdgeLook";
+        if (count > graph.edges.length)
+            throw runtime.failure(1);
+        const start = valueArray(arena, lookType, count), size = arena.api.size(lookType);
+        for (let index = 0; index < count; index++) {
+            const { edge, color, weight, label, pulseUs, pulsePhase, pulseColor } = graph.edgeLooks[index], look = start + size * index;
+            setNativeField(arena, look, lookType, "edge", toU64(edge));
+            if (color !== undefined)
+                setNativeField(arena, look, lookType, "color", packedColor(color));
+            arena.setFloat64(look + arena.api.field(lookType, "weight").offset, weight ?? 0);
+            if (label !== undefined)
+                copyNativeValue(arena, "ArgandByteView", look + arena.api.field(lookType, "label").offset, arena.byteView(label));
+            setNativeField(arena, look, lookType, "pulse_us", toU64(pulseUs ?? 0n));
+            arena.setFloat64(look + arena.api.field(lookType, "pulse_phase").offset, pulsePhase ?? 0);
+            if (pulseColor !== undefined)
+                setNativeField(arena, look, lookType, "pulse_color", packedColor(pulseColor));
+        }
+        setNativeField(arena, address, type, "edge_looks", start);
+        setNativeField(arena, address, type, "edge_look_count", count);
     }
     return pointerSlot(arena, address);
 }
@@ -3942,8 +4563,25 @@ class OwnedOffscreenFrame {
                 lead: nativeCellPoint(arena, out + arena.api.field(type, "lead").offset),
                 columns: nativeField(arena, out, type, "glyph_columns"),
                 style: readCellStyle(arena, out + arena.api.field(type, "style").offset),
+                link: readByteView(this.#runtime, arena, out + arena.api.field(type, "link").offset),
+                letters: nativeField(arena, out, type, "letters"),
             };
         });
+    }
+    links() {
+        return this.#call(readLinks);
+    }
+    picture(at) {
+        return this.#call((arena, frame) => readPicture(this.#runtime.raw, arena, frame, at, code => this.#runtime.failure(code)));
+    }
+    copy() {
+        return this.#call((arena, frame) => copyFrame(arena, frame, handle => new OwnedOffscreenFrame(this.#runtime, handle)));
+    }
+    link(address) {
+        this.#call((arena, frame) => arena.result("argand_frame_link", frame, arena.byteView(address)));
+    }
+    letters(letters) {
+        this.#call((arena, frame) => arena.result("argand_frame_letters", frame, u32Slot(arena, letters)));
     }
     background(at) {
         return this.#call((arena, frame) => {
@@ -4149,6 +4787,31 @@ class OwnedSurface {
             arena.result("argand_surface_glyph", view, cellPointSlot(arena, at), arena.byteView(glyph), glyphColumns(this.#runtime, arena, columns), value, ownerSlot(arena, owner));
         });
     }
+    link(address) {
+        this.#call((arena, view) => arena.result("argand_surface_link", view, arena.byteView(address)));
+    }
+    letters(letters) {
+        this.#call((arena, view) => arena.result("argand_surface_letters", view, u32Slot(arena, letters)));
+    }
+    picture(bounds, picture, paint = {}, owner = 0n) {
+        const failure = (code) => this.#runtime.failure(code);
+        this.#call((arena, view) => arena.result("argand_surface_picture", view, boundsSlot(arena, bounds), pointerSlot(arena, pictureHandle(this.#runtime.raw, picture, failure)), picturePaint(arena, paint, failure), ownerSlot(arena, owner)));
+    }
+    fillGradient(bounds, fill) {
+        this.#call((arena, view) => arena.result("argand_surface_fill_gradient", view, boundsSlot(arena, bounds), gradientFill(arena, fill)));
+    }
+    glass(bounds, glass, owner = 0n) {
+        this.#call((arena, view) => arena.result("argand_surface_glass", view, boundsSlot(arena, bounds), glassPointer(arena, glass), ownerSlot(arena, owner)));
+    }
+    blendFill(bounds, color, composite, owner = 0n) {
+        this.#call((arena, view) => arena.result("argand_surface_blend_fill", view, boundsSlot(arena, bounds), rgbaSlot(arena, color), compositePointer(arena, composite), ownerSlot(arena, owner)));
+    }
+    blendCells(bounds, cells, composite, owner = 0n) {
+        if (cells.length !== bounds.size.columns * bounds.size.rows) {
+            throw new RangeError(`${bounds.size.columns} by ${bounds.size.rows} cells are not ${cells.length}`);
+        }
+        this.#call((arena, view) => arena.result("argand_surface_blend_cells", view, boundsSlot(arena, bounds), blendedCells(arena, cells), compositePointer(arena, composite), ownerSlot(arena, owner)));
+    }
     eraseGlyph(at) {
         this.#call((arena, view) => arena.result("argand_surface_erase_glyph", view, cellPointSlot(arena, at)));
     }
@@ -4189,6 +4852,8 @@ class OwnedSurface {
                 const mask = layer.mask;
                 if (mask)
                     setNativeField(arena, out, type, "mask", nativeSurfaceMask(arena, mask));
+                if (layer.composite)
+                    setNativeField(arena, out, type, "composite", arena.pointer(compositePointer(arena, layer.composite)));
                 writeSurfaceOwners(batch, out, type, layer.owners);
             });
         });
@@ -4217,7 +4882,7 @@ class PublishedFrame {
         }));
     }
     cell(at) {
-        return this.useTree(tree => this.runtime.withBuffer(40, out => {
+        return this.useTree(tree => this.runtime.withBuffer(48, out => {
             this.runtime.check(this.runtime.native.argand_wasm_tree_frame_cell(tree, toI32(at.x), toI32(at.y), out));
             const data = this.runtime.view();
             return {
@@ -4226,8 +4891,19 @@ class PublishedFrame {
                 lead: { x: data.getInt32(out + 16, true), y: data.getInt32(out + 20, true) },
                 columns: data.getUint32(out + 24, true),
                 style: { foreground: colorAt(data, out + 28), background: colorAt(data, out + 32) },
+                link: this.runtime.decode(data.getUint32(out + 36, true), data.getUint32(out + 40, true)),
+                letters: data.getUint32(out + 44, true),
             };
         }));
+    }
+    links() {
+        return this.useTree(tree => this.runtime.raw.withArena(arena => readLinks(arena, arena.call("argand_tree_frame", pointerSlot(arena, tree)))));
+    }
+    picture(at) {
+        return this.useTree(tree => this.runtime.raw.withArena(arena => readPicture(this.runtime.raw, arena, arena.call("argand_tree_frame", pointerSlot(arena, tree)), at, code => this.runtime.failure(code))));
+    }
+    copy() {
+        return this.useTree(tree => this.runtime.raw.withArena(arena => copyFrame(arena, arena.call("argand_tree_frame", pointerSlot(arena, tree)), handle => new OwnedOffscreenFrame(this.runtime, handle))));
     }
 }
 class OwnedTree {
@@ -4563,7 +5239,10 @@ class OwnedTree {
             arena.result("argand_rule_set", scope.handle(), scope.node(node), ruleOptions(arena, rule));
         });
     }
-    mountLabel(value, options = {}, style = defaultStyle) {
+    mountLabel(value, options = {}, style = defaultStyle, link = "", letters = 0) {
+        if (link.length || letters) {
+            return this.#mountStock("argand_label_mount", options, arena => [labelOptions(arena, value, style, link, letters)]);
+        }
         return this.#mount(options, (tree, slot, generation, out) => this.runtime.withBytes(value, (address, count) => this.runtime.native.argand_wasm_tree_mount_label(tree, slot, generation, mountFlags(options), address, count, packedColor(style.foreground), packedColor(style.background), out)));
     }
     #mountStockResult(scope, name, options, values) {
@@ -4628,6 +5307,283 @@ class OwnedTree {
     #setControlFlag(setter, node, value) {
         this.withNative(scope => scope.arena.result(setter, scope.handle(), scope.node(node), boolSlot(scope.arena, value)));
     }
+    mountMenu(menu, options = {}) {
+        return this.#mountStock("argand_menu_mount", options, arena => [menuOptions(arena, menu)]);
+    }
+    configureMenu(node, menu) {
+        this.withNative(scope => scope.arena.result("argand_menu_configure", scope.handle(), scope.node(node), menuOptions(scope.arena, menu)));
+    }
+    openMenuAt(node, x, y) {
+        this.withNative(scope => {
+            const point = scope.arena.value("ArgandCellPoint");
+            setNativeField(scope.arena, point, "ArgandCellPoint", "x", x | 0);
+            setNativeField(scope.arena, point, "ArgandCellPoint", "y", y | 0);
+            scope.arena.result("argand_menu_open_at", scope.handle(), scope.node(node), point);
+        });
+    }
+    closeMenu(node) {
+        this.withNative(scope => scope.arena.result("argand_menu_close", scope.handle(), scope.node(node)));
+    }
+    menu(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandMenuState";
+            const out = arena.value(type);
+            arena.result("argand_menu_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const highlighted = nativeField(arena, out, type, "highlighted");
+            return { open: nativeField(arena, out, type, "open"), highlighted: highlighted === choiceNone ? undefined : highlighted,
+                active: nativeField(arena, out, type, "active") !== 0 };
+        });
+    }
+    mountPaletteCommand(palette, options = {}) {
+        return this.#mountStock("argand_palette_command_mount", options, arena => [paletteCommandOptions(arena, palette)]);
+    }
+    configurePaletteCommand(node, palette) {
+        this.withNative(scope => scope.arena.result("argand_palette_command_configure", scope.handle(), scope.node(node), paletteCommandOptions(scope.arena, palette)));
+    }
+    setPaletteQuery(node, query) {
+        this.withNative(scope => scope.arena.result("argand_palette_command_set_query", scope.handle(), scope.node(node), scope.arena.byteView(query)));
+    }
+    paletteQuery(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const out = arena.value("ArgandByteView");
+            arena.result("argand_palette_command_query", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return readByteView(this.runtime, arena, out);
+        });
+    }
+    paletteCommand(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandPaletteCommandState";
+            const out = arena.value(type);
+            arena.result("argand_palette_command_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const highlighted = nativeField(arena, out, type, "highlighted");
+            return { commands: nativeField(arena, out, type, "commands"), matches: nativeField(arena, out, type, "matches"),
+                highlighted: highlighted === choiceNone ? undefined : highlighted };
+        });
+    }
+    paletteMatches(node) {
+        const matches = this.paletteCommand(node).matches;
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const out = arena.value("size_t"), at = arena.value("size_t");
+            const found = [];
+            for (let rank = 0; rank < matches; rank++) {
+                arena.setUnsigned(at, arena.api.size("size_t"), BigInt(rank));
+                arena.result("argand_palette_command_match", scope.handle(), scope.node(node), at, pointerSlot(arena, out));
+                found.push(Number(arena.unsigned(out, arena.api.size("size_t"))));
+            }
+            return found;
+        });
+    }
+    mountTabs(tabs, options = {}) {
+        return this.#mountStock("argand_tabs_mount", options, arena => [tabsOptions(arena, tabs)]);
+    }
+    configureTabs(node, tabs) {
+        this.withNative(scope => scope.arena.result("argand_tabs_configure", scope.handle(), scope.node(node), tabsOptions(scope.arena, tabs)));
+    }
+    selectTab(node, index) {
+        this.withNative(scope => {
+            const arena = scope.arena;
+            const at = arena.value("size_t");
+            arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(index)));
+            arena.result("argand_tabs_select", scope.handle(), scope.node(node), at);
+        });
+    }
+    tabs(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandTabsState";
+            const out = arena.value(type);
+            arena.result("argand_tabs_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const highlighted = nativeField(arena, out, type, "highlighted");
+            return { selected: nativeField(arena, out, type, "selected"), hidden: nativeField(arena, out, type, "hidden"),
+                highlighted: highlighted === choiceNone ? undefined : highlighted, open: nativeField(arena, out, type, "open") !== 0 };
+        });
+    }
+    mountToasts(toasts = {}, options = {}) {
+        return this.#mountStock("argand_toasts_mount", options, arena => [toastsOptions(arena, toasts)]);
+    }
+    configureToasts(node, toasts = {}) {
+        this.withNative(scope => scope.arena.result("argand_toasts_configure", scope.handle(), scope.node(node), toastsOptions(scope.arena, toasts)));
+    }
+    postToast(node, card, lasts = 0n) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const time = arena.value("ArgandTimeUs");
+            arena.setUnsigned(time, 8, toU64(lasts));
+            const out = arena.value("ArgandNodeId");
+            arena.result("argand_toasts_post", scope.handle(), scope.node(node), notificationOptions(this.runtime, arena, card), time, pointerSlot(arena, out));
+            return scope.adopt(out);
+        });
+    }
+    toasts(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandToastsState";
+            const out = arena.value(type);
+            arena.result("argand_toasts_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { shown: nativeField(arena, out, type, "shown"), waiting: nativeField(arena, out, type, "waiting") };
+        });
+    }
+    mountPages(pages, options = {}) {
+        return this.#mountStock("argand_pages_mount", options, arena => [pagesOptions(arena, pages)]);
+    }
+    configurePages(node, pages) {
+        this.withNative(scope => scope.arena.result("argand_pages_configure", scope.handle(), scope.node(node), pagesOptions(scope.arena, pages)));
+    }
+    setPage(node, page) {
+        this.withNative(scope => {
+            const arena = scope.arena;
+            const at = arena.value("size_t");
+            arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(page)));
+            arena.result("argand_pages_set", scope.handle(), scope.node(node), at);
+        });
+    }
+    pages(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandPagesState";
+            const out = arena.value(type);
+            arena.result("argand_pages_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { current: nativeField(arena, out, type, "current"), count: nativeField(arena, out, type, "count") };
+        });
+    }
+    mountBreadcrumb(breadcrumb, options = {}) {
+        return this.#mountStock("argand_breadcrumb_mount", options, arena => [breadcrumbOptions(arena, breadcrumb)]);
+    }
+    configureBreadcrumb(node, breadcrumb) {
+        this.withNative(scope => scope.arena.result("argand_breadcrumb_configure", scope.handle(), scope.node(node), breadcrumbOptions(scope.arena, breadcrumb)));
+    }
+    breadcrumb(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandBreadcrumbState";
+            const out = arena.value(type);
+            arena.result("argand_breadcrumb_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const highlighted = nativeField(arena, out, type, "highlighted");
+            return { current: nativeField(arena, out, type, "current"), hiddenFrom: nativeField(arena, out, type, "hidden_from"),
+                hiddenTo: nativeField(arena, out, type, "hidden_to"), highlighted: highlighted === choiceNone ? undefined : highlighted,
+                open: nativeField(arena, out, type, "open") !== 0 };
+        });
+    }
+    mountAccordion(accordion, options = {}) {
+        return this.#mountStock("argand_accordion_mount", options, arena => [accordionOptions(arena, accordion)]);
+    }
+    configureAccordion(node, accordion) {
+        this.withNative(scope => scope.arena.result("argand_accordion_configure", scope.handle(), scope.node(node), accordionOptions(scope.arena, accordion)));
+    }
+    setSection(node, index, open) {
+        this.withNative(scope => {
+            const arena = scope.arena;
+            const at = arena.value("size_t");
+            arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(index)));
+            arena.result("argand_accordion_set", scope.handle(), scope.node(node), at, boolSlot(arena, open));
+        });
+    }
+    sectionOpen(node, index) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const at = arena.value("size_t"), out = arena.value("_Bool");
+            arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(index)));
+            arena.result("argand_accordion_is_open", scope.handle(), scope.node(node), at, pointerSlot(arena, out));
+            return arena.unsigned(out, arena.api.size("_Bool")) !== 0n;
+        });
+    }
+    accordion(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandAccordionState";
+            const out = arena.value(type);
+            arena.result("argand_accordion_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { current: nativeField(arena, out, type, "current"), opened: nativeField(arena, out, type, "opened") };
+        });
+    }
+    mountSlider(slider, options = {}) {
+        return this.#mountStock("argand_slider_mount", options, arena => [sliderOptions(arena, slider)]);
+    }
+    configureSlider(node, slider) {
+        this.withNative(scope => scope.arena.result("argand_slider_configure", scope.handle(), scope.node(node), sliderOptions(scope.arena, slider)));
+    }
+    setSlider(node, value, high = value) {
+        this.withNative(scope => {
+            const arena = scope.arena;
+            const low = arena.value("double"), top = arena.value("double");
+            arena.setFloat64(low, value);
+            arena.setFloat64(top, high);
+            arena.result("argand_slider_set", scope.handle(), scope.node(node), low, top);
+        });
+    }
+    slider(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandSliderState";
+            const out = arena.value(type);
+            arena.result("argand_slider_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { value: arena.float64(out + arena.api.field(type, "value").offset),
+                high: arena.float64(out + arena.api.field(type, "high").offset), thumb: nativeField(arena, out, type, "thumb"),
+                held: nativeField(arena, out, type, "dragged"), typing: nativeField(arena, out, type, "typing") !== 0 };
+        });
+    }
+    mountSplit(split, options = {}) {
+        return this.#mountStock("argand_split_mount", options, arena => [splitOptions(arena, split)]);
+    }
+    configureSplit(node, split) {
+        this.withNative(scope => scope.arena.result("argand_split_configure", scope.handle(), scope.node(node), splitOptions(scope.arena, split)));
+    }
+    setSplit(node, shares) {
+        this.withNative(scope => {
+            const arena = scope.arena;
+            const list = shares.length ? arena.allocate(shares.length * 8) : 0;
+            shares.forEach((share, index) => arena.setFloat64(list + index * 8, share));
+            arena.result("argand_split_set", scope.handle(), scope.node(node), pointerSlot(arena, list), sizeSlot(arena, shares.length));
+        });
+    }
+    split(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandSplitState";
+            const out = arena.value(type);
+            arena.result("argand_split_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const held = nativeField(arena, out, type, "dragged");
+            return { parts: nativeField(arena, out, type, "parts"), edge: nativeField(arena, out, type, "edge"),
+                held: held === choiceNone ? undefined : held };
+        });
+    }
+    mountTooltips(tooltips = {}, options = {}) {
+        return this.#mountStock("argand_tooltips_mount", { hitTestable: true, ...options, focusable: false }, arena => [tooltipOptions(arena, tooltips)]);
+    }
+    configureTooltips(node, tooltips) {
+        this.withNative(scope => scope.arena.result("argand_tooltips_configure", scope.handle(), scope.node(node), tooltipOptions(scope.arena, tooltips)));
+    }
+    setTooltip(host, node, text) {
+        this.withNative(scope => scope.arena.result("argand_tooltip_set", scope.handle(), scope.node(host), scope.node(node), scope.arena.byteView(text)));
+    }
+    tooltips(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena;
+            const type = "ArgandTooltipState";
+            const out = arena.value(type);
+            arena.result("argand_tooltips_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { showing: this.#intentSource(arena, out + arena.api.field(type, "showing").offset),
+                waiting: this.#intentSource(arena, out + arena.api.field(type, "waiting").offset),
+                tips: nativeField(arena, out, type, "tips") };
+        });
+    }
+    splitSizes(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena, sizeT = arena.api.size("size_t");
+            const count = arena.value("size_t");
+            arena.result("argand_split_sizes", scope.handle(), scope.node(node), pointerSlot(arena, 0), sizeSlot(arena, 0), pointerSlot(arena, count));
+            const parts = Number(arena.unsigned(count, sizeT));
+            if (parts === 0)
+                return [];
+            const list = arena.allocate(parts * 4);
+            arena.result("argand_split_sizes", scope.handle(), scope.node(node), pointerSlot(arena, list), sizeSlot(arena, parts), pointerSlot(arena, count));
+            return Array.from({ length: parts }, (_, index) => Number(arena.unsigned(list + index * 4, 4)));
+        });
+    }
     mountChoice(choice, options = {}) {
         return this.#mountStock("argand_choice_mount", options, arena => [choiceOptions(arena, choice)]);
     }
@@ -4651,6 +5607,140 @@ class OwnedTree {
             const index = arena.value("size_t");
             arena.setUnsigned(index, arena.api.size("size_t"), BigInt(choiceIndex(selected)));
             arena.result("argand_choice_set", scope.handle(), scope.node(node), index);
+        });
+    }
+    mountTable(table, options = {}) {
+        return this.#mountStock("argand_table_mount", options, arena => [tableOptions(arena, table)]);
+    }
+    configureTable(node, table) {
+        this.withNative(scope => scope.arena.result("argand_table_configure", scope.handle(), scope.node(node), tableOptions(scope.arena, table)));
+    }
+    setTable(node, state) {
+        this.withNative(scope => scope.arena.result("argand_table_set", scope.handle(), scope.node(node), tableState(scope.arena, state)));
+    }
+    table(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena, type = "ArgandTableView", stateType = "ArgandTableState";
+            const out = arena.value(type);
+            arena.result("argand_table_view", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const state = out + arena.api.field(type, "state").offset;
+            const selected = nativeField(arena, state, stateType, "selected");
+            const order = state + arena.api.field(stateType, "sort").offset;
+            return { firstRow: nativeField(arena, out, type, "first_row"), visibleRows: nativeField(arena, out, type, "visible_rows"),
+                rows: nativeField(arena, out, type, "rows"), sorting: nativeField(arena, out, type, "sorting") !== 0,
+                state: { selected: selected === choiceNone ? undefined : selected, firstRow: nativeField(arena, state, stateType, "first_row"),
+                    sort: { order: tableOrders[nativeField(arena, order, "ArgandTableSort", "order")],
+                        column: nativeField(arena, order, "ArgandTableSort", "column") },
+                    column: nativeField(arena, state, stateType, "column"), firstColumn: nativeField(arena, state, stateType, "first_column") } };
+        });
+    }
+    tableRow(node, index) {
+        return this.withNative(scope => {
+            const arena = scope.arena, at = arena.value("uint32_t"), out = arena.value("uint32_t");
+            arena.setUnsigned(at, 4, BigInt(toU32(index)));
+            arena.result("argand_table_row", scope.handle(), scope.node(node), at, pointerSlot(arena, out));
+            return Number(arena.unsigned(out, 4));
+        });
+    }
+    resizeTableColumn(node, column, width) {
+        this.withNative(scope => scope.arena.result("argand_table_resize", scope.handle(), scope.node(node), enumSlot(scope.arena, "uint32_t", column), enumSlot(scope.arena, "uint32_t", width)));
+    }
+    tableWidths(node, count) {
+        return this.withNative(scope => {
+            const arena = scope.arena, out = arena.allocate(4 * Math.max(toU32(count), 1));
+            arena.result("argand_table_widths", scope.handle(), scope.node(node), pointerSlot(arena, out), enumSlot(arena, "uint32_t", count));
+            return Array.from({ length: count }, (_, index) => Number(arena.unsigned(out + 4 * index, 4)));
+        });
+    }
+    mountLanes(lanes, options = {}) {
+        return this.#mountStock("argand_lanes_mount", options, arena => [lanesOptions(arena, lanes)]);
+    }
+    configureLanes(node, lanes) {
+        this.withNative(scope => scope.arena.result("argand_lanes_configure", scope.handle(), scope.node(node), lanesOptions(scope.arena, lanes)));
+    }
+    setLanes(node, state) {
+        this.withNative(scope => scope.arena.result("argand_lanes_set", scope.handle(), scope.node(node), lanesState(scope.arena, state)));
+    }
+    lanes(node) {
+        return this.withNative(scope => lanesView(scope.arena, scope.handle(), scope.node(node)));
+    }
+    laneMarkPlace(node, mark) {
+        return this.withNative(scope => laneMarkPlace(scope.arena, scope.handle(), scope.node(node), mark));
+    }
+    mountDiff(diff, options = {}) {
+        return this.#mountStock("argand_diff_view_mount", options, arena => [diffViewOptions(arena, diff)]);
+    }
+    configureDiff(node, diff) {
+        this.withNative(scope => scope.arena.result("argand_diff_view_configure", scope.handle(), scope.node(node), diffViewOptions(scope.arena, diff)));
+    }
+    setDiff(node, state) {
+        this.withNative(scope => scope.arena.result("argand_diff_view_set", scope.handle(), scope.node(node), diffState(scope.arena, state)));
+    }
+    foldDiff(node, section, folded = true) {
+        this.withNative(scope => scope.arena.result("argand_diff_view_fold", scope.handle(), scope.node(node), enumSlot(scope.arena, "uint32_t", section ?? choiceNone), boolSlot(scope.arena, folded)));
+    }
+    diffFolded(node, section) {
+        return this.withNative(scope => {
+            const arena = scope.arena, out = boolSlot(arena, false);
+            arena.result("argand_diff_view_folded", scope.handle(), scope.node(node), enumSlot(arena, "uint32_t", section), pointerSlot(arena, out));
+            return arena.unsigned(out, 1) !== 0n;
+        });
+    }
+    diff(node) {
+        return this.withNative(scope => readDiffShown(scope.arena, scope.handle(), scope.node(node)));
+    }
+    /** The difference of a view, borrowed for the call. */
+    #shownDiff(node, read) {
+        return this.withNative(scope => {
+            const arena = scope.arena, out = arena.value("pointer");
+            arena.result("argand_diff_view_diff", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return read(arena, arena.pointer(out));
+        });
+    }
+    diffLines(node, first, count) {
+        return this.#shownDiff(node, (arena, diff) => readDiffLines(arena, diff, first, count));
+    }
+    diffSections(node) {
+        return this.#shownDiff(node, readDiffSections);
+    }
+    mountTerminal(terminal, options = {}) {
+        return this.#mountStock("argand_terminal_view_mount", options, arena => [terminalViewOptions(arena, terminal)]);
+    }
+    configureTerminal(node, terminal) {
+        this.withNative(scope => scope.arena.result("argand_terminal_view_configure", scope.handle(), scope.node(node), terminalViewOptions(scope.arena, terminal)));
+    }
+    terminalShown(node) {
+        return this.withNative(scope => readTerminalShown(scope.arena, scope.handle(), scope.node(node)));
+    }
+    scrollTerminal(node, line) {
+        this.withNative(scope => scope.arena.result("argand_terminal_view_scroll", scope.handle(), scope.node(node), terminalLineSlot(scope.arena, line)));
+    }
+    selectTerminal(node, range) {
+        this.withNative(scope => scope.arena.result("argand_terminal_view_select", scope.handle(), scope.node(node), range ? terminalRange(scope.arena, range) : pointerSlot(scope.arena, 0)));
+    }
+    mountCode(code, options = {}) {
+        return this.#mountStock("argand_code_mount", options, arena => [codeOptions(arena, code)]);
+    }
+    configureCode(node, code) {
+        this.withNative(scope => scope.arena.result("argand_code_configure", scope.handle(), scope.node(node), codeOptions(scope.arena, code)));
+    }
+    mountMarkdown(markdown, options = {}) {
+        return this.#mountStock("argand_markdown_mount", options, arena => [markdownOptions(arena, markdown)]);
+    }
+    configureMarkdown(node, markdown) {
+        this.withNative(scope => scope.arena.result("argand_markdown_configure", scope.handle(), scope.node(node), markdownOptions(scope.arena, markdown)));
+    }
+    setMarkdown(node, text, open = false) {
+        this.withNative(scope => scope.arena.result("argand_markdown_set", scope.handle(), scope.node(node), scope.arena.byteView(text), boolSlot(scope.arena, open)));
+    }
+    appendMarkdown(node, more, open = false) {
+        this.withNative(scope => scope.arena.result("argand_markdown_append", scope.handle(), scope.node(node), scope.arena.byteView(more), boolSlot(scope.arena, open)));
+    }
+    markdown(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena, type = "ArgandMarkdownView", out = arena.value(type);
+            arena.result("argand_markdown_view", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return { bytes: nativeField(arena, out, type, "bytes"), blocks: nativeField(arena, out, type, "blocks"), open: Boolean(nativeField(arena, out, type, "open")) };
         });
     }
     mountProgress(progress, options = {}) {
@@ -4770,6 +5860,12 @@ class OwnedTree {
     }
     setPanel(node, panel) {
         this.#setWithCallbacks("argand_panel_set", "options", node, (arena, keep) => [this.#panelRecord(arena, panel, keep)]);
+    }
+    mountGlassPanel(panel, glass, options = {}) {
+        return this.#mountWithCallbacks("argand_glass_panel_mount", "options", options, (arena, keep) => [glassPanelPointer(arena, this.#panelRecord(arena, panel, keep), glass)]);
+    }
+    setGlassPanel(node, panel, glass) {
+        this.#setWithCallbacks("argand_glass_panel_set", "options", node, (arena, keep) => [glassPanelPointer(arena, this.#panelRecord(arena, panel, keep), glass)]);
     }
     #panelRecord(arena, panel, keep) {
         const slot = panelOptions(arena, panel);
@@ -4980,6 +6076,36 @@ class OwnedTree {
     }
     setPickedColor(node, color) {
         this.withNative(scope => scope.arena.result("argand_color_picker_view_set", scope.handle(), scope.node(node), paintColorSlot(scope.arena, color)));
+    }
+    mountGradientFill(fill, options = {}) {
+        return this.#mountStock("argand_gradient_fill_mount", options, arena => [gradientFill(arena, fill)]);
+    }
+    configureGradientFill(node, fill) {
+        this.withNative(scope => scope.arena.result("argand_gradient_fill_set", scope.handle(), scope.node(node), gradientFill(scope.arena, fill)));
+    }
+    mountGradientText(text, options = {}) {
+        return this.#mountStock("argand_gradient_text_mount", options, arena => [gradientTextOptions(arena, text)]);
+    }
+    configureGradientText(node, text) {
+        this.withNative(scope => scope.arena.result("argand_gradient_text_set", scope.handle(), scope.node(node), gradientTextOptions(scope.arena, text)));
+    }
+    get terminalColors() {
+        return this.withNative(scope => treeTerminalColors(scope.arena, scope.handle()));
+    }
+    set terminalColors(colors) {
+        this.withNative(scope => setTreeTerminalColors(scope.arena, scope.handle(), colors));
+    }
+    mountPicture(view, options = {}) {
+        return this.#mountStock("argand_picture_view_mount", options, arena => [pictureView(this.runtime.raw, arena, view, code => this.runtime.failure(code))]);
+    }
+    configurePicture(node, view) {
+        this.withNative(scope => scope.arena.result("argand_picture_view_set", scope.handle(), scope.node(node), pictureView(this.runtime.raw, scope.arena, view, code => this.runtime.failure(code))));
+    }
+    get cellPixels() {
+        return this.withNative(scope => treeCellPixels(scope.arena, scope.handle()));
+    }
+    set cellPixels(cell) {
+        this.withNative(scope => setTreeCellPixels(scope.arena, scope.handle(), cell));
     }
     get glyphStyle() {
         return this.withNative(scope => glyphStyles[Number(scope.arena.unsigned(scope.arena.call("argand_tree_glyph_style", scope.handle()), scope.arena.api.size("ArgandGlyphStyle")))]);
@@ -5196,6 +6322,50 @@ class OwnedTree {
             return Number(arena.unsigned(out, arena.api.size("size_t")));
         });
     }
+    #popover(scope, popover) {
+        const arena = scope.arena, type = "ArgandPopoverOptions", record = arena.value(type);
+        if (popover.anchor)
+            copyNativeValue(arena, "ArgandNodeId", record + arena.api.field(type, "anchor").offset, scope.node(popover.anchor));
+        if (popover.at)
+            writeNativeBounds(arena, record + arena.api.field(type, "at").offset, popover.at);
+        const size = record + arena.api.field(type, "size").offset;
+        setNativeField(arena, size, "ArgandCellSize", "columns", toU32(popover.size?.columns ?? 0));
+        setNativeField(arena, size, "ArgandCellSize", "rows", toU32(popover.size?.rows ?? 0));
+        const side = placeSides.indexOf(popover.side ?? "below"), align = placeAligns.indexOf(popover.align ?? "start");
+        setNativeField(arena, record, type, "side", side < 0 ? 0xffffffff : side);
+        setNativeField(arena, record, type, "align", align < 0 ? 0xffffffff : align);
+        setNativeField(arena, record, type, "stay", popover.stay ? 1 : 0);
+        return pointerSlot(arena, record);
+    }
+    pushPopover(stack, popover = {}) {
+        return this.withNative(scope => {
+            const out = scope.arena.value("ArgandNodeId");
+            scope.arena.result("argand_popover_push", scope.handle(), scope.node(stack), this.#popover(scope, popover), pointerSlot(scope.arena, out));
+            return scope.adopt(out);
+        });
+    }
+    setPopover(popover, options) {
+        this.withNative(scope => scope.arena.result("argand_popover_set", scope.handle(), scope.node(popover), this.#popover(scope, options)));
+    }
+    popoverPlaced(popover) {
+        return this.withNative(scope => {
+            const arena = scope.arena, out = arena.value("ArgandPlaced");
+            const status = arena.call("argand_popover_placed", scope.handle(), scope.node(popover), pointerSlot(arena, out));
+            const code = Number(arena.unsigned(status, arena.api.size("ArgandResult"))) | 0;
+            if (code === 2)
+                return undefined; /* out of range: placed nowhere */
+            this.runtime.check(code);
+            const at = out + arena.api.field("ArgandPlaced", "rect").offset;
+            const origin = at + arena.api.field("ArgandCellRect", "origin").offset, extent = at + arena.api.field("ArgandCellRect", "size").offset;
+            return {
+                rect: { x: nativeField(arena, origin, "ArgandCellPoint", "x", true), y: nativeField(arena, origin, "ArgandCellPoint", "y", true),
+                    columns: nativeField(arena, extent, "ArgandCellSize", "columns"), rows: nativeField(arena, extent, "ArgandCellSize", "rows") },
+                side: placeSides[nativeField(arena, out, "ArgandPlaced", "side")],
+                moved: nativeField(arena, out, "ArgandPlaced", "moved") !== 0,
+                smaller: nativeField(arena, out, "ArgandPlaced", "smaller") !== 0,
+            };
+        });
+    }
     modalTop(stack) {
         return this.withNative(scope => {
             const arena = scope.arena, out = arena.value("ArgandNodeId");
@@ -5208,6 +6378,53 @@ class OwnedTree {
     }
     setModelView(node, view) {
         this.#setWithCallbacks("argand_model_view_set", "options", node, (arena, keep) => [this.#modelViewRecord(arena, view, keep)]);
+    }
+    mountPins(pins = {}, options = {}) {
+        requireSpatial(this.runtime);
+        return this.#mountStock("argand_pins_mount", options, arena => [this.#pinsRecord(arena, pins)]);
+    }
+    setPins(node, pins) {
+        requireSpatial(this.runtime);
+        this.withNative(scope => scope.arena.result("argand_pins_set", scope.handle(), scope.node(node), this.#pinsRecord(scope.arena, pins)));
+    }
+    mountPin(pins, pin, options = {}) {
+        requireSpatial(this.runtime);
+        return this.#mountStock("argand_pin_mount", { ...options, parent: pins }, arena => [this.#pinRecord(arena, pin)]);
+    }
+    setPin(node, pin) {
+        requireSpatial(this.runtime);
+        this.withNative(scope => scope.arena.result("argand_pin_set", scope.handle(), scope.node(node), this.#pinRecord(scope.arena, pin)));
+    }
+    pinReport(node) {
+        requireSpatial(this.runtime);
+        return this.withNative(scope => {
+            const arena = scope.arena, type = "ArgandPinReport", out = arena.value(type);
+            arena.result("argand_pin_report", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            const state = pinStates[nativeField(arena, out, type, "state")];
+            return { state, depth: arena.float64(out + arena.api.field(type, "depth").offset),
+                ...(state === "shown" ? { at: nativeBounds(arena, out + arena.api.field(type, "at").offset),
+                    side: placeSides[nativeField(arena, out, type, "side")] } : {}) };
+        });
+    }
+    #pinsRecord(arena, pins) {
+        const type = "ArgandPinsOptions", record = arena.value(type);
+        setNativeField(arena, record, type, "gap", toU32(pins.gap ?? 0));
+        setNativeField(arena, record, type, "crowd", pins.crowd ? 1 : 0);
+        return pointerSlot(arena, record);
+    }
+    #pinRecord(arena, pin) {
+        const type = "ArgandPin", record = arena.value(type);
+        const point = record + arena.api.field(type, "point").offset;
+        for (const axis of ["x", "y", "z"])
+            arena.setFloat64(point + arena.api.field("ArgandVec3", axis).offset, pin.point?.[axis] ?? 0);
+        arena.setUnsigned(record + arena.api.field(type, "node").offset, 8, toU64(pin.node ?? 0n));
+        setNativeField(arena, record, type, "rank", toI32(pin.rank ?? 0));
+        for (const flag of ["world", "through", "over"])
+            setNativeField(arena, record, type, flag, pin[flag] ? 1 : 0);
+        const side = placeSides.indexOf(pin.side ?? "below"), align = placeAligns.indexOf(pin.align ?? "start");
+        setNativeField(arena, record, type, "side", side < 0 ? 0xffffffff : side);
+        setNativeField(arena, record, type, "align", align < 0 ? 0xffffffff : align);
+        return pointerSlot(arena, record);
     }
     modelViewHit(node, cell) {
         return this.withNative(scope => {
@@ -5283,6 +6500,12 @@ class OwnedTree {
             }
             if (view.layers !== undefined)
                 setNativeField(lasting, options, type, "layers", toU32(view.layers));
+            if (view.mirror) {
+                const mirror = field("mirror"), kind = "ArgandModelMirror";
+                setRealField(lasting, mirror, kind, "strength", view.mirror.strength);
+                if (view.mirror.backdrop)
+                    this.#writeNativeNode(lasting, mirror + lasting.api.field(kind, "backdrop").offset, this.#handle, this.#validated(view.mirror.backdrop));
+            }
             if (view.composite)
                 setNativeField(lasting, options, type, "composite", lasting.pointer(compositePointer(lasting, view.composite)));
             let shade;
@@ -5371,7 +6594,11 @@ class OwnedTree {
             return this.#withHostedComponent(callbacks, id => mount(tree, slot, generation, flags, id, columns, rows, update ? 1 : 0, event ? 1 : 0, out));
         });
     }
-    setLabel(node, value, style = defaultStyle) {
+    setLabel(node, value, style = defaultStyle, link = "", letters = 0) {
+        if (link.length || letters) {
+            this.withNative(scope => scope.arena.result("argand_label_set", scope.handle(), scope.node(node), labelOptions(scope.arena, value, style, link, letters)));
+            return;
+        }
         this.#withTree(tree => this.runtime.withBytes(value, (address, count) => {
             const id = this.#validated(node);
             this.runtime.check(this.runtime.native.argand_wasm_tree_set_label(tree, id.slot, id.generation, address, count, packedColor(style.foreground), packedColor(style.background)));
@@ -5840,6 +7067,54 @@ class OwnedTree {
             return this.#node(this.runtime.view(), out);
         }));
     }
+    read(options = {}) {
+        return this.withNative(scope => readTree(scope.arena, scope.handle(), options, address => this.#nodeFromNative(scope.arena, address)));
+    }
+    setName(node, name) {
+        this.withNative(scope => scope.arena.result("argand_tree_set_name", scope.handle(), scope.node(node), scope.arena.byteView(name)));
+    }
+    name(node) {
+        return this.withNative(scope => {
+            const arena = scope.arena, out = arena.value("ArgandByteView");
+            arena.result("argand_tree_name", scope.handle(), scope.node(node), pointerSlot(arena, out));
+            return readText(arena, out);
+        });
+    }
+    get keysDown() {
+        return this.#withTree(tree => this.runtime.raw.withArena(arena => readKeysDown(arena, arena.call("argand_tree_keys_down", pointerSlot(arena, tree)))));
+    }
+    get keyReleases() {
+        return this.#withTree(tree => this.runtime.raw.withArena(arena => readTruth(arena, arena.call("argand_tree_key_releases", pointerSlot(arena, tree)))));
+    }
+    set keyReleases(come) {
+        this.#withTree(tree => this.#finish(this.runtime.raw.withArena(arena => {
+            return Number(arena.unsigned(arena.call("argand_tree_set_key_releases", pointerSlot(arena, tree), boolSlot(arena, come)), 4));
+        })));
+    }
+    get keyHold() {
+        return this.#withTree(tree => this.runtime.raw.withArena(arena => readKeyHold(arena, arena.call("argand_tree_key_hold", pointerSlot(arena, tree)))));
+    }
+    set keyHold(hold) {
+        this.#withTree(tree => this.#finish(this.runtime.raw.withArena(arena => Number(arena.unsigned(arena.call("argand_tree_set_key_hold", pointerSlot(arena, tree), keyHoldValue(arena, hold)), 4)))));
+    }
+    get fingerWheel() {
+        return this.#withTree(tree => this.runtime.raw.withArena(arena => readFingerWheel(arena, arena.call("argand_tree_finger_wheel", pointerSlot(arena, tree)))));
+    }
+    set fingerWheel(wheel) {
+        this.#withTree(tree => this.#finish(this.runtime.raw.withArena(arena => Number(arena.unsigned(arena.call("argand_tree_set_finger_wheel", pointerSlot(arena, tree), fingerWheelValue(arena, wheel)), 4)))));
+    }
+    letGoKeys(now) {
+        this.#withTree(tree => this.#finish(this.runtime.raw.withArena(arena => Number(arena.unsigned(arena.call("argand_tree_let_go_keys", pointerSlot(arena, tree), timeSlot(arena, now)), 4)))));
+    }
+    get copied() {
+        return this.#withTree(tree => this.runtime.raw.withArena(arena => readText(arena, arena.call("argand_tree_copied", pointerSlot(arena, tree)))));
+    }
+    copy(value) {
+        this.#withTree(tree => this.runtime.raw.withArena(arena => arena.result("argand_tree_copy", pointerSlot(arena, tree), arena.byteView(value))));
+    }
+    takesText() {
+        return this.#withTree(tree => this.runtime.raw.withArena(arena => readTruth(arena, arena.call("argand_tree_takes_text", pointerSlot(arena, tree)))));
+    }
     capture(pointer) {
         return this.#withTree(tree => this.runtime.withBuffer(8, out => {
             this.runtime.native.argand_wasm_tree_capture(tree, toU64(pointer), out);
@@ -5847,7 +7122,7 @@ class OwnedTree {
         }));
     }
     dispatch(now, input, policy = {}) {
-        return this.#withTree(tree => this.runtime.withBuffer(72, value => {
+        return this.#withTree(tree => this.runtime.withBuffer(inputBytes, value => {
             const text = storeInput(this.runtime, value, now, input);
             const chords = (policy.reserved ?? []).map(chord => [toU32(chord.code), toU32(chord.modifiers ?? 0)]);
             return this.runtime.withBytes(text, (bytes, count) => this.runtime.withBuffer(8 * chords.length, reserved => {
@@ -5856,8 +7131,8 @@ class OwnedTree {
                     entries.setUint32(reserved + index * 8, key, true);
                     entries.setUint32(reserved + index * 8 + 4, modifiers, true);
                 });
-                return this.runtime.withBuffer(24, out => {
-                    const status = this.runtime.native.argand_wasm_tree_dispatch(tree, value, bytes, count, reserved, chords.length, Number(Boolean(policy.traverseFocus)), out);
+                return this.runtime.withBuffer(28, out => {
+                    const status = this.runtime.native.argand_wasm_tree_dispatch(tree, value, bytes, count, reserved, chords.length, Number(Boolean(policy.traverseFocus)), Number(Boolean(policy.clipboard)), out);
                     const data = this.runtime.view();
                     const delivery = {
                         admitted: data.getUint32(out, true) !== 0,
@@ -5865,6 +7140,7 @@ class OwnedTree {
                         reserved: data.getUint32(out + 12, true) !== 0,
                         consumed: data.getUint32(out + 16, true) !== 0,
                         textDelivered: data.getUint32(out + 20, true) !== 0,
+                        copied: data.getUint32(out + 24, true) !== 0,
                     };
                     try {
                         this.#finish(status);
@@ -6020,11 +7296,12 @@ function hostCallbacks(getRuntime) {
                 component.layout?.(layout, { columns: columns >>> 0, rows: rows >>> 0 });
             });
         },
-        update(id, now, elapsed, motion, out) {
+        update(id, now, elapsed, motion, keys, out) {
             const runtime = getRuntime();
             return runtime.invoke(id, "update", component => {
                 const reply = component.update?.({ now: BigInt.asUintN(64, now), elapsed: BigInt.asUintN(64, elapsed),
-                    motion: motion === 0 ? "full" : "reduced" });
+                    motion: motion === 0 ? "full" : "reduced",
+                    keys: keys ? runtime.raw.withArena(arena => readKeysDown(arena, keys)) : noKeysDown });
                 const next = reply?.next;
                 runtime.native.argand_wasm_update_reply(out, toU32(invalidationCode[reply?.invalidate ?? "none"]), Number(next !== undefined), toU64(next ?? 0n));
             });
@@ -6099,6 +7376,10 @@ function hostCallbacks(getRuntime) {
                         borrow();
                         return kind === EventKind.key ? observedInput().key : undefined;
                     },
+                    get keysDown() {
+                        borrow();
+                        return runtime.raw.withArena(arena => readKeysDown(arena, arena.call("argand_event_keys_down", pointerSlot(arena, context))));
+                    },
                     get text() {
                         borrow();
                         if (kind !== EventKind.text && kind !== EventKind.paste)
@@ -6117,6 +7398,9 @@ function hostCallbacks(getRuntime) {
                             arena.result("argand_event_emit_fields", pointerSlot(arena, context), nativeKind, pointerSlot(arena, nativeFields), sizeSlot(arena, entries.length));
                         }));
                     },
+                    copy(value) {
+                        stage(() => runtime.raw.withArena(arena => arena.result("argand_event_copy", pointerSlot(arena, context), arena.byteView(value))));
+                    },
                     applyRules(rules) {
                         return stage(() => applyEventRules(runtime, ruleScope, rules));
                     },
@@ -6128,9 +7412,14 @@ function hostCallbacks(getRuntime) {
                         writable();
                         runtime.native.argand_wasm_event_invalidate(reply, toU32(invalidationCode[reason]));
                     },
-                    capture(request) {
+                    capture(request, yields = "keeps") {
                         writable();
                         runtime.native.argand_wasm_event_capture(reply, toU32(captureCode[request]));
+                        runtime.native.argand_wasm_event_yield(reply, toU32(yieldCode[yields]));
+                    },
+                    wakeAt(time) {
+                        writable();
+                        runtime.native.argand_wasm_event_wake(reply, time === undefined ? 0 : 1, toU64(time ?? 0n));
                     },
                     requestFocus() {
                         writable();
@@ -6171,6 +7460,19 @@ function paintView(runtime, owner, context, borrow, host = owner?.hookHost) {
         get clip() {
             writable();
             return runtime.raw.withArena(arena => nativeBounds(arena, arena.call("argand_paint_clip", pointerSlot(arena, context))));
+        },
+        link(address) {
+            writable();
+            runtime.raw.withArena(arena => arena.result("argand_paint_link", pointerSlot(arena, context), arena.byteView(address)));
+        },
+        letters(letters) {
+            writable();
+            runtime.raw.withArena(arena => arena.result("argand_paint_letters", pointerSlot(arena, context), u32Slot(arena, letters)));
+        },
+        picture(bounds, picture, paint = {}) {
+            writable();
+            const failure = (code) => runtime.failure(code);
+            runtime.raw.withArena(arena => arena.result("argand_paint_picture", pointerSlot(arena, context), boundsSlot(arena, bounds), pointerSlot(arena, pictureHandle(runtime.raw, picture, failure)), picturePaint(arena, paint, failure)));
         },
         eraseGlyph(at) {
             writable();
@@ -6406,7 +7708,11 @@ export async function loadArgand(source) {
         ...surfaceTransportSimulation(runtime.raw, code => runtime.failure(code)),
         ...bodySimulation(runtime.raw, code => runtime.failure(code)),
         ...cellLayerBindings(runtime.raw, code => runtime.failure(code)),
+        ...rowSourceBindings(runtime.raw, code => runtime.failure(code)),
+        ...diffBindings(runtime.raw, code => runtime.failure(code)),
+        ...terminalBindings(runtime.raw, code => runtime.failure(code)),
         ...assetBindings(runtime.raw, code => runtime.failure(code)),
+        ...pictureBindings(runtime.raw, code => runtime.failure(code), imageView),
         ...paletteBindings(runtime.raw, code => runtime.failure(code)),
         ...colorPickerBindings(runtime.raw),
         ...depositBindings(runtime.raw, code => runtime.failure(code), (native, failures) => new CallError(native instanceof NativeError ? native : null, failures)),
@@ -6442,11 +7748,22 @@ export async function loadArgand(source) {
                 callError: (native, failures) => new CallError(native instanceof NativeError ? native : null, failures),
                 isolate: call => runtime.withoutComponentContext(call),
                 paint: (context, borrow, host) => paintView(runtime, undefined, context, borrow, host),
+                frame: (frame, owner, publication, claim) => frameSources.set(frame, { runtime, owner, publication, claim }),
+                ownFrame: address => new OwnedOffscreenFrame(runtime, address),
                 sceneTrampoline: kind => runtime.native.argand_wasm_scene_op_trampoline(kind) >>> 0,
                 sceneOpSize: runtime.native.argand_wasm_scene_op_size() >>> 0 }, options);
         },
         glyph(value) {
             return runtime.raw.withArena(arena => checkedGlyph(arena, value));
+        },
+        clipboardKey: key => clipboardKey(runtime.raw, key),
+        copyToTerminal(value, write, limit = 0) {
+            if (typeof write !== "function")
+                throw runtime.failure(1);
+            const { status, bytes } = clipboardSequence(runtime.raw, value, limit);
+            if (bytes.length)
+                write(bytes);
+            return status;
         },
         glyphRamp(kind) {
             return runtime.raw.withArena(arena => glyphRamp(arena, kind));
@@ -6773,6 +8090,8 @@ export async function loadArgand(source) {
         writeAnsi(frame, now, options, write) {
             writeAnsi(runtime, frame, now, options, write);
         },
+        createAnsiDiff: () => ownedAnsiDiff(runtime),
+        createFingers: options => new Fingers(runtime.raw, options),
         createInputDecoder(options) {
             return runtime.raw.withArena(arena => {
                 const out = arena.value("pointer");
@@ -6803,19 +8122,18 @@ export async function loadArgand(source) {
             return runtime.raw.withArena(arena => {
                 if (samples.length !== grid.columns * grid.rows || samples.length < 1 || samples.length > 32)
                     throw runtime.failure(1);
-                const stride = arena.api.size("ArgandRgba"), input = valueArray(arena, "ArgandRgba", samples.length);
-                samples.forEach((color, index) => arena.setUnsigned(input + index * stride, stride, BigInt(packedColor(color))));
                 const size = arena.value("ArgandCellSize"), sets = arena.value("uint32_t"), out = arena.value("ArgandSampledCell");
                 writeNativeSize(arena, size, grid);
-                const bits = glyphs.reduce((all, set) => {
-                    const bit = { quadrants: 1, sextants: 2, octants: 4, eighths: 8, wedges: 16, finest: 27, shapes: 32, shades: 64, shapesSextants: 128, glow: 256 }[set];
-                    if (bit === undefined)
-                        throw runtime.failure(1);
-                    return all | bit;
-                }, 0);
-                arena.setUnsigned(sets, 4, BigInt(bits));
-                arena.result("argand_cell_fit", pointerSlot(arena, input), size, sets, pointerSlot(arena, out));
+                arena.setUnsigned(sets, 4, BigInt(cellGlyphs(glyphs)));
+                arena.result("argand_cell_fit", cellSamples(arena, samples), size, sets, pointerSlot(arena, out));
                 return sampledCell(runtime, arena, out);
+            });
+        },
+        fitCellFor(samples, grid, options = {}) {
+            return runtime.raw.withArena(arena => {
+                if (samples.length !== grid.columns * grid.rows || samples.length < 1 || samples.length > 32)
+                    throw runtime.failure(1);
+                return fitCellFor(arena, samples, grid, options, out => sampledCell(runtime, arena, out));
             });
         },
         reduceCellSamples(pixels, background, mode, cellRule) {
@@ -7093,6 +8411,118 @@ export async function loadArgand(source) {
                     { first: readContinuousPoint(arena, outFirst), last: readContinuousPoint(arena, outLast) };
             });
         },
+        decodeMenuIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView";
+                const native = arena.value(type), out = arena.value("ArgandMenuChosen");
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_menu_chosen_decode", native, pointerSlot(arena, out));
+                const id = arena.api.field("ArgandMenuChosen", "id");
+                return { id: arena.unsigned(out + id.offset, id.size), index: nativeField(arena, out, "ArgandMenuChosen", "index") };
+            });
+        },
+        decodeTabsIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView";
+                const native = arena.value(type), out = arena.value("size_t");
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_tabs_selected_decode", native, pointerSlot(arena, out));
+                return Number(arena.unsigned(out, arena.api.size("size_t")));
+            });
+        },
+        decodePagesIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView";
+                const native = arena.value(type), out = arena.value("size_t");
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_pages_chosen_decode", native, pointerSlot(arena, out));
+                return Number(arena.unsigned(out, arena.api.size("size_t")));
+            });
+        },
+        decodeBreadcrumbIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView";
+                const native = arena.value(type), out = arena.value("size_t");
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_breadcrumb_chosen_decode", native, pointerSlot(arena, out));
+                return Number(arena.unsigned(out, arena.api.size("size_t")));
+            });
+        },
+        decodeAccordionIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView", toggled = "ArgandAccordionToggled";
+                const native = arena.value(type), out = arena.value(toggled);
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_accordion_toggled_decode", native, pointerSlot(arena, out));
+                return { index: nativeField(arena, out, toggled, "index"), open: nativeField(arena, out, toggled, "open") !== 0 };
+            });
+        },
+        decodeSliderIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView", change = "ArgandSliderChange";
+                const native = arena.value(type), out = arena.value(change);
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_slider_change_decode", native, pointerSlot(arena, out));
+                return { value: arena.float64(out + arena.api.field(change, "value").offset),
+                    high: arena.float64(out + arena.api.field(change, "high").offset), thumb: nativeField(arena, out, change, "thumb"),
+                    done: nativeField(arena, out, change, "done") !== 0 };
+            });
+        }, decodeSplitIntent(intent) {
+            return runtime.raw.withArena(arena => {
+                const type = "ArgandIntentView", move = "ArgandSplitMove";
+                const native = arena.value(type), out = arena.value(move);
+                setNativeField(arena, native, type, "kind", toU32(intent.kind));
+                const payload = arena.api.field(type, "payload");
+                arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+                arena.result("argand_split_move_decode", native, pointerSlot(arena, out));
+                return { edge: nativeField(arena, out, move, "edge"), at: nativeField(arena, out, move, "at"),
+                    done: nativeField(arena, out, move, "done") !== 0 };
+            });
+        },
+        place(anchor, columns, rows, area, wanted = "below", align = "start") {
+            return runtime.raw.withArena(arena => {
+                const rect = (r) => {
+                    const at = arena.value("ArgandCellRect");
+                    const origin = arena.api.field("ArgandCellRect", "origin").offset, size = arena.api.field("ArgandCellRect", "size").offset;
+                    setNativeField(arena, at + origin, "ArgandCellPoint", "x", r.x | 0);
+                    setNativeField(arena, at + origin, "ArgandCellPoint", "y", r.y | 0);
+                    setNativeField(arena, at + size, "ArgandCellSize", "columns", toU32(r.columns));
+                    setNativeField(arena, at + size, "ArgandCellSize", "rows", toU32(r.rows));
+                    return at;
+                };
+                const size = arena.value("ArgandCellSize");
+                setNativeField(arena, size, "ArgandCellSize", "columns", toU32(columns));
+                setNativeField(arena, size, "ArgandCellSize", "rows", toU32(rows));
+                const out = arena.value("ArgandPlaced");
+                const choice = (type, index) => {
+                    const at = arena.value(type);
+                    arena.setUnsigned(at, arena.api.size(type), BigInt(index < 0 ? 0xffffffff : index));
+                    return at;
+                };
+                arena.result("argand_place", rect(anchor), size, rect(area), choice("ArgandPlaceSide", placeSides.indexOf(wanted)), choice("ArgandAlign", placeAligns.indexOf(align)), pointerSlot(arena, out));
+                const at = out + arena.api.field("ArgandPlaced", "rect").offset;
+                const origin = at + arena.api.field("ArgandCellRect", "origin").offset, extent = at + arena.api.field("ArgandCellRect", "size").offset;
+                return {
+                    rect: { x: nativeField(arena, origin, "ArgandCellPoint", "x", true), y: nativeField(arena, origin, "ArgandCellPoint", "y", true),
+                        columns: nativeField(arena, extent, "ArgandCellSize", "columns"), rows: nativeField(arena, extent, "ArgandCellSize", "rows") },
+                    side: placeSides[nativeField(arena, out, "ArgandPlaced", "side")],
+                    moved: nativeField(arena, out, "ArgandPlaced", "moved") !== 0,
+                    smaller: nativeField(arena, out, "ArgandPlaced", "smaller") !== 0,
+                };
+            });
+        },
         decodeControlIntent(intent) {
             return runtime.raw.withArena(arena => {
                 const type = "ArgandIntentView";
@@ -7133,6 +8563,16 @@ export async function loadArgand(source) {
                 return graphHit(arena, out);
             });
         },
+        decodeTableIntent: intent => runtime.raw.withArena(arena => {
+            const type = "ArgandTableEvent", out = arena.value(type);
+            arena.result("argand_table_event_decode", eventIntentInput(arena, intent), pointerSlot(arena, out));
+            const field = (name) => nativeField(arena, out, type, name);
+            return { kind: tableEvents[field("kind")], index: field("index"), order: tableOrders[field("order")],
+                column: field("column"), width: field("width") };
+        }),
+        decodeLanesIntent: intent => runtime.raw.withArena(arena => lanesEvent(arena, eventIntentInput(arena, intent))),
+        decodeDiffIntent: intent => runtime.raw.withArena(arena => diffEvent(arena, eventIntentInput(arena, intent))),
+        decodeTerminalIntent: intent => runtime.raw.withArena(arena => terminalEvent(arena, eventIntentInput(arena, intent))),
         decodeNotificationIntent(intent) {
             if (intent.kind !== NotificationIntentKind || intent.payloadKind !== "fields")
                 throw runtime.failure(1);

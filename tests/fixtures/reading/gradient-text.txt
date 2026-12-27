@@ -1,0 +1,1 @@
+text "The lamp is lit and the kettle is on"

@@ -15,7 +15,14 @@ sources.
 ARGAND
 
 <!-- front/argand/text -->
-Argand is a C library that fills a terminal with interfaces, charts, 3D models and shaders, all of them drawn in characters. The same program runs in a terminal, in a window and in a web page such as this one, and there are bindings for Rust, Go, Python and TypeScript. It's fun, seriously, and there is a good deal to play with before you write a line of code.
+Argand is a C library that fills a terminal with interfaces, charts, 3D models and shaders, all of them drawn in characters. The same program runs in a terminal, over SSH, in a window and in a web page such as this one, and there are bindings for Rust, Go, Python and TypeScript. It's fun, seriously, and there is a good deal to play with before you write a line of code.
+
+<!-- front/where-it-runs/heading -->
+WHERE
+IT RUNS
+
+<!-- front/where-it-runs/text -->
+Write a screen once, and a host puts it where you want it. Here is one small program at one and the same moment, as it looks in a terminal, over SSH, in a web page, in a GTK window and in a Windows console. Over SSH nothing travels but text, so whoever looks at it has nothing to install. Type ssh -t host yourprogram: the -t asks for a terminal on the far side, because without one the program has nowhere to draw.
 
 <!-- front/it-is-all-text/heading -->
 IT IS ALL
@@ -107,7 +114,7 @@ The whole sky is one command: a field of haze, a lattice of stars, and a camera 
 TEXT
 
 <!-- front/parts-text/text -->
-Titles flip over like a departures board, digits count up, colours run through a line, and a whole paragraph can weave itself together out of loose letters. A line of text can arrive or leave in any of 36 named ways, and you choose one by writing its name. Accented letters, wide characters and emoji always travel in one piece.
+Titles flip over like a departures board, digits count up, colours run through a line, and a whole paragraph can weave itself together out of loose letters. A line of text can arrive or leave in any of 52 named ways, and you choose one by writing its name. Accented letters, wide characters and emoji always travel in one piece.
 
 <!-- front/parts-charts/heading -->
 CHARTS
@@ -149,7 +156,7 @@ If you have ever lost an evening to Shadertoy, you already know how this works. 
 BACKGROUNDS
 
 <!-- front/backgrounds/text -->
-A shader can fill a panel, a window or the whole screen, with your text on top of it, and the passage you are flying through is one. In a terminal it needs OpenGL ES 3. Where there is none, as on macOS and Windows, Argand draws a fallback that you choose. The 12 stage backgrounds and 15 window backgrounds need no graphics processor at all.
+A shader can fill a panel, a window or the whole screen, with your text on top of it, and the passage you are flying through is one. In a terminal it needs OpenGL ES 3, or a Mac. Where there is neither, as on Windows, Argand draws a fallback that you choose. The 12 stage backgrounds and 15 window backgrounds need no graphics processor at all.
 
 <!-- front/motion/heading -->
 MOTION
@@ -207,6 +214,19 @@ HERE
 <!-- front/start-here/text -->
 Argand is open source, under the Apache License 2.0, and there is plenty in it to take apart. Open a program, build a screen of your own, and tell us what you would like it to do next. Come play with us!
 
+<!-- front/take-it-home/heading -->
+TAKE IT
+HOME
+
+<!-- front/take-it-home/text -->
+That was the whole page, and thank you for scrolling through all of it. The panes down here are tinted glass with a real alpha channel, so the desert goes on behind them. Point at a place to go there, or choose one with the left and right arrows and press Enter.
+
+<!-- front/under/where-it-runs/title -->
+Over a slow line
+
+<!-- front/under/where-it-runs/text -->
+Argand's own programs leave out pictures that do not fit, so a key is answered at once. Yours does it too, in C, once you set keep_up.
+
 <!-- front/under/it-is-all-text/title -->
 Glyph styles
 
@@ -253,7 +273,7 @@ The other six are Starwrite, a diary that keeps one plain text file a day; Tidew
 Your own model
 
 <!-- front/under/fashionably-late/text -->
-Start it in a terminal with ARGAND_OBJ=your.obj and your model makes the first entrance. The stars behind it turn a fifth as far as the camera does, and that is where the depth comes from.
+Start it in a terminal with ARGAND_OBJ=your.obj and your model makes the first entrance. The stars behind it turn a fifth as far as the camera does, and that is where the depth comes from. The mirror ball reflects them: press m for clear, soft or off.
 
 <!-- front/under/signal-desk/title -->
 One batch
@@ -286,10 +306,10 @@ Nine settings
 Heading, slant, speed, streak, density, twinkle, haze, hue turn and roam. Space holds the camera, H hides the panel, and R puts everything back.
 
 <!-- front/under/text/title -->
-Some of the 36
+Some of the 52
 
 <!-- front/under/text/text -->
-glyph-rain, station-board, satellite-type, star-map-type, gravity-loom, elastic-type, curtain-type, ash-type, iris-type, ink-tide, orbital-type, folded-type, zipper-type and prism-weave.
+glyph-rain, station-board, satellite-type, star-map-type, gravity-loom, elastic-type, curtain-type, ash-type, iris-type, ink-tide, orbital-type, folded-type, zipper-type, prism-weave, burst, comet and rain-in.
 
 <!-- front/under/charts/title -->
 What else it plots
@@ -343,7 +363,7 @@ Any field of any part can be an expression like this one, and then it moves by i
 Starting points
 
 <!-- front/under/argand-stage/text -->
-The shelf is full of parts and effects to place, the packs add finished pieces that bring their own motion, and all 12 exhibits open there too, ready to be rearranged.
+The shelf is full of parts and effects to place, the packs add finished pieces that bring their own motion, and all 15 exhibits open there too, ready to be rearranged.
 
 <!-- front/under/five-languages/title -->
 The player
@@ -368,6 +388,21 @@ In your terminal
 
 <!-- front/under/built-with-argand/text -->
 The same front opens in a terminal, where two of the exhibits hang in it and change places with the others from time to time.
+
+<!-- front/way/in-a-terminal -->
+posix_host, on Linux and macOS.
+
+<!-- front/way/over-ssh -->
+The same host, far away.
+
+<!-- front/way/in-a-web-page -->
+web_host, or WebAssembly as here.
+
+<!-- front/way/in-a-gtk-window -->
+gtk_host, with GTK 4.
+
+<!-- front/way/in-a-windows-console -->
+windows_host, from C.
 
 <!-- front/way/quickstart -->
 Build a note-keeper in C.
@@ -421,7 +456,7 @@ The same, for Gemini.
 What to put in a pull request.
 
 <!-- front/way/gallery -->
-Play with twelve programs.
+Play with fifteen programs.
 
 <!-- front/way/argand-stage -->
 Draw a screen of your own.
@@ -437,6 +472,27 @@ The workshop behind it.
 
 <!-- front/way/apache-2-0 -->
 The licence, in full.
+
+<!-- front/way/workshop -->
+Put a scene together by hand.
+
+<!-- front/way/docs -->
+Guides, and every call.
+
+<!-- front/way/catalogue -->
+Each effect, with its settings.
+
+<!-- front/way/licence -->
+Apache License 2.0.
+
+<!-- front/way/source -->
+The library and this page.
+
+<!-- front/way/releases -->
+What is new, and archives.
+
+<!-- front/way/alfa-slab-one -->
+The letters of the headings.
 
 ## The documentation index
 
@@ -504,7 +560,7 @@ Buttons, choices, editors and the rest of the parts that answer back, with their
 Text effect recipes
 
 <!-- docs/text-recipes/line -->
-Ways for a line of text to arrive, from a fade for each letter to the 36 named transitions.
+Ways for a line of text to arrive, from a fade for each letter to the 52 named transitions.
 
 <!-- docs/panel-recipes/title -->
 Panel transition recipes
@@ -660,7 +716,7 @@ One page for each part of the library, with its headers, options, example and te
 Text transitions
 
 <!-- docs/text-transitions/line -->
-Text that rains down, clatters like a station board or weaves itself together, in 36 named ways.
+Text that rains down, clatters like a station board or weaves itself together, in 52 named ways.
 
 <!-- docs/windows/title -->
 Windows
@@ -673,6 +729,84 @@ Widgets and prompts
 
 <!-- docs/widgets-and-prompts/line -->
 The stock widgets and prompts, and the skins, carets and typing effects to dress them in.
+
+<!-- docs/tables/title -->
+Tables
+
+<!-- docs/tables/line -->
+Headings that stay and sort, numbers that line up, and a hundred thousand rows without the wait.
+
+<!-- docs/lanes/title -->
+Lanes over time
+
+<!-- docs/lanes/line -->
+Who did what and when, a line for each, with marks to point at and a wheel to zoom with.
+
+<!-- docs/differences/title -->
+Differences
+
+<!-- docs/differences/line -->
+What became of a text, down to the word, with the quiet parts folded away until you ask.
+
+<!-- docs/terminals/title -->
+A terminal
+
+<!-- docs/terminals/line -->
+The screen of a program inside yours: its bytes go in, and every key you press comes out.
+
+<!-- docs/forms/title -->
+Forms
+
+<!-- docs/forms/line -->
+Fields with their rules, each error under its field, and nothing sent until all of it holds up.
+
+<!-- docs/code-and-markdown/title -->
+Code and Markdown
+
+<!-- docs/code-and-markdown/line -->
+Programs in color, and Markdown that is laid out while it is still arriving, letter by letter if need be.
+
+<!-- docs/keys/title -->
+Keys that are down
+
+<!-- docs/keys/line -->
+Hold two keys and walk in a curve, on any keyboard layout, and stand still when you let go.
+
+<!-- docs/fingers/title -->
+Fingers and gestures
+
+<!-- docs/fingers/line -->
+Pull a map wider with two fingers, turn it and push it about, or move two sliders at once.
+
+<!-- docs/links-and-copy/title -->
+Links and copying
+
+<!-- docs/links-and-copy/line -->
+Words that open a page, and the copy keys everybody knows, in a terminal, a browser and a window.
+
+<!-- docs/reading/title -->
+What the screen says
+
+<!-- docs/reading/line -->
+The whole screen in words, from top to bottom, for ears, for tests and for anybody who asks.
+
+<!-- docs/letters/title -->
+Bold, italic, underlined, struck
+
+<!-- docs/letters/line -->
+Four marks that a letter can have, and what a terminal, a browser and a window make of them.
+
+<!-- docs/gradients/title -->
+Gradients
+
+<!-- docs/gradients/line -->
+Colours that run into one another, behind your words, on their letters or inside each cell, in a terminal of any age.
+
+<!-- docs/pictures/title -->
+Pictures
+
+<!-- docs/pictures/line -->
+Photographs, GIFs that play and pixel art, in real pixels where the terminal has them and in characters everywhere.
 
 <!-- docs/plots/title -->
 Plots
@@ -733,6 +867,36 @@ Declarative scenes
 
 <!-- docs/scenes/line -->
 JSON commands, values, expressions, triggers and snapshots, with the headers behind them.
+
+<!-- docs/watch-and-test/title -->
+Watch and test a screen
+
+<!-- docs/watch-and-test/line -->
+Save the file and see it at once, with what you typed still there. Then let a test press the buttons.
+
+<!-- docs/integer-core/title -->
+The integer core
+
+<!-- docs/integer-core/line -->
+The haze, the stars and 36 text transitions without floating point, for a kernel console or a boot menu.
+
+<!-- docs/web-host/title -->
+Web host
+
+<!-- docs/web-host/line -->
+Serve a screen to the browsers on your computer, by itself or beside the terminal it runs in.
+
+<!-- docs/gtk-host/title -->
+GTK host
+
+<!-- docs/gtk-host/line -->
+The same screen in a GTK 4 window, with its keys, pointer, wheel and resizing.
+
+<!-- docs/window-harness/title -->
+Window harness
+
+<!-- docs/window-harness/line -->
+One program in a terminal, in a window, in both at once, in browsers or nowhere at all.
 
 <!-- docs/catalogue-screens/title -->
 Catalogue screens
@@ -812,6 +976,12 @@ Windows console host
 <!-- docs/windows-host/line -->
 Run a C program in a Windows console that it owns.
 
+<!-- docs/over-ssh/title -->
+Over SSH
+
+<!-- docs/over-ssh/line -->
+Run a program on another machine and see it in the terminal you sit at: colours, characters, tmux and slow connections.
+
 <!-- docs/binding-replay/title -->
 Binding replay test
 
@@ -838,6 +1008,12 @@ DEPARTURES
 <!-- exhibits/departures/line -->
 A station board on your own clock. Each departure flips into place letter by letter, for towns that you will not find on a map.
 
+<!-- exhibits/dictation/title -->
+DICTATION
+
+<!-- exhibits/dictation/line -->
+Three letters arrive a few characters at a time, marks and all, and look finished while they are still coming.
+
 <!-- exhibits/logbook/title -->
 LOGBOOK
 
@@ -861,6 +1037,12 @@ PAGE PALETTES
 
 <!-- exhibits/palettes/line -->
 One small screen in nine palettes, with the job that each colour does written beside it. Press a number to change its clothes.
+
+<!-- exhibits/postcard/title -->
+WISH YOU WERE HERE
+
+<!-- exhibits/postcard/line -->
+A photograph, a film and a stamp, straight from their files. Where your terminal shows pixels they are pixels.
 
 <!-- exhibits/prompts/title -->
 PROMPT MATERIALS
@@ -941,6 +1123,18 @@ Camera flights
 
 <!-- packs/flights/description -->
 Camera flights of many kinds, each flying a star sky on its own and able to fly a backdrop, a layer view or a model view that is already on the screen.
+
+<!-- packs/gradients/title -->
+Gradients
+
+<!-- packs/gradients/description -->
+Gradients behind, on and inside the characters: four shapes, every family of characters that draws inside a cell, and fills for terminals of 256 colours, sixteen or none.
+
+<!-- packs/glass/title -->
+Glass
+
+<!-- packs/glass/description -->
+Panes of glass over what is on the screen: tinted, frosted, moved aside, still or breathing; a modal card, an overlay and a window of glass.
 
 <!-- packs/interaction/title -->
 Interaction

@@ -14,6 +14,8 @@ typedef struct ArgandTextPaintStyle {
     ArgandOwnerToken owner;
     const ArgandPaint *foreground; /* Optional override sampled at the glyph lead. */
     const ArgandPaint *background;
+    ArgandByteView link;           /* Where the text leads (argand_frame_link); empty leads where the view's writing does. */
+    uint32_t letters;              /* ARGAND_LETTERS_ bits (frame.h), beside those of the view's writing; zero adds none. */
 } ArgandTextPaintStyle;
 
 typedef struct ArgandTextPaintSpan {

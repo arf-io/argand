@@ -196,7 +196,7 @@ static void exports(void)
     /* A damaged carried project is said, and the commands are still read. */
     size_t length;
     char *c = read_file(ARGAND_IMPORT_FIXTURES "/export/main.c", &length);
-    const char *mark = strstr(c, "nocturne-project-base64 begin");  /* earlier */
+    const char *mark = strstr(c, "argand-project-base64 begin");
     char *payload = mark ? strstr(mark, "\n// ") : NULL;
     CHECK(payload != NULL);
     if (payload) {
@@ -509,14 +509,15 @@ static void time_bounds(void)
 static void member_bounds(void)
 {
     enum { MEMBERS = 500000 };
-    char *text = malloc((size_t)MEMBERS * 17 + 64);
+    const size_t room = (size_t)MEMBERS * 17 + 64;
+    char *text = malloc(room);
     if (!text) exit(1);
     for (int c = 0; c < 3; ++c) {
         const int members = c == 0 ? MEMBERS : c == 1 ? 100000 : 4094;
-        size_t n = (size_t)sprintf(text, "S = '{\"op\":\"label\",\"id\":\"a\"");
+        size_t n = (size_t)snprintf(text, room, "S = '{\"op\":\"label\",\"id\":\"a\"");
         if (c == 1) n += colliding_keys(text + n, (size_t)members) * 17;
-        else for (int k = 0; k < members; ++k) n += (size_t)sprintf(text + n, ",\"k%d\":0", k);
-        n += (size_t)sprintf(text + n, "}'\n");
+        else for (int k = 0; k < members; ++k) n += (size_t)snprintf(text + n, room - n, ",\"k%d\":0", k);
+        n += (size_t)snprintf(text + n, room - n, "}'\n");
         const char *name = c == 0 ? "members.py" : c == 1 ? "colliding.py" : "most.py";
         const double start = seconds_now();
         const ArgandResult r = argand_scene_import(scene, name, (ArgandByteView){text, n}, writer);

@@ -52,7 +52,7 @@ def verify(executable, tmux, evidence):
         def open_log(session, *args, color="truecolor"):
             state = private / session
             state.mkdir()
-            profile = {"truecolor": ("COLORTERM=truecolor",), "indexed": (), "mono": ("NO_COLOR=1",)}
+            profile = {"truecolor": ("COLORTERM=truecolor",), "indexed": ("ARGAND_COLORS=256",), "mono": ("NO_COLOR=1",)}
             options = shlex.join(("env", "-u", "COLORTERM", "-u", "NO_COLOR",
                                   "TERM=tmux-256color", "LC_ALL=C.UTF-8",
                                   *profile[color], str(executable), *args))

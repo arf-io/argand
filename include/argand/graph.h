@@ -52,6 +52,24 @@ const ArgandGraphEdge *argand_graph_layout_edges(const ArgandGraphLayout *layout
 /* The stock limits of a label, which a zero max_label_bytes and max_label_columns select. */
 enum { ARGAND_GRAPH_MAX_LABEL_BYTES = 256, ARGAND_GRAPH_MAX_LABEL_COLUMNS = 24 };
 typedef struct ArgandGraphLabel { ArgandGraphId node; ArgandByteView text; } ArgandGraphLabel;
+/* How one edge looks and what it says, where it is not like the others. A zero member is as if there were no look.
+ *   color        of the edge and its label; alpha zero is the view's edge color.
+ *   weight       from 2 on the line is heavy: box drawing where that has one column, and bold letters. Where edges
+ *                cross or share a line the heavier lies on top, and its label has the first choice of a place.
+ *   label        lies on the middle of the edge, or a third of the way from either end where a node or a name is in the
+ *                middle, and nowhere when there is no such place. The label limits below hold for it too.
+ *   pulse_us     a light goes from source to target in this time, over and over. Reduced motion shows none.
+ *   pulse_phase  0 to 1, how far it is at time zero.
+ *   pulse_color  alpha zero is the color of what is selected. */
+typedef struct ArgandGraphEdgeLook {
+    ArgandGraphId edge;
+    ArgandRgba color;
+    double weight;
+    ArgandByteView label;
+    ArgandTimeUs pulse_us;
+    double pulse_phase;
+    ArgandRgba pulse_color;
+} ArgandGraphEdgeLook;
 typedef struct ArgandGraphViewOptions {
     ArgandGraphData data;
     ArgandGraphLayoutOptions layout;
@@ -63,6 +81,9 @@ typedef struct ArgandGraphViewOptions {
     /* The longest label, zero for the stock values: 256 bytes and 24 columns, past which it ends in an ellipsis.
      * A label past its bytes is OUT_OF_RANGE. */
     uint32_t max_label_bytes, max_label_columns;
+    /* The edges that look their own way, each named once, in any order. Copied, as the graph is. */
+    const ArgandGraphEdgeLook *edge_looks;
+    size_t edge_look_count;
 } ArgandGraphViewOptions;
 /* ArgandGraphHitKind is in base.h: a graph view gives NONE, NODE or EDGE. */
 typedef struct ArgandGraphHit { ArgandGraphHitKind kind; ArgandGraphId id; } ArgandGraphHit;

@@ -4,14 +4,14 @@ The whole of Argand, from Rust. The crate has owned types for the common things,
 so a tree cleans up after itself, and a `raw` module with every function of the C
 headers for the rest.
 
-It builds against an installed Argand 0.1 C SDK. Set `ARGAND_SDK_PREFIX` to
-where that is. You also need CMake and libclang; if libclang is not where it
+It builds against an installed Argand C SDK of its own version, 0.5.1. Set
+`ARGAND_SDK_PREFIX` to where that is. You also need CMake and libclang; if libclang is not where it
 is usually looked for, set `LIBCLANG_PATH`. The library is linked in, and the
 crate checks its ABI version when you create a tree or a text.
 
 ```toml
 [dependencies]
-argand = { version = "2", path = "/path/to/argand/bindings/rust" }
+argand = { version = "0.5.1", path = "/path/to/argand/bindings/rust" }
 ```
 
 ```sh
@@ -32,7 +32,7 @@ cargo test --manifest-path bindings/rust/Cargo.toml --locked
 The enabled features require their installed components at configure time.
 The app kit is a package of its own, installed into the same prefix from
 `apps/kit` ([window harness](../../docs/areas/window-harness.md)). With `kit`,
-`raw` also declares `ak_run.h` and `ak_harness.h`, and the crate links the
+`raw` also declares `kit_run.h` and `kit_harness.h`, and the crate links the
 kit with what it names, GTK 4 where it was built with its window harness;
 `ARGAND_KIT_GTK` is `1` at compile time when it was. `kit` is the desktop
 kit: it needs `posix_host` and `spatial` installed, as its terminal and
@@ -107,6 +107,7 @@ code has returned.
 | Skins | `Glyph`, `GlyphRamp`, `GlyphPattern`, `BorderGlyphs`, `Mark`, `ControlMarks`, `ControlStyle` |
 | Stock widgets | `Tree::mount_progress`, `mount_scrollbar`, `mount_cursor`, `mount_wait`, `mount_rule`, `mount_panel`, `mount_button`, `mount_item`, `mount_checkbox`, `mount_choice`, `mount_plot`, `mount_digits` and their setters |
 | Paint hooks and taps | `Tree::set_paint_hook` with `PaintHook`, `Tree::set_post_process`, `Surface` with `SurfaceTap`, `FrameMut::map_colors` |
+| Pictures | `Picture::decode` for PNG, JPEG and GIF, `Tree::mount_picture`, `picture` on a paint, a surface and a frame, `set_cell_pixels`, and `Frame::copy` |
 | Canvas | `Canvas` (depth plane, fragments, line rules), `sample_cell`, `fit_cell`, `CanvasRender` |
 | Spatial (`spatial`) | `SpatialMesh`, `rasterize`, `Lines`, `Points`, `ModelView`, `CameraRig`, `FlightPlan`, `render_field`, `graph_spatial_layout` |
 | Backdrops (`spatial`) | `BackdropOptions` of data-only `BackdropLayer`s (a `StarLayer` with `StarStyle` and `StarDrift`, or stock `CellStars`), flying a `FlightPlan` with `BackdropOptions::flying`; `render_backdrop`, `backdrop_animates`, `Tree::mount_backdrop` and `set_backdrop` |

@@ -19,7 +19,7 @@ GUIDES = (
     "ABI.md", "BINDINGS.md", "COMPATIBILITY.md", "COMPONENT-PROTOCOL.md", "COMPONENTS.md",
     "CONTRACTS.md", "CONTROL-REFERENCE.md", "CUSTOM-COMPONENT.md",
     "PACK-CONTENTS.md", "PACKAGE-DEPENDENCIES.md", "PACKS.md", "PANEL-RECIPES.md", "QUICKSTART.md",
-    "RELEASES.md", "TEXT-RECIPES.md", "WINDOWS-HOST.md", "component-contract.schema.json",
+    "OVER-SSH.md", "RELEASES.md", "TEXT-RECIPES.md", "WINDOWS-HOST.md", "component-contract.schema.json",
     "component-contracts.json", "package-dependencies.json",
 )
 EXAMPLES = ("field-log", "model-bench", "signal-c", "surface-lab")

@@ -485,3 +485,50 @@ test("dispatches normalized input and retains partial delivery on callback failu
     tree.close();
   }
 });
+
+test("a table's numbers stand under one another and sort by value", async () => {
+  const sdk = await loadArgand(source);
+  const tree = sdk.createTree();
+  try {
+    const cost = { title: "Cost", align: "end", decimals: 1, numeric: true };
+    const options = { columns: [{ title: "Name", width: 6 }, cost], rows: [["a", "10"], ["b", "9.5"], ["c", ""], ["d", "11"]],
+      state: { sort: { order: "ascending", column: 1 } }, position: true };
+    const table = tree.mountTable(options);
+    tree.publish({ columns: 20, rows: 3 });
+    for (const [x, y, glyph] of [[1, 1, "b"], [16, 1, "."], [1, 2, "a"], [15, 2, "0"], [19, 1, "\u2590"]])
+      assert.equal(tree.frame.cell({ x, y }).glyph, glyph);
+    for (const align of ["start", "right"])
+      assert.throws(() => tree.configureTable(table, { ...options, columns: [options.columns[0], { ...cost, align }] }));
+  } finally {
+    tree.close();
+  }
+});
+
+test("replaces a table page without losing selection", async () => {
+  const sdk = await loadArgand(source);
+  const tree = sdk.createTree();
+  try {
+    const options = { columns: [{ title: "Name" }], rows: [["A"], ["B"]], page: { rowCount: 10000, start: 95 },
+      state: { selected: 95, firstRow: 95 } };
+    const table = tree.mountTable(options);
+    tree.publish({ columns: 14, rows: 3 });
+    let view = tree.table(table);
+    assert.deepEqual([view.firstRow, view.visibleRows, view.state.selected], [95, 2, 95]);
+    assert.equal(tree.frame.cell({ x: 1, y: 1 }).glyph, "A");
+    tree.setTable(table, { selected: 99, firstRow: 98 });
+    const page = { ...options, rows: [["C"], ["D"]], page: { ...options.page, start: 98 }, state: undefined };
+    tree.configureTable(table, page);
+    tree.publish({ columns: 14, rows: 3 });
+    view = tree.table(table);
+    assert.deepEqual([view.firstRow, view.state.selected], [98, 99]);
+    assert.equal(tree.frame.cell({ x: 1, y: 2 }).glyph, "D");
+    for (const [ascii, mark] of [[false, "\u25b4"], [true, "^"]]) {
+      tree.configureTable(table, { ...page, state: { sort: { order: "ascending" } }, ascii });
+      tree.publish({ columns: 14, rows: 3 });
+      assert.equal(tree.frame.cell({ x: 6, y: 0 }).glyph, mark);
+    }
+    assert.throws(() => tree.configureTable(table, { ...page, rows: [["extra", "cell"]] }), RangeError);
+  } finally {
+    tree.close();
+  }
+});

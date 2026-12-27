@@ -1,0 +1,4 @@
+text "The content beneath the layer.", behind
+dialog, focused
+  group "CONFIRM"
+    text "Leave without saving?"

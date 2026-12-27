@@ -1,0 +1,14 @@
+list
+  button "‹" = "3"
+  list item "1", 1 of 12
+  list item "2", 2 of 12
+  list item "3", 3 of 12
+  list item "4", selected, 4 of 12
+  list item "5", 5 of 12
+  list item "6", 6 of 12
+  list item "7", 7 of 12
+  list item "8", 8 of 12
+  list item "9", 9 of 12
+  button "…" = "10"
+  list item "12", 12 of 12
+  button "›" = "5"

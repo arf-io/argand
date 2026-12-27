@@ -1034,6 +1034,9 @@ static ArgandResult op_look(ArgandSceneContext *c, const ArgandSceneArgs *a, voi
     if (colors != made) return fail(c, colors ? "made" : "colors", "colors and made are given together");
     if (colors && (!text_of(a, "colors", look.colors, sizeof look.colors) || !scene_named_palette(look.colors, &page))) return fail(c, "colors", "Unknown palette");
     if (made && (!text_of(a, "made", look.made, sizeof look.made) || !scene_named_palette(look.made, &page))) return fail(c, "made", "Unknown palette");
+    /* Parts that name no color have one of the palette the scene is made in. */
+    if (strcmp(c->model->look.made, look.made))
+        for (size_t i = 0; i < c->model->element_count; i++) c->model->elements[i]->dirty = true;
     c->model->look = look;
     return ARGAND_RESULT_OK;
 }
@@ -1144,7 +1147,7 @@ static ArgandResult op_key(ArgandSceneContext *c, const ArgandSceneArgs *a, void
     const uint32_t code = scene_key_of(argand_scene_text(argand_scene_get(a, "key")));
     if (!code) return fail(c, "key", "Not a key name or one character");
     in->event.kind = ARGAND_EVENT_KEY;
-    in->event.data.key = (ArgandKeyInput){code, input_modifiers(a), (ArgandKeyState)argand_scene_choice(argand_scene_get(a, "state"))};
+    in->event.data.key = (ArgandKeyInput){.key = code, .modifiers = input_modifiers(a), .state = (ArgandKeyState)argand_scene_choice(argand_scene_get(a, "state"))};
     return input_text(c, a, in);
 }
 

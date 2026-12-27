@@ -2,7 +2,8 @@
  * cells during its run and ends in its documented final state; parameters
  * change the result; unknown names and out-of-range options are refused;
  * the scene's text-effect "transition" field paints the same frames as the
- * C call; and help lists every name. */
+ * C call; spans keep their colors where that is asked for; and help lists
+ * every name. */
 #include <argand/paint_view.h>
 #include <argand/scene.h>
 #include <argand/surface.h>
@@ -22,6 +23,10 @@ static int failures;
 static const ArgandCellSize screen = {120, 40};
 static const ArgandRgba backdrop = {0x10, 0x13, 0x19, 255};
 static const char *const words = "Argand Ink 2030";
+/* The spans paint_at writes the words with, and the scene's; none but in the tests about them. */
+static const ArgandTextPaintSpan *marks;
+static size_t mark_count;
+static const char *scene_marks = "";
 
 /* One run painted over the backdrop at `time`, as the example paints it:
  * the text at (30, 18), 60 columns wide. NULL on failure, with *result set. */
@@ -49,7 +54,8 @@ static ArgandFrame *paint_at(const char *name, uint32_t seed, ArgandTextTransiti
     if (!r) r = argand_text_transition_effect(transition, &effect);
     if (!r) {
         const ArgandRgba ink = options.ink.alpha ? options.ink : (ArgandRgba){0x71, 0xc2, 0xbc, 255};
-        const ArgandTextPaintOptions paint = {.base = {.color = {.foreground = ink, .background = {0}}}, .elapsed_us = time, .motion = motion};
+        const ArgandTextPaintOptions paint = {.base = {.color = {.foreground = ink, .background = {0}}}, .spans = marks, .count = mark_count,
+                                             .elapsed_us = time, .motion = motion};
         r = argand_text_effect_paint(&root, options.position, layout, &paint, &effect);
     }
     argand_text_transition_destroy(transition);
@@ -122,8 +128,8 @@ static bool empty(const ArgandFrame *frame)
 static void enumeration(void)
 {
     const size_t count = argand_text_transition_count();
-    CHECK(count == 36);
-    size_t sequenced = 0, trails = 0, travel = 0;
+    CHECK(count == 52);
+    size_t sequenced = 0, trails = 0, travel = 0, paths = 0;
     for (size_t i = 0; i < count; ++i) {
         ArgandTextTransitionInfo info, other;
         size_t found = 99;
@@ -138,8 +144,10 @@ static void enumeration(void)
         sequenced += info.profile == ARGAND_TEXT_TRANSITION_SEQUENCED;
         trails += info.trails;
         travel += info.source_travel;
+        paths += info.path;
+        CHECK(!info.path || (i >= 36 && !info.trails && !info.source_travel));
     }
-    CHECK(sequenced == 18 && trails == 8 && travel == 2);
+    CHECK(sequenced == 34 && trails == 8 && travel == 2 && paths == 16);
     ArgandTextTransitionInfo info;
     size_t index;
     CHECK(argand_text_transition_info(count, &info) == ARGAND_RESULT_OUT_OF_RANGE);
@@ -147,7 +155,7 @@ static void enumeration(void)
     CHECK(argand_text_transition_find("no-such-transition", &index) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_text_transition_find("text/glyph-rain", &index) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(argand_text_transition_find(NULL, &index) == ARGAND_RESULT_INVALID_ARGUMENT);
-    puts("text transition: 36 names, each found by name, described and unique");
+    puts("text transition: 52 names, 16 with a path, each found by name, described and unique");
 }
 
 /* Every transition, both directions and both placements. */
@@ -178,7 +186,8 @@ static void runs(void)
                             differ(first, last), empty(held) ? "empty" : "not empty");
                 }
             } else {
-                CHECK(differ(first, last) > 0);
+                /* The text that drops and springs back begins where it ends. */
+                if (!differ(first, last) && strcmp(info.name, "fall-and-return")) { ++failures; fprintf(stderr, "%s: begins as it ends\n", info.name); }
                 CHECK(settled(held) || differ(held, gone) > 0);
                 bool between = false;
                 for (size_t t = 0; t < sizeof times / sizeof *times && !between; ++t) {
@@ -214,8 +223,8 @@ static void runs(void)
             argand_frame_destroy(held);
         }
     }
-    CHECK(moving == 68);
-    printf("text transition: all 36 reveal to settled text and hide to nothing, in both placements; %zu runs move between\n", moving);
+    CHECK(moving == 100);
+    printf("text transition: all 52 reveal to settled text and hide to nothing, in both placements; %zu runs move between\n", moving);
 }
 
 /* A parameter that changes the frame at a mid time. */
@@ -236,6 +245,7 @@ static void parameters(void)
         ArgandTextTransitionInfo info;
         OK(argand_text_transition_info(i, &info));
         if (!strcmp(info.name, "direct-ink") || !strcmp(info.name, "instant-ink")) continue;
+        if (info.path) continue; /* paths() has those, on several lines. */
         ArgandTextTransitionOptions slow = stock;
         slow.set = ARGAND_TEXT_TRANSITION_SET_STAGGER;
         slow.stagger_us = 90000;
@@ -273,7 +283,178 @@ static void parameters(void)
     o = stock; o.model = ARGAND_TEXT_TRANSITION_SOURCE;
     CHECK(changes("glyph-fall", stock, o, 700000) > 0);
     CHECK(changes("glyph-rain", stock, o, 700000) == 0);
-    puts("text transition: stagger moves all 34 moving transitions; seed, jitter 0, distance, alphabet, trails, hue, ink, easing, order, delay and model change frames");
+    puts("text transition: stagger moves all 34 moving formulas; seed, jitter 0, distance, alphabet, trails, hue, ink, easing, order, delay and model change frames");
+}
+
+/* ---- the sixteen with a path ---- */
+
+static const char *const page = "Letters leave\ntheir place and\n\nfind it again";
+
+/* The page over the backdrop, and how long its effect takes. */
+static ArgandFrame *page_at(const char *name, const ArgandTextTransitionOptions *given, ArgandTimeUs time, ArgandWidthChoice ambiguous, ArgandTimeUs *length)
+{
+    ArgandFrame *frame = NULL;
+    ArgandSurfaceView root;
+    ArgandTextLayout *layout = NULL;
+    ArgandTextTransition *transition = NULL;
+    ArgandTextEffect effect;
+    ArgandTextTransitionOptions options = *given;
+    options.position = (ArgandCellPoint){40, 16};
+    options.width = 40;
+    options.screen = screen;
+    const ArgandByteView text = {page, strlen(page)};
+    const ArgandTextLayoutOptions lo = {
+        .width = {.ambiguous = ambiguous, .emoji = ARGAND_WIDTH_TWO},
+        .bounds = {.columns = {.min = 0, .max = 40, .bounded = true}, .rows = {.min = 0, .max = UINT32_MAX, .bounded = false}},
+        .wrap = ARGAND_WRAP_WORD, .tab_stop = 8};
+    ArgandResult r = argand_frame_create(NULL, screen, &frame);
+    if (!r) r = argand_surface_root(frame, &root);
+    if (!r) r = argand_surface_fill(&root, (ArgandCellRect){{0, 0}, screen}, backdrop, 0);
+    if (!r) r = argand_text_layout_create_borrowed(NULL, text, &lo, &layout);
+    if (!r && name) r = argand_text_transition_create(NULL, name, 2030, text, &options, &transition);
+    if (!r && name) r = argand_text_transition_effect(transition, &effect);
+    if (!r && name && length) r = argand_text_effect_measure(NULL, layout, &effect, length);
+    const ArgandTextPaintOptions paint = {.base = {.color = {.foreground = {0x71, 0xc2, 0xbc, 255}}}, .elapsed_us = time, .motion = ARGAND_MOTION_FULL};
+    if (!r) r = name ? argand_text_effect_paint(&root, options.position, layout, &paint, &effect)
+                     : argand_text_paint(&root, options.position, layout, &paint);
+    argand_text_transition_destroy(transition);
+    argand_text_layout_destroy(layout);
+    if (!r) return frame;
+    ++failures;
+    fprintf(stderr, "%s at %llu: result %d\n", name ? name : "the page", (unsigned long long)time, (int)r);
+    argand_frame_destroy(frame);
+    return NULL;
+}
+
+/* How many of twelve moments in the longer of two runs differ. */
+static int apart(const char *name, const ArgandTextTransitionOptions *a, const ArgandTextTransitionOptions *b)
+{
+    ArgandTimeUs la = 0, lb = 0;
+    argand_frame_destroy(page_at(name, a, 0, ARGAND_WIDTH_ONE, &la));
+    argand_frame_destroy(page_at(name, b, 0, ARGAND_WIDTH_ONE, &lb));
+    const ArgandTimeUs whole = la > lb ? la : lb;
+    int n = 0;
+    for (int k = 1; k <= 12; ++k) {
+        ArgandFrame *x = page_at(name, a, whole * k / 13, ARGAND_WIDTH_ONE, NULL), *y = page_at(name, b, whole * k / 13, ARGAND_WIDTH_ONE, NULL);
+        n += x && y && differ(x, y) > 0;
+        argand_frame_destroy(x);
+        argand_frame_destroy(y);
+    }
+    return n;
+}
+
+static void paths(void)
+{
+#define S(bit) ARGAND_TEXT_TRANSITION_SET_##bit
+    enum { TURNS = 1, FAR_DOWN = 2, FAR_ACROSS = 4, LEGS = 8, MANY = 16, OWN = 32 };
+    /* What an option has to reach: a way around, something down or across to stretch, legs, letters that go one by one. Where the way has
+     * characters of its own these stay, whatever the alphabet. */
+    static const struct { const char *name; int has; } kinds[16] = {
+        {"gather", FAR_DOWN | FAR_ACROSS | LEGS | MANY}, {"burst", LEGS}, {"tumble", FAR_DOWN | FAR_ACROSS | LEGS | MANY}, {"orbit-in", TURNS | LEGS | MANY},
+        {"trade-places", FAR_DOWN | FAR_ACROSS | LEGS | MANY}, {"comet", LEGS | MANY}, {"spread", LEGS | MANY | OWN}, {"line-jitter", FAR_ACROSS | LEGS | MANY},
+        {"spotlights", 0}, {"rings", TURNS | LEGS}, {"rain-in", FAR_DOWN | LEGS | MANY | OWN}, {"storm", FAR_DOWN | FAR_ACROSS | LEGS | MANY},
+        {"swarm", FAR_DOWN | FAR_ACROSS | LEGS | MANY}, {"row-shuffle", FAR_ACROSS | LEGS | MANY}, {"print-head", LEGS | MANY},
+        {"fall-and-return", FAR_DOWN | FAR_ACROSS | LEGS | MANY}};
+    static const struct { const char *what; int needs; ArgandTextTransitionOptions o; } options[] = {
+        {"duration", LEGS, {.set = S(DURATION), .duration_us = 300000}},
+        {"stagger", MANY, {.set = S(STAGGER), .stagger_us = 400000}},
+        {"jitter", LEGS, {.set = S(JITTER), .jitter_us = 500000}},
+        {"delay", LEGS, {.delay_us = 300000}},
+        {"distance", FAR_DOWN, {.set = S(DISTANCE), .distance = 40}},
+        {"scatter", FAR_ACROSS, {.set = S(SCATTER), .scatter = 60}},
+        {"variation", LEGS, {.set = S(VARIATION), .variation = 1}},
+        {"wind", LEGS, {.set = S(WIND), .wind = 20}},
+        {"cycles", TURNS, {.set = S(CYCLES), .cycles = 3}},
+        {"easing", LEGS, {.easing = ARGAND_TEXT_TRANSITION_EASE_STEP}},
+        {"hue spread", LEGS, {.set = S(HUE_SPREAD), .hue_spread = 200}},
+        {"trails", FAR_DOWN | FAR_ACROSS | TURNS, {.set = S(TRAILS), .trail_length = 5}},
+        {"alphabet", LEGS, {.alphabet = {"#%&", 3}}},
+        {"scramble", LEGS, {.set = S(SCRAMBLE), .scramble_hz = 30}},
+        {"ink", 0, {.ink = {0xd9, 0xa4, 0x80, 255}}},
+        {"reverse", MANY, {.reverse_order = true}},
+    };
+#undef S
+    const ArgandTextTransitionOptions stock = {0};
+    ArgandFrame *plain = page_at(NULL, &stock, 0, ARGAND_WIDTH_ONE, NULL);
+    size_t shown = 0, tried = 0, mirrored = 0;
+    for (size_t i = 0; i < 16; ++i) {
+        const char *name = kinds[i].name;
+        ArgandTextTransitionInfo info;
+        OK(argand_text_transition_info(36 + i, &info));
+        CHECK(info.path && !strcmp(info.name, name));
+        /* The last picture is the plain text, under either width of an ambiguous character, and not a moment before measure says. */
+        ArgandTimeUs length = 0, gone = 0;
+        for (int wide = 0; wide < 2; ++wide) {
+            argand_frame_destroy(page_at(name, &stock, 0, wide ? ARGAND_WIDTH_TWO : ARGAND_WIDTH_ONE, &length));
+            CHECK(length > 500000 && length < 8000000);
+            ArgandFrame *before = page_at(name, &stock, length * 3 / 4, wide ? ARGAND_WIDTH_TWO : ARGAND_WIDTH_ONE, NULL);
+            ArgandFrame *last = page_at(name, &stock, length, wide ? ARGAND_WIDTH_TWO : ARGAND_WIDTH_ONE, NULL);
+            if (!plain || !last || differ(last, plain)) { ++failures; fprintf(stderr, "%s: does not end as the plain text\n", name); }
+            if (!before || !differ(before, plain)) { ++failures; fprintf(stderr, "%s: is over long before its length\n", name); }
+            argand_frame_destroy(before);
+            argand_frame_destroy(last);
+        }
+        /* Hiding is showing backwards, and ends with nothing. */
+        ArgandTextTransitionOptions hide = {.hide = true};
+        for (int k = 1; k < 8; ++k) {
+            const ArgandTimeUs at = length * k / 8;
+            ArgandFrame *there = page_at(name, &stock, length - at, ARGAND_WIDTH_ONE, NULL), *back = page_at(name, &hide, at, ARGAND_WIDTH_ONE, &gone);
+            const bool same = there && back && !differ(there, back);
+            if (!same) { ++failures; fprintf(stderr, "%s: hiding at %llu is not showing backwards\n", name, (unsigned long long)at); }
+            mirrored += same;
+            argand_frame_destroy(there);
+            argand_frame_destroy(back);
+        }
+        CHECK(gone == length);
+        ArgandFrame *end = page_at(name, &hide, length, ARGAND_WIDTH_ONE, NULL);
+        CHECK(end && empty(end));
+        argand_frame_destroy(end);
+        /* All models are one, and local is the text at rest. */
+        for (int model = 1; model < 4; ++model) {
+            const ArgandTextTransitionOptions other = {.model = (ArgandTextTransitionModel)model};
+            CHECK(!apart(name, &stock, &other));
+        }
+        ArgandFrame *local = page_at(name, &(ArgandTextTransitionOptions){.local = true}, 200000, ARGAND_WIDTH_ONE, NULL);
+        CHECK(local && plain && !differ(local, plain));
+        argand_frame_destroy(local);
+        for (size_t k = 0; k < sizeof options / sizeof *options; ++k) {
+            if (options[k].needs && !(options[k].needs & kinds[i].has)) continue;
+            if (kinds[i].has & OWN && (options[k].o.alphabet.count || options[k].o.scramble_hz > 0)) {
+                CHECK(!apart(name, &stock, &options[k].o));
+                continue;
+            }
+            ++tried;
+            const bool changed = apart(name, &stock, &options[k].o) > 0;
+            if (!changed) { ++failures; fprintf(stderr, "%s: %s changes nothing\n", name, options[k].what); }
+            shown += changed;
+            /* Whatever the options say, it ends as text. */
+            ArgandTextTransitionOptions o = options[k].o;
+            ArgandTimeUs whole = 0;
+            argand_frame_destroy(page_at(name, &o, 0, ARGAND_WIDTH_ONE, &whole));
+            ArgandFrame *last = page_at(name, &o, whole, ARGAND_WIDTH_ONE, NULL);
+            size_t letters = 0;
+            for (int32_t y = 0; last && plain && y < (int32_t)screen.rows; ++y)
+                for (int32_t x = 0; x < (int32_t)screen.columns; ++x) {
+                    ArgandCellView p, q;
+                    OK(argand_frame_cell(last, (ArgandCellPoint){x, y}, &p));
+                    OK(argand_frame_cell(plain, (ArgandCellPoint){x, y}, &q));
+                    letters += p.glyph.count != q.glyph.count || memcmp(p.glyph.data, q.glyph.data, p.glyph.count);
+                    if (!o.ink.alpha) letters += !same_cell(p, q);
+                }
+            if (!last || letters) { ++failures; fprintf(stderr, "%s with %s: does not end as the text\n", name, options[k].what); }
+            argand_frame_destroy(last);
+        }
+        /* No hook of its own hands out its times. */
+        ArgandTextTransition *t = NULL;
+        OK(argand_text_transition_create(NULL, name, 1, (ArgandByteView){"abc", 3}, NULL, &t));
+        ArgandTextEffect effect;
+        OK(argand_text_transition_effect(t, &effect));
+        CHECK(!effect.schedule_hook && (effect.path.count || effect.light.count));
+        CHECK(argand_text_transition_schedule(t, &(ArgandTextEffectSample){0}, &(ArgandTextSlot){0}) == ARGAND_RESULT_INVALID_ARGUMENT);
+        argand_text_transition_destroy(t);
+    }
+    argand_frame_destroy(plain);
+    printf("text transition: 16 paths end as the plain text and hide backwards (%zu of 112 moments); %zu of %zu options show\n", mirrored, shown, tried);
 }
 
 static unsigned ink_calls;
@@ -353,7 +534,7 @@ static void refusals(void)
     REFUSED(o.stagger_us = 10000001, ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED(o.trail_length = 9, ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED(o.batch = 129, ARGAND_RESULT_OUT_OF_RANGE);
-    REFUSED(o.easing = (ArgandTextTransitionEasing)10, ARGAND_RESULT_INVALID_ARGUMENT);
+    REFUSED(o.easing = (ArgandTextTransitionEasing)(ARGAND_TEXT_TRANSITION_EASE_SPRING + 1), ARGAND_RESULT_INVALID_ARGUMENT);
     REFUSED(o.model = (ArgandTextTransitionModel)4, ARGAND_RESULT_INVALID_ARGUMENT);
     REFUSED(o.set = 1u << 12, ARGAND_RESULT_INVALID_ARGUMENT);
     REFUSED(o.alphabet = ((ArgandByteView){NULL, 3}), ARGAND_RESULT_INVALID_ARGUMENT);
@@ -393,8 +574,8 @@ static ArgandScene *scene_with(const char *transition, const char *options)
              "{\"op\":\"text-effect\",\"id\":\"run\",\"parent\":\"screen\",\"text\":\"%s\","
              "\"layout\":{\"columns\":{\"min\":0,\"max\":60,\"bounded\":true},\"rows\":{\"min\":0,\"max\":4294967295},"
              "\"wrap\":\"cluster\",\"tabStop\":8},\"position\":{\"x\":30,\"y\":18},\"foreground\":\"#71c2bc\","
-             "\"transition\":\"%s\",\"transitionOptions\":{%s%s%s}}]",
-             words, transition, own_screen ? "" : "\"screen\":{\"columns\":120,\"rows\":40}",
+             "%s\"transition\":\"%s\",\"transitionOptions\":{%s%s%s}}]",
+             words, scene_marks, transition, own_screen ? "" : "\"screen\":{\"columns\":120,\"rows\":40}",
              options[0] && !own_screen ? "," : "", options);
     if (command(scene, doc)) {
         fprintf(stderr, "scene refused %s: %s\n", transition, argand_scene_error(scene));
@@ -443,6 +624,7 @@ static void scene_field(void)
         {"comet-stitch", "\"hueSpread\":-200", 2030, {.set = S(HUE_SPREAD), .hue_spread = -200}},
         {"comet-stitch", "\"trailLength\":6", 2030, {.set = S(TRAILS), .trail_length = 6}},
         {"rising-ink", "\"easing\":\"bounce\"", 2030, {.easing = ARGAND_TEXT_TRANSITION_EASE_BOUNCE}},
+        {"rising-ink", "\"easing\":\"spring\"", 2030, {.easing = ARGAND_TEXT_TRANSITION_EASE_SPRING}},
         {"cipher-resolve", "\"alphabet\":\"#*+\"", 2030, {.alphabet = {"#*+", 3}}},
         {"keystep", "\"reverseOrder\":true", 2030, {.reverse_order = true}},
         {"keystep", "\"randomOrder\":true", 2030, {.random_order = true}},
@@ -526,7 +708,7 @@ static void scene_field(void)
     argand_json_writer_destroy(writer);
     argand_scene_destroy(scene);
     printf("text transition: the scene field paints the C call's frames (%zu of %zu, %zu cases, each option shown), refuses bad input, "
-           "and help lists all 36 names in order\n", frames, count * steps, count);
+           "and help lists all 52 names in order\n", frames, count * steps, count);
 }
 
 /* The endsUs the scene's info gives for the element "run", or -1. */
@@ -693,16 +875,118 @@ static void scene_end(void)
            count, later, count * 2);
 }
 
+/* ---- the colors of spans ---- */
+
+static bool is(ArgandRgba a, ArgandRgba b) { return a.red == b.red && a.green == b.green && a.blue == b.blue && a.alpha == b.alpha; }
+
+static size_t inked(const ArgandFrame *frame, ArgandRgba color)
+{
+    size_t n = 0;
+    for (int32_t y = 0; y < (int32_t)screen.rows; ++y) {
+        for (int32_t x = 0; x < (int32_t)screen.columns; ++x) {
+            ArgandCellView c;
+            if (argand_frame_cell(frame, (ArgandCellPoint){x, y}, &c) || !c.glyph.count || c.glyph.data[0] == ' ') continue;
+            n += is(c.style.foreground, color);
+        }
+    }
+    return n;
+}
+
+/* "Ink" has a color, "2030" a color and a ground, "Ar" only a ground. */
+static void kept_spans(void)
+{
+    static const ArgandRgba red = {230, 40, 40, 255}, gold = {250, 210, 60, 255}, navy = {20, 30, 90, 255}, wine = {90, 10, 40, 255};
+    static const ArgandTextPaintSpan spans[] = {
+        {.source = {7, 10}, .style = {.color = {.foreground = {230, 40, 40, 255}}}},
+        {.source = {11, 15}, .style = {.color = {.foreground = {250, 210, 60, 255}, .background = {20, 30, 90, 255}}}},
+        {.source = {0, 2}, .style = {.color = {.background = {90, 10, 40, 255}}}},
+    };
+    static const char *const json = "\"spans\":[{\"begin\":7,\"end\":10,\"foreground\":\"#e62828\"},"
+                                    "{\"begin\":11,\"end\":15,\"foreground\":\"#fad23c\",\"background\":\"#141e5a\"},"
+                                    "{\"begin\":0,\"end\":2,\"background\":\"#5a0a28\"}],";
+    static const ArgandTimeUs times[] = {0, 150000, 400000, 750000, 1300000};
+    const size_t steps = sizeof times / sizeof *times, every = argand_text_transition_count();
+    size_t seen = 0, replaced = 0;
+    for (size_t k = 0; k < every; ++k) {
+        ArgandTextTransitionInfo info;
+        OK(argand_text_transition_info(k, &info));
+        for (int m = 0; m < 2; ++m) {
+            const ArgandTextTransitionModel model = m ? ARGAND_TEXT_TRANSITION_SOURCE_PAINT : ARGAND_TEXT_TRANSITION_CANONICAL;
+            const ArgandTextTransitionOptions keep = {.model = model, .keep_spans = true}, plain = {.model = model};
+            marks = spans; mark_count = 3;
+            ArgandFrame *end = frame_at(info.name, keep, 30000000);
+            marks = NULL; mark_count = 0;
+            ArgandFrame *stock = frame_at(info.name, plain, 30000000);
+            for (int32_t x = 0; end && stock && x < 15; ++x) {
+                ArgandCellView was;
+                OK(argand_frame_cell(stock, (ArgandCellPoint){30 + x, 18}, &was));
+                const ArgandRgba front = x >= 11 ? gold : x >= 7 && x < 10 ? red : was.style.foreground;
+                const ArgandRgba back = x >= 11 ? navy : x < 2 ? wine : backdrop;
+                ArgandCellView c;
+                OK(argand_frame_cell(end, (ArgandCellPoint){30 + x, 18}, &c));
+                if (words[x] == ' ') continue;
+                const bool same = c.glyph.count == 1 && c.glyph.data[0] == words[x] && is(c.style.foreground, front) && is(c.style.background, back);
+                if (!same) { ++failures; fprintf(stderr, "%s model %d column %d: the span's colors are not there at the end\n", info.name, m, (int)x); }
+            }
+            CHECK(end && stock);
+            argand_frame_destroy(end);
+            argand_frame_destroy(stock);
+            for (size_t t = 0; t < steps; ++t) {
+                marks = spans; mark_count = 3;
+                ArgandFrame *kept = frame_at(info.name, keep, times[t]), *over = frame_at(info.name, plain, times[t]);
+                marks = NULL; mark_count = 0;
+                ArgandFrame *none = frame_at(info.name, plain, times[t]), *same = frame_at(info.name, keep, times[t]);
+                CHECK(kept && over && none && same);
+                if (kept && over && none && same) {
+                    /* Zero is as it was: the ink is over the spans. */
+                    if (differ(over, none)) { ++failures; fprintf(stderr, "%s model %d at %llu: a span shows through\n", info.name, m, (unsigned long long)times[t]); }
+                    CHECK(!differ(same, none));       /* A text without spans is as it was too. */
+                    seen += inked(kept, red) > 0;     /* A span is itself while its letters travel. */
+                    replaced += inked(over, red) > 0;
+                }
+                argand_frame_destroy(kept); argand_frame_destroy(over); argand_frame_destroy(none); argand_frame_destroy(same);
+            }
+        }
+    }
+    CHECK(seen > every && !replaced);
+
+    /* A span also wins over ink_at, whose alpha still counts. */
+    marks = spans; mark_count = 3;
+    ArgandFrame *asked = frame_at("direct-ink", (ArgandTextTransitionOptions){.keep_spans = true, .ink_at = red_ink}, 3000000);
+    ArgandCellView c;
+    CHECK(asked != NULL);
+    if (asked) {
+        OK(argand_frame_cell(asked, (ArgandCellPoint){41, 18}, &c));
+        CHECK(is(c.style.foreground, gold));
+        argand_frame_destroy(asked);
+    }
+
+    /* The scene keeps the colors of spans, and gives them up when it is told to. */
+    scene_marks = json;
+    ArgandScene *keeps = scene_with("comet-stitch", ""), *gives = scene_with("comet-stitch", "\"inkOverSpans\":true");
+    CHECK(keeps && gives);
+    for (size_t t = 0; t < steps && keeps && gives; ++t) {
+        CHECK(!scene_differs(keeps, "comet-stitch", 2030, (ArgandTextTransitionOptions){.keep_spans = true}, times[t]));
+        CHECK(!scene_differs(gives, "comet-stitch", 2030, (ArgandTextTransitionOptions){0}, times[t]));
+    }
+    argand_scene_destroy(keeps); argand_scene_destroy(gives);
+    scene_marks = "";
+    marks = NULL; mark_count = 0;
+    puts("text transition: spans keep their colors in all of them, and are inked over where that is asked for");
+}
+
 int main(void)
 {
     enumeration();
     runs();
     parameters();
+    paths();
     ink_hook();
     refusals();
     scene_field();
     scene_end();
     scene_rest();
+    kept_spans();
     if (failures) fprintf(stderr, "%d failures\n", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

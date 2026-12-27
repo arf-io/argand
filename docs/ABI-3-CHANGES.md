@@ -63,6 +63,30 @@ Bindings: Go `BoxAlign`, `TextAlign` are `Align` (`AlignStart` ...); Go `Surface
 `ARGAND_GLYPH_SET_HALF_BLOCKS` and `ARGAND_GLYPH_SET_BRAILLE` where the terminal shows them. The bindings keep their two
 booleans.
 
+It also gains `clipboard`, `links` and `link_bytes`, and `ArgandPosixTerminalReport` gains `extensions`. A record
+written before them has them at zero, which is off.
+
+## Links and copying
+
+`<argand/clipboard.h>` is new, and so are three event kinds: `ARGAND_EVENT_COPY` (12), `ARGAND_EVENT_CUT` (13) and
+`ARGAND_EVENT_SELECT_ALL` (14). A component gets them only from a program that asks for them, so a `switch` over
+`ArgandEventKind` needs a `default` for the compiler and for nothing else. These records grew at their end, and zero in
+the new members is what was before:
+
+| Record | New |
+|---|---|
+| `ArgandCellView` | `link` |
+| `ArgandDispatchPolicy`, `ArgandDispatchResult` | `clipboard`; `copied` |
+| `ArgandLabelOptions`, `ArgandTextPaintStyle` | `link` |
+| `ArgandTableOptions` | `links`, `read_links`, `link_foreground` |
+| `ArgandPosixHostOptions`, `ArgandPosixStep` | `clipboard_bytes`; `copied` |
+| `ArgandWindowsStep` | `copied` |
+| `ArgandWebHostOptions`, `ArgandWebHostStep` | `links`, `clipboard`, `link_bytes`, `page_link_bytes`, `clipboard_bytes`; `copied` |
+
+What a program can notice without asking for anything: text selected in a prompt is drawn on the prompt's stock
+selection color, where it was not marked before. The bindings have the members too. In Rust a record written out in
+full needs them.
+
 ## Damage
 
 New: `<argand/damage.h>` with `argand_tree_damage`, `ArgandDamageView`, `ArgandDamageReason` and
@@ -132,6 +156,61 @@ is `Glyphs []Glyph` (neither has `Count`), so they, `Progress`, `WaitOptions` an
 `from_glyphs` for glyphs the tree checks); `ProgressOptions` and `RuleOptions` are Rust records that the mount and
 set calls take by reference, and `PromptOptions.caret_frames` holds the caret's frames.
 
+## Pictures
+
+`<argand/picture.h>`, `<argand/picture_view.h>` and `<argand/picture_ask.h>` are new. `argand_tree_set_cell_pixels`
+tells a tree the shape of a cell, `argand_frame_copy` gives a frame that stays when its tree goes, and
+`argand_ansi_diff_pending` and `argand_ansi_diff_drop_pictures` are for a loop of your own that sends pixels. These
+records grew at their end, and zero in the new members is what was before:
+
+| Record | New |
+|---|---|
+| `ArgandTerminalCapabilities` | `pictures` |
+| `ArgandAnsiDiffStats` | `pictures`, `picture_bytes`, `picture_way` |
+| `ArgandPosixStep` | `pictures` |
+
+Nothing is asked of a terminal and no pixels are sent until a program sets `capabilities.pictures.way`. A scene's
+`image` takes files (`base64`) and `frames` beside `size` and `pixels`. The kit's programs wait five seconds for a
+terminal that takes nothing before they count it as gone; it was a quarter of a second.
+
+## Fewer colours
+
+`argand_cell_fit_for` fits a cell for a terminal that shows less than true colour, and
+`argand_tree_set_terminal_colors` tells a tree what its terminal shows. The terminal hosts set it as they open. Only a
+gradient inside the cells reads it (`gradient_fill.h`); everything else is painted as before. The first publish after a
+change paints the whole tree, with the reason `ARGAND_DAMAGE_GLYPHS`.
+
+`ArgandCellFitOptions` says the space the samples are parted, averaged and compared in (`space`, with its bit
+`ARGAND_CELL_FIT_SET_SPACE` where sRGB is meant) and what becomes of a mean outside sRGB (`gamut`). A zeroed record is
+OKLab and clips, which is `argand_cell_fit`.
+
+Indexed colour without a palette was refused; it is the reference xterm palette now, for pictures too.
+
+## Default colours
+
+`ArgandColorSpace` has `ARGAND_COLOR_DEFAULT` and `ArgandGamutPolicy` has `ARGAND_GAMUT_DEFAULT`, both after the names there
+were, so no number changed. In options they are OKLab, or OKLCH where a direction of hue is named, and reduced chroma.
+Zero is still sRGB and clip. No colour is in the default space. A `switch` over either type that names every value has
+one more to name.
+
+A gradient fill or a scene's gradient that names a direction of hue and no space sweeps through OKLCH; it was OKLab, where
+a direction does nothing.
+
+## Gradients
+
+`<argand/gradient_fill.h>` is new: a gradient over a rectangle of a surface, and two components.
+`ArgandCompositeOptions` has two members more at its end, `method` and `glyphs`. Zero is what compositing did before.
+`glyphs` without `ARGAND_COMPOSITE_METHOD_SUBCELL` are refused with `ARGAND_RESULT_INVALID_ARGUMENT`, and so is the method
+itself where there is one colour and no cell: `argand_rgba_composite` and its kin, a canvas, a mesh. A program that fills
+the record by position compiles as it did.
+
+## Cells laid over cells
+
+`<argand/cell_blend.h>` and `<argand/glass.h>` are new. `ArgandSurfaceLayer` has one member more at its end, `composite`;
+NULL composes as before. `<argand/surface.h>` now includes `<argand/blend.h>`. In a scene, `composite` takes `method` and
+`glyphs` wherever it is taken, and `glass-panel` is a new element. A material's composites take the method `SUBCELL`, which
+they refused.
+
 ## Limits that are settings
 
 The third release made most of the library's limits settings. Each is a member of the options record it governs, or a
@@ -149,4 +228,82 @@ rebuilt against these. What else such a program can notice:
 | A simulation with a particle capacity from 4097 to 8192: refused | taken; its emitter takes the simulation's capacity |
 | A window transition's polygon of more than 64 points: `ARGAND_RESULT_INVALID_ARGUMENT` | `ARGAND_RESULT_OUT_OF_RANGE`; no polygon, or fewer than three points, stays `ARGAND_RESULT_INVALID_ARGUMENT` |
 | A post to a status area holding 48 messages: `ARGAND_RESULT_OUT_OF_RANGE` | the oldest finished message, expired or dismissed, makes room; `ARGAND_RESULT_OUT_OF_RANGE` only when every message kept is queued, shown or important and not yet acknowledged |
-| `argand_simulation_restore` of a capture made by the second release | `ARGAND_RESULT_INVALID_ARGUMENT`: a capture is now version 2 and carries the limits |
+| `argand_simulation_restore` of a capture made by the second release or the first | `ARGAND_RESULT_INVALID_ARGUMENT` in the third and fourth releases, which raised the number of a capture whose bytes are the same; since then every one of them is read |
+
+The release after the fourth goes on with six more, each at the end of its record: `max_bodies`, `max_rates`, `max_hull_vertices` and
+`max_hull_triangles` of `ArgandSimLimits`, and `max_vertices` and `max_triangles` of `ArgandHullGeometry`. What else a program
+can notice:
+
+| Was | Now |
+|---|---|
+| A simulation's flow with more than 128 rates: `ARGAND_RESULT_INVALID_ARGUMENT` | `ARGAND_RESULT_OUT_OF_RANGE`, until `max_rates` says more |
+| A simulation's flow with 65 to 128 rates: taken, and refused with `ARGAND_RESULT_OUT_OF_RANGE` once it was read or drawn | read and drawn |
+| `argand_hull_immerse_water` with more than 64 triangles: `ARGAND_RESULT_OUT_OF_RANGE` | taken, any number |
+| A simulation's body with a hull on a surface of more than 64 triangles: made, and then every `argand_simulation_advance` was `ARGAND_RESULT_OUT_OF_RANGE` | it floats |
+| A simulation's body with a hull past 128 vertices or 252 triangles: `ARGAND_RESULT_INVALID_ARGUMENT` | `ARGAND_RESULT_OUT_OF_RANGE`, until the two limits say more |
+| `argand_simulation_restore` with no memory left: a crash | `ARGAND_RESULT_ALLOCATION_FAILED`, and the simulation as it was |
+
+## One namespace, the kit's too
+
+The kit that the Studio, the Gallery, the front page and the exhibits are built with (the CMake package `ArgandKit`,
+headers in `include/argand-kit/`) had a prefix of its own. Its names are the SDK's now:
+
+| Was | Now |
+|---|---|
+| `ak_` functions, `Ak` types, `AK_` macros (`ak_app_run`, `AkApp`, `AK_FRAME_US` ...) | `argand_kit_`, `ArgandKit`, `ARGAND_KIT_` (`argand_kit_app_run`, `ArgandKitApp`, `ARGAND_KIT_FRAME_US`) |
+| `aw_` exports and `AW_` macros of a kit page on the web (`aw_frame`, `aw_cells`, `AW_EXPORT` ...) | `argand_kit_web_`, `ARGAND_KIT_WEB_` (`argand_kit_web_frame`, `argand_kit_web_cells`, `ARGAND_KIT_WEB_EXPORT`) |
+| `ak.h`, `ak_run.h`, `ak_sky.h`, `ak_harness.h` | `kit.h`, `kit_run.h`, `kit_sky.h`, `kit_harness.h` |
+| the settings `AK_TRACE`, `AK_ANONYMOUS`, `AK_TODAY`, `AK_ZONE`, `AK_COLORS` ... | `ARGAND_KIT_TRACE`, `ARGAND_KIT_ANONYMOUS`, `ARGAND_KIT_TODAY`, `ARGAND_KIT_ZONE`, `ARGAND_KIT_COLORS` ... |
+
+## Nothing from before the first release is read
+
+Settings, data folders, screen file endings, project and pack schemas, formula names and the importer's calls, imports
+and project marks are read only under Argand's names. Names from before Argand's first release are not read any more.
+`tools/name.py` rewrites the repository it is in: run in a branch of this one, or copied into a program's own
+`tools/` folder, it puts the names right there, the kit's earlier names with them.
+
+## Text that wraps
+
+Two things are set right, so a screen with text that wraps can look different where they were wrong:
+
+- A word that fills its row to the last cell stays in it. The space behind it counted before, and the word went to the
+  next row.
+- What wraps beside something else in a row box has all of its rows. Its height was taken for the whole row's width
+  before, and its last rows were cut off.
+
+## A terminal that is behind
+
+`ArgandPosixHostTuning` has a last field `keep_up`: pictures are left out while the terminal is behind, as over a slow
+SSH connection. Zero is the behaviour of before. `argand_input_status_reports` counts a terminal's answers to
+`ESC[5n`. The kit's programs have `--behind skip` and `--behind send`, and skip without it.
+
+## True colour first
+
+`argand_posix_terminal_probe` gives every terminal every colour unless it is known to show fewer. Before, `COLORTERM` had
+to say so, `-256color` in `TERM` meant 256 and every other name none, which is most terminals over SSH. A name that no list
+has is an interactive terminal now, with plain controls; it was plain output before. The rule is a table in
+[CONTRACTS.md](CONTRACTS.md). `ARGAND_COLORS=auto`, `truecolor`, `256`, `16` or `none` is the person's own word, and
+`NO_COLOR` counts as before.
+
+- `ARGAND_COLOR_SIXTEEN` is a new last value of `ArgandColorMode`. It is not less than `TRUECOLOR`: compare for equal only.
+- `ArgandColorChoice` and `ArgandColorReason` are new, with their names and `argand_color_choice_parse`.
+- New last fields: `colors`, `term_program` and `term_program_version` in `ArgandPosixTerminalHints`; `color_reason` and
+  `ask_color` in `ArgandPosixTerminalReport`, and in `ArgandPosixHostOptions`; `color` and `color_reason` in
+  `ArgandPosixStep`; `colors` in `ArgandPosixHostTuning`. Zero is the behaviour of before in all of them.
+- Pass `report.color_reason` and `report.ask_color` on to `argand_posix_host_open`. Without the second the terminal is not
+  asked, and one that would have said no gets every colour.
+- Rust: a program that names every field of these structs has to name the new ones, or end with `..Default::default()`.
+- The kit: `--color auto|truecolor|256|16|none`, and F8 in a terminal goes through them unless the program has F8 itself.
+
+## Fingers, keys that are let go, and a mirror
+
+- New last fields: `place` in `ArgandKeyInput`; `kind`, `pressure`, `dx` and `dy` in `ArgandPointerInput`; `cells` in
+  `ArgandWheelInput`; `next` and `yield` in `ArgandEventReply`; `key_release` and `crash` in `ArgandPosixHostOptions`;
+  `key_releases` in `ArgandPosixStep`; `mirror` in `ArgandModelViewOptions`. Zero is the behaviour of before in all of them.
+- Rust: a program that writes out a whole `ArgandKeyInput`, `ArgandPointerInput`, `ArgandWheelInput` or `ArgandEventReply`
+  has to name the new fields, or end with `..Default::default()`.
+
+## Code and Markdown
+
+`<argand/code.h>` and `<argand/markdown.h>` are new, and so are the scene elements `code` and `markdown`. A scene's
+`viewport` takes any 32-bit offset in `requested`; it was refused above 65,535.

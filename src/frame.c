@@ -9,7 +9,8 @@
 ARGAND_DECLARE_ALIGNMENT(ArgandFrame);
 ARGAND_DECLARE_ALIGNMENT(FrameCell);
 
-static ArgandResult allocate_cells(const ArgandAllocator *allocator, ArgandCellSize size, FrameCell **out)
+/* Room for the cells of a frame, with nothing in it yet; NULL for a frame without any. */
+static ArgandResult room_for_cells(const ArgandAllocator *allocator, ArgandCellSize size, FrameCell **out)
 {
     const uint32_t limit = (uint32_t)INT32_MAX + 1;
     if (size.columns > limit || size.rows > limit)
@@ -23,9 +24,17 @@ static ArgandResult allocate_cells(const ArgandAllocator *allocator, ArgandCellS
     const size_t count = (size_t)size.columns * size.rows;
     FrameCell *cells = argand_allocate(allocator, count * sizeof(*cells), ARGAND_ALIGNMENT(FrameCell));
     if (!cells) return ARGAND_RESULT_ALLOCATION_FAILED;
-    for (size_t i = 0; i < count; ++i)
-        cells[i] = (FrameCell){0};
     *out = cells;
+    return ARGAND_RESULT_OK;
+}
+
+static ArgandResult allocate_cells(const ArgandAllocator *allocator, ArgandCellSize size, FrameCell **out)
+{
+    const ArgandResult result = room_for_cells(allocator, size, out);
+    if (result != ARGAND_RESULT_OK || !*out) return result;
+    const size_t count = (size_t)size.columns * size.rows;
+    for (size_t i = 0; i < count; ++i)
+        (*out)[i] = (FrameCell){0};
     return ARGAND_RESULT_OK;
 }
 
@@ -54,11 +63,15 @@ ArgandResult argand_frame_create(const ArgandAllocator *allocator, ArgandCellSiz
 
     ArgandFrame *frame = argand_allocate(&resolved, sizeof(*frame), ARGAND_ALIGNMENT(ArgandFrame));
     if (!frame) {
-        const ArgandFrame unpublished = { resolved, size, cells, NULL, NULL, ARGAND_GLYPHS_AS_DRAWN };
+        const ArgandFrame unpublished = {.allocator = resolved, .size = size, .cells = cells};
         release_cells(&unpublished);
         return ARGAND_RESULT_ALLOCATION_FAILED;
     }
-    *frame = (ArgandFrame){ resolved, size, cells, NULL, NULL, ARGAND_GLYPHS_AS_DRAWN };
+    *frame = (ArgandFrame){.allocator = resolved, .size = size, .cells = cells, .glyphs = ARGAND_GLYPHS_AS_DRAWN};
+    argand_links_init(&frame->own_links, &resolved);
+    frame->links = &frame->own_links;
+    argand_pictures_init(&frame->own_pictures, &resolved);
+    frame->pictures = &frame->own_pictures;
     *out = frame;
     return ARGAND_RESULT_OK;
 }
@@ -68,6 +81,8 @@ void argand_frame_destroy(ArgandFrame *frame)
     if (!frame) return;
     const ArgandAllocator allocator = frame->allocator;
     release_cells(frame);
+    argand_links_release(&frame->own_links);
+    argand_pictures_release(&frame->own_pictures);
     argand_release(&allocator, frame, sizeof(*frame), ARGAND_ALIGNMENT(ArgandFrame));
 }
 
@@ -115,6 +130,12 @@ static bool contains(const ArgandFrame *frame, ArgandCellPoint cell)
            (uint32_t)cell.y < frame->size.rows;
 }
 
+static ArgandByteView link_address(const ArgandFrame *frame, uint32_t link)
+{
+    const ArgandLinkEntry *entry = argand_links_find(frame->links, link);
+    return entry ? (ArgandByteView){entry->address, entry->bytes} : (ArgandByteView){0};
+}
+
 ArgandResult argand_frame_cell(const ArgandFrame *frame, ArgandCellPoint position, ArgandCellView *out)
 {
     if (!frame || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -128,7 +149,9 @@ ArgandResult argand_frame_cell(const ArgandFrame *frame, ArgandCellPoint positio
         (lead->foreground.alpha || !cell->background.color.alpha) ?
         lead->glyph_owner : cell->background.owner;
     *out = (ArgandCellView){ .glyph = argand_frame_glyph_view(lead), .lead = position, .glyph_columns = lead->columns,
-                         .style = {.foreground = lead->foreground, .background = cell->background.color}, .owner = owner };
+                         .style = {.foreground = lead->foreground, .background = cell->background.color}, .owner = owner,
+                         .link = lead->link ? link_address(frame, lead->link) : (ArgandByteView){0},
+                         .letters = lead->columns ? lead->letters : 0u };
     return ARGAND_RESULT_OK;
 }
 
@@ -160,6 +183,7 @@ void argand_frame_remove_glyph(ArgandFrame *frame, size_t index, bool preserve_b
 
 ArgandResult argand_frame_validate_glyph(ArgandByteView glyph)
 {
+    if ((uint64_t)glyph.count > UINT32_MAX) return ARGAND_RESULT_OUT_OF_RANGE;
     /* A frame takes every plain glyph: no need to measure. */
     if (glyph.data && glyph.count && argand_plain_glyph(glyph, 0) == glyph.count) return ARGAND_RESULT_OK;
     ArgandGlyphMetrics metrics;
@@ -200,7 +224,7 @@ bool argand_frame_holds_glyph(const ArgandFrame *frame, size_t index, ArgandByte
 }
 
 void argand_frame_store_glyph(ArgandFrame *frame, size_t index, FrameGlyph glyph, size_t bytes,
-                              uint8_t columns, ArgandRgba foreground, ArgandOwnerToken owner,
+                              uint8_t columns, ArgandRgba foreground, FrameCarry carried, ArgandOwnerToken owner,
                               bool preserve_background)
 {
     argand_frame_watch_write(frame, index, owner);
@@ -211,9 +235,10 @@ void argand_frame_store_glyph(ArgandFrame *frame, size_t index, FrameGlyph glyph
     }
     FrameCell *lead = &frame->cells[index];
     lead->glyph = glyph;
-    lead->bytes = bytes;
+    lead->bytes = (uint32_t)bytes;
     lead->foreground = foreground;
     lead->glyph_owner = owner;
+    argand_frame_carry(lead, carried);
     lead->columns = columns;
 }
 
@@ -233,13 +258,102 @@ ArgandResult argand_frame_set_glyph(ArgandFrame *frame, ArgandCellPoint lead, Ar
     FrameGlyph copy = {0};
     result = argand_frame_copy_glyph(frame, glyph, &copy);
     if (result != ARGAND_RESULT_OK) return result;
-    argand_frame_store_glyph(frame, index, copy, glyph.count, columns, style.foreground, owner, false);
+    argand_frame_store_glyph(frame, index, copy, glyph.count, columns, style.foreground, argand_frame_pen(frame), owner, false);
     const ArgandCellBackground background = {.color = style.background, .owner = style.background.alpha ? owner : 0};
     for (unsigned i = 0; i < columns; ++i) {
         frame->cells[index + i].background = background;
         frame->cells[index + i].attached_background = true;
     }
     return ARGAND_RESULT_OK;
+}
+
+void argand_frame_keep_links(const ArgandFrame *frame)
+{
+    if (!frame || !frame->cells) return;
+    const size_t count = (size_t)frame->size.columns * frame->size.rows;
+    for (size_t i = 0; i < count; ++i)
+        if (frame->cells[i].link) argand_links_keep(frame->links, frame->cells[i].link);
+}
+
+ArgandResult argand_frame_link(ArgandFrame *frame, ArgandByteView address)
+{
+    if (!frame) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!address.count) {
+        frame->link = 0;
+        return ARGAND_RESULT_OK;
+    }
+    /* A tree does this for its frames when it has published. */
+    if (frame->links == &frame->own_links && argand_links_due(frame->links)) {
+        argand_frame_keep_links(frame);
+        argand_links_keep(frame->links, frame->link);
+        argand_links_sweep(frame->links);
+    }
+    return argand_links_number(frame->links, address, &frame->link);
+}
+
+ArgandResult argand_frame_letters(ArgandFrame *frame, uint32_t letters)
+{
+    if (!frame || (letters & ~(uint32_t)ARGAND_LETTERS_ALL)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    frame->letters = (uint8_t)letters;
+    return ARGAND_RESULT_OK;
+}
+
+/* The second cell of a wide glyph leads where its first does. */
+static uint32_t cell_link(const FrameCell *cell) { return cell[-(int)cell->continuation].link; }
+
+bool argand_frame_next_link(const ArgandFrame *frame, ArgandLinkRun *run)
+{
+    if (!run) return false;
+    const ArgandLinkRun after = *run;
+    *run = (ArgandLinkRun){0};
+    if (!frame || !frame->links->count || after.at.x < 0 || after.at.y < 0) return false;
+    const size_t columns = frame->size.columns, count = columns * frame->size.rows;
+    for (size_t i = (size_t)after.at.y * columns + (size_t)after.at.x + after.columns; i < count; ++i) {
+        const uint32_t link = cell_link(&frame->cells[i]);
+        if (!link) continue;
+        size_t end = i + 1;
+        while (end % columns && cell_link(&frame->cells[end]) == link) ++end;
+        *run = (ArgandLinkRun){{(int32_t)(i % columns), (int32_t)(i / columns)}, (uint32_t)(end - i), link_address(frame, link)};
+        return true;
+    }
+    return false;
+}
+
+ArgandResult argand_frame_take(const ArgandFrame *frame, const ArgandFrame *from, FrameCarry carried, FrameCarry *out)
+{
+    /* Its own letters and those of the writing it is brought into; its own link, or where that writing leads. */
+    *out = (FrameCarry){carried.link ? carried.link : frame->link, (uint8_t)(carried.letters | frame->letters)};
+    return !carried.link || frame->links == from->links ? ARGAND_RESULT_OK : argand_links_number(frame->links, link_address(from, carried.link), &out->link);
+}
+
+ArgandResult argand_frame_carry_picture(ArgandFrame *frame, size_t index, const ArgandFrame *from, const FrameCell *source)
+{
+    const FrameCell *cell = &frame->cells[index];
+    if (cell->bytes != source->bytes || memcmp(cell->glyph.small, source->glyph.small, source->bytes) ||
+        memcmp(&cell->foreground, &source->foreground, sizeof cell->foreground) ||
+        memcmp(&cell->background.color, &source->background.color, sizeof cell->background.color)) return ARGAND_RESULT_OK;
+    return argand_frame_lay_picture(frame, index, from, source, source->ground);
+}
+
+ArgandResult argand_frame_lay_picture(ArgandFrame *frame, size_t index, const ArgandFrame *from, const FrameCell *source, ArgandRgba ground)
+{
+    const FramePicture *shown = argand_frame_picture_of(from, source);
+    if (!shown) return ARGAND_RESULT_OK;
+    uint16_t number = source->picture;
+    if (frame->pictures != from->pictures) {
+        const ArgandResult result = argand_pictures_number(frame->pictures, shown, &number);
+        if (result != ARGAND_RESULT_OK) return result;
+    }
+    const PicturePart part = {.picture = number, .column = source->tile_column, .row = source->tile_row, .seen_through = source->seen_through, .faint = source->faint};
+    argand_frame_mark_picture(frame, index, &part, ground);
+    return ARGAND_RESULT_OK;
+}
+
+void argand_frame_keep_pictures(const ArgandFrame *frame)
+{
+    if (!frame || !frame->cells) return;
+    const size_t count = (size_t)frame->size.columns * frame->size.rows;
+    for (size_t i = 0; i < count; ++i) argand_pictures_keep(frame->pictures, frame->cells[i].picture);
 }
 
 ArgandResult argand_frame_clear_glyph(ArgandFrame *frame, ArgandCellPoint cell)
@@ -251,22 +365,47 @@ ArgandResult argand_frame_clear_glyph(ArgandFrame *frame, ArgandCellPoint cell)
     return ARGAND_RESULT_OK;
 }
 
+ArgandResult argand_frame_copy(const ArgandAllocator *allocator, const ArgandFrame *frame, ArgandFrame **out)
+{
+    if (!frame || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
+    ArgandFrame *copy;
+    ArgandResult result = argand_frame_create(allocator, frame->size, &copy);
+    if (result != ARGAND_RESULT_OK) return result;
+    copy->cell_pixels = frame->cell_pixels;
+    argand_frame_watch_read(frame);
+    const size_t count = (size_t)frame->size.columns * frame->size.rows;
+    for (size_t i = 0; i < count && result == ARGAND_RESULT_OK; ++i) {
+        const FrameCell *source = &frame->cells[i];
+        FrameCell cell = *source;
+        cell.picture = 0;
+        cell.link = 0;
+        if (source->link) result = argand_links_number(copy->links, link_address(frame, source->link), &cell.link);
+        if (result == ARGAND_RESULT_OK && cell.bytes) result = argand_frame_copy_glyph(copy, argand_frame_glyph_view(source), &cell.glyph);
+        if (result != ARGAND_RESULT_OK) break;
+        copy->cells[i] = cell;
+        result = argand_frame_carry_picture(copy, i, frame, source);
+    }
+    if (result == ARGAND_RESULT_OK) *out = copy;
+    else argand_frame_destroy(copy);
+    return result;
+}
+
 ArgandResult argand_frame_stage(const ArgandFrame *frame, ArgandFrame *out)
 {
-    ArgandFrame stage = {frame->allocator, frame->size, NULL, frame->render, NULL, frame->glyphs};
-    ArgandResult result = allocate_cells(&stage.allocator, stage.size, &stage.cells);
+    ArgandFrame stage = {.allocator = frame->allocator, .size = frame->size, .render = frame->render, .glyphs = frame->glyphs, .cell_pixels = frame->cell_pixels, .terminal = frame->terminal, .terminal_turn = frame->terminal_turn, .links = frame->links, .pictures = frame->pictures, .link = frame->link, .letters = frame->letters};
+    ArgandResult result = room_for_cells(&stage.allocator, stage.size, &stage.cells);
     if (result != ARGAND_RESULT_OK) return result;
     const size_t count = (size_t)stage.size.columns * stage.size.rows;
+    /* All at once, and then the few glyphs that are not in their cells. */
+    if (count) memcpy(stage.cells, frame->cells, count * sizeof *stage.cells);
     for (size_t i = 0; i < count; ++i) {
-        FrameCell cell = frame->cells[i];
-        if (cell.bytes && !argand_frame_glyph_small(cell.bytes)) {
-            result = argand_frame_copy_glyph(&stage, argand_frame_glyph_view(&frame->cells[i]), &cell.glyph);
-            if (result != ARGAND_RESULT_OK) {
-                release_cells(&stage);
-                return result;
-            }
-        }
-        stage.cells[i] = cell;
+        if (argand_frame_glyph_small(frame->cells[i].bytes)) continue;
+        result = argand_frame_copy_glyph(&stage, argand_frame_glyph_view(&frame->cells[i]), &stage.cells[i].glyph);
+        if (result == ARGAND_RESULT_OK) continue;
+        /* From here on the glyphs are still the other frame's. */
+        for (; i < count; ++i) stage.cells[i].bytes = 0;
+        release_cells(&stage);
+        return result;
     }
     if (count && frame->render) {
         ++frame->render->full_frame_copies;
@@ -345,8 +484,14 @@ ArgandResult argand_frame_map_colors(ArgandFrame *frame, ArgandFrameColorMap map
             const ArgandFrameColor paper = {.cell = at, .foreground = false, .color = cell->background.color};
             const ArgandResult result = map(user, &paper, &mapped);
             if (result != ARGAND_RESULT_OK) return result;
-            if (commit) cell->background.color = mapped;
+            if (!commit) continue;
+            cell->background.color = mapped;
+            /* Also where the cell's own two colors stay: the picture has others. */
+            cell->picture = 0;
         }
     }
     return ARGAND_RESULT_OK;
 }
+
+/* A link and a picture take the room the record had left: on 64 bits a frame without them costs what it did. */
+typedef char frame_cell_did_not_grow[sizeof(FrameCell) <= 56 ? 1 : -1];

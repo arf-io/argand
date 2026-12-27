@@ -412,7 +412,7 @@ static void opt_in_key_map_and_registers(void)
 static bool stock_key(ArgandEditor *editor, uint32_t code, uint32_t modifiers, const ArgandEditorKeyMap *map)
 {
     ArgandEvent event = {.kind = ARGAND_EVENT_KEY};
-    event.data.key = (ArgandKeyInput){code, modifiers, ARGAND_KEY_PRESS};
+    event.data.key = (ArgandKeyInput){.key = code, .modifiers = modifiers};
     bool handled = false;
     CHECK(argand_editor_input(editor, &event, map, &handled) == ARGAND_RESULT_OK);
     return handled;

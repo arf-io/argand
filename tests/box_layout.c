@@ -250,8 +250,70 @@ static void nested_clip_and_allocation_failure(void)
     CHECK(heap.live == 0);
 }
 
+/* Forty cells of words, as many to a row as there are columns. */
+typedef struct Words { uint32_t cells, asked, least, most; } Words;
+static ArgandResult measure_words(const void *state, ArgandMeasureContext *context, ArgandConstraints constraints, ArgandCellSize *out)
+{
+    Words *words = *(Words *const *)state;
+    (void)context;
+    ++words->asked;
+    words->least = constraints.columns.min;
+    words->most = constraints.columns.max;
+    const uint32_t columns = fit(words->cells, constraints.columns);
+    *out = (ArgandCellSize){columns, fit((words->cells + columns - 1) / columns, constraints.rows)};
+    return ARGAND_RESULT_OK;
+}
+static const ArgandComponentOps words_ops = {.measure=measure_words,.layout=layout,.paint=paint};
+
+/* What wraps beside something in a row has the rows that it needs in the columns it gets. */
+static void a_narrower_child_is_measured_again(void)
+{
+    ArgandTree *tree;
+    ArgandNodeId column, row, fixed, text, below;
+    Words words = {.cells = 40}, *state = &words;
+    ArgandCellSize ten = {10,1}, one = {5,1};
+    CHECK(argand_tree_create(NULL, &tree) == ARGAND_RESULT_OK);
+    CHECK(argand_box_layout_mount(tree, zero, container, &(ArgandBoxLayout){.kind=ARGAND_BOX_LAYOUT_COLUMN}, &column) == ARGAND_RESULT_OK);
+    const ArgandBoxItem items[] = {{.columns={.min=10,.max=10,.bounded=true}}, {.grow_columns=true}};
+    CHECK(argand_box_layout_mount(tree, column, container, &(ArgandBoxLayout){.kind=ARGAND_BOX_LAYOUT_ROW,.gap=1,.items=items,.item_count=2}, &row) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_mount(tree, row, &leaf_ops, &ten, leaf, &fixed) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_mount(tree, row, &words_ops, &state, leaf, &text) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_mount(tree, column, &leaf_ops, &one, leaf, &below) == ARGAND_RESULT_OK);
+    /* 21 columns leave ten for the words: four rows, and what is below them stands below all four. */
+    CHECK(argand_tree_publish(tree, (ArgandCellSize){21,8}) == ARGAND_RESULT_OK);
+    bounds(tree, fixed, 0,0,10,1);
+    bounds(tree, text, 11,0,10,4);
+    bounds(tree, below, 0,4,5,1);
+    CHECK(words.asked == 2 && words.least == 10 && words.most == 10);
+    /* Where it fits it is asked once. */
+    words.asked = 0;
+    CHECK(argand_tree_publish(tree, (ArgandCellSize){60,8}) == ARGAND_RESULT_OK);
+    bounds(tree, text, 11,0,40,1);
+    CHECK(words.asked == 1);
+    argand_tree_destroy(tree);
+
+    /* Rows within rows, each narrower than it asked for, are not asked twice as often at every depth. */
+    CHECK(argand_tree_create(NULL, &tree) == ARGAND_RESULT_OK);
+    ArgandNodeId parent = zero;
+    static ArgandCellSize side = {1,1};
+    for (int depth = 0; depth < 60; ++depth) {
+        const ArgandBoxItem pair[] = {{.columns={.min=1,.max=1,.bounded=true}}, {.grow_columns=true}};
+        CHECK(argand_box_layout_mount(tree, parent, container, &(ArgandBoxLayout){.kind=ARGAND_BOX_LAYOUT_ROW,.items=pair,.item_count=2}, &row) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_mount(tree, row, &leaf_ops, &side, leaf, &fixed) == ARGAND_RESULT_OK);
+        parent = row;
+    }
+    words = (Words){.cells = 4000};
+    CHECK(argand_tree_mount(tree, parent, &words_ops, &state, leaf, &text) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree, (ArgandCellSize){100,100}) == ARGAND_RESULT_OK);
+    CHECK(words.asked < 5000);
+    ArgandNodeGeometry geometry;
+    CHECK(argand_tree_geometry(tree, text, &geometry) == ARGAND_RESULT_OK && geometry.bounds.size.columns == 40);
+    argand_tree_destroy(tree);
+}
+
 int main(void)
 {
+    a_narrower_child_is_measured_again();
     row_reflows_with_owned_options();
     change_kind_preserves_children_and_order();
     trailing_edge_omits_zero_extent_children();

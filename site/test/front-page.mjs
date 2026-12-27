@@ -76,8 +76,11 @@ try {
     expect(await page.evaluate(`${STAGE}.painter`) === 'LayerCanvas', 'the front is drawn with WebGL2');
     const long = await page.evaluate(`[document.querySelector('.story').offsetHeight / innerHeight, ${STAGE}.app.scrollLength]`);
     expect(Math.abs(long[0] - long[1] - 1) < 0.1, `the page is as long as the program asks for: ${long.map(v => v.toFixed(1))} windows`);
-    const asked = await page.evaluate(`performance.getEntriesByType('resource').map(r => r.name).filter(n => /play\.wasm|studio\.wasm/.test(n)).length`);
-    expect(asked === 0, 'a program that hangs further down is not fetched for the top of the page');
+    // The exhibits come early, but never before the front itself has; Argand Stage, the largest, not for the top at all.
+    const asked = await page.evaluate(`Object.fromEntries(performance.getEntriesByType('resource').reverse().map(r => [r.name.match(/(front|play|studio)\\.wasm/)?.[1], [r.startTime, r.responseEnd]]))`);
+    expect(asked.front && (!asked.play || asked.play[0] >= asked.front[1]),
+        `a program that hangs further down does not hold up the top of the page: ${JSON.stringify([asked.front, asked.play])}`);
+    expect(!asked.studio, 'and the largest is not fetched for the top of the page');
 
     // A little scrolling is a little of the way: it does not jump from one part to the next.
     const cells = () => page.evaluate(`${STAGE}.text.data.slice().join()`);

@@ -12,6 +12,12 @@ typedef struct ArgandPaintContext ArgandPaintContext;
 ArgandCellRect argand_paint_clip(const ArgandPaintContext *paint);
 ArgandResult argand_paint_glyph(ArgandPaintContext *paint, ArgandCellPoint lead, ArgandByteView glyph,
                        uint8_t columns, ArgandCellStyle style);
+/* What the component writes from here on leads to an address, however it is written: argand_frame_link has the
+ * rules. An empty address ends the link, and so does the end of the component's paint. */
+ArgandResult argand_paint_link(ArgandPaintContext *paint, ArgandByteView address);
+/* What the component writes from here on is bold, italic, underlined or struck, however it is written:
+ * argand_frame_letters has the rules. Zero is plain again, and so is the end of the component's paint. */
+ArgandResult argand_paint_letters(ArgandPaintContext *paint, uint32_t letters);
 ArgandResult argand_paint_fill(ArgandPaintContext *paint, ArgandCellRect bounds, ArgandRgba color);
 ArgandResult argand_paint_erase_glyph(ArgandPaintContext *paint, ArgandCellPoint lead);
 /* The tree time and motion policy of the latest tick. A component that

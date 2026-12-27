@@ -220,6 +220,42 @@ static void sinks(void)
     output = (Output){0};
     CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_OK &&
           strstr(output.bytes,"\x1b[38;5;1;48;5;0m"));
+    /* No palette is the reference xterm palette: the same bytes as passing it. */
+    ArgandRgba xterm[ARGAND_XTERM256_COLORS];
+    CHECK(argand_xterm256_palette(xterm, ARGAND_XTERM256_COLORS) == ARGAND_RESULT_OK);
+    presenter.palette = (ArgandPaletteView){.colors=xterm,.count=ARGAND_XTERM256_COLORS};
+    output = (Output){0};
+    CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_OK);
+    Output given = output;
+    presenter.palette = (ArgandPaletteView){0};
+    output = (Output){0};
+    CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_OK && given.count && output.count == given.count &&
+          !memcmp(output.bytes, given.bytes, given.count) && strstr(output.bytes,"\x1b[38;5;"));
+    /* Sixteen: the nearest of the first sixteen, by the numbers every terminal of sixteen knows; bright ones from 90 and 100.
+     * A palette of fewer is the reference one's sixteen. */
+    presenter.capabilities.color = ARGAND_COLOR_SIXTEEN;
+    output = (Output){0};
+    CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_OK && strstr(output.bytes,"\x1b[97;40m") && !strstr(output.bytes,"8;5;") && !strstr(output.bytes,"8;2;"));
+    ArgandRgba swapped[ARGAND_XTERM256_COLORS];
+    memcpy(swapped, xterm, sizeof swapped);
+    swapped[0] = xterm[15], swapped[15] = xterm[0], swapped[4] = (ArgandRgba){8,16,24,255};
+    presenter.palette = (ArgandPaletteView){.colors=swapped,.count=ARGAND_XTERM256_COLORS};
+    output = (Output){0};
+    CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_OK && strstr(output.bytes,"\x1b[30;44m"));
+    presenter.palette = (ArgandPaletteView){.colors=palette,.count=2};
+    output = (Output){0};
+    CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_OK && strstr(output.bytes,"\x1b[97;40m"));
+    presenter.capabilities.color = (ArgandColorMode)(ARGAND_COLOR_SIXTEEN + 1);
+    CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_INVALID_ARGUMENT);
+    presenter.capabilities.color = ARGAND_COLOR_INDEXED;
+    /* A palette that is there must be whole: entries for its count, at most 256, all opaque. */
+    presenter.palette = (ArgandPaletteView){.colors=NULL,.count=2};
+    CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_INVALID_ARGUMENT);
+    presenter.palette = (ArgandPaletteView){.colors=xterm,.count=ARGAND_XTERM256_COLORS + 1};
+    CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_INVALID_ARGUMENT);
+    xterm[7].alpha = 128;
+    presenter.palette = (ArgandPaletteView){.colors=xterm,.count=ARGAND_XTERM256_COLORS};
+    CHECK(argand_frame_present(&sink,frame,NULL,12) == ARGAND_RESULT_INVALID_ARGUMENT);
     presenter.capabilities.color = ARGAND_COLOR_MONO;
     output = (Output){.stop=3};
     CHECK(argand_frame_present(&sink,frame,NULL,13) == ARGAND_RESULT_TRANSPORT_FAILED && output.calls == 3);

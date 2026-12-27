@@ -1,0 +1,28 @@
+# exhibit orrery
+# size 120x36
+# Fashionably Late: the mirror ball reflects the stars, clear, soft and not at all, then as lines and as points.
+wait 3200
+key n
+key n
+key n
+key n
+key n
+wait 4000
+dump mirror-clear.cells
+wait 400
+dump mirror-later.cells
+key m
+wait 100
+dump mirror-soft.cells
+key m
+wait 100
+dump mirror-off.cells
+key m
+wait 100
+dump mirror-again.cells
+key 2
+wait 100
+dump mirror-wire.cells
+key 3
+wait 100
+dump mirror-points.cells

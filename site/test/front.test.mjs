@@ -1,5 +1,5 @@
 // What the front page takes from the applications, checked against their sources: what it says and the programs it shows
-// (apps/front/story.h), and where each of them hangs (apps/kit/ak.h). What it draws is their cells.
+// (apps/front/story.h), and where each of them hangs (apps/kit/kit.h). What it draws is their cells.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -46,9 +46,42 @@ test('the front names every skill and guide there is for an agent', async () => 
     for (const {label} of story.ways.filter(w => w.from === 'FROM_GUIDES')) assert.ok(read(label).length > 0, label);
 });
 
-test('it ends with the six doors and whose it is', () => {
+test('it says where a program runs near its top, and names a host only where there is one', () => {
+    const at = story.stops.findIndex(stop => stop.kind === 'STOP_WHERE'), page = read('apps/front/page.c');
+    assert.ok(at === 1 || at === 2, 'the second or the third part');
+    assert.match(page, /"In a terminal, over SSH, in a window, in a web page"/, 'and a line under the title says it');
+    const ways = story.ways.filter(way => way.from === 'FROM_WHERE');
+    assert.equal(ways.length, 5);
+    for (const [name, header] of [['posix_host', 'posix_host'], ['web_host', 'web_host'], ['gtk_host', 'gtk_host'], ['windows_host', 'windows_host']]) {
+        assert.ok(ways.some(way => way.line.includes(name)), name);
+        assert.ok(read(`include/argand/${header}.h`).includes(`argand_${name === 'posix_host' ? 'posix_host_open' : name}`), header);
+    }
+    // One function draws the program in all of them: what differs is what is around it.
+    assert.equal([...page.matchAll(/\bsmall_program\(/g)].length, 2, 'it is written once and called once');
+    assert.match(read('docs/OVER-SSH.md'), /ssh -t host yourprogram/);
+    const html = home({story, feeds: []}), part = html.slice(html.indexOf('<section id="runs"'), html.indexOf('</section>', html.indexOf('<section id="runs"')));
+    for (const way of ways) assert.ok(part.includes(`href="${way.url}"`), way.url);
+});
+
+test('its foot is a part that the program draws, with every place of the site and whose it is', () => {
+    const page = read('apps/front/page.c'), foot = story.stops.at(-1), at = from => story.ways.filter(w => w.from === from);
+    assert.equal(foot.kind, 'STOP_FOOT');
+    assert.equal(story.stops.filter(stop => stop.kind === 'STOP_FOOT').length, 1);
+    assert.deepEqual(['FROM_SITE', 'FROM_BOOKS', 'FROM_SOURCE'].map(from => at(from).length), [3, 3, 3], 'as many in each pane');
+    const drawn = page.slice(page.indexOf('static void foot('), page.indexOf('\n}', page.indexOf('static void foot(')));
+    assert.match(drawn, /argand_kit_glass\(/, 'on glass');
+    assert.match(drawn, /HIT_WAY/, 'each a place to click');
+    assert.match(drawn, /whose\(\)/);
+    // The page's own footer is for reading aloud and for the keyboard: with the program there it takes no room.
+    assert.match(read('site/src/site.css'), /\.told \.said, \.told footer\.site \{ position: absolute; width: 1px; height: 1px;/);
+    const html = home({story, feeds: []});
+    assert.equal([...html.matchAll(/<footer class="site">/g)].length, 1);
+    assert.doesNotMatch(html.slice(html.indexOf('<footer')), /<nav/, 'its places are said once');
+});
+
+test('it ends with the six doors, every place of the site and whose it is', () => {
     const html = home({story, feeds: []}), end = html.slice(html.indexOf('<section id="end"'));
-    for (const door of ['gallery/', 'stage/', 'docs/', 'https://github.com/arf-io/argand', 'https://arf.io', 'docs/license/']) assert.ok(end.includes(`href="${door}"`), door);
+    for (const door of ['gallery/', 'stage/', 'docs/', 'https://github.com/arf-io/argand', 'https://arf.io', 'docs/license/', 'catalogue/', 'workshop/', 'licences/alfa-slab-one.txt']) assert.ok(end.includes(`href="${door}"`), door);
     assert.match(end, /&copy; 2026(&ndash;20\d\d)? Damien Heiser and .*Augment Research Foundry.*with contributions by D\.L\.V\./);
 });
 
@@ -89,10 +122,10 @@ test('every way from one part to the next is named, and there is one for each', 
 });
 
 test('the page reads the places of the exhibits where the program writes them', () => {
-    const kit = read('apps/kit/ak.h'), front = read('site/src/js/front.mjs'), page = read('apps/front/page.c');
+    const kit = read('apps/kit/kit.h'), front = read('site/src/js/front.mjs'), page = read('apps/front/page.c');
     const number = (text, name) => Number(text.match(new RegExp(`\\b${name} = (\\d+)`))[1]);
-    assert.equal(number(front, 'SCREEN'), number(kit, 'AK_SCREEN_NUMBERS'));
-    const head = Number(page.match(/float numbers\[(\d+) \+ MAX_SCREENS \* AK_SCREEN_NUMBERS\]/)[1]);
+    assert.equal(number(front, 'SCREEN'), number(kit, 'ARGAND_KIT_SCREEN_NUMBERS'));
+    const head = Number(page.match(/float numbers\[(\d+) \+ MAX_SCREENS \* ARGAND_KIT_SCREEN_NUMBERS\]/)[1]);
     assert.equal(number(front, 'HEAD'), head);
     assert.equal(number(front, 'PLAYED'), head - 2);
     assert.equal(number(front, 'GLYPHS'), head - 1);
@@ -102,5 +135,5 @@ test('the page draws cells and nothing else', () => {
     const layers = read('site/src/js/layers.mjs'), exported = [...layers.matchAll(/^export (?:class|const|function) (\w+)/gm)].map(m => m[1]);
     assert.deepEqual(exported.sort(), ['CellLayer', 'LayerCanvas', 'cellPixels']);
     assert.equal([...layers.matchAll(/\.drawArrays\(/g)].length, 1, 'one way to draw: a grid of cells');
-    assert.doesNotMatch(read('site/src/js/front.mjs'), /drawArrays|createShader|AK_DRAWS/);
+    assert.doesNotMatch(read('site/src/js/front.mjs'), /drawArrays|createShader|ARGAND_KIT_DRAWS/);
 });

@@ -1,0 +1,1 @@
+terminal = "~/lamp ❯ make tea\n[1/3] filling the kettle ok\n[2/3] waiting for the whistle ok\n[3/3] two cups, one spoon warm\nREADY in 3m 12s\n~/lamp ❯ ls\nmoths/ switch.sh glow.txt notes.md\n~/lamp ❯"

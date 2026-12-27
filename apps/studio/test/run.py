@@ -18,8 +18,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'tests', 'consumer'))
+import pictures_terminal  # noqa: E402
 STUDIO, ENV, PREFIX = None, None, None
 PLAY = None             # argand-play, for the documentation's programs (--play)
 SANITIZED = False       # Argand Stage under test is built with the sanitizers (--sanitized)
@@ -585,7 +588,7 @@ def check_published(work, out):
     they open as the one list of glyph styles names them, and a name neither list has is refused."""
     expect('opened' in out and '47 pieces' in out, out)
     print('  ' + out.strip())
-    fixture = os.path.join(HERE, 'fixtures', 'published-every-kind.nocturne.json')  # earlier
+    fixture = os.path.join(HERE, 'fixtures', 'published-every-kind.argand.json')
     with open(fixture) as f:
         text = f.read()
     expect('"layout": "upper-lower"' in text, 'the fixture no longer names a glyph style as the earlier Argand Stage did')
@@ -605,7 +608,7 @@ def check_packs(work, out):
     expect(' 0 failed' in out, out[-4000:])
     # Every pack of the SDK is there, however many it has.
     folder = os.path.join(HERE, '..', '..', '..', 'packs')
-    shipped = [name for name in os.listdir(folder) if name.endswith('.json') and '"argand.pack.v1"' in open(os.path.join(folder, name)).read(400)]
+    shipped = [name for name in os.listdir(folder) if name.endswith('.json') and re.search(r'"argand\.pack\.v[12]"', open(os.path.join(folder, name)).read(400))]
     found = re.search(r'components in (\d+) packs', out)
     expect(found and int(found.group(1)) == len(shipped), f'Argand Stage has {found and found.group(1)} packs, the SDK {len(shipped)}: {sorted(shipped)}')
     print('  ' + out.strip().split('\n')[-1])
@@ -654,7 +657,8 @@ def check_pictures(work, out):
     kinds = shot('kinds')
     for words in ('picture (image)', '3D shape (mesh)', 'TheDraw lettering (tdf-text)', 'cell art (art)'):
         expect(words in kinds, f'the kinds of resource do not list "{words}":\n{kinds}')
-    expect('Coloured pixels, columns by rows.' in shot('made') and 'A Model wears it' in re.sub(r'\s+', ' ', shot('made')),
+    made = ' '.join(' '.join(no_sky(line[:45]) for line in shot('made').split('\n')).split())
+    expect('or coloured pixels, columns by rows.' in made and 'A Picture shows it' in made and 'A Model wears it' in made,
            f'a new picture does not say what it is and where it is used:\n{shot("made")}')
     says('wider', 'Now 3 by 2: 2 pixels added, each like the one at the edge beside it.')
     says('shorter', 'Now 3 by 1: 3 pixels cut. Undo brings them back.')
@@ -715,6 +719,13 @@ def check_shelf_components(work, out):
     board = screen(cells(os.path.join(work, 'shelf-1.cells')))
     expect('Smooth gauge' in board and 'My gauge, of your own' in board and 'My second gauge, of your own' in board,
            f'Progress bar\'s board does not show its looks and the person\'s own made from them:\n{board}')
+    # A word that no starter says of itself is looked up in the list of components; a word of nothing stays one.
+    for name in ('photo', 'pictures'):
+        found = screen(cells(os.path.join(work, f'shelf-{name}.cells')))
+        expect(all(label in found for label in ('Moving picture', 'Pixel art')) and 'Nothing by that name' not in found,
+               f'"{name}" does not find the pictures on the shelf:\n{found}')
+    nothing = screen(cells(os.path.join(work, 'shelf-nothing.cells')))
+    expect('Nothing by that name.' in nothing, f'a word of nothing found something:\n{nothing}')
     doc = project(work)
     placed = [e for e in doc['elements'] if e.get('placed', {}).get('component') == 'my-gauge']
     expect(len(placed) == 1 and placed[0]['placed'].get('pack') == 'my-components',
@@ -1114,8 +1125,9 @@ def copying(work, source):
     data = bytearray()
 
     def read(seconds, wanted=None):
+        # Until it is there, bytes or a pattern. A copy can come in two reads, so a pattern names its end too.
         end = time.monotonic() + seconds
-        while time.monotonic() < end and not (wanted and wanted in data):
+        while time.monotonic() < end and not (wanted and (wanted in data if isinstance(wanted, bytes) else wanted.search(data))):
             if select.select([master], [], [], 0.1)[0]:
                 try:
                     data.extend(os.read(master, 65536))
@@ -1157,8 +1169,9 @@ def copying(work, source):
         expect(copied('Pasted words') not in data, 'Ctrl+X left the text it cut')
         send(b'\x1b[<0;27;28M\x1b[<0;27;28m')
         del data[:]
-        send(b'\x03', 20, b'\x1b]52;c;')
-        found = re.search(rb'\x1b\]52;c;([A-Za-z0-9+/=]+)\x07', bytes(data))
+        whole = re.compile(rb'\x1b\]52;c;([A-Za-z0-9+/=]+)\x07')
+        send(b'\x03', 20, whole)
+        found = whole.search(data)
         colour = base64.b64decode(found.group(1)).decode() if found else None
         expect(colour and re.fullmatch(r'oklch [0-9. ]+', colour), f'Ctrl+C on the colour copied {colour!r}')
         expect(process.poll() is None, 'Ctrl+C left Argand Stage when there was something to copy')
@@ -1270,7 +1283,7 @@ def picker_hex(grid):
 
 
 def prepare_colors_idle(work):
-    ENV['AK_SCRIPT_TRACE'] = '1'
+    ENV['ARGAND_KIT_SCRIPT_TRACE'] = '1'
 
 
 def check_colors_idle(work, out):
@@ -1823,7 +1836,8 @@ def prepare_named_numbers(work):
 
 
 def check_named_numbers(work, out):
-    """The numbers of a shader by name are typed on one row, as "level 0.5, tint 1 0.25 0.2"."""
+    """The numbers of a shader by name are typed on one row, as "level 0.5, tint 1 0.25 0.2". What is written down is the
+    same on every computer, so no graphics processor draws the shader, which is white, where one is."""
     def row(name):
         lines = [no_sky(line[:46]) for line in screen(cells(os.path.join(work, f'named_numbers-{name}.cells'))).split('\n')]
         at = next((i for i, line in enumerate(lines) if re.match(r'\s*values\s', line)), None)
@@ -1837,6 +1851,10 @@ def check_named_numbers(work, out):
     expect('level 0.75, steps 3' in row('kept'), f'after what was refused it shows {row("kept")!r}')
     values = project(work, 'named_numbers.argand.json')['elements'][0]['fields']['shader']['values']
     expect(values == {'level': 0.75, 'steps': 3, 'tint': [1, 0, 0.5]}, f'the saved screen holds {values}')
+    studio(work, ['named_numbers.argand.json', '--scene-dump', 'shader.cells', '--scene-seconds', '0.5'], 'the shader, written down')
+    for name in ('shader.cells', 'named_numbers-open.cells'):
+        white = sum(background == 0xffffff for _, _, background in cells(os.path.join(work, name)).values())
+        expect(white < 40, f'{name}: the graphics processor drew {white} cells')
 
 
 def prepare_unsaved(work):
@@ -2527,7 +2545,9 @@ ESCAPES = [
     [('a piece', [CARD]), ROW, ('the code view', ['key c']), ('the help', ['key ?'])],
     [('a piece', [CARD]), ('all options', ['key o']), ('a value typed in all options', ['click-on @to=18 ambiguous', 'wait 600', 'key 2', 'text 2'])],
     [('a piece', [CARD]), ROW, ('all options', ['key o']), ('a picker', ['click-on @to=20 wrap', 'wait 300', 'text wo'])],
-    [('a piece', [PLAIN, 'wait 300', 'wheel 10 14 5']), (('a picker', 'a row of the desk'), ['click-on @to=14 material'])],
+    [('a piece', [PLAIN, 'wait 300', 'wheel 10 14 9']), (('a picker', 'a row of the desk'), ['click-on @to=14 material'])],
+    # A row that is cut off at the lower edge of the desk: the desk scrolls to show it whole, and back.
+    [('a piece', [PLAIN, 'wait 300', 'wheel 10 14 8']), (('a picker', 'a row of the desk'), ['click-on @to=14 material'])],
     [('a piece', [PLAIN]), ('using the screen', ['key tab']), ('the code view', ['click-on @top=1 code']), ('the name', ['click-on @top=1 States', 'text Other'])],
     [('a piece', [PLAIN]), ('using the screen', ['key tab']), ('the help', ['click-on @top=1 ?'])],
     [('a piece', [SLIDING]), ('a key on the timeline', ['click 66 32']), ('the length', ['click-on 10 s']), ('the length typed', ['key 7'])],
@@ -2583,7 +2603,7 @@ def check_escape(work, out):
         script = os.path.join(work, what + '.script')
         with open(script, 'w') as f:
             f.write('\n'.join(lines) + '\n')
-        run = subprocess.run([STUDIO, '--size', '120x36'] + args + ['--script', script], cwd=work, env=dict(ENV, AK_SCRIPT_TRACE='1'),
+        run = subprocess.run([STUDIO, '--size', '120x36'] + args + ['--script', script], cwd=work, env=dict(ENV, ARGAND_KIT_SCRIPT_TRACE='1'),
                              capture_output=True, text=True, timeout=patient(600))
         expect(run.returncode == 0, f'{what}: Argand Stage exited with {run.returncode}:\n{run.stderr[-3000:]}')
         return [line for line in run.stderr.split('\n') if line.startswith(('states: ', 'in:', 'escape: '))]
@@ -2961,6 +2981,88 @@ def check_models(work, out):
             expect(a.read() == b.read(), 'the exported C program does not draw Argand Stage\'s frame of the models')
 
 
+# ---- pictures from PNG, JPEG and GIF files ---------------------------------
+
+def png_file(width, height, pixel, says=None):
+    """A PNG of the pixels a function gives; `says` is another size for its header."""
+    import struct, zlib
+    chunk = lambda kind, data: struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    rows = b''.join(b'\0' + b''.join(bytes(pixel(x, y)) for x in range(width)) for y in range(height))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', *(says or (width, height)), 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+
+
+def prepare_photos(work):
+    """The Postcard's photograph, the shelf's GIF, a tall piece of pixel art, and the ways a file can be bad."""
+    apps = os.path.dirname(os.path.dirname(HERE))
+    with open(os.path.join(apps, 'exhibits', 'postcard', 'scene.json'), encoding='utf-8') as f:
+        photo = base64.b64decode(next(s for s in json.load(f)['steps'] if s['id'] == 'harbour')['base64'])
+    with open(os.path.join(apps, 'studio', 'starters.json'), encoding='utf-8') as f:
+        film = base64.b64decode(next(s for s in json.load(f) if s['label'] == 'Moving picture')['parts'][0]['base64'])
+    art = png_file(8, 16, lambda x, y: (255, 0, 0, 255) if y < 8 else (0, 0, 255, 255))
+    for name, data in (('harbour.jpg', photo), ('film.GIF', film), ('my art.png', art), ('half.jpeg', photo[:len(photo) // 2]), ('words.jpg', b'Dear terminal'),
+                       ('empty.gif', b''), ('vast.png', png_file(1, 1, lambda x, y: (0, 0, 0, 0), (60000, 60000))), ('huge.png', art + bytes(7 << 20))):
+        with open(os.path.join(work, name), 'wb') as f:
+            f.write(data)
+
+
+PHOTO_REFUSALS = [('words.jpg', 'words.jpg: This is not a PNG, JPEG or GIF file.'), ('empty.gif', 'empty.gif is empty'), ('vast.png', 'The picture is 60000 by 60000 pixels; at most'),
+                  ('huge.png', 'files up to 6 MiB'), ('missing.png', 'Cannot read missing.png')]
+
+
+def script_photos(source):
+    lines = ['# size 170x50', '# A dropped photograph becomes a Picture in its shape; the next file goes into the one that is selected, by a drop or',
+             '# by its desk row; with nothing selected it becomes a second one. Then every bad file, and an image of the screen\'s own.',
+             'wait 200', 'paste harbour.jpg', 'wait 400', 'dump photo-placed.cells', 'paste film.GIF', 'wait 400', 'dump photo-film.cells',
+             'click-on from an image file', 'wait 100', 'text half.jpeg', 'key enter', 'wait 400', 'dump photo-half.cells', 'paste harbour.jpg', 'wait 300', 'key escape', 'key escape', 'wait 200',
+             "paste 'my art.png'", 'wait 400', 'dump photo-art.cells']
+    for name, _ in PHOTO_REFUSALS:
+        lines += [f'paste {name}', 'wait 150', f'dump photo-refused-{name}.cells']
+    lines += ['key escape', 'key escape', 'wait 200', 'click-on DETAILS', 'wait 200', 'click-on + new resource', 'wait 300', 'text image', 'key enter', 'wait 300', 'dump photo-resource.cells',
+              'paste film.GIF', 'wait 400', 'dump photo-own.cells']
+    return '\n'.join(lines + FIRST_SAVE + ['wait 100']) + '\n'
+
+
+def check_photos(work, out):
+    grid = lambda name: cells(os.path.join(work, f'photo-{name}.cells'))
+    status = lambda name: text(grid(name), size(grid(name))[1] - 1)
+    for name, says in (('placed', 'harbour.jpg: 480 by 300 pixels'), ('film', 'film.GIF: 8 frames of 96 by 60 pixels'), ('art', 'my art.png: 8 by 16 pixels'),
+                       ('half', 'half.jpeg: 480 by 300 pixels'), ('own', 'film.GIF: 8 frames of 96 by 60 pixels')):
+        expect(says in status(name), f'{name}: the status says "{status(name).strip()}", not "{says}"')
+    expect('part of the picture is missing' in status('half'), f'half a file is taken without a word: {status("half")}')
+    for name, says in PHOTO_REFUSALS:
+        line = status(f'refused-{name}')
+        expect(says in line, f'{name}: the status says "{line.strip()}", not "{says}"')
+    # The stage shows it: warm sky over a dark sea, and the art red above blue.
+    colours = lambda name: [c for (x, y), (_, *both) in grid(name).items() if x >= 50 and 8 <= y < 40 for c in both]
+    count = lambda name, wanted: sum(c in wanted for c in colours(name))
+    expect(len(set(colours('placed'))) > 200, f'the photograph shows {len(set(colours("placed")))} colours')
+    expect(count('art', (0xff0000,)) > 200 and count('art', (0x0000ff,)) > 200, f'the art is not on the stage: {count("art", (0xff0000,))} red, {count("art", (0x0000ff,))} blue')
+    doc = project(work)
+    pictures = [e for e in doc['elements'] if e['op'] == 'image-view']
+    expect(len(pictures) == 2, f'{len(pictures)} pictures were saved')
+    for picture, name, height in zip(pictures, ('harbour.jpg', 'my art.png'), (10, 28)):
+        image = next((p for p in picture.get('parts', []) if p.get('id') == picture['fields']['image']), None)
+        with open(os.path.join(work, name), 'rb') as f:
+            expect(image and base64.b64decode(image.get('base64', '')) == f.read(), f'{picture["id"]}: the saved image is not {name}: {image and list(image)}')
+        expect(picture['height'] == height and 'fit' not in picture['fields'], f'{picture["id"]} is {picture["width"]}x{picture["height"]} with {picture["fields"]}')
+    own = [c for c in doc['commands'] if c['op'] == 'image']
+    with open(os.path.join(work, 'film.GIF'), 'rb') as f:
+        expect(len(own) == 1 and base64.b64decode(own[0].get('base64', '')) == f.read() and not {'size', 'pixels'} & set(own[0]), f'the screen\'s own image is not the file: {[list(o) for o in own]}')
+    saved, target = os.path.join(library(work), 'untitled.argand.json'), os.path.join(work, 'export')
+    step([STUDIO, saved, '--export', target], work, ENV, 'export')
+    for main in ('scene.json', 'rust/src/main.rs', 'go/main.go', 'python/main.py', 'typescript/main.ts'):
+        with open(os.path.join(target, main), encoding='utf-8') as f:
+            expect(f.read().count('base64') >= 3, f'{main} does not hold the three images')
+    if PREFIX:
+        drawn, got = os.path.join(work, 'photos-studio.cells'), os.path.join(work, 'photos-c.cells')
+        step([STUDIO, saved, '--scene-dump', drawn, '--scene-seconds', '1.5'], work, ENV, 'Argand Stage frame')
+        command, _ = build_c(None, target, dict(ENV))
+        step(command + ['--seconds', '1.5', '--dump', got], target, ENV, 'the C program')
+        with open(drawn) as a, open(got) as b:
+            expect(a.read() == b.read(), 'the exported C program does not draw Argand Stage\'s frame of the pictures')
+    print('  a photograph, a film and pixel art from their files; half a file says so, five bad ones say why; the exports carry them')
+
+
 # ---- TheDraw fonts by their path in the tdfiglet collection --------------------
 
 class Mirror:
@@ -3134,7 +3236,7 @@ def build_c(root, target, env):
 def build_rust(root, target, env):
     cargo = tool('cargo')
     crate = os.path.join(target, 'rust')
-    os.symlink(os.path.join(root, 'bindings', 'rust'), os.path.join(crate, 'argand-0.3.0'))
+    os.symlink(os.path.join(root, 'bindings', 'rust'), os.path.join(crate, 'argand-0.5.1'))
     # The binding's own lock, so an offline build finds every dependency already fetched.
     shutil.copy(os.path.join(root, 'bindings', 'rust', 'Cargo.lock'), os.path.join(crate, 'Cargo.lock'))
     cache = os.environ.get('ARGAND_STUDIO_TEST_CARGO_TARGET') or os.path.join(os.path.dirname(STUDIO), 'export-cargo')
@@ -3359,14 +3461,18 @@ def page_language(work, source, language):
 # to itself types nothing in the first.
 TYPING = {
     'schema': 'argand.project.v2', 'name': 'Typing', 'viewport': {'columns': 44, 'rows': 7}, 'background': '#101820',
-    'story': 0, 'seconds': 4, 'note': '', 'sources': [], 'commands': [],
+    'story': 0, 'seconds': 4, 'note': '', 'sources': [],
+    'commands': [{'op': 'image', 'id': 'seal', 'base64': base64.b64encode(pictures_terminal.small_png()).decode()}],
     'elements': [
+        {'id': 'seal1', 'op': 'image-view', 'x': 30, 'y': 2, 'width': 4, 'height': 2, 'fields': {'image': 'seal'}},
         {'id': 'plain', 'op': 'prompt', 'x': 2, 'y': 1, 'width': 40, 'height': 1,
          'fields': {'focusable': True, 'hitTestable': True, 'textInk': {'color': '#e8e0d0', 'alpha': 1}}},
         {'id': 'modes', 'op': 'prompt', 'x': 2, 'y': 4, 'width': 40, 'height': 1,
          'fields': {'focusable': True, 'hitTestable': True, 'textInk': {'color': '#e8e0d0', 'alpha': 1},
                     'modal': {'modes': [{'label': '', 'inserts': True, 'bindings': [
                         {'key': 'backspace', 'action': 'command', 'value': 'delete-backward'}]}]}}},
+        {'id': 'more', 'op': 'label', 'x': 2, 'y': 6, 'width': 40, 'height': 1,
+         'fields': {'text': 'more', 'foreground': '#8ab4f8', 'link': 'https://example.org/more'}},
     ],
 }
 TYPED = (('zq jx', 1), ('wvk \u00e9y', 4))    # the words, and the row of the field each goes into
@@ -3412,8 +3518,10 @@ def terminal_rows(data, columns, rows):
     while at < len(text_out):
         c = text_out[at]
         if c == '\x1b':
-            found = re.compile(r'\x1b\[([0-9;?]*)([A-Za-z])|\x1b[\]P_^].*?(?:\x1b\\|\x07)|\x1b[=>78]', re.S).match(text_out, at)
+            found = re.compile(r'\x1b\[([0-9;?>]*)([A-Za-z])|\x1b[\]P_^].*?(?:\x1b\\|\x07)|\x1b[=>78]', re.S).match(text_out, at)
             if not found:
+                expect(re.compile(r'\x1b(\[[0-9;?>]*|[\]P_^].*)?', re.S).fullmatch(text_out, at), 'the program wrote '
+                       f'{text_out[at:at + 12]!r}, which this test does not read')
                 break                                    # cut off in the middle of a sequence
             at = found.end()
             numbers, final = found.group(1) or '', found.group(2)
@@ -3422,21 +3530,45 @@ def terminal_rows(data, columns, rows):
                 y, x = int(row or 1) - 1, int(column or 1) - 1
             elif final == 'J':
                 shown = [[' '] * columns for _ in range(rows)]
-            elif final in ('A', 'B', 'C', 'D', 'G', 'K', 'X', 'b', 'd'):
+            elif final == 'C':
+                x += int(numbers or 1)
+            elif final in ('A', 'B', 'D', 'G', 'K', 'X', 'b', 'd'):
                 raise Failure(f'the presenter wrote ESC [ {numbers}{final}, which this test does not read')
             continue
         at += 1
-        if c >= ' ':
+        if c in '\r\n':
+            x, y = (0, y) if c == '\r' else (x, y + 1)
+        elif c >= ' ' and not unicodedata.combining(c):          # those say which part of a picture a cell is
             if 0 <= y < rows and 0 <= x < columns:
                 shown[y][x] = c
             x += 1
     return [''.join(row) for row in shown]
 
 
+def copies(master, process, data, until, name):
+    """In the second field, all of it selected: Ctrl+C gives it to the terminal, once, and does not leave. In the first,
+    the paste key brings it back, and Ctrl+C with nothing selected leaves."""
+    (first, row), (second, _) = TYPED
+    kept = b'\x1b]52;c;' + base64.b64encode(second.encode()) + b'\x07'
+    os.write(master, b'\x01')
+    os.write(master, b'\x03')
+    until(lambda shown: b'\x1b]52;' in data, 20, 'Ctrl+C with a selection copied nothing')
+    # A press goes from field to field: in one with editing modes the tab key types.
+    os.write(master, f'\x1b[<0;30;{row + 1}M\x1b[<0;30;{row + 1}m'.encode())
+    os.write(master, b'\x16')
+    shown = until(lambda shown: len(shown[row].strip()) > len(first), 20, 'the paste key brought nothing back')
+    expect(shown[row].strip() == first + second, f'{name}: pasted, and the field shows "{shown[row].strip()}"')
+    expect(data.count(b'\x1b]52;') == 1 and kept in data, f'{name}: the terminal was not given "{second}" once')
+    os.write(master, b'\x03')
+    # What it still draws is read: a program whose terminal is full waits for it.
+    until(lambda shown: process.poll() is not None, 20, 'Ctrl+C with nothing selected did not leave')
+    expect(process.returncode == 0, f'{name}: it left with status {process.returncode}')
+
+
 def type_into(command, cwd, env, name, early=False):
-    """Run a program in a terminal of its screen's size, type into both fields, and read what it shows. Early: type
-    into the first while the program is held before its first picture, and as in tmux, where no frame may be marked as
-    synchronized: at the end of one that is, tmux paints its whole pane again."""
+    """Run a program in a terminal of its screen's size, type into both fields, copy, paste and leave, and read what it
+    shows. Early: type into the first while the program is held before its first picture, and as in tmux, where no frame may
+    be marked as synchronized: at the end of one that is, tmux paints its whole pane again."""
     import fcntl
     import pty
     import select
@@ -3455,6 +3587,7 @@ def type_into(command, cwd, env, name, early=False):
     process = subprocess.Popen(command, cwd=cwd, env=env, stdin=slave, stdout=slave, stderr=subprocess.PIPE, start_new_session=True)
     os.close(slave)
     data = bytearray()
+    kitty = pictures_terminal.Kitty()
 
     def until(ready, seconds, why):
         end = time.monotonic() + patient(seconds)
@@ -3464,6 +3597,9 @@ def type_into(command, cwd, env, name, early=False):
                     data.extend(os.read(master, 65536))
                 except OSError:
                     pass
+                answer = kitty.answer(bytes(data))
+                if answer:
+                    os.write(master, answer)
             shown = terminal_rows(bytes(data), columns, rows)
             if ready(shown):
                 return shown
@@ -3496,6 +3632,13 @@ def type_into(command, cwd, env, name, early=False):
             expect(shown[row].strip() == words, f'{name}: typed "{words}", and the field shows "{shown[row].strip()}"')
         why = 'its frames are marked as synchronized in tmux' if early else 'its frames are not marked as synchronized'
         expect((b'\x1b[?2026h' in data) == (not early), f'{name}: {why}')
+        expect(re.search(rb'\x1b\]8;id=[0-9a-f]+;https://example\.org/more\x1b\\[^\x1b]*(\x1b\[[0-9;]*m)*more', bytes(data)),
+               f'{name}: the terminal is not told where the link leads')
+        if not early:
+            until(lambda shown: pictures_terminal.HOLDER.encode() in data, 20, 'its picture never got its pixels')
+            copies(master, process, data, until, name)
+            wrong = pictures_terminal.Kitty.verdict(bytes(data))
+            expect(not wrong, f'{name}: {wrong}')
     finally:
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGTERM)
@@ -4668,7 +4811,7 @@ def library_names(work, source):
 
 def import_scale(work, source):
     """Argand Stage's own reading is about linear, and keeps every part or refuses: a literal of 1,500 labels in one
-    stack imports in under 3 s with all 1,500 as parts, and so do 1,500 buttons with the focus given to one; 2,000, more than the scene takes in one transaction, are
+    stack imports in under 3 s with all 1,500 as parts, and so do 1,500 buttons with the focus given to one; 4,200, more elements than the scene holds, are
     refused with the scene's reason rather than opened without them. Elements nested deeper than the stage draws
     are refused at once with the line, and as deep as it draws, imported. Every limit is ten times as long with the
     sanitizers, which slow every access, as the SDK's own import limits are. The time is the processor's, which another
@@ -4699,7 +4842,7 @@ def import_scale(work, source):
                                              for k in range(depth)]
     cases = [(literal('stack1500.py', stack(1500)), 1500, 3.0, None),
              (literal('focus1500.py', buttons(1500)), 1500, 3.0, None),
-             (literal('stack2000.py', stack(2000)), None, 2.0, 'the scene refuses the screen it makes: $: JSON depth/token capacity'),
+             (literal('stack4200.py', stack(4200)), None, 6.0, 'Element capacity reached'),
              (literal('chain500.py', chain(500)), None, 2.0, 'chain500.py: line 1: elements nested more than 125 deep'),
              (literal('chain125.py', chain(125)), 125, 5.0, None),
              (literal('chain126.py', chain(126)), None, 2.0, 'chain126.py: line 1: elements nested more than 125 deep')]
@@ -4880,7 +5023,7 @@ def submission(work, source):
     status, said = check('names-a-feed', dict(good, feed='tidewatch'), fed)
     expect(status == 0 and said.get('feed_left_out') == 'tidewatch' and tree(fed) == files, f"an exhibit's feed was run or published: {status} {said}")
     # A screen with every kind of piece on it.
-    with open(os.path.join(source, 'fixtures', 'published-every-kind.nocturne.json'), 'rb') as f:  # earlier
+    with open(os.path.join(source, 'fixtures', 'published-every-kind.argand.json'), 'rb') as f:
         status, said = check('every-kind', f.read(), os.path.join(work, 'every'))
     expect(status == 0 and said['pieces'] == 47, f'the screen of every kind was not taken: {said}')
 
@@ -5077,7 +5220,7 @@ def main():
     if a.test in ('starters', 'fields', 'readable', 'packs', 'looks'):
         command = [studio, {'starters': '--starters', 'fields': '--check-fields', 'readable': '--check-layout', 'packs': '--check-packs', 'looks': '--check-looks'}[a.test]]
     elif a.test == 'published':
-        command = [studio, '--check-open', os.path.join(source, 'fixtures', 'published-every-kind.nocturne.json')]  # earlier
+        command = [studio, '--check-open', os.path.join(source, 'fixtures', 'published-every-kind.argand.json')]
     elif a.test == 'choices':
         # Fonts for the lettering resources: the TheDraw font of the scene examples, and the outline font of the Go tests.
         root = os.path.join(source, '..', '..', '..')

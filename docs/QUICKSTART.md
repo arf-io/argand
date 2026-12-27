@@ -17,22 +17,24 @@ binding yourself, the [C ABI guide](ABI.md) is for you.
 
 ## Install or unpack the SDK
 
-You need a terminal on Linux, macOS or another POSIX system, a C compiler and
-CMake 3.20 or newer. From a checkout of the SDK:
+You need a terminal on Linux, macOS or another POSIX system. From a checkout of
+the SDK:
 
 ```sh
-cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DARGAND_BUILD_POSIX_HOST=ON
-cmake --build build-release --parallel
-cmake --install build-release --prefix "$PWD/argand-install"
-sdk="$PWD/argand-install"
+./build-argand-now
+sdk="$PWD/install"
 example="$PWD/examples/field-log"
 ```
+
+It builds in `build` and installs into `install`, and asks before it downloads
+CMake or a compiler that you do not have. The README says how to do
+[the same by hand](../README.md#build-it).
 
 If you have a complete release archive instead, unpack it: the SDK and the
 example are both in it. The name here is the one for macOS on arm64.
 
 ```sh
-archive=argand-sdk-0.3.0-darwin-arm64-complete
+archive=argand-sdk-0.5.1-darwin-arm64-complete
 tar -xzf "$archive.tar.gz"
 sdk="$PWD/$archive"
 example="$sdk/share/argand/examples/field-log"
@@ -70,7 +72,7 @@ python3 ./field-log-app/verify_terminal.py ./field-log-build/field_log
 
 ## Build your own
 
-1. Use `find_package(Argand 0.3 CONFIG REQUIRED)` and link
+1. Use `find_package(Argand 0.5 CONFIG REQUIRED)` and link
    `Argand::posix_host` for the POSIX adapter. Windows applications
    can use [the Windows console host](WINDOWS-HOST.md). Link
    `Argand::argand` for the portable core with a host of your own.
@@ -80,8 +82,8 @@ python3 ./field-log-app/verify_terminal.py ./field-log-build/field_log
 3. Create any editors before mounting their views. An editor view borrows
    its editor. Pass explicit key bindings for editing commands. Use the
    selected terminal capability report for width and output choices.
-   With indexed output, supply a palette such as `argand_xterm256_palette`
-   and keep its storage alive until the host closes.
+   With indexed output and no palette, the host writes the reference xterm
+   palette; a palette you supply must stay alive until the host closes.
 4. Open the tty adapter, pass it monotonic microseconds and call
    `argand_posix_host_step`. Keep the caller's clock and polling policy
    explicit. The adapter handles input, layout at terminal resizes and

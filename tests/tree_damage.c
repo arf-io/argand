@@ -76,6 +76,7 @@ typedef struct Leaf {
     uint32_t fill_columns;      /* 0: the leaf's whole width. */
     ArgandCellSize want;
     bool reads_time, reads_frame, other_owner, erases, sets_cell, notes, masked, faint;
+    bool rows;                  /* Its glyph's letters one to a cell, along every row it has. */
     Trail trail;
     bool resizes;               /* Resizes the frame it paints into. */
     bool insists;               /* Fails when the frame the tree shows has no glyph of its own. */
@@ -224,7 +225,11 @@ static ArgandResult leaf_paint(const void *state, ArgandPaintContext *paint, Arg
         else result = argand_paint_fill(paint, RECT(0, 0, width, assigned.rows), leaf->fill);
     }
     const ArgandByteView glyph = {leaf->glyph, strlen(leaf->glyph)};
-    if (result == ARGAND_RESULT_OK && glyph.count)
+    if (leaf->rows) {
+        for (size_t i = 0; i < glyph.count && result == ARGAND_RESULT_OK; ++i)
+            result = argand_paint_glyph(paint, POINT((int32_t)(i % assigned.columns), (int32_t)(i / assigned.columns)),
+                                        (ArgandByteView){glyph.data + i, 1}, 1, (ArgandCellStyle){.foreground = ink});
+    } else if (result == ARGAND_RESULT_OK && glyph.count)
         result = argand_paint_glyph(paint, POINT(0, 0), glyph, leaf->columns ? leaf->columns : 1, (ArgandCellStyle){.foreground = ink});
     if (result == ARGAND_RESULT_OK && leaf->erases) result = argand_paint_erase_glyph(paint, POINT(1, 0));
     if (result == ARGAND_RESULT_OK && leaf->sets_cell) {
@@ -1054,8 +1059,183 @@ static void malformed_lists_are_refused(void)
     finish(&stage);
 }
 
+/* The damage of the last publish, each rectangle as x, y, columns, rows, in the order given. */
+static void damaged_at(const Stage *stage, const ArgandCellRect *rects, size_t count, int line)
+{
+    const ArgandTreeDamage *damage = argand_tree_damage_record(stage->tree);
+    bool same = damage->count == count;
+    for (size_t i = 0; i < count && same; ++i) same = !memcmp(&damage->rects[i], &rects[i], sizeof rects[i]);
+    if (!same) for (size_t i = 0; i < damage->count; ++i)
+        fprintf(stderr, "line %d: %d,%d %ux%u\n", line, (int)damage->rects[i].origin.x, (int)damage->rects[i].origin.y,
+                (unsigned)damage->rects[i].size.columns, (unsigned)damage->rects[i].size.rows);
+    CHECK(same);
+}
+#define damaged(stage, ...) damaged_at(stage, (const ArgandCellRect[]){__VA_ARGS__}, \
+                                       sizeof (const ArgandCellRect[]){__VA_ARGS__} / sizeof(ArgandCellRect), __LINE__)
+
+static void part(Stage *stage, size_t leaf, ArgandCellRect cells)
+{
+    argand_tree_dirty_part(stage->tree, stage->leaves[leaf].id.slot, cells);
+}
+
+/* A component that knows which of its cells changed names them, and no other cell is written or reported. */
+static void a_node_names_its_cells(void)
+{
+    Stage stage;
+    start(&stage);
+    Leaf *wide = &stage.leaves[2];   /* Six by two, at 12, 1. */
+    wide->rows = true;
+    wide->fill = (ArgandRgba){40, 50, 60, 255};
+    wide->notes = true;
+    strcpy(wide->glyph, "abcdefghijkl");
+    publish(&stage, ARGAND_DAMAGE_FIRST, 4);
+
+    wide->glyph[8] = 'I';
+    part(&stage, 2, RECT(2, 1, 1, 1));
+    const uint64_t saved = stage.tree->render.cells_saved;
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    damaged(&stage, RECT(14, 2, 1, 1));
+    CHECK(stage.tree->render.cells_saved == saved + 3);
+    const ArgandPlacement *place = argand_tree_placement(stage.tree, wide->id);
+    CHECK(place->surface.clip.size.columns == 6 && place->surface.clip.size.rows == 2 && place->paint_data);
+
+    /* What the component did not name stays as it was, although its state says otherwise: the promise is the component's. */
+    wide->glyph[0] = 'A';
+    wide->glyph[1] = 'B';
+    part(&stage, 2, RECT(1, 0, 1, 1));
+    OK(argand_tree_publish(stage.tree, screen));
+    ArgandCellView cell;
+    OK(argand_frame_cell(argand_tree_frame(stage.tree), POINT(12, 1), &cell));
+    CHECK(cell.glyph.data[0] == 'a');
+    OK(argand_frame_cell(argand_tree_frame(stage.tree), POINT(13, 1), &cell));
+    CHECK(cell.glyph.data[0] == 'B');
+    /* And nothing of it is left to a next publish: a part named then stands alone. */
+    part(&stage, 2, RECT(0, 0, 1, 1));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    damaged(&stage, RECT(12, 1, 1, 1));
+
+    /* Parts apart stay apart; those that touch along a side, or lie over each other, are one; empty ones are none. */
+    strcpy(wide->glyph, "mnopqrstuvwx");
+    part(&stage, 2, RECT(0, 0, 1, 1));
+    part(&stage, 2, RECT(5, 1, 1, 1));
+    part(&stage, 2, RECT(3, 0, 0, 1));
+    part(&stage, 2, RECT(1, 0, 5, 1));
+    part(&stage, 2, RECT(0, 1, 5, 1));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    damaged(&stage, RECT(12, 1, 6, 2));
+    part(&stage, 2, RECT(0, 0, 3, 1));
+    part(&stage, 2, RECT(4, 1, 2, 1));
+    part(&stage, 2, RECT(2, 0, 3, 2));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    damaged(&stage, RECT(12, 1, 6, 2));
+
+    /* More than a node keeps grow together: every one of them is painted still. */
+    strcpy(wide->glyph, "MnOpQrsTuVwX");
+    for (int32_t i = 0; i < 6; ++i) part(&stage, 2, RECT(i, i % 2, 1, 1));
+    const ArgandRenderCounters before = stage.tree->render;
+    OK(argand_tree_publish(stage.tree, screen));
+    check_fresh(&stage);
+    CHECK(stage.tree->render.partial == before.partial + 1 && stage.tree->damage.count <= ARGAND_NODE_PARTS);
+
+    /* A node named as a whole is painted whole, before or after its parts. */
+    for (int order = 0; order < 2; ++order) {
+        wide->glyph[3]++;
+        if (order) touch(&stage, 2);
+        part(&stage, 2, RECT(5, 0, 1, 1));
+        if (!order) touch(&stage, 2);
+        publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+        damaged(&stage, RECT(12, 1, 6, 2));
+    }
+
+    /* Cells outside the node are nobody's; a part half outside is cut. */
+    part(&stage, 2, RECT(6, 0, 4, 1));
+    part(&stage, 2, RECT(-3, 1, 3, 1));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 0);
+    CHECK(!argand_tree_damage_record(stage.tree)->count);
+    part(&stage, 2, RECT(-1, -1, 2, 2));
+    part(&stage, 2, RECT(5, 1, INT32_MAX, INT32_MAX));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 2);
+    damaged(&stage, RECT(12, 1, 1, 1), RECT(17, 2, 1, 1));
+
+    /* With more parts among the nodes than a damage record holds, each node is painted whole. */
+    for (size_t leaf = 0; leaf < 3; ++leaf) for (int32_t i = 0; i < 3; ++i) part(&stage, leaf, RECT(2 * i, 0, 1, 1));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 3);
+    damaged(&stage, RECT(2, 1, 6, 1), RECT(2, 3, 6, 1), RECT(12, 1, 6, 2));
+    for (size_t leaf = 1; leaf < 3; ++leaf) for (int32_t i = 0; i < 3; ++i) part(&stage, leaf, RECT(2 * i, 0, 1, 1));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 6);
+    CHECK(argand_tree_damage_record(stage.tree)->count == 6);
+    finish(&stage);
+    /* What each part's paint attached was released once, also where one node had several. */
+    CHECK(attached && attached == disposed);
+    attached = disposed = 0;
+}
+
+static void a_part_is_refused_where_it_would_differ(void)
+{
+    Stage stage;
+    start(&stage);
+    Leaf *wide = &stage.leaves[2];
+    /* Half of a wide glyph cannot be painted. */
+    strcpy(wide->glyph, "\xe7\x95\x8c");
+    wide->columns = 2;
+    publish(&stage, ARGAND_DAMAGE_FIRST, 4);
+    for (int32_t half = 0; half < 2; ++half) {
+        part(&stage, 2, RECT(half, 0, 1, 1));
+        publish(&stage, ARGAND_DAMAGE_REPLAN, 4);
+    }
+    part(&stage, 2, RECT(0, 0, 2, 1));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    damaged(&stage, RECT(12, 1, 2, 1));
+    /* A failure puts the cells back, and the part stays named. */
+    strcpy(wide->glyph, "z");
+    wide->columns = 1;
+    wide->fail = ARGAND_RESULT_CALLBACK_FAILED;
+    part(&stage, 2, RECT(0, 0, 2, 1));
+    ArgandFrame *was;
+    OK(argand_frame_copy(NULL, argand_tree_frame(stage.tree), &was));
+    CHECK(argand_tree_publish(stage.tree, screen) == ARGAND_RESULT_CALLBACK_FAILED);
+    CHECK(same_cells(was, argand_tree_frame(stage.tree)));
+    argand_frame_destroy(was);
+    wide->fail = ARGAND_RESULT_OK;
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    damaged(&stage, RECT(12, 1, 2, 1));
+    /* A node that read the time is painted whole once it has moved. */
+    wide->reads_time = true;
+    touch(&stage, 2);
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    stage.now += 30000;
+    OK(argand_tree_tick(stage.tree, stage.now, stage.motion));
+    part(&stage, 2, RECT(4, 0, 1, 1));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    damaged(&stage, RECT(12, 1, 6, 2));
+    part(&stage, 2, RECT(4, 0, 1, 1));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    damaged(&stage, RECT(16, 1, 1, 1));
+    stage.now += 30000;
+    OK(argand_tree_tick(stage.tree, stage.now, stage.motion));
+    part(&stage, 2, RECT(4, 0, 1, 1));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    damaged(&stage, RECT(12, 1, 6, 2));
+    finish(&stage);
+
+    /* Another node lies over a part of this one: only that part has to be painted with it. */
+    start(&stage);
+    stage.leaves[0].rows = true;
+    strcpy(stage.leaves[0].glyph, "abcdef");
+    stage.box.at[1] = RECT(6, 1, 6, 1);
+    publish(&stage, ARGAND_DAMAGE_FIRST, 4);
+    stage.leaves[0].glyph[1] = 'B';
+    part(&stage, 0, RECT(1, 0, 1, 1));
+    publish(&stage, ARGAND_DAMAGE_PARTIAL, 1);
+    part(&stage, 0, RECT(4, 0, 1, 1));
+    publish(&stage, ARGAND_DAMAGE_OVERLAP, 4);
+    finish(&stage);
+}
+
 static void every_case(void)
 {
+    a_node_names_its_cells();
+    a_part_is_refused_where_it_would_differ();
     one_changed_cell_paints_one_node();
     what_a_node_paints_decides();
     for (Trail trail = TRAIL_PROJECTED; trail < TRAILS; ++trail) the_frame_before_is_read_as_it_was(trail);

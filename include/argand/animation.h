@@ -16,7 +16,7 @@ typedef enum { ARGAND_ONCE = 0, ARGAND_LOOP, ARGAND_PING_PONG } ArgandRepeat;
 typedef enum {
     ARGAND_LINEAR = 0, ARGAND_EASE_IN, ARGAND_EASE_OUT, ARGAND_EASE_IN_OUT,
     ARGAND_SMOOTH, ARGAND_SMOOTHER, ARGAND_SINE, ARGAND_STEP_START, ARGAND_STEP_END,
-    ARGAND_CUBIC_IN_OUT, ARGAND_BOUNCE_OUT
+    ARGAND_CUBIC_IN_OUT, ARGAND_BOUNCE_OUT, ARGAND_SPRING
 } ArgandEasing;
 typedef enum { ARGAND_DELAYED = 0, ARGAND_RUNNING, ARGAND_FINISHED } ArgandPhase;
 
@@ -50,7 +50,11 @@ typedef struct {
 
 /* progress must be finite and in [0,1]. CUBIC_IN_OUT is 4t^3 below one half
  * and 1 - (2 - 2t)^3 / 2 above. BOUNCE_OUT is the four-arc 7.5625 / 2.75
- * bounce. */
+ * bounce. SPRING is a damped spring let go at rest: it passes its end by a
+ * tenth, comes back and stands exactly there at 1. Every other easing stays
+ * in [0,1]; what moves by a spring passes its end, and what cannot (an
+ * opacity, a fade, the way from one color to the next) is held at its end by
+ * the library. */
 ArgandStatus argand_ease(ArgandEasing easing, double progress, double *out);
 /* Back-out with a finite nonnegative overshoot s: with q = progress - 1,
  * 1 + (s + 1) q^3 + s q^2. The result is not clamped; it rises above one

@@ -8,6 +8,8 @@
     python3 tools/coverage.py --since origin/main --min 70
                                                    fail if, in any src/ file, the lines changed since that
                                                    commit are covered by less than 70%
+    python3 tools/coverage.py --since origin/main --min 70 --not-below 95.8
+                                                   the same, and fail if the total is lower than 95.8%
     python tools/coverage.py --windows-host --min 70 --files src/windows_host.c
                                                    measure the Windows adapter in an x64 developer shell
 
@@ -84,17 +86,48 @@ def skipped_tests(output):
             ("\n  the others (" + ", ".join(others) + ") skip for a tool or library of their own: see their output" if others else ""))
 
 
+def merge(profdata, profiles, listing, merged):
+    """Merge the profiles into one, and return those that cannot be read. A program that is killed while it writes its
+    profile, as one is whose terminal goes away as it leaves, leaves a piece of it. What that program reached is then
+    not counted, so a torn profile can make the coverage lower and never higher, and it is no reason to have none."""
+    whole, torn = [], []
+    for profile in profiles:
+        read = subprocess.run(profdata + ["show", profile], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        (torn if read.returncode else whole).append(profile)
+    if not whole:
+        sys.exit(f"coverage: none of the {len(profiles)} profiles can be read")
+    with open(listing, "w", encoding="utf-8") as out:
+        out.write("\n".join(whole) + "\n")
+    run(profdata + ["merge", "-sparse", "-f", listing, "-o", merged])
+    return torn
+
+
+# Which lines a test reaches differs a little from run to run, where a program waits for another.
+SWAY = 0.05
+
+
+def below(total, lowest):
+    """Why a total, in percent, does not reach what the library had before, else None."""
+    if total + SWAY >= lowest:
+        return None
+    return f"the total: {total:.2f}%, and it was {lowest:g}% before"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--build", default=os.path.join(ROOT, "build-coverage"), help="build directory (build-coverage)")
     parser.add_argument("--min", type=float, default=None, help="lowest line coverage accepted, in percent")
     parser.add_argument("--files", nargs="*", default=None, help="check these src/ files instead of the total")
     parser.add_argument("--since", default=None, help="check every src/ file changed since this commit")
+    parser.add_argument("--not-below", type=float, default=None, metavar="PERCENT",
+                        help="with --min: the total's own lowest value, as the library had it before")
     parser.add_argument("--windows-host", action="store_true",
                         help="measure the Windows adapter with the native windows_console test and clang-cl")
     parser.add_argument("--jobs", default=str(os.cpu_count() or 4))
     parser.add_argument("--keep", action="store_true", help="reuse the build directory's profiles instead of running the tests")
     args = parser.parse_args()
+    if args.not_below is not None and args.min is None:
+        parser.error("--not-below goes with --min")
 
     profdata, cov = tool("llvm-profdata"), tool("llvm-cov")
     build, raw = args.build, os.path.join(args.build, "profiles")
@@ -136,10 +169,10 @@ def main():
     if not profiles:
         sys.exit("coverage: no profiles were written")
     merged = os.path.join(build, "coverage.profdata")
-    listing = os.path.join(build, "profiles.txt")
-    with open(listing, "w", encoding="utf-8") as out:
-        out.write("\n".join(profiles) + "\n")
-    run(profdata + ["merge", "-sparse", "-f", listing, "-o", merged])
+    torn = merge(profdata, profiles, os.path.join(build, "profiles.txt"), merged)
+    if torn:
+        print(f"coverage: {len(torn)} of {len(profiles)} profiles were cut short and are not counted: " +
+              ", ".join(sorted(os.path.basename(name) for name in torn)))
 
     listed = json.loads(run(["ctest", "--test-dir", build, "--show-only=json-v1"] + test_filter, capture_output=True, text=True).stdout)
     # A test is a program built here, or a script that is handed one (the GTK host's tests run a
@@ -231,8 +264,15 @@ def main():
             failed.append(f"{name}: {percent(totals[name]):.1f}%")
     if not args.since and not args.files and 100.0 * covered / count < args.min:
         failed.append(f"the total: {100.0 * covered / count:.1f}%")
+    if args.not_below is not None:
+        total = 100.0 * covered / count
+        fallen = below(total, args.not_below)
+        if fallen:
+            failed.append(fallen)
+        elif int(total * 10) / 10 > args.not_below:
+            print(f"coverage: the total has risen from {args.not_below:g}% to {int(total * 10) / 10}%")
     if failed:
-        sys.exit("coverage: below {:g}%:\n  {}".format(args.min, "\n  ".join(failed)))
+        sys.exit("coverage: too low, the least is {:g}%:\n  {}".format(args.min, "\n  ".join(failed)))
     print(f"coverage: at {args.min:g}% or more")
 
 

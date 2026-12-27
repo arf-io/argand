@@ -257,6 +257,16 @@ class SceneTests(unittest.TestCase):
         with self.assertRaises(ReferenceError):
             scene.info()
 
+    def test_a_part_that_nobody_sees_is_named(self):
+        with Scene() as scene:
+            scene.command([{"op": "box", "id": "page", "kind": "column"}, {"op": "label", "id": "ghost", "parent": "page", "text": "boo", "foreground": "#00000000"},
+                           {"op": "label", "id": "seen", "parent": "page", "text": "here", "foreground": "#ffffff"}])
+            scene.render(*SIZE)
+            self.assertEqual(scene.blank(), [{"id": "ghost", "op": "label", "why": "nothing-drawn", "bounds": [0, 0, 3, 1]}])
+            scene.command({"op": "label", "id": "ghost", "foreground": "#ffffff"})
+            scene.render(*SIZE)
+            self.assertEqual(scene.blank(), [])
+
     def test_resource_ops_save_and_load(self):
         saved = {"value": 7}
 

@@ -172,7 +172,6 @@ func (context *Paint) Peek(at Point) (Cell, bool, error) {
 	if !bool(C.argand_paint_peek(context.native, at.native(), &out)) {
 		return Cell{}, false, nil
 	}
-	glyph, err := copyBytes(out.glyph)
-	return Cell{Glyph: glyph, Lead: pointFromNative(out.lead), Columns: uint8(out.glyph_columns),
-		Owner: uint64(out.owner), Style: styleFromNative(out.style)}, true, err
+	cell, err := cellFromNative(out)
+	return cell, true, err
 }

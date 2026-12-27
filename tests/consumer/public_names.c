@@ -15,7 +15,7 @@
 typedef struct Name { char text[96]; char fold[96]; unsigned header; } Name;
 static Name names[8192];
 static size_t name_count;
-static char header_names[128][64];
+static char header_names[256][64];
 
 static char *slurp(const char *path)
 {

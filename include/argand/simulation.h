@@ -200,7 +200,7 @@ ArgandResult argand_surface_transport_step(const ArgandTransportOptions *options
                                      ArgandTimeUs elapsed, ArgandTransportBudget *budget);
 
 enum { ARGAND_HULL_MAX_VERTICES = 128, ARGAND_HULL_MAX_TRIANGLES = 252,
-       ARGAND_WATER_MAX_TRIANGLES = 64 };
+       ARGAND_WATER_MAX_TRIANGLES = 64 /* What a query holds without an allocation; more are taken. */ };
 
 typedef struct ArgandHull ArgandHull;
 typedef struct ArgandHullTriangle { uint32_t indices[3]; } ArgandHullTriangle;
@@ -209,9 +209,12 @@ typedef struct ArgandHullGeometry {
     size_t vertex_count;
     const ArgandHullTriangle *triangles;
     size_t triangle_count;
+    uint32_t max_vertices, max_triangles; /* Most of each, past which is OUT_OF_RANGE; zero: the stock 128 and 252. */
 } ArgandHullGeometry;
 
-/* The hull copies one closed, outward-wound convex boundary in body space. */
+/* The hull copies one closed, outward-wound convex boundary in body space.
+ * Checking it is exact: the time grows with vertices times triangles, and
+ * with the square of the triangles that lie in one plane. */
 ArgandResult argand_hull_create(const ArgandAllocator *allocator, const ArgandHullGeometry *geometry, ArgandHull **out);
 void argand_hull_destroy(ArgandHull *hull);
 
@@ -239,7 +242,8 @@ typedef struct ArgandHullImmersion {
 /* Water lies below the plane, whose normal must have positive y. */
 ArgandResult argand_hull_immerse_plane(const ArgandHull *hull, const ArgandFloatingBody *body,
                                        const ArgandWaterPlane *plane, ArgandHullImmersion *out);
-/* Water exists below finite XZ triangles with disjoint projected interiors. */
+/* Water exists below finite XZ triangles with disjoint projected interiors,
+ * any number of them; each is compared with every other. */
 ArgandResult argand_hull_immerse_water(const ArgandHull *hull, const ArgandFloatingBody *body,
                                        const ArgandWaterTriangle *triangles, size_t count,
                                        ArgandHullImmersion *out);

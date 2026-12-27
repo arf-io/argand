@@ -15,10 +15,10 @@ multi-configuration generators. The example below uses a POSIX shell.
 On Windows, pass an absolute prefix appropriate to your shell.
 
 ```sh
-cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
-cmake --build build-release --config Release --parallel
-ctest --test-dir build-release -C Release --output-on-failure
-cmake --install build-release --config Release --prefix "$PWD/argand-install"
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+cmake --install build --config Release --prefix "$PWD/install"
 ```
 
 Configure the downstream project with `CMAKE_PREFIX_PATH` set to that
@@ -29,10 +29,16 @@ find_package(Argand CONFIG REQUIRED COMPONENTS argand)
 target_link_libraries(my_app PRIVATE Argand::argand)
 ```
 
+The package's own headers are taken, also where an older Argand sits in a
+folder that the compiler searches by itself. On a Mac that is
+`/usr/local/include`. It takes CMake 3.25 or newer in the downstream project;
+with an older one, configure that project with
+`-DCMAKE_NO_SYSTEM_FROM_IMPORTED=ON`.
+
 | Installed component | CMake target | Scope |
 | --- | --- | --- |
 | `argand` | `Argand::argand` | Portable component tree, frames, input decoding, controls, animation, text and presentation. |
-| `gpu` | `Argand::gpu` | A painter for shaders: OpenGL ES 3 through EGL, found while the program runs. Where a computer has neither, as on macOS and Windows, it opens nothing and the shader's fallback is shown. |
+| `gpu` | `Argand::gpu` | A painter for shaders: OpenGL ES 3 through EGL, or on macOS the OpenGL 4.1 that the system has, found while the program runs. Where a computer has neither, as on Windows, it opens nothing and the shader's fallback is shown. |
 | `posix_host` | `Argand::posix_host` | POSIX tty ownership and polling. |
 | `web_host` | `Argand::web_host` | A tree served to browsers on a loopback address (POSIX; needs Python 3 to build). |
 | `gtk_host` | `Argand::gtk_host` | A tree shown in a GTK 4 window (needs GTK 4 development files at build time, and the consumer's own `find_package` finds `gtk4` through pkg-config to use it). |

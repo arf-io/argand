@@ -6,6 +6,7 @@
 #include <argand/controls.h>
 #include <argand/event_rules.h>
 #include <argand/scene.h>
+#include <argand/terminal_view.h>
 
 #include "expression_internal.h"
 #include "heap_internal.h"
@@ -94,7 +95,12 @@ typedef struct Element {
     ArgandNodeId node;
     uint64_t order;
     bool dynamic, dirty, fresh;    /* fresh: its node must be mounted anew. */
+    bool renew;                    /* A resource it names is another object now: realize it, whether or not a field changed. */
     bool bound_before;             /* Survives a remount, which clears node before the op runs. */
+    bool says;                     /* The name of its node is the scene's, not one the program gave. */
+    bool collects;                 /* Its op turns output of the component into events. */
+    uint64_t told[4];              /* What events of a terminal said last (scene_terminal.c), and of what size it was. */
+    ArgandCellSize told_size;
     bool attempted;                /* Trial only: realization was attempted. */
     Memory *memory;
     Instances instances;           /* Callback instances the node uses. */
@@ -119,7 +125,16 @@ typedef struct SceneLook {
     char colors[40], made[40];     /* Palettes by name; empty colors: as it was made. */
 } SceneLook;
 
+/* Bytes a terminal of the scene gets once the transaction that brings them stands. */
+typedef struct TerminalWrite {
+    struct TerminalWrite *next;
+    char *id, *bytes;              /* Behind it, in the same block. */
+    size_t count;
+    bool reset;
+} TerminalWrite;
+
 typedef struct Model {
+    TerminalWrite *writes;         /* Trial only. */
     ArgandStore *store;
     Kept *kept;
     size_t kept_count;
@@ -190,6 +205,8 @@ struct ArgandScene {
     ArgandExpressionHost host;
     uint64_t next_change;          /* The earliest time another tick of the same model could do anything: not after
                                       the tick's own time when the next one may, UINT64_MAX when no rule waits. */
+    bool hold;                     /* A track stays between its keys: a color's channel is read. */
+    bool beyond;                   /* A track read since this was cleared had passed its keys, as a spring does. */
     unsigned reads;                /* What the host leaves compiled last read: ARGAND_EXPRESSION_CLOCK, _MOTION. */
     int restore_slot;              /* Trigger slot a snapshot restore places, or -1. */
     char *focus;                   /* Element to focus once the tree is next published; NULL for none. */
@@ -232,7 +249,15 @@ struct ArgandSceneContext {
     Instances *instances;          /* Realization: instances made so far. */
     Shared *provided;              /* Resource ops: the object handed over. */
     bool resource;
+    uint32_t moved;                /* Realization: a bit per ArgandPropertyId whose argument is what input made of it, not
+                                    * what the document says. */
 };
+/* Whether the argument of a field with that property is a person's doing: it may not fit what the document says now. */
+static inline bool scene_moved(const ArgandSceneContext *c, ArgandPropertyId id) { return (c->moved >> id & 1u) != 0; }
+
+/* scene.c: a bit per name for a field without a property that does not say what it said when the element was last made or
+ * updated. What a person did since then stays while its bit is not set. */
+uint32_t scene_said_anew(const ArgandSceneContext *c, const char *const *names, unsigned count);
 
 /* scene_picker.c: what a person did with a color picker, as the model's color and as events. `from` is the path of what
  * raised it, without the event's name. */
@@ -245,6 +270,15 @@ void scene_note(char list[SCENE_ERROR_BYTES], const char *message);
 ArgandResult scene_run(ArgandScene *scene, Model *model, const ArgandJson *json, uint32_t token, const char *at, bool nested);
 ArgandResult scene_run_text(ArgandScene *scene, Model *model, ArgandByteView text, const char *at);
 Element *scene_element(const Model *model, const char *id);
+/* scene_terminal.c: give the terminals what the transaction wrote to them, or forget it. */
+ArgandResult scene_terminal_writes(ArgandScene *scene, Model *m);
+void scene_terminal_forget(ArgandScene *scene, Model *m);
+bool scene_terminal_event(const ArgandScene *scene, const Element *owner, ArgandNodeId node, ArgandTerminalViewEvent event, const char **what, double *value);
+/* The callback an argument names, for a use that says itself when what it gives has changed: other than
+ * argand_scene_context_callback it does not have every later render paint. */
+const ArgandSceneCallback *scene_known_callback(ArgandSceneContext *context, ArgandSceneArg arg);
+/* The resource a JSON string token names, or NULL. */
+const Resource *scene_resource_at(const Model *model, const ArgandJson *j, uint32_t token);
 /* The element a JSON string token names, read in place: an id is as long as the scene allows. */
 Element *scene_element_at(const Model *model, const ArgandJson *j, uint32_t token);
 /* A string token as text of the scene's own (free it with scene_text_free): INVALID_ARGUMENT when the token is not a

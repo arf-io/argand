@@ -1,6 +1,10 @@
 #include "event_internal.h"
+#include "finger_wheel.h"
+#include "key_hold.h"
+#include "reading_internal.h"
 #include "surface_internal.h"
 
+#include <argand/clipboard.h>
 #include <argand/text.h>
 
 static const ArgandPlacement *find_placement(const ArgandTree *tree, ArgandNodeId id)
@@ -97,11 +101,13 @@ bool argand_component_local_position(const ArgandEventContext *context, ArgandLo
 
 struct ArgandGesture {
     ArgandGesture *next;
+    bool finger;                /* Another finger's press elsewhere leaves it alone. */
     ArgandPointerId id;
     ArgandNodeId capture, cancelled;
     ArgandCancelReason reason;
     uint32_t pressed;
     bool suppressed;
+    ArgandPressYield yield;     /* Of its capture, when fingers scroll. */
 };
 
 ARGAND_DECLARE_ALIGNMENT(ArgandGesture);
@@ -120,13 +126,17 @@ static ArgandResult finish_callback(ArgandEventContext *context, ArgandEventRepl
     if (result == ARGAND_RESULT_OK) result = context->failure;
     if (result == ARGAND_RESULT_OK &&
         (reply.invalidate < ARGAND_INVALIDATE_NONE || reply.invalidate > ARGAND_INVALIDATE_LAYOUT ||
-         reply.capture < ARGAND_CAPTURE_KEEP || reply.capture > ARGAND_CAPTURE_RELEASE))
+         reply.capture < ARGAND_CAPTURE_KEEP || reply.capture > ARGAND_CAPTURE_RELEASE ||
+         reply.yield < ARGAND_PRESS_KEEPS || reply.yield > ARGAND_PRESS_YIELDS))
         result = ARGAND_RESULT_INVALID_ARGUMENT;
+    argand_component_end_copy(context, result == ARGAND_RESULT_OK);
     if (result != ARGAND_RESULT_OK) {
         argand_component_discard_pending_intents(context);
         return result;
     }
     argand_tree_dirty_stock(tree, context->source.slot, reply.invalidate);
+    ArgandNode *node = &tree->nodes[context->source.slot];
+    if (reply.next.scheduled && (!node->deadline.scheduled || reply.next.at < node->deadline.at)) node->deadline = reply.next;
     argand_component_commit_pending_intents(context);
     return ARGAND_RESULT_OK;
 }
@@ -159,6 +169,7 @@ static void release_gesture(ArgandTree *tree, ArgandGesture **link)
 void argand_tree_release_gestures(ArgandTree *tree)
 {
     while (tree->gestures) release_gesture(tree, &tree->gestures);
+    argand_finger_groups_release(tree);
 }
 
 ArgandNodeId argand_tree_hover(const ArgandTree *tree) { return tree ? tree->hover : (ArgandNodeId){0}; }
@@ -187,21 +198,43 @@ static void notify_cancelled(ArgandTree *tree, ArgandGesture *gesture, ArgandTim
                                      .data.pointer_cancel={.id=gesture->id,.reason=gesture->reason}});
 }
 
+static ArgandResult route(ArgandTree *tree, ArgandNodeId target, const ArgandEvent *event,
+                          const ArgandGesture *gesture, RouteAction *action);
+
+/* A release that no host sent, for a component that had the focus, and on the way that its press came. */
+static void release_key(ArgandTree *tree, ArgandNodeId target, ArgandHeldKey key, ArgandTimeUs time)
+{
+    const ArgandEvent event = {.kind=ARGAND_EVENT_KEY,.at=time,
+                               .data.key={.key=key.key,.state=ARGAND_KEY_RELEASE,.place=key.place}};
+    RouteAction action = {0};
+    if (argand_tree_placement(tree, target)) (void)route(tree, target, &event, NULL, &action);
+    else notify(tree, target, event);
+}
+
+static void let_go(ArgandTree *tree, ArgandNodeId target, ArgandTimeUs time)
+{
+    ArgandHeldKey keys[ARGAND_KEYS_DOWN_LIMIT];
+    const size_t count = argand_keys_take(&tree->keys, keys);
+    for (size_t i = 0; i < count; ++i) release_key(tree, target, keys[i], time);
+}
+
 static void notify_focus(ArgandTree *tree, ArgandNodeId prior, ArgandCancelReason reason, ArgandTimeUs time)
 {
     if (argand_node_same(prior, tree->focus)) return;
+    if (!argand_node_null(prior)) let_go(tree, prior, time);
     notify(tree, prior, (ArgandEvent){.kind=ARGAND_EVENT_FOCUS_LOSS,.at=time,.data.reason=reason});
     notify(tree, tree->focus, (ArgandEvent){.kind=ARGAND_EVENT_FOCUS_GAIN,.at=time});
 }
 
-static void change_focus(ArgandTree *tree, ArgandNodeId focus, ArgandTimeUs time)
+/* beside: a finger went down on what takes the focus, and the fingers that hold something go on holding it. */
+static void change_focus(ArgandTree *tree, ArgandNodeId focus, ArgandTimeUs time, bool beside)
 {
     const ArgandNodeId prior = tree->focus;
     if (argand_node_same(prior, focus)) return;
     tree->focus = focus;
     if (!argand_node_null(prior)) {
         for (ArgandGesture *g = tree->gestures; g; g = g->next)
-            if (argand_node_same(g->capture, prior)) mark_cancelled(g, ARGAND_CANCEL_FOCUS_LOSS);
+            if (argand_node_same(g->capture, prior) && !(beside && g->finger)) mark_cancelled(g, ARGAND_CANCEL_FOCUS_LOSS);
         for (ArgandGesture *g = tree->gestures; g; g = g->next) notify_cancelled(tree, g, time);
     }
     notify_focus(tree, prior, ARGAND_CANCEL_FOCUS_LOSS, time);
@@ -233,6 +266,10 @@ void argand_tree_prune_input_restoring(ArgandTree *tree, ArgandNodeId restore)
             mark_cancelled(g, ARGAND_CANCEL_FOCUS_LOSS);
     }
     for (ArgandGesture *g = tree->gestures; g; g = g->next) notify_cancelled(tree, g, tree->watermark);
+    for (ArgandFingerGroup *group = tree->finger_groups, *next; group; group = next) {
+        next = group->next;
+        if (!eligible(tree, group->node)) argand_finger_group_drop(tree, group);
+    }
     notify_focus(tree, prior, loss_reason(tree, prior), tree->watermark);
 }
 
@@ -251,7 +288,7 @@ ArgandResult argand_tree_set_focus(ArgandTree *tree, ArgandNodeId id)
         if (!focusable(tree, id)) return ARGAND_RESULT_INVALID_ARGUMENT;
     }
     tree->busy = true;
-    change_focus(tree, id, tree->watermark);
+    change_focus(tree, id, tree->watermark, false);
     tree->busy = false;
     return ARGAND_RESULT_OK;
 }
@@ -261,12 +298,59 @@ ArgandNodeId argand_tree_focus(const ArgandTree *tree)
     return tree ? tree->focus : (ArgandNodeId){0};
 }
 
+void argand_tree_expire_keys(ArgandTree *tree, ArgandTimeUs now)
+{
+    size_t at = 0;
+    ArgandHeldKey key;
+    for (ArgandDeadline next = argand_keys_deadline(&tree->keys, &at); next.scheduled && next.at <= now;
+         next = argand_keys_deadline(&tree->keys, &at)) {
+        if (!argand_keys_drop(&tree->keys, at, &key)) return;
+        release_key(tree, tree->focus, key, now);
+    }
+}
+
+ArgandResult argand_tree_let_go_keys(ArgandTree *tree, ArgandTimeUs at)
+{
+    if (!tree) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    tree->busy = true;
+    let_go(tree, tree->focus, at);
+    tree->busy = false;
+    return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_tree_set_key_releases(ArgandTree *tree, bool come)
+{
+    if (!tree) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    if (tree->keys.releases == come) return ARGAND_RESULT_OK;
+    const ArgandResult result = argand_tree_let_go_keys(tree, tree->watermark);
+    tree->keys.releases = come;
+    tree->keys.gone_count = 0;
+    return result;
+}
+
+ArgandResult argand_tree_set_key_hold(ArgandTree *tree, ArgandKeyHold hold)
+{
+    if (!tree) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    const bool ends = tree->keys.hold.repeats && !hold.repeats && !tree->keys.releases;
+    const ArgandResult result = ends ? argand_tree_let_go_keys(tree, tree->watermark) : ARGAND_RESULT_OK;
+    tree->keys.hold = hold;
+    return result;
+}
+
 static bool within(const ArgandTree *tree, ArgandNodeId node, ArgandNodeId root)
 {
     if (!argand_node_live(tree, node) || !argand_node_live(tree, root)) return false;
     for (uint32_t slot = node.slot; slot != ARGAND_NO_SLOT; slot = tree->nodes[slot].parent)
         if (slot == root.slot) return true;
     return false;
+}
+
+bool argand_tree_has_focus_in(const ArgandTree *tree, uint32_t slot)
+{
+    return !argand_node_null(tree->focus) && within(tree, tree->focus, argand_node_ref(tree, slot));
 }
 
 /* The last eligible scope in traversal order, which paints above earlier ones. */
@@ -283,6 +367,8 @@ static ArgandNodeId active_scope(const ArgandTree *tree)
     }
     return scope;
 }
+
+ArgandNodeId argand_tree_front(const ArgandTree *tree) { return active_scope(tree); }
 
 static ArgandNodeId scope_entry(const ArgandTree *tree, ArgandNodeId scope)
 {
@@ -339,7 +425,7 @@ ArgandResult argand_tree_focus_advance(ArgandTree *tree, bool reverse)
     if (!tree) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
     tree->busy = true;
-    change_focus(tree, traversal_target(tree, reverse), tree->watermark);
+    change_focus(tree, traversal_target(tree, reverse), tree->watermark, false);
     tree->busy = false;
     return ARGAND_RESULT_OK;
 }
@@ -434,14 +520,90 @@ static ArgandResult route(ArgandTree *tree, ArgandNodeId target, const ArgandEve
 static void apply_action(ArgandTree *tree, ArgandNodeId target, const RouteAction *action,
                           ArgandGesture *gesture, ArgandTimeUs time)
 {
-    if (gesture && action->target_reply.capture == ARGAND_CAPTURE_TAKE) gesture->capture = target;
+    if (gesture && action->target_reply.capture == ARGAND_CAPTURE_TAKE) {
+        gesture->capture = target;
+        gesture->yield = action->target_reply.yield;
+    }
     if (gesture && action->target_reply.capture == ARGAND_CAPTURE_RELEASE) {
         if (gesture->pressed) {
             mark_cancelled(gesture, ARGAND_CANCEL_RELEASE);
             notify_cancelled(tree, gesture, time);
         } else gesture->capture = (ArgandNodeId){0};
     }
-    if (action->target_reply.focus) change_focus(tree, target, time);
+    if (action->target_reply.focus) change_focus(tree, target, time, gesture && gesture->finger);
+}
+
+static bool fingers_scroll(const ArgandTree *tree)
+{
+    return tree->finger_wheel.scroll != ARGAND_FINGER_SCROLL_OFF || tree->finger_wheel.pinch;
+}
+
+ArgandResult argand_tree_set_finger_wheel(ArgandTree *tree, ArgandFingerWheel wheel)
+{
+    if (!tree || wheel.scroll < ARGAND_FINGER_SCROLL_OFF || wheel.scroll > ARGAND_FINGER_SCROLL_ONE) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    if (tree->finger_wheel.scroll == wheel.scroll && tree->finger_wheel.pinch == wheel.pinch) return ARGAND_RESULT_OK;
+    argand_finger_groups_release(tree);
+    tree->finger_wheel = wheel;
+    return ARGAND_RESULT_OK;
+}
+
+ArgandFingerWheel argand_tree_finger_wheel(const ArgandTree *tree)
+{
+    return tree ? tree->finger_wheel : (ArgandFingerWheel){0};
+}
+
+/* From here on the fingers of a group scroll, and what they pressed was no press. */
+static void begin_scrolling(ArgandTree *tree, ArgandFingerGroup *group, ArgandTimeUs time)
+{
+    group->going = true;
+    if (argand_node_same(tree->pressed, group->node)) tree->pressed = (ArgandNodeId){0};
+    for (ArgandGesture *g = tree->gestures; g; g = g->next)
+        if (argand_finger_group_has(group, g->id)) mark_cancelled(g, ARGAND_CANCEL_ROUTE_INTERRUPTED);
+    for (ArgandGesture *g = tree->gestures; g; g = g->next) notify_cancelled(tree, g, time);
+}
+
+static bool presses(const ArgandTree *tree, const ArgandFingerGroup *group)
+{
+    for (const ArgandGesture *g = tree->gestures; g; g = g->next)
+        if (!argand_node_null(g->capture) && argand_finger_group_has(group, g->id)) return true;
+    return false;
+}
+
+static ArgandResult turn_wheel(ArgandTree *tree, ArgandNodeId node, const ArgandEvent *wheel, bool *used)
+{
+    RouteAction action = {0};
+    const ArgandResult result = route(tree, node, wheel, NULL, &action);
+    *used = *used || action.consumed;
+    if (result == ARGAND_RESULT_OK) apply_action(tree, node, &action, NULL, wheel->at);
+    return result;
+}
+
+/* A finger that may scroll moved. When it does, the gesture is suppressed. */
+static ArgandResult scroll_by_finger(ArgandTree *tree, const ArgandEvent *event, ArgandGesture *gesture, ArgandDispatchResult *out)
+{
+    ArgandFingerGroup *group = argand_finger_group_of(tree, event->data.pointer.id);
+    if (!group) return ARGAND_RESULT_OK;
+    if (gesture->suppressed && !group->going) {
+        /* Its press ended some other way, and what it does now is nothing. */
+        argand_finger_group_leave(tree, gesture->id);
+        return ARGAND_RESULT_OK;
+    }
+    const bool alone = argand_node_null(gesture->capture) || gesture->yield == ARGAND_PRESS_YIELDS;
+    const ArgandFingerWay way = argand_finger_group_move(tree, group, event, alone);
+    if (!way.columns && !way.rows && !way.notches) return ARGAND_RESULT_OK;
+    if (!group->going && presses(tree, group)) begin_scrolling(tree, group, event->at);
+    ArgandEvent wheel = {.kind = ARGAND_EVENT_WHEEL, .at = event->at, .data.wheel = {.position = group->at,
+        .dx = way.columns, .dy = way.rows, .modifiers = event->data.pointer.modifiers & ~(uint32_t)ARGAND_MOD_CONTROL, .cells = true}};
+    bool used = false;
+    ArgandResult result = way.columns || way.rows ? turn_wheel(tree, group->node, &wheel, &used) : ARGAND_RESULT_OK;
+    wheel.data.wheel = (ArgandWheelInput){.position = group->at, .dy = way.notches < 0 ? -1 : 1,
+                                          .modifiers = event->data.pointer.modifiers | ARGAND_MOD_CONTROL};
+    for (int32_t left = way.notches < 0 ? -way.notches : way.notches; left && result == ARGAND_RESULT_OK; --left)
+        result = turn_wheel(tree, group->node, &wheel, &used);
+    if (!group->going && used) begin_scrolling(tree, group, event->at);
+    if (group->going) out->target = group->node;
+    return result;
 }
 
 static ArgandResult admit_pointer(ArgandTree *tree, const ArgandEvent *event,
@@ -460,16 +622,28 @@ static ArgandResult admit_pointer(ArgandTree *tree, const ArgandEvent *event,
         expected &= ~input.button;
     }
     if (expected != input.pressed) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const bool scrolls = event->kind == ARGAND_EVENT_POINTER_DOWN && input.kind == ARGAND_POINTER_FINGER && fingers_scroll(tree);
+    if (scrolls && argand_finger_groups_reserve(tree) != ARGAND_RESULT_OK) return ARGAND_RESULT_ALLOCATION_FAILED;
     if (!gesture && expected) {
         gesture = argand_allocate(&tree->allocator, sizeof(*gesture), ARGAND_ALIGNMENT(ArgandGesture));
         if (!gesture) return ARGAND_RESULT_ALLOCATION_FAILED;
-        *gesture = (ArgandGesture){.next=*link,.id=input.id};
+        *gesture = (ArgandGesture){.next=*link,.id=input.id,.finger=input.kind == ARGAND_POINTER_FINGER};
         *link = gesture;
     }
     if (gesture) gesture->pressed = expected;
     *link_out = link;
     *gesture_out = gesture;
     return ARGAND_RESULT_OK;
+}
+
+/* What a finger's press lets it do. */
+static void note_press(ArgandTree *tree, const ArgandEvent *event, const ArgandGesture *gesture, const RouteAction *action)
+{
+    const ArgandNodeId node = argand_node_null(gesture->capture) ? tree->hover : gesture->capture;
+    if (!argand_node_null(gesture->capture) && gesture->yield == ARGAND_PRESS_KEEPS) {
+        if (action->target_reply.capture == ARGAND_CAPTURE_TAKE) argand_finger_group_leave(tree, gesture->id);
+    } else if (event->kind == ARGAND_EVENT_POINTER_DOWN && !gesture->suppressed && !argand_node_null(node))
+        argand_finger_group_join(tree, node, event);
 }
 
 static ArgandResult dispatch_pointer(ArgandTree *tree, const ArgandEvent *event, ArgandDispatchResult *out,
@@ -483,8 +657,19 @@ static ArgandResult dispatch_pointer(ArgandTree *tree, const ArgandEvent *event,
     const ArgandPointerInput input = event->data.pointer;
     const bool final = gesture && !input.pressed;
     if (input.has_position && argand_tree_hit(tree, input.position, &tree->hover) != ARGAND_RESULT_OK) tree->hover = (ArgandNodeId){0};
-    if (event->kind == ARGAND_EVENT_POINTER_DOWN && !(input.pressed & ~input.button)) tree->pressed = tree->hover;
+    const bool scrolls = gesture && gesture->finger && fingers_scroll(tree);
+    if (scrolls && event->kind == ARGAND_EVENT_POINTER_DOWN && !argand_node_null(tree->hover)) {
+        const ArgandFingerGroup *group = argand_finger_group_on(tree, tree->hover);
+        if (group && group->going) {
+            argand_finger_group_join(tree, tree->hover, event);
+            gesture->suppressed = true;
+            out->target = tree->hover;
+        }
+    } else if (scrolls && event->kind == ARGAND_EVENT_POINTER_MOVE) result = scroll_by_finger(tree, event, gesture, out);
+    if (final) argand_finger_group_leave(tree, input.id);
+    if (event->kind == ARGAND_EVENT_POINTER_DOWN && !(input.pressed & ~input.button) && !gesture->suppressed) tree->pressed = tree->hover;
     if (final) tree->pressed = (ArgandNodeId){0};
+    if (result != ARGAND_RESULT_OK) return result;
     if (gesture && gesture->suppressed) out->consumed = true;
     else {
         const ArgandNodeId before = gesture ? gesture->capture : (ArgandNodeId){0};
@@ -501,6 +686,7 @@ static ArgandResult dispatch_pointer(ArgandTree *tree, const ArgandEvent *event,
             gesture->capture = (ArgandNodeId){0};
         }
         if (result == ARGAND_RESULT_OK) apply_action(tree, out->target, &action, gesture, event->at);
+        if (scrolls && !final) note_press(tree, event, gesture, &action);
     }
     if (final) release_gesture(tree, link);
     return result;
@@ -514,6 +700,7 @@ static void dispatch_cancel(ArgandTree *tree, const ArgandEvent *event)
         ArgandGesture *gesture = *link;
         if (gesture && gesture->id == cancel.id) {
             const ArgandNodeId capture = gesture->capture;
+            argand_finger_group_leave(tree, cancel.id);
             release_gesture(tree, link);
             notify(tree, capture, *event);
         }
@@ -530,6 +717,8 @@ static void dispatch_cancel(ArgandTree *tree, const ArgandEvent *event)
     for (ArgandGesture *g = tree->gestures; g; g = g->next) notify_cancelled(tree, g, event->at);
     argand_tree_release_gestures(tree);
     notify_focus(tree, prior, event->data.reason, event->at);
+    /* The keyboard is somewhere else now, and says nothing more of these. */
+    tree->keys.count = tree->keys.gone_count = 0;
 }
 
 static bool traversal_key(const ArgandEvent *event)
@@ -538,6 +727,32 @@ static bool traversal_key(const ArgandEvent *event)
     const ArgandKeyInput key = event->data.key;
     const uint32_t allowed = ARGAND_MOD_SHIFT | ARGAND_MOD_NUM_LOCK | ARGAND_MOD_CAPS_LOCK;
     return key.key == ARGAND_KEY_TAB && key.state != ARGAND_KEY_RELEASE && !(key.modifiers & ~allowed);
+}
+
+/* A key no component used, as the clipboard event it asks for. A paste is the host's to send: it has the text. */
+static ArgandResult clipboard_event(ArgandTree *tree, const ArgandEvent *event, const ArgandDispatchPolicy *policy,
+                                    ArgandNodeId target, bool *consumed)
+{
+    ArgandEvent asked = {.at = event->at};
+    if (!policy || !policy->clipboard || event->kind != ARGAND_EVENT_KEY ||
+        !argand_clipboard_key(&event->data.key, &asked.kind) || asked.kind == ARGAND_EVENT_PASTE) return ARGAND_RESULT_OK;
+    RouteAction action = {0};
+    const ArgandResult result = route(tree, target, &asked, NULL, &action);
+    *consumed = action.consumed;
+    if (result == ARGAND_RESULT_OK) apply_action(tree, target, &action, NULL, event->at);
+    return result;
+}
+
+/* A reserved copy key copies what is selected, and is the program's only when nothing is. */
+static ArgandResult dispatch_reserved(ArgandTree *tree, const ArgandEvent *event, const ArgandDispatchPolicy *policy,
+                                      ArgandDispatchResult *out)
+{
+    ArgandEventKind wanted;
+    if (!argand_clipboard_key(&event->data.key, &wanted) || wanted != ARGAND_EVENT_COPY) return ARGAND_RESULT_OK;
+    bool consumed = false;
+    const ArgandResult result = clipboard_event(tree, event, policy, tree->focus, &consumed);
+    if (consumed) *out = (ArgandDispatchResult){.target = tree->focus, .consumed = true};
+    return result;
 }
 
 static ArgandResult dispatch_regular(ArgandTree *tree, const ArgandEvent *event, ArgandByteView key_text,
@@ -559,9 +774,11 @@ static ArgandResult dispatch_regular(ArgandTree *tree, const ArgandEvent *event,
     if (result != ARGAND_RESULT_OK) return result;
     apply_action(tree, out->target, &action, NULL, event->at);
     if (action.consumed) return ARGAND_RESULT_OK;
+    result = clipboard_event(tree, event, policy, tree->focus, &out->consumed);
+    if (result != ARGAND_RESULT_OK || out->consumed) return result;
     if (policy && policy->traverse_focus && traversal_key(event)) {
         change_focus(tree, traversal_target(tree, (event->data.key.modifiers & ARGAND_MOD_SHIFT) != 0),
-                     event->at);
+                     event->at, false);
         out->consumed = true;
     } else if (key_text.count) {
         const ArgandEvent text = {.kind=ARGAND_EVENT_TEXT,.at=event->at,.data.text=key_text};
@@ -591,7 +808,7 @@ ArgandResult argand_key_policy_check(const ArgandDispatchPolicy *policy, const A
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult check_dispatch(const ArgandEvent *event, ArgandByteView key_text,
+static ArgandResult check_dispatch(const ArgandTree *tree, const ArgandEvent *event, ArgandByteView key_text,
                                    const ArgandDispatchPolicy *policy, bool *reserved)
 {
     ArgandResult result = argand_event_validate(event);
@@ -604,7 +821,12 @@ static ArgandResult check_dispatch(const ArgandEvent *event, ArgandByteView key_
         result = argand_utf8_validate(key_text, NULL);
         if (result != ARGAND_RESULT_OK) return result;
     }
-    return event->kind == ARGAND_EVENT_KEY ? argand_key_policy_check(policy, &event->data.key, reserved) : ARGAND_RESULT_OK;
+    if (event->kind != ARGAND_EVENT_KEY) return ARGAND_RESULT_OK;
+    result = argand_key_policy_check(policy, &event->data.key, reserved);
+    /* The press went to the tree, so the release does, whatever is held besides by now. */
+    if (*reserved && event->data.key.state == ARGAND_KEY_RELEASE && argand_keys_is_down(&tree->keys, &event->data.key))
+        *reserved = false;
+    return result;
 }
 
 ArgandResult argand_tree_dispatch(ArgandTree *tree, const ArgandEvent *event, ArgandByteView key_text,
@@ -613,21 +835,36 @@ ArgandResult argand_tree_dispatch(ArgandTree *tree, const ArgandEvent *event, Ar
     if (!tree || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
     ArgandDispatchResult report = {0};
-    ArgandResult result = check_dispatch(event, key_text, policy, &report.reserved);
+    ArgandResult result = check_dispatch(tree, event, key_text, policy, &report.reserved);
     if (result != ARGAND_RESULT_OK) return result;
-    if (report.reserved) {
+    if (report.reserved && !policy->clipboard) {
         *out = report;
         return ARGAND_RESULT_OK;
     }
+    ArgandEvent key;
+    if (event->kind == ARGAND_EVENT_KEY && !report.reserved) {
+        key = *event;
+        if (argand_keys_note(&tree->keys, &key.data.key, event->at) == ARGAND_KEY_WAS_GONE) {
+            *out = (ArgandDispatchResult){.consumed = true};
+            return ARGAND_RESULT_OK;
+        }
+        event = &key;
+    }
     tree->busy = true;
+    tree->clipboard = policy && policy->clipboard;
     bool admitted = true;
-    if (is_pointer(event->kind)) {
+    if (report.reserved) result = dispatch_reserved(tree, event, policy, &report);
+    else if (is_pointer(event->kind)) {
         admitted = false;
         result = dispatch_pointer(tree, event, &report, &admitted);
     } else if (event->kind == ARGAND_EVENT_HOST_CANCEL || event->kind == ARGAND_EVENT_POINTER_CANCEL) {
         dispatch_cancel(tree, event);
     } else result = dispatch_regular(tree, event, key_text, policy, &report);
-    tree->busy = false;
-    if (admitted) *out = report;
+    argand_tree_release_retired(tree);
+    tree->busy = tree->clipboard = false;
+    if (admitted) {
+        report.copied = argand_tree_take_copied(tree);
+        *out = report;
+    }
     return result;
 }

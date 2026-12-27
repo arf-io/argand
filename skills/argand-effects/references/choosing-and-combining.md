@@ -40,19 +40,22 @@ the same way for your text and parameters.
 
 | Where it draws while running | Names |
 |---|---|
-| Only in its own cells | `direct-ink`, `instant-ink`, `ink-dissolve`, `velvet-dissolve`, `cipher-resolve`, `static-resolve`, `station-board`, `departure-board`, `ribbon-left`, `ribbon-right`, `keystep`, `iris-type` |
-| On its row, beyond the ends of the text | `travelling-line`, `ticker-type`, `curtain-type`, `weft-left`, `weft-right`, `scanline-type` |
-| Rows above | `glyph-rain`, `falling-ink`, `elastic-type`, `gravity-loom`, `folded-type`; `skyfall-type` and `comet-stitch` also one row below |
-| Rows below | `glyph-fall`, `rising-ink` |
-| Rows above and below | `satellite-type`, `star-map-type`, `prism-stitch`, `ash-type`, `constellation-type`, `prism-weave`, `ink-tide`, `orbital-type`, `zipper-type` |
+| Only in its own cells | `direct-ink`, `instant-ink`, `ink-dissolve`, `velvet-dissolve`, `cipher-resolve`, `static-resolve`, `station-board`, `departure-board`, `ribbon-left`, `ribbon-right`, `keystep`, `iris-type`, `spread`, `spotlights`, `print-head` |
+| On its row, beyond the ends of the text | `travelling-line`, `ticker-type`, `curtain-type`, `weft-left`, `weft-right`, `scanline-type`, `line-jitter`, `burst` and `row-shuffle` (a text of several lines also above and below) |
+| Rows above | `glyph-rain`, `falling-ink`, `elastic-type`, `gravity-loom`, `folded-type`; `skyfall-type` and `comet-stitch` also one row below; `tumble`, `rain-in`, and `comet` with its sparks |
+| Rows below | `glyph-fall`, `rising-ink`, `fall-and-return` |
+| Rows above and below | `satellite-type`, `star-map-type`, `prism-stitch`, `ash-type`, `constellation-type`, `prism-weave`, `ink-tide`, `orbital-type`, `zipper-type`, `gather`, `orbit-in`, `trade-places`, `rings`, `storm`, `swarm` |
 
 Next to other text in a list or a table, use the first two rows. Use the
 others where the element has empty rows around the text, such as a title
-over a backdrop.
+over a backdrop. From `gather` to `fall-and-return` whole letters leave their
+place: give them five or more rows of room and a text that is worth it.
 
 The same run gave settle times with stock parameters for that text:
 `direct-ink` and `instant-ink` at once, `ribbon-left`, `ribbon-right` and
-`keystep` by 0.6 s, the others between 2.1 and 2.7 s. A screen that
+`keystep` by 0.6 s, the others between 2.1 and 2.7 s; of those whose letters
+leave their place `line-jitter` 0.5 s, `row-shuffle` 0.9 s, `burst` 1.1 s, and
+the rest 1.8 to 3.5 s, `spotlights` the longest. A screen that
 updates every second wants the short ones, or a shorter `durationUs`.
 
 ## Cadence and cost

@@ -99,6 +99,25 @@ func TestHullImmersionAndAdvance(t *testing.T) {
 	if _, err := hull.ImmerseWater(body, []WaterTriangle{triangles[0], triangles[0]}); err != InvalidArgument {
 		t.Fatalf("overlap = %v", err)
 	}
+	var fine []WaterTriangle
+	for z := -2.0; z < 2; z += .5 {
+		for x := -2.0; x < 2; x += .5 {
+			a, b, c, d := Vec3{X: x, Z: z}, Vec3{X: x, Z: z + .5}, Vec3{X: x + .5, Z: z}, Vec3{X: x + .5, Z: z + .5}
+			fine = append(fine, WaterTriangle{a, b, c}, WaterTriangle{c, b, d})
+		}
+	}
+	if many, err := hull.ImmerseWater(body, fine); err != nil || len(fine) != 128 || many != half {
+		t.Fatalf("%d triangles = %+v, %v", len(fine), many, err)
+	}
+	limited := simulationCube()
+	limited.MaxVertices = 7
+	if _, err := NewHull(limited); err != OutOfRange {
+		t.Fatalf("8 vertices, at most 7 = %v", err)
+	}
+	limited.MaxVertices, limited.MaxTriangles = 8, 12
+	whole, err := NewHull(limited)
+	mustOK(t, err)
+	whole.Close()
 	buoyancy, err := patch.Buoyancy(body, 1, 10)
 	mustOK(t, err)
 	if buoyancy != (Buoyancy{Lift: Vec3{Y: 40}, Weight: Vec3{Y: -30}, Force: Vec3{Y: 10}}) {

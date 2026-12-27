@@ -12,6 +12,24 @@ CDPATH='' cd -- "$(dirname -- "$0")"
 
 fail() { echo "build-argand-now: $*" >&2; exit 1; }
 
+# What the options are is written in the program this script makes. Nothing is made to read it, nor for a word that is none.
+usage() { sed -n '/^static const char usage/,/;$/s/^ *"\(.*\)\\n";\{0,1\}$/\1/p' tools/build-argand-now/main.c; }
+needs() { echo "build-argand-now: $1 needs a value; --help lists the options" >&2; exit 2; }
+before=""
+for word in "$@"; do
+    if [ -n "$before" ]; then
+        case $word in -*|'') needs "$before" ;; esac
+        before=""
+        continue
+    fi
+    case $word in
+        --help|-h) usage; exit 0 ;;
+        --jobs|--prefix|--record) before=$word ;;
+        *) usage | grep -q -e "^  $word " || { echo "build-argand-now: there is no option $word; --help lists them" >&2; exit 2; } ;;
+    esac
+done
+[ -z "$before" ] || needs "$before"
+
 log=build/build-argand-now.log
 jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 before="" yes=""

@@ -1,0 +1,6 @@
+image
+  list item "ingest", 1 of 5
+  list item "parse", 2 of 5
+  list item "enrich", 3 of 5
+  list item "index", 4 of 5
+  list item "serve", 5 of 5

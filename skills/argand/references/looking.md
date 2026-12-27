@@ -12,13 +12,20 @@ python3 tools/render/cells2png.py out.cells out.png --cell 9x19
 
 A dump is one cell a line, `x y scalar fg bg lead`, all decimal: the
 glyph's code point (32 where no glyph shows), the colours flattened over
-black, and `lead` 0 for the second half of a wide glyph. It is plain text,
+black, and `lead` 0 for the second half of a wide glyph. A seventh number
+says how marked letters look: 1 bold, 2 italic, 4 underlined and 8 struck,
+added together; a cell without a mark has six. It is plain text,
 so two dumps can be compared with `cmp` or `diff`, and a frame can be
 checked in a test without a picture.
 
 `cells2png.py` draws braille, block elements and box drawing itself so
 edges meet, and takes every other glyph from a monospace font. Several
 dumps and `--columns N` give a contact sheet.
+
+A person who writes along can have it open: `build-scene/scene_json --watch
+screen.json` shows the document in their terminal and takes it again with each
+save. A mistake leaves the last good screen and says line and column
+([Watch and test a screen](https://github.com/arf-io/argand/blob/main/docs/areas/scene-tests.md)).
 
 ## Sizes and times
 
@@ -43,8 +50,12 @@ The Gallery and Argand Stage take `--script`, a file of steps: `wait 500`,
 ```sh
 build-apps/gallery/argand-gallery --exhibit tidewatch --inside --size 120x36 --seconds 3 --dump out.cells
 build-apps/gallery/argand-gallery --exhibit signal --inside --size 120x36 --script steps.txt
-AK_TRACE=1 build-apps/gallery/argand-gallery --exhibit signal --inside --seconds 1 --dump out.cells   # prints refused commands
+ARGAND_KIT_TRACE=1 build-apps/gallery/argand-gallery --exhibit signal --inside --seconds 1 --dump out.cells   # prints refused commands
 ```
+
+Set `ARGAND_KIT_ANONYMOUS=1` for a picture that somebody else will see. Without
+it Tidewatch shows this computer's name, and the journal and the log viewer show
+what is on it. `tools/render/record.py` sets it.
 
 A scene document can script itself too: `key`, `text`, `pointer`, `wheel`
 and `time` are commands, so a document's steps can press a button and
@@ -56,9 +67,8 @@ and writes an animated WebP, one frame each `--every` milliseconds.
 
 ## What to check in a frame
 
-- **Is it there?** A document can be accepted and draw nothing. A screen
-  that is one colour has a missing `foreground` (an absent colour is
-  transparent) or a child that got no space.
+- **Is it there?** A document can be accepted and draw nothing. A part that
+  is missing got no space, or its colour is the ground's.
 - **A rule or a bar one cell wide** is a child whose entry in the box's
   `items` lacks `growColumns`. `items` replaces `item` for that child.
 - **A child squeezed to one row** inside a column whose `item` fixes

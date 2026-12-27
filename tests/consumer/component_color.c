@@ -2,6 +2,7 @@
  * a material that steps along a label's characters, and blend modes on
  * what a stock component writes. Through the material hook in C and
  * through a scene document. */
+#include <argand/cell_blend.h>
 #include <argand/layout.h>
 #include <argand/material.h>
 #include <argand/scene.h>
@@ -236,6 +237,64 @@ static void blending(void)
     puts("blending: blend modes on a stock component's fills, ink and fill paint");
 }
 
+/* Blocks beneath, blocks above: with SUBCELL the picture of both, fitted; with the other method the ink replaces the ink. */
+static void subcell(void)
+{
+    enum { LEFT = 2, WIDE = 8 };
+    static const char *const halves[] = {"\xe2\x96\x8c\xe2\x96\x8c\xe2\x96\x8c\xe2\x96\x8c", "\xe2\x96\x80\xe2\x96\x80\xe2\x96\x80\xe2\x96\x80\xe2\x96\x80\xe2\x96\x80" "A"};
+    /* The ink above is near to gold through the glass, so three quarters of a cell are alike and neither half can draw it. */
+    const ArgandRgba gold = {250, 190, 90, 255}, rose = {170, 180, 150, 255}, glass = {60, 160, 220, 128};
+    const ArgandCompositeOptions points = {.space = ARGAND_COLOR_OKLAB, .gamut = ARGAND_GAMUT_REDUCE_CHROMA, .method = ARGAND_COMPOSITE_METHOD_SUBCELL,
+                                           .glyphs = ARGAND_GLYPH_SET_SEXTANTS};
+    ArgandLabelOptions label = {.text = {halves[0], strlen(halves[0])}, .style = {.width = {ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}, .tab_stop = 4, .color = {.foreground = gold}}};
+    /* 0: nothing above mixes. 1: the ink and the fill do. 2: the fill is a paint. 3: only the fill does. 4: only the ink. */
+    for (int way = 0; way < 5; ++way) {
+        Stage s = stage(NIGHT, gold, (ArgandRgba){0});
+        OK(argand_label_set(s.tree, s.label, &label));
+        ArgandNodeId slot, top;
+        const ArgandBoxLayout at = {.kind = ARGAND_BOX_LAYOUT_STACK, .padding = {.left = LEFT, .top = 1, .right = 0, .bottom = 0},
+                                    .fallback = {.columns = {.min = WIDE, .max = WIDE, .bounded = true}, .rows = {.min = 1, .max = 1, .bounded = true}}};
+        OK(argand_box_layout_mount(s.tree, s.stack, display, &at, &slot));
+        ArgandLabelOptions above = label;
+        above.text = (ArgandByteView){halves[1], strlen(halves[1])};
+        above.style.color = (ArgandCellStyle){.foreground = rose, .background = way == 2 ? (ArgandRgba){0} : glass};
+        OK(argand_label_mount(s.tree, slot, display, &above, &top));
+        ArgandPaint pane = {.kind = ARGAND_PAINT_SOLID, .opacity = 1, .content.solid = argand_color_from_rgba(glass)};
+        ArgandMaterialHook material = {.fill = way == 2 ? &pane : NULL, .ink_composite = way && way != 3 ? &points : NULL, .fill_composite = way && way != 4 ? &points : NULL};
+        const ArgandPaintHook hook = argand_material_hook(&material);
+        if (way) OK(argand_tree_set_paint_hook(s.tree, top, &hook));
+        OK(argand_tree_tick(s.tree, 0, ARGAND_MOTION_FULL));
+        OK(argand_tree_publish(s.tree, SIZE));
+        const ArgandOwnerToken owner = argand_node_owner(top);
+        for (int32_t x = 0; x < WIDE; ++x) {
+            const ArgandShadeCell beneath = {.glyph = {halves[0], x < 4 ? 3 : 0}, .columns = 1, .style = {.foreground = gold, .background = NIGHT}},
+                                  fill = {.style = {.background = glass}},
+                                  ink = {.glyph = x < 6 ? (ArgandByteView){halves[1], 3} : x == 6 ? (ArgandByteView){"A", 1} : (ArgandByteView){0}, .columns = 1, .style = {.foreground = rose}};
+            ArgandCellBlendOptions options = {.cell = {LEFT + x, 1}};
+            const ArgandCellView got = cell(&s, LEFT + x, 1);
+            if (!way) {
+                CHECK(x >= 6 || (got.glyph.count == 3 && !memcmp(got.glyph.data, halves[1], 3)));
+                continue;
+            }
+            if (x == 7 && way != 2) {   /* The words end before it: only a fill paint goes there. */
+                CHECK(!got.glyph.count && same(got.style.background, NIGHT));
+                continue;
+            }
+            ArgandShadeCell want;
+            options.composite = way != 4 ? points : (ArgandCompositeOptions){.space = ARGAND_COLOR_LINEAR_SRGB};
+            OK(argand_cell_blend(&beneath, &fill, &options, &want));
+            options.composite = way != 3 ? points : (ArgandCompositeOptions){.space = ARGAND_COLOR_LINEAR_SRGB};
+            if (ink.glyph.count) OK(argand_cell_blend(&want, &ink, &options, &want));
+            CHECK(same(got.style.background, want.style.background) && got.glyph.count == want.glyph.count);
+            CHECK(!want.glyph.count || (!memcmp(got.glyph.data, want.glyph.data, want.glyph.count) && same(got.style.foreground, want.style.foreground)));
+            if (ink.glyph.count) CHECK(got.owner == owner);
+            if (x < 4 && way != 3) CHECK(memcmp(got.glyph.data, halves[1], 3) && memcmp(got.glyph.data, halves[0], 3));
+        }
+        argand_tree_destroy(s.tree);
+    }
+    puts("subcell: a material's fill and ink mixed at the points of a cell");
+}
+
 static void filtered(void)
 {
     const ArgandRgba orange = {250, 150, 40, 255}, ink = {200, 255, 220, 255};
@@ -348,10 +407,12 @@ static void documents(void)
     /* A mix and a composite, or an effect out of range, are refused by name. */
     static const char *const refused[][2] = {
         {"{\"op\":\"material\",\"id\":\"m\",\"mix\":{\"fillAlpha\":0.5},\"inkComposite\":{\"blend\":\"screen\"}}", "mix"},
+        {"{\"op\":\"material\",\"id\":\"m\",\"inkComposite\":{\"glyphs\":[\"sextants\"]}}", "inkComposite"},
+        {"{\"op\":\"material\",\"id\":\"m\",\"fillComposite\":{\"method\":\"subcell\",\"glyphs\":[\"shapes\",\"glow\"]}}", "fillComposite"},
         {"{\"op\":\"material\",\"id\":\"m\",\"inkEffects\":[{\"kind\":\"gamma\",\"amount\":0}]}", "inkEffects"},
         {"{\"op\":\"material\",\"id\":\"m\",\"fillEffects\":[{\"kind\":\"sepia\",\"amount\":1}]}", "kind"},
     };
-    for (size_t i = 0; i < 3; ++i) {
+    for (size_t i = 0; i < sizeof refused / sizeof *refused; ++i) {
         OK(argand_scene_create(NULL, NULL, &scene));
         OK(argand_scene_register_stock(scene));
         CHECK(argand_scene_command(scene, (ArgandByteView){refused[i][0], strlen(refused[i][0])}) != ARGAND_RESULT_OK);
@@ -366,6 +427,7 @@ int main(void)
     effects();
     stepping();
     blending();
+    subcell();
     filtered();
     focus();
     documents();

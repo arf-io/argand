@@ -1,3 +1,4 @@
+#include "animation_internal.h"
 #include "camera_rig_internal.h"
 
 #include <math.h>
@@ -20,7 +21,7 @@ static bool plan_valid(const ArgandFlightPlan *p)
         return false;
     if (p->kind == ARGAND_FLIGHT_PLAN_STEPS) {
         if (!p->steps || !p->step_count || (p->profile != ARGAND_FLIGHT_CONSTANT_RATE && p->profile != ARGAND_FLIGHT_EASED) ||
-            p->easing < ARGAND_LINEAR || p->easing > ARGAND_BOUNCE_OUT || (p->quadrature & 1) ||
+            !argand_easing_valid(p->easing) || (p->quadrature & 1) ||
             !isfinite(p->pitch_min) || !isfinite(p->pitch_max) || p->pitch_min > p->pitch_max) return false;
         for (size_t i = 0; i < p->step_count; ++i) if (!step_valid(&p->steps[i])) return false;
         return true;

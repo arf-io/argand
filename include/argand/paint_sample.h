@@ -138,8 +138,10 @@ ArgandResult argand_paint_track_sample(const ArgandPaintTrack *track, ArgandTime
 
 /* Color authored as channels in one space, each its own track: the
  * channel material model.
- *   space     Channels follow the space's order (see color.h). Values
- *             outside a channel's domain are clamped before conversion.
+ *   space     Channels follow the space's order (see color.h), and stops
+ *             mix in it. ARGAND_COLOR_DEFAULT is OKLAB, or OKLCH with a
+ *             hue_step. Values outside a channel's domain are clamped
+ *             before conversion.
  *   alpha     Optional track for straight alpha; NULL is opaque.
  *   per_index When false every sample uses index zero, so one color
  *             covers the whole target; when true the sample's index (which
@@ -153,7 +155,7 @@ ArgandResult argand_paint_track_sample(const ArgandPaintTrack *track, ArgandTime
  *             linearly, and OKLCH hue takes the shorter arc.
  *   palette   Optional indexed colors: the first channel's value, floored
  *             and wrapped, selects the entry. The result is sRGB.
- * The result stays in `space`; argand_paint_sample_rgba's gamut policy
+ * The result stays in that space; argand_paint_sample_rgba's gamut policy
  * brings OKLab and OKLCH into sRGB (REDUCE_CHROMA keeps lightness and
  * hue). */
 typedef struct ArgandPaintChannels {

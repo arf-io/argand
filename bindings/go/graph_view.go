@@ -52,6 +52,20 @@ type GraphLabel struct {
 	Text string
 }
 
+// GraphEdgeLook says how one edge looks and what it says. A Color of alpha zero
+// is the view's edge color, a Weight from 2 on draws a heavy line, and a light
+// takes PulseUs from the source to the target, over and over; zero is none.
+// PulsePhase is 0 to 1, how far it is at time zero.
+type GraphEdgeLook struct {
+	Edge       uint64
+	Color      Color
+	Weight     float64
+	Label      string
+	PulseUs    uint64
+	PulsePhase float64
+	PulseColor Color
+}
+
 type GraphViewColors struct {
 	Node, Pinned, Edge, Selected, Background Color
 }
@@ -62,6 +76,7 @@ type GraphViewColors struct {
 type GraphViewOptions struct {
 	Graph           Graph
 	Labels          []GraphLabel
+	EdgeLooks       []GraphEdgeLook
 	Width           *WidthPolicy
 	Colors          *GraphViewColors
 	MaxLabelBytes   uint32
@@ -90,9 +105,25 @@ func (options GraphViewOptions) native(arena *RawArena) (C.ArgandGraphViewOption
 		}
 		labels[index] = C.ArgandGraphLabel{node: C.ArgandGraphId(label.Node), text: text}
 	}
+	if len(options.EdgeLooks) > len(options.Graph.Edges) {
+		return C.ArgandGraphViewOptions{}, InvalidArgument
+	}
+	looks, err := nativeSlice[C.ArgandGraphEdgeLook](arena, len(options.EdgeLooks))
+	if err != nil {
+		return C.ArgandGraphViewOptions{}, err
+	}
+	for index, look := range options.EdgeLooks {
+		text, err := arenaByteView(arena, look.Label)
+		if err != nil {
+			return C.ArgandGraphViewOptions{}, err
+		}
+		looks[index] = C.ArgandGraphEdgeLook{edge: C.ArgandGraphId(look.Edge), color: look.Color.native(), weight: C.double(look.Weight),
+			label: text, pulse_us: C.ArgandTimeUs(look.PulseUs), pulse_phase: C.double(look.PulsePhase), pulse_color: look.PulseColor.native()}
+	}
 	view := C.argand_graph_view_options_default()
 	view.data, view.layout = data, layout
 	view.labels, view.label_count = unsafe.SliceData(labels), C.size_t(len(labels))
+	view.edge_looks, view.edge_look_count = unsafe.SliceData(looks), C.size_t(len(looks))
 	view.max_label_bytes, view.max_label_columns = C.uint32_t(options.MaxLabelBytes), C.uint32_t(options.MaxLabelColumns)
 	if options.Graph.Preferred != (Size{}) {
 		view.preferred = options.Graph.Preferred.native()

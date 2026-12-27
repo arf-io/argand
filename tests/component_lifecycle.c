@@ -272,6 +272,11 @@ static void partial_tick_keeps_monotonic_watermark(void)
     CHECK(argand_tree_remove(tree, p.id) == ARGAND_RESULT_STALE_REFERENCE);
     CHECK(argand_tree_tick(tree, 100000, ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
     CHECK(p.updates == 2 && c.updates == 3 && recycled.updates == 1);
+    /* Without full motion it is left alone once it asks for nothing; full motion asks it again, once. */
+    CHECK(argand_tree_tick(tree, 110000, ARGAND_MOTION_REDUCED) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_tick(tree, 120000, ARGAND_MOTION_REDUCED) == ARGAND_RESULT_OK && recycled.updates == 1);
+    CHECK(argand_tree_tick(tree, 130000, ARGAND_MOTION_FULL) == ARGAND_RESULT_OK && recycled.updates == 2 && recycled.elapsed == 30000);
+    CHECK(argand_tree_tick(tree, 140000, ARGAND_MOTION_FULL) == ARGAND_RESULT_OK && recycled.updates == 2);
     argand_tree_destroy(tree);
     CHECK(recycled.disposals == 1);
 }

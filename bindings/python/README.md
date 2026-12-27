@@ -5,7 +5,7 @@ a lovely thing to try. You build the wheel yourself, once, and it carries the C
 library inside it. Beside it your programs need only `cffi`, which `pip`
 installs.
 
-Build the 0.3.0 wheel with an installed Argand 0.2 C SDK, CMake and a C compiler.
+Build the 0.5.1 wheel with an installed Argand C SDK of the same version, CMake and a C compiler.
 `ARGAND_SDK_PREFIX` says where that SDK is, and
 `ARGAND_PYTHON_COMPONENTS` which optional parts to take along: any of
 `posix_host`, `gpu`, `graph`, `spatial` and `simulation`, with commas between them.
@@ -35,7 +35,8 @@ macro of the installed headers is reachable through `argand.raw`.
 python -m unittest discover -s bindings/python/tests
 ```
 
-Run `python bindings/python/examples/signal_meter.py` and enter `+` or `-`
+In the environment made above, run
+`python bindings/python/examples/signal_meter.py` and enter `+` or `-`
 to change the level, or `q` to quit. The example uses the same installed
 package as any other application.
 `python bindings/python/examples/widget_looks.py` draws stock widgets
@@ -93,6 +94,7 @@ option and the getters read state back.
 | `skin` | glyph, ramp, pattern, border glyphs and control marks; `ControlStyle` |
 | `controls` | progress, scrollbar, cursor, wait, rule, panel (with a background shade), button, item, checkbox, list, radio and select |
 | `paint`, `shade`, `mix` | paint hooks (glyph, fill, before, after, replace, cadence, blend) with Python callbacks, per-cell shades, mix and flatten rules |
+| `picture` | `Picture` from a PNG, JPEG or GIF file, still or moving; `Tree.mount_picture`, `picture` on a paint, a surface and a frame, and `Tree.set_cell_pixels` so that it keeps its shape |
 | `surface` | owned `OffscreenFrame`, `Surface` views with `SurfaceTap`, `Tree.set_post_process` |
 | `plot` | charts and digits, with ink, turn and cell-face callbacks |
 | `canvas`, `blend` | canvas, sampler options, depth plane and fragments, composite options |

@@ -9,7 +9,7 @@ extern "C" {
 
 /* ---- Stock text transitions ------------------------------------------
  *
- * 36 named reveals and hides, each a complete ArgandTextEffect: a per-cluster
+ * 52 named reveals and hides, each a complete ArgandTextEffect: a per-cluster
  * schedule, a pose formula (offset, glyph, opacity and hue), trails, ink,
  * rounding and mix rules. Select one by name with a seed and an options
  * record, then paint the effect argand_text_transition_effect returns with
@@ -29,7 +29,30 @@ extern "C" {
  * Stock parameters, SCATTERED / SEQUENCED: duration 1.2 s, stagger 24 / 28
  * ms, jitter 360 / 0 ms, distance 18 / 13 cells, scatter 5 / 8 cells,
  * variation 0.4 / 0.55, wind 1.3 / 2, overshoot 0.2 / 1.2, cycles 3 / 1.5,
- * scramble 24 / 18 Hz, hue spread 10 / 110 degrees, trails 0 / 2. */
+ * scramble 24 / 18 Hz, hue spread 10 / 110 degrees, trails 0 / 2.
+ *
+ * In 36 of them a formula moves each cluster about its own cell. In the
+ * other 16, whose info says path, the letters leave their place: gather,
+ * burst, tumble, orbit-in, trade-places, comet, spread, line-jitter,
+ * spotlights, rings, rain-in, storm, swarm, row-shuffle, print-head and
+ * fall-and-return. These are data in the effect's path, light, sparks and
+ * extras (<argand/text_path.h>), to take over and change:
+ *   - Each has its own order, time and easing. The letters keep the text's
+ *     own colors unless ink or ink_at is set, the last picture is the plain
+ *     text, and hiding is showing played backwards. argand_text_effect_measure
+ *     tells how long one takes.
+ *   - Options that are not set change nothing. duration_us is the time for
+ *     a letter's whole way, stagger_us replaces the stock's span from the
+ *     first letter to the last, distance and scatter stretch the rows and
+ *     the columns of the way against 13 and 8, wind is added to where a
+ *     letter sets out, cycles are the whole turns of the ways around the
+ *     middle, hue_spread turns the letters' hue on the way, trail_length
+ *     draws where a letter was 40 ms before and so on, and an alphabet or a
+ *     scramble_hz lets the letters scramble where the way has no characters
+ *     of its own. An easing other than zero replaces the ways' own; BACK is
+ *     SPRING, and overshoot is not used.
+ *   - All models draw them as CANONICAL, and there is no schedule hook:
+ *     argand_text_transition_schedule refuses them. */
 typedef enum ArgandTextTransitionProfile { ARGAND_TEXT_TRANSITION_SCATTERED, ARGAND_TEXT_TRANSITION_SEQUENCED } ArgandTextTransitionProfile;
 
 /* How poses are placed and drawn.
@@ -63,7 +86,7 @@ typedef enum ArgandTextTransitionEasing {
     ARGAND_TEXT_TRANSITION_EASE_SMOOTH, ARGAND_TEXT_TRANSITION_EASE_LINEAR, ARGAND_TEXT_TRANSITION_EASE_IN,
     ARGAND_TEXT_TRANSITION_EASE_OUT, ARGAND_TEXT_TRANSITION_EASE_SMOOTHER, ARGAND_TEXT_TRANSITION_EASE_SINE,
     ARGAND_TEXT_TRANSITION_EASE_STEP, ARGAND_TEXT_TRANSITION_EASE_CUBIC, ARGAND_TEXT_TRANSITION_EASE_BACK,
-    ARGAND_TEXT_TRANSITION_EASE_BOUNCE
+    ARGAND_TEXT_TRANSITION_EASE_BOUNCE, ARGAND_TEXT_TRANSITION_EASE_SPRING
 } ArgandTextTransitionEasing;
 
 /* The members of ArgandTextTransitionOptions that replace the profile's stock
@@ -105,7 +128,10 @@ typedef ArgandResult (*ArgandTextTransitionInk)(void *user, const ArgandTextTran
  * seeded shuffle for random). local holds every cluster settled and
  * visible, even while hiding; under the CANONICAL models echo trails still
  * draw while a cluster runs. ink is the material color (zero alpha: #71c2bc). ink_at, when
- * set, replaces the ink of every pose, with ink_user. */
+ * set, replaces the ink of every pose, with ink_user. With keep_spans the
+ * colors that a paint span names (its foreground, its background or both)
+ * stand instead of the ink, also of ink_at's, whose alpha still counts;
+ * without it the ink is over all of the text. */
 typedef struct ArgandTextTransitionOptions {
     uint32_t set;                   /* ArgandTextTransitionSet bits. */
     ArgandTimeUs duration_us, stagger_us, jitter_us, delay_us;
@@ -122,13 +148,15 @@ typedef struct ArgandTextTransitionOptions {
     ArgandRgba ink;
     ArgandTextTransitionInk ink_at;
     void *ink_user;
+    bool keep_spans;
 } ArgandTextTransitionOptions;
 
 typedef struct ArgandTextTransitionInfo {
     const char *name, *description;
     ArgandTextTransitionProfile profile;
-    bool trails;                    /* Draws echo trails when trail_length is nonzero. */
+    bool trails;                    /* Draws echo trails of its own accord; a path draws trails only when trail_length asks for them. */
     bool source_travel;             /* The SOURCE model changes it. */
+    bool path;                      /* The letters leave their place (<argand/text_path.h>). */
 } ArgandTextTransitionInfo;
 
 /* The transitions in a fixed order; index is below the count. */
@@ -149,8 +177,10 @@ ArgandResult argand_text_transition_create(const ArgandAllocator *allocator, con
 void argand_text_transition_destroy(ArgandTextTransition *transition);
 /* The effect to paint: visibility, seed, trails, the transform and the
  * schedule hook with the transition as context, transform_all, flattened
- * ink, rounding and mix rules. The transition must outlive every paint of
- * it, and one transition must not be painted by two threads at once. */
+ * ink, rounding and mix rules; or a path with what belongs to it, and the
+ * transform for an ink, a hue and the colors of spans. The transition must outlive every
+ * paint of it, and one transition must not be painted by two threads at
+ * once. */
 ArgandResult argand_text_transition_effect(ArgandTextTransition *transition, ArgandTextEffect *effect);
 /* The transition's own callbacks, to wrap: context is the transition. */
 ArgandResult argand_text_transition_transform(void *context, const ArgandTextEffectSample *sample, ArgandTextPose *pose);

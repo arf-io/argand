@@ -23,9 +23,9 @@ go run -tags "$ARGAND_GO_TAGS" ./examples/signal
 
 Enter `+` or `-` to change the Signal meter level and `q` to quit.
 The example accepts line-oriented input and leaves terminal control with
-its host. Go 0.3.0 uses the module path
+its host. Go 0.5.1 uses the module path
 `github.com/arf-io/argand/bindings/go`. Use that path in imports and
-when running `go run github.com/arf-io/argand/bindings/go/cmd/argand-config@v0.3.0`
+when running `go run github.com/arf-io/argand/bindings/go/cmd/argand-config@v0.5.1`
 from a consumer.
 
 The configuration command selects the core by default. Use
@@ -40,6 +40,19 @@ With `gpu`, `OpenGPU` opens a graphics processor without a window, and
 They are shown in characters, in a terminal as in a window. Where there is
 none, `OpenGPU` returns `UnsupportedCapability`, a shader shows what its
 element names beside it, and models are drawn by the processor.
+
+`DecodePicture` reads a PNG, a JPEG or a GIF, and `Tree.MountPicture` hangs it
+up. Every terminal shows it in characters. For one that has pixels, write
+your frames with an `ANSIDiff`:
+
+```go
+decoder.AskPictures(os.Stdout, now)                             // once, in raw mode
+// ... in the loop, after reading input:
+decoder.PicturesAnswered(os.Stdout, now, &options.Capabilities.Pictures)
+diff.Present(frame, os.Stdout, options, true)                   // only what changed
+// ... at the end:
+diff.DropPictures(os.Stdout, options)
+```
 
 `Text` owns a counted UTF-8 value. Its cluster spans use byte offsets.
 `Tree` owns native components and publishes frames at caller-selected

@@ -1,5 +1,7 @@
+#include "clipboard_internal.h"
 #include "controls_internal.h"
 #include "editor_internal.h"
+#include "reading_internal.h"
 
 #include <string.h>
 
@@ -113,7 +115,7 @@ static ArgandResult paint_editor(const void *value, ArgandPaintContext *paint, A
     const size_t anchor = selection.anchor.offset, active = selection.active.offset;
     const size_t first = anchor < active ? anchor : active;
     const size_t end = anchor < active ? active : anchor;
-    const ArgandTextPaintSpan span = {.source={first,end-first},.style={.color=view->style.engaged}};
+    const ArgandTextPaintSpan span = {.source={first,end},.style={.color=view->style.engaged}};
     const ArgandTextPaintOptions paint_options = {.base={.color=colors},.spans=&span,.count=end > first};
     result = argand_component_paint_text(paint,(ArgandCellPoint){-(int32_t)offset.columns,-(int32_t)offset.rows},
                                          snapshot->layout,&paint_options);
@@ -143,6 +145,7 @@ static ArgandResult editor_pointer(EditorView *view, ArgandEventContext *context
     const bool drag = event->kind == ARGAND_EVENT_POINTER_MOVE && reply->consume;
     const bool up = event->kind == ARGAND_EVENT_POINTER_UP && reply->capture == ARGAND_CAPTURE_RELEASE;
     if (!down && !drag && !up) return ARGAND_RESULT_OK;
+    if (down) reply->yield = ARGAND_PRESS_YIELDS_TWO;
     ArgandLocalPosition point;
     const EditorPaint *snapshot = editor_snapshot(view->node);
     if (!snapshot || !argand_component_local_position(context,&point)) return ARGAND_RESULT_OK;
@@ -208,10 +211,38 @@ static void editor_scroll_input(EditorView *view, const ArgandEvent *event, Arga
     }
 }
 
+static ArgandResult editor_input(EditorView *view, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply);
+
+/* A paste as the clipboard's: text, whatever it holds. A paste of nothing leaves what is selected, and is used. */
+static ArgandResult editor_paste(EditorView *view, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
+{
+    ArgandEvent paste = *event;
+    char *owned;
+    ArgandResult result = argand_clipboard_clean(&view->allocator,argand_editor_is_single_line(view->editor),
+                                                 event->data.text,&paste.data.text,&owned);
+    if (result != ARGAND_RESULT_OK) return result;
+    if (!paste.data.text.count) reply->consume = !argand_editor_is_read_only(view->editor);
+    else result = editor_input(view,context,&paste,reply);
+    argand_release(&view->allocator,owned,event->data.text.count,1);
+    return result;
+}
+
 static ArgandResult event_editor(void *value, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
 {
     if (argand_event_phase(context) != ARGAND_EVENT_TARGET) return ARGAND_RESULT_OK;
     EditorView *view = value;
+    if (event->kind == ARGAND_EVENT_COPY || event->kind == ARGAND_EVENT_CUT || event->kind == ARGAND_EVENT_SELECT_ALL) {
+        ArgandClipboardEdit edit;
+        const ArgandResult result = argand_clipboard_edit(context,view->editor,NULL,event,reply,&edit);
+        if (edit.changed) view->following = view->follow_caret;
+        return result;
+    }
+    if (event->kind == ARGAND_EVENT_PASTE && argand_event_clipboard(context)) return editor_paste(view,context,event,reply);
+    return editor_input(view,context,event,reply);
+}
+
+static ArgandResult editor_input(EditorView *view, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
+{
     if (event->kind == ARGAND_EVENT_WHEEL) {
         editor_scroll_input(view,event,reply);
         return ARGAND_RESULT_OK;
@@ -263,6 +294,19 @@ static void dispose_editor(void *value)
     argand_release(&allocator,view,sizeof(*view),ARGAND_ALIGNMENT(EditorView));
 }
 
+/* The text of the editor, or the rows of it that are in view when there are more. */
+static ArgandResult describe_editor(const void *value, ReadingContext *context, ArgandCellSize size)
+{
+    const EditorView *view = value;
+    const EditorPaint *paint = argand_reading_paint_data(context);
+    ReadingPart part = argand_reading_document(view->editor);
+    if (paint && paint->limit.rows && !part.state) {   /* Only the rows that show, of more than fit. */
+        const ArgandResult result = argand_reading_shown(context,(ArgandCellRect){{0,0},size},&part.value);
+        if (result != ARGAND_RESULT_OK) return result;
+    }
+    return argand_reading_say(context,&part);
+}
+
 static const ArgandComponentOps editor_ops = {.measure=measure_editor,.layout=argand_control_leaf,.update=NULL,.paint=paint_editor,.event=event_editor,.dispose=dispose_editor};
 
 static ArgandResult validate_bindings(const ArgandEditorKeyMap *keys)
@@ -274,8 +318,8 @@ static ArgandResult validate_bindings(const ArgandEditorKeyMap *keys)
         const ArgandEditorBinding b = keys->bindings[i];
         const ArgandEvent key = {.kind=ARGAND_EVENT_KEY,.data.key={.key=b.chord.key,.modifiers=b.chord.modifiers,.state=ARGAND_KEY_PRESS}};
         if (argand_event_validate(&key) != ARGAND_RESULT_OK || b.action < ARGAND_EDITOR_ACTION_MOVE ||
-            b.action > ARGAND_EDITOR_ACTION_REGISTER_PASTE ||
-            (b.action == ARGAND_EDITOR_ACTION_MOVE &&
+            b.action > ARGAND_EDITOR_ACTION_DELETE_WORD_NEXT ||
+            (b.action == ARGAND_EDITOR_ACTION_MOVE && b.move != ARGAND_TEXT_MOVE_WORD_NEXT && b.move != ARGAND_TEXT_MOVE_WORD_PREVIOUS &&
              (b.move < ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER || b.move > ARGAND_TEXT_MOVE_DOCUMENT_END)))
             return ARGAND_RESULT_INVALID_ARGUMENT;
         if (b.action == ARGAND_EDITOR_ACTION_REGISTER_PASTE || b.action == ARGAND_EDITOR_ACTION_REGISTER_COPY) {
@@ -322,8 +366,10 @@ ArgandResult argand_editor_view_mount(ArgandTree *tree, ArgandNodeId parent, Arg
     }
     tree->busy = false;
     result = argand_tree_mount(tree,parent,&editor_ops,view,mount,&view->node);
-    if (result == ARGAND_RESULT_OK) *out = view->node;
-    else {
+    if (result == ARGAND_RESULT_OK) {
+        argand_tree_describes(tree,view->node,describe_editor);
+        *out = view->node;
+    } else {
         tree->busy = true;
         dispose_editor(view);
         tree->busy = false;

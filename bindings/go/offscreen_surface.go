@@ -149,6 +149,23 @@ func (surface Surface) Glyph(at Point, glyph string, columns uint8, style Style,
 	})
 }
 
+// Link makes what is written into the surface's frame from here on lead to an address, until the next call; "" ends it.
+func (surface Surface) Link(address string) error {
+	return surface.withView(func(_ *RawArena, view *C.ArgandSurfaceView) error {
+		status := C.argand_surface_link(view, nativeBytes(address))
+		runtime.KeepAlive(address)
+		return check(status)
+	})
+}
+
+// Letters makes what is written into the surface's frame from here on bold, slanted, underlined or struck, until the next
+// call; zero is plain again.
+func (surface Surface) Letters(letters Letters) error {
+	return surface.withView(func(_ *RawArena, view *C.ArgandSurfaceView) error {
+		return check(C.argand_surface_letters(view, C.uint32_t(letters)))
+	})
+}
+
 func (surface Surface) EraseGlyph(at Point) error {
 	return surface.withView(func(_ *RawArena, view *C.ArgandSurfaceView) error {
 		return check(C.argand_surface_erase_glyph(view, at.native()))
@@ -177,6 +194,9 @@ type SurfaceLayer struct {
 	Opacity  float64
 	Mask     *SurfaceMask
 	Owners   SurfaceOwners
+	// Composite is how the layer lies on what is beneath; nil is source-over in linear light, in which ink over ink of
+	// another character replaces it.
+	Composite *CompositeOptions
 }
 
 type SurfacePanelLayer struct {
@@ -254,6 +274,14 @@ func (surface Surface) Compose(layers []SurfaceLayer) error {
 			}
 			native[i] = C.ArgandSurfaceLayer{source: source, region: layer.Region.native(), position: layer.Position.native(),
 				opacity: C.double(layer.Opacity), mask: mask, owners: C.ArgandSurfaceOwnerPolicy(layer.Owners.Mode)}
+			if layer.Composite != nil {
+				composite, err := nativeSlice[C.ArgandCompositeOptions](arena, 1)
+				if err != nil {
+					return err
+				}
+				composite[0] = layer.Composite.record()
+				native[i].composite = &composite[0]
+			}
 			if layer.Owners.Map != nil {
 				C.go_surface_set_owner(&native[i], callbacks.add(&surfaceCallback{mapOwner: layer.Owners.Map}))
 			}

@@ -131,8 +131,35 @@ static void set_beneath_a_named_node(ArgandTree *tree, ArgandNodeId parent, Arga
     CHECK(argand_tree_remove(tree,node) == ARGAND_RESULT_OK);
 }
 
+/* Reduced motion begins between two of the view's own frames: it stands at that moment, not at the start of time, and it
+ * is the same picture when the next frame would have been due. */
+static void held_between_two_frames(void)
+{
+    unsigned calls = 0;
+    ArgandBackdropLayer layer = {.kind = ARGAND_BACKDROP_LAYER_CELLS};
+    layer.cells = (ArgandBackdropCells){.cell = digit, .user = &calls};
+    const ArgandBackdropOptions options = {.layers=&layer,.count=1,.view={.background = {0,0,0,255}},.repaint_us=400000};
+    ArgandTree *tree;
+    ArgandNodeId sky;
+    CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
+    CHECK(argand_backdrop_mount(tree,(ArgandNodeId){0},display,&options,&sky) == ARGAND_RESULT_OK);
+    const struct { ArgandTimeUs at; ArgandMotionPolicy motion; char shows; } steps[] = {
+        {300000,ARGAND_MOTION_FULL,'3'}, {500000,ARGAND_MOTION_REDUCED,'5'}, {700000,ARGAND_MOTION_REDUCED,'5'},
+        {900000,ARGAND_MOTION_REDUCED,'5'}, {900000,ARGAND_MOTION_FULL,'9'}};
+    for (size_t i = 0; i < sizeof steps/sizeof *steps; ++i) {
+        ArgandCellView cell;
+        CHECK(argand_tree_tick(tree,steps[i].at,steps[i].motion) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_invalidate(tree,sky,ARGAND_INVALIDATE_PAINT) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_publish(tree,(ArgandCellSize){4,2}) == ARGAND_RESULT_OK);
+        CHECK(argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){1,0},&cell) == ARGAND_RESULT_OK && cell.glyph.count == 1);
+        CHECK(cell.glyph.data[0] == steps[i].shows);
+    }
+    argand_tree_destroy(tree);
+}
+
 int main(void)
 {
+    held_between_two_frames();
     unsigned calls = 0;
     ArgandBackdropLayer layers[2] = {{0}};
     layers[0].kind = ARGAND_BACKDROP_LAYER_FIELD;

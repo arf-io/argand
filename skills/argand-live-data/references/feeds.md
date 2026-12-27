@@ -57,7 +57,7 @@ kit); ten sends a second is plenty for a chart.
 - A plot's `data` is replaced whole. Keep the window of points you show
   and send that; `dataLimit` and `sampleStride` thin a long series.
 - A refused command in a running application is easy to miss. The
-  Gallery's kit prints them with `AK_TRACE=1`; give your host the same
+  Gallery's kit prints them with `ARGAND_KIT_TRACE=1`; give your host the same
   switch.
 
 ## Easing shown values

@@ -7,8 +7,10 @@
 #include <argand/base.h>
 
 /* What there is beside the words: nothing, a program, lines that arrive, or a list. STOP_TAPE has its heading run across
- * the window, a line each way; STOP_BUILD and STOP_PEOPLE have a program, and the commands or doors under the words. */
-typedef enum StopKind { STOP_TOP, STOP_PICTURE, STOP_TAPE, STOP_SCREEN, STOP_LINES, STOP_CODE, STOP_BUILD, STOP_PEOPLE, STOP_AGENTS, STOP_END } StopKind;
+ * the window, a line each way; STOP_BUILD and STOP_PEOPLE have a program, and the commands or doors under the words.
+ * STOP_WHERE has one program in every place that a host puts it. STOP_FOOT is what a page has at its foot: every place of
+ * the site, and whose it is. */
+typedef enum StopKind { STOP_TOP, STOP_WHERE, STOP_PICTURE, STOP_TAPE, STOP_SCREEN, STOP_LINES, STOP_CODE, STOP_BUILD, STOP_PEOPLE, STOP_AGENTS, STOP_END, STOP_FOOT } StopKind;
 
 /* Where the camera is and what it sees (desert.glsl). */
 typedef struct Shot {
@@ -33,8 +35,11 @@ typedef struct Stop {
 #define CAMP(gone) {2.2f, -0.20f, 0.5f + 0.03f * (gone), 6 + 5 * (gone), 0.52f, -0.17f, 0.05f, 0, 1, 0.18f, 0, 0.62f}
 
 static const Stop stops[] = {
-    {"top", "ARGAND", "Argand is a C library that fills a terminal with interfaces, charts, 3D models and shaders, all of them drawn in characters. The same program runs in a terminal, in a window and in a web page such as this one, and there are bindings for Rust, Go, Python and TypeScript. It's fun, seriously, and there is a good deal to play with before you write a line of code.",
+    {"top", "ARGAND", "Argand is a C library that fills a terminal with interfaces, charts, 3D models and shaders, all of them drawn in characters. The same program runs in a terminal, over SSH, in a window and in a web page such as this one, and there are bindings for Rust, Go, Python and TypeScript. It's fun, seriously, and there is a good deal to play with before you write a line of code.",
      STOP_TOP, NULL, ARGAND_GLYPHS_SHAPES, 1.2f, {1.0f, -0.17f, 0, 0, 0, -0.10f, 0.27f, 0.7f, 1, 0.2f, 0, 1}},
+
+    {"runs", "WHERE\nIT RUNS", "Write a screen once, and a host puts it where you want it. Here is one small program at one and the same moment, as it looks in a terminal, over SSH, in a web page, in a GTK window and in a Windows console. Over SSH nothing travels but text, so whoever looks at it has nothing to install. Type ssh -t host yourprogram: the -t asks for a terminal on the far side, because without one the program has nowhere to draw.",
+     STOP_WHERE, NULL, ARGAND_GLYPHS_SHAPES, 1.0f, {1.6f, -0.20f, 0.05f, 1, 0.18f, -0.12f, 0.20f, 0.7f, 1, 0.2f, 0, 0.9f}},
 
     {"pictures", "IT IS ALL\nTEXT", "Everything in this window is made of characters, the sun included. Argand looks at the picture behind a cell at up to 32 points, compares it with the shapes a font can draw, and sets down the character and the two colours that come closest. Press V and the whole page is drawn again in another set of characters, programs and all.",
      STOP_PICTURE, NULL, ARGAND_GLYPHS_SHAPES, 1.0f, SUN(0)},
@@ -50,7 +55,7 @@ static const Stop stops[] = {
      STOP_PICTURE, NULL, ARGAND_GLYPHS_SHADES, 0.7f, SUN(5)},
 
     {"programs", "GET STARTED QUICK\nWITH THE INCLUDED EXHIBITS", "The SDK comes with 12 finished programs and the source of every one. Six of them run on this page: click one and it takes your keys, your wheel and your pointer, and Esc gives them back. When you have found the one that is nearest to what you would like to build, copy it and start taking it apart.",
-     STOP_TAPE, NULL, ARGAND_GLYPHS_SHAPES, 1.5f, {2.8f, -0.16f, 0.2f, 2, 0.0f, 0.02f, 0.30f, 0.6f, 1, 0.1f, 0, 0.8f}},
+     STOP_TAPE, NULL, ARGAND_GLYPHS_SHAPES, 1.5f, {2.8f, -0.16f, 0.2f, 2, 0.0f, -0.26f, 0.30f, 0.6f, 1, 0.1f, 0, 0.8f}},
     {NULL, "FASHIONABLY\nLATE", "Twelve 3D models, made of nothing but characters, and eleven of them have an excuse. The top hat was held up by a rabbit, the cocktail came by way of the bar, and the other red shoe is still on the stairs. Drag a model or use the arrow keys to go around it, press N for the next arrival, and 1, 2 or 3 to see it solid, as a wireframe or as points.",
      STOP_SCREEN, "orrery", ARGAND_GLYPHS_SHAPES, 1.0f, CAMP(0)},
     {NULL, "SIGNAL\nDESK", "A control desk for a network that does not exist. Sixty times a second the program sends five short commands in one batch, and the wave, the bars, the latency and the load all move with them. The wave is drawn in braille dots and the bars in half blocks, so both glide in steps smaller than a character. The feed behind it is 47 lines of C.",
@@ -64,7 +69,7 @@ static const Stop stops[] = {
     {NULL, "OBLIQUE\nSKY", "The whole sky is one command: a field of haze, a lattice of stars, and a camera that looks along a slant while the stars stream past and leave their trails. Drag it to look around. The up and down arrows choose one of nine settings and the left and right arrows change it, and then the program sends the same command again with a new number in it.",
      STOP_SCREEN, "oblique", ARGAND_GLYPHS_SHAPES, 0.9f, CAMP(5)},
 
-    {"parts", "TEXT", "Titles flip over like a departures board, digits count up, colours run through a line, and a whole paragraph can weave itself together out of loose letters. A line of text can arrive or leave in any of 36 named ways, and you choose one by writing its name. Accented letters, wide characters and emoji always travel in one piece.",
+    {"parts", "TEXT", "Titles flip over like a departures board, digits count up, colours run through a line, and a whole paragraph can weave itself together out of loose letters. A line of text can arrive or leave in any of 52 named ways, and you choose one by writing its name. Accented letters, wide characters and emoji always travel in one piece.",
      STOP_SCREEN, "parts/text", ARGAND_GLYPHS_SHAPES, 0.9f, DUNES(6.0f, 0.02f, 0.62f, 0.10f, 0, 0.6f)},
     {NULL, "CHARTS", "Bars, donuts, lines, scatter plots, and graphs that work out for themselves where their nodes should go. Argand draws them in braille dots or half blocks, so a reading can move by a fraction of a character and a slow change looks slow. Send a chart new data whenever you have some, and only the cells that changed travel to the terminal.",
      STOP_SCREEN, "parts/charts", ARGAND_GLYPHS_SHAPES, 0.9f, DUNES(1.0f, -0.30f, -0.2f, 0.42f, 0, 0.75f)},
@@ -79,7 +84,7 @@ static const Stop stops[] = {
 
     {"shaders", "SHADERS", "If you have ever lost an evening to Shadertoy, you already know how this works. Write a mainImage function in GLSL and Argand draws the result in characters, with iTime, iResolution and iMouse where you expect them. Your program can feed it up to 64 named values. The desert and the lights in this sky are one such shader, and your scrolling moves its camera.",
      STOP_PICTURE, NULL, ARGAND_GLYPHS_SHAPES, 1.0f, {1.6f, -0.30f, 0.9f, 38, 0, -0.6f, 0, 0, 1, 1, 0, 1}},
-    {NULL, "BACKGROUNDS", "A shader can fill a panel, a window or the whole screen, with your text on top of it, and the passage you are flying through is one. In a terminal it needs OpenGL ES 3. Where there is none, as on macOS and Windows, Argand draws a fallback that you choose. The 12 stage backgrounds and 15 window backgrounds need no graphics processor at all.",
+    {NULL, "BACKGROUNDS", "A shader can fill a panel, a window or the whole screen, with your text on top of it, and the passage you are flying through is one. In a terminal it needs OpenGL ES 3, or a Mac. Where there is neither, as on Windows, Argand draws a fallback that you choose. The 12 stage backgrounds and 15 window backgrounds need no graphics processor at all.",
      STOP_PICTURE, NULL, ARGAND_GLYPHS_SHAPES, 0.9f, {1.6f, -0.45f, 1.2f, 46, 0, -0.6f, 0, 0, 0, 0, 1, 1}},
 
     {"motion", "MOTION", "Springs, tweens, keyframes and paths all run on a clock that your program hands over. Argand never looks at the time by itself, so any moment can be drawn again exactly, and you can pause an animation, step through it, record it or test it like any other function. The lines on this screen come and go by 18 of the 36 text transitions, with the name under each.",
@@ -105,6 +110,9 @@ static const Stop stops[] = {
 
     {"end", "START\nHERE", "Argand is open source, under the Apache License 2.0, and there is plenty in it to take apart. Open a program, build a screen of your own, and tell us what you would like it to do next. Come play with us!",
      STOP_END, NULL, ARGAND_GLYPHS_SHAPES, 1.0f, {0.8f, -0.22f, 3.3f, 100, 0.30f, -0.04f, 0.34f, 0.7f, 1, 0.2f, 0, 1}},
+
+    {NULL, "TAKE IT\nHOME", "That was the whole page, and thank you for scrolling through all of it. The panes down here are tinted glass with a real alpha channel, so the desert goes on behind them. Point at a place to go there, or choose one with the left and right arrows and press Enter.",
+     STOP_FOOT, NULL, ARGAND_GLYPHS_SHAPES, 1.0f, {0.8f, -0.22f, 3.3f, 100, 0.30f, -0.04f, 0.34f, 0.7f, 1, 0.2f, 0, 1}},
 };
 enum { STOPS = sizeof stops / sizeof stops[0] };
 
@@ -118,6 +126,10 @@ typedef struct Sample {
     const char *title, *text;
 } Sample;
 static const Sample samples[] = {
+    {"WHERE\nIT RUNS", NULL,
+     {NULL},
+     "Over a slow line",
+     "Argand's own programs leave out pictures that do not fit, so a key is answered at once. Yours does it too, in C, once you set keep_up."},
     {"IT IS ALL\nTEXT", "C",
      {"argand_tree_set_glyph_style(tree,",
       "    ARGAND_GLYPHS_SHAPES);"},
@@ -175,7 +187,7 @@ static const Sample samples[] = {
       " \"azimuth\": 0.6, \"elevation\": 0.35,",
       " \"turnPerSecond\": 0.4}"},
      "Your own model",
-     "Start it in a terminal with ARGAND_OBJ=your.obj and your model makes the first entrance. The stars behind it turn a fifth as far as the camera does, and that is where the depth comes from."},
+     "Start it in a terminal with ARGAND_OBJ=your.obj and your model makes the first entrance. The stars behind it turn a fifth as far as the camera does, and that is where the depth comes from. The mirror ball reflects them: press m for clear, soft or off."},
     {"SIGNAL\nDESK", "JSON",
      {"[{\"op\": \"digits\", \"id\": \"lat\",",
       "  \"value\": 1341},",
@@ -218,8 +230,8 @@ static const Sample samples[] = {
       " \"foreground\": \"#ff8b3d\",",
       " \"transition\": \"comet-stitch\",",
       " \"frameUs\": 16666}"},
-     "Some of the 36",
-     "glyph-rain, station-board, satellite-type, star-map-type, gravity-loom, elastic-type, curtain-type, ash-type, iris-type, ink-tide, orbital-type, folded-type, zipper-type and prism-weave."},
+     "Some of the 52",
+     "glyph-rain, station-board, satellite-type, star-map-type, gravity-loom, elastic-type, curtain-type, ash-type, iris-type, ink-tide, orbital-type, folded-type, zipper-type, prism-weave, burst, comet and rain-in."},
     {"CHARTS", "JSON",
      {"{\"op\": \"plot\", \"id\": \"seats\",",
       " \"kind\": \"donut\", \"holeRatio\": 0.6,",
@@ -287,7 +299,7 @@ static const Sample samples[] = {
     {"ARGAND\nSTAGE", "Shell",
      {"build-apps/studio/argand-stage"},
      "Starting points",
-     "The shelf is full of parts and effects to place, the packs add finished pieces that bring their own motion, and all 12 exhibits open there too, ready to be rearranged."},
+     "The shelf is full of parts and effects to place, the packs add finished pieces that bring their own motion, and all 15 exhibits open there too, ready to be rearranged."},
     {"FIVE\nLANGUAGES", "Shell",
      {"build-apps/gallery/argand-play \\",
       "    signal --serve"},
@@ -314,9 +326,14 @@ static const char *const build_lines[] = {
 };
 
 /* Places to go to from here, and the stop that names each. */
-typedef enum WayFrom { FROM_PEOPLE, FROM_SKILLS, FROM_GUIDES, FROM_END } WayFrom;
+typedef enum WayFrom { FROM_WHERE, FROM_PEOPLE, FROM_SKILLS, FROM_GUIDES, FROM_END, FROM_SITE, FROM_BOOKS, FROM_SOURCE } WayFrom;
 typedef struct Way { WayFrom from; const char *label, *url, *line; } Way;
 static const Way ways[] = {
+    {FROM_WHERE, "In a terminal", "docs/quickstart/", "posix_host, on Linux and macOS."},
+    {FROM_WHERE, "Over SSH", "docs/over-ssh/", "The same host, far away."},
+    {FROM_WHERE, "In a web page", "docs/web-host/", "web_host, or WebAssembly as here."},
+    {FROM_WHERE, "In a GTK window", "docs/gtk-host/", "gtk_host, with GTK 4."},
+    {FROM_WHERE, "In a Windows console", "docs/windows-host/", "windows_host, from C."},
     {FROM_PEOPLE, "Quickstart", "docs/quickstart/", "Build a note-keeper in C."},
     {FROM_PEOPLE, "Components", "docs/components/", "Each one running, with code."},
     {FROM_PEOPLE, "Examples", "docs/example-widget-sheet/", "Small programs to take apart."},
@@ -334,12 +351,21 @@ static const Way ways[] = {
     {FROM_GUIDES, "CLAUDE.md", "docs/claude/", "A few things more, for Claude."},
     {FROM_GUIDES, "GEMINI.md", "docs/gemini/", "The same, for Gemini."},
     {FROM_GUIDES, "CONTRIBUTING.md", "docs/contributing/", "What to put in a pull request."},
-    {FROM_END, "Gallery", "gallery/", "Play with twelve programs."},
+    {FROM_END, "Gallery", "gallery/", "Play with fifteen programs."},
     {FROM_END, "Argand Stage", "stage/", "Draw a screen of your own."},
     {FROM_END, "Documentation", "docs/", "Begin with the quickstart."},
     {FROM_END, "GitHub", "https://github.com/arf-io/argand", "The source and the issues."},
     {FROM_END, "ARF.io", "https://arf.io", "The workshop behind it."},
     {FROM_END, "Apache 2.0", "docs/license/", "The licence, in full."},
+    {FROM_SITE, "Gallery", "gallery/", "Play with fifteen programs."},
+    {FROM_SITE, "Argand Stage", "stage/", "Draw a screen of your own."},
+    {FROM_SITE, "Workshop", "workshop/", "Put a scene together by hand."},
+    {FROM_BOOKS, "Docs", "docs/", "Guides, and every call."},
+    {FROM_BOOKS, "Catalogue", "catalogue/", "Each effect, with its settings."},
+    {FROM_BOOKS, "Licence", "docs/license/", "Apache License 2.0."},
+    {FROM_SOURCE, "Source", "https://github.com/arf-io/argand", "The library and this page."},
+    {FROM_SOURCE, "Releases", "https://github.com/arf-io/argand/releases", "What is new, and archives."},
+    {FROM_SOURCE, "Alfa Slab One", "licences/alfa-slab-one.txt", "The letters of the headings."},
 };
 
 #endif

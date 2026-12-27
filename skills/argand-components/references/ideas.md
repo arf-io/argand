@@ -38,19 +38,12 @@ simulation-view where the simulation vocabulary is registered.
 
 ## Data table or grid
 
-At this commit there is no op named `table` or `grid`; check the current
-vocabulary. Closest: `choice` (a list with one selection, a bounded
-window of `visibleRows`, keys and clicks, `choice-changed` intents; the
-scene op takes up to 4096 entries), `box` rows with fixed `columns`
-extents to align cells, `label` with `align` and `ellipsis`, `viewport`
-(scrolls one mounted child) and `scrollbar` (offset and `scroll-changed`
-intents). Composing them cannot give a selectable row made of aligned
-cells, column headers that emit a sort intent and show a sort mark,
-multiple selection, or virtual rows: `viewport` scrolls content that is
-all mounted, so a million-row table would mount a million rows. A
-component would hold a row source (a callback for row i), measure column
-widths with the text layout, paint only visible rows, and expose
-`ARGAND_PROPERTY_SELECTED` and `ARGAND_PROPERTY_OFFSET`.
+Use the stock `table` op for a pinned header, sorted data and selection
+by key or click. Give each column a width or let it share the room left
+over. For data too large to carry in one document, set `rowCount` and
+feed visible pages by `pageStart`, or register a `table-row` callback.
+[The table contract](https://github.com/arf-io/argand/blob/main/docs/areas/tables.md) describes the inputs
+and the events to drive a feed.
 
 ## Heat map
 

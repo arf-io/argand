@@ -34,6 +34,8 @@ const (
 	ColorOKLab      ColorSpace = C.ARGAND_COLOR_OKLAB
 	ColorOKLCH      ColorSpace = C.ARGAND_COLOR_OKLCH
 	ColorCMYK       ColorSpace = C.ARGAND_COLOR_CMYK
+	// ColorDefault is no space of a color. In options it stands for OKLab, or OKLCH where a direction of hue is named.
+	ColorDefault ColorSpace = C.ARGAND_COLOR_DEFAULT
 )
 
 type GamutPolicy uint32
@@ -42,6 +44,7 @@ const (
 	GamutClip         GamutPolicy = C.ARGAND_GAMUT_CLIP
 	GamutReduceChroma GamutPolicy = C.ARGAND_GAMUT_REDUCE_CHROMA
 	GamutReject       GamutPolicy = C.ARGAND_GAMUT_REJECT
+	GamutDefault      GamutPolicy = C.ARGAND_GAMUT_DEFAULT // GamutReduceChroma.
 )
 
 type HueInterpolation uint32

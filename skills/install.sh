@@ -9,8 +9,7 @@
 #
 # A link follows this checkout, so a skill that changes here changes there.
 # Anything already in a target that is not a link made by this script is left
-# alone and named. The skills had names beginning with nocturne before: what
-# this script put there under those names is taken away.
+# alone and named.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -22,7 +21,7 @@ while [ $# -gt 0 ]; do
     --copy) mode=copy; shift ;;
     --only) [ $# -ge 2 ] || { echo "install: --only needs claude, agents or gemini" >&2; exit 2; }; only="$2"; shift 2 ;;
     --remove) remove=1; shift ;;
-    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "install: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -35,13 +34,6 @@ for kind in claude agents gemini; do
   [ -z "$only" ] || [ "$only" = "$kind" ] || continue
   dest="$target/.$kind/skills"
   [ "$remove" = 1 ] || mkdir -p "$dest"
-  for place in "$dest"/nocturne*; do
-    name="$(basename "$place")"
-    if [ -L "$place" ]; then
-      # A link of this script's whose skill has its new name now, so that it leads nowhere.
-      case "$(readlink "$place")" in */skills/"$name"|*/skills/"$name"/) [ -e "$place" ] || { rm "$place"; echo "took away $place (its name is argand${name#nocturne} now)"; } ;; esac
-    elif [ -f "$place/.nocturne-skill" ]; then rm -rf "$place"; echo "took away $place (its name is argand${name#nocturne} now)"; fi
-  done
   for skill in "$here"/*/; do
     [ -f "$skill/SKILL.md" ] || continue
     name="$(basename "$skill")"

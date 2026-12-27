@@ -384,6 +384,9 @@ pack.
 | Tidewatch | `exhibit-tidewatch` | 1 | 7 | 11 |
 | Palette ramps | `exhibit-ramps` | 1 | 4 | 3 |
 | Logbook | `exhibit-logbook` | 1 | 6 | 3 |
+| The Night Collection | `exhibit-collection` | 1 | 0 | 2 |
+| Postcard | `exhibit-postcard` | 1 | 1 | 3 |
+| Dictation | `exhibit-dictation` | 1 | 2 | 1 |
 
 ## Camera flights
 
@@ -392,6 +395,28 @@ pack.
 Each entry flies a star sky when placed on its own. Each also has `targets` for the three ops whose camera takes a flight: `backdrop` and `layer-view` (the `view.camera.flight` field) and, for a `model-view`, the move written as the azimuth, elevation and distance that give the same look (a model view has no flight field; it takes those three). Speed, sweep, period and closing rate are parameters where the plan's field is a number.
 
 Made only from the plan steps `cruise`, `turn`, `climb`, `dive`, `roll` and `orbit`, the `cruise` and `orbit` plans, the `heading` of a cruise plan, the `yaw`, `pitch` and `roll` of a step, `repeat`, and the eased profile. A step has no field for a path through points, so a flight through given points is built from legs and turns (the square circuit). A chase, a crane and a dolly exist as camera rigs, which follow input and have no clock, so they are not flights here.
+
+## Gradients
+
+`packs/gradients.json` holds the fills and lines of `gradient-fill` and `gradient-text` ([areas/gradients.md](areas/gradients.md)), 30 entries made by `tools/packs/gradients.py`:
+
+- Fills behind a screen: sunset, across, silk (which moves), veil (which thins to nothing over the words beneath).
+- Fills drawn in characters: a finer sunset, glow, rings, a colour wheel, facets, stripes. They take a parameter `depth`: `terminal` mixes the colours the terminal has, and `truecolor`, `xterm256`, `ansi16` or `mono` name the colours themselves.
+- Letters: a page whose letters take the gradient, and one with a second gradient beneath them.
+- One entry for each family of characters that can draw inside a cell, `edges-half-blocks` to `edges-dots`, to see what a font shows.
+- Fills for 256 colours, for sixteen (in shades, in dots, in eighths) and for none.
+- Lines: a headline, one with a light passing along it, one through every hue, one in colours an old terminal has, and a banner over a gradient of its own.
+
+A fill can be applied with `place` and `target` to a `gradient-fill` that is already on the screen.
+
+## Glass
+
+`packs/glass.json` holds the panes of `glass-panel` ([areas/gradients.md](areas/gradients.md#glass)), 11 entries made by `tools/packs/glass.py`:
+
+- Panes to put over anything: tinted, frosted, smoked, milk, thick (through which things are seen moved aside by a part of a cell), breathing (whose frost comes and goes) and whole-cells, which colours the characters behind it and does not mix them.
+- Panes with something in them: a caption, a question that dims the page behind it, a layer over a whole screen, and a window.
+
+Each lets through what stands before it in the same `box` of kind `stack`. A pane can be applied with `place` and `target` to a `glass-panel` that is already on the screen. Colours are roles of the page's palette.
 
 ## Components and looks
 

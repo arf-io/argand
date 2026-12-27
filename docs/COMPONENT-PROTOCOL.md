@@ -185,6 +185,10 @@ successful time. Earlier successful callbacks in the same tick remain
 committed. The host sees the earliest eligible deadline or an explicit
 absence when none remain. The tree never sleeps.
 
+A tick that brings full motion back after reduced motion also calls every
+component that has no deadline, once: what settled for want of motion can
+move again.
+
 Invalidation is paint or layout. Layout invalidation also requests a repaint
 and may propagate size changes through ancestors. A late event may dirty the
 tree for the next frame. A successful frame clears the invalidations it
@@ -230,12 +234,15 @@ press/repeat state and no implicit text
 insertion. Text and bracketed paste carry validated UTF-8 independently.
 Pointer events carry a pointer ID, location when known, button change and
 current button state. Wheel carries signed deltas with declared cell units.
+Copy, cut and select all are events of their own and carry nothing. The
+answer to the first two is text (`argand_event_copy`), staged and published
+with the callback's result as an intent is.
 Resize supplies the new cell dimensions to host layout, and cancellation
 includes a reason. An invalid event is rejected before opening a route.
 
 Hit testing walks the committed, visible geometry front to back in reverse
 paint order, applying clip, mask, interactivity and enabled state.
-Key, text and paste events route to the current focus. There is no component
+Key, text, paste, copy, cut and select-all events route to the current focus. There is no component
 target for these events if focus is empty. A captured pointer routes to its
 owner even outside that owner's clip. Capture is tracked independently per
 pointer. Focus and capture require a live, enabled, placed node with nonempty
@@ -296,6 +303,11 @@ a subtree. Event routing supplies selection policy and reads the tree's
 committed path and eligibility services. Tree publication and removal use a
 common input-state transition and emit typed loss events through the
 component callback protocol. They require only the shared event types.
+
+A finger (`ArgandPointerInput.kind`) that takes the focus as it goes down is
+the one exception: the captures of other fingers on the previous owner stay,
+since several fingers hold several things at once. The previous owner still
+hears of its focus loss, and a mouse's captures end with it as before.
 
 On focus loss, loss of route eligibility or subtree removal, first clear the
 affected focus and capture records. An ineligible path cannot receive new

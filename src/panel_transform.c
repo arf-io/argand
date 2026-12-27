@@ -207,7 +207,7 @@ ArgandResult argand_panel_pose_at(const ArgandPanelTransition *transition, Argan
                          ArgandMotionPolicy motion, ArgandPanelPose *out)
 {
     if (!transition || !out ||
-        transition->easing < ARGAND_LINEAR || transition->easing > ARGAND_BOUNCE_OUT ||
+        !argand_easing_valid(transition->easing) ||
         (motion != ARGAND_MOTION_FULL && motion != ARGAND_MOTION_REDUCED))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     if (transition->duration_us > UINT64_MAX-transition->delay_us) return ARGAND_RESULT_OUT_OF_RANGE;
@@ -232,7 +232,7 @@ ArgandResult argand_panel_pose_at(const ArgandPanelTransition *transition, Argan
         .offset=mix_point(a.offset,b.offset,weight),
         .scale=mix_point(a.scale,b.scale,weight),
         .turns=argand_animation_mix(a.turns,b.turns,weight),
-        .opacity=argand_animation_mix(a.opacity,b.opacity,weight)
+        .opacity=argand_animation_mix(a.opacity,b.opacity,fmin(weight,1))
     };
     const bool valid = pose_valid(&pose);
     if (!argand_panel_finish_geometry(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;

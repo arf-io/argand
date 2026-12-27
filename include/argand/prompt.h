@@ -170,7 +170,7 @@ typedef struct ArgandPromptOptions {
     ArgandGlyph newline;       /* Marquee glyph for a hard break; empty leaves its cell blank. */
     ArgandResult (*ink)(void *user, size_t cluster, ArgandTimeUs now, ArgandRgba *color);
     void *ink_user;
-    ArgandTint selection;
+    ArgandTint selection;      /* An alpha of zero, without a selection_paint: a third of the text's ink. */
     bool selection_above;      /* Tint the selection after its text rather than before. */
     ArgandCaretOptions caret;
     bool submit_on_enter;

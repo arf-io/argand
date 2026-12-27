@@ -75,9 +75,9 @@ static ArgandPaletteView terminal_palette(const ArgandTerminalCapabilities *capa
     return (ArgandPaletteView){.colors = entries, .count = ARGAND_XTERM256_COLORS};
 }
 
-static ArgandResult show_on_terminal(Show *show, const ArgandTerminalCapabilities *capabilities, int *signal_number)
+static ArgandResult show_on_terminal(Show *show, const ArgandPosixTerminalReport *terminal, int *signal_number)
 {
-    const ArgandPaletteView palette = terminal_palette(capabilities);
+    const ArgandPaletteView palette = terminal_palette(&terminal->capabilities);
     /* It can have been shown before, until the differences were asked for: what it says is said again. */
     show->screen = (Screen){.asks = show->screen.asks, .finished = show->screen.finished, .began = show->screen.began, .over = show->screen.over, .filled = show->screen.filled, .sent = {.bar = -1, .second = -1}};
     show->leave = STAY;
@@ -96,13 +96,13 @@ static ArgandResult show_on_terminal(Show *show, const ArgandTerminalCapabilitie
     if (result == ARGAND_RESULT_OK) result = argand_scene_register_callback(show->screen.scene, &word);
     if (result == ARGAND_RESULT_OK) result = screen_make(&show->screen);
 
-    ArgandTerminalCapabilities caps = *capabilities;
+    ArgandTerminalCapabilities caps = terminal->capabilities;
     caps.pointer = false;
     caps.bracketed_paste = false;
     const ArgandPosixHostOptions options = {
         .input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = caps, .matte = {18, 10, 19, 255}, .palette = palette,
-        .motion = show->motion, .output_timeout_ms = 1000, .alternate_screen = true, .hide_cursor = true, .catch_signals = true,
-        .reserved_key = key, .reserved_context = show,
+        .motion = show->motion, .output_timeout_ms = 5000, .alternate_screen = true, .hide_cursor = true, .catch_signals = true,
+        .reserved_key = key, .reserved_context = show, .color_reason = terminal->color_reason, .ask_color = terminal->ask_color,
     };
     const ArgandKeyChord keys[] = {{'q', 0}, {'c', ARGAND_MOD_CONTROL}, {'r', 0}, {'s', 0}, {'g', 0}, {'d', 0}, {ARGAND_KEY_ENTER, 0}};
     const ArgandDispatchPolicy policy = {.reserved = keys, .reserved_count = sizeof keys / sizeof *keys};
@@ -254,7 +254,7 @@ int main(int argc, char **argv)
             review_print(here, &show.source);
             return 0;
         }
-        const ArgandResult result = review_show(self, here, &show.source, &terminal.capabilities, terminal_palette(&terminal.capabilities), show.motion, &signal_number);
+        const ArgandResult result = review_show(self, here, &show.source, &terminal, terminal_palette(&terminal.capabilities), show.motion, &signal_number);
         if (result != ARGAND_RESULT_OK) { fprintf(stderr, "build-argand-now: the screen cannot be drawn (%s); --plain writes lines\n", argand_result_name((int32_t)result)); return 1; }
         return signal_number ? 128 + signal_number : 0;
     }
@@ -279,10 +279,10 @@ int main(int argc, char **argv)
     bool left = false;                  /* while it was still building */
     if (draws) show.word = word_open(file);
     if (show.word) {
-        ArgandResult result = show_on_terminal(&show, &terminal.capabilities, &signal_number);
+        ArgandResult result = show_on_terminal(&show, &terminal, &signal_number);
         while (result == ARGAND_RESULT_OK && show.leave == SHOW_DIFFERENCES && !signal_number) {
-            result = review_show(self, here, &show.source, &terminal.capabilities, terminal_palette(&terminal.capabilities), show.motion, &signal_number);
-            if (result == ARGAND_RESULT_OK && !signal_number) result = show_on_terminal(&show, &terminal.capabilities, &signal_number);
+            result = review_show(self, here, &show.source, &terminal, terminal_palette(&terminal.capabilities), show.motion, &signal_number);
+            if (result == ARGAND_RESULT_OK && !signal_number) result = show_on_terminal(&show, &terminal, &signal_number);
         }
         left = !run->failed && !show.screen.finished;
         run_stop(run);

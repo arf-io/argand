@@ -15,9 +15,13 @@ typedef struct ArgandEditorOptions { ArgandEditorLineMode lines; bool read_only;
 
 typedef struct ArgandEditorSelection { ArgandCaret anchor, active; } ArgandEditorSelection;
 /* Where a caret goes. An editor (argand_editor_move) takes PREVIOUS_CLUSTER
- * to DOCUMENT_END; a modal editor (modal_edit.h) takes them all. A cluster is
- * one character as a person sees it. LINE_FIRST is the line's first
- * character that is not a space, LINE_LAST its last character. */
+ * to DOCUMENT_END and the two moves by a word, WORD_NEXT and WORD_PREVIOUS; a
+ * modal editor (modal_edit.h) takes them all. A cluster is one character as a
+ * person sees it. LINE_FIRST is the line's first character that is not a
+ * space, LINE_LAST its last character. For an editor a word is a run of
+ * letters, digits and underscores (every character beyond ASCII counts as a
+ * letter), or a run of other signs; WORD_NEXT goes to the beginning of the
+ * next one and WORD_PREVIOUS to the beginning of this one or the one before. */
 typedef enum ArgandTextMove {
     ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER, ARGAND_TEXT_MOVE_NEXT_CLUSTER,
     ARGAND_TEXT_MOVE_LINE_START, ARGAND_TEXT_MOVE_LINE_END,
@@ -39,6 +43,10 @@ void argand_editor_destroy(ArgandEditor *editor);
 const ArgandText *argand_editor_text(const ArgandEditor *editor);
 ArgandEditorSelection argand_editor_selection(const ArgandEditor *editor);
 ArgandByteView argand_editor_selected_text(const ArgandEditor *editor);
+/* A private document (a password, a key) can be selected, edited and pasted into, but the stock views never
+ * copy or cut its text to the clipboard (clipboard.h). Documents start without it. */
+ArgandResult argand_editor_set_private(ArgandEditor *editor, bool is_private);
+bool argand_editor_private(const ArgandEditor *editor);
 
 /* Endpoints use logical UTF-8 byte offsets at grapheme boundaries. Motion
  * operates in logical order. A hard line break is one cluster, including
@@ -60,6 +68,16 @@ ArgandResult argand_editor_replace_selection(ArgandEditor *editor, ArgandByteVie
 /* Delete the selection, or one whole adjacent cluster when collapsed.
  * Pass true to delete backward. Read-only editors reject content edits. */
 ArgandResult argand_editor_delete(ArgandEditor *editor, bool backward);
+/* Delete the selection, or with none what argand_editor_move would pass with
+ * WORD_PREVIOUS (backward) or WORD_NEXT. One step of undo brings it back. */
+ArgandResult argand_editor_delete_word(ArgandEditor *editor, bool backward);
+/* Select the word the caret is in or beside, as a double press does: the run
+ * of one kind (a word, signs, or blanks) that begins at the active end or
+ * holds it, and at the end of a line the one before it. And the line it is
+ * in, without its break, as a triple press does. An empty line has no word,
+ * and the selection stays as it is. */
+ArgandResult argand_editor_select_word(ArgandEditor *editor);
+ArgandResult argand_editor_select_line(ArgandEditor *editor);
 /* Replace a byte range at grapheme boundaries and leave the given
  * selection, given in offsets of the edited document; an end inside a
  * cluster moves to the next boundary. Undo restores the selection held
@@ -102,7 +120,8 @@ typedef enum ArgandEditorAction {
     ARGAND_EDITOR_ACTION_MOVE, ARGAND_EDITOR_ACTION_DELETE_PREVIOUS, ARGAND_EDITOR_ACTION_DELETE_NEXT,
     ARGAND_EDITOR_ACTION_NEWLINE, ARGAND_EDITOR_ACTION_UNDO, ARGAND_EDITOR_ACTION_REDO,
     ARGAND_EDITOR_ACTION_HISTORY_OLDER, ARGAND_EDITOR_ACTION_HISTORY_NEWER,
-    ARGAND_EDITOR_ACTION_REGISTER_COPY, ARGAND_EDITOR_ACTION_REGISTER_PASTE
+    ARGAND_EDITOR_ACTION_REGISTER_COPY, ARGAND_EDITOR_ACTION_REGISTER_PASTE,
+    ARGAND_EDITOR_ACTION_DELETE_WORD_PREVIOUS, ARGAND_EDITOR_ACTION_DELETE_WORD_NEXT
 } ArgandEditorAction;
 
 typedef struct ArgandEditorBinding {
@@ -121,8 +140,9 @@ typedef struct ArgandEditorKeyMap {
 
 /* A conventional key map, as data. Left and Right move by cluster, Home
  * and End reach the line ends and Control+Home and Control+End the document
- * ends; Shift extends the selection on each. Backspace and Delete remove.
- * Enter and Shift+Enter break the line. Control+Z undoes, Control+Y and
+ * ends; Control or Alt with Left and Right move by a word; Shift extends the
+ * selection on each. Backspace and Delete remove, and with Control or Alt a
+ * word. Enter and Shift+Enter break the line. Control+Z undoes, Control+Y and
  * Control+Shift+Z redo. Up and Down step the history. It has no registers.
  * The map is static and immutable: pass it, or copy its bindings and change
  * them. A NULL map still enables no key commands. */

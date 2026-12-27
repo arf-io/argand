@@ -133,6 +133,38 @@ static bool wrapping_and_bounds(void)
     CHECK(glyph(layout, 1, BYTES("a"), 3, 4, 0, 1, 1));
     argand_text_layout_destroy(layout);
 
+    /* A word that fits stays, though the space behind it does not: that hangs over the edge, without a glyph, and its two
+     * carets are there. So do more of them. What is wider than a row by itself still breaks where it has to. */
+    ArgandCaret caret;
+    ArgandCellPoint at;
+    o.bounds.columns.max = 7;
+    CHECK(argand_text_layout_create_borrowed(NULL, BYTES("one two three"), &o, &layout) == ARGAND_RESULT_OK);
+    CHECK(cell_size(layout, 7, 2) && argand_text_layout_cluster_count(layout) == 12);
+    CHECK(glyph(layout, 6, BYTES("o"), 6, 7, 6, 0, 1) && glyph(layout, 7, BYTES("t"), 8, 9, 0, 1, 1));
+    CHECK(argand_text_layout_caret_position(layout, CARET(7, LEADING), &at) == ARGAND_RESULT_OK && at.x == 7 && at.y == 0);
+    CHECK(argand_text_layout_hit(layout, POINT(0, 1), &caret) == ARGAND_RESULT_OK && caret.offset == 8);
+    argand_text_layout_destroy(layout);
+    CHECK(argand_text_layout_create_borrowed(NULL, BYTES("one two    three"), &o, &layout) == ARGAND_RESULT_OK);
+    CHECK(cell_size(layout, 7, 2) && glyph(layout, 7, BYTES("t"), 11, 12, 0, 1, 1));
+    argand_text_layout_destroy(layout);
+    CHECK(argand_text_layout_create_borrowed(NULL, BYTES("one two "), &o, &layout) == ARGAND_RESULT_OK);
+    CHECK(cell_size(layout, 7, 1) && argand_text_layout_cluster_count(layout) == 7);
+    argand_text_layout_destroy(layout);
+    CHECK(argand_text_layout_create_borrowed(NULL, BYTES("abcdefgh ij"), &o, &layout) == ARGAND_RESULT_OK);
+    CHECK(cell_size(layout, 7, 2) && glyph(layout, 7, BYTES("h"), 7, 8, 0, 1, 1));
+    argand_text_layout_destroy(layout);
+    /* Between any two characters a space is one like the others, and so it is where nothing wraps. */
+    o.wrap = ARGAND_WRAP_CLUSTER;
+    CHECK(argand_text_layout_create_borrowed(NULL, BYTES("one two three"), &o, &layout) == ARGAND_RESULT_OK);
+    CHECK(cell_size(layout, 7, 2) && argand_text_layout_cluster_count(layout) == 13 && glyph(layout, 7, BYTES(" "), 7, 8, 0, 1, 1));
+    argand_text_layout_destroy(layout);
+    o.wrap = ARGAND_WRAP_NONE;
+    CHECK(argand_text_layout_create_borrowed(NULL, BYTES("one two three"), &o, &layout) == ARGAND_RESULT_OK);
+    CHECK(cell_size(layout, 7, 1) && argand_text_layout_cluster_count(layout) == 7);
+    argand_text_layout_destroy(layout);
+    o.wrap = ARGAND_WRAP_WORD;
+    o.bounds.columns.max = 1;
+
     CHECK(argand_text_layout_create_borrowed(NULL, BYTES(CJK "x"), &o, &layout) == ARGAND_RESULT_OK);
     CHECK(cell_size(layout, 1, 2) && argand_text_layout_cluster_count(layout) == 1);
     CHECK(glyph(layout, 0, BYTES("x"), 3, 4, 0, 1, 1));

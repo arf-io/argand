@@ -191,7 +191,15 @@ export interface LentFrame {
         readonly columns: number;
         readonly style: Style;
         readonly owner: bigint;
+        /** The address the glyph leads to, "" for none. */
+        readonly link: string;
+        /** How the glyph's letters look, Letters together. */
+        readonly letters: number;
     };
+    /** What is written from here on leads to an address, until the next call; "" ends it. */
+    link(address: Utf8): void;
+    /** What is written from here on has these Letters, until the next call; zero is plain again. */
+    letters(letters: number): void;
     setGlyph(at: Point, glyph: Utf8, columns: number, style: Style, owner?: bigint): void;
     clearGlyph(at: Point): void;
     /** Rewrite every foreground and background through map; a thrown cause leaves the frame as it was. */

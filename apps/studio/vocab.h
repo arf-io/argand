@@ -65,9 +65,9 @@ const Field *studio_data_field(const char *name);
 /* What the shelf offers (starters.json): an op with a look worth starting
  * from. Colours in `fields` and `commands` are written as story tokens
  * ($ink, $deep, $raised, $line, $faint, $dim, $text, $bright, $a..$e,
- * $good, $warn, $bad) and resolved when the piece is placed. `$id` is the
- * new piece's id, for the parts a piece brings with it, and "$control" is
- * the look every control starts with. */
+ * $good, $warn, $bad; "$a/55" is one with that opacity) and resolved when
+ * the piece is placed. `$id` is the new piece's id, for the parts a piece
+ * brings with it, and "$control" is the look every control starts with. */
 typedef struct Starter {
     const char *group, *label, *op, *mark, *hint;
     int w, h;

@@ -325,7 +325,7 @@ static void easings(void)
     const double t = .5 - 1.5 / 2.75;
     CHECK(argand_ease(ARGAND_BOUNCE_OUT,.5,&v) == ARGAND_OK && v == 7.5625 * t * t + .75);
     CHECK(argand_ease(ARGAND_BOUNCE_OUT,1,&v) == ARGAND_OK && fabs(v - 1) < 1e-12);
-    CHECK(argand_ease((ArgandEasing)(ARGAND_BOUNCE_OUT + 1),.5,&v) == ARGAND_INVALID_ARGUMENT);
+    CHECK(argand_ease((ArgandEasing)(ARGAND_SPRING + 1),.5,&v) == ARGAND_INVALID_ARGUMENT);
     CHECK(argand_ease_back_out(1.2,.5,&v) == ARGAND_OK && v == 1 + 2.2 * -.125 + 1.2 * .25 && v > 1);
     CHECK(argand_ease_back_out(0,.5,&v) == ARGAND_OK && v == 1 - .125);
     CHECK(argand_ease_back_out(-1,.5,&v) == ARGAND_INVALID_ARGUMENT && argand_ease_back_out(1,1.5,&v) == ARGAND_INVALID_ARGUMENT);

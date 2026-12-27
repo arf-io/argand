@@ -119,5 +119,15 @@ class Unpack(unittest.TestCase):
             self.refused('not a file, a directory or a symbolic link', ('special', kind, None))
 
 
+class Documents(unittest.TestCase):
+    def test_tests_of_screens_are_no_documents(self):
+        with tempfile.TemporaryDirectory() as top:
+            folder = Path(top, 'examples/scene-json/tests')
+            folder.mkdir(parents=True)
+            for name in ('settings.json', 'settings.test.json', 'settings-saved.cells'):
+                (folder / name).write_text('[]')
+            self.assertEqual([p.name for p in compare_frames.documents(Path(top))], ['settings.json'])
+
+
 if __name__ == '__main__':
     unittest.main()

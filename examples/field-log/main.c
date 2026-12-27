@@ -357,6 +357,7 @@ static ArgandResult run(FieldLog *app, ArgandPosixTerminalReport terminal, Argan
     ArgandPosixHost *host = NULL;
     const ArgandPosixHostOptions options = {
         .input_fd=STDIN_FILENO,.output_fd=STDOUT_FILENO,.capabilities=terminal.capabilities,
+        .color_reason=terminal.color_reason,.ask_color=terminal.ask_color,
         .matte={14,21,29,255},.palette=palette,.motion=motion,.output_timeout_ms=250,.alternate_screen=true,
         .hide_cursor=true,.catch_signals=true,.reserved_key=quit_key,.reserved_context=app,
         .after_input=apply_intents,.input_context=app,

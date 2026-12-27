@@ -292,3 +292,32 @@ func (event *Event) ApplyRules(rules []EventRule) (uint, error) {
 	result := C.argand_event_apply_rules(event.native, unsafe.SliceData(native), C.size_t(len(native)), &emitted)
 	return uint(emitted), event.rememberFailure(check(result))
 }
+
+// lend gives the intent to a native decoder as the tree had it.
+func (intent EventIntent) lend(decode func(C.ArgandEventIntentView) C.ArgandResult) error {
+	if err := ensureABI(); err != nil {
+		return err
+	}
+	var arena RawArena
+	defer arena.close()
+	payload, err := arenaByteView(&arena, intent.Payload)
+	if err != nil {
+		return err
+	}
+	native := C.ArgandEventIntentView{intent: C.ArgandIntentView{kind: C.uint32_t(intent.Kind), payload: payload},
+		payload_kind: C.ArgandIntentPayloadKind(intent.PayloadKind), field_count: C.size_t(len(intent.Fields))}
+	if len(intent.Fields) > 0 {
+		fields, err := nativeSlice[C.ArgandIntentField](&arena, len(intent.Fields))
+		if err != nil {
+			return err
+		}
+		for index, field := range intent.Fields {
+			fields[index].id = C.uint32_t(field.ID)
+			if err := field.Value.writeNative(&arena, &fields[index].value); err != nil {
+				return err
+			}
+		}
+		native.fields = unsafe.SliceData(fields)
+	}
+	return check(decode(native))
+}

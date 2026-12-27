@@ -2,6 +2,7 @@
 
 #include "controls_internal.h"
 #include "fp_environment_internal.h"
+#include "reading_internal.h"
 
 #include <math.h>
 #include <string.h>
@@ -214,6 +215,7 @@ static ArgandResult mount_view(ArgandTree *tree, ArgandNodeId parent, ArgandMoun
     result = copy_options(view,options,motion);
     tree->busy = false;
     if (result == ARGAND_RESULT_OK) result = argand_tree_mount(tree,parent,&view_ops,view,mount,out);
+    if (result == ARGAND_RESULT_OK) argand_tree_describes(tree, *out, argand_reading_drawing);
     if (result != ARGAND_RESULT_OK) {
         tree->busy = true;
         dispose_view(view);

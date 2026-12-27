@@ -17,7 +17,7 @@ ArgandShadeCell argand_shade_cell_at(const ArgandFrame *frame, size_t index)
 }
 
 ArgandResult argand_shade_write(ArgandFrame *stage, ArgandCellPoint at, int64_t limit, const ArgandShadeCell *cell,
-                                ArgandOwnerToken owner)
+                                FrameCarry carried, ArgandOwnerToken owner)
 {
     if (cell->glyph.count && cell->columns != 1 && cell->columns != 2) return ARGAND_RESULT_INVALID_ARGUMENT;
     const size_t index = argand_frame_index(stage,at);
@@ -34,7 +34,13 @@ ArgandResult argand_shade_write(ArgandFrame *stage, ArgandCellPoint at, int64_t 
     }
     if (cell->columns == 2 && !stage->cells[index+1].continuation && stage->cells[index+1].columns)
         argand_frame_remove_glyph(stage,index+1,true);
-    return argand_frame_set_glyph(stage,at,cell->glyph,cell->columns,cell->style,owner);
+    const FrameCarry current = argand_frame_pen(stage);
+    stage->link = carried.link;
+    stage->letters = carried.letters;
+    const ArgandResult result = argand_frame_set_glyph(stage,at,cell->glyph,cell->columns,cell->style,owner);
+    stage->link = current.link;
+    stage->letters = current.letters;
+    return result;
 }
 
 static const ArgandMixRules stock_rules = {0};
@@ -58,6 +64,8 @@ ArgandShadeCell argand_shade_glyph(ArgandShadeCell cell, ArgandByteView glyph, A
     return (ArgandShadeCell){.glyph=glyph,.columns=1,.style={.foreground=opaque(argand_rgba_mix(under,color,alpha,rules)),.background=under}};
 }
 
+static bool same(ArgandRgba a, ArgandRgba b) { return a.red == b.red && a.green == b.green && a.blue == b.blue && a.alpha == b.alpha; }
+
 static ArgandResult shade_region(const ArgandSurfaceView *view, ArgandCellRect local, ArgandTimeUs now, ArgandMotionPolicy motion,
                                  ArgandCellShade shade, void *context, ArgandOwnerToken owner)
 {
@@ -73,6 +81,7 @@ static ArgandResult shade_region(const ArgandSurfaceView *view, ArgandCellRect l
     ArgandMixRules storage;
     const ArgandMixRules *rules = argand_styled_rules(view->frame->glyphs,&stock_rules,&storage);
     ArgandFrame stage;
+    FrameCell was = {0};
     result = argand_frame_stage(view->frame,&stage);
     if (result != ARGAND_RESULT_OK) return result;
     for (int64_t y = clip.origin.y; y < argand_shade_bottom(clip) && result == ARGAND_RESULT_OK; ++y) {
@@ -82,14 +91,27 @@ static ArgandResult shade_region(const ArgandSurfaceView *view, ArgandCellRect l
             result = argand_surface_coverage(view,view_local,&weight);
             if (result != ARGAND_RESULT_OK || !(weight > 0)) continue;
             const ArgandCellPoint at = {(int32_t)x,(int32_t)y};
+            /* The first column of a wide glyph has written both grounds. What the second one had is still in the frame. */
+            const size_t index = argand_frame_index(&stage,at);
+            const bool second = stage.cells[index].continuation && view->frame->cells[index].continuation;
+            ArgandShadeCell below = argand_shade_cell_at(&stage,index);
+            const ArgandRgba given = below.style.background;
+            if (second) below.style.background = view->frame->cells[index].background.color;
             const ArgandShadeSample sample = {
                 .position={(int32_t)(x-placed.origin.x),(int32_t)(y-placed.origin.y)},.size=local.size,.now=now,.motion=motion,
-                .below=argand_shade_cell_at(&stage,argand_frame_index(&stage,at)),.cell=view_local,.rules=rules,.glyphs=view->frame->glyphs
+                .below=below,.cell=view_local,.rules=rules,.glyphs=view->frame->glyphs
             };
             ArgandShadeCell out = sample.below;
+            const FrameCarry carried = argand_frame_carried(&stage.cells[index]);
+            /* Copied only where there is a picture: this is the loop over every cell. */
+            const bool pictured = stage.cells[index].picture != 0;
+            if (pictured) was = stage.cells[index];
             bool keep = true;
             result = shade(context,&sample,&out,&keep);
-            if (result == ARGAND_RESULT_OK && keep) result = argand_shade_write(&stage,at,argand_shade_right(clip),&out,owner);
+            if (second && same(out.style.background,below.style.background)) out.style.background = given;  /* Left alone: the first one's stays. */
+            if (result == ARGAND_RESULT_OK && keep)
+                result = argand_shade_write(&stage,at,argand_shade_right(clip),&out,argand_shade_same_glyph(&out,&sample.below) ? carried : argand_frame_pen(&stage),owner);
+            if (result == ARGAND_RESULT_OK && keep && pictured) result = argand_frame_carry_picture(&stage,argand_frame_index(&stage,at),&stage,&was);
         }
     }
     if (result == ARGAND_RESULT_OK) argand_frame_publish(view->frame,&stage);

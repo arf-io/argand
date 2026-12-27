@@ -1,6 +1,6 @@
 # exhibit starwrite
 # size 120x36
-# Starwrite as a journal, on a fixed day (AK_TODAY) over pages the test put in the journal beforehand: an
+# Starwrite as a journal, on a fixed day (ARGAND_KIT_TODAY) over pages the test put in the journal beforehand: an
 # entry for the 13th, an invalid file on the 12th, a file over 1 MB on the 11th, a directory on the 9th,
 # entries for the 8th and the 1st. Write today's page, keep it, move between days and back, walk onto the
 # unreadable days and try to type there, search, click a day, and leave the program. Undo and redo work on a

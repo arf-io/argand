@@ -186,7 +186,10 @@ ArgandResult argand_color_picker_event(ArgandColorPicker *picker, const ArgandEv
  * The same, mounted. A person's change is an intent of the kind
  * ARGAND_INTENT_COLOR; a program's is not. Tab goes through its parts and then
  * on to the next node, Shift+Tab back. Copied text and refusals are said
- * in the hints, and the copy is an intent for the host's clipboard. */
+ * in the hints, and the copy is an intent for the host's clipboard. With
+ * ArgandDispatchPolicy.clipboard the copy also goes there by itself
+ * (clipboard.h), and a menu's copy and cut act as the picker's own keys: it
+ * always has a color to copy, so a copy key never does anything else there. */
 enum { ARGAND_INTENT_COLOR = 0x4e430002 };
 typedef struct ArgandColorPickerEvent {
     uint32_t changes;               /* CHANGED, KEPT, LEFT, COPIED, GIVEN */

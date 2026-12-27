@@ -19,6 +19,8 @@ from pathlib import Path
 import exhibit_packs
 import components_index
 import flights
+import glass
+import gradients
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "packs"
@@ -560,7 +562,7 @@ FLIGHTS = {
               "elevation": wave(-0.2, 0.7, 13), "distance": wave(3.4, 6, 17)}),
 }
 
-EASINGS = ["linear", "ease-in", "ease-out", "ease-in-out", "smooth", "smoother", "sine", "step-start", "step-end", "cubic-in-out", "bounce-out"]
+EASINGS = ["linear", "ease-in", "ease-out", "ease-in-out", "smooth", "smoother", "sine", "step-start", "step-end", "cubic-in-out", "bounce-out", "spring"]
 
 
 def motion():
@@ -877,6 +879,10 @@ PACKS = [
     ("motion", "Motion", "Camera flights to drop on a backdrop, a layer view or a model view; an easing set; and timelines that move titles, bars and numbers.", motion),
     ("flights", "Camera flights", "Camera flights of many kinds, each flying a star sky on its own and able to fly a backdrop, a layer view or a model view that is already on the screen.",
      lambda: flights.build(el, component)),
+    ("gradients", "Gradients", "Gradients behind, on and inside the characters: four shapes, every family of characters that draws inside a cell, and fills for terminals of 256 colours, sixteen or none.",
+     lambda: gradients.build(el, component)),
+    ("glass", "Glass", "Panes of glass over what is on the screen: tinted, frosted, moved aside, still or breathing; a modal card, an overlay and a window of glass.",
+     lambda: glass.build(el, component)),
     ("interaction", "Interaction", "Buttons, lists, pickers, checkboxes and prompts wired with rules: what each one changes when it is used.", interaction),
     ("color-picker", "Colour picker", "The SDK's colour picker whole, in four forms, and put together from its pieces: a field, a wheel, tracks, palettes, a colour story, and a swatch that opens one.", color_picker),
 ]

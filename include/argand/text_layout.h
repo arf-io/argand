@@ -11,6 +11,8 @@ typedef struct ArgandTextLayout ArgandTextLayout;
 
 typedef enum ArgandCaretAffinity { ARGAND_CARET_LEADING, ARGAND_CARET_TRAILING } ArgandCaretAffinity;
 typedef struct ArgandCaret { size_t offset; ArgandCaretAffinity affinity; } ArgandCaret;
+/* WORD breaks a row between words, and a word that is wider than a row anywhere. Spaces that no longer fit behind a word stay
+ * with it, at the edge, and have no glyph. CLUSTER breaks between any two characters. */
 typedef enum ArgandWrapMode { ARGAND_WRAP_NONE, ARGAND_WRAP_WORD, ARGAND_WRAP_CLUSTER } ArgandWrapMode;
 typedef struct ArgandTextLayoutOptions {
     ArgandWidthPolicy width;

@@ -1,14 +1,19 @@
 // An Argand application in a page.
 //
 // The applications under apps/ are C programs on the app kit. Built for
-// wasm32-wasi they are the same programs with kit/ak_web.c as their run
-// loop: main() builds its tree, calls ak_app_run, and ak_app_run parks.
+// wasm32-wasi they are the same programs with kit/kit_web.c as their run
+// loop: main() builds its tree, calls argand_kit_app_run, and argand_kit_app_run parks.
 // This file is the other half: a small WASI host (clock, arguments, an
 // in-memory file system so fopen works), the frame loop, and the browser's
 // input turned into the SDK's events. One module instance per application.
+import {compile} from './programs.mjs';
 import {CellCanvas} from './canvas.mjs';
+import {Clipboard, browserChord} from './clipboard.mjs';
+import {KeysHeld} from './keys.mjs';
+import {Links, openable} from './links.mjs';
 import {Files} from './files.mjs';
 import {painterImports} from './painter.mjs';
+import {Pointers} from './pointers.mjs';
 
 export {Files};
 
@@ -70,7 +75,7 @@ function wasi(state) {
         clock_res_get(id, out) { view().setBigUint64(out, 1000n, true); return E.SUCCESS; },
         // The module has no zone database, so its local time is UTC: the
         // wall clock it is given is already the visitor's local time, and
-        // AK_ZONE (below) names the zone.
+        // ARGAND_KIT_ZONE (below) names the zone.
         clock_time_get(id, precision, out) {
             const ms = id === 0 ? Date.now() - new Date().getTimezoneOffset() * 60000 : performance.now();
             view().setBigUint64(out, BigInt(Math.round(ms * 1e6)), true);
@@ -229,34 +234,20 @@ function wasi(state) {
     return new Proxy(known, {get: (target, name) => target[name] ?? (() => E.NOSYS)});
 }
 
-const compiled = new Map();
-export function compile(url) {
-    let module = compiled.get(url);
-    if (!module) {
-        module = (WebAssembly.compileStreaming
-            ? WebAssembly.compileStreaming(fetch(url)).catch(() => fetch(url).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)))
-            : fetch(url).then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)));
-        compiled.set(url, module);
-    }
-    return module;
-}
+export {compile};
 
 // One running application.
 export class App {
     // options: args (after the program name), files (a Files), log(fd, line),
-    // open(url) for ak_app_open, copy(text) for ak_app_copy: the browser's
-    // clipboard, which a page has only over https or on this machine; false without one;
+    // open(url) for argand_kit_app_open, copy(text) for what the application copies: the oncopy that its stage sets, which
+    // is the browser's clipboard, else false;
     // env: more of the program's environment. url may be a compiled module.
     static async start(url, {args = [], env = {}, files = new Files(), log = () => {}, open = () => {},
-                             copy = text => {
-                                 if (!navigator.clipboard) return false;
-                                 navigator.clipboard.writeText(text).catch(error => console.warn('not copied:', error));
-                                 return true;
-                             }} = {}) {
+                             copy = null} = {}) {
         const module = url instanceof WebAssembly.Module ? url : await compile(url);
         const zone = new Intl.DateTimeFormat('en', {timeZoneName: 'short'}).formatToParts(new Date()).find(p => p.type === 'timeZoneName')?.value ?? '';
         const said = Object.entries(env).map(([name, value]) => `${name}=${value}`);
-        if (/^[A-Za-z0-9+: -]{1,15}$/.test(zone)) said.push(`AK_ZONE=${zone}`);
+        if (/^[A-Za-z0-9+: -]{1,15}$/.test(zone)) said.push(`ARGAND_KIT_ZONE=${zone}`);
         const state = {memory: null, args: ['argand', ...args], env: said, files, log};
         const decoder = new TextDecoder();
         const instance = await WebAssembly.instantiate(module, {
@@ -265,7 +256,7 @@ export class App {
                 ...painterImports(state),
                 park() { throw PARK; },
                 open(at, n) { open(decoder.decode(new Uint8Array(state.memory.buffer, at, n).slice())); },
-                copy(at, n) { return copy(decoder.decode(new Uint8Array(state.memory.buffer, at, n).slice())) ? 1 : 0; },
+                copy(at, n) { return (copy ?? state.oncopy)?.(decoder.decode(new Uint8Array(state.memory.buffer, at, n).slice())) ? 1 : 0; },
             },
         });
         state.memory = instance.exports.memory;
@@ -274,38 +265,38 @@ export class App {
         } catch (error) {
             if (error !== PARK) throw error;
         }
-        if (!instance.exports.aw_running()) throw new Error('the application did not start');
-        return new App(instance.exports, files);
+        if (!instance.exports.argand_kit_web_running()) throw new Error('the application did not start');
+        return new App(instance.exports, files, state);
     }
 
-    constructor(exports, files) {
-        this.x = exports; this.files = files; this.encoder = new TextEncoder(); this.decoder = new TextDecoder();
+    constructor(exports, files, state = {}) {
+        this.x = exports; this.files = files; this.state = state; this.encoder = new TextEncoder(); this.decoder = new TextDecoder();
         this.columns = 0; this.rows = 0;
     }
-    get running() { return !!this.x.aw_running(); }
-    set reduced(value) { this.x.aw_reduced(value ? 1 : 0); }
+    get running() { return !!this.x.argand_kit_web_running(); }
+    set reduced(value) { this.x.argand_kit_web_reduced(value ? 1 : 0); }
 
     withText(text, call) {
         if (!text) return call(0, 0);
         const data = this.encoder.encode(text);
-        const at = this.x.aw_alloc(data.length);
+        const at = this.x.argand_kit_web_alloc(data.length);
         new Uint8Array(this.x.memory.buffer, at, data.length).set(data);
-        try { return call(at, data.length); } finally { this.x.aw_free(at); }
+        try { return call(at, data.length); } finally { this.x.argand_kit_web_free(at); }
     }
 
     // Advance to timeUs and return the frame: {columns, rows, cells, clusters}.
     frame(timeUs, columns, rows) {
-        const result = this.x.aw_frame(timeUs, columns, rows);
+        const result = this.x.argand_kit_web_frame(timeUs, columns, rows);
         columns = Math.max(8, columns); rows = Math.max(4, rows);
         // -1: nothing was asked to be drawn again, so the last frame stands (the presenter sees the same cells).
         if (result === -1 && this.shown && this.shown.columns === columns && this.shown.rows === rows) return this.shown;
         if (result) throw new Error(`argand: frame failed (${result})`);
-        const cells = new Uint32Array(this.x.memory.buffer, this.x.aw_cells(), columns * rows * 4).slice();
+        const cells = new Uint32Array(this.x.memory.buffer, this.x.argand_kit_web_cells(), columns * rows * 4).slice();
         const clusters = new Map();
         for (let i = 0, n = columns * rows; i < n; i++)
             if (cells[i * 4 + 3] & 4) {
-                const at = this.x.aw_glyph(i % columns, Math.floor(i / columns));
-                clusters.set(i, this.decoder.decode(new Uint8Array(this.x.memory.buffer, at, this.x.aw_length()).slice()));
+                const at = this.x.argand_kit_web_glyph(i % columns, Math.floor(i / columns));
+                clusters.set(i, this.decoder.decode(new Uint8Array(this.x.memory.buffer, at, this.x.argand_kit_web_length()).slice()));
             }
         this.columns = columns; this.rows = rows;
         this.shown = {columns, rows, cells, clusters};
@@ -317,17 +308,17 @@ export class App {
     // in the grid. The arrays are the caller's to keep or to send to another thread.
     change(timeUs, columns, rows) {
         columns = Math.max(8, columns); rows = Math.max(4, rows);
-        const result = this.x.aw_frame(timeUs, columns, rows);
+        const result = this.x.argand_kit_web_frame(timeUs, columns, rows);
         if (result === -1) return null;
         if (result) throw new Error(`argand: frame failed (${result})`);
-        const {buffer} = this.x.memory, spans = new Int32Array(buffer, this.x.aw_changed(), rows * 2), runs = [];
+        const {buffer} = this.x.memory, spans = new Int32Array(buffer, this.x.argand_kit_web_changed(), rows * 2), runs = [];
         let count = 0;
         for (let y = 0; y < rows; y++) {
             const first = spans[y * 2], last = spans[y * 2 + 1];
             if (last > first) { runs.push(y, first, last); count += last - first; }
         }
         if (!count) return null;
-        const cells = new Uint32Array(buffer, this.x.aw_cells(), columns * rows * 4), words = new Uint32Array(count * 4), clusters = [];
+        const cells = new Uint32Array(buffer, this.x.argand_kit_web_cells(), columns * rows * 4), words = new Uint32Array(count * 4), clusters = [];
         let to = 0;
         for (let r = 0; r < runs.length; r += 3) {
             const from = runs[r] * columns + runs[r + 1], n = runs[r + 2] - runs[r + 1];
@@ -336,31 +327,75 @@ export class App {
             to += n;
         }
         const texts = new Map(clusters.map(i => {
-            const at = this.x.aw_glyph(i % columns, Math.floor(i / columns));
-            return [i, this.decoder.decode(new Uint8Array(this.x.memory.buffer, at, this.x.aw_length()).slice())];
+            const at = this.x.argand_kit_web_glyph(i % columns, Math.floor(i / columns));
+            return [i, this.decoder.decode(new Uint8Array(this.x.memory.buffer, at, this.x.argand_kit_web_length()).slice())];
         }));
         return {columns, rows, runs: Int32Array.from(runs), words, texts};
     }
-    // The places the program keeps for others (apps/kit/ak.h, ak_app_screens), where they have changed since they were last
+    // The places the program keeps for others (apps/kit/kit.h, argand_kit_app_screens), where they have changed since they were last
     // asked for; null where they have not.
     screens() {
-        const version = this.x.aw_screens_version();
+        const version = this.x.argand_kit_web_screens_version();
         if (version === (this.seen ?? 0)) return null;
         this.seen = version;
-        return new Float32Array(this.x.memory.buffer, this.x.aw_screens(), this.x.aw_screens_count()).slice();
+        return new Float32Array(this.x.memory.buffer, this.x.argand_kit_web_screens(), this.x.argand_kit_web_screens_count()).slice();
     }
     // A program longer than its window: how many windows more, where the page is in it, and where the program asks it to go.
-    get scrollLength() { return this.x.aw_scroll_length(); }
-    scrolled(windows) { this.x.aw_scrolled(windows); }
-    scrollWanted() { const wanted = this.x.aw_scroll_wanted(); return wanted < 0 ? null : wanted; }
+    get scrollLength() { return this.x.argand_kit_web_scroll_length(); }
+    scrolled(windows) { this.x.argand_kit_web_scrolled(windows); }
+    scrollWanted() { const wanted = this.x.argand_kit_web_scroll_wanted(); return wanted < 0 ? null : wanted; }
+    // How far the program behind one of those names is (apps/kit/kit.h, ArgandKitPart), and the name whose program somebody
+    // wants tried again, or null.
+    part(index, state, came, percent) { this.x.argand_kit_web_part(index, state, came ? 1 : 0, percent); }
+    // When they are fetched: 1 early, 2 when their place is reached, 3 only when asked for (ArgandKitPartsWhen). is: says it.
+    partsWhen(is) { if (is !== undefined) this.x.argand_kit_web_parts_when_is(is); return this.x.argand_kit_web_parts_when(); }
+    partAgain() { const index = this.x.argand_kit_web_part_again(); return index < 0 ? null : index; }
     // What it is drawn with (ArgandGlyphStyle), whatever it says itself; 0 leaves it to the program.
-    set glyphs(style) { this.x.aw_glyphs(style); }
+    set glyphs(style) { this.x.argand_kit_web_glyphs(style); }
     // The name one of those numbers stands for.
-    name(index) { return this.decoder.decode(new Uint8Array(this.x.memory.buffer, this.x.aw_name(index), this.x.aw_name_length(index)).slice()); }
-    key(key, modifiers = 0, text = '') { return this.withText(text, (at, n) => this.x.aw_key(key, modifiers, 0, at, n)); }
-    text(text, paste = false) { return this.withText(text, (at, n) => this.x.aw_text(at, n, paste ? 1 : 0)); }
-    pointer(kind, x, y, button = 0, pressed = 0, modifiers = 0) { return this.x.aw_pointer(kind, x | 0, y | 0, button, pressed, modifiers); }
-    wheel(x, y, dx, dy, modifiers = 0) { return this.x.aw_wheel(x | 0, y | 0, dx | 0, dy | 0, modifiers); }
+    name(index) { return this.decoder.decode(new Uint8Array(this.x.memory.buffer, this.x.argand_kit_web_name(index), this.x.argand_kit_web_name_length(index)).slice()); }
+    // All of them, in the order of their numbers.
+    names() { const all = []; for (let i = 0; this.x.argand_kit_web_name_length(i); i++) all.push(this.name(i)); return all; }
+    // state: 0 goes down, 1 repeats, 2 comes up; without one it goes down and comes up. place is where the key is (keys.mjs).
+    key(key, modifiers = 0, text = '', state, place = 0) {
+        if (state === 2 && !this.releases) return 0;
+        const result = this.withText(text, (at, n) => this.x.argand_kit_web_key(key, modifiers, state ?? 0, at, n, place));
+        return state === undefined && this.releases ? this.x.argand_kit_web_key(key, modifiers, 2, 0, 0, place) : result;
+    }
+    // Whether the program is told when keys come up.
+    get releases() { return !!this.x.argand_kit_web_key_release(); }
+    // The browser hears no more of the keys that are down.
+    letGoKeys() { return this.releases ? this.x.argand_kit_web_let_go_keys() : 0; }
+    text(text, paste = false) { return this.withText(text, (at, n) => this.x.argand_kit_web_text(at, n, paste ? 1 : 0)); }
+    // Copy, cut or select all ('copy', 'cut', 'all') for what has the focus: true when it was used. oncopy gets the text.
+    clipboard(kind) { return this.x.argand_kit_web_clipboard(['copy', 'cut', 'all'].indexOf(kind)) === 1; }
+    set oncopy(take) { this.state.oncopy = take; }
+    // The browser's own copy, cut or select all: what the program copied for it, or null. A key pressed for it that the
+    // program has no such use for is the key it was, as a terminal sends it.
+    ask(kind, keyed = false) {
+        const {oncopy} = this.state;
+        let got = null;
+        this.oncopy = text => { got = text; return true; };
+        try {
+            if (!this.clipboard(kind) && keyed) this.key((kind === 'copy' ? 'c' : 'x').codePointAt(0), MOD.CONTROL);
+        } finally { this.oncopy = oncopy; }
+        return got;
+    }
+    // Whether a paste would go into something now.
+    get takesText() { return !!this.x.argand_kit_web_takes_text(); }
+    // The frame's links where they have changed since they were last asked for, else null (links.mjs).
+    links() {
+        const at = this.x.argand_kit_web_links();
+        return at ? new Uint8Array(this.x.memory.buffer, at, this.x.argand_kit_web_length()).slice() : null;
+    }
+    pointer(kind, x, y, button = 0, pressed = 0, modifiers = 0) { return this.x.argand_kit_web_pointer(kind, x | 0, y | 0, button, pressed, modifiers); }
+    // Whether the program wants each finger as a pointer of its own.
+    get fingers() { return !!this.x.argand_kit_web_fingers?.(); }
+    // One of them, or the mouse and the pen as finger 0; what: what Pointers says of it.
+    finger(kind, x, y, button, pressed, modifiers, {finger, device = 0, pressure = 0, dx = 0, dy = 0}) {
+        return this.x.argand_kit_web_finger(kind, x | 0, y | 0, button, pressed, modifiers, finger, device, pressure, dx, dy);
+    }
+    wheel(x, y, dx, dy, modifiers = 0) { return this.x.argand_kit_web_wheel(x | 0, y | 0, dx | 0, dy | 0, modifiers); }
 }
 
 export const modifiers = e => (e.shiftKey ? MOD.SHIFT : 0) | (e.altKey ? MOD.ALT : 0) | (e.ctrlKey ? MOD.CONTROL : 0) | (e.metaKey ? MOD.SUPER : 0);
@@ -375,13 +410,15 @@ export const button = index => (index === 0 ? 1 : index === 1 ? 2 : index === 2 
 //   tab: whether Tab goes to the application (else it moves focus as usual)
 //   fps: 0 (the default) draws every frame the display shows; a number caps it
 //   cells: what shows the cells, where it is not a canvas of cells
-//   tap: a finger presses when it is lifted where it came down, so one that only scrolls the page presses nothing
+//   grid: who says how many cells there are and how large, where that is not this (letters.mjs)
+//   tap: a finger presses when it is lifted where it came down, so one that only scrolls the page presses nothing;
+//        without it a program that asks for fingers (ArgandKitAppOptions.fingers) gets each of them
 const ASLEEP_MS = 10000;                            // no picture takes this long: the machine was asleep
 export class Stage {
     constructor(canvas, app, {cell = 9, minColumns = 40, minRows = 12, maxColumns = 400, maxRows = 160, columns = 0, rows = 0,
-                              keys = 'focus', wheel = 'focus', tab = false, onquit = null, onframe = null, fps = 0, cells = null, tap = false} = {}) {
+                              keys = 'focus', wheel = 'focus', tab = false, onquit = null, onframe = null, fps = 0, cells = null, tap = false, grid = null} = {}) {
         this.canvas = canvas; this.app = app; this.cells = cells ?? new CellCanvas(canvas, {cellWidth: cell});
-        this.options = {cell, minColumns, minRows, maxColumns, maxRows, columns, rows, keys, wheel, tab, onquit, onframe, fps, tap};
+        this.options = {cell, minColumns, minRows, maxColumns, maxRows, columns, rows, keys, wheel, tab, onquit, onframe, fps, tap, grid};
         this.epoch = null; this.visible = true; this.paused = false; this.raf = 0; this.last = -1e9; this.wheelRest = 0; this.cost = [0, 0];
         this.gone = new AbortController();                          // what it listens to ends with it
         this.reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -397,8 +434,9 @@ export class Stage {
     // cell grow so the grid is never wider than maxColumns. A stage given
     // columns and rows keeps exactly that grid and sizes the cell to it.
     grid() {
-        const box = this.canvas.parentElement.getBoundingClientRect();
         const o = this.options;
+        if (o.grid) return o.grid(this.canvas.parentElement, o);
+        const box = this.canvas.parentElement.getBoundingClientRect();
         if (o.columns && o.rows) {
             const dpr = window.devicePixelRatio || 1;
             const px = Math.max(2, Math.floor(Math.min(box.width / o.columns, box.height / (o.rows * 2)) * dpr + 0.01));
@@ -417,6 +455,7 @@ export class Stage {
     // Another application on the same canvas, from its own beginning.
     show(app) {
         this.app = app;
+        this.hear();
         app.reduced = this.reduced.matches;
         this.epoch = null; this.paused = false;
         this.schedule();
@@ -473,6 +512,7 @@ export class Stage {
         const frame = this.app.frame(timeUs, columns, rows);
         const between = performance.now();
         this.cells.draw(frame);
+        this.links.take(this.app.links?.() ?? null);
         this.spent(between - before, performance.now() - between);
         this.options.onframe?.(frame);
     }
@@ -483,24 +523,59 @@ export class Stage {
     }
 
     cellAt(e) { return this.cells.cellAt(e.clientX, e.clientY); }
+    get focused() { return document.activeElement === this.canvas || (!!this.field && document.activeElement === this.field); }
+    // What it copied for the browser, or a promise of it.
+    ask(kind, keyed) {
+        const got = this.app.ask(kind, keyed);
+        this.afterInput();
+        return got;
+    }
+    // What it copies without being asked is put on the clipboard.
+    hear() { if (this.clipboard) this.app.oncopy = text => this.clipboard.put(text); }
     // Whose the keys and the pasted text are: the application's, unless a stage has more than one (front.mjs).
-    give(what, ...args) { this.app[what](...args); }
+    give(what, ...args) { return this.app[what](...args); }
     afterInput() {
         if (!this.app.running && this.options.onquit) { const quit = this.options.onquit; this.options.onquit = null; quit(); }
     }
 
     listen() {
         const c = this.canvas, o = this.options, {signal} = this.gone;
-        c.addEventListener('pointermove', e => { const p = this.cellAt(e); this.app.pointer(0, p.x, p.y, 0, buttons(e.buttons), modifiers(e)); }, {signal});
+        this.links = new Links(c);
+        if (o.keys !== 'none') {
+            // Where the browser's menu and a phone's keyboard find text to edit (clipboard.mjs).
+            this.field = Object.assign(document.createElement('textarea'), {tabIndex: -1, autocomplete: 'off', autocapitalize: 'off', spellcheck: false});
+            this.field.setAttribute('aria-label', 'Text for the program');
+            this.field.style.cssText = 'position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; padding: 0; border: 0; ' +
+                                       'resize: none; overflow: hidden; pointer-events: none';
+            c.after(this.field);
+            signal.addEventListener('abort', () => this.field.remove());
+            this.clipboard = new Clipboard(c, this.field, {
+                ask: (kind, keyed) => this.ask(kind, keyed), paste: text => { this.give('text', text, true); this.afterInput(); },
+                active: () => this.focused || (o.keys === 'page' && !document.activeElement?.matches('input, textarea, select, [contenteditable]')),
+                cancel: () => this.app.pointer(3, 0, 0), signal,
+            });
+            this.hear();
+        } else c.addEventListener('contextmenu', e => e.preventDefault(), {signal});
+        // A finger has no hover, and the program hears of it only while it is down.
+        const pointers = new Pointers(), fingers = !o.tap && this.app.fingers;
+        const tell = (kind, p, e, button = 0, held = e.buttons) => {
+            if (!fingers) return this.app.pointer(kind, p.x, p.y, button, buttons(held), modifiers(e));
+            const r = c.getBoundingClientRect(), {columns = 1, rows = 1} = this.cells.frame ?? {};
+            return this.app.finger(kind, p.x, p.y, button, buttons(held), modifiers(e), pointers.say(e, {width: r.width / columns, height: r.height / rows}));
+        };
+        c.addEventListener('pointermove', e => { const p = this.cellAt(e); this.links.hover(p); if (!fingers || e.pointerType !== 'touch' || e.buttons) tell(0, p, e); }, {signal});
         let finger = null;
         c.addEventListener('pointerdown', e => {
             if (o.tap && e.pointerType === 'touch') { finger = {id: e.pointerId, x: e.clientX, y: e.clientY}; return; }
             if (o.keys === 'focus') c.focus({preventScroll: true});
-            c.setPointerCapture?.(e.pointerId);
             const p = this.cellAt(e);
-            this.app.pointer(0, p.x, p.y, 0, 0, modifiers(e));
-            this.app.pointer(1, p.x, p.y, button(e.button), buttons(e.buttons), modifiers(e));
+            this.links.press(p, e);
+            if (!fingers || e.pointerType !== 'touch') tell(0, p, e, 0, 0);
+            tell(1, p, e, button(e.button));
             this.afterInput();
+            // Over text being typed the press also opens the browser's menu, and a finger the keyboard.
+            if (this.clipboard && Clipboard.opens(e) && this.app?.takesText) this.clipboard.hold(e);
+            else c.setPointerCapture?.(e.pointerId);
             if (e.pointerType !== 'touch') e.preventDefault();
         }, {signal});
         c.addEventListener('pointerup', e => {
@@ -509,16 +584,22 @@ export class Stage {
                 const tapped = finger?.id === e.pointerId && Math.hypot(e.clientX - finger.x, e.clientY - finger.y) < 12;
                 finger = null;
                 if (!tapped) return;
+                this.links.press(p, e);
                 this.app.pointer(0, p.x, p.y);
                 this.app.pointer(1, p.x, p.y, 1, 1);
             }
-            this.app.pointer(2, p.x, p.y, button(e.button), buttons(e.buttons), modifiers(e));
+            tell(2, p, e, button(e.button));
+            pointers.gone(e);
+            this.links.release(p);
             this.afterInput();
         }, {signal});
-        c.addEventListener('pointercancel', () => { finger = null; this.app.pointer(3, 0, 0); }, {signal});
-        c.addEventListener('contextmenu', e => e.preventDefault(), {signal});
+        c.addEventListener('pointercancel', e => {
+            finger = null;
+            if (fingers) this.app.finger(3, 0, 0, 0, 0, 0, {finger: pointers.gone(e) ?? 0});
+            else this.app.pointer(3, 0, 0);
+        }, {signal});
         c.addEventListener('wheel', e => {
-            if (o.wheel === 'never' || (o.wheel === 'focus' && document.activeElement !== c)) return;
+            if (o.wheel === 'never' || (o.wheel === 'focus' && !this.focused)) return;
             e.preventDefault();
             this.wheelRest += e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY;
             const steps = Math.trunc(this.wheelRest / 30);
@@ -527,19 +608,13 @@ export class Stage {
             const p = this.cellAt(e);
             this.app.wheel(p.x, p.y, 0, Math.max(-6, Math.min(6, steps)), modifiers(e));
         }, {passive: false, signal});
-        const target = o.keys === 'page' ? window : o.keys === 'focus' ? c : null;
-        target?.addEventListener('keydown', e => {
-            if (e.isComposing) return;
-            // A paste is the browser's to make: it sends the text as a paste event (below) unless its key is taken.
-            if ((e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'v') || (e.shiftKey && e.key === 'Insert')) return;
+        const keydown = e => {
+            if (e.isComposing || browserChord(e)) return;               // copy, cut and paste come as events
             if (e.metaKey && !e.ctrlKey) {                              // the browser's own shortcuts
-                // Copy is the program's, which knows what is chosen, unless the page has text of its own chosen.
-                if (e.key.toLowerCase() !== 'c' || String(getSelection())) return;
-                e.preventDefault();
-                this.give('key', 'c'.codePointAt(0), MOD.CONTROL, '');
-                this.afterInput();
+                if (e.key.toLowerCase() === 'a' && this.give('clipboard', 'all')) { e.preventDefault(); this.afterInput(); }
                 return;
             }
+            if (e.target.matches?.('select')) return;                   // a control of the page has them
             if (e.key === 'Tab' && !o.tab) return;
             let key = KEY[e.key], text = '';
             if (key === undefined) {
@@ -550,18 +625,33 @@ export class Stage {
                 else key = e.key.toLowerCase().codePointAt(0);
             }
             e.preventDefault();
-            this.give('key', key, modifiers(e) & ~(text ? MOD.SHIFT : 0), text);
+            const place = held.down(e, key);
+            this.give('key', key, modifiers(e) & ~(text ? MOD.SHIFT : 0), text, e.repeat ? 1 : 0, place);
             this.afterInput();
-        }, {signal});
-        target?.addEventListener('paste', e => {
-            const text = e.clipboardData?.getData('text');
-            if (text) { e.preventDefault(); this.give('text', text, true); }
+        };
+        const held = new KeysHeld();
+        const keyup = e => {
+            for (const {key, place} of held.up(e)) this.give('key', key, modifiers(e), '', 2, place);
+            this.afterInput();
+        };
+        const blur = e => { if (!targets.includes(e.relatedTarget) && held.all().length) this.give('letGoKeys'); };
+        const targets = o.keys === 'page' ? [window] : o.keys === 'focus' ? [c, this.field] : [];
+        for (const target of targets) for (const [name, heard] of Object.entries({keydown, keyup, blur})) target.addEventListener(name, heard, {signal});
+        // What a keyboard on the screen types has no keys.
+        let composing = false;
+        const typed = text => { if (text) { this.give('text', text); this.afterInput(); } };
+        this.field?.addEventListener('compositionstart', () => { composing = true; }, {signal});
+        this.field?.addEventListener('compositionend', e => { composing = false; this.clipboard.typed(e); typed(e.data); }, {signal});
+        this.field?.addEventListener('input', e => {
+            if (composing || e.isComposing) return;
+            const text = this.clipboard.typed(e);
+            if (e.inputType !== 'insertFromPaste') typed(text);
         }, {signal});
     }
 }
 
 // Start an application on a canvas. Returns the stage.
 export async function mount(canvas, url, {args = [], files, log, open, ...stage} = {}) {
-    const app = await App.start(url, {args, files, log, open: open ?? (href => { window.location.href = href; })});
+    const app = await App.start(url, {args, files, log, open: open ?? (href => { const to = openable(new URL(href, window.location.href)); if (to) window.location.href = to; })});
     return new Stage(canvas, app, stage);
 }

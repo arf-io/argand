@@ -1,6 +1,6 @@
 /* The Argand site.
  *
- * The colours are the app kit's Velvet Circuitry story (apps/kit/ak_color.c)
+ * The colours are the app kit's Velvet Circuitry story (apps/kit/kit_color.c)
  * and the type is the cell font, so the page and the frames the SDK draws
  * into it read as one surface. Nothing in this file moves: what moves on
  * the site is an Argand frame on a canvas. */
@@ -75,10 +75,10 @@ code, pre, kbd { font-family: var(--mono); }
 .said h3 { margin-top: 40px; }
 .said h1 { color: var(--bright); font: 400 clamp(24px, 3.6vw, 42px)/1.25 var(--mono); }
 .said nav { display: flex; flex-wrap: wrap; gap: 8px 3ch; }
-.told .said { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.told .said, .told footer.site { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
 /* A link in it that the keyboard has come to is shown: nobody is anywhere they cannot see. */
-.told .said:focus-within { position: fixed; left: 12px; bottom: 12px; z-index: 20; width: auto; height: auto; clip-path: none; visibility: hidden; }
-.told .said a:focus { visibility: visible; position: fixed; left: 12px; bottom: 12px; padding: 6px 12px; background: var(--raised); color: var(--bright); }
+.told .said:focus-within, .told footer.site:focus-within { position: fixed; left: 12px; bottom: 12px; z-index: 20; width: auto; height: auto; clip-path: none; visibility: hidden; }
+.told .said a:focus, .told footer.site a:focus { visibility: visible; position: fixed; left: 12px; bottom: 12px; padding: 6px 12px; background: var(--raised); color: var(--bright); }
 .story .stage[data-state="failed"] .poster { line-height: 1.7; }
 @media (scripting: none) { .story { display: none; } }
 
@@ -170,21 +170,43 @@ footer.site .built { flex-basis: 100%; margin: 0; text-transform: uppercase; let
 
 /* ---- a full-window application --------------------------------------- */
 body.app { height: 100vh; height: 100dvh; overflow: hidden; }
-body.app .stage { position: fixed; inset: 0; }
-body.app .way-out {
-    position: fixed; right: 0; bottom: 0; z-index: 5; border: 0; padding: 4px 1.2ch; font-size: 11px; letter-spacing: .12em;
-    color: var(--faint); background: #120a13cc;
+/* The page's own row under the program, as high as a finger needs where there is one. */
+body.app { --bar: 30px; }
+@media (pointer: coarse), (max-width: 760px) { body.app { --bar: 44px; } }
+/* A program larger than the window is moved in it (letters.mjs); the bars show that it is. */
+body.app .stage { position: fixed; inset: 0 0 var(--bar); overflow: auto; overscroll-behavior: none; }
+@media (pointer: fine) {
+    body.app .stage::-webkit-scrollbar { width: 12px; height: 12px; }
+    body.app .stage::-webkit-scrollbar, body.app .stage::-webkit-scrollbar-corner { background: var(--deep); }
+    body.app .stage::-webkit-scrollbar-thumb { background: var(--faint); border: 3px solid var(--deep); border-radius: 6px; }
 }
-body.app .way-out:hover, body.app .way-out:focus { color: var(--bright); }
-.models { position: fixed; right: 120px; bottom: 8px; z-index: 6; font-size: 12px; color: var(--dim); cursor: pointer; }
-.models:hover, .models:focus-within { color: var(--bright); }
-.tray { position: fixed; right: 14px; bottom: 34px; z-index: 6; display: grid; gap: 6px; justify-items: end; }
+.app-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; height: var(--bar); display: flex; align-items: stretch; background: var(--deep); color: var(--dim); font-size: 12px; line-height: 1; }
+.app-bar > * { display: flex; align-items: center; border: 0; padding: 0 1.6ch; color: var(--dim); cursor: pointer; }
+.app-bar .way-out { letter-spacing: .12em; }
+.app-bar > :hover, .app-bar > :focus, .app-bar > :focus-within { color: var(--bright); }
+.app-bar .letters { margin-right: auto; gap: 1ch; padding-right: 0; }
+.app-bar select { align-self: stretch; font: inherit; color: var(--text); background: var(--deep); border: 0; padding: 0 1ch; cursor: pointer; }
+@media (pointer: coarse) { .app-bar select { font-size: 16px; } }      /* a smaller one makes a phone's browser enlarge the page */
+.letters-hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--bar) + 10px); z-index: 6; width: max-content; max-width: calc(100vw - 28px); margin: 0; padding: 8px 1.6ch;
+    font-size: 13px; line-height: 1.5; color: var(--bright); background: var(--raised); border: 1px solid var(--line); pointer-events: none; }
+.letters-hint[hidden] { display: none; }
+.tray { position: fixed; right: 14px; bottom: calc(var(--bar) + 8px); z-index: 6; display: grid; gap: 6px; justify-items: end; }
 .tray > div { display: flex; align-items: baseline; background: var(--raised); border: 1px solid var(--line); font-size: 12px; color: var(--dim); max-width: calc(100vw - 28px); }
 .tray a { border: 0; padding: 6px 1.4ch; color: var(--bright); overflow-wrap: anywhere; }
 .tray span { padding-right: .6ch; white-space: nowrap; }
 .tray button { font: inherit; border: 0; background: none; padding: 6px 1.4ch; color: var(--dim); cursor: pointer; }
 .tray button:hover, .tray button:focus-visible { color: var(--bright); }
 .tray a::before { content: "\2193  "; color: var(--c); white-space: pre; }
+
+/* ---- under a finger --------------------------------------------------- */
+/* An entry of a menu is 44 pixels high, a link that stands alone 24 at least; a link in a sentence is as high as its line. */
+@media (pointer: coarse), (max-width: 899.98px) {
+    .topbar nav a, .topbar .mark, footer.site nav a, .said nav a { display: inline-flex; align-items: center; min-height: 44px; min-width: 24px; }
+    .topbar nav a[aria-current="page"] { box-shadow: none; text-decoration: underline; text-decoration-color: var(--c); text-underline-offset: 6px; }
+    footer.site nav, .said nav { gap: 0 3ch; }
+    footer.site > a, footer.site p > a, .caption a, .said li > a:only-child, .said .alone a { display: inline-flex; align-items: center; min-height: 24px; }
+    .tabs button, .tray a, .tray button { min-height: 44px; }
+}
 
 /* The documentation's styles are in docs.css, which only its pages load. */
 

@@ -229,6 +229,34 @@ const (
 	ModelPoints       ModelDraw = C.ARGAND_MODEL_POINTS
 )
 
+// ModelGesture says what a hand does with a model view's orbit; add them
+// together. Without any, the view hears nothing.
+type ModelGesture uint32
+
+const (
+	// ModelGestureTurn lets a finger drag the model round and tip it, and two push and turn it.
+	ModelGestureTurn ModelGesture = C.ARGAND_MODEL_GESTURE_TURN
+	// ModelGestureZoom brings it nearer as two fingers go apart.
+	ModelGestureZoom ModelGesture = C.ARGAND_MODEL_GESTURE_ZOOM
+	// ModelGestureReturn puts it back with a long press.
+	ModelGestureReturn ModelGesture = C.ARGAND_MODEL_GESTURE_RETURN
+	// ModelGestureMouse gives the mouse's first button what one finger does.
+	ModelGestureMouse ModelGesture = C.ARGAND_MODEL_GESTURE_MOUSE
+)
+
+// ModelOrbit is what hands have added to the orbit of the options: radians,
+// and how many times as near, from 1/8 to 8.
+type ModelOrbit struct{ Azimuth, Elevation, Zoom float64 }
+
+// ModelMirror makes a model's surface show the stars of the backdrop it
+// stands in. Strength is 0 to 1; zero reflects nothing. Backdrop is the one
+// to reflect; the zero Node takes the nearest one beneath the model. It
+// follows the stars by itself as they twinkle, drift and turn.
+type ModelMirror struct {
+	Strength float64
+	Backdrop Node
+}
+
 // ModelViewOptions mount a view of one mesh. Every member but Mesh is
 // optional; DefaultModelViewOptions is the recommended start. A zero Camera
 // orbits the mesh bounds by Azimuth, Elevation and Distance (zero fits),
@@ -255,6 +283,8 @@ type ModelViewOptions struct {
 	Layers                                                   uint32
 	Composite                                                *CompositeOptions
 	Shade                                                    SpatialShade
+	Gestures                                                 ModelGesture
+	Mirror                                                   ModelMirror
 }
 
 // DefaultModelViewOptions selects braille sampling, a light that follows the
@@ -288,7 +318,11 @@ func (options ModelViewOptions) native(state *treeState, held *lease) (C.ArgandM
 		field_of_view: C.double(options.FieldOfView), turn_per_second: C.double(options.TurnPerSecond),
 		frame_us: C.ArgandTimeUs(options.FrameUs), light: options.Light.native(), point_radius: C.double(options.PointRadius),
 		sample: options.Sample.native(), line_count: C.size_t(len(options.Lines)),
-		point_count: C.size_t(len(options.Points)), layers: C.uint32_t(options.Layers)}
+		point_count: C.size_t(len(options.Points)), layers: C.uint32_t(options.Layers), gestures: C.uint32_t(options.Gestures)}
+	out.mirror.strength = C.double(options.Mirror.Strength)
+	if out.mirror.backdrop, err = state.reference(options.Mirror.Backdrop); err != nil {
+		return out, err
+	}
 	if options.Transform != nil {
 		out.transform = options.Transform.native()
 	}
@@ -338,6 +372,23 @@ func (tree *Tree) SetModelView(node Node, options ModelViewOptions) error {
 			return nativeStatus(err)
 		}
 		return C.argand_model_view_set(native, id, &record)
+	})
+}
+
+// ModelViewOrbit reads what hands have added; other options leave it as it is.
+func (tree *Tree) ModelViewOrbit(node Node) (ModelOrbit, error) {
+	var out C.ArgandModelOrbit
+	err := tree.callNode(node, func(native *C.ArgandTree, id C.ArgandNodeId) C.ArgandResult {
+		return C.argand_model_view_orbit(native, id, &out)
+	})
+	return ModelOrbit{float64(out.azimuth), float64(out.elevation), float64(out.zoom)}, err
+}
+
+// SetModelViewOrbit puts it elsewhere; ModelOrbit{Zoom: 1} is as the options have it.
+func (tree *Tree) SetModelViewOrbit(node Node, orbit ModelOrbit) error {
+	record := C.ArgandModelOrbit{azimuth: C.double(orbit.Azimuth), elevation: C.double(orbit.Elevation), zoom: C.double(orbit.Zoom)}
+	return tree.callNode(node, func(native *C.ArgandTree, id C.ArgandNodeId) C.ArgandResult {
+		return C.argand_model_view_set_orbit(native, id, &record)
 	})
 }
 

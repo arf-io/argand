@@ -9,7 +9,7 @@ unicode/*/UnicodeData.txt this writes
 
     src/glyph_geometry.inc             the character of every mask, and which of 4 x 8 samples each eighth and wedge covers
     src/glyph_outlines.inc             the octants' masks and the wedges' outlines, for the GTK 4 window host
-    apps/kit/ak_glyph_outlines.inc     the same, for the app kit's window
+    apps/kit/kit_glyph_outlines.inc     the same, for the app kit's window
     gallery/web/glyph-geometry.mjs     the same, for the page
 
 whose last table tools/render/cells2png.py reads too. --check writes nothing and fails when a file would change.
@@ -186,7 +186,7 @@ def built():
           '// The outline of a wedge, in sixths of the cell: x, y, x, y ...', 'export const WEDGES = new Map([',
           *[f'    [0x{scalar:05x}, [{", ".join(str(v) for p in outline for v in p)}]],' for scalar, outline in cuts], ']);\n']
     outlines = '\n'.join(o)
-    return {'src/glyph_geometry.inc': '\n'.join(c), 'src/glyph_outlines.inc': outlines, 'apps/kit/ak_glyph_outlines.inc': outlines,
+    return {'src/glyph_geometry.inc': '\n'.join(c), 'src/glyph_outlines.inc': outlines, 'apps/kit/kit_glyph_outlines.inc': outlines,
             'gallery/web/glyph-geometry.mjs': '\n'.join(js)}
 
 

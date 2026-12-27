@@ -46,6 +46,17 @@ Contract: [plot and numeric components](../CONTRACTS.md#plot-and-numeric-compone
   callback for the angle of each sample; sample-centre mapping and the line
   rule for scatter, lines and edges.
 
+In a scene document a plot needs only its values:
+
+```json
+{"op": "plot", "id": "flow", "kind": "line", "data": [{"y": 1}, {"y": 3}, {"y": 2}]}
+```
+
+Points of a line or a scatter that name no `x` stand where they are in the list.
+Give every point an `x` or none of them: a mix is refused. An axis that `domain`
+says nothing of is fitted to the data, unless `autoX` or `autoY` is `false`. In C
+a plot takes its options as they are.
+
 ## The example
 
 [`examples/mixed-materials`](../../examples/mixed-materials/README.md)

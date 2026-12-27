@@ -2,12 +2,14 @@
 #include <argand/prompt.h>
 
 #include "skin_internal.h"
+#include "clipboard_internal.h"
 #include "controls_internal.h"
 #include "editor_internal.h"
 
 #include <math.h>
 #include <string.h>
 #include "argand_math.h"
+#include "reading_internal.h"
 
 enum { EFFECT_DEFAULT_LIMIT = 64 };
 
@@ -470,6 +472,7 @@ static ArgandResult paint_prompt(const void *value, ArgandPaintContext *paint, A
     if (result != ARGAND_RESULT_OK) return result;
     result = lay_out(p,size,&l);
     const ArgandByteView bytes = argand_text_bytes(argand_editor_text(o->editor));
+    const bool own_selection = o->selection.alpha > 0 || o->selection_paint;
     const ArgandEditorSelection selection = argand_editor_selection(o->editor);
     const size_t first = selection.anchor.offset < selection.active.offset ? selection.anchor.offset :
         selection.active.offset;
@@ -484,9 +487,12 @@ static ArgandResult paint_prompt(const void *value, ArgandPaintContext *paint, A
         int64_t x, y;
         grid_cell(&l,c->x,c->y,&x,&y);
         const ArgandCellPoint cell = {(int32_t)x,(int32_t)y};
-        const bool chosen = (o->selection.alpha > 0 || o->selection_paint) && c->source.begin >= first && c->source.begin < last;
-        ArgandRgba selected = o->selection.color;
-        double selected_alpha = o->selection.alpha;
+        const bool chosen = c->source.begin >= first && c->source.begin < last;
+        const ArgandRgba ink = ink_at(p,i,x,y,now,argand_paint_motion(paint),&result);
+        if (result != ARGAND_RESULT_OK) break;
+        /* A prompt that names no selection color shows what is selected in a third of its ink. */
+        ArgandRgba selected = own_selection ? o->selection.color : ink;
+        double selected_alpha = own_selection ? o->selection.alpha : .35;
         if (chosen && o->selection_paint) {
             result = paint_at(p,o->selection_paint,x,y,0,now,argand_paint_motion(paint),&selected);
             if (result != ARGAND_RESULT_OK) break;
@@ -498,8 +504,6 @@ static ArgandResult paint_prompt(const void *value, ArgandPaintContext *paint, A
                                            selected_alpha,&(ArgandMixOptions){.ink=ARGAND_MIX_INK_TINTED});
             if (result != ARGAND_RESULT_OK) break;
         }
-        const ArgandRgba ink = ink_at(p,i,x,y,now,argand_paint_motion(paint),&result);
-        if (result != ARGAND_RESULT_OK) break;
         ArgandByteView glyph = {bytes.data + c->source.begin,c->source.end - c->source.begin};
         if (c->hard_break) glyph = (ArgandByteView){o->newline.utf8,o->newline.length};
         else if (c->control) glyph = (ArgandByteView){" ",1};
@@ -758,15 +762,9 @@ static ArgandResult prompt_pointer(Prompt *p, ArgandEventContext *context, const
     return result;
 }
 
-static ArgandResult event_prompt(void *value, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
+/* Keys, text and paste. */
+static ArgandResult prompt_input(Prompt *p, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
 {
-    if (argand_event_phase(context) != ARGAND_EVENT_TARGET) return ARGAND_RESULT_OK;
-    Prompt *p = value;
-    if (event->kind == ARGAND_EVENT_POINTER_DOWN || event->kind == ARGAND_EVENT_POINTER_MOVE || event->kind == ARGAND_EVENT_POINTER_UP ||
-        event->kind == ARGAND_EVENT_POINTER_CANCEL)
-        return prompt_pointer(p,context,event,reply);
-    if (event->kind != ARGAND_EVENT_KEY && event->kind != ARGAND_EVENT_TEXT && event->kind != ARGAND_EVENT_PASTE)
-        return ARGAND_RESULT_OK;
     if (p->options.modal) return modal_event(p,context,event,reply);
     if (p->options.submit_on_enter && argand_control_key(event,true) == ARGAND_KEY_ENTER) {
         reply->consume = true;
@@ -805,12 +803,69 @@ static ArgandResult event_prompt(void *value, ArgandEventContext *context, const
     const size_t caret = argand_editor_selection(p->options.editor).active.offset;
     if (event->kind == ARGAND_EVENT_TEXT || event->kind == ARGAND_EVENT_PASTE)
         return report(p,event->kind == ARGAND_EVENT_PASTE ? ARGAND_INPUT_PASTED : ARGAND_INPUT_TYPED,start,caret);
-    if (binding && (binding->action == ARGAND_EDITOR_ACTION_DELETE_PREVIOUS ||
-                    binding->action == ARGAND_EDITOR_ACTION_DELETE_NEXT) && p->options.effects.deletions)
+    if (binding && (binding->action == ARGAND_EDITOR_ACTION_DELETE_PREVIOUS || binding->action == ARGAND_EDITOR_ACTION_DELETE_NEXT ||
+                    binding->action == ARGAND_EDITOR_ACTION_DELETE_WORD_PREVIOUS ||
+                    binding->action == ARGAND_EDITOR_ACTION_DELETE_WORD_NEXT) && p->options.effects.deletions)
         return report(p,ARGAND_INPUT_DELETED,caret,caret);
     if (binding && (binding->action == ARGAND_EDITOR_ACTION_NEWLINE || binding->action == ARGAND_EDITOR_ACTION_REGISTER_PASTE))
         return report(p,binding->action == ARGAND_EDITOR_ACTION_NEWLINE ? ARGAND_INPUT_TYPED : ARGAND_INPUT_PASTED,start,caret);
     return ARGAND_RESULT_OK;
+}
+
+/* A mode answers every key. With the clipboard a key it has no binding for, and that asks for the clipboard,
+ * is left alone: the tree and the host answer it. */
+static bool leaves_key(const Prompt *p, const ArgandKeyInput *key)
+{
+    ArgandEventKind wanted;
+    if (!p->options.modal || !argand_clipboard_key(key,&wanted)) return false;
+    const ArgandModalMode *mode = argand_modal_editor_mode_record(p->options.modal,argand_modal_editor_mode(p->options.modal));
+    const uint32_t held = key->modifiers & ~(uint32_t)(ARGAND_MOD_CAPS_LOCK | ARGAND_MOD_NUM_LOCK);
+    for (size_t i = 0; i < mode->count; ++i)
+        if (mode->bindings[i].chord.key == key->key && mode->bindings[i].chord.modifiers == held) return false;
+    return true;
+}
+
+static bool takes_text(const Prompt *p)
+{
+    ArgandModalEditor *modal = p->options.modal;
+    return !argand_editor_is_read_only(p->options.editor) &&
+           (!modal || argand_modal_editor_mode_record(modal,argand_modal_editor_mode(modal))->inserts);
+}
+
+/* A paste as the clipboard's: text, whatever it holds. A paste of nothing leaves what is selected, and is used. */
+static ArgandResult prompt_paste(Prompt *p, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
+{
+    ArgandEvent paste = *event;
+    char *owned;
+    ArgandResult result = argand_clipboard_clean(&p->allocator,argand_editor_is_single_line(p->options.editor),
+                                                 event->data.text,&paste.data.text,&owned);
+    if (result != ARGAND_RESULT_OK) return result;
+    if (!paste.data.text.count) reply->consume = takes_text(p);
+    else result = prompt_input(p,context,&paste,reply);
+    argand_release(&p->allocator,owned,event->data.text.count,1);
+    return result;
+}
+
+static ArgandResult event_prompt(void *value, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
+{
+    if (argand_event_phase(context) != ARGAND_EVENT_TARGET) return ARGAND_RESULT_OK;
+    Prompt *p = value;
+    switch (event->kind) {
+    case ARGAND_EVENT_POINTER_DOWN: case ARGAND_EVENT_POINTER_MOVE: case ARGAND_EVENT_POINTER_UP: case ARGAND_EVENT_POINTER_CANCEL:
+        return prompt_pointer(p,context,event,reply);
+    case ARGAND_EVENT_COPY: case ARGAND_EVENT_CUT: case ARGAND_EVENT_SELECT_ALL: {
+        ArgandClipboardEdit edit;
+        const ArgandResult result = argand_clipboard_edit(context,p->options.editor,p->options.modal,event,reply,&edit);
+        if (result != ARGAND_RESULT_OK || !edit.changed || !p->options.effects.deletions) return result;
+        const size_t caret = argand_editor_selection(p->options.editor).active.offset;
+        return report(p,ARGAND_INPUT_DELETED,caret,caret);
+    }
+    case ARGAND_EVENT_KEY:
+        return argand_event_clipboard(context) && leaves_key(p,&event->data.key) ? ARGAND_RESULT_OK : prompt_input(p,context,event,reply);
+    case ARGAND_EVENT_TEXT: return prompt_input(p,context,event,reply);
+    case ARGAND_EVENT_PASTE: return argand_event_clipboard(context) ? prompt_paste(p,context,event,reply) : prompt_input(p,context,event,reply);
+    default: return ARGAND_RESULT_OK;
+    }
 }
 
 static void release_owned(Prompt *p)
@@ -828,6 +883,14 @@ static void dispose_prompt(void *value)
     release_owned(p);
     if (p->queue) argand_release(&allocator,p->queue,p->queue_capacity*sizeof(ArgandInputEffect),ARGAND_ALIGNMENT(ArgandInputEffect));
     argand_release(&allocator,p,sizeof(*p),ARGAND_ALIGNMENT(Prompt));
+}
+
+static ArgandResult describe_prompt(const void *value, ReadingContext *context, ArgandCellSize size)
+{
+    (void)size;
+    const Prompt *p = value;
+    const ReadingPart part = argand_reading_document(p->options.editor);
+    return argand_reading_say(context,&part);
 }
 
 static const ArgandComponentOps prompt_ops = {.measure=measure_prompt,.layout=argand_control_leaf,.update=update_prompt,.paint=paint_prompt,.event=event_prompt,
@@ -963,7 +1026,10 @@ ArgandResult argand_prompt_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMo
         return result;
     }
     result = argand_tree_mount(tree,parent,&prompt_ops,p,mount,&p->node);
-    if (result == ARGAND_RESULT_OK) *out = p->node;
+    if (result == ARGAND_RESULT_OK) {
+        argand_tree_describes(tree,p->node,describe_prompt);
+        *out = p->node;
+    }
     else dispose_prompt(p);
     return result;
 }

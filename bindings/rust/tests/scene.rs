@@ -510,7 +510,7 @@ fn a_click_becomes_an_element_event_and_snapshots_resume_and_seek() {
         button: raw::ARGAND_BUTTON_PRIMARY,
         pressed,
         has_position: true,
-        modifiers: 0,
+        ..Default::default()
     };
     scene
         .dispatch(
@@ -952,4 +952,18 @@ fn live_data_runs_on_a_pinned_clock_and_refuses_bad_lists() {
             "{bad} was not refused"
         );
     }
+}
+
+#[test]
+fn a_part_that_nobody_sees_is_named() {
+    let mut scene = fresh();
+    scene.command(r##"[{"op":"box","id":"page","kind":"column"},{"op":"label","id":"ghost","parent":"page","text":"boo","foreground":"#00000000"},{"op":"label","id":"seen","parent":"page","text":"here","foreground":"#ffffff"}]"##).unwrap();
+    scene.render(SIZE).unwrap();
+    assert_eq!(
+        scene.blank().unwrap(),
+        r#"[{"id":"ghost","op":"label","why":"nothing-drawn","bounds":[0,0,3,1]}]"#
+    );
+    scene.command(r##"{"op":"label","id":"ghost","foreground":"#ffffff"}"##).unwrap();
+    scene.render(SIZE).unwrap();
+    assert_eq!(scene.blank().unwrap(), "[]");
 }

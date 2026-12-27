@@ -25,7 +25,7 @@ static int failures;
 #define CHECK(condition) do { if (!(condition)) { ++failures; fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); } } while (0)
 
 /* The file stems of the packs in packs/; a pack's own name is read from it. */
-static const char *const pack_files[] = {"operations", "writing", "sky", "windows", "motion", "interaction", "color_picker", "flights",
+static const char *const pack_files[] = {"operations", "writing", "sky", "windows", "motion", "interaction", "color_picker", "flights", "gradients",
                                          "exhibit_signal", "exhibit_orrery", "exhibit_departures", "exhibit_starwrite", "exhibit_prompts",
                                          "exhibit_oblique", "exhibit_palettes", "exhibit_radio", "exhibit_writing", "exhibit_tidewatch",
                                          "exhibit_ramps", "exhibit_logbook"};

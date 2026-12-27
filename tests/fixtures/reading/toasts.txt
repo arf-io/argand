@@ -1,0 +1,5 @@
+text "The readings, under the cards."
+alert "Saved" = "The readings are kept."
+  button "Dismiss"
+alert "Wind" = "Gusts to 31 km/h."
+  button "Dismiss"

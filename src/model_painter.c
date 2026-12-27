@@ -1,6 +1,6 @@
 /* Models drawn with the processor: triangles, lines and points into pixels, with a depth for each. The model view uses
  * it where there is no graphics processor. argand_spatial_rasterize is the exact one; this is the one for moving pictures. */
-#include <argand/model_view.h>
+#include "model_shapes_internal.h"
 
 #include "allocator.h"
 #include "color_internal.h"
@@ -19,6 +19,7 @@ typedef struct Model {
     float *depth;
     size_t depth_capacity;
     uint8_t encoded[LIGHT_STEPS];
+    const ModelMirror *mirror;      /* argand_model_painter_mirror's; NULL without one. */
 } Model;
 ARGAND_DECLARE_ALIGNMENT(Model);
 ARGAND_DECLARE_ALIGNMENT(Corner);
@@ -84,6 +85,7 @@ typedef struct Job {
     ArgandRgba *pixels;
     float tint[3];
     bool lit;
+    const ModelMirror *mirror;
 } Job;
 
 static void by(const float m[16], const float v[3], float out[4])
@@ -148,9 +150,9 @@ static void triangle(const Job *job, const Seen *a, const Seen *b, const Seen *c
     const int y0 = first(top, rows), y1 = last(bottom, rows);
     if (y0 > y1) return;
     /* The side that is seen is the lit one: the plane of the triangle turned to the eye says which way the normals go. */
-    float turned[3][3];
+    float turned[3][3] = {{0}};
     bool flat = true;
-    if (job->lit) {
+    if (job->lit || job->mirror) {
         const float u[3] = {b->eye[0] - a->eye[0], b->eye[1] - a->eye[1], b->eye[2] - a->eye[2]};
         const float v[3] = {c->eye[0] - a->eye[0], c->eye[1] - a->eye[1], c->eye[2] - a->eye[2]};
         float side[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
@@ -162,7 +164,7 @@ static void triangle(const Job *job, const Seen *a, const Seen *b, const Seen *c
         }
         flat = !memcmp(turned[0], turned[1], sizeof turned[0]) && !memcmp(turned[0], turned[2], sizeof turned[0]);
     }
-    const float same = job->lit && flat ? level_of(job, turned[0]) : 1;
+    const float same = !job->lit ? 1 : flat ? level_of(job, turned[0]) : 1;
     const bool plain = !memcmp(a->light, b->light, sizeof a->light) && !memcmp(a->light, c->light, sizeof a->light);
     const ArgandRgba whole = ink(job, a->light, same);
     /* The share of each corner at a pixel, a step to the right, and a row down. */
@@ -193,18 +195,28 @@ static void triangle(const Job *job, const Seen *a, const Seen *b, const Seen *c
             const float z = z0 + z_right * (float)x;
             if (!(z < depth[x])) continue;
             depth[x] = z;
-            if (plain && flat) { pixels[x] = whole; continue; }
+            if (plain && flat && !job->mirror) { pixels[x] = whole; continue; }
             float w[3], sum = 0;
             for (int i = 0; i < 3; ++i) { w[i] = (share[i] + right[i] * (float)x) * p[i].w; sum += w[i]; }
             sum = 1 / sum;
             float light[3], level = same;
             for (int k = 0; k < 3; ++k) light[k] = (a->light[k] * w[0] + b->light[k] * w[1] + c->light[k] * w[2]) * sum;
+            float n[3] = {turned[0][0], turned[0][1], turned[0][2]};
             if (!flat) {
-                float n[3];
                 for (int k = 0; k < 3; ++k) n[k] = turned[0][k] * w[0] + turned[1][k] * w[1] + turned[2][k] * w[2];
                 const float length = root_of(dot(n, n));
                 if (length > 0) for (int k = 0; k < 3; ++k) n[k] /= length;
-                level = level_of(job, n);
+                if (job->lit) level = level_of(job, n);
+            }
+            if (job->mirror) {
+                float at[3], shown[3];
+                for (int k = 0; k < 3; ++k) {
+                    at[k] = (a->eye[k] * w[0] + b->eye[k] * w[1] + c->eye[k] * w[2]) * sum;
+                    shown[k] = light[k] * level;
+                }
+                argand_model_mirror_shine(job->mirror, at, n, light, shown);
+                pixels[x] = ink(job, shown, 1);
+                continue;
             }
             pixels[x] = ink(job, light, level);
         }
@@ -267,6 +279,12 @@ static void line(const Job *job, Seen a, Seen b)
         const float t = steps ? from + (to - from) * (float)i / (float)steps : from, wa = (1 - t) * p.w, wb = t * q.w, sum = 1 / (wa + wb);
         float light[3];
         for (int k = 0; k < 3; ++k) light[k] = (a.light[k] * wa + b.light[k] * wb) * sum;
+        if (job->mirror) {          /* Its normal is that of one face from end to end. */
+            float at[3], own[3];
+            for (int k = 0; k < 3; ++k) at[k] = (a.eye[k] * wa + b.eye[k] * wb) * sum;
+            memcpy(own, light, sizeof own);
+            argand_model_mirror_shine(job->mirror, at, a.normal, own, light);
+        }
         dot_at(job, (int)floor_of(p.x + dx * t), (int)floor_of(p.y + dy * t), p.z + (q.z - p.z) * t, ink(job, light, 1));
     }
 }
@@ -278,7 +296,9 @@ static void point(const Job *job, const Seen *s)
     const uint32_t wide = job->view->point ? job->view->point : 1;
     const float left = round_of(p.x - (float)wide / 2), top = round_of(p.y - (float)wide / 2);
     if (!(left > -65536 && left < 65536 && top > -65536 && top < 65536)) return;
-    const ArgandRgba color = ink(job, s->light, 1);
+    float light[3] = {s->light[0], s->light[1], s->light[2]};
+    if (job->mirror) argand_model_mirror_shine(job->mirror, s->eye, s->normal, s->light, light);
+    const ArgandRgba color = ink(job, light, 1);
     for (uint32_t y = 0; y < wide; ++y)
         for (uint32_t x = 0; x < wide; ++x) dot_at(job, (int)left + (int)x, (int)top + (int)y, p.z, color);
 }
@@ -297,7 +317,7 @@ static ArgandResult draw(void *context, void *model, const ArgandPaintedView *vi
         if (!m->depth) return ARGAND_RESULT_ALLOCATION_FAILED;
     }
     for (size_t i = 0; i < count; ++i) { pixels[i] = view->background; m->depth[i] = 1; }       /* The furthest plane. */
-    Job job = {.model = m, .view = view, .pixels = pixels, .lit = view->light[0] != 0 || view->light[1] != 0 || view->light[2] != 0};
+    Job job = {.model = m, .view = view, .pixels = pixels, .lit = view->light[0] != 0 || view->light[1] != 0 || view->light[2] != 0, .mirror = m->mirror};
     job.tint[0] = (float)argand_srgb_decode_byte(view->tint.red);
     job.tint[1] = (float)argand_srgb_decode_byte(view->tint.green);
     job.tint[2] = (float)argand_srgb_decode_byte(view->tint.blue);
@@ -311,6 +331,8 @@ static ArgandResult draw(void *context, void *model, const ArgandPaintedView *vi
     }
     return ARGAND_RESULT_OK;
 }
+
+void argand_model_painter_mirror(void *model, const ModelMirror *mirror) { ((Model *)model)->mirror = mirror; }
 
 ArgandShaderPainter argand_model_painter(const ArgandAllocator *allocator)
 {

@@ -128,19 +128,19 @@ static void read_rooms(const ArgandJson *json, uint32_t rooms)
 
 void looks_open(void)
 {
-    const bool anonymous = getenv("AK_ANONYMOUS") != NULL;
+    const bool anonymous = getenv("ARGAND_KIT_ANONYMOUS") != NULL;
     memset(&kept, 0, sizeof kept);
-    if (ak_app_headless() && !anonymous) return;
+    if (argand_kit_app_headless() && !anonymous) return;
     char folder[900];
-#if defined(AK_WEB_PAGE) || defined(__wasm__)
+#if defined(ARGAND_KIT_WEB_PAGE) || defined(__wasm__)
     (void)snprintf(folder, sizeof folder, "/gallery");
 #else
-    if (!ak_data_folder(anonymous ? "gallery-anonymous" : "gallery", folder, sizeof folder)) return;
+    if (!argand_kit_data_folder(anonymous ? "gallery-anonymous" : "gallery", folder, sizeof folder)) return;
 #endif
     (void)snprintf(kept.path, sizeof kept.path, "%s/looks.json", folder);
     size_t bytes;
     bool there;
-    char *text = ak_file_read(kept.path, FILE_LIMIT, &bytes, &there);
+    char *text = argand_kit_file_read(kept.path, FILE_LIMIT, &bytes, &there);
     if (!there) return;
     ArgandJson *json = NULL;
     const ArgandJsonLimits limits = {.bytes = FILE_LIMIT, .tokens = 1 << 14, .depth = 8};
@@ -198,7 +198,7 @@ static void save(void)
     (void)argand_json_write_end(w);
     (void)argand_json_write_end(w);
     const ArgandByteView text = argand_json_writer_view(w);
-    if (argand_json_writer_status(w) == ARGAND_RESULT_OK && !ak_file_write(kept.path, text.data, text.count) && getenv("AK_TRACE"))
+    if (argand_json_writer_status(w) == ARGAND_RESULT_OK && !argand_kit_file_write(kept.path, text.data, text.count) && getenv("ARGAND_KIT_TRACE"))
         fprintf(stderr, "looks: %s cannot be written\n", kept.path);
     argand_json_writer_destroy(w);
 }

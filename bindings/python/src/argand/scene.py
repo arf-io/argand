@@ -666,12 +666,13 @@ class Scene(CallbackOwner):
             self._raise(result)
             return Frame(self._tree, self._tree._revision)
 
-    def dispatch(self, at, value, *, reserved=(), traverse_focus=False):
-        """Route one input through the tree, then turn the intents it raised into scene events."""
+    def dispatch(self, at, value, *, reserved=(), traverse_focus=False, clipboard=False):
+        """Route one input through the tree, then turn the intents it raised into scene events. With `clipboard` the
+        copy, cut and select-all keys work where no component uses them; `tree.copied` has the text."""
         owners, event, key_text = value._native(at)
         chords = ffi.new("ArgandKeyChord[]", [{"key": key, "modifiers": modifiers} for key, modifiers in reserved])
         policy = ffi.new("ArgandDispatchPolicy *", {"reserved": chords, "reserved_count": len(chords),
-                                                   "traverse_focus": traverse_focus})
+                                                   "traverse_focus": traverse_focus, "clipboard": clipboard})
         with self._lock:
             out = ffi.new("ArgandDispatchResult *")
             out.target.slot = 2**32 - 1
@@ -679,7 +680,7 @@ class Scene(CallbackOwner):
             delivery = None
             if out.target.slot != 2**32 - 1:
                 delivery = Dispatch(self._tree._node(out.target), bool(out.reserved), bool(out.consumed),
-                                    bool(out.text_delivered))
+                                    bool(out.text_delivered), bool(out.copied))
             self._after()
             self._raise(result)
             return delivery
@@ -696,6 +697,11 @@ class Scene(CallbackOwner):
     def help(self):
         """Every registered op with its fields, and every registered callback, as a dict."""
         return json.loads(self._write(lib.argand_scene_help))
+
+    def blank(self):
+        """The parts that the scene has and its last picture does not show, as a list of dicts with `id`, `op`, `why`
+        ("no-room" or "nothing-drawn") and `bounds` ([column, row, columns, rows]). Render first."""
+        return json.loads(self._write(lib.argand_scene_blank))
 
     def snapshot(self):
         """The whole model and runtime state as JSON bytes; `restore` puts it back."""

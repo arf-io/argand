@@ -2,11 +2,11 @@
 
 import unittest
 
-from argand import CallError, Component, Tree
+from argand import CallError, Component, NativeError, Tree
 from argand.raw import lib
 from argand.surface import OffscreenFrame, Surface
-from argand.text_effect import (EffectOrder, GlyphEffect, GlyphEffectKind, Schedule, TextEffect, Visibility,
-                                  paint)
+from argand.text_effect import (EffectOrder, Extra, GlyphEffect, GlyphEffectKind, Leg, Light, Place, Schedule, Sparks,
+                                  TextEffect, TextPath, Visibility, Waypoint, paint)
 
 RED = (255, 0, 0, 255)
 
@@ -36,6 +36,27 @@ class TextEffectTests(unittest.TestCase):
                       motion=lib.ARGAND_MOTION_REDUCED)
             self.assertEqual(row[:2], [".", ""])
             self.assertEqual(frame.cell((0, 0)).owner, 88)
+
+    def test_letters_leave_their_place_and_come_home(self):
+        # The effect and the rows of languages() in tests/consumer/text_path.c.
+        effect = TextEffect(path=TextPath(start=Waypoint(offset=(4, 0)), shown=True,
+                                          legs=(Leg(duration_us=100, glyphs=("x",), colors=(RED,)), Leg(duration_us=100))),
+                            sparks=Sparks(count=1, every=2, life_us=100, speed=.001, glyphs=("^",)),
+                            extras=(Extra(glyphs=("|",), writes=True, offset=(6, 0)),))
+        with OffscreenFrame(8, 1) as frame:
+            for at, row in ((50, "    xx |"), (150, "  ab   |"), (250, "^b      "), (300, "ab      ")):
+                for x in range(8):
+                    frame.set_glyph((x, 0), " ", 1, RED, owner=88)
+                self.assertEqual("".join(run(frame, Surface.root(frame), "ab", effect, at)), row)
+        turned = TextEffect(order=EffectOrder.RANDOM, order_reverse=True, order_span_us=100, order_from=(-1, 0),
+                            path=TextPath(start=Waypoint(across=Place.BOX, share=(5, 0)), legs=(Leg(duration_us=10),)),
+                            light=Light(count=1, rest=1, color=(9, 9, 9, 0), open_us=5))
+        with OffscreenFrame(8, 1) as frame:
+            self.assertEqual("".join(run(frame, Surface.root(frame), "ab", turned, 400)), "ab")
+        for wrong in (TextEffect(path=TextPath(legs=(Leg(dim=2),))), TextEffect(light=Light(count=17)),
+                      TextEffect(sparks=Sparks(count=1, glyphs=("界",))), TextEffect(extras=(Extra(),))):
+            with OffscreenFrame(8, 1) as frame, self.assertRaises(NativeError):
+                run(frame, Surface.root(frame), "ab", wrong)
 
     def test_scramble_flipboard_and_clipping(self):
         combined, astronaut = "é", "👩‍🚀"

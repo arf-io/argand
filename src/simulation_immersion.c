@@ -2,13 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum {
-    HULL_CUTS = 4,
-    CUT_SUPPORT = ARGAND_HULL_MAX_TRIANGLES,
-    POLY_FACES = ARGAND_HULL_MAX_TRIANGLES+HULL_CUTS,
-    POLY_POINTS = ARGAND_HULL_MAX_VERTICES+HULL_CUTS*POLY_FACES,
-    POLY_CORNERS = (3+HULL_CUTS)*ARGAND_HULL_MAX_TRIANGLES+HULL_CUTS*(POLY_FACES+HULL_CUTS)
-};
+enum { HULL_CUTS = 4 };
 
 typedef struct ClipPlane {
     ArgandSpatialExact normal[3], bias;
@@ -29,24 +23,33 @@ typedef struct HullQuery {
     size_t count;
     HullWorkspace *workspace;
 } HullQuery;
-typedef struct PolyLine { uint16_t first, last; bool original; } PolyLine;
-typedef struct VertexSource { PolyLine line; uint16_t cut; } VertexSource;
-typedef struct PolyCorner { uint16_t point; PolyLine outgoing; } PolyCorner;
-typedef struct PolyFace { uint16_t begin, count, support; } PolyFace;
+typedef struct PolyLine { uint32_t first, last; bool original; } PolyLine;
+typedef struct VertexSource { PolyLine line; uint32_t cut; } VertexSource;
+typedef struct PolyCorner { uint32_t point; PolyLine outgoing; } PolyCorner;
+typedef struct PolyFace { uint32_t begin, count, support; } PolyFace;
 typedef struct PolyBoundary {
-    PolyFace faces[POLY_FACES];
-    PolyCorner corners[POLY_CORNERS];
+    PolyFace *faces;
+    PolyCorner *corners;
     size_t face_count, corner_count;
 } PolyBoundary;
 
 typedef struct Polyhedron {
-    VertexSource sources[POLY_POINTS];
+    VertexSource *sources;
     size_t point_count;
     PolyBoundary boundary;
     bool changed;
 } Polyhedron;
 
+typedef struct CuttingEdge { uint32_t first, last, at; } CuttingEdge;
+typedef struct CapEdge { uint32_t first, last; PolyLine line; } CapEdge;
+
+/* One block: the record, then the lists, each with room for this hull cut HULL_CUTS times. A cut adds a face, a
+ * vertex to each face at most, and a corner to each. */
 struct HullWorkspace {
+    size_t face_capacity, point_capacity, corner_capacity;
+    CuttingEdge *cutting;          /* face_capacity */
+    CapEdge *cap;                  /* corner_capacity */
+    signed char *side;             /* point_capacity */
     Polyhedron poly;
     PolyBoundary clipped;
     ClipPlane planes[HULL_CUTS];
@@ -56,10 +59,33 @@ struct HullWorkspace {
     ArgandHullTetraScratch tetrahedron;
 };
 
-typedef struct CuttingEdge { uint16_t first, last, at; } CuttingEdge;
-typedef struct CapEdge { uint16_t first, last; PolyLine line; } CapEdge;
-
 static ArgandResult measure_query(const HullQuery *query, ArgandHullMeasure *measure, ArgandHullRefinement *refinement);
+
+static HullWorkspace *workspace_create(const ArgandHull *hull)
+{
+    /* Wide enough for any hull that its 32-bit limits let through. */
+    const uint64_t triangles = hull->triangle_count, faces = triangles+HULL_CUTS;
+    const uint64_t points = hull->vertex_count+HULL_CUTS*faces;
+    const uint64_t corners = (3+HULL_CUTS)*triangles+HULL_CUTS*(faces+HULL_CUTS);
+    const uint64_t bytes = sizeof(HullWorkspace)+corners*(2*sizeof(PolyCorner)+sizeof(CapEdge))+
+        faces*(2*sizeof(PolyFace)+sizeof(CuttingEdge))+points*(sizeof(VertexSource)+sizeof(signed char));
+    if (corners>UINT32_MAX || (uint64_t)(size_t)bytes!=bytes) return NULL;
+    HullWorkspace *w = malloc((size_t)bytes);
+    if (!w) return NULL;
+    w->face_capacity = (size_t)faces;
+    w->point_capacity = (size_t)points;
+    w->corner_capacity = (size_t)corners;
+    /* Every list but the last holds 32-bit words and flags, so each ends where the next may begin. */
+    w->poly.boundary.corners = (PolyCorner *)(w+1);
+    w->clipped.corners = w->poly.boundary.corners+corners;
+    w->cap = (CapEdge *)(w->clipped.corners+corners);
+    w->poly.boundary.faces = (PolyFace *)(w->cap+corners);
+    w->clipped.faces = w->poly.boundary.faces+faces;
+    w->cutting = (CuttingEdge *)(w->clipped.faces+faces);
+    w->poly.sources = (VertexSource *)(w->cutting+faces);
+    w->side = (signed char *)(w->poly.sources+points);
+    return w;
+}
 
 static void local_plane(const ArgandSpatialTransform *pose, ArgandVec3 origin, ArgandVec3 point,
                         const ArgandSpatialExact normal[3], ClipPlane *plane)
@@ -92,18 +118,18 @@ static void hull_polyhedron(const ArgandHull *hull, Polyhedron *poly)
     poly->boundary.face_count = hull->triangle_count;
     poly->boundary.corner_count = 3*hull->triangle_count;
     for (size_t i=0;i<hull->triangle_count;++i) {
-        poly->boundary.faces[i] = (PolyFace){(uint16_t)(3*i),3,(uint16_t)i};
+        poly->boundary.faces[i] = (PolyFace){(uint32_t)(3*i),3,(uint32_t)i};
         const uint32_t *v = hull->triangles[i].indices;
         for (unsigned j=0;j<3;++j) {
-            const uint16_t first = (uint16_t)v[j], last = (uint16_t)v[(j+1)%3];
+            const uint32_t first = (uint32_t)v[j], last = (uint32_t)v[(j+1)%3];
             poly->boundary.corners[3*i+j] = (PolyCorner){first,{first,last,true}};
         }
     }
 }
 
-static const ClipPlane *support_plane(const HullClip *clip, uint16_t index, ClipPlane *scratch)
+static const ClipPlane *support_plane(const HullClip *clip, uint32_t index, ClipPlane *scratch)
 {
-    if (index>=CUT_SUPPORT) return clip->planes+(index-CUT_SUPPORT);
+    if (index>=clip->hull->triangle_count) return clip->planes+(index-clip->hull->triangle_count);
     const uint32_t *v = clip->hull->triangles[index].indices;
     const ArgandVec3 *p = clip->hull->vertices;
     argand_hull_normal(p[v[0]],p[v[1]],p[v[2]],scratch->normal);
@@ -170,8 +196,8 @@ static bool exact_vertex(const HullClip *clip, VertexSource source, ArgandHullEx
     return true;
 }
 
-static bool vertex_side(const Polyhedron *poly, const HullClip *clip, uint16_t cut,
-                        uint16_t at, signed char *side)
+static bool vertex_side(const Polyhedron *poly, const HullClip *clip, uint32_t cut,
+                        uint32_t at, signed char *side)
 {
     const ClipPlane *plane = clip->planes+cut;
     ArgandSpatialExact score;
@@ -189,53 +215,59 @@ static bool vertex_side(const Polyhedron *poly, const HullClip *clip, uint16_t c
     return true;
 }
 
-static bool cut_edge(Polyhedron *poly, uint16_t cut, PolyCorner a,
-                     uint16_t b, CuttingEdge *edges, size_t *count, uint16_t *at)
+static bool cut_edge(HullWorkspace *workspace, uint32_t cut, PolyCorner a,
+                     uint32_t b, size_t *count, uint32_t *at)
 {
-    const uint16_t first = a.point<b ? a.point : b, last = a.point<b ? b : a.point;
+    Polyhedron *poly = &workspace->poly;
+    CuttingEdge *edges = workspace->cutting;
+    const uint32_t first = a.point<b ? a.point : b, last = a.point<b ? b : a.point;
     for (size_t i=0;i<*count;++i) {
         if (edges[i].first==first && edges[i].last==last) {
             *at = edges[i].at;
             return true;
         }
     }
-    if (*count>=POLY_FACES || poly->point_count>=POLY_POINTS) return false;
-    *at = (uint16_t)poly->point_count++;
+    if (*count>=workspace->face_capacity || poly->point_count>=workspace->point_capacity) return false;
+    *at = (uint32_t)poly->point_count++;
     poly->sources[*at] = (VertexSource){a.outgoing,cut};
     edges[(*count)++] = (CuttingEdge){first,last,*at};
     return true;
 }
 
-static bool append_corner(PolyBoundary *boundary, PolyCorner corner)
+static bool append_corner(HullWorkspace *workspace, PolyCorner corner)
 {
-    if (boundary->corner_count>=POLY_CORNERS) return false;
+    PolyBoundary *boundary = &workspace->clipped;
+    if (boundary->corner_count>=workspace->corner_capacity) return false;
     boundary->corners[boundary->corner_count++] = corner;
     return true;
 }
 
-static bool finish_face(PolyBoundary *boundary, size_t start, uint16_t support)
+static bool finish_face(HullWorkspace *workspace, size_t start, uint32_t support)
 {
+    PolyBoundary *boundary = &workspace->clipped;
     const size_t count = boundary->corner_count-start;
     if (count<3) {
         boundary->corner_count = start;
         return true;
     }
-    if (boundary->face_count>=POLY_FACES) return false;
-    boundary->faces[boundary->face_count++] = (PolyFace){(uint16_t)start,(uint16_t)count,support};
+    if (boundary->face_count>=workspace->face_capacity) return false;
+    boundary->faces[boundary->face_count++] = (PolyFace){(uint32_t)start,(uint32_t)count,support};
     return true;
 }
 
-static ARGAND_SIMULATION_NOINLINE bool join_cap(PolyBoundary *boundary, const signed char *side, uint16_t support)
+static ARGAND_SIMULATION_NOINLINE bool join_cap(HullWorkspace *workspace, uint32_t support)
 {
     /* Each retained face contributes its on-plane edges. Cancel edges shared
      * by two faces and traverse the remaining boundary in reverse winding. */
-    CapEdge edges[POLY_CORNERS];
+    const PolyBoundary *boundary = &workspace->clipped;
+    const signed char *side = workspace->side;
+    CapEdge *edges = workspace->cap;
     size_t count = 0;
     for (size_t i=0;i<boundary->face_count;++i) {
         const PolyFace face = boundary->faces[i];
         const PolyCorner *v = boundary->corners+face.begin;
         for (unsigned j=0;j<face.count;++j) {
-            const uint16_t a = v[j].point, b = v[(j+1)%face.count].point;
+            const uint32_t a = v[j].point, b = v[(j+1)%face.count].point;
             if (side[a] || side[b]) continue;
             size_t k = 0;
             while (k<count && (edges[k].first!=a || edges[k].last!=b)) ++k;
@@ -245,25 +277,26 @@ static ARGAND_SIMULATION_NOINLINE bool join_cap(PolyBoundary *boundary, const si
     }
     if (count<3) return false;
     const size_t start = boundary->corner_count;
-    const uint16_t first = edges[count-1].first;
-    uint16_t corner = first;
+    const uint32_t first = edges[count-1].first;
+    uint32_t corner = first;
     do {
         size_t i = 0;
         while (i<count && edges[i].first!=corner) ++i;
-        if (i==count || !append_corner(boundary,(PolyCorner){corner,edges[i].line})) return false;
+        if (i==count || !append_corner(workspace,(PolyCorner){corner,edges[i].line})) return false;
         corner = edges[i].last;
         edges[i] = edges[--count];
     } while (corner!=first);
-    return !count && boundary->corner_count-start>=3 && finish_face(boundary,start,support);
+    return !count && boundary->corner_count-start>=3 && finish_face(workspace,start,support);
 }
 
-static bool clip_polyhedron(Polyhedron *poly, const HullClip *clip, uint16_t cut)
+static bool clip_polyhedron(Polyhedron *poly, const HullClip *clip, uint32_t cut)
 {
-    signed char side[POLY_POINTS];
+    HullWorkspace *workspace = clip->workspace;
+    signed char *side = workspace->side;
     for (size_t i=0;i<poly->point_count;++i) side[i] = 2;
     bool inside = false, outside = false;
     for (size_t i=0;i<poly->boundary.corner_count;++i) {
-        const uint16_t v = poly->boundary.corners[i].point;
+        const uint32_t v = poly->boundary.corners[i].point;
         if (side[v]==2 && !vertex_side(poly,clip,cut,v,&side[v])) return false;
         inside = inside || side[v]<0;
         outside = outside || side[v]>0;
@@ -277,12 +310,11 @@ static bool clip_polyhedron(Polyhedron *poly, const HullClip *clip, uint16_t cut
     if (!outside) return true;
     poly->changed = true;
 
-    PolyBoundary *clipped = &clip->workspace->clipped;
+    PolyBoundary *clipped = &workspace->clipped;
     clipped->face_count = 0;
     clipped->corner_count = 0;
-    CuttingEdge edges[POLY_FACES];
     size_t edge_count = 0;
-    const uint16_t support = CUT_SUPPORT+cut;
+    const uint32_t support = (uint32_t)clip->hull->triangle_count+cut;
     for (size_t i=0;i<poly->boundary.face_count;++i) {
         const PolyFace face = poly->boundary.faces[i];
         const PolyCorner *v = poly->boundary.corners+face.begin;
@@ -290,24 +322,24 @@ static bool clip_polyhedron(Polyhedron *poly, const HullClip *clip, uint16_t cut
         const PolyLine cap = {face.support,support,false};
         for (unsigned j=0;j<face.count;++j) {
             const PolyCorner a = v[j];
-            const uint16_t b = v[(j+1)%face.count].point;
+            const uint32_t b = v[(j+1)%face.count].point;
             const int first = side[a.point], last = side[b];
             if (first<=0) {
                 const PolyLine outgoing = !first && last>0 ? cap : a.outgoing;
-                if (!append_corner(clipped,(PolyCorner){a.point,outgoing})) return false;
+                if (!append_corner(workspace,(PolyCorner){a.point,outgoing})) return false;
             }
             if (first*last<0) {
-                uint16_t at;
+                uint32_t at;
                 const PolyLine outgoing = first>0 ? a.outgoing : cap;
-                if (!cut_edge(poly,cut,a,b,edges,&edge_count,&at) ||
-                    !append_corner(clipped,(PolyCorner){at,outgoing}))
+                if (!cut_edge(workspace,cut,a,b,&edge_count,&at) ||
+                    !append_corner(workspace,(PolyCorner){at,outgoing}))
                     return false;
                 side[at] = 0;
             }
         }
-        if (!finish_face(clipped,start,face.support)) return false;
+        if (!finish_face(workspace,start,face.support)) return false;
     }
-    if (!join_cap(clipped,side,support)) return false;
+    if (!join_cap(workspace,support)) return false;
     poly->boundary.face_count = clipped->face_count;
     poly->boundary.corner_count = clipped->corner_count;
     memcpy(poly->boundary.faces,clipped->faces,clipped->face_count*sizeof(clipped->faces[0]));
@@ -315,7 +347,7 @@ static bool clip_polyhedron(Polyhedron *poly, const HullClip *clip, uint16_t cut
     return true;
 }
 
-static bool read_vertex(const Polyhedron *poly, const HullClip *clip, uint16_t at, ArgandHullExactVertex *out)
+static bool read_vertex(const Polyhedron *poly, const HullClip *clip, uint32_t at, ArgandHullExactVertex *out)
 {
     if (at>=clip->hull->vertex_count) return exact_vertex(clip,poly->sources[at],out);
     argand_simulation_exact_vec(clip->hull->vertices[at],out->coordinate);
@@ -327,7 +359,7 @@ static bool measure_polyhedron(const Polyhedron *poly, const HullClip *clip, Arg
                                 ArgandHullRefinement *refinement)
 {
     if (!poly->boundary.face_count) return true;
-    const uint16_t anchor = poly->boundary.corners[0].point;
+    const uint32_t anchor = poly->boundary.corners[0].point;
     if (!poly->changed) {
         if (refinement) return argand_hull_refine_add(refinement,&clip->hull->six_volume);
         const ArgandVec3 *points = clip->hull->vertices;
@@ -472,20 +504,29 @@ static ArgandResult immerse_plane(const HullQuery *query, ArgandHullMeasure *mea
         ARGAND_RESULT_OK : ARGAND_RESULT_OUT_OF_RANGE;
 }
 
-static bool valid_water(const ArgandWaterTriangle *triangles, size_t count, int *orientation)
+typedef struct WaterProjection { ArgandPoint points[3], low, high; } WaterProjection;
+
+/* Triangles whose bounds do no more than touch have disjoint interiors: the exact test is for the rest. */
+static bool bounds_meet(const WaterProjection *a, const WaterProjection *b)
 {
-    ArgandPoint projected[ARGAND_WATER_MAX_TRIANGLES][3];
+    return a->low.x<b->high.x && b->low.x<a->high.x && a->low.y<b->high.y && b->low.y<a->high.y;
+}
+
+static bool valid_water(const ArgandWaterTriangle *triangles, size_t count, WaterProjection *projected, int *orientation)
+{
     for (size_t i=0;i<count;++i) {
         for (unsigned j=0;j<3;++j) {
             const ArgandVec3 p = triangles[i].vertices[j];
             if (!argand_simulation_vector(p)) return false;
-            projected[i][j] = (ArgandPoint){p.x,p.z};
+            projected[i].points[j] = (ArgandPoint){p.x,p.z};
         }
-        const ArgandPoint *p = projected[i];
+        const ArgandPoint *p = projected[i].points;
+        projected[i].low = (ArgandPoint){fmin(p[0].x,fmin(p[1].x,p[2].x)),fmin(p[0].y,fmin(p[1].y,p[2].y))};
+        projected[i].high = (ArgandPoint){fmax(p[0].x,fmax(p[1].x,p[2].x)),fmax(p[0].y,fmax(p[1].y,p[2].y))};
         orientation[i] = argand_hull_orientation_2d(p[0],p[1],p[2]);
         if (!orientation[i]) return false;
         for (size_t j=0;j<i;++j) {
-            if (argand_hull_overlap_2d(projected[i],projected[j])) return false;
+            if (bounds_meet(&projected[i],&projected[j]) && argand_hull_overlap_2d(p,projected[j].points)) return false;
         }
     }
     return true;
@@ -513,7 +554,7 @@ static bool clip_water_column(const HullQuery *query, size_t index,
             argand_spatial_exact_negate(&normal[2]);
         }
         local_plane(query->pose,hull->origin,a,normal,planes+i);
-        if (!clip_polyhedron(poly,&clip,(uint16_t)i)) return false;
+        if (!clip_polyhedron(poly,&clip,(uint32_t)i)) return false;
         if (!poly->boundary.face_count) return true;
     }
     ArgandSpatialExact normal[3];
@@ -536,7 +577,7 @@ static ArgandResult measure_query(const HullQuery *query, ArgandHullMeasure *mea
 static ArgandResult query_immersion(HullQuery *query, ArgandHullImmersion *value)
 {
     if (query->plane || query->count) {
-        query->workspace = malloc(sizeof(*query->workspace));
+        query->workspace = workspace_create(query->hull);
         if (!query->workspace) return ARGAND_RESULT_ALLOCATION_FAILED;
     }
     ArgandHullMeasure measure = {0};
@@ -582,18 +623,28 @@ ArgandResult argand_hull_immerse_water(const ArgandHull *hull, const ArgandFloat
                                        const ArgandWaterTriangle *triangles, size_t count, ArgandHullImmersion *out)
 {
     if (!hull || !body || !out || (count && !triangles)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (count>ARGAND_WATER_MAX_TRIANGLES) return ARGAND_RESULT_OUT_OF_RANGE;
+    WaterProjection stock_projected[ARGAND_WATER_MAX_TRIANGLES], *projected = stock_projected;
+    int stock_orientation[ARGAND_WATER_MAX_TRIANGLES], *orientation = stock_orientation;
+    if (count>ARGAND_WATER_MAX_TRIANGLES) {
+        if (count>SIZE_MAX/(sizeof(*projected)+sizeof(*orientation))) return ARGAND_RESULT_ALLOCATION_FAILED;
+        projected = malloc(count*(sizeof(*projected)+sizeof(*orientation)));
+        if (!projected) return ARGAND_RESULT_ALLOCATION_FAILED;
+        orientation = (int *)(projected+count);
+    }
     fenv_t saved;
-    if (!argand_begin_standard_fp(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
-    int orientation[ARGAND_WATER_MAX_TRIANGLES];
-    if (!valid_water(triangles,count,orientation))
-        return argand_simulation_finish(&saved,ARGAND_RESULT_INVALID_ARGUMENT);
-    ArgandSpatialTransform pose;
     ArgandHullImmersion value;
-    ArgandResult status = argand_hull_body_transform(body,&pose);
-    HullQuery query = {.hull=hull,.pose=&pose,.triangles=triangles,.orientation=orientation,.count=count};
-    if (status == ARGAND_RESULT_OK) status = query_immersion(&query,&value);
-    status = argand_simulation_finish(&saved,status);
+    ArgandResult status = ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
+    if (argand_begin_standard_fp(&saved)) {
+        status = ARGAND_RESULT_INVALID_ARGUMENT;
+        if (valid_water(triangles,count,projected,orientation)) {
+            ArgandSpatialTransform pose;
+            status = argand_hull_body_transform(body,&pose);
+            HullQuery query = {.hull=hull,.pose=&pose,.triangles=triangles,.orientation=orientation,.count=count};
+            if (status == ARGAND_RESULT_OK) status = query_immersion(&query,&value);
+        }
+        status = argand_simulation_finish(&saved,status);
+    }
+    if (projected!=stock_projected) free(projected);
     if (status == ARGAND_RESULT_OK) *out = value;
     return status;
 }

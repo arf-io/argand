@@ -86,9 +86,90 @@ int main(int argc, char **argv)
           !invalid.capabilities.bracketed_paste && invalid.capabilities.color == report.capabilities.color);
 
     const ArgandTerminalCapabilities caps = report.capabilities;
-    fprintf(stderr, "%d %d %d %d %d %d %d %d %d %d\n", report.input_tty, report.output_tty,
+    fprintf(stderr, "%d %d %d %d %d %d %d %d %d %d %u\n", report.input_tty, report.output_tty,
             report.host_available, caps.interactive, caps.color, caps.utf8, (caps.glyphs & ARGAND_GLYPH_SET_BRAILLE) != 0,
-            (caps.glyphs & ARGAND_GLYPH_SET_HALF_BLOCKS) != 0, caps.pointer, caps.bracketed_paste);
+            (caps.glyphs & ARGAND_GLYPH_SET_HALF_BLOCKS) != 0, caps.pointer, caps.bracketed_paste, (unsigned)caps.letters);
+    /* Which marks of letters each kind of terminal is said to show; where output is no terminal, none. */
+    static const struct { const char *term; uint32_t letters; } kinds[] = {
+        {"xterm-256color", ARGAND_LETTERS_ALL}, {"tmux", ARGAND_LETTERS_ALL}, {"alacritty", ARGAND_LETTERS_ALL}, {"foot-direct", ARGAND_LETTERS_ALL},
+        {"xterm-kitty", ARGAND_LETTERS_ALL}, {"wezterm", ARGAND_LETTERS_ALL}, {"konsole-256color", ARGAND_LETTERS_ALL}, {"st-256color", ARGAND_LETTERS_ALL},
+        {"screen-256color", ARGAND_LETTERS_BOLD | ARGAND_LETTERS_UNDERLINE}, {"rxvt-unicode", ARGAND_LETTERS_BOLD | ARGAND_LETTERS_UNDERLINE},
+        {"putty", ARGAND_LETTERS_BOLD | ARGAND_LETTERS_UNDERLINE}, {"vt100", ARGAND_LETTERS_BOLD | ARGAND_LETTERS_UNDERLINE},
+        {"vt220", ARGAND_LETTERS_BOLD | ARGAND_LETTERS_UNDERLINE}, {"ansi", ARGAND_LETTERS_BOLD | ARGAND_LETTERS_UNDERLINE},
+        {"linux", ARGAND_LETTERS_BOLD}, {"dumb", 0}, {"", 0}, {"something-else", ARGAND_LETTERS_BOLD | ARGAND_LETTERS_UNDERLINE},
+    };
+    for (size_t i = 0; i < sizeof kinds / sizeof *kinds; ++i) {
+        const ArgandPosixTerminalHints kind = {.term = kinds[i].term, .locale = "C.UTF-8"};
+        ArgandPosixTerminalReport said;
+        CHECK(argand_posix_terminal_probe(-1, 1, &kind, &said) == ARGAND_RESULT_OK);
+        CHECK(said.capabilities.letters == (report.output_tty ? kinds[i].letters : 0u));
+    }
+    /* The colors of every kind of terminal, and why. */
+    enum { TRUE = ARGAND_COLOR_TRUECOLOR, SOME = ARGAND_COLOR_INDEXED, FEW = ARGAND_COLOR_SIXTEEN, NONE = ARGAND_COLOR_MONO };
+#define NAMED(term) term, NULL, NULL, NULL, false, ARGAND_COLORS_AUTO
+    static const struct {
+        const char *term, *color_term, *program, *version;
+        bool no_color;
+        ArgandColorChoice choice;
+        int color;
+        ArgandColorReason why;
+        bool ask;
+    } table[] = {
+        /* A name that says 256 is the name of nearly every terminal with every color, and all that arrives over SSH. */
+        {NAMED("xterm-256color"), TRUE, ARGAND_COLOR_BY_DEFAULT, true}, {NAMED("xterm"), TRUE, ARGAND_COLOR_BY_DEFAULT, true},
+        {NAMED("tmux-256color"), TRUE, ARGAND_COLOR_BY_DEFAULT, true}, {NAMED("screen-256color"), TRUE, ARGAND_COLOR_BY_DEFAULT, true},
+        {NAMED("st-256color"), TRUE, ARGAND_COLOR_BY_DEFAULT, true}, {NAMED("rxvt-unicode-256color"), TRUE, ARGAND_COLOR_BY_DEFAULT, true},
+        {NAMED("something-else"), TRUE, ARGAND_COLOR_BY_DEFAULT, true}, {NAMED("vtxyz"), TRUE, ARGAND_COLOR_BY_DEFAULT, true},
+        {NAMED("alacritty"), TRUE, ARGAND_COLOR_BY_TERM, false}, {NAMED("xterm-kitty"), TRUE, ARGAND_COLOR_BY_TERM, false},
+        {NAMED("xterm-direct"), TRUE, ARGAND_COLOR_BY_TERM, false}, {NAMED("foot"), TRUE, ARGAND_COLOR_BY_TERM, false},
+        {NAMED("linux"), FEW, ARGAND_COLOR_BY_TERM, false}, {NAMED("ansi"), FEW, ARGAND_COLOR_BY_TERM, false},
+        {NAMED("cygwin"), FEW, ARGAND_COLOR_BY_TERM, false}, {NAMED("xterm-16color"), FEW, ARGAND_COLOR_BY_TERM, false},
+        {NAMED("vt100"), NONE, ARGAND_COLOR_BY_TERM, false}, {NAMED("vt220"), NONE, ARGAND_COLOR_BY_TERM, false},
+        {NAMED("xterm-mono"), NONE, ARGAND_COLOR_BY_TERM, false}, {NAMED("dumb"), NONE, ARGAND_COLOR_BY_OUTPUT, false},
+        {NAMED(""), NONE, ARGAND_COLOR_BY_OUTPUT, false}, {NAMED("unknown"), NONE, ARGAND_COLOR_BY_OUTPUT, false},
+        /* COLORTERM counts before a name, NO_COLOR before that, and what the person chose before all. */
+        {"xterm-256color", "truecolor", NULL, NULL, false, ARGAND_COLORS_AUTO, TRUE, ARGAND_COLOR_BY_COLORTERM, true},
+        {"vt100", "24Bit", NULL, NULL, false, ARGAND_COLORS_AUTO, TRUE, ARGAND_COLOR_BY_COLORTERM, true},
+        {"xterm-256color", "yes", NULL, NULL, false, ARGAND_COLORS_AUTO, TRUE, ARGAND_COLOR_BY_DEFAULT, true},
+        {"xterm-kitty", "truecolor", NULL, NULL, true, ARGAND_COLORS_AUTO, NONE, ARGAND_COLOR_BY_NO_COLOR, false},
+        {"xterm-256color", NULL, NULL, NULL, true, ARGAND_COLORS_TRUECOLOR, TRUE, ARGAND_COLOR_BY_CHOICE, false},
+        {"vt100", NULL, NULL, NULL, false, ARGAND_COLORS_TRUECOLOR, TRUE, ARGAND_COLOR_BY_CHOICE, false},
+        {"xterm-kitty", "truecolor", NULL, NULL, false, ARGAND_COLORS_256, SOME, ARGAND_COLOR_BY_CHOICE, false},
+        {"xterm-kitty", "truecolor", NULL, NULL, false, ARGAND_COLORS_16, FEW, ARGAND_COLOR_BY_CHOICE, false},
+        {"xterm-kitty", "truecolor", NULL, NULL, false, ARGAND_COLORS_NONE, NONE, ARGAND_COLOR_BY_CHOICE, false},
+        {"dumb", NULL, NULL, NULL, false, ARGAND_COLORS_TRUECOLOR, NONE, ARGAND_COLOR_BY_OUTPUT, false},
+        /* Apple's Terminal is known by its version, and not from within tmux. */
+        {"xterm-256color", NULL, "Apple_Terminal", "455.1", false, ARGAND_COLORS_AUTO, SOME, ARGAND_COLOR_BY_TERM_PROGRAM, false},
+        {"xterm-256color", NULL, "Apple_Terminal", "466", false, ARGAND_COLORS_AUTO, SOME, ARGAND_COLOR_BY_TERM_PROGRAM, false},
+        {"xterm-256color", NULL, "Apple_Terminal", "470", false, ARGAND_COLORS_AUTO, TRUE, ARGAND_COLOR_BY_DEFAULT, true},
+        {"xterm-256color", NULL, "Apple_Terminal", "99999999999999999999", false, ARGAND_COLORS_AUTO, TRUE, ARGAND_COLOR_BY_DEFAULT, true},
+        {"xterm-256color", NULL, "Apple_Terminal", NULL, false, ARGAND_COLORS_AUTO, TRUE, ARGAND_COLOR_BY_DEFAULT, true},
+        {"xterm-256color", NULL, "iTerm.app", "3.5", false, ARGAND_COLORS_AUTO, TRUE, ARGAND_COLOR_BY_DEFAULT, true},
+        {"tmux-256color", NULL, "Apple_Terminal", "455.1", false, ARGAND_COLORS_AUTO, TRUE, ARGAND_COLOR_BY_DEFAULT, true},
+    };
+    for (size_t i = 0; i < sizeof table / sizeof *table; ++i) {
+        const ArgandPosixTerminalHints kind = {.term = table[i].term, .color_term = table[i].color_term, .locale = "C.UTF-8", .no_color = table[i].no_color,
+                                               .colors = table[i].choice, .term_program = table[i].program, .term_program_version = table[i].version};
+        ArgandPosixTerminalReport said;
+        CHECK(argand_posix_terminal_probe(report.input_tty ? 0 : -1, 1, &kind, &said) == ARGAND_RESULT_OK);
+        const bool shown = report.output_tty;
+        if ((int)said.capabilities.color != (shown ? table[i].color : (int)NONE) || said.color_reason != (shown ? table[i].why : ARGAND_COLOR_BY_OUTPUT) ||
+            said.ask_color != (shown && report.input_tty && table[i].ask)) {
+            fprintf(stderr, "Colors of row %zu, TERM=%s: %d because of %s, asks %d\n", i, table[i].term, said.capabilities.color, argand_color_reason_name(said.color_reason), said.ask_color);
+            return EXIT_FAILURE;
+        }
+    }
+    const ArgandPosixTerminalHints wrong = {.term = "xterm", .colors = (ArgandColorChoice)(ARGAND_COLORS_NONE + 1)};
+    CHECK(argand_posix_terminal_probe(-1, 1, &wrong, &invalid) == ARGAND_RESULT_INVALID_ARGUMENT);
+    ArgandColorChoice read = ARGAND_COLORS_16;
+    CHECK(argand_color_choice_parse("lots", &read) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY && read == ARGAND_COLORS_16);
+    CHECK(argand_color_choice_parse(NULL, &read) == ARGAND_RESULT_INVALID_ARGUMENT && argand_color_choice_parse("16", NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
+    for (int i = ARGAND_COLORS_AUTO; i <= ARGAND_COLORS_NONE; ++i)
+        CHECK(argand_color_choice_parse(argand_color_choice_name((ArgandColorChoice)i), &read) == ARGAND_RESULT_OK && (int)read == i);
+    CHECK(argand_color_choice_parse("24bit", &read) == ARGAND_RESULT_OK && read == ARGAND_COLORS_TRUECOLOR);
+    CHECK(argand_color_choice_parse("indexed", &read) == ARGAND_RESULT_OK && read == ARGAND_COLORS_256);
+    CHECK(argand_color_choice_parse("mono", &read) == ARGAND_RESULT_OK && read == ARGAND_COLORS_NONE);
+    CHECK(!argand_color_choice_name((ArgandColorChoice)99) && !argand_color_reason_name((ArgandColorReason)99));
     const ArgandMotionPolicy motion = full ? ARGAND_MOTION_FULL : ARGAND_MOTION_REDUCED;
     ArgandRgba colors[ARGAND_XTERM256_COLORS];
     ArgandPaletteView palette = {0};

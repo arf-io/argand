@@ -407,7 +407,7 @@ fn a_pressed_status_action_raises_an_intent_decoded_from_a_borrowed_event_view()
         button: raw::ARGAND_BUTTON_PRIMARY,
         pressed: raw::ARGAND_BUTTON_PRIMARY,
         has_position: true,
-        modifiers: 0,
+        ..Default::default()
     };
     let routed = tree
         .dispatch(

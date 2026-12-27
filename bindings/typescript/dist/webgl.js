@@ -261,7 +261,7 @@ function ours() {
     return shared;
 }
 
-// The imports of apps/kit/ak_web.c. state.memory is the program's memory. A number above 0 is a program or a model, and the
+// The imports of apps/kit/kit_web.c. state.memory is the program's memory. A number above 0 is a program or a model, and the
 // others say why there is none.
 const UNSUPPORTED = -1, AT_FAULT = -2, FAILED = -3;
 export function painterImports(state, find = ours) {

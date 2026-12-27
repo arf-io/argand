@@ -59,3 +59,32 @@ test("graph snapshots and mounted selection preserve stable IDs and publication"
     tree.close();
   }
 });
+
+test("an edge looks its own way, and a light goes along it", async t => {
+  const sdk = await loadArgand(wasm);
+  if (!sdk.availableComponents.includes("graph")) return t.skip("graph is not in this build");
+  const red = [255, 0, 0, 255], white = [255, 255, 255, 255];
+  const look = { edge: 7n, color: red, weight: 2, label: "calls", pulseUs: 1900000n, pulsePhase: 0, pulseColor: white };
+  const graph = {
+    nodes: [{ id: 1n, pinned: true, position: { x: 0, y: 0.5 } }, { id: 2n, pinned: true, position: { x: 1, y: 0.5 } }],
+    edges: [{ id: 7n, source: 1n, target: 2n }],
+    edgeLooks: [look],
+  };
+  const tree = sdk.createTree(), size = { columns: 21, rows: 1 };
+  try {
+    const node = tree.mountGraph(graph);
+    const row = () => Array.from({ length: 21 }, (_, x) => tree.frame.cell({ x, y: 0 }).glyph).join("");
+    tree.tick(0n);
+    tree.publish(size);
+    assert.equal(row(), "@*━━━━━ calls ━━━━━━@");
+    assert.deepEqual(tree.frame.cell({ x: 1, y: 0 }).style.foreground, white);
+    assert.deepEqual(tree.frame.cell({ x: 8, y: 0 }).style.foreground, red);
+    tree.tick(300000n);
+    tree.publish(size);
+    assert.equal(row(), "@━━━*━━ calls ━━━━━━@");
+    assert.throws(() => tree.setGraph(node, { ...graph, edgeLooks: [{ ...look, edge: 8n }] }), error => error.code === 1);
+    assert.throws(() => tree.setGraph(node, { ...graph, edgeLooks: [look, look] }), error => error.code === 1);
+  } finally {
+    tree.close();
+  }
+});

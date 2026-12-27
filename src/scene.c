@@ -1,6 +1,20 @@
 #include "scene_fields.h"
 
 #include <argand/animation.h>
+#include <argand/form.h>
+#include <argand/diff_view.h>
+#include <argand/lanes.h>
+#include <argand/menu.h>
+#include <argand/slider.h>
+#include <argand/modal.h>
+#include <argand/split.h>
+#include <argand/tabs.h>
+#include <argand/accordion.h>
+#include <argand/breadcrumb.h>
+#include <argand/pages.h>
+#include <argand/reading.h>
+#include <argand/tooltip.h>
+#include <argand/table.h>
 
 #include <stdio.h>
 #include <stdarg.h>
@@ -26,6 +40,12 @@ static const ArgandSceneField common_fields[] = {
      .help = "Keep the element's colors, and those of what is in it, when the scene is shown through a color map: for a swatch, whose color is what it shows. Absent selects the op's own default: true for a color picker.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
     {.name = "paintHook", .type = ARGAND_SCENE_CALLBACK, .flags = ARGAND_SCENE_NULLABLE, .minimum = 0, .maximum = 0, .choices = "paint-hook", .fallback = NULL,
      .help = "A registered paint hook installed on the element's node.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
+    {.name = "tip", .type = ARGAND_SCENE_STRING, .flags = 0, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
+     .help = "A tip shown beside the element when the pointer rests on it, by the nearest tooltip element it is inside.",
+     .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
+    {.name = "says", .type = ARGAND_SCENE_STRING, .flags = 0, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL,
+     .help = "What the element is called when the screen is read as text: for a drawing, or in place of its own words. Nothing is drawn differently.",
+     .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
     {.name = "material", .type = ARGAND_SCENE_RESOURCE, .flags = ARGAND_SCENE_NULLABLE, .minimum = 0, .maximum = 0, .choices = "material", .fallback = NULL,
      .help = "A material resource coloring the node (its paint hook); not with paintHook.", .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0},
 };
@@ -324,6 +344,7 @@ static void kept_hide(ArgandScene *s, Model *m, const char *id)
 void scene_model_destroy(ArgandScene *s, Model *m)
 {
     if (!m) return;
+    scene_terminal_forget(s, m);
     argand_store_destroy(m->store);
     for (uint32_t i = 0; i < m->meta_count; i++) {
         argand_heap_free(&s->allocator, m->meta[i].bind_element);
@@ -389,6 +410,7 @@ ArgandResult scene_model_clone(ArgandScene *s, const Model *src, Model **out)
     Model *m = (Model *)argand_heap_zalloc(&s->allocator, sizeof *m);
     if (!m) return ARGAND_RESULT_ALLOCATION_FAILED;
     *m = *src;
+    m->writes = NULL;
     m->focus = NULL;
     m->store = NULL;
     m->kept = NULL;
@@ -571,6 +593,10 @@ ArgandResult argand_scene_register(ArgandScene *scene, const ArgandSceneOp *op)
     if (existing) {
         existing->op = *op;
         existing->op.name = existing->name;
+        for (size_t i = 0; i < scene->model->element_count; i++) {
+            Element *e = scene->model->elements[i];
+            if (!strcmp(e->op, op->name)) e->collects = op->collect != NULL;
+        }
         return ARGAND_RESULT_OK;
     }
     if (scene->op_count == scene->op_capacity) {
@@ -614,11 +640,6 @@ ArgandResult argand_scene_unregister(ArgandScene *scene, const char *name)
 static CallbackEntry *find_callback(const ArgandScene *s, const char *name)
 {
     for (size_t i = 0; i < s->callback_count; i++) if (!strcmp(s->callbacks[i].name, name)) return &s->callbacks[i];
-    /* A document of an earlier version names the stock formulas so. */
-    static const char before[] = "nocturne-";  /* earlier */
-    if (strncmp(name, before, sizeof before - 1)) return NULL;
-    for (size_t i = 0; i < s->callback_count; i++)
-        if (s->callbacks[i].stock && !strncmp(s->callbacks[i].name, "argand-", 7) && !strcmp(s->callbacks[i].name + 7, name + sizeof before - 1)) return &s->callbacks[i];
     return NULL;
 }
 
@@ -653,6 +674,16 @@ static void own_begin(ArgandScene *s)
 static void own_end(ArgandScene *s)
 {
     if (!--s->own_depth) s->own_parts += s->tree->parts - s->own_from;
+}
+
+/* The scene goes on in another tree, whose parts are counted from nothing. Returns the count for the one before, for a
+ * scene that has to go back to it. */
+static uint64_t take_tree(ArgandScene *s, ArgandTree *tree, uint64_t own_parts)
+{
+    const uint64_t before = s->own_parts;
+    s->tree = tree;
+    s->own_parts = own_parts;
+    return before;
 }
 
 /* A callback field: a name, or {"callback": name, "params": JSON}. */
@@ -1085,7 +1116,33 @@ typedef struct Resolve {
     ArgandJsonWriter *out;
     const char *at;
     bool element;   /* Element fields accept expressions everywhere. */
+    bool drawn;     /* A material, a hook or a formula draws the element: it needs no ink of ours. */
+    bool stock;     /* What is resolved is a field's own ink, which may name roles. */
+    bool beyond;    /* A spring took one of its numbers past the keys of its track. */
 } Resolve;
+
+/* An ink that a field takes when the document names none is written in roles of the scene's palette ("$text"), as a
+ * pack's colors are. */
+static bool names_role(const ArgandSceneField *f)
+{
+    return f->fallback && (f->type == ARGAND_SCENE_COLOR || (f->type == ARGAND_SCENE_OBJECT && f->fields == style_fields)) && strstr(f->fallback, "\"$");
+}
+
+/* The palette a scene is made in: the one its look names, else the first, as for a placed component. */
+static ArgandResult write_role(Resolve *r, const ArgandJson *j, uint32_t token)
+{
+    ArgandPagePalette page;
+    const char *const made = r->model->look.made;
+    if (!scene_named_palette(made[0] ? made : "velvet", &page)) return scene_fail(r->scene, r->at, "The scene's palette is unknown");
+    for (int i = 0; i < ARGAND_PAGE_ROLES; i++) {
+        char name[16], color[8];
+        snprintf(name, sizeof name, "$%s", argand_page_role_name((ArgandPageRole)i));
+        if (!argand_json_string_equal(j, token, name)) continue;
+        snprintf(color, sizeof color, "#%02x%02x%02x", page.roles[i].red, page.roles[i].green, page.roles[i].blue);
+        return argand_json_write_text(r->out, color);
+    }
+    return scene_fail(r->scene, r->at, "Invalid field fallback");
+}
 
 static ArgandResult resolve_object(Resolve *r, const ArgandSceneField *fields, size_t count, const ArgandSceneField *extra,
                                    size_t extra_count, const ArgandJson *j, uint32_t token);
@@ -1103,7 +1160,9 @@ static ArgandResult resolve_channel(Resolve *r, const ArgandJson *j, uint32_t to
     ArgandResult result = argand_json_writer_create(argand_allocator_arg(&s->allocator), 0, &w);
     Model *saved = s->eval;
     s->eval = r->model;
+    s->hold = true;
     if (!result) result = argand_expression_evaluate(e, r->model->store, NULL, scene_host(s), w);
+    s->hold = false;
     s->eval = saved;
     argand_expression_destroy(e);
     ArgandJson *value = NULL;
@@ -1118,6 +1177,7 @@ static ArgandResult resolve_channel(Resolve *r, const ArgandJson *j, uint32_t to
 /* A moving color as a plain one: every channel and the alpha a number. */
 static ArgandResult resolve_color(Resolve *r, const ArgandJson *j, uint32_t token)
 {
+    if (r->stock) return write_role(r, j, token);
     if (!color_moves(j, token)) return argand_json_write_raw(r->out, argand_json_span(j, token));
     argand_json_write_begin(r->out, '{');
     for (uint32_t key = argand_json_first(j, token); key != ARGAND_JSON_NONE; key = argand_json_after(j, token, key)) {
@@ -1136,6 +1196,20 @@ static ArgandResult resolve_color(Resolve *r, const ArgandJson *j, uint32_t toke
     return argand_json_write_end(r->out);
 }
 
+/* What a spring took past a field's least or greatest value stands there; what nobody moved is refused as ever. */
+static ArgandResult bring_inside(ArgandScene *s, const ArgandSceneField *f, ArgandJsonWriter *w, ArgandJson **value)
+{
+    const ArgandJsonToken *t = argand_json_token(*value, 0);
+    if ((f->type != ARGAND_SCENE_NUMBER && f->type != ARGAND_SCENE_INTEGER) || !(f->flags & ARGAND_SCENE_BOUNDED) ||
+        t->type != ARGAND_JSON_NUMBER || (t->number >= f->minimum && t->number <= f->maximum)) return ARGAND_RESULT_OK;
+    const double inside = t->number < f->minimum ? f->minimum : f->maximum;
+    argand_json_destroy(*value);
+    *value = NULL;
+    argand_json_writer_reset(w);
+    const ArgandResult result = argand_json_write_number(w, inside);
+    return result ? result : parse(s, argand_json_writer_view(w), value);
+}
+
 static ArgandResult resolve_value(Resolve *r, const ArgandSceneField *f, const ArgandJson *j, uint32_t token)
 {
     ArgandScene *s = r->scene;
@@ -1148,11 +1222,16 @@ static ArgandResult resolve_value(Resolve *r, const ArgandSceneField *f, const A
         ArgandResult result = argand_json_writer_create(argand_allocator_arg(&s->allocator), 0, &w);
         Model *saved = s->eval;
         s->eval = r->model;
+        s->beyond = false;
         if (!result) result = argand_expression_evaluate(e, r->model->store, NULL, scene_host(s), w);
         s->eval = saved;
         argand_expression_destroy(e);
         ArgandJson *value = NULL;
         if (!result) result = parse(s, argand_json_writer_view(w), &value);
+        if (!result && s->beyond) {
+            r->beyond = true;
+            result = bring_inside(s, f, w, &value);
+        }
         argand_json_writer_destroy(w);
         if (result) return scene_fail(s, r->at, "Expression evaluation failed");
         Validate v = {s, r->model, false, false};
@@ -1223,6 +1302,15 @@ static ArgandResult resolve_value(Resolve *r, const ArgandSceneField *f, const A
     return argand_json_write_raw(r->out, argand_json_span(j, token));
 }
 
+/* A part with two inks (a bar and what is left of it) gets both or none: one that names the first has said how it
+ * looks. */
+static bool inks_named(const ArgandSceneField *table, size_t count, const ArgandSceneField *field, const ArgandJson *j, uint32_t token)
+{
+    for (size_t i = 0; field->type == ARGAND_SCENE_OBJECT && i < count; i++)
+        if (table[i].type == ARGAND_SCENE_OBJECT && names_role(&table[i]) && argand_json_field(j, token, table[i].name) != ARGAND_JSON_NONE) return true;
+    return false;
+}
+
 static ArgandResult resolve_object(Resolve *r, const ArgandSceneField *fields, size_t count, const ArgandSceneField *extra,
                                    size_t extra_count, const ArgandJson *j, uint32_t token)
 {
@@ -1238,12 +1326,15 @@ static ArgandResult resolve_object(Resolve *r, const ArgandSceneField *fields, s
                 argand_json_write_key(r->out, f->name);
                 const ArgandResult result = resolve_value(r, f, j, at);
                 if (result) return result;
-            } else if (f->fallback) {
+            } else if (f->fallback && !(names_role(f) && (r->drawn || inks_named(table, n, f, j, token)))) {
                 ArgandJson *fallback;
                 if (parse(r->scene, (ArgandByteView){f->fallback, strlen(f->fallback)}, &fallback))
                     return scene_fail(r->scene, r->at, "Invalid field fallback");
                 argand_json_write_key(r->out, f->name);
+                const bool stock = r->stock;
+                r->stock = names_role(f);
                 const ArgandResult result = resolve_value(r, f, fallback, 0);
+                r->stock = stock;
                 argand_json_destroy(fallback);
                 if (result) return result;
             }
@@ -1552,6 +1643,15 @@ const ArgandSceneCallback *argand_scene_context_callback(ArgandSceneContext *c, 
     return use_callback(c->scene, name);
 }
 
+const ArgandSceneCallback *scene_known_callback(ArgandSceneContext *c, ArgandSceneArg arg)
+{
+    char name[96];
+    if (!c || !arg_token(arg) || !callback_name(arg.args->json, arg.token, name, sizeof name, NULL)) return NULL;
+    return argand_scene_find_callback(c->scene, name);
+}
+
+const Resource *scene_resource_at(const Model *m, const ArgandJson *j, uint32_t token) { return find_resource_at(m, j, token); }
+
 static ArgandResult instantiate(ArgandScene *s, Instances *into, const ArgandSceneArgs *element, const ArgandSceneCallback *cb,
                                 const ArgandJson *j, uint32_t params, void **out)
 {
@@ -1719,9 +1819,10 @@ static ArgandResult kept_run(ArgandScene *s, Model *m, const Kept *k, const Elem
     ArgandResult r = parse(s, (ArgandByteView){k->command, strlen(k->command)}, &j);
     if (r) return r;
     char name[96];
-    char *at = (char *)argand_heap_alloc(&s->allocator, strlen(k->id) + 9);
+    const size_t room = strlen(k->id) + 9;
+    char *at = (char *)argand_heap_alloc(&s->allocator, room);
     if (!at) { argand_json_destroy(j); return ARGAND_RESULT_ALLOCATION_FAILED; }
-    sprintf(at, "element %s", k->id);
+    snprintf(at, room, "element %s", k->id);
     const OpEntry *op = argand_json_string(j, argand_json_field(j, 0, "op"), name, sizeof name, NULL) ? NULL : find_op(s, name);
     if (op && (!e || !strcmp(e->op, op->name))) r = run_element(s, m, op, j, 0, at);
     argand_heap_free(&s->allocator, at);
@@ -1863,6 +1964,7 @@ static ArgandResult run_element_as(ArgandScene *s, Model *m, const OpEntry *op, 
     }
     argand_json_destroy(e->args);
     e->args = merged;
+    e->collects = op->op.collect != NULL;
     e->dynamic = v.found;
     e->dirty = true;
     e->authored_us = m->time;
@@ -1930,15 +2032,21 @@ static bool names_resource(const ArgandSceneField *f, const ArgandJson *j, uint3
     }
 }
 
+/* An element's own fields and those that all have: a material is one of the second kind. */
+static bool fields_name(const OpEntry *op, const ArgandJson *j, const char *id)
+{
+    return object_names(op->op.fields, op->op.field_count, j, 0, id) || object_names(common_fields, COMMON_COUNT, j, 0, id);
+}
+
 static bool element_names(ArgandScene *s, const Element *e, const char *id)
 {
     const OpEntry *op = find_op(s, e->op);
     if (!op) return false;
-    if (object_names(op->op.fields, op->op.field_count, e->args, 0, id)) return true;
+    if (fields_name(op, e->args, id)) return true;
     if (!e->realized) return false;
     ArgandJson *resolved;
     if (parse(s, (ArgandByteView){e->realized, strlen(e->realized)}, &resolved)) return false;
-    const bool named = object_names(op->op.fields, op->op.field_count, resolved, 0, id);
+    const bool named = fields_name(op, resolved, id);
     argand_json_destroy(resolved);
     return named;
 }
@@ -1980,7 +2088,7 @@ static ArgandResult run_resource_as(ArgandScene *s, Model *m, const OpEntry *op,
     if (!existing && m->resource_count >= s->options.resources) return scene_fail(s, at, "Resource capacity reached");
     ArgandJsonWriter *w;
     if ((r = argand_json_writer_create(argand_allocator_arg(&s->allocator), 0, &w))) return r;
-    Resolve resolve = {s, m, w, at, false};
+    Resolve resolve = {.scene = s, .model = m, .out = w, .at = at};
     ArgandJson *normal = NULL;
     r = resolve_object(&resolve, op->op.fields, op->op.field_count, resource_fields, RESOURCE_COUNT, j, token);
     if (!r) r = parse(s, argand_json_writer_view(w), &normal);
@@ -1988,7 +2096,7 @@ static ArgandResult run_resource_as(ArgandScene *s, Model *m, const OpEntry *op,
     if (r) return r;
     ArgandSceneArgs args = {s, normal, 0, op->op.fields, op->op.field_count, NULL, 0, 0, false};
     Instances made = {NULL, 0};
-    ArgandSceneContext context = {s, m, at, NULL, {0}, &args, false, &made, NULL, true};
+    ArgandSceneContext context = {s, m, at, NULL, {0}, &args, false, &made, NULL, true, 0};
     use_op(s, op);
     own_begin(s);
     if (op->op.check) r = op->op.check(&context, &args, op->op.user);
@@ -2014,9 +2122,7 @@ static ArgandResult run_resource_as(ArgandScene *s, Model *m, const OpEntry *op,
         for (size_t i = 0; i < m->element_count; i++) {
             Element *e = m->elements[i];
             if (!element_names(s, e, id)) continue;
-            e->dirty = true;
-            argand_heap_free(&s->allocator, e->realized);
-            e->realized = NULL;
+            e->dirty = e->renew = true;
         }
         return ARGAND_RESULT_OK;
     }
@@ -2085,7 +2191,7 @@ ArgandResult scene_run(ArgandScene *s, Model *m, const ArgandJson *j, uint32_t t
         ArgandJson *normal = NULL;
         if (!r) r = argand_json_writer_create(argand_allocator_arg(&s->allocator), 0, &w);
         if (!r) {
-            Resolve resolve = {s, m, w, at, false};
+            Resolve resolve = {.scene = s, .model = m, .out = w, .at = at};
             r = resolve_object(&resolve, op->op.fields, op->op.field_count, NULL, 0, j, token);
         }
         if (!r) r = parse(s, argand_json_writer_view(w), &normal);
@@ -2094,7 +2200,7 @@ ArgandResult scene_run(ArgandScene *s, Model *m, const ArgandJson *j, uint32_t t
             ArgandSceneArgs args = {s, normal, 0, op->op.fields, op->op.field_count, NULL, 0, 0, false};
             /* Ops also see the command as written: fallbacks are additions. */
             args.json = normal;
-            ArgandSceneContext context = {s, m, at, NULL, {0}, &args, false, NULL, NULL, false};
+            ArgandSceneContext context = {s, m, at, NULL, {0}, &args, false, NULL, NULL, false, 0};
             use_op(s, op);
             own_begin(s);
             if (op->op.check) r = op->op.check(&context, &args, op->op.user);
@@ -2254,6 +2360,40 @@ ArgandResult scene_check_field(ArgandScene *s, Model *m, const char *opname, con
     return validate_field(&v, &plain, j, token, at);
 }
 
+static bool drawn_by_other(const Element *e)
+{
+    static const char *const by[] = {"material", "paintHook", "ink", "samplePaint"};
+    for (size_t i = 0; i < sizeof by / sizeof *by; i++) {
+        const ArgandJsonToken *t = argand_json_token(e->args, argand_json_field(e->args, 0, by[i]));
+        if (t && t->type != ARGAND_JSON_NULL) return true;
+    }
+    return false;
+}
+
+/* A bar cannot be fuller than full: the value a spring took past the element's own maximum stands at it. */
+static ArgandResult keep_to_maximum(ArgandScene *s, ArgandJsonWriter *w)
+{
+    ArgandJson *j;
+    ArgandResult r = parse(s, argand_json_writer_view(w), &j);
+    if (r) return r;
+    const uint32_t value = argand_json_field(j, 0, "value"), most = argand_json_field(j, 0, "maximum");
+    if (value != ARGAND_JSON_NONE && most != ARGAND_JSON_NONE && argand_json_token(j, value)->type == ARGAND_JSON_NUMBER &&
+        argand_json_token(j, most)->type == ARGAND_JSON_NUMBER && argand_json_token(j, value)->number > argand_json_token(j, most)->number) {
+        argand_json_writer_reset(w);
+        argand_json_write_begin(w, '{');
+        for (uint32_t key = argand_json_first(j, 0); key != ARGAND_JSON_NONE; key = argand_json_after(j, 0, key)) {
+            char name[96];
+            argand_json_string(j, key, name, sizeof name, NULL);
+            argand_json_write_key(w, name);
+            argand_json_write_raw(w, argand_json_span(j, key + 1 == value ? most : key + 1));
+        }
+        argand_json_write_end(w);
+        r = argand_json_writer_status(w);
+    }
+    argand_json_destroy(j);
+    return r;
+}
+
 static ArgandResult element_resolve(ArgandScene *s, Model *m, Element *e, char **out)
 {
     const OpEntry *op = find_op(s, e->op);
@@ -2263,8 +2403,9 @@ static ArgandResult element_resolve(ArgandScene *s, Model *m, Element *e, char *
     if (r) return r;
     char at[SCENE_ERROR_BYTES];
     snprintf(at, sizeof at, "element %s", e->id);
-    Resolve resolve = {s, m, w, at, true};
+    Resolve resolve = {.scene = s, .model = m, .out = w, .at = at, .element = true, .drawn = drawn_by_other(e)};
     r = resolve_object(&resolve, op->op.fields, op->op.field_count, common_fields, COMMON_COUNT, e->args, 0);
+    if (!r && resolve.beyond) r = keep_to_maximum(s, w);
     if (!r && scene_styles_any(s, m)) r = apply_styles(s, m, e, op, w, at);
     if (!r) {
         const ArgandByteView v = argand_json_writer_view(w);
@@ -2280,6 +2421,29 @@ static ArgandNodeId parent_node(ArgandScene *s, Model *m, const Element *e)
     (void)s;
     const Element *p = scene_element(m, e->parent);
     return p ? p->node : (ArgandNodeId){0};
+}
+
+/* An element's tip goes to the nearest tooltip element it is inside; a tip with none around it is refused. */
+static ArgandResult apply_tip(ArgandScene *s, Model *m, const Element *e, const ArgandSceneArgs *args, const char *at)
+{
+    const ArgandSceneArg tip = argand_scene_get(args, "tip");
+    const Element *host = scene_element(m, e->parent);
+    while (host && strcmp(host->op, "tooltip")) host = scene_element(m, host->parent);
+    if (!host || !node_alive(s, host->node))
+        return argand_scene_present(tip) ? scene_fail(s, at, "A tip shows only inside a tooltip element") : ARGAND_RESULT_OK;
+    const ArgandByteView text = argand_scene_present(tip) ? argand_scene_text(tip) : (ArgandByteView){0};
+    return argand_tooltip_set(s->tree, host->node, e->node, text) ? scene_fail(s, at, "Tip rejected") : ARGAND_RESULT_OK;
+}
+
+/* The name an element gives itself; one that the program gave its node stays while the scene says none. */
+static ArgandResult apply_name(ArgandScene *s, Element *e, const ArgandSceneArgs *args, const char *at)
+{
+    const ArgandSceneArg says = argand_scene_get(args, "says");
+    if (!e->says && !argand_scene_present(says)) return ARGAND_RESULT_OK;
+    if (argand_tree_set_name(s->tree, e->node, argand_scene_present(says) ? argand_scene_text(says) : (ArgandByteView){0}))
+        return scene_fail(s, at, "Name rejected");
+    e->says = argand_scene_present(says);
+    return ARGAND_RESULT_OK;
 }
 
 static ArgandResult property_value(ArgandScene *s, ArgandNodeId node, const ArgandSceneField *f, const ArgandJson *j, uint32_t token,
@@ -2390,8 +2554,8 @@ static void write_value(ArgandJsonWriter *w, ArgandValue v)
 
 /* A property-backed field writes only when its resolved value changes:
  * otherwise the node keeps what input made of it, and the op is handed the
- * live value, so updating other fields keeps the state. */
-static char *keep_live(ArgandScene *s, const OpEntry *op, const Element *e, const char *resolved)
+ * live value, so updating other fields keeps the state. Those that input changed are marked in moved. */
+static char *keep_live(ArgandScene *s, const OpEntry *op, const Element *e, const char *resolved, uint32_t *moved)
 {
     if (e->fresh || !e->realized || !node_alive(s, e->node)) return NULL;
     bool any = false;
@@ -2415,7 +2579,11 @@ static char *keep_live(ArgandScene *s, const OpEntry *op, const Element *e, cons
             }
             if (argand_tree_property_get(s->tree, (ArgandPropertyRef){.node = e->node, .id = f->property}, &v)) continue;
             argand_json_write_key(w, f->name);
+            const size_t from = argand_json_writer_view(w).count;
             write_value(w, v);
+            const ArgandByteView now = argand_json_writer_view(w);
+            const ArgandByteView said = a == ARGAND_JSON_NONE ? (ArgandByteView){0} : argand_json_span(before, a);
+            if (now.count - from != said.count || memcmp(now.data + from, said.data, said.count)) *moved |= 1u << f->property;
             changed = true;
         }
         for (uint32_t key = argand_json_first(after, 0); key != ARGAND_JSON_NONE; key = argand_json_after(after, 0, key)) {
@@ -2440,6 +2608,23 @@ static char *keep_live(ArgandScene *s, const OpEntry *op, const Element *e, cons
     argand_json_destroy(before);
     argand_json_destroy(after);
     return out;
+}
+
+uint32_t scene_said_anew(const ArgandSceneContext *c, const char *const *names, unsigned count)
+{
+    const Element *e = c->element;
+    const uint32_t all = (1u << count) - 1;
+    ArgandJson *before;
+    if (e->fresh || !e->realized || !node_alive(c->scene, e->node)) return all;
+    if (parse(c->scene, (ArgandByteView){e->realized, strlen(e->realized)}, &before)) return all;
+    uint32_t bits = 0;
+    for (unsigned i = 0; i < count; i++) {
+        const uint32_t a = argand_json_field(before, 0, names[i]), b = argand_json_field(c->args->json, c->args->object, names[i]);
+        const bool none = a == ARGAND_JSON_NONE || b == ARGAND_JSON_NONE;
+        if (none ? a != b : !argand_json_equal(before, a, c->args->json, b)) bits |= 1u << i;
+    }
+    argand_json_destroy(before);
+    return bits;
 }
 
 static ArgandResult realize_parts(ArgandScene *s, Model *m, Element *e, const char *resolved);
@@ -2468,7 +2653,8 @@ static ArgandResult realize_parts(ArgandScene *s, Model *m, Element *e, const ch
 {
     const OpEntry *op = find_op(s, e->op);
     ArgandJson *json;
-    char *kept = keep_live(s, op, e, resolved);
+    uint32_t moved = 0;
+    char *kept = keep_live(s, op, e, resolved, &moved);
     ArgandResult r = parse(s, kept ? (ArgandByteView){kept, strlen(kept)} : (ArgandByteView){resolved, strlen(resolved)}, &json);
     argand_heap_free(&s->allocator, kept);
     if (r) return r;
@@ -2476,7 +2662,7 @@ static ArgandResult realize_parts(ArgandScene *s, Model *m, Element *e, const ch
     snprintf(at, sizeof at, "element %s", e->id);
     ArgandSceneArgs args = {s, json, 0, op->op.fields, op->op.field_count, NULL, 0, 0, false};
     Instances made = {NULL, 0};
-    ArgandSceneContext context = {s, m, at, e, parent_node(s, m, e), &args, false, &made, NULL, false};
+    ArgandSceneContext context = {s, m, at, e, parent_node(s, m, e), &args, false, &made, NULL, false, moved};
     if (e->fresh) e->node = (ArgandNodeId){0};
     const ArgandNodeId before = e->node;
     use_op(s, op);
@@ -2518,6 +2704,8 @@ static ArgandResult realize_parts(ArgandScene *s, Model *m, Element *e, const ch
             e->hook = hook[0] ? dup(s, hook) : NULL;
         }
     }
+    if (!r) r = apply_tip(s, m, e, &args, at);
+    if (!r) r = apply_name(s, e, &args, at);
     if (!r) r = args_read(s, &args, at);
     if (!r) {
         scene_instances_drop(s, &e->instances);
@@ -2586,18 +2774,18 @@ static ArgandResult sync(ArgandScene *s, Model *m)
         if (!e->dirty && !e->dynamic && !e->fresh && !styled) continue;
         char *resolved = NULL;
         if ((r = element_resolve(s, m, e, &resolved))) break;
-        const bool same = e->realized && !strcmp(e->realized, resolved) && !e->fresh;
+        const bool same = e->realized && !strcmp(e->realized, resolved) && !e->fresh && !e->renew;
         if (!same) {
             e->attempted = true;
             realized = true;
             const OpEntry *op = find_op(s, e->op);
             if (!e->live_before && !e->fresh && node_alive(s, e->node)) e->live_before = live_props(s, op, e->node);
-            if (!property_only(s, op, e, resolved, &list, &count, &texts)) r = realize(s, m, e, resolved);
+            if (e->renew || !property_only(s, op, e, resolved, &list, &count, &texts)) r = realize(s, m, e, resolved);
         }
         if (!r) {
             argand_heap_free(&s->allocator, e->realized);
             e->realized = resolved;
-            e->dirty = false;
+            e->dirty = e->renew = false;
         } else argand_heap_free(&s->allocator, resolved);
     }
     if (!r && count && argand_tree_properties_apply(s->tree, list, count)) r = scene_fail(s, "$", "Element property write rejected");
@@ -2614,11 +2802,25 @@ static ArgandResult sync(ArgandScene *s, Model *m)
 }
 
 /* Remove nodes of committed elements the trial no longer has. */
+/* The element of this name, where a walk through another model's elements finds it: both have them in the same order, but
+ * for those that came or went. at is where the walk is in this one. */
+static Element *element_beside(const Model *m, const char *id, size_t *at)
+{
+    for (size_t tried = 0; tried < m->element_count; tried++) {
+        const size_t i = (*at + tried) % m->element_count;
+        if (strcmp(m->elements[i]->id, id)) continue;
+        *at = i + 1;
+        return m->elements[i];
+    }
+    return NULL;
+}
+
 static void remove_missing(ArgandScene *s, const Model *committed, const Model *trial)
 {
+    size_t at = 0;
     for (size_t i = 0; i < committed->element_count; i++) {
         const Element *e = committed->elements[i];
-        const Element *kept = scene_element(trial, e->id);
+        const Element *kept = element_beside(trial, e->id, &at);
         if (kept && same_node(kept->node, e->node)) continue;
         if (!kept && e->parent && !scene_element(trial, e->parent) && scene_element(committed, e->parent)) continue;
         if (node_alive(s, e->node)) argand_tree_remove(s->tree, e->node);
@@ -2628,16 +2830,18 @@ static void remove_missing(ArgandScene *s, const Model *committed, const Model *
 /* Put the tree back to the committed model after a failed sync. */
 static void restore_tree(ArgandScene *s, Model *committed, Model *trial)
 {
+    size_t at = 0;
     /* Nodes only the trial created go first. */
     for (size_t i = 0; i < trial->element_count; i++) {
         const Element *e = trial->elements[i];
-        const Element *was = scene_element(committed, e->id);
+        const Element *was = element_beside(committed, e->id, &at);
         if ((!was || !same_node(was->node, e->node)) && node_alive(s, e->node)) argand_tree_remove(s->tree, e->node);
     }
     s->restoring = true;
+    at = 0;
     for (size_t i = 0; i < committed->element_count; i++) {
         Element *e = committed->elements[i];
-        const Element *t = scene_element(trial, e->id);
+        const Element *t = element_beside(trial, e->id, &at);
         const bool touched = !t || t->attempted || !same_node(t->node, e->node);
         if (!node_alive(s, e->node)) e->fresh = true;
         /* Input-made state the trial overwrote comes back first. */
@@ -2701,10 +2905,11 @@ static void look_commit(ArgandScene *s, const SceneLook *look, ArgandColorMap *m
 static ArgandResult finish_fresh(ArgandScene *s, Model *trial)
 {
     ArgandTree *old = s->tree, *tree = NULL;
+    uint64_t old_parts = s->own_parts;
     ArgandColorMap *map = NULL;
     ArgandResult r = argand_tree_create(argand_allocator_arg(&s->allocator), &tree);
     if (!r) {
-        s->tree = tree;
+        old_parts = take_tree(s, tree, 0);
         scene_keep_look(tree, old);
         for (size_t i = 0; i < trial->element_count; i++) trial->elements[i]->fresh = true;
         r = scene_styles_tick(s, trial);
@@ -2712,7 +2917,7 @@ static ArgandResult finish_fresh(ArgandScene *s, Model *trial)
         if (!r) r = look_make(s, &trial->look, &map);
     }
     if (r) {
-        s->tree = old;
+        take_tree(s, old, old_parts);
         argand_tree_destroy(tree);
         if (!s->error[0]) scene_fail(s, "$", "Transaction failed");
         scene_model_destroy(s, trial);
@@ -2729,7 +2934,7 @@ static ArgandResult finish_fresh(ArgandScene *s, Model *trial)
     scene_model_destroy(s, s->model);
     s->model = trial;
     s->trial = NULL;
-    return ARGAND_RESULT_OK;
+    return scene_terminal_writes(s, trial);
 }
 
 /* What is kept for a hidden part can be something the part refuses once it
@@ -2773,7 +2978,7 @@ static ArgandResult finish(ArgandScene *s, Model *trial, ArgandResult r)
     scene_model_destroy(s, s->model);
     s->model = trial;
     s->trial = NULL;
-    return ARGAND_RESULT_OK;
+    return scene_terminal_writes(s, trial);
 }
 
 static ArgandResult begin(ArgandScene *s, Model **trial)
@@ -2879,6 +3084,25 @@ static bool still(const ArgandScene *s, const Model *m)
     return true;
 }
 
+/* Component output becomes events of the same transaction. */
+static ArgandResult collect(ArgandScene *scene, Model *t)
+{
+    ArgandResult r = ARGAND_RESULT_OK;
+    for (size_t i = 0; !r && i < t->element_count; i++) {
+        Element *e = t->elements[i];
+        if (!e->collects) continue;
+        const OpEntry *op = find_op(scene, e->op);
+        if (!op || !op->op.collect || e->fresh || !node_alive(scene, e->node)) continue;
+        char at[SCENE_ERROR_BYTES];
+        snprintf(at, sizeof at, "element %s", e->id);
+        ArgandSceneContext context = {scene, t, at, e, parent_node(scene, t, e), NULL, false, NULL, NULL, false, 0};
+        scene->deferred = true;
+        r = op->op.collect(&context, NULL, op->op.user);
+        scene->deferred = false;
+    }
+    return r;
+}
+
 /* With no value or component work to commit, advancing changes just the
  * clock. A node removed directly from the borrowed tree still needs sync. */
 static bool clock_only(ArgandScene *scene)
@@ -2891,7 +3115,7 @@ static bool clock_only(ArgandScene *scene)
         if (model->pending[i].used) return false;
     for (size_t i = 0; i < model->element_count; ++i) {
         const Element *element = model->elements[i];
-        if (element->dynamic || element->dirty || element->fresh || !node_alive(scene, element->node))
+        if (element->dynamic || element->dirty || element->fresh || element->collects || !node_alive(scene, element->node))
             return false;
     }
     return true;
@@ -2953,7 +3177,8 @@ ArgandResult argand_scene_advance(ArgandScene *scene, ArgandTimeUs now, ArgandMo
         const bool done = t->step >= desired;
         if (!r && done) {
             t->time = now;
-            r = scene_values_tick(scene, t);
+            r = collect(scene, t);
+            if (!r) r = scene_values_tick(scene, t);
         }
         scene->motion = motion;
         r = finish(scene, t, r);
@@ -3026,6 +3251,125 @@ static const char *control_name(ArgandControlEventKind kind)
     return (size_t)kind < sizeof names / sizeof *names ? names[kind] : "control";
 }
 
+/* What the document says of the mark, or what is in view now. The marks of a source are rows, and the host has those. */
+static ArgandResult lanes_payload(ArgandScene *scene, const Element *owner, ArgandLanesEvent event, ArgandJson **out)
+{
+    static const char *const said[] = {"id", "lane", "action"};
+    const bool viewed = event.kind == ARGAND_LANES_VIEWED, marked = event.kind <= ARGAND_LANES_POINTED && event.mark != ARGAND_LANES_NONE;
+    *out = NULL;
+    if ((!viewed && !marked) || !owner->realized) return ARGAND_RESULT_OK;
+    ArgandJson *has = NULL;
+    uint32_t mark = ARGAND_JSON_NONE;
+    if (marked) {
+        const ArgandResult r = parse(scene, (ArgandByteView){owner->realized, strlen(owner->realized)}, &has);
+        if (r) return r;
+        const uint32_t marks = argand_json_field(has, 0, "marks");
+        if (marks != ARGAND_JSON_NONE) mark = argand_json_first(has, marks);
+        for (uint32_t i = 0; i < event.mark && mark != ARGAND_JSON_NONE; i++) mark = argand_json_after(has, marks, mark);
+        if (mark == ARGAND_JSON_NONE) { argand_json_destroy(has); return ARGAND_RESULT_OK; }
+    }
+    ArgandJsonWriter *w = NULL;
+    ArgandResult r = argand_json_writer_create(argand_allocator_arg(&scene->allocator), 0, &w);
+    if (!r) {
+        argand_json_write_begin(w, '{');
+        if (viewed) {
+            argand_json_write_key(w, "start");
+            argand_json_write_number(w, event.start);
+            argand_json_write_key(w, "end");
+            argand_json_write_number(w, event.end);
+        }
+        for (size_t i = 0; marked && i < COUNT(said); i++) {
+            const uint32_t field = argand_json_field(has, mark, said[i]);
+            if (field == ARGAND_JSON_NONE) continue;
+            argand_json_write_key(w, said[i]);
+            argand_json_write_raw(w, argand_json_span(has, field));
+        }
+        r = argand_json_write_end(w);
+    }
+    if (!r) r = parse(scene, argand_json_writer_view(w), out);
+    argand_json_writer_destroy(w);
+    argand_json_destroy(has);
+    return r;
+}
+
+/* Which line or heading it is: where it was and is, and of which file. The texts are the document's. */
+static ArgandResult diff_payload(ArgandScene *scene, const Element *owner, ArgandDiffEvent event, ArgandJson **out)
+{
+    static const char *const kinds[] = {"same", "removed", "added"}, *const parts[] = {"changed", "unchanged", "file"};
+    const ArgandDiff *diff;
+    ArgandDiffSection section, file = {0};
+    ArgandDiffLine line = {0};
+    *out = NULL;
+    /* It may be over by the time this is told. */
+    if (argand_diff_view_diff(scene->tree, owner->node, &diff) || argand_diff_section(diff, event.section, &section)) return ARGAND_RESULT_OK;
+    const bool one = event.line != ARGAND_DIFF_NONE;
+    if (one && argand_diff_line(diff, event.line, &line)) return ARGAND_RESULT_OK;
+    for (uint32_t i = event.section + 1; i-- > 0;)
+        if (!argand_diff_section(diff, i, &file) && file.kind == ARGAND_DIFF_FILE) break; else file.title.count = 0;
+    ArgandJsonWriter *w = NULL;
+    ArgandResult r = argand_json_writer_create(argand_allocator_arg(&scene->allocator), 0, &w);
+    if (!r) {
+        const uint32_t before = one ? line.before : section.before, after = one ? line.after : section.after;
+        argand_json_write_begin(w, '{');
+        argand_json_write_key(w, "kind");
+        argand_json_write_text(w, one ? kinds[line.kind] : parts[section.kind]);
+        if (before) { argand_json_write_key(w, "before"); argand_json_write_number(w, before); }
+        if (after) { argand_json_write_key(w, "after"); argand_json_write_number(w, after); }
+        if (file.title.count) { argand_json_write_key(w, "file"); argand_json_write_string(w, file.title); }
+        r = argand_json_write_end(w);
+    }
+    if (!r) r = parse(scene, argand_json_writer_view(w), out);
+    argand_json_writer_destroy(w);
+    return r;
+}
+
+/* What a form's event says besides its number: the field by its name with what it holds, every field of a form that
+ * was sent, the field that was wrong with why. */
+static ArgandResult form_payload(ArgandScene *scene, ArgandNodeId form, ArgandFormEvent event, ArgandJson **out)
+{
+    ArgandFormState state;
+    ArgandFormValue held;
+    ArgandJsonWriter *w = NULL;
+    *out = NULL;
+    if (event.kind == ARGAND_FORM_CANCELLED || event.kind == ARGAND_FORM_STEPPED) return ARGAND_RESULT_OK;
+    ArgandResult r = argand_form_state(scene->tree, form, &state);
+    if (!r) r = argand_json_writer_create(argand_allocator_arg(&scene->allocator), 0, &w);
+    if (r) return r;
+    argand_json_write_begin(w, '{');
+    if (event.kind == ARGAND_FORM_SUBMITTED) {
+        argand_json_write_key(w, "values");
+        argand_json_write_begin(w, '{');
+        for (uint32_t i = 0; i < state.fields && !r; i++) {
+            r = argand_form_get(scene->tree, form, i, &held);
+            if (r) break;
+            char name[65];
+            memcpy(name, held.name.data, held.name.count);
+            name[held.name.count] = 0;
+            argand_json_write_key(w, name);
+            if (held.kind == ARGAND_FORM_TOGGLE) argand_json_write_bool(w, held.on);
+            else argand_json_write_string(w, held.text);
+        }
+        argand_json_write_end(w);
+    } else if (event.field < state.fields && !(r = argand_form_get(scene->tree, form, event.field, &held))) {
+        argand_json_write_key(w, "field");
+        argand_json_write_string(w, held.name);
+        if (event.kind == ARGAND_FORM_REFUSED) {
+            argand_json_write_key(w, "error");
+            argand_json_write_string(w, held.error);
+        } else if (held.kind == ARGAND_FORM_TOGGLE) {
+            argand_json_write_key(w, "on");
+            argand_json_write_bool(w, held.on);
+        } else if (held.kind != ARGAND_FORM_SECRET) {
+            argand_json_write_key(w, "text");
+            argand_json_write_string(w, held.text);
+        }
+    }
+    if (!r) r = argand_json_write_end(w);
+    if (!r) r = parse(scene, argand_json_writer_view(w), out);
+    argand_json_writer_destroy(w);
+    return r;
+}
+
 ArgandResult argand_scene_dispatch(ArgandScene *scene, const ArgandEvent *event, ArgandByteView key_text,
                                    const ArgandDispatchPolicy *policy, ArgandDispatchResult *out)
 {
@@ -3044,8 +3388,10 @@ ArgandResult argand_scene_dispatch(ArgandScene *scene, const ArgandEvent *event,
             if (same_node(scene->host_names[i].node, view.intent.source)) host = scene->host_names[i].name;
         char what[48], payload[96], *path;
         double value = 0;
+        bool has_payload = false;
         ArgandControlEvent control;
         ArgandColorPickerEvent picked;
+        ArgandTableEvent table;
         if (view.intent.kind == ARGAND_INTENT_COLOR && !argand_color_picker_event_decode(view.intent, &picked)) {
             path = owner ? scene_built(scene, "/element/%s", owner->id) : host ? scene_built(scene, "/host/%s", host) : scene_built(scene, "/host/node");
             scene->deferred = true;
@@ -3055,19 +3401,98 @@ ArgandResult argand_scene_dispatch(ArgandScene *scene, const ArgandEvent *event,
             argand_tree_pop_intent(scene->tree);
             continue;
         }
+        ArgandMenuChosen chosen;
+        size_t page;
+        ArgandSliderChange slid;
+        ArgandSplitMove moved;
+        ArgandAccordionToggled toggled;
+        size_t crumb, turned;
+        ArgandFormEvent formed;
+        ArgandLanesEvent went;
+        ArgandDiffEvent differs;
+        ArgandTerminalViewEvent shown;
+        const char *said;
+        ArgandJson *node = NULL;
         if (view.intent.kind == ARGAND_INTENT_CONTROL && !argand_control_event_decode(view.intent, &control)) {
             snprintf(what, sizeof what, "%s", control_name(control.kind));
             value = (double)control.value;
+        } else if (view.intent.kind == ARGAND_INTENT_MENU && !argand_menu_chosen_decode(view.intent, &chosen)) {
+            snprintf(what, sizeof what, "menu-chosen");
+            value = (double)chosen.id;
+        } else if (view.intent.kind == ARGAND_INTENT_TABS && !argand_tabs_selected_decode(view.intent, &page)) {
+            snprintf(what, sizeof what, "tab-selected");
+            value = (double)page;
+        } else if (view.intent.kind == ARGAND_INTENT_SLIDER && !argand_slider_change_decode(view.intent, &slid)) {
+            snprintf(what, sizeof what, slid.thumb ? "slider-high-changed" : "slider-changed");
+            value = slid.thumb ? slid.high : slid.value;
+        } else if (view.intent.kind == ARGAND_INTENT_SPLIT && !argand_split_move_decode(view.intent, &moved)) {
+            snprintf(what, sizeof what, "split-moved");
+            value = (double)moved.at;
+        } else if (view.intent.kind == ARGAND_INTENT_ACCORDION && !argand_accordion_toggled_decode(view.intent, &toggled)) {
+            snprintf(what, sizeof what, toggled.open ? "section-opened" : "section-closed");
+            value = (double)toggled.index;
+        } else if (view.intent.kind == ARGAND_INTENT_BREADCRUMB && !argand_breadcrumb_chosen_decode(view.intent, &crumb)) {
+            snprintf(what, sizeof what, "crumb-chosen");
+            value = (double)crumb;
+        } else if (view.intent.kind == ARGAND_INTENT_PAGES && !argand_pages_chosen_decode(view.intent, &turned)) {
+            snprintf(what, sizeof what, "page-chosen");
+            value = (double)turned;
+        } else if (view.intent.kind == ARGAND_INTENT_FORM && owner && !argand_form_event_decode(view.intent, &formed)) {
+            static const char *const names[] = {"form-changed", "form-submitted", "form-refused", "form-cancelled", "form-stepped"};
+            snprintf(what, sizeof what, "%s", names[formed.kind]);
+            value = formed.field == ARGAND_FORM_NONE ? -1 : (double)formed.field;
+            r = form_payload(scene, owner->node, formed, &node);
+        } else if (view.intent.kind == ARGAND_INTENT_MODAL_DISMISS) {
+            snprintf(what, sizeof what, "dismiss");
+        } else if (view.intent.kind == ARGAND_INTENT_TABLE && !argand_table_event_decode(view, &table)) {
+            static const char *const names[] = {"row-selected", "scroll-changed", "sort-changed", "column-resized", "columns-scrolled"};
+            snprintf(what, sizeof what, "%s", names[table.kind]);
+            value = (double)table.index;
+            if (table.kind == ARGAND_TABLE_SORTED) {
+                snprintf(payload, sizeof payload, "{\"order\":\"%s\"}",
+                         table.order == ARGAND_TABLE_ASCENDING ? "ascending" : "descending");
+                has_payload = true;
+            } else if (table.kind == ARGAND_TABLE_RESIZED) {
+                snprintf(payload, sizeof payload, "{\"width\":%u}", (unsigned)table.width);
+                has_payload = true;
+            } else if (table.kind == ARGAND_TABLE_SELECTED && owner) {
+                uint32_t row;
+                const bool from = argand_json_field(owner->args, 0, "source") != ARGAND_JSON_NONE &&
+                                  !argand_table_row(scene->tree, owner->node, table.index, &row);
+                const bool cell = view.field_count == 4;
+                if (from && cell) snprintf(payload, sizeof payload, "{\"row\":%u,\"column\":%u}", (unsigned)row, (unsigned)table.column);
+                else if (from) snprintf(payload, sizeof payload, "{\"row\":%u}", (unsigned)row);
+                else if (cell) snprintf(payload, sizeof payload, "{\"column\":%u}", (unsigned)table.column);
+                has_payload = from || cell;
+            }
+        } else if (view.intent.kind == ARGAND_INTENT_LANES && !argand_lanes_event_decode(view, &went)) {
+            static const char *const names[] = {"mark-selected", "mark-activated", "mark-pointed", "lanes-viewed", "lanes-cursor", "lanes-scrolled"};
+            snprintf(what, sizeof what, "%s", names[went.kind]);
+            value = went.kind == ARGAND_LANES_SCROLLED ? (double)went.line : went.kind > ARGAND_LANES_POINTED ? went.start :
+                    went.mark == ARGAND_LANES_NONE ? -1 : (double)went.mark;
+            if (owner) r = lanes_payload(scene, owner, went, &node);
+        } else if (view.intent.kind == ARGAND_INTENT_DIFF && !argand_diff_event_decode(view, &differs)) {
+            static const char *const names[] = {"diff-selected", "diff-activated", "diff-folded", "diff-unfolded", "diff-scrolled"};
+            snprintf(what, sizeof what, "%s", names[differs.kind]);
+            value = differs.kind == ARGAND_DIFF_SCROLLED ? differs.row : differs.kind > ARGAND_DIFF_ACTIVATED ? differs.section :
+                    differs.line == ARGAND_DIFF_NONE ? -1 : (double)differs.line;
+            if (owner && differs.kind != ARGAND_DIFF_SCROLLED) r = diff_payload(scene, owner, differs, &node);
+        } else if (view.intent.kind == ARGAND_INTENT_TERMINAL && !argand_terminal_view_event_decode(view, &shown)) {
+            if (!scene_terminal_event(scene, owner, view.intent.source, shown, &said, &value)) {
+                argand_tree_pop_intent(scene->tree);
+                continue;
+            }
+            snprintf(what, sizeof what, "%s", said);
         } else snprintf(what, sizeof what, "intent-%08x", (unsigned)view.intent.kind);
         path = owner ? scene_built(scene, "/element/%s/%s", owner->id, what) : host ? scene_built(scene, "/host/%s/%s", host, what) :
                        scene_built(scene, "/host/node/%s", what);
-        if (!path) r = ARGAND_RESULT_ALLOCATION_FAILED;
-        ArgandJson *node = NULL;
+        if (!path && !r) r = ARGAND_RESULT_ALLOCATION_FAILED;
         if (!owner && !host) {
             snprintf(payload, sizeof payload, "{\"slot\":%u,\"generation\":%u}", (unsigned)view.intent.source.slot,
                      (unsigned)view.intent.source.generation);
-            r = parse(scene, (ArgandByteView){payload, strlen(payload)}, &node);
+            has_payload = true;
         }
+        if (!r && has_payload) r = parse(scene, (ArgandByteView){payload, strlen(payload)}, &node);
         scene->deferred = true;
         if (!r) r = scene_intent_emit(scene, t, path, value, node, 0);
         scene->deferred = false;
@@ -3075,18 +3500,7 @@ ArgandResult argand_scene_dispatch(ArgandScene *scene, const ArgandEvent *event,
         scene_text_free(scene, path);
         argand_tree_pop_intent(scene->tree);
     }
-    /* Component output becomes events of the same transaction. */
-    for (size_t i = 0; !r && i < t->element_count; i++) {
-        Element *e = t->elements[i];
-        const OpEntry *op = find_op(scene, e->op);
-        if (!op || !op->op.collect || e->fresh || !node_alive(scene, e->node)) continue;
-        char at[SCENE_ERROR_BYTES];
-        snprintf(at, sizeof at, "element %s", e->id);
-        ArgandSceneContext context = {scene, t, at, e, parent_node(scene, t, e), NULL, false, NULL, NULL, false};
-        scene->deferred = true;
-        r = op->op.collect(&context, NULL, op->op.user);
-        scene->deferred = false;
-    }
+    if (!r) r = collect(scene, t);
     if (!r) r = scene_values_tick(scene, t);
     return finish(scene, t, r);
 }
@@ -3215,9 +3629,9 @@ static bool member_time(const ArgandJson *j, uint32_t object, const char *name, 
     return true;
 }
 
-#define MOTION_EASINGS "linear ease-in ease-out ease-in-out smooth smoother sine step-start step-end cubic-in-out bounce-out"
+#define MOTION_EASINGS "linear ease-in ease-out ease-in-out smooth smoother sine step-start step-end cubic-in-out bounce-out spring"
 
-static ArgandResult track_sample(const ArgandJson *j, uint32_t track, ArgandTimeUs now, double *out)
+static ArgandResult track_sample(ArgandScene *s, const ArgandJson *j, uint32_t track, ArgandTimeUs now, double *out)
 {
     if (argand_json_token(j, track)->type != ARGAND_JSON_OBJECT) return ARGAND_RESULT_INVALID_ARGUMENT;
     const uint32_t list = argand_json_field(j, track, "keys"), repeat_at = argand_json_field(j, track, "repeat");
@@ -3249,7 +3663,11 @@ static ArgandResult track_sample(const ArgandJson *j, uint32_t track, ArgandTime
     const ArgandKeyframeTrack sampled = {keys, n, first, n > 1 ? (ArgandRepeat)repeat : ARGAND_ONCE};
     ArgandAnimationSample sample;
     if (argand_keyframes_sample(&sampled, now > start ? now - start : 0, &sample) != ARGAND_OK) return ARGAND_RESULT_INVALID_ARGUMENT;
-    *out = sample.value;
+    double least = keys[0].value, most = keys[0].value;
+    for (uint32_t i = 1; i < n; ++i) { least = fmin(least, keys[i].value); most = fmax(most, keys[i].value); }
+    const double held = fmin(fmax(sample.value, least), most);
+    s->beyond |= held != sample.value;
+    *out = s->hold ? held : sample.value;
     return ARGAND_RESULT_OK;
 }
 
@@ -3302,7 +3720,7 @@ static ArgandResult host_compile(void *context, const ArgandJson *j, uint32_t to
         /* Motion as data: validated here, sampled at the scene's time. */
         if (argand_json_token(j, token)->count != 1) return ARGAND_RESULT_INVALID_ARGUMENT;
         double ignored;
-        const ArgandResult r = track != ARGAND_JSON_NONE ? track_sample(j, track, 0, &ignored) : wave_sample(j, wave, 0, &ignored);
+        const ArgandResult r = track != ARGAND_JSON_NONE ? track_sample(s, j, track, 0, &ignored) : wave_sample(j, wave, 0, &ignored);
         if (r != ARGAND_RESULT_OK) return r;
         *claimed = *numeric = true;
         *ref = track != ARGAND_JSON_NONE ? 128 : 129;
@@ -3326,10 +3744,11 @@ static ArgandResult host_compile(void *context, const ArgandJson *j, uint32_t to
 /* The leaves that follow the clock, as numbers. */
 static bool host_sample(void *context, const ArgandJson *j, uint32_t token, uint64_t ref, double *out)
 {
-    const ArgandTimeUs now = current((ArgandScene *)context)->time;
+    ArgandScene *s = (ArgandScene *)context;
+    const ArgandTimeUs now = current(s)->time;
     static const double scale[] = {1, 1000, 1000000};
     if (ref < 3) { *out = ref ? (double)now / scale[ref] : (double)now; return true; }
-    if (ref == 128) return track_sample(j, argand_json_field(j, token, "track"), now, out) == ARGAND_RESULT_OK;
+    if (ref == 128) return track_sample(s, j, argand_json_field(j, token, "track"), now, out) == ARGAND_RESULT_OK;
     return ref == 129 && wave_sample(j, argand_json_field(j, token, "wave"), now, out) == ARGAND_RESULT_OK;
 }
 
@@ -3450,6 +3869,9 @@ ArgandResult argand_scene_register_stock(ArgandScene *scene)
     if (!r) r = scene_register_place(scene);
     if (!r) r = scene_register_components(scene);
     if (!r) r = scene_register_assets(scene);
+    if (!r) r = scene_register_rows(scene);
+    if (!r) r = scene_register_terminal(scene);
+    if (!r) r = scene_register_gradients(scene);
     if (!r) r = scene_register_views(scene);
     if (!r) r = scene_register_pickers(scene);
     if (!r) r = scene_register_formulas(scene);
@@ -3674,7 +4096,8 @@ static void write_fields(const ArgandSceneField *fields, size_t count, ArgandJso
             }
             argand_json_write_end(w);
         }
-        if (f->fallback) { argand_json_write_key(w, "default"); argand_json_write_raw(w, (ArgandByteView){f->fallback, strlen(f->fallback)}); }
+        if (names_role(f)) { argand_json_write_key(w, "ink"); argand_json_write_raw(w, (ArgandByteView){f->fallback, strlen(f->fallback)}); }
+        else if (f->fallback) { argand_json_write_key(w, "default"); argand_json_write_raw(w, (ArgandByteView){f->fallback, strlen(f->fallback)}); }
         if (f->property) { argand_json_write_key(w, "property"); argand_json_write_integer(w, f->property); }
         const char *help = f->help ? f->help : scene_help_text(op, here, parent, f->name);
         if (help) { argand_json_write_key(w, "help"); argand_json_write_text(w, help); }
@@ -3782,7 +4205,7 @@ static void capture_live(ArgandScene *s, const Model *m, ArgandJsonWriter *w)
         if (!op || !op->op.save || !node_alive(s, e->node)) continue;
         char at[SCENE_ERROR_BYTES];
         snprintf(at, sizeof at, "element %s", e->id);
-        ArgandSceneContext context = {s, (Model *)m, at, e, parent_node(s, (Model *)m, e), NULL, false, NULL, NULL, false};
+        ArgandSceneContext context = {s, (Model *)m, at, e, parent_node(s, (Model *)m, e), NULL, false, NULL, NULL, false, 0};
         argand_json_write_key(w, e->id);
         if (op->op.save(&context, w, op->op.user)) argand_json_write_null(w);
     }
@@ -3837,7 +4260,7 @@ static ArgandResult apply_live(ArgandScene *s, Model *m, const ArgandJson *j, ui
             if (!op || !op->op.load) { r = scene_fail(s, "$.live.saved", "No element loads this state"); break; }
             if (argand_json_token(j, key + 1)->type == ARGAND_JSON_NULL) continue;
             snprintf(at, sizeof at, "$.live.saved.%.300s", e->id);
-            ArgandSceneContext context = {s, m, at, e, parent_node(s, m, e), NULL, false, NULL, NULL, false};
+            ArgandSceneContext context = {s, m, at, e, parent_node(s, m, e), NULL, false, NULL, NULL, false, 0};
             if (op->op.load(&context, j, key + 1, op->op.user)) r = scene_fail(s, at, "Saved state rejected");
         }
     }
@@ -4240,12 +4663,13 @@ ArgandResult argand_scene_restore(ArgandScene *scene, ArgandByteView snapshot)
      * only on success: the old tree's clock may be ahead of the snapshot. */
     Model *old = scene->model;
     ArgandTree *old_tree = scene->tree, *tree = NULL;
+    uint64_t old_parts = scene->own_parts;
     char *old_focus = scene->focus;
     scene->focus = NULL;
     ArgandColorMap *map = NULL;
     if (!r) r = look_make(scene, &m->look, &map);
     if (!r && !(r = argand_tree_create(argand_allocator_arg(&scene->allocator), &tree))) {
-        scene->tree = tree;
+        old_parts = take_tree(scene, tree, 0);
         scene_keep_look(tree, old_tree);
         for (size_t i = 0; i < m->element_count; i++) m->elements[i]->fresh = true;
         r = sync(scene, m);
@@ -4256,7 +4680,7 @@ ArgandResult argand_scene_restore(ArgandScene *scene, ArgandByteView snapshot)
     scene->trial = NULL;
     if (r) {
         argand_color_map_destroy(map);
-        scene->tree = old_tree;
+        take_tree(scene, old_tree, old_parts);
         argand_tree_destroy(tree);
         argand_heap_free(&scene->allocator, scene->focus);
         scene->focus = old_focus;

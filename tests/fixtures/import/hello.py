@@ -3,7 +3,7 @@
 read without running it. '{"op":"label"}' in a docstring is no command."""
 import sys
 
-from nocturne.scene import Scene
+from argand.scene import Scene
 
 TITLE = "Harbour"
 

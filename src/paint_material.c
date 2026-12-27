@@ -3,10 +3,13 @@
  * every platform. */
 #include <argand/material.h>
 
+#include "animation_internal.h"
+#include "cell_blend_internal.h"
 #include "color_internal.h"
 #include "paint_internal.h"
 #include "paint_material_internal.h"
 #include "component_internal.h"
+#include "frame_internal.h"
 #include "surface_internal.h"
 
 static ArgandResult animation_status(ArgandStatus status)
@@ -25,7 +28,7 @@ static bool track_valid(const ArgandPaintTrack *t)
     return t && isfinite(t->initial) && isfinite(t->step) && isfinite(t->rate) &&
            isfinite(t->minimum) && isfinite(t->maximum) &&
            t->boundary >= ARGAND_PAINT_CLAMP && t->boundary <= ARGAND_PAINT_SMOOTH_RANDOM &&
-           t->easing >= ARGAND_LINEAR && t->easing <= ARGAND_STEP_END && argand_math_valid(t->math);
+           argand_easing_valid(t->easing) && argand_math_valid(t->math);
 }
 
 static uint32_t mix32(uint32_t x)
@@ -77,7 +80,7 @@ ArgandResult argand_paint_track_sample(const ArgandPaintTrack *t, ArgandTimeUs e
         eased = .5 - .5 * argand_math_cos(t->math, p * 180);
         if (!isfinite(eased)) return ARGAND_RESULT_CALLBACK_FAILED;
     } else {
-        const ArgandStatus status = argand_ease(t->easing, p, &eased);
+        const ArgandStatus status = argand_ease_share(t->easing, p, &eased);
         if (status != ARGAND_OK) return animation_status(status);
     }
     *out = t->minimum + range * eased;
@@ -115,6 +118,7 @@ static ArgandColor in_domain(ArgandColorSpace space, const double v[4], double a
     case ARGAND_COLOR_CMYK:
         for (int k = 0; k < 4; ++k) c.channel[k] = clamp_unit(v[k]);
         break;
+    case ARGAND_COLOR_DEFAULT: break;       /* The caller has resolved it. */
     }
     return c;
 }
@@ -122,10 +126,12 @@ static ArgandColor in_domain(ArgandColorSpace space, const double v[4], double a
 ArgandResult argand_paint_channels_sample(const ArgandPaintChannels *p, ArgandPaintSample sample, double index,
                                           ArgandColor *out)
 {
-    if (!p || !out || !argand_color_space_valid(p->space) || !isfinite(index) || !isfinite(p->hue_step) ||
+    if (!p || !out || (p->space != ARGAND_COLOR_DEFAULT && !argand_color_space_valid(p->space)) || !isfinite(index) || !isfinite(p->hue_step) ||
         !isfinite(p->stop_spacing) || (p->stop_count && !p->stops) || (p->palette.count && !p->palette.colors) ||
         (sample.motion != ARGAND_MOTION_FULL && sample.motion != ARGAND_MOTION_REDUCED))
         return ARGAND_RESULT_INVALID_ARGUMENT;
+    /* A step of hue from index to index is a hue operation. */
+    const ArgandColorSpace space = argand_space_chosen(p->space, p->hue_step != 0 ? ARGAND_HUE_INCREASING : ARGAND_HUE_SHORTER);
     const ArgandTimeUs time = sample.motion == ARGAND_MOTION_REDUCED ? 0 : sample.elapsed_us;
     const double n = p->per_index ? index : 0;
     double v[4], alpha = 1;
@@ -152,12 +158,12 @@ ArgandResult argand_paint_channels_sample(const ArgandPaintChannels *p, ArgandPa
         const size_t b = (a + 1) % p->stop_count;
         const double t = phase - (double)a;
         ArgandColor from, to;
-        result = argand_color_convert(p->stops[a], p->space, ARGAND_GAMUT_CLIP, &from);
-        if (result == ARGAND_RESULT_OK) result = argand_color_convert(p->stops[b], p->space, ARGAND_GAMUT_CLIP, &to);
+        result = argand_color_convert(p->stops[a], space, ARGAND_GAMUT_CLIP, &from);
+        if (result == ARGAND_RESULT_OK) result = argand_color_convert(p->stops[b], space, ARGAND_GAMUT_CLIP, &to);
         if (result != ARGAND_RESULT_OK) return result;
         for (int k = 0; k < 4; ++k) {
             double d = to.channel[k] - from.channel[k];
-            if (k == 2 && p->space == ARGAND_COLOR_OKLCH) {
+            if (k == 2 && space == ARGAND_COLOR_OKLCH) {
                 while (d > 180) d -= 360;
                 while (d < -180) d += 360;
             }
@@ -177,10 +183,10 @@ ArgandResult argand_paint_channels_sample(const ArgandPaintChannels *p, ArgandPa
         *out = c;
         return ARGAND_RESULT_OK;
     }
-    if (p->space == ARGAND_COLOR_OKLCH) v[2] += p->hue_step * n;
-    else if (p->space == ARGAND_COLOR_HSL || p->space == ARGAND_COLOR_HSV) v[0] += p->hue_step * n;
+    if (space == ARGAND_COLOR_OKLCH) v[2] += p->hue_step * n;
+    else if (space == ARGAND_COLOR_HSL || space == ARGAND_COLOR_HSV) v[0] += p->hue_step * n;
     for (int k = 0; k < 4; ++k) if (!isfinite(v[k])) return ARGAND_RESULT_OUT_OF_RANGE;
-    *out = in_domain(p->space, v, alpha);
+    *out = in_domain(space, v, alpha);
     return ARGAND_RESULT_OK;
 }
 
@@ -247,6 +253,13 @@ static ArgandRgba opaque(ArgandRgba color)
 
 static bool composed(const ArgandMaterialHook *m) { return m->ink_composite || m->fill_composite; }
 
+/* Whether a cell's writes are mixed as pictures of points: then both steps go through the mix of cells. */
+static bool fitted(const ArgandMaterialHook *m)
+{
+    return (m->ink_composite && m->ink_composite->method == ARGAND_COMPOSITE_METHOD_SUBCELL) ||
+           (m->fill_composite && m->fill_composite->method == ARGAND_COMPOSITE_METHOD_SUBCELL);
+}
+
 static bool record_valid(const ArgandMaterialHook *m)
 {
     return argand_color_effects_valid(m->ink_effects, m->ink_effect_count) &&
@@ -300,11 +313,39 @@ static ArgandResult material_fill(void *user, ArgandPaintFill *fill, bool *keep)
                                  coverage_of(m->mix->fill_alpha, fill->color), &m->mix->fill);
 }
 
+/* One composite of whole cells, with the cell as the dissolve sample and its place on the screen for a dither. */
+static ArgandResult lay(const ArgandMaterialHook *m, const ArgandCompositeOptions *options, const ArgandPaintBlend *cell, const ArgandShadeCell *above,
+                        ArgandShadeCell *held)
+{
+    static const double whole[2] = {1, 1};
+    if (!argand_cell_composite_valid(options)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandSurfaceView *view = m->painting->surface;
+    const CellBlend how = argand_cell_blend_ready(options, view->frame->glyphs, view->frame->terminal);
+    const ArgandCellPoint at = cell->lead, screen = {(int32_t)((int64_t)view->bounds.origin.x + at.x), (int32_t)((int64_t)view->bounds.origin.y + at.y)};
+    const uint64_t index = at.x >= 0 && at.y >= 0 ? (uint64_t)at.y * cell->assigned.columns + (uint64_t)at.x : 0;
+    return argand_cell_blend_at(&how, held, above, whole, index, screen, held);
+}
+
+/* material_blend with SUBCELL: the fill is a pane over the whole cell, and the ink is a character on clear ground over that. */
+static ArgandResult material_fitted(const ArgandMaterialHook *m, ArgandPaintBlend *cell)
+{
+    ArgandShadeCell held = {.glyph = cell->beneath_glyph, .columns = 1, .style = cell->beneath};
+    ArgandResult result = ARGAND_RESULT_OK;
+    if (cell->style.background.alpha) result = lay(m, m->fill_composite, cell, &(ArgandShadeCell){.style = {.background = cell->style.background}}, &held);
+    if (result == ARGAND_RESULT_OK && !cell->fill)
+        result = lay(m, m->ink_composite, cell, &(ArgandShadeCell){.glyph = cell->glyph, .columns = 1, .style = {.foreground = cell->style.foreground}}, &held);
+    if (result != ARGAND_RESULT_OK) return result;
+    cell->glyph = held.glyph;
+    cell->style = held.style;
+    return ARGAND_RESULT_OK;
+}
+
 /* Every cell the node writes, under a composite: the fill over the cell's
  * background, then the ink over the result. */
 static ArgandResult material_blend(void *user, ArgandPaintBlend *cell)
 {
     const ArgandMaterialHook *m = user;
+    if (fitted(m)) return m->painting ? material_fitted(m, cell) : ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandRgba background = cell->beneath.background;
     ArgandResult result = ARGAND_RESULT_OK;
     if (cell->style.background.alpha)
@@ -324,22 +365,40 @@ static ArgandResult material_blend(void *user, ArgandPaintBlend *cell)
     return ARGAND_RESULT_OK;
 }
 
+/* The color of the fill paint at a cell of the node. */
+static ArgandResult fill_at(const ArgandMaterialHook *m, const ArgandPaintContext *paint, uint32_t columns, ArgandCellPoint at, ArgandRgba *out)
+{
+    ArgandRgba color;
+    const ArgandResult result = sample_at(m, m->fill, at, argand_paint_time(paint), argand_paint_motion(paint),
+                                          m->index + m->fill_index_step * ((double)at.y * columns + at.x), &color);
+    if (result == ARGAND_RESULT_OK) *out = argand_rgba_apply_effects(fade(color, m->fill_opacity), m->fill_effects, m->fill_effect_count);
+    return result;
+}
+
+typedef struct FillCells { const ArgandMaterialHook *m; const ArgandPaintContext *paint; uint32_t columns; } FillCells;
+
+static ArgandResult fill_cell(void *user, ArgandCellPoint at, ArgandShadeCell *out)
+{
+    const FillCells *cells = user;
+    return fill_at(cells->m, cells->paint, cells->columns, at, &out->style.background);
+}
+
 static ArgandResult material_before(void *user, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     ArgandMaterialHook *m = user;
     if (!record_valid(m)) return ARGAND_RESULT_INVALID_ARGUMENT;
     m->painting = paint;
     if (!m->fill) return ARGAND_RESULT_OK;
-    const ArgandTimeUs now = argand_paint_time(paint);
-    const ArgandMotionPolicy motion = argand_paint_motion(paint);
+    if (fitted(m)) {
+        FillCells cells = {m, paint, assigned.columns};
+        return argand_surface_blend_each(paint->surface, (ArgandCellRect){{0, 0}, assigned}, fill_cell, &cells, m->fill_composite, paint->owner);
+    }
     for (uint32_t y = 0; y < assigned.rows && y <= INT32_MAX; ++y)
         for (uint32_t x = 0; x < assigned.columns && x <= INT32_MAX; ++x) {
             const ArgandCellPoint at = {(int32_t)x, (int32_t)y};
             ArgandRgba color;
-            ArgandResult result = sample_at(m, m->fill, at, now, motion,
-                                            m->index + m->fill_index_step * ((double)y * assigned.columns + x), &color);
+            ArgandResult result = fill_at(m, paint, assigned.columns, at, &color);
             if (result != ARGAND_RESULT_OK) return result;
-            color = argand_rgba_apply_effects(fade(color, m->fill_opacity), m->fill_effects, m->fill_effect_count);
             if (composed(m)) {
                 /* What lies beneath shows through the composite; the result
                  * replaces the cell's background. */
@@ -353,7 +412,7 @@ static ArgandResult material_before(void *user, ArgandPaintContext *paint, Argan
                 if (result == ARGAND_RESULT_OK && color.alpha) result = argand_surface_ground(paint->surface, (ArgandCellRect){at, {1, 1}}, color, paint->owner);
                 /* The glyph beneath shows through the same composite. */
                 if (result == ARGAND_RESULT_OK && glyph && ink.alpha == 255)
-                    result = argand_paint_glyph(paint, at, beneath.glyph, 1, (ArgandCellStyle){.foreground = ink, .background = {0}});
+                    result = argand_paint_glyph_again(paint, at, &beneath, beneath.glyph, (ArgandCellStyle){.foreground = ink, .background = {0}}, paint->owner);
             } else
                 result = m->mix ? argand_paint_mix_fill(paint, (ArgandCellRect){at, {1, 1}}, opaque(color),
                                                         coverage_of(m->mix->fill_alpha, color), &m->mix->fill) :
@@ -378,7 +437,7 @@ ArgandPaintHook argand_material_hook(ArgandMaterialHook *material)
     hook.glyph = material->ink || mixed || material->ink_effect_count || material->fill_effect_count ? material_glyph : NULL;
     hook.fill = mixed || material->fill_effect_count ? material_fill : NULL;
     hook.before = material->fill || mixed || composed(material) ? material_before : NULL;
-    hook.after = mixed ? material_after : NULL;
+    hook.after = mixed || composed(material) ? material_after : NULL;
     hook.blend = composed(material) && !mixed ? material_blend : NULL;
     hook.repaint_us = material->repaint_us ? material->repaint_us : ARGAND_FRAME_US;
     hook.user = material;

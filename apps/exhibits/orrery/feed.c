@@ -12,7 +12,9 @@
  * sends the model view its azimuth, elevation and distance. Keys, the pointer
  * drag and the wheel arrive through the document's `content` element, whose
  * provider (below) only records what the user did; the feed turns that into
- * commands. The id is that of the Orrery, which showed the knot alone. */
+ * commands. The tiles of the mirror ball reflect the stars behind it; how much
+ * of them is mirror is the user's, by the key m or ARGAND_MIRROR=clear|soft|off.
+ * The id is that of the Orrery, which showed the knot alone. */
 #include "exhibit_embed.h"
 
 #include <argand/backdrop.h>
@@ -25,6 +27,7 @@
 #include <string.h>
 
 enum { STYLE_SOLID, STYLE_WIRE, STYLE_POINTS, STYLE_COUNT };
+enum { MIRROR_CLEAR, MIRROR_SOFT, MIRROR_OFF, MIRROR_COUNT };
 enum { OBJ_LIMIT = 2 * 1024 * 1024 };           /* bytes of a user's OBJ we will read */
 
 enum { HERE_NOW, LEAVING, AWAITED, ARRIVING };          /* what the floor is doing */
@@ -37,7 +40,7 @@ typedef struct Figure {
     size_t vertices, faces;
     double radius;                               /* half-diagonal of the vertex bounds */
     double azimuth, elevation, near;             /* how it likes to be seen */
-    bool swings;
+    bool swings, glass;
 } Figure;
 
 typedef struct Show {
@@ -58,13 +61,13 @@ typedef struct Show {
     double phase;                                /* azimuth the auto-orbit has added; it holds when the orbit stops */
     double breath;                               /* 1 while orbiting: a slow nod in elevation, eased in and out */
     bool spin;                                   /* auto-orbit */
-    int style;
+    int style, mirror, own_mirror;               /* and how clear a mirror is: now, and as the user set it for every start */
     bool dragging;
     ArgandCellPoint last;
 
     ArgandTimeUs last_frame, last_readout, last_sent;
     double sent_az, sent_el, sent_distance;      /* what the scene has, so an unchanged view costs nothing */
-    int sent_style, sent_on;
+    int sent_style, sent_on, sent_mirror, named_glass;
     bool sent_any, sent_static;
     int told;                                    /* whose name is written, or -1 */
     int narrow;                                  /* 1 where the title stands closer together, 2 where there is no room for the readout either */
@@ -540,7 +543,7 @@ static void cocktail(Cloth *c)
 static void mirror_ball(Cloth *c)
 {
     enum { ROWS = 13, TILES = 26 };
-    const Spot kinds[6] = {CREAM, ICE, SAND, AMBER, VERDIGRIS, ROSE};
+    const Spot glass = {0.97, 0.98, 1.0};           /* the tiles have no colours of their own: those are the stars' */
     ball(c, spot(0, 0, 0), spot(1.22, 1.22, 1.22), 12, 20, times(PLUM, 0.45));
     for (int row = 0; row < ROWS; ++row) {
         const double high = PI * (row + 0.5) / ROWS;
@@ -548,7 +551,7 @@ static void mirror_ball(Cloth *c)
         for (int i = 0; i < tiles; ++i) {
             unsigned mix = (unsigned)(row * 97 + i * 31 + 7) * 2654435761u;
             mix ^= mix >> 15;
-            const Spot ink = times(kinds[mix % 6], 0.62 + 0.38 * (double)(mix >> 8 & 255) / 255);
+            const Spot ink = times(glass, 0.86 + 0.14 * (double)(mix >> 8 & 255) / 255);
             Spot corner[4];
             for (int k = 0; k < 4; ++k) {
                 const double down = high + (k >= 2 ? 0.45 : -0.45) * PI / ROWS, a = 2 * PI * (i + (k == 1 || k == 2 ? 0.95 : 0.05)) / tiles;
@@ -585,21 +588,22 @@ static void paper_fan(Cloth *c)
 }
 
 /* Who is in the show, why each of them is late, and the side from which it likes to be seen. One that is flat does not
- * turn its back: it swings from side to side. `near` brings the camera closer to one that fills little of its box. */
-typedef struct Model { const char *name, *late; void (*make)(Cloth *); double azimuth, elevation, near; bool swings; } Model;
+ * turn its back: it swings from side to side. `near` brings the camera closer to one that fills little of its box. One of
+ * glass reflects the stars. */
+typedef struct Model { const char *name, *late; void (*make)(Cloth *); double azimuth, elevation, near; bool swings, glass; } Model;
 static const Model lineup[] = {
-    {"trefoil knot", "on time, to everybody's surprise", knot, 0.60, 0.35, 1.00, false},
-    {"top hat", "held up by a rabbit", top_hat, 0.45, 0.26, 0.80, false},
-    {"sunglasses", "could not find the door", sunglasses, 0.25, 0.20, 0.88, true},
-    {"pocket watch", "thought that it was early", pocket_watch, 0.35, 0.16, 0.94, true},
-    {"red shoe", "the other one is still on the stairs", shoe, 1.05, 0.34, 1.00, false},
-    {"mirror ball", "went around one more time", mirror_ball, 0.30, 0.22, 0.86, false},
-    {"diamond ring", "stopped to say yes", diamond_ring, 0.50, 0.30, 0.94, false},
-    {"umbrella", "waited for the rain to begin", umbrella, 0.60, 0.12, 0.86, false},
-    {"bow tie", "took four attempts", bow_tie, 0.20, 0.18, 0.94, true},
-    {"cocktail", "came by way of the bar", cocktail, 0.35, 0.42, 0.94, false},
-    {"string of pearls", "had to be untangled", pearls, 0.30, 0.20, 0.94, true},
-    {"paper fan", "unfolded at the last minute", paper_fan, 0.30, 0.16, 0.88, true},
+    {"trefoil knot", "on time, to everybody's surprise", knot, 0.60, 0.35, 1.00, false, false},
+    {"top hat", "held up by a rabbit", top_hat, 0.45, 0.26, 0.80, false, false},
+    {"sunglasses", "could not find the door", sunglasses, 0.25, 0.20, 0.88, true, false},
+    {"pocket watch", "thought that it was early", pocket_watch, 0.35, 0.16, 0.94, true, false},
+    {"red shoe", "the other one is still on the stairs", shoe, 1.05, 0.34, 1.00, false, false},
+    {"mirror ball", "went around one more time", mirror_ball, 0.30, 0.22, 0.86, false, true},
+    {"diamond ring", "stopped to say yes", diamond_ring, 0.50, 0.30, 0.94, false, false},
+    {"umbrella", "waited for the rain to begin", umbrella, 0.60, 0.12, 0.86, false, false},
+    {"bow tie", "took four attempts", bow_tie, 0.20, 0.18, 0.94, true, false},
+    {"cocktail", "came by way of the bar", cocktail, 0.35, 0.42, 0.94, false, false},
+    {"string of pearls", "had to be untangled", pearls, 0.30, 0.20, 0.94, true, false},
+    {"paper fan", "unfolded at the last minute", paper_fan, 0.30, 0.16, 0.88, true, false},
 };
 enum { LINEUP = sizeof lineup / sizeof *lineup };
 
@@ -670,14 +674,15 @@ static void json_escape(char *out, size_t size, const char *text)
 static char *mesh_command(const char *id, const char *obj)
 {
     const size_t length = strlen(obj);
-    char *json = malloc(length * 6 + 96);
+    const size_t room = length * 6 + strlen(id) + 96;
+    char *json = malloc(room);
     if (!json) return NULL;
-    size_t at = (size_t)sprintf(json, "{\"op\":\"mesh\",\"id\":\"%s\",\"obj\":\"", id);
+    size_t at = (size_t)snprintf(json, room, "{\"op\":\"mesh\",\"id\":\"%s\",\"obj\":\"", id);
     for (size_t i = 0; i < length; ++i) {
         const unsigned char c = (unsigned char)obj[i];
         if (c == '"' || c == '\\') { json[at++] = '\\'; json[at++] = (char)c; }
         else if (c == '\n') { json[at++] = '\\'; json[at++] = 'n'; }
-        else if (c < 0x20) at += (size_t)sprintf(json + at, "\\u%04x", c);
+        else if (c < 0x20) at += (size_t)snprintf(json + at, room - at, "\\u%04x", c);
         else json[at++] = (char)c;
     }
     strcpy(json + at, "\"}");
@@ -702,7 +707,7 @@ static const char *path_end(const char *path)
 /* The user's own model, where ARGAND_OBJ names a file that parses. */
 static bool load_own(Exhibit *exhibit, Show *o)
 {
-    const char *path = ak_setting("OBJ");
+    const char *path = argand_kit_setting("OBJ");
     if (!path || !*path) return false;
     char why[140] = "";
     char *text = read_file(path, why, sizeof why);
@@ -730,7 +735,7 @@ static bool make_figure(Exhibit *exhibit, Show *o)
     const Model *model = &lineup[o->made];
     const int at = o->own + o->made;
     Figure *f = &o->figures[at];
-    *f = (Figure){.late = model->late, .azimuth = model->azimuth, .elevation = model->elevation, .near = model->near, .swings = model->swings};
+    *f = (Figure){.late = model->late, .azimuth = model->azimuth, .elevation = model->elevation, .near = model->near, .swings = model->swings, .glass = model->glass};
     snprintf(f->name, sizeof f->name, "%s", model->name);
     snprintf(f->mesh, sizeof f->mesh, "%s", at ? model->name : "orrery-mesh");
     for (char *c = f->mesh; *c; ++c) if (*c == ' ') *c = '-';
@@ -743,6 +748,15 @@ static bool make_figure(Exhibit *exhibit, Show *o)
     free(cloth);
     ++o->made;
     return ok;
+}
+
+/* How clear the mirror is from the start: clear, unless ARGAND_MIRROR says soft or off. */
+static int mirror_setting(void)
+{
+    static const char *const names[MIRROR_COUNT] = {"clear", "soft", "off"};
+    const char *said = argand_kit_setting("MIRROR");
+    for (int i = 0; said && i < MIRROR_COUNT; ++i) if (!strcmp(said, names[i])) return i;
+    return MIRROR_CLEAR;
 }
 
 static void fail(Exhibit *exhibit, const char *what)
@@ -813,8 +827,9 @@ static void reset(Show *o)
     o->az_target = home + 2.0 * PI * floor((o->az - home) / (2.0 * PI) + 0.5);
     o->el_target = shown(o)->elevation;
     o->zoom_target = HOME_ZOOM;
-    o->spin = !ak_app_reduced();
+    o->spin = !argand_kit_app_reduced();
     o->style = STYLE_SOLID;
+    o->mirror = o->own_mirror;
     o->again = true;
 }
 
@@ -836,6 +851,7 @@ static bool on_key(Show *o, uint32_t key)
     case '1': o->style = STYLE_SOLID; return true;
     case '2': o->style = STYLE_WIRE; return true;
     case '3': o->style = STYLE_POINTS; return true;
+    case 'm': o->mirror = (o->mirror + 1) % MIRROR_COUNT; return true;
     default: return false;
     }
 }
@@ -950,6 +966,7 @@ static void open(Exhibit *exhibit)
     exhibit->data = o;
     o->spin = true;
     o->asked = o->told = -1;
+    o->mirror = o->own_mirror = mirror_setting();
     const ArgandSceneCallback callbacks[] = {
         {.name = "orrery-input", .kind = ARGAND_SCENE_CALLBACK_FUNCTION, .function = (void (*)(void))input_provider,
          .user = o, .signature = "panel-content", .help = "Keys, drag and wheel of Fashionably Late."},
@@ -961,6 +978,8 @@ static void open(Exhibit *exhibit)
         registered = argand_scene_register_callback(exhibit->scene, &callbacks[i]);
     if (registered != ARGAND_RESULT_OK) { fail(exhibit, argand_scene_error(exhibit->scene)); return; }
     o->own = load_own(exhibit, o);
+    const char *mirror = argand_kit_setting("MIRROR");
+    if (mirror && !o->mirror && strcmp(mirror, "clear") && !o->note[0]) snprintf(o->note, sizeof o->note, "ARGAND_MIRROR is clear, soft or off");
     o->count = o->own + LINEUP;
     if (!o->own && !make_figure(exhibit, o)) { fail(exhibit, "no model"); return; }
     take_the_floor(o, 0);
@@ -988,7 +1007,7 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
 {
     Show *o = exhibit->data;
     if (!o) return;
-    const bool still = ak_app_reduced();
+    const bool still = argand_kit_app_reduced();
     if (!o->sent_any && still) { o->spin = false; o->floor = HERE_NOW; }        /* less motion is asked for: the model stands until it is turned */
     if (!o->sent_any && now > STAY_US) o->since = now;          /* the scene was running before this did */
     /* The others are made one to a frame while the first is on its way. */
@@ -1010,24 +1029,26 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
     const double elevation = o->el + o->breath * 0.05 * sin((double)now / 1e6 * 0.35);
     const double distance = o->zoom * fit_distance(o, size) * exp(FAR * away);
     const bool easing = fabs(o->az_target - o->az) > 1e-3 || fabs(o->el_target - o->el) > 1e-3 || fabs(o->zoom_target - o->zoom) > 1e-3;
-    const bool changed = !o->sent_any || o->on != o->sent_on || o->style != o->sent_style || fabs(azimuth - o->sent_az) > 1e-4 ||
+    const bool changed = !o->sent_any || o->on != o->sent_on || o->style != o->sent_style || o->mirror != o->sent_mirror || fabs(azimuth - o->sent_az) > 1e-4 ||
                          fabs(elevation - o->sent_el) > 1e-4 || fabs(distance - o->sent_distance) > 1e-4;
-    if (changed && (easing || away > 0 || !o->sent_any || o->on != o->sent_on || o->style != o->sent_style || now - o->last_sent >= ak_app_step(ORBIT_STEP_US))) {
+    if (changed && (easing || away > 0 || !o->sent_any || o->on != o->sent_on || o->style != o->sent_style || o->mirror != o->sent_mirror || now - o->last_sent >= argand_kit_app_step(ORBIT_STEP_US))) {
         static const char *const draws[STYLE_COUNT] = {"faces", "wire", "points"};
+        static const double clear[MIRROR_COUNT] = {0.94, 0.7, 0};
         /* The stars turn a fifth as far as the camera, which is what depth looks like. */
         const double yaw = (o->az + turned(o)) * 180.0 / PI * 0.2, pitch = -elevation * 180.0 / PI * 0.2;
         exhibit_command(exhibit,
-            "[{\"op\":\"model-view\",\"id\":\"model\",\"mesh\":\"%s\",\"azimuth\":%.4f,\"elevation\":%.4f,\"distance\":%.4f,\"draw\":\"%s\","
+            "[{\"op\":\"model-view\",\"id\":\"model\",\"mesh\":\"%s\",\"azimuth\":%.4f,\"elevation\":%.4f,\"distance\":%.4f,\"draw\":\"%s\",\"mirror\":{\"strength\":%.2f},"
             "\"sample\":{\"mode\":\"shapes\",\"average\":\"linear\"}},"
             "{\"op\":\"backdrop\",\"id\":\"sky\",\"view\":{\"background\":\"#110c0a\",\"camera\":{\"pose\":{\"position\":[0,0,0],\"yaw\":%.3f,\"pitch\":%.3f}},"
             "\"fovDegrees\":70,\"nearDepth\":0.15,\"farDepth\":400,\"raster\":{\"layers\":6,\"keptLayers\":3,\"depthScale\":1024,\"mergeDepth\":2}}}]",
-            shown(o)->mesh, azimuth, elevation, distance, draws[o->style], yaw, pitch);
+            shown(o)->mesh, azimuth, elevation, distance, draws[o->style], shown(o)->glass ? clear[o->mirror] : 0.0, yaw, pitch);
         o->sent_any = true;
         o->last_sent = now;
         o->sent_az = azimuth;
         o->sent_el = elevation;
         o->sent_distance = distance;
         o->sent_style = o->style;
+        o->sent_mirror = o->mirror;
         o->sent_on = o->on;
     }
 
@@ -1058,9 +1079,15 @@ static void feed(Exhibit *exhibit, ArgandTimeUs now)
         double yaw = fmod(azimuth * 180.0 / PI, 360.0);
         if (yaw < 0) yaw += 360.0;
         static const char *const names[STYLE_COUNT] = {"solid", "wire", "points"};
+        static const char *const mirrors[MIRROR_COUNT] = {"\\nclear", "\\nsoft", "\\noff"};
+        const bool glass = shown(o)->glass;
+        if (o->named_glass != glass) {
+            o->named_glass = glass;
+            exhibit_command(exhibit, "{\"op\":\"label\",\"id\":\"readout-names\",\"text\":\"model\\nvertices\\nfaces\\nyaw\\npitch\\nstyle\\norbit%s\"}", glass ? "\\nmirror" : "");
+        }
         exhibit_command(exhibit,
-            "{\"op\":\"label\",\"id\":\"readout-values\",\"text\":\"%d / %d\\n%zu\\n%zu\\n%.1f\\u00b0\\n%.1f\\u00b0\\n%s\\n%s\"}",
-            o->on + 1, o->count, shown(o)->vertices, shown(o)->faces, yaw, elevation * 180.0 / PI, names[o->style], o->spin ? "auto" : "hand");
+            "{\"op\":\"label\",\"id\":\"readout-values\",\"text\":\"%d / %d\\n%zu\\n%zu\\n%.1f\\u00b0\\n%.1f\\u00b0\\n%s\\n%s%s\"}",
+            o->on + 1, o->count, shown(o)->vertices, shown(o)->faces, yaw, elevation * 180.0 / PI, names[o->style], o->spin ? "auto" : "hand", glass ? mirrors[o->mirror] : "");
         const int bar = (int)clamp(2.0 + 5.0 * o->zoom, 3.0, 14.0);
         exhibit_command(exhibit,
             "[{\"op\":\"box\",\"id\":\"scale\",\"items\":[{\"columns\":{\"min\":%d,\"max\":%d,\"bounded\":true}},{\"growColumns\":true}]},"
@@ -1073,5 +1100,5 @@ const ExhibitSpec exhibit_orrery = {
     .id = "orrery", .title = "FASHIONABLY LATE",
     .line = "Twelve models who know how to make an entrance, a top hat and a mirror ball among them. Turn them around, or bring one of your own.",
     .medium = "mesh \xc2\xb7 model-view (shapes, lit) \xc2\xb7 backdrop (starfield) \xc2\xb7 content (input) \xc2\xb7 text-effect \xc2\xb7 rule",
-    .story = AK_STORY_COPPER, .document = doc_orrery, .open = open, .feed = feed, .close = close, .code = EXHIBIT_SOURCES_orrery,
+    .story = ARGAND_KIT_STORY_COPPER, .document = doc_orrery, .open = open, .feed = feed, .close = close, .code = EXHIBIT_SOURCES_orrery,
 };

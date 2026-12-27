@@ -48,7 +48,6 @@ typedef struct SimSurface {
 } SimSurface;
 
 typedef struct SimBody {
-    bool used;
     uint32_t id;
     ArgandSimBody def;
     ArgandFloatSphere state;
@@ -87,7 +86,8 @@ struct ArgandSimulation {
     ArgandFoamTransfer *transfer;
     ArgandWaterCell *water;
     SimSurface surfaces[ARGAND_SIM_MAX_SURFACES+1];  /* By id. */
-    SimBody bodies[ARGAND_SIM_MAX_BODIES];
+    SimBody *bodies;                   /* One for each of the definition's, in its order. */
+    size_t body_count;
     SimEmitter emitters[ARGAND_SIM_MAX_EMITTERS];
     uint32_t next_generation;
     /* Births: ordinals base .. base + birth_count - 1 of the global schedule. */
@@ -137,7 +137,7 @@ static inline ArgandTimeUs sim_step_time(const ArgandSimulation *s, uint64_t ste
 const ArgandSimSurface *sim_surface(const ArgandSimulation *s, uint32_t id);
 const ArgandSimFlow *sim_flow(const ArgandSimulation *s, uint32_t id);
 const ArgandSimSink *sim_sink(const ArgandSimulation *s, uint32_t surface);
-ArgandResult sim_flow_at(const ArgandSimFlow *flow, ArgandTimeUs t, FlowSampleFixed *out);
+ArgandResult sim_flow_at(const ArgandSimulation *s, const ArgandSimFlow *flow, ArgandTimeUs t, FlowSampleFixed *out);
 ArgandResult sim_sink_at(const ArgandSimulation *s, const ArgandSimSink *sink, ArgandTimeUs t, double out[3]);
 ArgandResult sim_section_at(const ArgandSimulation *s, int thickness, ArgandTimeUs t, ArgandFlowSection *out, double *rate,
                             ArgandFlowSectionSample *sample);

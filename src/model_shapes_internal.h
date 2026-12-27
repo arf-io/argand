@@ -1,6 +1,7 @@
 #ifndef ARGAND_MODEL_SHAPES_INTERNAL_H
 #define ARGAND_MODEL_SHAPES_INTERNAL_H
 
+#include "model_mirror_internal.h"
 #include "model_view_internal.h"
 #include "shader_internal.h"
 
@@ -14,8 +15,10 @@ ArgandResult argand_model_shapes_create(const ArgandAllocator *allocator, ModelS
 void argand_model_shapes_destroy(ModelShapes *shapes);
 /* Give back what the painter holds, which is about to change or to close. */
 void argand_model_shapes_forget(ModelShapes *shapes);
+/* What a model of argand_model_painter reflects in the pictures that follow; NULL is nothing. */
+void argand_model_painter_mirror(void *model, const ModelMirror *mirror);
 ArgandResult argand_model_shapes_paint(ModelShapes *shapes, const ArgandModelViewOptions *options, const ArgandSpatialTransform *pose,
                                        const ArgandSpatialCamera *camera, const ArgandSpatialProjection *projection, ArgandPaintContext *context, ArgandCellSize size,
-                                       ArgandGlyphStyle mode);
+                                       ArgandGlyphStyle mode, const ModelMirror *mirror);
 
 #endif

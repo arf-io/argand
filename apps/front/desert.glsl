@@ -7,6 +7,7 @@ uniform vec4 mood;                                 // sand, curtains of light, t
 uniform vec4 quiet;                                // a place that words stand on: its middle and half its size, in parts of the window
 uniform vec4 moon;                                 // what goes before the sun: its middle, its radius, and how bright the edge of the light is behind it
 uniform float hush;                                // how quiet it is there
+uniform vec2 hem;                                  // how far it goes on outside of the place, in parts of the window; none: an ellipse, soft all over
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
@@ -125,6 +126,11 @@ void mainImage(out vec4 color, in vec2 at) {
         }
     }
 
+    // Where words stand it is quiet, and no lantern goes by behind them.
+    vec2 edge = uv - vec2(quiet.x, 1. - quiet.y);
+    float here = hem.x > 0. ? smoothstep(1., 0., length(max(abs(edge) - quiet.zw, 0.) / hem)) : smoothstep(2.1, .55, length(pow(abs(edge / max(quiet.zw, vec2(.001))), vec2(1.5))));
+    float dark = hem.x > 0. ? here * smoothstep(0., .2, hush) : 0.;
+
     // Lanterns, going up.
     for (int layer = 0; layer < 3; ++layer) {
         float near = 1. + float(layer) * .8;
@@ -134,14 +140,11 @@ void mainImage(out vec4 color, in vec2 at) {
         vec2 place = .5 + .28 * vec2(sin(iTime * .4 + hash(box) * 40.), cos(iTime * .3 + hash(box + 4.) * 40.));
         float d = length((fract(q) - place) * vec2(1.15, 1.));
         float flicker = .8 + .2 * sin(iTime * 5. + hash(box) * 90.);
-        c += (mix(hot, vec3(1., .86, .62), .5) * smoothstep(.07, .03, d) + mix(red, hot, .6) * .05 / (d * 9. + .25)) * flicker * (.35 + .22 * near) * (1. - mood.z) * smoothstep(.5, .25, abs(p.y));
+        c += (mix(hot, vec3(1., .86, .62), .5) * smoothstep(.07, .03, d) + mix(red, hot, .6) * .05 / (d * 9. + .25)) * flicker * (.35 + .22 * near) * (1. - mood.z) * smoothstep(.5, .25, abs(p.y)) * (1. - dark);
     }
 
     c *= mood.w;
-    // Where words stand it is quiet.
-    vec2 edge = (uv - vec2(quiet.x, 1. - quiet.y)) / max(quiet.zw, vec2(.001));
-    float calm = hush * smoothstep(2.1, .55, length(pow(abs(edge), vec2(1.5))));
-    calm = max(calm, .45 * smoothstep(.93, .97, uv.y));
+    float calm = max(hush * here, .45 * smoothstep(.93, .97, uv.y));
     c = mix(c, ink * .8, calm);
     color = vec4(pow(clamp(c, 0., 1.), vec3(.94)), 1.);
 }

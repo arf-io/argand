@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"syscall"
@@ -30,19 +31,25 @@ func (s signalExit) Error() string { return "interrupted by " + syscall.Signal(s
 
 // player is the terminal side of one exhibit.
 type player struct {
-	exhibit *exhibit
-	decoder *argand.InputDecoder
+	exhibit   *exhibit
+	decoder   *argand.InputDecoder
+	clipboard io.Writer // the terminal, when it is of a kind whose clipboard a program may try
 }
 
 // runTerminal plays the exhibit on the terminal of stdin and stdout until
-// Ctrl+Q, Ctrl+C, a termination signal or the end of input. The terminal is
+// Ctrl+Q, Ctrl+C with nothing selected, a termination signal or the end of input. The terminal is
 // put back on every way out, a panic included.
 func runTerminal(e *exhibit, _ argand.Size) error {
 	report, err := argand.ProbeTerminal(int32(os.Stdin.Fd()), int32(os.Stdout.Fd()))
 	if err != nil || !report.HostAvailable {
 		return errors.New("needs a terminal on stdin and stdout (or --dump PATH)")
 	}
-	pres, err := newPresenter(argand.TerminalColorMode(report.ColorMode), argand.Color{Alpha: 255})
+	capabilities := report.Capabilities()
+	capabilities.Links = report.Extensions
+	if report.Extensions {
+		capabilities.Pictures.Way = argand.PicturesAsk
+	}
+	pres, err := newPresenter(os.Stdout, capabilities)
 	if err != nil {
 		return err
 	}
@@ -59,6 +66,9 @@ func runTerminal(e *exhibit, _ argand.Size) error {
 	}
 	defer decoder.Close()
 	p := &player{exhibit: e, decoder: decoder}
+	if report.Extensions {
+		p.clipboard = os.Stdout
+	}
 
 	signals := make(chan os.Signal, 8)
 	signal.Notify(signals, syscall.SIGWINCH, syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
@@ -69,6 +79,7 @@ func runTerminal(e *exhibit, _ argand.Size) error {
 		return err
 	}
 	defer func() {
+		pres.close()
 		os.Stdout.WriteString(modesOff)
 		tty.restore()
 	}()
@@ -94,22 +105,25 @@ func runTerminal(e *exhibit, _ argand.Size) error {
 	epoch := time.Now()
 	clock := func() uint64 { return uint64(time.Since(epoch) / time.Microsecond) }
 	next := time.Now()
+	if err := pres.ask(decoder, clock()); err != nil {
+		return err
+	}
 	for {
 		now := clock()
 		if due, err := decoder.Deadline(); err == nil && due.Scheduled && now >= due.At && p.read(nil, now) {
 			return nil
 		}
+		if err := pres.settle(decoder, now); err != nil {
+			return err
+		}
+		if err := e.scene.SetCellPixels(pres.cell()); err != nil {
+			return err
+		}
 		if err := e.advance(now, size); err != nil {
 			return err
 		}
-		frame, err := pres.frame(e.frame, e.size)
-		if err != nil {
+		if err := pres.show(e.frame.Frame()); err != nil {
 			return err
-		}
-		if frame != nil {
-			if _, err := os.Stdout.Write(frame); err != nil {
-				return err
-			}
 		}
 
 		next = next.Add(framePeriod)
@@ -134,7 +148,10 @@ func runTerminal(e *exhibit, _ argand.Size) error {
 				}
 				if resized, err := ttySize(int(os.Stdout.Fd())); err == nil && resized != size {
 					size = resized
-					pres.invalidate()
+					_ = pres.diff.Invalidate()
+					if err := pres.ask(decoder, clock()); err != nil {
+						return err
+					}
 					e.dispatch(clock(), argand.Input{Kind: argand.ResizeEvent, Size: size})
 				}
 			}
@@ -159,14 +176,44 @@ func (p *player) read(bytes []byte, now uint64) (quit bool) {
 			}
 			continue
 		}
-		input := result.Input
-		if isQuit(input) {
+		if result.Input.Kind != argand.ResizeEvent && p.give(now, result.Input) { // the player follows SIGWINCH instead
 			return true
 		}
-		if input.Kind != argand.ResizeEvent { // the player follows SIGWINCH instead
-			p.exhibit.dispatch(now, input)
+	}
+}
+
+// give hands one event to the scene. Ctrl+C copies what is selected, and quits
+// when nothing is. What was copied goes to the terminal's clipboard, and a
+// paste key the scene did not use pastes the player's own copy: the terminal
+// pastes what other programs copied.
+func (p *player) give(now uint64, input argand.Input) (quit bool) {
+	ends := isQuit(input)
+	if ends && input.Key.Code == 'c' {
+		input = argand.Input{Kind: argand.CopyEvent}
+	} else if ends {
+		return true
+	}
+	report := p.exhibit.dispatch(now, input)
+	if ends && !report.Consumed {
+		return true
+	}
+	if report.Copied && p.clipboard != nil {
+		text, err := p.exhibit.scene.Copied()
+		if err == nil {
+			_, err = argand.CopyToTerminal(p.clipboard, text, 0)
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "argand-play-go: copy: %v\n", err)
 		}
 	}
+	if input.Kind == argand.KeyEvent && !report.Consumed {
+		if wanted, ok := argand.ClipboardKey(input.Key); ok && wanted == argand.PasteEvent {
+			if text, err := p.exhibit.scene.Copied(); err == nil && text != "" {
+				p.exhibit.dispatch(now, argand.Input{Kind: argand.PasteEvent, Text: text})
+			}
+		}
+	}
+	return false
 }
 
 // isQuit is Ctrl+Q or Ctrl+C.

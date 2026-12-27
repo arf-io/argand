@@ -2,7 +2,8 @@
 // steps, or {size, timeUs, steps}. A step is a command (or an array of them,
 // one transaction), {"advance": us}, an input step at the current time
 // ({"move"|"press"|"release": [x, y]}, {"text"|"paste": "..."},
-// {"key": code, "modifiers": bits}, {"click": [x, y]}) or {"render": true}.
+// {"key": "enter", "modifiers": ["shift"]} or {"key": code, "modifiers": bits},
+// {"click": [x, y]}) or {"render": true}.
 // An advance past the sample time cuts the script there; the scene then
 // advances to the sample time. Input is routed through a frame rendered
 // first, as the runner does.
@@ -74,6 +75,7 @@ export class Playback {
             if (typeof value !== 'string') return {ok: false, error: 'text input needs a string'};
             return s.text(value, {paste: which === 4});
         }
+        if (typeof value === 'string') return s.command({op: 'key', key: value, ...(step.modifiers === undefined ? {} : {modifiers: step.modifiers})});
         return s.key(value >>> 0, typeof step.modifiers === 'number' ? step.modifiers >>> 0 : 0);
     }
 }

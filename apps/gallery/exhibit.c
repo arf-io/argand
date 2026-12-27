@@ -2,6 +2,7 @@
 
 #include <argand/content.h>
 #include <argand/page_palette.h>
+#include <argand/picture_view.h>
 #include <argand/scene_graph.h>
 #include <argand/scene_simulation.h>
 #include <argand/scene_spatial.h>
@@ -52,7 +53,7 @@ static void fail(Exhibit *exhibit, const char *what)
 {
     exhibit->failed = true;
     snprintf(exhibit->error, sizeof exhibit->error, "%s: %s", what, exhibit->scene ? argand_scene_error(exhibit->scene) : "no scene");
-    if (getenv("AK_TRACE")) fprintf(stderr, "exhibit %s: %s\n", exhibit->spec->id, exhibit->error);
+    if (getenv("ARGAND_KIT_TRACE")) fprintf(stderr, "exhibit %s: %s\n", exhibit->spec->id, exhibit->error);
 }
 
 bool exhibit_open(Exhibit *exhibit, const ExhibitSpec *spec)
@@ -64,7 +65,7 @@ bool exhibit_open(Exhibit *exhibit, const ExhibitSpec *spec)
     argand_scene_register_graph(exhibit->scene);
     argand_scene_register_spatial(exhibit->scene);
     argand_scene_register_simulation(exhibit->scene);
-    (void)argand_scene_set_shader_painter(exhibit->scene, ak_app_painter());
+    (void)argand_scene_set_shader_painter(exhibit->scene, argand_kit_app_painter());
     if (spec->open) spec->open(exhibit);
     const ArgandByteView steps = document_steps(spec->document);
     if (!steps.count || argand_scene_command(exhibit->scene, steps) != ARGAND_RESULT_OK) { fail(exhibit, "document"); return false; }
@@ -97,7 +98,7 @@ bool exhibit_command(Exhibit *exhibit, const char *format, ...)
     const ArgandByteView command = {buffer, (size_t)count};
     if (argand_scene_command(exhibit->scene, command) == ARGAND_RESULT_OK) return true;
     snprintf(exhibit->error, sizeof exhibit->error, "%s", argand_scene_error(exhibit->scene));
-    if (getenv("AK_TRACE")) fprintf(stderr, "exhibit %s: %s\n  %.200s\n", exhibit->spec->id, exhibit->error, buffer);
+    if (getenv("ARGAND_KIT_TRACE")) fprintf(stderr, "exhibit %s: %s\n  %.200s\n", exhibit->spec->id, exhibit->error, buffer);
     return false;
 }
 
@@ -120,22 +121,18 @@ const ArgandFrame *exhibit_shown(const Exhibit *exhibit) { return exhibit->away 
 ArgandFrame *exhibit_picture(const Exhibit *exhibit)
 {
     if (!exhibit->frame || exhibit->failed) return NULL;
-    const ArgandCellSize size = argand_frame_size(exhibit->frame);
-    ArgandPlacedGlyph *cells = malloc(((size_t)size.columns * size.rows + 1) * sizeof *cells);
     ArgandFrame *picture = NULL;
-    size_t count = 0;
-    bool ok = cells != NULL;
-    for (int32_t y = 0; ok && y < (int32_t)size.rows; ++y)
-        for (int32_t x = 0; ok && x < (int32_t)size.columns; ++x) {
-            ArgandCellView cell;
-            ok = argand_frame_cell(exhibit->frame, (ArgandCellPoint){x, y}, &cell) == ARGAND_RESULT_OK;
-            if (!ok || (cell.glyph_columns && (cell.lead.x != x || cell.lead.y != y))) continue;
-            cells[count++] = (ArgandPlacedGlyph){.position = {x, y}, .glyph = cell.glyph, .columns = cell.glyph_columns,
-                                                 .style = cell.style, .owner = cell.owner};
-        }
-    if (ok && argand_frame_from_cells(NULL, size, cells, count, &picture) != ARGAND_RESULT_OK) picture = NULL;
-    free(cells);
-    return picture;
+    return argand_frame_copy(NULL, exhibit->frame, &picture) == ARGAND_RESULT_OK ? picture : NULL;
+}
+
+static bool has_pictures(const ArgandFrame *frame)
+{
+    const ArgandCellSize size = argand_frame_size(frame);
+    ArgandPicturePlace place;
+    for (int32_t y = 0; y < (int32_t)size.rows; ++y)
+        for (int32_t x = 0; x < (int32_t)size.columns; ++x)
+            if (argand_frame_picture(frame, (ArgandCellPoint){x, y}, &place)) return true;
+    return false;
 }
 
 void exhibit_advance(Exhibit *exhibit, ArgandTimeUs now, ArgandCellSize size)
@@ -144,28 +141,33 @@ void exhibit_advance(Exhibit *exhibit, ArgandTimeUs now, ArgandCellSize size)
     exhibit->still_fresh = false;
     if (!exhibit->started) { exhibit->born = now; exhibit->started = true; }
     const ArgandTimeUs local = now - exhibit->born;
+    if (size.columns < 8) size.columns = 8;
+    if (size.rows < 4) size.rows = 4;
+    exhibit->size = size;
     const double t0 = clock_ms();
     if (exhibit->spec->feed) exhibit->spec->feed(exhibit, local);
     const double t1 = clock_ms();
-    if (argand_scene_advance(exhibit->scene, local, ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) != ARGAND_RESULT_OK) {
+    if (argand_scene_advance(exhibit->scene, local, argand_kit_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) != ARGAND_RESULT_OK) {
         fail(exhibit, "advance");
         return;
     }
     const double t2 = clock_ms();
-    if (size.columns < 8) size.columns = 8;
-    if (size.rows < 4) size.rows = 4;
-    if (ak_scene_render(exhibit->scene, size, &exhibit->frame) != ARGAND_RESULT_OK) { fail(exhibit, "render"); return; }
+    if (argand_kit_scene_render(exhibit->scene, size, &exhibit->frame) != ARGAND_RESULT_OK) { fail(exhibit, "render"); return; }
+    exhibit->pictures = exhibit->pictures || has_pictures(exhibit->frame);
     exhibit->spent[0] += t1 - t0; exhibit->spent[1] += t2 - t1; exhibit->spent[2] += clock_ms() - t2;
     ++exhibit->advances;
-    exhibit->size = size;
 }
 
-bool exhibit_dispatch(Exhibit *exhibit, const ArgandEvent *event)
+bool exhibit_dispatch(Exhibit *exhibit, ArgandEventContext *context, const ArgandEvent *event)
 {
-    if (!exhibit->scene || exhibit->failed) return false;
+    const bool shown = exhibit->scene && !exhibit->failed;
+    if (shown && argand_kit_scene_copied(exhibit->scene, context, event)) return true;
+    const ArgandKeyInput key = event->data.key;
+    if (event->kind == ARGAND_EVENT_KEY && key.state != ARGAND_KEY_RELEASE && (key.modifiers & ARGAND_MOD_CONTROL) && (key.key == 'q' || key.key == 'c')) {
+        argand_kit_app_quit();
+        return true;
+    }
+    if (!shown) return false;
     if (exhibit->spec->input && exhibit->spec->input(exhibit, event)) return true;
-    ArgandDispatchResult result = {0};
-    const ArgandDispatchPolicy policy = {.traverse_focus = true};
-    if (argand_scene_dispatch(exhibit->scene, event, (ArgandByteView){0}, &policy, &result) != ARGAND_RESULT_OK) return false;
-    return result.consumed;
+    return argand_kit_scene_dispatch(exhibit->scene, context, event, &(ArgandDispatchPolicy){.traverse_focus = true});
 }

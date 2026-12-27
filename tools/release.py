@@ -50,6 +50,7 @@ PLACES = [
     ('bindings/python/README.md', [r'Build the ' + VERSION + r' wheel']),
     ('bindings/python/pyproject.toml', [r'^version = "' + VERSION + r'"']),
     ('bindings/rust/Cargo.toml', [r'\A\[package\]\nname = "argand"\nversion = "' + VERSION + r'"']),
+    ('bindings/rust/README.md', [r'of its own version, ' + VERSION + r'\.', r'^argand = \{ version = "' + VERSION + r'"']),
     ('bindings/rust/Cargo.lock', [r'name = "argand"\nversion = "' + VERSION + r'"']),
     ('bindings/typescript/package.json', [r'\A\{\n  "name": "@arf-io/argand",\n  "version": "' + VERSION + r'"']),
     ('bindings/typescript/package-lock.json', [r'"name": "@arf-io/argand",\n\s+"version": "' + VERSION + r'"']),

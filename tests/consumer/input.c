@@ -219,6 +219,73 @@ static void mouse_resize_and_cancel(void)
     argand_input_destroy(decoder);
 }
 
+/* What the terminal says it can do is never an event, and one question answers for every feature. */
+static void device_attributes(void)
+{
+    const struct { ArgandByteView reply; bool clipboard, sixel; } cases[] = {
+        {BYTES("\x1b[?62;4;22;52c"),true,true}, {BYTES("\x1b[?52c"),true,false}, {BYTES("\x1b[?1;2c"),false,false},
+        {BYTES("\x1b[?62;152;520;44c"),false,false}, {BYTES("\x1b[?c"),false,false}, {BYTES("\x1b[?4;;99999999999c"),false,true},
+    };
+    const ArgandInputOptions options = {.escape_delay=10,.paste_limit=1024,.keyboard=ARGAND_KEYBOARD_XTERM};
+    for (size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+        ArgandInputDecoder *decoder = NULL;
+        ArgandTimeUs due;
+        bool has = true;
+        CHECK(argand_input_create(NULL,&options,&decoder) == ARGAND_RESULT_OK);
+        /* An answer nobody asked for says nothing. */
+        complete(decoder,5,cases[i].reply,ARGAND_INPUT_DISCARDED);
+        CHECK(argand_input_attribute(decoder,52,&has) == ARGAND_TERMINAL_UNASKED && !has && !argand_input_deadline(decoder,&due));
+        CHECK(argand_input_expect_attributes(decoder,4) == ARGAND_RESULT_OUT_OF_RANGE);
+        CHECK(argand_input_expect_attributes(decoder,100) == ARGAND_RESULT_OK);
+        CHECK(argand_input_attribute(decoder,52,&has) == ARGAND_TERMINAL_WAITING && !has);
+        CHECK(argand_input_deadline(decoder,&due) && due == 100);
+        /* A lone Escape on its way is due first, or last. */
+        complete(decoder,6,BYTES("\x1b"),ARGAND_INPUT_PENDING);
+        CHECK(argand_input_deadline(decoder,&due) && due == 16);
+        key(complete(decoder,16,(ArgandByteView){0},ARGAND_INPUT_READY),ARGAND_KEY_ESCAPE,0,ARGAND_KEY_PRESS,(ArgandByteView){0});
+        /* In two pieces, with a key behind it. */
+        complete(decoder,20,(ArgandByteView){cases[i].reply.data,3},ARGAND_INPUT_PENDING);
+        complete(decoder,21,(ArgandByteView){cases[i].reply.data+3,cases[i].reply.count-3},ARGAND_INPUT_DISCARDED);
+        key(complete(decoder,22,BYTES("c"),ARGAND_INPUT_READY),'c',0,ARGAND_KEY_PRESS,BYTES("c"));
+        CHECK(argand_input_attribute(decoder,52,&has) == ARGAND_TERMINAL_ANSWERED && has == cases[i].clipboard);
+        CHECK(argand_input_attribute(decoder,4,&has) == ARGAND_TERMINAL_ANSWERED && has == cases[i].sixel);
+        CHECK(!argand_input_deadline(decoder,&due));
+        argand_input_destroy(decoder);
+    }
+    ArgandInputDecoder *decoder = NULL;
+    bool has = true;
+    CHECK(argand_input_create(NULL,&options,&decoder) == ARGAND_RESULT_OK);
+    CHECK(argand_input_expect_attributes(decoder,100) == ARGAND_RESULT_OK);
+    complete(decoder,99,(ArgandByteView){0},ARGAND_INPUT_PENDING);
+    CHECK(argand_input_attribute(decoder,52,NULL) == ARGAND_TERMINAL_WAITING);
+    complete(decoder,100,(ArgandByteView){0},ARGAND_INPUT_PENDING);
+    CHECK(argand_input_attribute(decoder,52,&has) == ARGAND_TERMINAL_SILENT && !has);
+    complete(decoder,200,cases[0].reply,ARGAND_INPUT_DISCARDED);       /* Late, and still an answer. */
+    CHECK(argand_input_attribute(decoder,52,&has) == ARGAND_TERMINAL_ANSWERED && has);
+    argand_input_destroy(decoder);
+    CHECK(argand_input_expect_attributes(NULL,1) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_input_attribute(NULL,52,&has) == ARGAND_TERMINAL_UNASKED && !has);
+}
+
+/* That the terminal is ready is counted, whole or in pieces, and never an event; nothing else counts. */
+static void status_reports(void)
+{
+    ArgandInputDecoder *decoder = NULL;
+    const ArgandInputOptions options = {.escape_delay=10,.paste_limit=1024,.keyboard=ARGAND_KEYBOARD_XTERM};
+    CHECK(argand_input_status_reports(NULL) == 0);
+    CHECK(argand_input_create(NULL,&options,&decoder) == ARGAND_RESULT_OK && argand_input_status_reports(decoder) == 0);
+    complete(decoder,1,BYTES("\x1b[0n"),ARGAND_INPUT_DISCARDED);
+    complete(decoder,2,BYTES("\x1b["),ARGAND_INPUT_PENDING);
+    complete(decoder,3,BYTES("0n"),ARGAND_INPUT_DISCARDED);
+    CHECK(argand_input_status_reports(decoder) == 2);
+    key(complete(decoder,4,BYTES("n"),ARGAND_INPUT_READY),'n',0,ARGAND_KEY_PRESS,BYTES("n"));
+    complete(decoder,5,BYTES("\x1b[3n"),ARGAND_INPUT_DISCARDED);
+    complete(decoder,6,BYTES("\x1b[0;1n"),ARGAND_INPUT_DISCARDED);
+    complete(decoder,7,BYTES("\x1b[?0n"),ARGAND_INPUT_DISCARDED);
+    CHECK(argand_input_status_reports(decoder) == 2);
+    argand_input_destroy(decoder);
+}
+
 typedef struct Memory { size_t live; bool fail; } Memory;
 
 static void *allocate(void *context, size_t size, size_t alignment)
@@ -277,6 +344,8 @@ int main(void)
     time_and_input_recovery();
     mouse_resize_and_cancel();
     paste_allocation_retry();
-    puts("Fragmented input, UTF-8, keyboard, mouse, paste and allocation retry passed.");
+    device_attributes();
+    status_reports();
+    puts("Fragmented input, UTF-8, keyboard, mouse, paste, terminal answers and allocation retry passed.");
     return EXIT_SUCCESS;
 }

@@ -174,6 +174,16 @@ class BindingTests(unittest.TestCase):
             tree.call_native(graph, lambda native, node: lib.argand_graph_view_set(native, node, options))
             tree.publish(10, 4)
             self.assertTrue(tree.geometry(graph).placed)
+            nodes = ffi.new("ArgandGraphNode[]", [{"id": 1, "pinned": True, "position": {"y": .5}},
+                                                  {"id": 2, "pinned": True, "position": {"x": 1, "y": .5}}])
+            edges = ffi.new("ArgandGraphEdge[]", [{"id": 7, "source": 1, "target": 2}])
+            text = ffi.new("char[]", b"calls")
+            looks = ffi.new("ArgandGraphEdgeLook[]", [{"edge": 7, "color": (255, 0, 0, 255), "weight": 2, "label": (text, 5)}])
+            options.data = {"nodes": nodes, "node_count": 2, "edges": edges, "edge_count": 1}
+            options.edge_looks, options.edge_look_count = looks, 1
+            tree.call_native(graph, lambda native, node: lib.argand_graph_view_set(native, node, options))
+            tree.publish(21, 1)
+            self.assertEqual("".join(tree.frame.cell((x, 0)).glyph for x in range(21)), "@━━━━━━ calls ━━━━━━@")
             tree.remove(graph)
 
 

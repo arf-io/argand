@@ -7,6 +7,8 @@ use std::ptr;
 
 pub use raw::ArgandColor as Color;
 pub use raw::ArgandColorEffect as ColorEffect;
+/// How [`colors_apart`] makes its colors. The default is the stock one.
+pub use raw::ArgandColorsApart as ColorsApart;
 
 impl ColorEffect {
     /// One adjustment: `kind` is a `raw::ARGAND_EFFECT_*` (invert, opacity,
@@ -146,4 +148,20 @@ impl Color {
         status(unsafe { raw::argand_color_to_rgba_with(*self, conversion, &mut out) })?;
         Ok(out)
     }
+}
+
+/// How far apart two colors are in the light they give, 1 to 21: small text is
+/// read from 4.5, lines from 3. Alpha is ignored.
+pub fn color_contrast(a: Rgba, b: Rgba) -> f64 {
+    unsafe { raw::argand_color_contrast(a, b) }
+}
+
+/// `count` colors for telling things apart: one lightness (zero is 0.75) and
+/// one chroma (zero is 0.12) in OKLCH, and hues of which each halves the widest
+/// gap left before it, so that more of them leave the first ones as they are.
+/// With an alpha in `ground` each keeps the `contrast` (zero is 3) with it.
+pub fn colors_apart(options: &ColorsApart, count: usize) -> Result<Vec<Rgba>, NativeError> {
+    let mut out = vec![Rgba::default(); count];
+    status(unsafe { raw::argand_colors_apart(options, out.as_mut_ptr(), count) })?;
+    Ok(out)
 }

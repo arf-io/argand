@@ -1,0 +1,6 @@
+group
+  link "Home", 1 of 4
+  link "Projects", 2 of 4
+  link "Argand", 3 of 4
+  link "docs", selected, 4 of 4
+text "Notes on the docs, where you are."

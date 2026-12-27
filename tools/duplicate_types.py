@@ -23,6 +23,7 @@ HEADERS = os.path.join(ROOT, "include", "argand")
 
 # Pairs kept apart, each with its reason.
 KEPT = {
+    frozenset(("ArgandBackdropSample", "ArgandPictureCrop")): "a point of a field with its extent, in cells; and shares of a picture, where a size of zero is the rest of it",
 }
 
 

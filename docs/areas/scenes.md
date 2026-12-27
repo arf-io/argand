@@ -12,7 +12,7 @@ be snapshotted and restored in another process. The full reference is
 
 | Header | What it gives you |
 |---|---|
-| [`<argand/scene.h>`](../../include/argand/scene.h) | `argand_scene_create`, `argand_scene_command` (one object or an array, as one transaction), `argand_scene_advance`, `argand_scene_render`, `argand_scene_dispatch`, `argand_scene_info`, `argand_scene_help`, `argand_scene_snapshot`, `argand_scene_restore`; `argand_scene_register_stock` and `argand_scene_register` for your own ops |
+| [`<argand/scene.h>`](../../include/argand/scene.h) | `argand_scene_create`, `argand_scene_command` (one object or an array, as one transaction), `argand_scene_advance`, `argand_scene_render`, `argand_scene_dispatch`, `argand_scene_info`, `argand_scene_help`, `argand_scene_blank` (parts that nobody sees), `argand_scene_snapshot`, `argand_scene_restore`; `argand_scene_register_stock` and `argand_scene_register` for your own ops |
 | [`<argand/scene_spatial.h>`](../../include/argand/scene_spatial.h), [`<argand/scene_graph.h>`](../../include/argand/scene_graph.h), [`<argand/scene_simulation.h>`](../../include/argand/scene_simulation.h) | Model views, 3D graphs, backdrops and layer views; the graph view; the simulation view |
 | [`<argand/scene_feed.h>`](../../include/argand/scene_feed.h) | Live data described as data: `argand_scene_feeds_create` reads a list of sources (walk, series, bars, clock, counter, cycle, log, messages, follow), each naming the element and option it writes, and `argand_scene_feeds_run` sends what is due before each advance. The library reads no clock: the clock source shows the time the options give plus the scene's time |
 | [`<argand/json.h>`](../../include/argand/json.h) | A strict, bounded JSON reader and writer with exact number conversion, used on its own or by the scene |
@@ -61,6 +61,10 @@ a snapshot and resume across processes:
 ./build-scene/scene_json examples/scene-json/resume/full.json --time 500 --dump straight.tsv
 cmp resumed.tsv straight.tsv && echo identical
 ```
+
+While you write a document, `scene_json --watch FILE` shows it in the terminal
+and takes it again with each save, and `scene_json --test FILE` presses, types
+and looks without one: [Watch and test a screen](scene-tests.md).
 
 ## Tests
 

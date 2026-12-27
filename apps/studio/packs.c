@@ -549,7 +549,7 @@ bool pack_place(Studio *studio, int index, bool apply)
     studio_placed(studio, before, scroll, shelf);
     if (apply) studio_status(studio, false, "%s applied to %s.", item->title, studio->project.pieces[studio->selected].id);
     else studio_status(studio, false, "%s placed%s from the %s pack, in %s. Change it on the desk.", item->title,
-                       placing.beneath ? " beneath the other pieces," : "", item->pack_title, ak_story(studio->project.story)->name);
+                       placing.beneath ? " beneath the other pieces," : "", item->pack_title, argand_kit_story(studio->project.story)->name);
     return true;
 }
 
@@ -1420,7 +1420,7 @@ const ArgandFrame *pack_preview(int index, int story, ArgandTimeUs now, char *wh
         argand_scene_register_spatial(preview);
         argand_scene_register_simulation(preview);
         const char *text = pack_document(item->pack);
-        const AkStory *s = ak_story(story);
+        const ArgandKitStory *s = argand_kit_story(story);
         char command[400];
         snprintf(command, sizeof command,
                  "[{\"op\":\"panel\",\"id\":\"screen\",\"fill\":\"#%02x%02x%02x\"},"
@@ -1432,12 +1432,12 @@ const ArgandFrame *pack_preview(int index, int story, ArgandTimeUs now, char *wh
     }
     if (preview_error[0]) { snprintf(why, capacity, "%s", preview_error); return NULL; }
     const ArgandTimeUs at = now > preview_from ? now - preview_from : 0;
-    if (argand_scene_advance(preview, at, ak_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) != ARGAND_RESULT_OK) {
+    if (argand_scene_advance(preview, at, argand_kit_app_reduced() ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) != ARGAND_RESULT_OK) {
         snprintf(why, capacity, "%s", argand_scene_error(preview));
         return NULL;
     }
     const ArgandFrame *frame = NULL;
-    if (ak_scene_render(preview, (ArgandCellSize){(uint32_t)item->pw, (uint32_t)item->ph}, &frame) != ARGAND_RESULT_OK) {
+    if (argand_kit_scene_render(preview, (ArgandCellSize){(uint32_t)item->pw, (uint32_t)item->ph}, &frame) != ARGAND_RESULT_OK) {
         snprintf(why, capacity, "the preview could not be drawn");
         return NULL;
     }

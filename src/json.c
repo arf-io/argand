@@ -20,7 +20,7 @@ typedef struct Parser {
     bool failed, memory;
 } Parser;
 
-enum { STOCK_BYTES = 16u << 20, STOCK_TOKENS = 16384, STOCK_DEPTH = 24 };
+enum { STOCK_BYTES = 16u << 20, STOCK_TOKENS = 65536, STOCK_DEPTH = 24 };
 
 static int fail(Parser *p, const char *message)
 {

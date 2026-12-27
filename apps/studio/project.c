@@ -1,7 +1,7 @@
 #include "project.h"
 
 #include "examples.h"
-#include "ak.h"
+#include "kit.h"
 #include "sj.h"
 #include "vocab.h"
 
@@ -26,7 +26,7 @@ void project_init(Project *project, const char *name, int columns, int rows, int
     project->story = story;
     project->seconds = 60.0;
     project->seconds_chosen = false;
-    hex_color(ak_story(story)->ink, project->background);
+    hex_color(argand_kit_story(story)->ink, project->background);
 }
 
 static void free_parts(Piece *piece)
@@ -1177,7 +1177,7 @@ bool project_screen_value(const char *command)
 static bool project_meaning(const Project *project, char *why, size_t capacity)
 {
     if (!vocab_count()) { snprintf(why, capacity, "the scene's vocabulary is not loaded"); return false; }
-    if (project->story < 0 || project->story >= AK_STORY_COUNT) { snprintf(why, capacity, "its colour story is out of range"); return false; }
+    if (project->story < 0 || project->story >= ARGAND_KIT_STORY_COUNT) { snprintf(why, capacity, "its colour story is out of range"); return false; }
     if (!project_glyphs_valid(project->glyphs)) { snprintf(why, capacity, "it is drawn with %s, which is no glyph style of the SDK", project->glyphs); return false; }
     if (!project_colors_valid(project->colors)) { snprintf(why, capacity, "it is shown in %s, which is no palette of the SDK", project->colors); return false; }
     if (project->feed[0] && example_find(project->feed) < 0) { snprintf(why, capacity, "it names a Gallery feed, %s, that this Argand Stage does not have", project->feed); return false; }
@@ -1571,7 +1571,7 @@ static bool placed_ok(const ArgandJson *j, uint32_t at)
 static bool project_schema(const ArgandJson *j)
 {
     const uint32_t at = argand_json_field(j, 0, "schema");
-    return argand_json_string_equal(j, at, "argand.project.v2") || argand_json_string_equal(j, at, "nocturne.project.v2");  /* earlier */
+    return argand_json_string_equal(j, at, "argand.project.v2");
 }
 
 /* Every member Argand Stage reads, from one parse: scalars decoded, and what it copies into what it builds (the
@@ -1594,7 +1594,7 @@ static bool load_members(const ArgandJson *j, Project *loaded, char *error, size
     if (!project_size_valid(columns, rows, error, capacity)) return false;
     loaded->columns = (int)columns;
     loaded->rows = (int)rows;
-    if (!int_member(j, 0, "story", &loaded->story, 0, AK_STORY_COUNT - 1, "its colour story", error, capacity)) return false;
+    if (!int_member(j, 0, "story", &loaded->story, 0, ARGAND_KIT_STORY_COUNT - 1, "its colour story", error, capacity)) return false;
     text_member_at(j, 0, "background", loaded->background, sizeof loaded->background);
     text_member_at(j, 0, "glyphs", loaded->glyphs, sizeof loaded->glyphs);
     text_member_at(j, 0, "colors", loaded->colors, sizeof loaded->colors);

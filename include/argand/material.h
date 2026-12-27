@@ -42,7 +42,10 @@ extern "C" {
  *             the fill's composite too. A glyph written with a
  *             background of its own composites that background as a fill.
  *             Dissolve varies by cell. Not combined with mix: a record
- *             with both fails the frame.
+ *             with both fails the frame. With the method SUBCELL in
+ *             either, both steps mix whole cells (cell_blend.h): the fill
+ *             is a pane over the cell, and a block character is drawn with
+ *             what is beneath it, inside the cell.
  *   ink_effects, fill_effects  Color effects applied, in order, to every
  *             glyph's ink (after the ink paint, or to the node's own ink
  *             without one) and to every fill color, a glyph's own

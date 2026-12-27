@@ -42,7 +42,13 @@ static bool past_limits(const ArgandSimulationOptions *o)
     const uint32_t deposits = most(l->max_deposits, ARGAND_DEPOSIT_MAX);
     if (o->triangle_count > most(l->max_triangles, ARGAND_SIM_MAX_TRIANGLES) || o->flow_count > most(l->max_flows, ARGAND_SIM_MAX_FLOWS) ||
         o->sink_count > most(l->max_sinks, ARGAND_SIM_MAX_SINKS) || o->particle_capacity > most(l->max_particles, ARGAND_SIM_MAX_PARTICLES) ||
-        o->deposit_capacity > deposits || o->tile_capacity > deposits) return true;
+        o->deposit_capacity > deposits || o->tile_capacity > deposits || o->body_count > most(l->max_bodies, ARGAND_SIM_MAX_BODIES)) return true;
+    for (size_t i = 0; i < o->flow_count; ++i) if (o->flows[i].rate_count > most(l->max_rates, ARGAND_SIM_MAX_RATES)) return true;
+    for (size_t i = 0; i < o->body_count; ++i) {
+        const ArgandSimHull *h = o->bodies[i].hull;
+        if (h && (h->vertex_count > most(l->max_hull_vertices, ARGAND_HULL_MAX_VERTICES) ||
+                  h->triangle_count > most(l->max_hull_triangles, ARGAND_HULL_MAX_TRIANGLES))) return true;
+    }
     for (size_t i = 0; i < o->surface_count; ++i) if (o->surfaces[i].wave_count > most(l->max_waves, ARGAND_WATER_MAX_WAVES)) return true;
     for (size_t i = 0; i < o->thickness_count; ++i) if (o->thickness[i].change_count > most(l->max_changes, ARGAND_SIM_MAX_CHANGES)) return true;
     for (size_t i = 0; i < o->emitter_count; ++i) if (o->emitters[i].collider_count > most(l->max_colliders, ARGAND_SIM_MAX_COLLIDERS)) return true;
@@ -56,7 +62,7 @@ static ArgandResult validate(const ArgandSimulationOptions *o)
         (o->thickness_count && !o->thickness) || (o->flow_count && !o->flows) || (o->sink_count && !o->sinks) ||
         (o->body_count && !o->bodies) || (o->emitter_count && !o->emitters) ||
         (o->environment_count && !o->environment)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (o->surface_count > ARGAND_SIM_MAX_SURFACES || o->body_count > ARGAND_SIM_MAX_BODIES ||
+    if (o->surface_count > ARGAND_SIM_MAX_SURFACES ||
         o->emitter_count > ARGAND_SIM_MAX_EMITTERS || o->thickness_count > ARGAND_SIM_MAX_SURFACES || past_limits(o))
         return ARGAND_RESULT_OUT_OF_RANGE;
     if (!argand_math_valid(&o->math) || !argand_math_valid(&o->wave_math) || !valid_sampling(o->sampling) ||
@@ -76,7 +82,7 @@ static ArgandResult validate(const ArgandSimulationOptions *o)
     for (size_t i = 0; i < o->flow_count; ++i) {
         const ArgandSimFlow *f = &o->flows[i];
         if (!f->id || (f->stage_count && !f->stages) || f->stage_count > ARGAND_FLOW_MAX_STAGES - 1 ||
-            (f->rate_count && !f->rates) || f->rate_count > ARGAND_SIM_MAX_RATES) return ARGAND_RESULT_INVALID_ARGUMENT;
+            (f->rate_count && !f->rates)) return ARGAND_RESULT_INVALID_ARGUMENT;
         for (size_t j = 0; j < i; ++j) if (o->flows[j].id == f->id) return ARGAND_RESULT_INVALID_ARGUMENT;
         for (size_t k = 1; k < f->rate_count; ++k) if (f->rates[k].at_us <= f->rates[k-1].at_us) return ARGAND_RESULT_INVALID_ARGUMENT;
     }
@@ -107,8 +113,7 @@ static ArgandResult validate(const ArgandSimulationOptions *o)
         const ArgandSimBody *b = &o->bodies[i];
         if (!b->id || !finite3(b->position) || !finite3(b->velocity)) return ARGAND_RESULT_INVALID_ARGUMENT;
         for (size_t j = 0; j < i; ++j) if (o->bodies[j].id == b->id) return ARGAND_RESULT_INVALID_ARGUMENT;
-        if (b->hull && (!b->hull->vertices || !b->hull->triangles || b->hull->vertex_count > ARGAND_HULL_MAX_VERTICES ||
-                        b->hull->triangle_count > ARGAND_HULL_MAX_TRIANGLES)) return ARGAND_RESULT_INVALID_ARGUMENT;
+        if (b->hull && (!b->hull->vertices || !b->hull->triangles)) return ARGAND_RESULT_INVALID_ARGUMENT;
         /* A hull turns by torque over inertia: an axis of none cannot be stepped. */
         if (b->hull && (!finite3(b->hull->inertia) || !(b->hull->inertia.x > 0) || !(b->hull->inertia.y > 0) ||
                         !(b->hull->inertia.z > 0))) return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -237,13 +242,16 @@ const ArgandSimSink *sim_sink(const ArgandSimulation *s, uint32_t surface)
     return NULL;
 }
 
-/* The flow's rate history as inputs, with extra stages appended. */
-static ArgandResult flow_sample(const ArgandSimFlow *f, const ArgandFlowStage *extra, size_t extra_count, ArgandTimeUs t,
+/* The flow's rate history as inputs, with extra stages appended. A history of up to the stock length is staged on the
+ * stack, as a frame samples a flow several times. */
+static ArgandResult flow_sample(const ArgandSimulation *s, const ArgandSimFlow *f, const ArgandFlowStage *extra, size_t extra_count, ArgandTimeUs t,
                                 FlowSampleFixed *out)
 {
     ArgandFlowStage stages[ARGAND_FLOW_MAX_STAGES];
-    ArgandFlowInput inputs[ARGAND_SIM_MAX_RATES];
-    if (f->stage_count+extra_count > ARGAND_FLOW_MAX_STAGES || f->rate_count > ARGAND_FLOW_MAX_INPUTS) return ARGAND_RESULT_OUT_OF_RANGE;
+    ArgandFlowInput local[ARGAND_SIM_MAX_RATES], *inputs = local;
+    if (f->stage_count+extra_count > ARGAND_FLOW_MAX_STAGES || f->rate_count > SIZE_MAX/sizeof(*inputs)) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (f->rate_count > ARGAND_SIM_MAX_RATES && !(inputs = argand_heap_alloc(&s->allocator,f->rate_count*sizeof(*inputs))))
+        return ARGAND_RESULT_ALLOCATION_FAILED;
     if (f->stage_count) memcpy(stages,f->stages,f->stage_count*sizeof(ArgandFlowStage));
     if (extra_count) memcpy(stages+f->stage_count,extra,extra_count*sizeof(ArgandFlowStage));
     for (size_t k = 0; k < f->rate_count; ++k)
@@ -251,12 +259,14 @@ static ArgandResult flow_sample(const ArgandSimFlow *f, const ArgandFlowStage *e
                                       .rate=f->rates[k].rate};
     const ArgandFlow flow = {.stages=stages,.stage_count=f->stage_count+extra_count,.inputs=inputs,.input_count=f->rate_count,
                              .method=f->method,.series_terms=f->series_terms,.scaling_norm=f->scaling_norm};
-    return argand_flow_sample_fixed_(&flow,t,out);
+    const ArgandResult r = argand_flow_sample_fixed_(&flow,t,out);
+    if (inputs != local) argand_heap_free(&s->allocator,inputs);
+    return r;
 }
 
-ArgandResult sim_flow_at(const ArgandSimFlow *flow, ArgandTimeUs t, FlowSampleFixed *out)
+ArgandResult sim_flow_at(const ArgandSimulation *s, const ArgandSimFlow *flow, ArgandTimeUs t, FlowSampleFixed *out)
 {
-    return flow_sample(flow,NULL,0,t,out);
+    return flow_sample(s,flow,NULL,0,t,out);
 }
 
 /* A sink: received from creation, stored through a reservoir
@@ -264,10 +274,9 @@ ArgandResult sim_flow_at(const ArgandSimFlow *flow, ArgandTimeUs t, FlowSampleFi
 static ArgandResult sink_raw(const ArgandSimulation *s, const ArgandSimSink *k, const ArgandSimFlow *f, ArgandTimeUs t, double *received,
                              double *stored)
 {
-    (void)s;
     FlowSampleFixed sample;
     const ArgandFlowStage evaporation = {.transit_us=0,.residence_us=k->evaporation_us};
-    ArgandResult r = flow_sample(f,&evaporation,k->evaporation_us ? 1 : 0,t,&sample);
+    ArgandResult r = flow_sample(s,f,&evaporation,k->evaporation_us ? 1 : 0,t,&sample);
     if (r) return r;
     *received = sample.ports[f->stage_count].volume;
     *stored = k->evaporation_us ? sample.retained[f->stage_count] : *received;
@@ -290,7 +299,7 @@ ArgandResult sim_sink_at(const ArgandSimulation *s, const ArgandSimSink *k, Arga
                                         .rates=(const ArgandSimRate[]){{.at_us=0,.rate=1}},.rate_count=1,.method=f->method,
                                         .series_terms=f->series_terms,.scaling_norm=f->scaling_norm};
             FlowSampleFixed decay;
-            r = flow_sample(&unit,NULL,0,t >= k->created_us ? t-k->created_us : 0,&decay);
+            r = flow_sample(s,&unit,NULL,0,t >= k->created_us ? t-k->created_us : 0,&decay);
             if (r) return r;
             stored = sv_clamp(stored-first_stored*(1-decay.ports[1].rate),0,received);
         } else stored = received;
@@ -316,7 +325,7 @@ ArgandResult sim_section_at(const ArgandSimulation *s, int index, ArgandTimeUs t
             if (v->changes[i].speed) section.speed = v->changes[i].speed;
         }
     FlowSampleFixed flow;
-    ArgandResult r = sim_flow_at(f,t,&flow);
+    ArgandResult r = sim_flow_at(s,f,t,&flow);
     if (!r && sample) r = argand_flow_section_sample(&section,flow.ports[q->flow_stage+1].rate,sample);
     if (r) return r;
     if (out) *out = section;
@@ -794,10 +803,10 @@ static ArgandResult spray_due(const ArgandSimulation *s, const ArgandSimEmitter 
 {
     const ArgandSimFlow *f = sim_flow(s,e->spray_flow);
     FlowSampleFixed now, first;
-    ArgandResult r = sim_flow_at(f,time,&now);
+    ArgandResult r = sim_flow_at(s,f,time,&now);
     double initial = 0;
     if (!r && e->spray_us) {
-        r = sim_flow_at(f,e->spray_us,&first);
+        r = sim_flow_at(s,f,e->spray_us,&first);
         initial = first.ports[f->stage_count].volume;
     }
     if (r) return r;
@@ -899,28 +908,38 @@ static ArgandResult facets_of(const ArgandSimulation *s, uint32_t surface, doubl
 
 static ArgandResult float_hull(ArgandSimulation *s, SimBody *b, const ArgandWaterFacet *facets, size_t count, double seconds);
 
+/* The surface a body floats on; 0, which has no water, for a number that no surface can have. */
+static uint32_t body_water(const SimBody *b)
+{
+    return b->def.surface <= ARGAND_SIM_MAX_SURFACES ? b->def.surface : 0;
+}
+
 static ArgandResult float_bodies(ArgandSimulation *s, double seconds)
 {
+    if (!s->body_count) return ARGAND_RESULT_OK;
+    bool floats[ARGAND_SIM_MAX_SURFACES+1] = {false};
+    for (size_t i = 0; i < s->body_count; ++i) floats[body_water(&s->bodies[i])] = true;
     ArgandWaterFacet *facets = NULL;
-    size_t capacity = 0;
+    if (s->mesh_count) {
+        facets = argand_heap_alloc(&s->allocator,s->mesh_count*sizeof(ArgandWaterFacet));
+        if (!facets) return ARGAND_RESULT_ALLOCATION_FAILED;
+    }
+    /* The water of a surface is lifted once a step, for every body on it: no body moves the water or another body. */
     ArgandResult r = ARGAND_RESULT_OK;
-    for (size_t i = 0; i < ARGAND_SIM_MAX_BODIES && !r; ++i) {
-        SimBody *b = &s->bodies[i];
-        if (!b->used) continue;
-        if (!facets && s->mesh_count) {
-            facets = argand_heap_alloc(&s->allocator,s->mesh_count*sizeof(ArgandWaterFacet));
-            if (!facets) return ARGAND_RESULT_ALLOCATION_FAILED;
-            capacity = s->mesh_count;
-        }
+    for (uint32_t surface = 0; surface <= ARGAND_SIM_MAX_SURFACES && !r; ++surface) {
+        if (!floats[surface]) continue;
         size_t count = 0;
-        if (capacity) r = facets_of(s,b->def.surface,seconds,facets,&count);
-        if (r) break;
-        if (b->hull) { r = float_hull(s,b,facets,count,seconds); continue; }
-        bool found = false;
-        ArgandWaterSurfacePoint point;
-        if (count) r = argand_water_facets_sample_with(facets,count,(ArgandPoint){b->state.position.x,b->state.position.z},
-                                                       &s->def.o.math,&found,&point);
-        if (!r) r = argand_float_sphere_step(&b->def.sphere,&b->state,found ? &point : NULL,s->rate);
+        if (facets) r = facets_of(s,surface,seconds,facets,&count);
+        for (size_t i = 0; i < s->body_count && !r; ++i) {
+            SimBody *b = &s->bodies[i];
+            if (body_water(b) != surface) continue;
+            if (b->hull) { r = float_hull(s,b,facets,count,seconds); continue; }
+            bool found = false;
+            ArgandWaterSurfacePoint point;
+            if (count) r = argand_water_facets_sample_with(facets,count,(ArgandPoint){b->state.position.x,b->state.position.z},
+                                                           &s->def.o.math,&found,&point);
+            if (!r) r = argand_float_sphere_step(&b->def.sphere,&b->state,found ? &point : NULL,s->rate);
+        }
     }
     argand_heap_free(&s->allocator,facets);
     return r;
@@ -972,7 +991,19 @@ static ArgandResult float_hull(ArgandSimulation *s, SimBody *b, const ArgandWate
         ArgandWaterTriangle *water = argand_heap_alloc(&s->allocator,count*sizeof(ArgandWaterTriangle));
         if (!water) return ARGAND_RESULT_ALLOCATION_FAILED;
         size_t n = 0;
+        /* Only the water that the hull can reach, however it is turned: the columns under the rest hold none of it. The
+         * margin is far more than the rounding of the corners. */
+        double reach = 0;
+        for (size_t k = 0; k < h->vertex_count; ++k) {
+            const ArgandVec3 v = sv_sub(h->vertices[k],h->center_of_mass);
+            reach = fmax(reach,v.x*v.x+v.y*v.y+v.z*v.z);
+        }
+        const ArgandVec3 at = b->state.position;
+        reach = sqrt(reach)*(1+1e-6)+1e-9*(1+fabs(at.x)+fabs(at.z));
         for (size_t i = 0; i < count; ++i) {
+            const ArgandVec3 *f = facets[i].vertices;
+            if (fmax(f[0].x,fmax(f[1].x,f[2].x)) < at.x-reach || fmin(f[0].x,fmin(f[1].x,f[2].x)) > at.x+reach ||
+                fmax(f[0].z,fmax(f[1].z,f[2].z)) < at.z-reach || fmin(f[0].z,fmin(f[1].z,f[2].z)) > at.z+reach) continue;
             const ArgandVec3 normal = sv_cross(sv_sub(facets[i].vertices[1],facets[i].vertices[0]),
                                                sv_sub(facets[i].vertices[2],facets[i].vertices[0]));
             if (fabs(normal.y) <= 1e-12) continue;
@@ -1162,7 +1193,7 @@ static ArgandResult quiet(const ArgandSimulation *s, ArgandTimeUs *until)
     ArgandTimeUs next = UINT64_MAX;
     if (s->birth_count) return ARGAND_RESULT_OK;
     if (s->pending.used) earlier(&next,s->pending.at_us+1);
-    for (size_t i = 0; i < ARGAND_SIM_MAX_BODIES; ++i) if (s->bodies[i].used) return ARGAND_RESULT_OK;
+    if (s->body_count) return ARGAND_RESULT_OK;
     for (uint32_t i = 0; i < ARGAND_SIM_MAX_EMITTERS; ++i) {
         const SimEmitter *slot = &s->emitters[i];
         const ArgandSimEmitter *e = &slot->def;
@@ -1246,6 +1277,13 @@ static void place_body(SimBody *b, const ArgandSimBody *def)
     }
 }
 
+/* Bodies and the hulls they own. */
+static void free_bodies(const ArgandAllocator *a, SimBody *bodies, size_t count)
+{
+    for (size_t i = 0; bodies && i < count; ++i) argand_hull_destroy(bodies[i].hull);
+    argand_heap_free(a,bodies);
+}
+
 /* Make next the definition, keeping what persists by id. next's arrays move
  * into the simulation (the caller frees what remains in next). */
 static ArgandResult apply(ArgandSimulation *s, const SimDefinition *next_in)
@@ -1270,18 +1308,26 @@ static ArgandResult apply(ArgandSimulation *s, const SimDefinition *next_in)
             return ARGAND_RESULT_ALLOCATION_FAILED;
         }
     }
-    ArgandHull *hulls[ARGAND_SIM_MAX_BODIES] = {0};
-    ArgandResult r = ARGAND_RESULT_OK;
-    for (size_t i = 0; i < next.o.body_count && !r; ++i)
+    const size_t body_count = next.o.body_count;
+    SimBody *bodies = NULL;
+    ArgandResult r = body_count > SIZE_MAX/sizeof(*bodies) ? ARGAND_RESULT_OUT_OF_RANGE : ARGAND_RESULT_OK;
+    if (!r && body_count && !(bodies = argand_heap_zalloc(a,body_count*sizeof(*bodies)))) r = ARGAND_RESULT_ALLOCATION_FAILED;
+    for (size_t i = 0; i < body_count && !r; ++i)
         if (next.bodies[i].hull) {
             const ArgandSimHull *h = next.bodies[i].hull;
-            ArgandVec3 local[ARGAND_HULL_MAX_VERTICES];
+            ArgandVec3 stock[ARGAND_HULL_MAX_VERTICES], *local = stock;
+            if (h->vertex_count > ARGAND_HULL_MAX_VERTICES && !(local = argand_heap_alloc(a,h->vertex_count*sizeof(*local)))) {
+                r = ARGAND_RESULT_ALLOCATION_FAILED;
+                break;
+            }
             for (size_t k = 0; k < h->vertex_count; ++k) local[k] = sv_sub(h->vertices[k],h->center_of_mass);
             r = argand_hull_create(argand_allocator_arg(a),&(ArgandHullGeometry){.vertices=local,.vertex_count=h->vertex_count,.triangles=h->triangles,
-                                                   .triangle_count=h->triangle_count},&hulls[i]);
+                                                   .triangle_count=h->triangle_count,.max_vertices=next.o.limits.max_hull_vertices,
+                                                   .max_triangles=next.o.limits.max_hull_triangles},&bodies[i].hull);
+            if (local != stock) argand_heap_free(a,local);
         }
     if (r) {
-        for (size_t i = 0; i < ARGAND_SIM_MAX_BODIES; ++i) argand_hull_destroy(hulls[i]);
+        free_bodies(a,bodies,body_count);
         if (remesh) { argand_heap_free(a,mesh); argand_heap_free(a,foam); argand_heap_free(a,transfer); argand_heap_free(a,water); }
         return r;
     }
@@ -1296,7 +1342,7 @@ static ArgandResult apply(ArgandSimulation *s, const SimDefinition *next_in)
     for (uint32_t k = 0; k < ARGAND_SIM_MAX_EMITTERS && !r; ++k)
         if (s->emitters[k].used && !taken[k]) r = remove_particles(s,k,s->emitters[k].generation);
     if (r) {
-        for (size_t i = 0; i < ARGAND_SIM_MAX_BODIES; ++i) argand_hull_destroy(hulls[i]);
+        free_bodies(a,bodies,body_count);
         if (remesh) { argand_heap_free(a,mesh); argand_heap_free(a,foam); argand_heap_free(a,transfer); argand_heap_free(a,water); }
         return r;
     }
@@ -1315,14 +1361,13 @@ static ArgandResult apply(ArgandSimulation *s, const SimDefinition *next_in)
         surfaces[id] = (SimSurface){.used=true,.index=i,.state=s->surfaces[id].used ? s->surfaces[id].state : (ArgandSurfaceResponse){0}};
     }
     memcpy(s->surfaces,surfaces,sizeof(surfaces));
-    SimBody bodies[ARGAND_SIM_MAX_BODIES];
-    memset(bodies,0,sizeof(bodies));
-    for (size_t i = 0; i < s->def.o.body_count; ++i) {
+    for (size_t i = 0; i < body_count; ++i) {
         const ArgandSimBody *d = &s->def.bodies[i];
         SimBody *b = &bodies[i];
         const SimBody *was = NULL;
-        for (size_t k = 0; k < ARGAND_SIM_MAX_BODIES; ++k) if (s->bodies[k].used && s->bodies[k].id == d->id) was = &s->bodies[k];
-        *b = (SimBody){.used=true,.id=d->id,.def=*d,.hull=hulls[i]};
+        for (size_t k = 0; k < s->body_count && !was; ++k) if (s->bodies[k].id == d->id) was = &s->bodies[k];
+        b->id = d->id;
+        b->def = *d;
         if (was && same_vec(was->def.position,d->position) && same_vec(was->def.velocity,d->velocity) &&
             !was->def.hull == !d->hull) {
             b->state = was->state;
@@ -1330,8 +1375,9 @@ static ArgandResult apply(ArgandSimulation *s, const SimDefinition *next_in)
             b->angular_velocity = was->angular_velocity;
         } else place_body(b,d);
     }
-    for (size_t k = 0; k < ARGAND_SIM_MAX_BODIES; ++k) argand_hull_destroy(s->bodies[k].hull);
-    memcpy(s->bodies,bodies,sizeof(bodies));
+    free_bodies(a,s->bodies,s->body_count);
+    s->bodies = bodies;
+    s->body_count = body_count;
     for (uint32_t k = 0; k < ARGAND_SIM_MAX_EMITTERS; ++k)
         if (s->emitters[k].used && !taken[k]) release_emitter(s,&s->emitters[k]);
     for (size_t i = 0; i < s->def.o.emitter_count; ++i) {
@@ -1403,7 +1449,7 @@ void argand_simulation_destroy(ArgandSimulation *s)
     if (!s) return;
     const ArgandAllocator a = s->allocator;
     for (uint32_t k = 0; k < ARGAND_SIM_MAX_EMITTERS; ++k) release_emitter(s,&s->emitters[k]);
-    for (size_t k = 0; k < ARGAND_SIM_MAX_BODIES; ++k) argand_hull_destroy(s->bodies[k].hull);
+    free_bodies(&a,s->bodies,s->body_count);
     argand_particle_emitter_destroy(s->particles);
     argand_deposits_destroy(s->deposits);
     argand_heap_free(&a,s->mesh); argand_heap_free(&a,s->foam); argand_heap_free(&a,s->transfer); argand_heap_free(&a,s->water);
@@ -1564,8 +1610,8 @@ ArgandResult argand_simulation_surface_state(const ArgandSimulation *s, uint32_t
 ArgandResult argand_simulation_body_state(const ArgandSimulation *s, uint32_t id, ArgandFloatSphere *out)
 {
     if (!s || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
-    for (size_t k = 0; k < ARGAND_SIM_MAX_BODIES; ++k)
-        if (s->bodies[k].used && s->bodies[k].id == id) { *out = s->bodies[k].state; return ARGAND_RESULT_OK; }
+    for (size_t k = 0; k < s->body_count; ++k)
+        if (s->bodies[k].id == id) { *out = s->bodies[k].state; return ARGAND_RESULT_OK; }
     return ARGAND_RESULT_OUT_OF_RANGE;
 }
 
@@ -1575,7 +1621,7 @@ ArgandResult argand_simulation_flow_state(const ArgandSimulation *s, uint32_t id
     const ArgandSimFlow *f = sim_flow(s,id);
     if (!f) return ARGAND_RESULT_OUT_OF_RANGE;
     FlowSampleFixed sample;
-    const ArgandResult r = sim_flow_at(f,at,&sample);
+    const ArgandResult r = sim_flow_at(s,f,at,&sample);
     return r == ARGAND_RESULT_OK ? argand_flow_sample_copy_(&sample,out) : r;
 }
 

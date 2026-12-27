@@ -42,6 +42,7 @@ static ArgandResult go_scene_write(ArgandScene *scene, int which, ArgandJsonWrit
     switch (which) {
     case 0: return argand_scene_info(scene, out);
     case 1: return argand_scene_help(scene, out);
+    case 3: return argand_scene_blank(scene, out);
     default: return argand_scene_snapshot(scene, out);
     }
 }
@@ -284,16 +285,31 @@ func (scene *Scene) Render(size Size) (SceneFrame, error) {
 	return SceneFrame{scene: scene, revision: scene.revision, native: out}, nil
 }
 
+// Frame returns the same frame for everything that takes a Frame: to compose it into another one, to look for its
+// pictures, or to show it with an ANSIDiff. It expires with the next Render.
+func (frame SceneFrame) Frame() Frame { return Frame{scene: frame} }
+
+func (scene *Scene) release() { scene.locked.Store(false) }
+
+// current is the native frame while no other was rendered. The caller holds the scene.
+func (frame SceneFrame) current() (*C.ArgandFrame, error) {
+	if frame.revision != frame.scene.revision {
+		return nil, StaleReference
+	}
+	return frame.native, nil
+}
+
 func (frame SceneFrame) use(read func(*C.ArgandFrame) error) error {
 	scene := frame.scene
 	if err := scene.acquire(); err != nil {
 		return err
 	}
-	defer scene.locked.Store(false)
-	if frame.revision != scene.revision {
-		return StaleReference
+	defer scene.release()
+	native, err := frame.current()
+	if err != nil {
+		return err
 	}
-	return read(frame.native)
+	return read(native)
 }
 
 func (frame SceneFrame) Size() (Size, error) {
@@ -312,9 +328,8 @@ func (frame SceneFrame) Cell(at Point) (Cell, error) {
 		if err := check(C.argand_frame_cell(native, at.native(), &out)); err != nil {
 			return err
 		}
-		glyph, err := copyBytes(out.glyph)
-		cell = Cell{Glyph: glyph, Lead: pointFromNative(out.lead), Columns: uint8(out.glyph_columns),
-			Owner: uint64(out.owner), Style: styleFromNative(out.style)}
+		var err error
+		cell, err = cellFromNative(out)
 		return err
 	})
 	return cell, err
@@ -323,18 +338,31 @@ func (frame SceneFrame) Cell(at Point) (Cell, error) {
 // Dispatch routes one input event through the tree and turns the intents it
 // raised into scene events.
 func (scene *Scene) Dispatch(at uint64, input Input, policy DispatchPolicy) error {
+	_, err := scene.DispatchReport(at, input, policy)
+	return err
+}
+
+// DispatchReport is Dispatch, and says what became of the input. Target is the zero Node: a scene's elements have
+// names.
+func (scene *Scene) DispatchReport(at uint64, input Input, policy DispatchPolicy) (Dispatch, error) {
+	var report Dispatch
 	reserved := make([]C.ArgandKeyChord, len(policy.Reserved))
 	for index, chord := range policy.Reserved {
 		reserved[index] = C.ArgandKeyChord{key: C.uint32_t(chord.Code), modifiers: C.uint32_t(chord.Modifiers)}
 	}
 	value := input.native(at)
-	return scene.call(func(native *C.ArgandScene) C.ArgandResult {
+	err := scene.call(func(native *C.ArgandScene) C.ArgandResult {
 		var out C.ArgandDispatchResult
 		status := C.argand_go_scene_dispatch(native, &value, nativeBytes(input.Text), unsafe.SliceData(reserved),
-			C.size_t(len(reserved)), C.bool(policy.TraverseFocus), &out)
+			C.size_t(len(reserved)), C.bool(policy.TraverseFocus), C.bool(policy.Clipboard), &out)
 		runtime.KeepAlive(input.Text)
+		if status == C.ARGAND_RESULT_OK {
+			report = Dispatch{Admitted: true, Reserved: bool(out.reserved), Consumed: bool(out.consumed),
+				TextDelivered: bool(out.text_delivered), Copied: bool(out.copied)}
+		}
 		return status
 	})
+	return report, err
 }
 
 func (scene *Scene) write(which C.int) (string, error) {
@@ -362,6 +390,11 @@ func (scene *Scene) Info() (string, error) { return scene.write(0) }
 
 // Help lists every registered op with its fields and every named callback.
 func (scene *Scene) Help() (string, error) { return scene.write(1) }
+
+// Blank lists the parts that the scene has and its last picture does not show,
+// as a JSON list of id, op, why ("no-room" or "nothing-drawn") and bounds
+// ([column, row, columns, rows]). Render first.
+func (scene *Scene) Blank() (string, error) { return scene.write(3) }
 
 // Snapshot captures the whole model and runtime state.
 func (scene *Scene) Snapshot() (string, error) { return scene.write(2) }

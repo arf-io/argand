@@ -15,7 +15,9 @@ typedef enum ArgandColorSpace {
     ARGAND_COLOR_HSV,
     ARGAND_COLOR_OKLAB,
     ARGAND_COLOR_OKLCH,
-    ARGAND_COLOR_CMYK
+    ARGAND_COLOR_CMYK,
+    ARGAND_COLOR_DEFAULT        /* Not a space of a color but a choice of one, in options: OKLAB, or OKLCH where a direction of
+                                 * hue other than SHORTER is named and to rotate a hue. */
 } ArgandColorSpace;
 
 typedef struct ArgandColor {
@@ -32,7 +34,8 @@ typedef struct ArgandColor {
 typedef enum ArgandGamutPolicy {
     ARGAND_GAMUT_CLIP,
     ARGAND_GAMUT_REDUCE_CHROMA,
-    ARGAND_GAMUT_REJECT
+    ARGAND_GAMUT_REJECT,
+    ARGAND_GAMUT_DEFAULT        /* REDUCE_CHROMA. */
 } ArgandGamutPolicy;
 
 typedef enum ArgandHueInterpolation {
@@ -163,7 +166,47 @@ typedef struct ArgandPaletteView {
     size_t count;
 } ArgandPaletteView;
 
+/* How far apart two colors are in the light they give, from 1 to 21, as the Web Content Accessibility Guidelines measure
+ * it: small text is read from 4.5, big letters and lines from 3. Alpha is ignored. */
+double argand_color_contrast(ArgandRgba a, ArgandRgba b);
+
+/* Colors for telling things apart, such as the lines of a plot or the authors of a log: one lightness and one chroma in
+ * OKLCH, so that none looks more important than another, and hues of which each halves the widest gap that those before it
+ * left. Asking for more leaves the first ones as they are.
+ *   ground     what they lie on; alpha zero says nothing of it, and no contrast is held.
+ *   contrast   the least argand_color_contrast of each with the ground, 1 to 21; zero is 3, which there is on every
+ *              ground. For small text give 4.5.
+ *   lightness  0 to 1, zero is 0.75. Where the contrast is not held there, the nearest lightness at which it is and
+ *              hues are still told apart well.
+ *   chroma     zero is 0.12; no more than every hue has at that lightness.
+ *   turn       degrees that all hues are turned by. The first is a blue. */
+typedef struct ArgandColorsApart {
+    ArgandRgba ground;
+    double contrast, lightness, chroma, turn;
+} ArgandColorsApart;
+/* NULL options are a zero record. OUT_OF_RANGE when no lightness has colors that keep the contrast and still differ;
+ * out is untouched then. */
+ArgandResult argand_colors_apart(const ArgandColorsApart *options, ArgandRgba *out, size_t count);
+
 ArgandResult argand_palette_lookup(ArgandPaletteView palette, size_t index, ArgandRgba *out);
+
+/* What a terminal shows, for a part that chooses characters and colors by it (a cell fit, cell_fit.h; a gradient inside
+ * the cells, gradient_fill.h). A zeroed record is a terminal of true color, UTF-8 and narrow blocks. */
+typedef enum ArgandColorDepth {
+    ARGAND_DEPTH_TRUECOLOR,         /* 24 bits to a color. */
+    ARGAND_DEPTH_PALETTE,           /* The colors of a palette and no others. */
+    ARGAND_DEPTH_MONO               /* None: a character on the ground, taken as white on black. */
+} ArgandColorDepth;
+
+typedef struct ArgandTerminalColors {
+    ArgandColorDepth depth;
+    ArgandPaletteView palette;      /* PALETTE: opaque colors, at most 256; a count of zero is the reference xterm palette. */
+    ArgandRgba matte;               /* PALETTE and MONO: what lies beneath a translucent color. Its alpha is not read. */
+    bool ascii;                     /* The terminal shows no UTF-8. */
+    ArgandWidthPolicy width;        /* An ambiguous width of ARGAND_WIDTH_TWO takes the blocks U+2580 to U+259F away: they
+                                     * would not fit in their cells. */
+    uint32_t lacks;                 /* What else it does not show: ARGAND_GLYPH_SET_HALF_BLOCKS (U+2580 and U+2584), BRAILLE. */
+} ArgandTerminalColors;
 
 /* Nearest by squared distance in premultiplied linear sRGB plus alpha.
  * Equal distances select the lowest index. */

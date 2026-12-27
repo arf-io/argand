@@ -72,7 +72,10 @@ void argand_tree_view_refresh(ArgandTree *tree, ArgandCellRect rect)
         for (uint32_t x = 0; x < rect.size.columns; ++x) {
             const size_t index = argand_frame_index(painted, (ArgandCellPoint){rect.origin.x + (int32_t)x, rect.origin.y + (int32_t)y});
             FrameCell cell = painted->cells[index];
-            if (cell.bytes && !(tree->own_colors && keeps(tree, cell.glyph_owner, &glyph))) cell.foreground = argand_color_map_apply(tree->map, cell.foreground);
+            if (cell.bytes && !(tree->own_colors && keeps(tree, cell.glyph_owner, &glyph))) {
+                cell.foreground = argand_color_map_apply(tree->map, cell.foreground);
+                cell.picture = 0; /* All of it, also where a color happens to stay. */
+            }
             if (!(tree->own_colors && keeps(tree, cell.background.owner, &ground))) cell.background.color = argand_color_map_apply(tree->map, cell.background.color);
             view->cells[index] = cell;
         }
@@ -88,6 +91,8 @@ void argand_tree_view_commit(ArgandTree *tree, ArgandFrame *view)
         tree->view = view;
         view->render = &tree->render;
         view->glyphs = tree->committed.frame->glyphs;
+        view->links = &tree->links;
+        view->pictures = &tree->pictures;
         argand_tree_view_refresh(tree, (ArgandCellRect){{0, 0}, view->size});
     }
     tree->published_map = tree->map_identity;

@@ -4,6 +4,7 @@ from threading import get_ident
 from ._base import check, copy_view, counted
 from ._bridge import CallbackFailure, CallError, failure_result  # noqa: F401  (re-exported)
 from ._values import rgba as _rgba
+from .keys_down import KeysDown, keys_down
 from .raw import ffi, lib
 
 
@@ -24,6 +25,7 @@ class Update:
     now: int
     elapsed: int
     motion: int
+    keys: KeysDown = KeysDown()     # The keys that are down, for the component with the focus and those around it.
 
 
 def size(value):
@@ -100,6 +102,23 @@ class Paint(_Context):
         lead = ffi.new("ArgandCellPoint *", point(at))[0]
         check(lib.argand_paint_glyph(self._handle(), lead, view, columns, style(foreground, background)))
 
+    def link(self, address):
+        """What is written from here on leads to an address, until the next call; "" ends it. Printable ASCII without
+        spaces. It ends with this paint."""
+        owner, view = counted(address)
+        check(lib.argand_paint_link(self._handle(), view))
+
+    def letters(self, letters):
+        """What is written from here on has these `Letters`, however it is written, until the next call; `Letters(0)` is
+        plain again. It ends with this paint."""
+        check(lib.argand_paint_letters(self._handle(), letters))
+
+    def picture(self, bounds, picture, options=None):
+        """Paint an `argand.picture.Picture` over (x, y, columns, rows), as a `PicturePaint` says. Where it is clear, what
+        is beneath stays."""
+        native = options._native() if options is not None else ffi.NULL
+        check(lib.argand_paint_picture(self._handle(), rectangle(bounds), picture._handle(), native))
+
     def fill(self, bounds, color):
         color = ffi.new("ArgandRgba *", rgba(color))[0]
         check(lib.argand_paint_fill(self._handle(), rectangle(bounds), color))
@@ -127,6 +146,31 @@ class Paint(_Context):
         """The component-local clip as (x, y, columns, rows)."""
         rect = lib.argand_paint_clip(self._handle())
         return rect.origin.x, rect.origin.y, rect.size.columns, rect.size.rows
+
+
+@dataclass(frozen=True)
+class Pointer:
+    """What a pointer event says; `argand.input.Input.pointer` names the fields."""
+
+    id: int
+    position: tuple | None
+    button: int
+    pressed: int
+    modifiers: int
+    device: int
+    pressure: float
+    way: tuple
+
+
+@dataclass(frozen=True)
+class Wheel:
+    """What a wheel event says; `argand.input.Input.wheel` names the fields."""
+
+    position: tuple
+    dx: int
+    dy: int
+    modifiers: int
+    cells: bool
 
 
 class Event(_Context):
@@ -163,6 +207,34 @@ class Event(_Context):
         return key.key, key.modifiers, key.state
 
     @property
+    def key_place(self):
+        """Where the key is, whatever it types: the key that is there on a US keyboard, in lower case; 0 when the host
+        does not know."""
+        return self._event.data.key.place if self.kind == lib.ARGAND_EVENT_KEY else None
+
+    @property
+    def keys_down(self):
+        """The keys that are down now (`KeysDown`)."""
+        return keys_down(lib.argand_event_keys_down(self._handle()))
+
+    @property
+    def pointer(self):
+        """The `Pointer` of a pointer that goes down, moves or goes up, else None."""
+        if self.kind not in (lib.ARGAND_EVENT_POINTER_DOWN, lib.ARGAND_EVENT_POINTER_MOVE, lib.ARGAND_EVENT_POINTER_UP):
+            return None
+        data = self._event.data.pointer
+        return Pointer(data.id, (data.position.x, data.position.y) if data.has_position else None, data.button, data.pressed,
+                       data.modifiers, int(data.kind), data.pressure, (data.dx, data.dy))
+
+    @property
+    def wheel(self):
+        """The `Wheel` of a wheel event, else None."""
+        if self.kind != lib.ARGAND_EVENT_WHEEL:
+            return None
+        data = self._event.data.wheel
+        return Wheel((data.position.x, data.position.y), data.dx, data.dy, data.modifiers, bool(data.cells))
+
+    @property
     def local_position(self):
         out = ffi.new("ArgandCellPoint *")
         if not lib.argand_event_local_position(self._handle(), out):
@@ -173,6 +245,11 @@ class Event(_Context):
         owner, view = counted(payload)
         check(lib.argand_event_emit(self._handle(), kind, view))
 
+    def copy(self, text):
+        """Answer a copy or cut event with the text; consume the event too."""
+        owner, view = counted(text)
+        check(lib.argand_event_copy(self._handle(), view))
+
     def consume(self):
         self._handle()
         self._reply.consume = True
@@ -181,9 +258,18 @@ class Event(_Context):
         self._handle()
         self._reply.invalidate = flags
 
-    def take_capture(self):
+    def take_capture(self, yields=lib.ARGAND_PRESS_KEEPS):
+        """Hear this pointer until it is let go. `yields` says whether a finger's press gives way when fingers scroll
+        (`Tree.finger_wheel`): `lib.ARGAND_PRESS_YIELDS`, or `lib.ARGAND_PRESS_YIELDS_TWO` to two fingers only."""
         self._handle()
         self._reply.capture = lib.ARGAND_CAPTURE_TAKE
+        self._reply.__setattr__("yield", yields)
+
+    def wake_at(self, time):
+        """Have `update` called at this time if nothing calls it sooner; None leaves it as it is."""
+        self._handle()
+        self._reply.next.scheduled = time is not None
+        self._reply.next.at = 0 if time is None else time
 
 
 class Component:
@@ -242,7 +328,7 @@ def argand_py_layout(state, native, assigned):
 @ffi.def_extern(error=lib.ARGAND_RESULT_CALLBACK_FAILED)
 def argand_py_update(state, info, out):
     def update(component):
-        flags, deadline = component.update(Update(info.now, info.elapsed, info.motion))
+        flags, deadline = component.update(Update(info.now, info.elapsed, info.motion, keys_down(info.keys)))
         out.invalidate = flags
         out.next.scheduled = deadline is not None
         out.next.at = 0 if deadline is None else deadline

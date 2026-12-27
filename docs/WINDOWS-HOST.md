@@ -11,7 +11,8 @@ no changes to the console. It suggests monochrome output, Unicode text and
 pointer records for a console pair with observable extended input settings.
 Choose the color mode, glyph capabilities and width policy to match the
 actual terminal. Indexed mode takes a borrowed palette in the terminal's
-index order. The probe recognizes redirected output as noninteractive.
+index order, or none for the reference xterm palette; `ARGAND_COLOR_SIXTEEN` takes
+the first sixteen of it. The probe recognizes redirected output as noninteractive.
 Applications can send plain rows to a redirected stream with the portable
 presenter.
 
@@ -37,7 +38,8 @@ in place. Input polling uses the queued record count with no wait, and console
 writes use the synchronous Win32 API.
 [Console input records](https://learn.microsoft.com/en-us/windows/console/readconsoleinput)
 
-The host translates key presses, repeats and releases into Argand events.
+The host translates key presses, repeats and releases into Argand events. With
+`key_release` the tree also keeps [the keys that are down](areas/keys.md).
 Named keys use the Windows virtual key. Printable text comes from the
 UTF-16 console records and is dispatched as counted UTF-8 associated with the
 key. A valid surrogate pair can span two steps and receive a release
@@ -50,6 +52,15 @@ state in the reserved callback to choose when to act. The Windows
 processed-input flag is disabled during ownership. The console record API
 has no dedicated bracketed paste event, so `bracketed_paste` must be false
 for this adapter.
+
+With `capabilities.clipboard` the usual keys copy and cut, and the text goes to
+the terminal's clipboard as OSC 52. The host does not ask the terminal what it
+does with it, so `ArgandWindowsStep.copied` says `UNSURE`, or `TOO_LONG` for a
+text over the limit. A paste key that nothing used pastes what the program
+itself copied last; what other programs copied arrives as keys when the
+terminal pastes it. With `capabilities.links` linked text is sent as OSC 8.
+Both are off until a program sets them.
+[Links and copying](areas/links-and-copy.md)
 
 Pointer coordinates are relative to the visible viewport. The host tracks one
 console mouse, maps the five console buttons, and accumulates partial wheel

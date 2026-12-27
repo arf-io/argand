@@ -115,6 +115,36 @@ ArgandResult argand_go_present_ansi(const ArgandFrame *frame, uintptr_t handle, 
     return argand_frame_present(&sink, frame, NULL, now);
 }
 
+static ArgandAnsiPresenter diff_presenter(uintptr_t handle, ArgandTerminalCapabilities capabilities, ArgandRgba matte, ArgandPaletteView palette)
+{
+    return (ArgandAnsiPresenter){.capabilities = capabilities, .matte = matte, .palette = palette, .write = write_ansi, .write_context = (void *)handle};
+}
+
+ArgandResult argand_go_diff_present(ArgandAnsiDiff *diff, const ArgandFrame *frame, uintptr_t handle, ArgandTerminalCapabilities capabilities,
+                                    ArgandRgba matte, ArgandPaletteView palette, bool synchronized)
+{
+    const ArgandAnsiPresenter ansi = diff_presenter(handle, capabilities, matte, palette);
+    return argand_ansi_diff_present(diff, &ansi, frame, NULL, synchronized);
+}
+
+ArgandResult argand_go_diff_drop_pictures(ArgandAnsiDiff *diff, uintptr_t handle, ArgandTerminalCapabilities capabilities, ArgandRgba matte,
+                                          ArgandPaletteView palette)
+{
+    const ArgandAnsiPresenter ansi = diff_presenter(handle, capabilities, matte, palette);
+    return argand_ansi_diff_drop_pictures(diff, &ansi);
+}
+
+ArgandResult argand_go_pictures_ask(ArgandInputDecoder *decoder, ArgandTimeUs now, uintptr_t handle)
+{
+    return argand_pictures_ask_terminal(decoder, now, write_ansi, (void *)handle);
+}
+
+ArgandResult argand_go_pictures_answered(ArgandInputDecoder *decoder, ArgandTimeUs now, uintptr_t handle, ArgandTerminalAnswer *answer,
+                                         ArgandTerminalPictures *out)
+{
+    return argand_pictures_answered(decoder, now, write_ansi, (void *)handle, answer, out);
+}
+
 ArgandKeyInput argand_go_event_key(const ArgandEvent *input)
 {
     return input->data.key;
@@ -169,22 +199,29 @@ static ArgandEvent build_event(const ArgandGoInput *input, ArgandByteView text, 
 
 ArgandResult argand_go_dispatch(ArgandTree *tree, const ArgandGoInput *input, ArgandByteView text,
                                 const ArgandKeyChord *reserved, size_t reserved_count,
-                                bool traverse_focus, ArgandDispatchResult *out)
+                                bool traverse_focus, bool clipboard, ArgandDispatchResult *out)
 {
     ArgandByteView key_text;
     const ArgandEvent event = build_event(input, text, &key_text);
     const ArgandDispatchPolicy policy = {.reserved = reserved, .reserved_count = reserved_count,
-                                         .traverse_focus = traverse_focus};
+                                         .traverse_focus = traverse_focus, .clipboard = clipboard};
     return argand_tree_dispatch(tree, &event, key_text, &policy, out);
 }
 
 ArgandResult argand_go_scene_dispatch(ArgandScene *scene, const ArgandGoInput *input, ArgandByteView text,
                                       const ArgandKeyChord *reserved, size_t reserved_count,
-                                      bool traverse_focus, ArgandDispatchResult *out)
+                                      bool traverse_focus, bool clipboard, ArgandDispatchResult *out)
 {
     ArgandByteView key_text;
     const ArgandEvent event = build_event(input, text, &key_text);
     const ArgandDispatchPolicy policy = {.reserved = reserved, .reserved_count = reserved_count,
-                                         .traverse_focus = traverse_focus};
+                                         .traverse_focus = traverse_focus, .clipboard = clipboard};
     return argand_scene_dispatch(scene, &event, key_text, &policy, out);
+}
+
+ArgandResult argand_go_terminal_event(ArgandTerminal *terminal, const ArgandGoInput *input, ArgandByteView text, bool *used)
+{
+    ArgandByteView key_text;
+    const ArgandEvent event = build_event(input, text, &key_text);
+    return argand_terminal_event(terminal, &event, key_text, used);
 }

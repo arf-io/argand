@@ -446,7 +446,7 @@ static ArgandResult sized(void *context, ArgandCellSize size)
     return ARGAND_RESULT_OK;
 }
 
-ArgandResult review_show(const char *self, const char *root, const Source *source, const ArgandTerminalCapabilities *capabilities, ArgandPaletteView palette,
+ArgandResult review_show(const char *self, const char *root, const Source *source, const ArgandPosixTerminalReport *terminal, ArgandPaletteView palette,
                          ArgandMotionPolicy motion, int *signal_number)
 {
     static Review review;
@@ -463,11 +463,12 @@ ArgandResult review_show(const char *self, const char *root, const Source *sourc
     const ArgandPanelContentProvider content = {.context = r, .preferred = {80, 24}, .paint = paint_all, .event = pointed};
     ArgandResult result = argand_tree_create(NULL, &r->tree);
     if (result == ARGAND_RESULT_OK) result = argand_panel_content_mount(r->tree, (ArgandNodeId){0}, (ArgandMountOptions){.enabled = true, .hit_testable = true}, &content, &r->node);
-    ArgandTerminalCapabilities caps = *capabilities;
+    ArgandTerminalCapabilities caps = terminal->capabilities;
     caps.bracketed_paste = false;
     const ArgandPosixHostOptions options = {
-        .input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = caps, .matte = ground, .palette = palette, .motion = motion, .output_timeout_ms = 1000,
+        .input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = caps, .matte = ground, .palette = palette, .motion = motion, .output_timeout_ms = 5000,
         .alternate_screen = true, .hide_cursor = true, .catch_signals = true, .reserved_key = key, .reserved_context = r,
+        .color_reason = terminal->color_reason, .ask_color = terminal->ask_color,
     };
     static const ArgandKeyChord keys[] = {{'q', 0}, {'c', ARGAND_MOD_CONTROL}, {ARGAND_KEY_ESCAPE, 0}, {'r', 0}, {ARGAND_KEY_UP, 0}, {ARGAND_KEY_DOWN, 0}, {ARGAND_KEY_TAB, 0}, {ARGAND_KEY_PAGE_DOWN, 0},
                                           {' ', 0}, {ARGAND_KEY_PAGE_UP, 0}, {'b', 0}, {'j', 0}, {ARGAND_KEY_ENTER, 0}, {'k', 0}, {ARGAND_KEY_HOME, 0}, {ARGAND_KEY_END, 0}, {ARGAND_KEY_LEFT, 0},

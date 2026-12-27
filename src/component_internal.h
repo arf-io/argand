@@ -1,18 +1,28 @@
 #ifndef ARGAND_INTERNAL_COMPONENT_H
 #define ARGAND_INTERNAL_COMPONENT_H
 
+#include "links_internal.h"
+#include "frame_pictures.h"
 #include <argand/component.h>
 #include <argand/shader.h>
 #include <argand/surface.h>
 #include <argand/text_paint.h>
 
 #include "allocator.h"
+#include "cell_fit_internal.h"
 #include "render_list.h"
 
 #define ARGAND_NO_SLOT UINT32_MAX
 
 /* A size a leaf answered, and the limits it answered for. */
 typedef struct ArgandMeasured { ArgandConstraints limits; ArgandCellSize size; } ArgandMeasured;
+
+enum { ARGAND_NODE_PARTS = 4 };
+
+struct ArgandPin;
+struct PinSpot;
+struct SeenLights;
+struct ReadingContext;
 
 typedef struct ArgandNode {
     ArgandComponentOps ops;
@@ -34,12 +44,22 @@ typedef struct ArgandNode {
     ArgandNodeId focus_restore;  /* Focus to restore when the scope is removed. */
     bool own_colors;             /* It and what is in it are shown as they were painted, whatever the tree's color map. */
     bool dirty;                  /* A paint invalidation named this node since the last successful publish. */
+    uint8_t part_count;          /* With dirty: how many of these hold all that changed. None: any cell of it may have. */
+    ArgandCellRect parts[ARGAND_NODE_PARTS]; /* In the node's own cells, none over another. */
     bool closed;                 /* What it paints comes from what its own calls were given and from the focus, and
                                   * from nothing else. Stock components that were read for it, with no callback of the
                                   * application's, say so; see argand_tree_dirty_stock. What it measures comes only from
                                   * there too, so a closed leaf's last answers are kept until it asks for a layout. */
     uint8_t measures;            /* How many answers are kept, the newest first. */
     ArgandMeasured measured[2];
+    /* Of a view in space that can say where it sees a point (pins_internal.h). */
+    ArgandResult (*spots)(const void *state, ArgandCellSize assigned, ArgandTimeUs now, ArgandMotionPolicy motion,
+                          const struct ArgandPin *const *pins, struct PinSpot *const *spots, size_t count);
+    /* Of a component whose lights a mirror can show (seen_lights_internal.h). */
+    ArgandResult (*lights)(const void *state, struct SeenLights *seen);
+    /* How a stock component tells what it shows (reading_internal.h). Without one its painted words are read. */
+    ArgandResult (*describe)(const void *state, struct ReadingContext *context, ArgandCellSize assigned);
+    char *name;                  /* What the program calls it (argand_tree_set_name), a block of heap_internal.h, or NULL. */
 } ArgandNode;
 
 typedef struct ArgandPlacement {
@@ -63,6 +83,7 @@ struct ArgandPaintContext {
     ArgandTimeUs now;
     ArgandMotionPolicy motion;
     bool *read_time;   /* Set when this paint reads the time, so a later time must paint again. */
+    const struct ArgandSnapshot *snapshot;   /* The arrangement painted: where this publication places every node. */
 };
 
 typedef struct ArgandPaintOrder {
@@ -93,6 +114,18 @@ typedef struct ArgandTreeAttachment {
     struct ArgandTreeAttachment *next;
 } ArgandTreeAttachment;
 
+/* The keys that are down, and those the tree let go of although they are. */
+typedef struct ArgandKeysDown {
+    ArgandHeldKey down[ARGAND_KEYS_DOWN_LIMIT], gone[ARGAND_KEYS_DOWN_LIMIT];
+    ArgandTimeUs due[ARGAND_KEYS_DOWN_LIMIT];   /* When a key counts as let go, without releases. */
+    size_t count, gone_count;
+    ArgandKeyHold hold;
+    bool releases;
+} ArgandKeysDown;
+
+/* The fingers on one node that scroll it, or may yet (finger_wheel.h). */
+typedef struct ArgandFingerGroup ArgandFingerGroup;
+
 struct ArgandTree {
     ArgandAllocator allocator;
     ArgandNode *nodes;
@@ -103,7 +136,11 @@ struct ArgandTree {
     ArgandSnapshot spare;          /* The snapshot before the committed one, kept for the next publish to reuse. */
     ArgandTimeUs watermark;
     ArgandMotionPolicy motion;
+    bool moves_again;              /* Full motion is back, and the nodes without a deadline have not all been asked yet. */
     ArgandGlyphStyle glyphs;
+    ArgandCellSize cell_pixels;        /* How large a cell is where the tree is shown; zero when nobody said. */
+    ArgandFitTerminal terminal;        /* What the terminal shows; zero is true color. */
+    uint32_t terminal_turn;            /* Counts the times that changed. */
     ArgandPainterUser *painter_users;
     ArgandMotionPolicy published_motion;  /* The motion policy the committed snapshot was painted under. */
     ArgandTimeUs published_at;            /* The time the committed snapshot was painted at. */
@@ -112,6 +149,8 @@ struct ArgandTree {
     const struct ArgandColorMap *map;     /* What the tree is shown through, or NULL. */
     uint64_t map_identity, published_map; /* Its pairs (argand_color_map_identity), and those of the last publish. */
     size_t own_colors;                 /* How many nodes keep their own colors under a map. */
+    ArgandLinkTable links;             /* The addresses the cells of the tree's frames link to. */
+    ArgandPictureTable pictures;       /* The pictures they show. */
     ArgandFrame *view;                 /* With one: the committed frame in the map's colors, for everyone but the painter. */
     ArgandFramePostProcess post_process;
     void *post_user;
@@ -125,9 +164,16 @@ struct ArgandTree {
     bool busy;
     uint64_t parts;                /* Nodes mounted and paint hooks set so far. A scene counts the ones its own
                                     * operations made, and so sees a part an application added to its tree. */
+    char *copied, *retired;        /* Copied text, and the text it replaced while a dispatch may still read it. */
+    size_t copied_bytes, retired_bytes;
+    bool copied_now;               /* Copied, and no dispatch or host has reported it yet. */
+    bool clipboard;                /* The dispatch under way has ArgandDispatchPolicy.clipboard. */
     ArgandNodeId focus;
     ArgandNodeId hover, pressed;   /* Latest positioned pointer hit; target of a held press. */
     ArgandGesture *gestures;
+    ArgandFingerWheel finger_wheel;
+    ArgandFingerGroup *finger_groups, *spare_group;   /* The spare is there before a finger goes down, so that joining cannot fail. */
+    ArgandKeysDown keys;
     ArgandIntent *intent_first, *intent_last;
     ArgandTreeAttachment *attachments;
     ArgandSchedule *schedule;
@@ -178,11 +224,17 @@ static inline void argand_tree_dirty_node(ArgandTree *tree, uint32_t slot, Argan
         return;
     }
     if (flags > tree->dirty) tree->dirty = flags;
+    tree->nodes[slot].part_count = 0;
     if (!tree->nodes[slot].dirty) {
         tree->nodes[slot].dirty = true;
         ++tree->dirty_nodes;
     }
 }
+
+/* A paint invalidation of some of a node's cells, by a component that knows which: what it would paint anywhere else
+ * is what the frame shows. The next publish paints the node with its clip cut to them where it can. Parts add up, and
+ * grow together when there are more than the node keeps; an invalidation of the node takes their place. */
+void argand_tree_dirty_part(ArgandTree *tree, uint32_t slot, ArgandCellRect part);
 
 /* A component's own invalidation, from a setter, a property or an event reply. A closed one names its node. Before it did, every node
  * was painted, and a component or a callback of the application's could draw from the value the program had just set
@@ -207,6 +259,11 @@ void argand_tree_set_focus_scope(ArgandTree *tree, ArgandNodeId node, ArgandNode
  * Focus changes are notified and the prior holder's captures cancelled. */
 void argand_tree_prune_input_restoring(ArgandTree *tree, ArgandNodeId restore);
 
+/* For a component that measures its children twice: what this child last answered, and whether there may be a second time.
+ * Each such component within another doubles what is asked, so there is an end to it. */
+ArgandCellSize argand_measure_child_answer(const ArgandMeasureContext *context, ArgandNodeId child);
+bool argand_measure_again(const ArgandMeasureContext *context);
+
 /* Preorder successor within the given subtree. */
 uint32_t argand_tree_preorder(const ArgandTree *tree, uint32_t root, uint32_t slot, bool descend);
 /* The list of every placed node of the candidate, in paint order; or, given slots (in paint order), of those. */
@@ -219,10 +276,28 @@ ArgandResult argand_render_record_cpu(const ArgandTree *tree, ArgandSnapshot *ca
  * has to be painted instead. */
 ArgandResult argand_render_execute_cpu(ArgandTree *tree, ArgandSnapshot *candidate,
                                        const unsigned char *bytes, size_t length, bool *replan);
-/* Call one node's paint, with its hook, into the placement given. */
-ArgandResult argand_render_paint_node(ArgandTree *tree, ArgandPlacement *place);
+/* Write the glyph a cell of the paint's frame holds once more in another style. It leads where it did. */
+ArgandResult argand_paint_glyph_again(ArgandPaintContext *paint, ArgandCellPoint at, const ArgandCellView *cell, ArgandByteView glyph,
+                                      ArgandCellStyle style, ArgandOwnerToken owner);
+/* Call one node's paint, with its hook, into the placement given, one of the snapshot's. */
+ArgandResult argand_render_paint_node(ArgandTree *tree, const ArgandSnapshot *snapshot, ArgandPlacement *place);
+/* Where the arrangement being painted places a node, or NULL when it does not: for a component that draws beside
+ * another node, which the published placements (argand_tree_placement) show as it was one publication before. */
+const ArgandPlacement *argand_paint_placement(const ArgandPaintContext *paint, ArgandNodeId node);
+/* Where the arrangement being laid out has placed a node so far, or NULL: a node is placed when its parent's
+ * layout has run, and the layout runs parents first and earlier children first. */
+const ArgandPlacement *argand_layout_placement(const ArgandLayoutContext *context, ArgandNodeId node);
+/* The time and motion of the picture being arranged. That a layout asked for the time does not have it arranged again
+ * at another: the view in space that it asks about reads the time when it paints, and that does. */
+ArgandTimeUs argand_layout_time(const ArgandLayoutContext *context);
+ArgandMotionPolicy argand_layout_motion(const ArgandLayoutContext *context);
 /* The part of a placement's clip that a frame of this size holds. */
 ArgandCellRect argand_render_clip(const ArgandPlacement *place, ArgandCellSize size);
+/* What a publish of these nodes, in paint order, paints of them: a rectangle of the frame each, or one for every part
+ * that was named of it when all of them are no more than a damage record holds. of tells whose each one is, as an
+ * index into slots. */
+typedef struct ArgandRepaintPart { ArgandCellRect clip; uint32_t of; bool whole; } ArgandRepaintPart;
+size_t argand_render_parts(const ArgandTree *tree, const uint32_t *slots, size_t count, ArgandRepaintPart parts[ARGAND_DAMAGE_RECTS]);
 /* What the last successful publish changed (render_list.h). */
 const ArgandTreeDamage *argand_tree_damage_record(const ArgandTree *tree);
 /* A number that stands for the pairs of a map: zero for no map. */
@@ -245,6 +320,8 @@ void argand_snapshot_destroy(const ArgandTree *tree, ArgandSnapshot *snapshot);
 bool argand_tree_current(const ArgandTree *tree, ArgandCellSize size);
 ArgandResult argand_component_paint_text(ArgandPaintContext *paint, ArgandCellPoint position,
                                   const ArgandTextLayout *layout, const ArgandTextPaintOptions *options);
+/* The tree a node is measured in. */
+const ArgandTree *argand_measure_tree(const ArgandMeasureContext *context);
 /* A stock leaf can attach one owned value to the frame it is painting. */
 void argand_component_attach_paint_data(ArgandPaintContext *paint, void *data, void (*dispose)(void *));
 
@@ -258,6 +335,12 @@ void argand_tree_prune_schedule(ArgandTree *tree);
 void argand_tree_release_schedule(ArgandTree *tree);
 void argand_tree_release_gestures(ArgandTree *tree);
 bool argand_component_local_position(const ArgandEventContext *context, ArgandLocalPosition *out);
+/* Commit or drop the text a callback copied; release the tree's copies. */
+void argand_component_end_copy(ArgandEventContext *context, bool commit);
+/* True once after text was copied: a dispatch reports it, and a host's step asks for the rest. */
+bool argand_tree_take_copied(ArgandTree *tree);
+void argand_tree_release_copied(ArgandTree *tree);
+void argand_tree_release_retired(ArgandTree *tree);
 void argand_component_discard_pending_intents(ArgandEventContext *context);
 
 #endif

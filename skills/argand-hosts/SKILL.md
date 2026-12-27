@@ -44,7 +44,7 @@ the detail.
 | Put it | When | What `main` gives you | Open |
 |---|---|---|---|
 | in a terminal | a tool, a dashboard, anything run from a shell or over SSH | the POSIX host (`posix_host.h`): raw mode, alternate screen, decoding, resize, differential presentation, signal-safe restore; the Windows console host (C only, from its docs) | [terminal.md](references/terminal.md) |
-| in a web page | a demonstration, documentation, the Gallery | the SDK compiled to wasm32-wasi with the page as host: `apps/kit/ak_web.c` + `site/src/js/host.mjs`, and `gallery/wasm` + `gallery/web/`. The native web host (`web_host.h`, `Argand::web_host`) serves a tree to browsers on a loopback address | [web.md](references/web.md) |
+| in a web page | a demonstration, documentation, the Gallery | the SDK compiled to wasm32-wasi with the page as host: `apps/kit/kit_web.c` + `site/src/js/host.mjs`, and `gallery/wasm` + `gallery/web/`. The native web host (`web_host.h`, `Argand::web_host`) serves a tree to browsers on a loopback address | [web.md](references/web.md) |
 | in a native window | a desktop application, or a terminal program with a linked window | no GUI code; the frame and event API, and two drawing hosts to copy (the canvas and `cells2png.py`) | [window.md](references/window.md) |
 | nowhere (headless) | tests, CI, pictures, recordings, an agent looking at its work | `--dump`, `--script`, `--record` on the runner and the applications; `cells2png.py`, `record.py` | [headless.md](references/headless.md) |
 
@@ -87,15 +87,26 @@ players matched the C player byte for byte.
   `Drop`, `finally` or `defer`.
 - **Ctrl+C is a key.** The host turns off the terminal's signal keys, so
   Ctrl+C, Ctrl+Z and Ctrl+\ arrive as key events. Handle a quit key, or
-  nothing quits.
+  nothing quits. Reserve Ctrl+C in the policy with `clipboard` on and it
+  copies a selection first; the program sees it only when nothing is
+  selected.
+- **Links and copying are off until you ask.** Set `capabilities.links` and
+  `capabilities.clipboard` where the probe reports `extensions`
+  (`docs/areas/links-and-copy.md`). `ArgandPosixStep.copied` says what became of a copy;
+  tell the person when it is `UNSURE` or `TOO_LONG`.
+- **Pictures are characters until you ask for pixels.** Set
+  `capabilities.pictures.way = ARGAND_PICTURES_ASK` where `extensions` is true
+  (`docs/areas/pictures.md`). Do not test a picture in tmux and conclude that
+  the terminal has no pixels: tmux answers for itself.
 - **The clock on the wrong side.** Reading time inside a component, a
   formula or a feed makes headless runs differ from live ones and breaks
   every comparison. Take time once per frame in the host and pass it down.
-- **Assuming truecolour.** The probe gives truecolour only for `COLORTERM`
-  `truecolor`/`24bit` or a `-direct`/`-truecolor` `TERM`; `xterm-256color`
-  is indexed and needs a palette (open refuses indexed colour without
-  one); `TERM=xterm` or `NO_COLOR` is monochrome. Preview with a
-  `color-reduction` node. A locale spelt `UTF_8` turns UTF-8 off and every
+- **Dropping the reason for the colours.** The probe gives every terminal true
+  colour unless it is known to show fewer, and asks for the rest: pass
+  `report.color_reason` and `report.ask_color` on to the host, or a terminal that
+  would have said no is not asked. Never lower the depth because `TERM` ends in
+  `-256color`. `NO_COLOR`, `ARGAND_COLORS` and a VT100 still give fewer, so preview
+  with a `color-reduction` node. A locale spelt `UTF_8` turns UTF-8 off and every
   non-ASCII glyph becomes `?`.
 - **Measuring glyph widths by hand.** Use `argand_glyph_measure` with the same
   `ArgandWidthPolicy` the presenter has; a glyph whose width disagrees is

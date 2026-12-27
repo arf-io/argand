@@ -121,3 +121,39 @@ func TestGraphLimits(t *testing.T) {
 		t.Fatalf("a label of 300 bytes with a limit of 300 = %v", err)
 	}
 }
+
+func TestAnEdgeLooksItsOwnWay(t *testing.T) {
+	tree, err := NewTree()
+	mustOK(t, err)
+	defer tree.Close()
+	red, white := Color{Red: 255, Alpha: 255}, Color{Red: 255, Green: 255, Blue: 255, Alpha: 255}
+	view := GraphViewOptions{Graph: Graph{
+		Nodes: []GraphNode{{ID: 1, Pinned: true, X: 0, Y: .5}, {ID: 2, Pinned: true, X: 1, Y: .5}},
+		Edges: []GraphEdge{{ID: 7, Source: 1, Target: 2}},
+	}, EdgeLooks: []GraphEdgeLook{{Edge: 7, Color: red, Weight: 2, Label: "calls", PulseUs: 1900000, PulseColor: white}}}
+	node, err := tree.MountGraphView(Node{}, MountOptions{Enabled: true}, view)
+	mustOK(t, err)
+	mustOK(t, tree.Tick(0, MotionFull))
+	mustOK(t, tree.Publish(Size{Columns: 21, Rows: 1}))
+	frame, err := tree.Frame()
+	mustOK(t, err)
+	for _, want := range []struct {
+		x     int32
+		glyph string
+		color Color
+	}{{1, "*", white}, {3, "━", red}, {8, "c", red}} {
+		cell, err := frame.Cell(Point{X: want.x})
+		mustOK(t, err)
+		if cell.Glyph != want.glyph || cell.Style.Foreground != want.color {
+			t.Fatalf("cell %d = %+v", want.x, cell)
+		}
+	}
+	view.EdgeLooks[0].Edge = 8
+	if err := tree.SetGraphView(node, view); err != InvalidArgument {
+		t.Fatalf("the look of an edge that is not there = %v", err)
+	}
+	view.EdgeLooks = append(view.EdgeLooks, GraphEdgeLook{Edge: 7})
+	if err := tree.SetGraphView(node, view); err != InvalidArgument {
+		t.Fatalf("more looks than edges = %v", err)
+	}
+}

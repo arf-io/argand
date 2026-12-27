@@ -25,6 +25,10 @@ p[hidden] { display: none; }
 /*@geometry@*/
 /*@glyphs@*/
 /*@canvas@*/
+/*@clipboard@*/
+/*@keys@*/
+/*@links@*/
+/*@pointers@*/
 // The browser side of Argand's web host. The page holds no secret of its
 // own: the address the application printed carries a single-use secret in
 // its fragment, which this page moves to sessionStorage and removes from
@@ -75,6 +79,7 @@ let gotHello = false, noHello = 0, retry = 0, viaAddress = false, openAccess = f
 const RETRY_LIMIT = 120000;
 let failingSince = 0;
 let columns = 0, rows = 0, grid = null, clusters = new Map(), wide = false, scheduled = false, matte = 0;
+let copying = false, releases = false, fingers = false, answer = null;
 let violations = 0, frames = 0, bytes = 0, draws = 0, drawMs = 0, lastCell = '';
 
 function status(text, keep = false) {
@@ -116,6 +121,7 @@ function connect() {
     socket.onmessage = e => { if (e.data instanceof ArrayBuffer) receive(new Uint8Array(e.data)); };
     socket.onclose = e => {
         if (ws === socket) ws = null;
+        copied('');
         verified = false;
         if (stopped) return;
         if (e.code === 1001) { stop('The application has closed'); return; }
@@ -176,6 +182,8 @@ function receive(b) {
     if (b[0] === 0x53) admitted(b);
     else if (b[0] === 0x48) hello(b);
     else if (b[0] === 0x46 && verified) frame(b);
+    else if (b[0] === 0x4c && verified) links.read(b.subarray(3), u16(b, 1));
+    else if (b[0] === 0x43 && verified) copied(decoder.decode(b.subarray(1)));
 }
 
 // This connection's session: 'S', version, token (16 bytes), verifier (16 bytes).
@@ -202,6 +210,11 @@ function hello(b) {
     document.documentElement.style.background = body.style.background = `#${matte.toString(16).padStart(6, '0')}`;
     viewOnly = !!(flags & 2);
     lead = !!(flags & 1);
+    copying = !!(flags & 4);
+    releases = !!(flags & 8);
+    fingers = !!(flags & 16);
+    keys.all(); taken.clear();
+    links.read(new Uint8Array(0), 0);
     columns = c; rows = r;
     grid = new Uint32Array(c * r * 4);
     for (let i = 0; i < c * r; i++) { grid[i * 4] = 32; grid[i * 4 + 2] = matte; grid[i * 4 + 3] = 1 << 8; }
@@ -227,13 +240,13 @@ function frame(b) {
             const length = b[o++];
             const text = length ? decoder.decode(b.subarray(o, o + length)) : '';
             o += length;
-            const span = b[o++] || 1;
+            const shape = b[o++], span = shape & 15 || 1, letters = shape >> 4;
             const fg = b[o] << 16 | b[o + 1] << 8 | b[o + 2], bg = b[o + 3] << 16 | b[o + 4] << 8 | b[o + 5];
             o += 6;
             const i = y * columns + x, cp = text ? text.codePointAt(0) : 32;
             const several = text.length > (cp > 0xffff ? 2 : 1);
             grid[i * 4] = cp; grid[i * 4 + 1] = fg; grid[i * 4 + 2] = bg;
-            grid[i * 4 + 3] = (text ? 1 : 0) | (several ? 4 : 0) | (span << 8);
+            grid[i * 4 + 3] = (text ? 1 : 0) | (several ? 4 : 0) | (span << 8) | (letters << 24);
             if (several) clusters.set(i, text); else clusters.delete(i);
             if (span === 2 && x + 1 < columns) {
                 const j = i + 1;
@@ -297,20 +310,36 @@ function send(message) {
 
 const modifiers = e => (e.shiftKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.ctrlKey ? 4 : 0) | (e.metaKey ? 8 : 0);
 
+const keys = new KeysHeld();
+function press(e, key) {
+    const place = keys.down(e, key);
+    send({type: 'key', key, mods: modifiers(e), state: e.repeat ? 1 : 0, ...place && {place}});
+}
 input.addEventListener('keydown', e => {
-    if (e.isComposing || e.keyCode === 229 || e.metaKey) return;
+    if (e.isComposing || e.keyCode === 229) return;
+    if (copying && browserChord(e)) return;         // copy, cut and paste come as events
+    if (copying && e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        send({type: 'clipboard', act: 'all'});
+        return;
+    }
+    if (e.metaKey) return;
     const named = NAMED[e.key];
-    const state = e.repeat ? 1 : 0;
     if (named !== undefined) {
         e.preventDefault();
-        send({type: 'key', key: named, mods: modifiers(e), state});
+        press(e, named);
         return;
     }
     const scalars = [...e.key];
     if (scalars.length !== 1) return;
-    if (e.ctrlKey && !e.altKey && 'vcx'.includes(e.key.toLowerCase())) return;
+    if (!copying && e.ctrlKey && !e.altKey && 'vcx'.includes(e.key.toLowerCase())) return;
     e.preventDefault();
-    send({type: 'key', key: scalars[0].codePointAt(0), mods: modifiers(e), state});
+    press(e, scalars[0].codePointAt(0));
+});
+// A key keeps its name until it comes up, whatever Shift does meanwhile.
+addEventListener('keyup', e => {
+    for (const {key, place} of keys.up(e))
+        if (releases) send({type: 'key', key, mods: modifiers(e), state: 2, ...place && {place}});
 });
 let composing = false;
 input.addEventListener('compositionstart', () => { composing = true; });
@@ -337,47 +366,80 @@ function cut(text, limit) {
     }
     return text.slice(0, end);
 }
-input.addEventListener('paste', e => {
-    e.preventDefault();
-    const whole = (e.clipboardData?.getData('text/plain') ?? '').toWellFormed();
-    if (!whole) return;
+// The application copies, and answers with the text: '' when nothing was
+// selected. What it copies unasked, by a key of its own or a Copy button,
+// comes the same way.
+function copied(text) {
+    const waiting = answer;
+    answer = null;
+    if (waiting) waiting(text);
+    else if (text) clipboard.put(text);
+}
+function ask(act, keyed) {
+    if (!copying || !send({type: 'clipboard', act, keyed})) return null;
+    if (act === 'all') return null;
+    answer?.('');
+    return new Promise(resolve => { answer = resolve; });
+}
+function paste(given) {
+    const whole = given.toWellFormed();
     let text = cut(whole, PASTE_LIMIT);
     while (text && encoder.encode(JSON.stringify({type: 'paste', text})).length > MESSAGE_LIMIT)
         text = cut(text, Math.floor(encoder.encode(text).length * 0.9));
     if (send({type: 'paste', text}) && text.length < whole.length)
         status(`Paste cut to ${Math.round(encoder.encode(text).length / 1024)} KiB`, true);
-});
+}
+const clipboard = new Clipboard(canvas, input, {ask, paste});
+const links = new Links(canvas);
 
 let captured = null;
+// With fingers each of them is a pointer of its own, and the host hears the parts of a cell it moves.
+const taken = new Set(), pointers = new Pointers();
+const more = e => {
+    if (!fingers) return {};
+    const r = canvas.getBoundingClientRect(), {finger, device, pressure, dx, dy} = pointers.say(e, {width: r.width / columns, height: r.height / rows});
+    return {finger, device, pressure: Math.round(pressure * 1000), dx: Math.round(dx * 1000), dy: Math.round(dy * 1000)};
+};
+const holds = e => fingers ? taken.has(e.pointerId) : captured === e.pointerId;
 const at = e => cells.cellAt(e.clientX, e.clientY);
 canvas.addEventListener('pointerdown', e => {
     input.focus({preventScroll: true});
     e.preventDefault();
     captured = e.pointerId;
+    taken.add(e.pointerId);
     canvas.setPointerCapture(e.pointerId);
     const p = at(e);
-    send({type: 'down', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e)});
+    links.press(p, e);
+    send({type: 'down', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e), ...more(e)});
 });
 canvas.addEventListener('pointermove', e => {
     if (!document.hasFocus()) return;
     const p = at(e);
-    if (!p.inside && captured !== e.pointerId) return;
+    links.hover(p);
+    if (!holds(e) && (!p.inside || (fingers && e.pointerType === 'touch'))) return;
     const key = `${p.x},${p.y}`;
-    if (key === lastCell) return;
+    if (key === lastCell && !fingers) return;
     lastCell = key;
-    send({type: 'move', x: p.x, y: p.y, mods: modifiers(e)});
+    send({type: 'move', x: p.x, y: p.y, mods: modifiers(e), ...more(e)});
 });
 canvas.addEventListener('pointerup', e => {
-    if (captured !== e.pointerId) return;
+    if (!holds(e)) return;
     captured = null;
+    taken.delete(e.pointerId);
     const p = at(e);
-    send({type: 'up', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e)});
+    links.release(p);
+    send({type: 'up', x: p.x, y: p.y, button: BUTTONS[e.button] ?? 1, mods: modifiers(e), ...more(e)});
+    pointers.gone(e);
 });
 // A pointer the browser takes away is cancelled on the host as a blur is.
-const lost = e => { if (captured === e.pointerId) { captured = null; send({type: 'focus', gained: false}); } };
+const lost = e => {
+    if (!holds(e)) return;
+    captured = null;
+    taken.delete(e.pointerId);
+    send(fingers ? {type: 'gone', finger: pointers.gone(e)} : {type: 'focus', gained: false});
+};
 canvas.addEventListener('pointercancel', lost);
 canvas.addEventListener('lostpointercapture', lost);
-canvas.addEventListener('contextmenu', e => e.preventDefault());
 const wheel = {x: 0, y: 0};
 canvas.addEventListener('wheel', e => {
     e.preventDefault();
@@ -389,7 +451,8 @@ canvas.addEventListener('wheel', e => {
     const p = at(e);
     send({type: 'wheel', x: p.x, y: p.y, dx, dy, mods: modifiers(e)});
 }, {passive: false});
-addEventListener('blur', () => send({type: 'focus', gained: false}));
+// The application lets go of the keys this page holds by itself then.
+addEventListener('blur', () => { keys.all(); taken.clear(); send({type: 'focus', gained: false}); });
 addEventListener('focus', () => send({type: 'focus', gained: true}));
 addEventListener('pointerdown', () => input.focus({preventScroll: true}));
 

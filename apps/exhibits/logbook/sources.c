@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if defined(AK_WEB_PAGE) || defined(__wasm__)
+#if defined(ARGAND_KIT_WEB_PAGE) || defined(__wasm__)
 /* A page has the one log, its console. */
 int log_places(const char *folder, LogPlace *out, int capacity, bool *folder_there)
 {

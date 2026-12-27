@@ -1,0 +1,20 @@
+table "What is on the shelves"
+  column header "OBJECT", 1 of 3
+  column header "SHELF", 2 of 3
+  column header "STATE", 3 of 3
+  row, selected, 1 of 4
+    cell "Brass compass", 1 of 3
+    cell "B-04", 2 of 3
+    cell "Ready", 3 of 3
+  row, 2 of 4
+    cell "Paper moon", 1 of 3
+    cell "A-09", 2 of 3
+    cell "Out", 3 of 3
+  row, 3 of 4
+    cell "Pocket atlas", 1 of 3
+    cell "C-02", 2 of 3
+    cell "Ready", 3 of 3
+  row, 4 of 4
+    cell "Salt-glass lens", 1 of 3
+    cell "B-07", 2 of 3
+    cell "Review", 3 of 3

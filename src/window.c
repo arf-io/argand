@@ -4,6 +4,7 @@
 #include "controls_internal.h"
 #include "widgets_internal.h"
 #include "wide_product_internal.h"
+#include "reading_internal.h"
 
 #include <math.h>
 
@@ -370,6 +371,12 @@ static int64_t linear_cell(int64_t from, int64_t to, ArgandTimeUs elapsed, Argan
     return base;
 }
 
+/* A spring passes its end: no window has fewer cells than one, or stands outside what a cell can say. */
+static double eased_cell(double from, double to, double progress, double least, double most)
+{
+    return fmin(fmax(round(argand_animation_mix(from,to,progress)),least),most);
+}
+
 static ArgandCellRect sample_window(ArgandCellRect from, ArgandCellRect to, ArgandWindowAnimation timing, ArgandTimeUs elapsed)
 {
     if (timing.easing == ARGAND_LINEAR) {
@@ -380,13 +387,14 @@ static ArgandCellRect sample_window(ArgandCellRect from, ArgandCellRect to, Arga
              (uint32_t)linear_cell(from.size.rows,to.size.rows,elapsed,timing.duration)}
         };
     }
+    const double extent = (double)INT32_MAX+1;
     double progress;
     (void)argand_ease(timing.easing,argand_animation_progress(elapsed,timing.duration),&progress);
     return (ArgandCellRect){
-        {(int32_t)round(argand_animation_mix(from.origin.x,to.origin.x,progress)),
-         (int32_t)round(argand_animation_mix(from.origin.y,to.origin.y,progress))},
-        {(uint32_t)round(argand_animation_mix(from.size.columns,to.size.columns,progress)),
-         (uint32_t)round(argand_animation_mix(from.size.rows,to.size.rows,progress))}
+        {(int32_t)eased_cell(from.origin.x,to.origin.x,progress,INT32_MIN,INT32_MAX),
+         (int32_t)eased_cell(from.origin.y,to.origin.y,progress,INT32_MIN,INT32_MAX)},
+        {(uint32_t)eased_cell(from.size.columns,to.size.columns,progress,1,extent),
+         (uint32_t)eased_cell(from.size.rows,to.size.rows,progress,1,extent)}
     };
 }
 
@@ -437,6 +445,7 @@ ArgandResult argand_window_workspace_mount(ArgandTree *tree, ArgandNodeId parent
     if (!workspace) return ARGAND_RESULT_ALLOCATION_FAILED;
     *workspace = (WindowWorkspace){.allocator=tree->allocator,.preferred=preferred};
     result = argand_tree_mount(tree,parent,&workspace_ops,workspace,mount,out);
+    if (result == ARGAND_RESULT_OK) argand_tree_describes(tree, *out, argand_reading_holder);
     if (result != ARGAND_RESULT_OK) {
         tree->busy = true;
         dispose_workspace(workspace);
@@ -494,6 +503,15 @@ static ArgandResult room(ArgandTree *tree, WindowWorkspace *workspace, size_t wi
     return ARGAND_RESULT_OK;
 }
 
+static ArgandResult describe_window(const void *value, ReadingContext *context, ArgandCellSize assigned)
+{
+    (void)assigned;
+    const WindowState *window = value;
+    const ArgandResult result = argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_WINDOW,.name=argand_panel_state_title(window->panel)});
+    argand_reading_in(context);
+    return result;
+}
+
 ArgandResult argand_window_mount(ArgandTree *tree, ArgandNodeId workspace, ArgandMountOptions mount,
                           const ArgandWindowOptions *options, ArgandNodeId *out)
 {
@@ -522,6 +540,7 @@ ArgandResult argand_window_mount(ArgandTree *tree, ArgandNodeId workspace, Argan
         return result;
     }
     window->mount = *out;
+    argand_tree_describes(tree,*out,describe_window);
     raise_window(window);
     return ARGAND_RESULT_OK;
 }
@@ -618,8 +637,7 @@ ArgandResult argand_window_focus(ArgandTree *tree, ArgandNodeId node, ArgandNode
 
 ArgandResult argand_window_animate(ArgandTree *tree, ArgandNodeId node, ArgandWindowAnimation animation)
 {
-    if (!tree || !valid_rect(animation.destination) || animation.easing < ARGAND_LINEAR ||
-        animation.easing > ARGAND_BOUNCE_OUT) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!tree || !valid_rect(animation.destination) || !argand_easing_valid(animation.easing)) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
     if (animation.duration > UINT64_MAX-animation.start) return ARGAND_RESULT_OUT_OF_RANGE;
     WindowState *window;

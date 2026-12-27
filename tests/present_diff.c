@@ -1,10 +1,11 @@
 /* The differential presenter against a tiny VT screen model: a terminal that
  * only ever received differential output shows exactly what a full
  * argand_ansi_present of the same frame shows. The model understands CUP, CUF,
- * CR, LF, ED 2, SGR 0 / 1 / 7 / 38;2 / 48;2 / 38;5 / 48;5, DEC 2026 brackets
- * and printable UTF-8, taking each glyph's width from the frame's own
- * columns. It refuses anything else, including autowrap and scrolling, and
- * marks the orphaned half of a partly overwritten wide glyph as broken. */
+ * CR, LF, ED 2, SGR 0 / 1 / 7 / 38;2 / 48;2 / 38;5 / 48;5, the sixteen (30 to
+ * 37, 90 to 97, and 40 to 47, 100 to 107 behind), DEC 2026 brackets and
+ * printable UTF-8, taking each glyph's width from the frame's own columns. It
+ * refuses anything else, including autowrap and scrolling, and marks the
+ * orphaned half of a partly overwritten wide glyph as broken. */
 #include <argand/present.h>
 #include <argand/text.h>
 
@@ -131,6 +132,8 @@ static void sgr(Vt *vt, const long *p, int n)
         if (v == 0) vt->attr = (Attr){0};
         else if (v == 1) vt->attr.extra |= 1;
         else if (v == 7) vt->attr.extra |= 2;
+        else if ((v >= 30 && v <= 37) || (v >= 90 && v <= 97)) vt->attr.fk = 5, vt->attr.fv = (uint32_t)(v < 90 ? v - 30 : v - 90 + 8);
+        else if ((v >= 40 && v <= 47) || (v >= 100 && v <= 107)) vt->attr.bk = 5, vt->attr.bv = (uint32_t)(v < 100 ? v - 40 : v - 100 + 8);
         else if (v == 39) vt->attr.fk = 0, vt->attr.fv = 0;
         else if (v == 49) vt->attr.bk = 0, vt->attr.bv = 0;
         else if ((v == 38 || v == 48) && i + 1 < n && p[i + 1] == 5 && i + 2 < n) {
@@ -412,7 +415,9 @@ static void equivalence(ArgandColorMode mode, int variant, unsigned steps)
             CHECK(argand_frame_resize(frame, size) == ARGAND_RESULT_OK);
             vt_resize(&screen, size.columns, size.rows);
             changed = repaint = repaint || size.columns != before.columns || size.rows != before.rows;
-            mutate(frame, rnd(8));
+            const uint32_t some = rnd(8);
+            mutate(frame, some);
+            changed = changed || some;                  /* The new size can be the old one. */
         } else if (event < 10) {
             foreign_writer(&screen);
             argand_ansi_diff_invalidate(diff);
@@ -923,9 +928,19 @@ static void arguments_and_plain_rows(void)
     CHECK(argand_ansi_diff_present(diff, &presenter, NULL, NULL, false) == ARGAND_RESULT_INVALID_ARGUMENT);
     ArgandAnsiPresenter bad = presenter;
     bad.capabilities.color = ARGAND_COLOR_INDEXED;
-    bad.palette = (ArgandPaletteView){0};
+    bad.palette = (ArgandPaletteView){.colors = NULL, .count = 2};
     CHECK(argand_ansi_diff_present(diff, &bad, frame, NULL, false) == ARGAND_RESULT_INVALID_ARGUMENT);
     CHECK(sink.calls == 0 && argand_ansi_diff_stats(diff).frames == 0);
+    /* No palette at all is the reference xterm palette. */
+    ArgandAnsiDiff *stock_diff;
+    CHECK(argand_ansi_diff_create(NULL, &stock_diff) == ARGAND_RESULT_OK);
+    Capture stock_sink = {0};
+    ArgandAnsiPresenter stock = bad;
+    stock.palette = (ArgandPaletteView){0};
+    stock.write_context = &stock_sink;
+    CHECK(argand_ansi_diff_present(stock_diff, &stock, frame, NULL, false) == ARGAND_RESULT_OK && stock_sink.calls > 0);
+    argand_ansi_diff_destroy(stock_diff);
+    free(stock_sink.data);
 
     /* Noninteractive: argand_ansi_present's plain rows, in one write, never bracketed. */
     presenter.capabilities.interactive = false;
@@ -979,15 +994,18 @@ int main(void)
     failures();
     equivalence(ARGAND_COLOR_TRUECOLOR, 0, 400);
     equivalence(ARGAND_COLOR_INDEXED, 0, 400);
+    equivalence(ARGAND_COLOR_SIXTEEN, 0, 400);
     equivalence(ARGAND_COLOR_MONO, 0, 400);
     equivalence(ARGAND_COLOR_TRUECOLOR, 1, 300);
     equivalence(ARGAND_COLOR_INDEXED, 2, 300);
     tolerance(ARGAND_COLOR_TRUECOLOR, 1);
     tolerance(ARGAND_COLOR_TRUECOLOR, ARGAND_ANSI_TOLERANCE_LIMIT);
     tolerance(ARGAND_COLOR_INDEXED, ARGAND_ANSI_TOLERANCE_LIMIT);
+    tolerance(ARGAND_COLOR_SIXTEEN, ARGAND_ANSI_TOLERANCE_LIMIT);
     damaged(ARGAND_COLOR_TRUECOLOR, 0);
     damaged(ARGAND_COLOR_TRUECOLOR, 2);
     damaged(ARGAND_COLOR_INDEXED, 0);
+    damaged(ARGAND_COLOR_SIXTEEN, 0);
     damaged(ARGAND_COLOR_MONO, 0);
     printf("present_diff: PASS\n");
     return 0;

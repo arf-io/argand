@@ -182,6 +182,18 @@ export function isGeometric(cp) {
            (cp >= 0x25e2 && cp <= 0x25e5);
 }
 
+// How a glyph's letters look, from the flags of its cell: 1 bold, 2 italic, 4 underlined and 8 struck, added together
+// (ARGAND_LETTERS_ in argand/frame.h).
+export const lettersOf = flags => flags >>> 24 & 15;
+export const fontOf = (letters, px, family) => `${letters & 2 ? 'italic ' : ''}${letters & 1 ? 'bold ' : ''}${px}px ${family}`;
+
+// The lines of underlined and struck letters, through all of the glyph's cells, so that words run on under one line.
+export function paintLines(ctx, letters, x, y, w, h) {
+    const thick = Math.max(1, Math.round(h / 16));
+    if (letters & 4) ctx.fillRect(x, y + Math.round(h * 0.86), w, thick);
+    if (letters & 8) ctx.fillRect(x, y + Math.round(h * 0.52), w, thick);
+}
+
 // Paint cp in the context's current fillStyle.
 export function paintGeometric(ctx, cp, x, y, w, h) {
     if (cp >= 0x2800 && cp <= 0x28ff) braille(ctx, cp - 0x2800, x, y, w, h);

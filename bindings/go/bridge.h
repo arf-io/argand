@@ -3,8 +3,10 @@
 
 #include <argand/component.h>
 #include <argand/paint.h>
+#include <argand/picture_ask.h>
 #include <argand/present.h>
 #include <argand/scene.h>
+#include <argand/terminal.h>
 
 ArgandResult argand_go_mount(ArgandTree *tree, ArgandNodeId parent, uintptr_t handle,
                              ArgandMountOptions options, ArgandNodeId *out);
@@ -13,6 +15,13 @@ ArgandResult argand_go_mount_panel_content(ArgandTree *tree, ArgandNodeId parent
                                            bool has_update, bool has_event, ArgandNodeId *out);
 ArgandResult argand_go_present_ansi(const ArgandFrame *frame, uintptr_t handle, ArgandTerminalCapabilities capabilities,
                                     ArgandRgba matte, ArgandPaletteView palette, ArgandTimeUs now);
+ArgandResult argand_go_diff_present(ArgandAnsiDiff *diff, const ArgandFrame *frame, uintptr_t handle, ArgandTerminalCapabilities capabilities,
+                                    ArgandRgba matte, ArgandPaletteView palette, bool synchronized);
+ArgandResult argand_go_diff_drop_pictures(ArgandAnsiDiff *diff, uintptr_t handle, ArgandTerminalCapabilities capabilities, ArgandRgba matte,
+                                          ArgandPaletteView palette);
+ArgandResult argand_go_pictures_ask(ArgandInputDecoder *decoder, ArgandTimeUs now, uintptr_t handle);
+ArgandResult argand_go_pictures_answered(ArgandInputDecoder *decoder, ArgandTimeUs now, uintptr_t handle, ArgandTerminalAnswer *answer,
+                                         ArgandTerminalPictures *out);
 bool argand_go_context_current(const void *context);
 const void *argand_go_swap_context(const void *context);
 ArgandKeyInput argand_go_event_key(const ArgandEvent *event);
@@ -35,9 +44,10 @@ typedef struct ArgandGoInput {
 
 ArgandResult argand_go_dispatch(ArgandTree *tree, const ArgandGoInput *input, ArgandByteView text,
                                 const ArgandKeyChord *reserved, size_t reserved_count,
-                                bool traverse_focus, ArgandDispatchResult *out);
+                                bool traverse_focus, bool clipboard, ArgandDispatchResult *out);
 ArgandResult argand_go_scene_dispatch(ArgandScene *scene, const ArgandGoInput *input, ArgandByteView text,
                                       const ArgandKeyChord *reserved, size_t reserved_count,
-                                      bool traverse_focus, ArgandDispatchResult *out);
+                                      bool traverse_focus, bool clipboard, ArgandDispatchResult *out);
+ArgandResult argand_go_terminal_event(ArgandTerminal *terminal, const ArgandGoInput *input, ArgandByteView text, bool *used);
 
 #endif

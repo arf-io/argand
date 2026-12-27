@@ -4,7 +4,7 @@
  * It names both in its invalidations, as it should. With --stale it names the
  * first only, which is the mistake kit_whole looks for in the real programs:
  * the second then keeps the letter of an earlier frame. */
-#include "ak.h"
+#include "kit.h"
 
 #include <string.h>
 
@@ -27,8 +27,8 @@ static ArgandResult letter_layout(const void *state, ArgandLayoutContext *contex
 static ArgandResult letter_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     const Letter *letter = state;
-    const AkInk ink = ak_ink(paint, assigned);
-    ak_text(&ink, 0, 0, letter->shown, (ArgandRgba){255, 255, 255, 255});
+    const ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    argand_kit_text(&ink, 0, 0, letter->shown, (ArgandRgba){255, 255, 255, 255});
     return ARGAND_RESULT_OK;
 }
 
@@ -83,8 +83,8 @@ int main(int argc, char **argv)
     if (argand_tree_mount(app.tree, (ArgandNodeId){0}, &pair_ops, &app, (ArgandMountOptions){.enabled = true}, &pair) != ARGAND_RESULT_OK) return 1;
     for (int i = 0; i < 2; ++i)
         if (argand_tree_mount(app.tree, pair, &letter_ops, &app.letters[i], (ArgandMountOptions){.enabled = true}, &app.letters[i].node) != ARGAND_RESULT_OK) return 1;
-    const AkAppOptions options = {.name = "kit whole", .tree = app.tree, .matte = {0, 0, 0, 255}, .size = {8, 4}, .frame = frame, .user = &app};
-    const int status = ak_app_run(&options, &argc, argv);
+    const ArgandKitAppOptions options = {.name = "kit whole", .tree = app.tree, .matte = {0, 0, 0, 255}, .size = {8, 4}, .frame = frame, .user = &app};
+    const int status = argand_kit_app_run(&options, &argc, argv);
     argand_tree_destroy(app.tree);
     return status;
 }

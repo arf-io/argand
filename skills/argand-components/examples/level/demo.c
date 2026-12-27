@@ -77,7 +77,7 @@ static int show(ArgandTree *tree, const char *name)
 
 static ArgandResult key(ArgandTree *tree, ArgandTimeUs at, uint32_t code)
 {
-    const ArgandEvent event = {.kind = ARGAND_EVENT_KEY, .at = at, .data.key = {code, 0, ARGAND_KEY_PRESS}};
+    const ArgandEvent event = {.kind = ARGAND_EVENT_KEY, .at = at, .data.key = {.key = code}};
     ArgandDispatchResult routed;
     return argand_tree_dispatch(tree, &event, (ArgandByteView){NULL, 0}, NULL, &routed);
 }

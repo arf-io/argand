@@ -15,7 +15,8 @@ test("parses canonical blend and composite modes and preserves alpha semantics",
   const black = [0, 0, 0, 255], white = [255, 255, 255, 128];
   assert.deepEqual(sdk.compositeRGBA(black, white), [188, 188, 188, 255]);
   assert.deepEqual(sdk.compositeRGBA(black, white, { space: ColorSpace.srgb }), [128, 128, 128, 255]);
-  assert.deepEqual(sdk.compositeRGBA(black, white, { space: ColorSpace.oklab }), [100, 100, 100, 255]);
+  for (const space of [ColorSpace.oklab, ColorSpace.default])
+    assert.deepEqual(sdk.compositeRGBA(black, white, { space }), [100, 100, 100, 255]);
   const backdrop = { space: ColorSpace.srgb, channels: [0, 0, 1, 0], alpha: .4 };
   const source = { space: ColorSpace.srgb, channels: [1, 0, 0, 0], alpha: .6 };
   const blend = sdk.compositeColor(backdrop, source, { operation: CompositeOperator.destinationAtop, space: ColorSpace.srgb });

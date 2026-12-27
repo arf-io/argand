@@ -34,8 +34,56 @@ static ArgandResult view(ArgandScene *scene, const char *fields)
     return argand_scene_command(scene, (ArgandByteView){command, strlen(command)});
 }
 
+static bool drawn(ArgandScene *scene, const char *command, ArgandCellStyle out[200])
+{
+    if (argand_scene_command(scene, (ArgandByteView){command, strlen(command)}) != ARGAND_RESULT_OK) return false;
+    const ArgandFrame *frame = NULL;
+    OK(argand_scene_render(scene, (ArgandCellSize){20, 10}, &frame));
+    for (int32_t i = 0; i < 200; ++i) {
+        ArgandCellView cell;
+        OK(argand_frame_cell(frame, (ArgandCellPoint){i % 20, i / 20}, &cell));
+        out[i] = cell.style;
+    }
+    return true;
+}
+
+static bool like(const ArgandCellStyle a[200], const ArgandCellStyle b[200])
+{
+    for (int i = 0; i < 200; ++i)
+        if (memcmp(&a[i].background, &b[i].background, sizeof a[i].background) || memcmp(&a[i].foreground, &b[i].foreground, sizeof a[i].foreground)) return false;
+    return true;
+}
+
+/* A model reflects the backdrop beneath it, or the one that it names. */
+static void mirrors(void)
+{
+    ArgandScene *scene = scene_with_mesh();
+    ArgandCellStyle plain[200], own[200], named[200], bare[200], other[200], off[200];
+    CHECK(drawn(scene, "[{\"op\":\"box\",\"id\":\"page\",\"kind\":\"stack\"},"
+                "{\"op\":\"backdrop\",\"id\":\"sky\",\"parent\":\"page\",\"preferred\":{\"columns\":20,\"rows\":10},\"layers\":[{\"kind\":\"stars\",\"stars\":{\"source\":\"list\",\"count\":4000,\"output\":\"dots\"}}]},"
+                "{\"op\":\"backdrop\",\"id\":\"void\",\"parent\":\"page\",\"preferred\":{\"columns\":20,\"rows\":10},\"layers\":[]},"
+                "{\"op\":\"model-view\",\"id\":\"v\",\"parent\":\"page\",\"mesh\":\"m\",\"elevation\":0.3,\"azimuth\":0.6,\"tint\":\"#c8c8c8\",\"background\":\"#000000\"}]", plain));
+    /* The nearest one is empty: the model is black. */
+    CHECK(drawn(scene, "{\"op\":\"model-view\",\"id\":\"v\",\"mirror\":{\"strength\":1}}", bare) && !like(plain, bare));
+    CHECK(drawn(scene, "{\"op\":\"model-view\",\"id\":\"v\",\"mirror\":{\"strength\":1,\"of\":\"sky\"}}", named) && !like(bare, named) && !like(plain, named));
+    CHECK(drawn(scene, "{\"op\":\"remove\",\"id\":\"void\"}", other) && drawn(scene, "{\"op\":\"model-view\",\"id\":\"v\",\"mirror\":{\"strength\":1,\"of\":null}}", own) && like(own, named));
+    CHECK(drawn(scene, "{\"op\":\"model-view\",\"id\":\"v\",\"mirror\":{\"strength\":0}}", off) && like(plain, off));
+    /* Refused with the field named, and nothing changes. */
+    static const struct { const char *mirror, *says; } wrong[] = {
+        {"{\"strength\":1.5}", "strength"}, {"{\"strength\":-1}", "strength"}, {"{\"strength\":1,\"of\":\"nobody\"}", "of"}, {"{\"strength\":1,\"of\":\"page\"}", ""}};
+    for (size_t i = 0; i < sizeof wrong / sizeof *wrong; ++i) {
+        char command[200];
+        snprintf(command, sizeof command, "{\"op\":\"model-view\",\"id\":\"v\",\"mirror\":%s}", wrong[i].mirror);
+        CHECK(!drawn(scene, command, other));
+        CHECK(strstr(argand_scene_error(scene), wrong[i].says));
+    }
+    CHECK(drawn(scene, "{\"op\":\"model-view\",\"id\":\"v\",\"azimuth\":0.6}", other) && like(plain, other));
+    argand_scene_destroy(scene);
+}
+
 int main(void)
 {
+    mirrors();
     ArgandScene *scene = scene_with_mesh();
     /* Degrees where radians belong: refused, and the error names the field. */
     CHECK(view(scene, "\"elevation\":18") != ARGAND_RESULT_OK);

@@ -3,7 +3,15 @@
 Argand turns a terminal into a place for interfaces, charts, 3D models,
 weather and shaders, and it draws all of them in characters. It is a C library
 with bindings for Rust, Go, Python and TypeScript, and the program you write
-with it runs in a terminal, in a window and in a web page.
+with it runs in a terminal, over SSH, in a window and in a web page.
+
+| Where | What puts it there |
+|---|---|
+| A terminal on Linux or macOS | [`posix_host`](docs/CONTRACTS.md#posix-terminal-host) |
+| A terminal over SSH: `ssh -t host yourprogram` | The same host. Only text travels, so whoever looks at it [has nothing to install](docs/OVER-SSH.md) |
+| A web page | [`web_host`](docs/areas/web-host.md) serves a running program, and [WebAssembly](site/README.md) runs it in the page |
+| A window with GTK 4 | [`gtk_host`](docs/areas/gtk-host.md) |
+| A Windows console, from C | [`windows_host`](docs/WINDOWS-HOST.md) |
 
 It's fun, seriously. You can fold a window away like origami, let it snow
 behind a progress bar, or give an input line a nebula that drifts behind the
@@ -25,9 +33,10 @@ A whole bar chart looks like this:
 
 Save it as `bars.json`, [build Argand](#build-it), and look at it with
 `build-apps/gallery/argand-play bars.json`. Then change `bars` to `donut`, or
-`half-block` to `braille`, and look again.
+`half-block` to `braille`, and look again. Ctrl+Q leaves it, as it does every
+program here.
 
-Version 0.3.0 uses native ABI 3, and there are bindings for Go, Rust,
+Version 0.5.1 uses native ABI 3, and there are bindings for Go, Rust,
 TypeScript and Python.
 
 Until 1.0 a minor release may still change the C interface, and
@@ -53,7 +62,7 @@ runs, with its looks, its settings and the code that draws it in JSON, C, Rust,
 Go, Python and TypeScript, so you can change a thing and watch what happens
 before you decide to use it.
 
-The [Gallery](https://argand.dev/gallery/) is a hall with twelve finished
+The [Gallery](https://argand.dev/gallery/) is a hall with fifteen finished
 programs in it ([apps/gallery](apps/gallery)). Walk along it with the arrow
 keys and press Enter to step into one.
 
@@ -79,6 +88,9 @@ again.
 | Writing Room | Write a draft, then set it in type. The text arrives by one of ten transitions. |
 | Tidewatch | Your computer's processors, memory, load, network and disk, read twice a second. The arrow keys and the wheel go back through past readings. A web page cannot read your computer, so there the readings are made up, and it says so. |
 | Logbook | A log that you can search while it grows. In a browser it reads the console. |
+| The Night Collection | An after-hours register of 100,000 accessions, from borrowed lenses to shelved compasses. Sort it, or press End to meet the last one. |
+| Wish You Were Here | Three postcards from the harbour: a photograph, a film and a stamp. In a terminal that shows pixels they are pixels, and everywhere else they are characters. Space turns the card. |
+| Dictation | Three letters in Markdown arrive a few characters at a time, and are laid out while they are still coming: lists, tables, code in color. |
 
 The data of Signal Desk can come from C, Rust, Go, Python or TypeScript.
 [apps/players](apps/players) plays it from the first four, and the frames they
@@ -133,7 +145,7 @@ good places to start stealing from.
 | [stage-sheet](examples/stage-sheet/README.md) | 14 stage node kinds, status areas, the SDK's stage backgrounds and 16- or 256-colour reductions |
 | [scenic-art](examples/scenic-art/README.md) | Five landscapes from world-space art, drawn into the depth canvas or the SDK's own 3D raster |
 | [model-view](examples/model-view/README.md) | Any OBJ model, as faces, lines, both or points |
-| [text-transitions](examples/text-transitions/main.c) | The SDK's 36 stock text transitions, every parameter on the command line |
+| [text-transitions](examples/text-transitions/main.c) | The SDK's 52 stock text transitions, every parameter on the command line |
 | [window-catalog](examples/window-catalog/main.c) | The SDK's 43 stock window transitions in three scenes, its 15 window backgrounds, title-bar chrome and a modal layer |
 | [weather-catalog](examples/weather-catalog/main.c) | The SDK's 28 stock weathers, 4 surface fields and electrical arcs |
 | [camera-sky](examples/camera-sky/README.md) | Camera rigs, flight plans, and skies composed from the SDK's 7 sky fields, 2 starfields and 15 window backgrounds |
@@ -288,13 +300,19 @@ It is written once in each language, and given the same keys all five print the
 same frames, byte for byte. The TypeScript and Python tests check theirs
 against the C program's.
 
+`./build-argand-now` has put the SDK into the folder `install`, and each line
+below starts from there, in the folder of the README. Python makes a virtual
+environment for itself, and Rust and Python fetch what they build with. On
+Debian and Ubuntu, Rust also needs the package `libclang-dev` and Python needs
+`python3-dev`.
+
 | Language | Program | Run it |
 |---|---|---|
 | C | [examples/signal-c](examples/signal-c/signal.c) | `cmake -S examples/signal-c -B build-signal -DCMAKE_PREFIX_PATH="$PWD/install" && cmake --build build-signal && build-signal/argand_signal` |
-| Rust | [bindings/rust/examples/signal.rs](bindings/rust/examples/signal.rs) | `cargo run --manifest-path bindings/rust/Cargo.toml --example signal` |
-| Go | [bindings/go/examples/signal](bindings/go/examples/signal/main.go) | `go run -tags "$ARGAND_GO_TAGS" ./examples/signal`, in `bindings/go`, after [argand-config](bindings/go/README.md) |
-| Python | [bindings/python/examples/signal_meter.py](bindings/python/examples/signal_meter.py) | `python bindings/python/examples/signal_meter.py` |
-| TypeScript | [bindings/typescript/examples/signal.mjs](bindings/typescript/examples/signal.mjs) | `node examples/signal.mjs`, in `bindings/typescript` |
+| Rust | [bindings/rust/examples/signal.rs](bindings/rust/examples/signal.rs) | `ARGAND_SDK_PREFIX="$PWD/install" cargo run --manifest-path bindings/rust/Cargo.toml --example signal` |
+| Go | [bindings/go/examples/signal](bindings/go/examples/signal/main.go) | `(cd bindings/go && eval "$(go run ./cmd/argand-config -prefix ../../install)" && go run -tags "$ARGAND_GO_TAGS" ./examples/signal)` |
+| Python | [bindings/python/examples/signal_meter.py](bindings/python/examples/signal_meter.py) | `python3 -m venv build-python && ARGAND_SDK_PREFIX="$PWD/install" build-python/bin/pip install ./bindings/python && build-python/bin/python bindings/python/examples/signal_meter.py` |
+| TypeScript | [bindings/typescript/examples/signal.mjs](bindings/typescript/examples/signal.mjs) | `node bindings/typescript/examples/signal.mjs` |
 
 This is the Python one, all of it. A component says how big it wants to be,
 paints itself, and answers keys; the tree does the rest.
@@ -409,7 +427,7 @@ show most of it running.
   character at a time, so that an emoji made of several code points, or a
   letter with its accent, stays in one piece.
 - `<argand/text_effect.h>` and `<argand/text_transition.h>`: text that
-  arrives, moves, changes and leaves, letter by letter, with 36 transitions
+  arrives, moves, changes and leaves, letter by letter, with 52 transitions
   to choose from by name.
   [Animated text](docs/CONTRACTS.md#animated-text-effects) ·
   [Recipes](docs/TEXT-RECIPES.md)
@@ -443,6 +461,10 @@ and `argand_tdf_decode` reads them all.
   [Example](tests/consumer/controls.c)
 - `<argand/layout.h>` and `<argand/viewport.h>`: rows, columns, stacks,
   and views that scroll. [Example](tests/consumer/composition.c)
+- `<argand/reading.h>`: what the screen says, as a list with roles, names and
+  states, for a screen reader, a test or a search.
+  [What the screen says](docs/areas/reading.md) ·
+  [Example](tests/consumer/reading.c)
 - `<argand/plot.h>`: bars, pies, donuts, scatter plots, lines, separate
   edges and large digits.
   [Plots](docs/CONTRACTS.md#plot-and-numeric-components) ·
@@ -465,11 +487,33 @@ and `argand_tdf_decode` reads them all.
   [Prompt materials](docs/CONTRACTS.md#stock-prompt-materials-and-the-prompt-surface) ·
   [Example](tests/consumer/prompt_look.c)
 
+- `<argand/markdown.h>` and `<argand/code.h>`: headings, lists, tables and
+  code in color out of plain text, laid out while it is still arriving. Cut
+  it anywhere; it is never seen half dressed. Ten languages, and yours is a
+  few lists of words.
+  [Code and Markdown](docs/areas/markdown.md) ·
+  [Example](tests/consumer/markdown.c)
+
 ### Drawing and colour
 
 - `<argand/text_paint.h>`, `<argand/content.h>` and
   `<argand/present.h>`: draw styled text on a clipped surface, bring your
   own cells and pictures, and send a frame to a terminal or a file.
+- `<argand/picture.h>` and `<argand/picture_view.h>`: PNG, JPEG and GIF files
+  on your screen, and a GIF plays. A terminal that speaks kitty's protocol,
+  iTerm2's or sixels gets the real pixels, and any other gets characters.
+  [Pictures](docs/areas/pictures.md) ·
+  [Example](tests/consumer/picture_view.c)
+- `<argand/gradient_fill.h>`: gradients behind your text, on its letters, or
+  drawn inside the cells, where a terminal of 16 or 256 colours gets a mix of
+  those it has.
+  [Gradients](docs/areas/gradients.md) ·
+  [Example](tests/consumer/gradient_view.c)
+- `<argand/glass.h>` and `<argand/cell_blend.h>`: panes of glass over your
+  screen, tinted, frosted or bending what is behind them, and cells laid over
+  cells so that both shapes are seen.
+  [Glass](docs/areas/gradients.md#glass) ·
+  [Example](tests/consumer/glass_panel.c)
 - `<argand/panel_transform.h>`: move, scale and turn a drawn panel, through
   clips and moving masks.
   [Panels](docs/CONTRACTS.md#panel-projection-and-transitions) ·
@@ -594,7 +638,7 @@ cmake --install build --prefix "$PWD/install"
 In your project's `CMakeLists.txt`:
 
 ```cmake
-find_package(Argand 0.3 CONFIG REQUIRED)
+find_package(Argand 0.5 CONFIG REQUIRED)
 target_link_libraries(my_app PRIVATE Argand::argand)
 ```
 
@@ -606,7 +650,7 @@ checkout alone.
 Two more parts are separate. For 3D (cameras, meshes, projection, picking, contact), ask for `spatial`:
 
 ```cmake
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial)
+find_package(Argand 0.5 CONFIG REQUIRED COMPONENTS spatial)
 target_link_libraries(my_app PRIVATE Argand::spatial)
 ```
 
@@ -667,6 +711,7 @@ than one at the same time.
   goes to a file instead, `ArgandAnsiPresenter` writes plain text.
   [POSIX host contract](docs/CONTRACTS.md#posix-terminal-host) ·
   [Example of both](tests/consumer/terminal_profile.c)
+  Over SSH it is the same host: [Over SSH](docs/OVER-SSH.md)
 - **The Windows console.** [Windows host](docs/WINDOWS-HOST.md)
 - **A browser.** Link `Argand::web_host` and include
   `<argand/web_host.h>`. It listens on 127.0.0.1 only, prints nothing, and
@@ -695,30 +740,43 @@ list, a progress bar, a page to scroll and a component of its own. The
 
 ## Roadmap
 
-- **0.3**, this release: Argand Stage, the drawing program that was called the
+- **0.5**, this release: screens that ask and screens that read. A form has
+  fields with their rules, and shows each error under its field. Markdown and
+  code are laid out for the width there is, also while the text is still
+  arriving. Letters can be bold, italic, underlined and struck. And a screen
+  written as a scene document is shown again whenever you save it (`--watch`).
+- **0.4**: one name all the way down. The kit that Argand Stage,
+  the Gallery and the exhibits are built with answers to the SDK's names now
+  (`argand_kit_`, `ArgandKit`, `ARGAND_KIT_`), and Argand reads only its own
+  names. Copied into a program's own `tools/` folder, `tools/name.py` rewrites
+  that program's earlier names.
+  [What changed](docs/ABI-3-CHANGES.md).
+- **0.3**: Argand Stage, the drawing program that was called the
   Studio. What you place follows its component when that changes, the desk shows
   which component in a chain set each value, and your own components stand on
   the shelf beside the ones they are made from. Most limits are settings with a
   stock value. The exhibit with one model has twelve, each with an entrance and
   an excuse. And in tmux a screen sends only what changed.
   [What changed since the first release](docs/ABI-3-CHANGES.md).
-- **0.x**: point releases on the way to 1.0, each with its changes noted.
-- **1.0**: the C interface settled for the 1.x releases, once the rest is in.
-  The limits still fixed inside the library become settings too. A program
-  chooses its renderer. And the interface is checked against what later releases
-  need (inputs, worlds, renderers), so each can be added to it without changing
-  what is there.
-- **1.1**: the everyday parts screens keep asking for, and the gaps people and
-  agents using Argand report. The application kit publishes only when
-  something changed, and the TypeScript binding's page presenter uploads only
-  the cells that changed.
-- **1.2**: native renderers. A tree drawn by the graphics processor, through
-  OpenGL, Vulkan, Metal and Direct3D 11, or by WebGPU and WebGL2 in a browser,
-  and reduced to cells for a terminal. The renderer joins each host's options
-  at the end of the record, so 1.0 programs keep building.
-- **Later**: point releases for the rest. Two aims measure the renderer: a
-  first-person 3D game and a world of blocks, drawn in cells at the speed a
-  terminal can show them.
+- **0.x**: point releases on the way to 1.0, each bringing some of it, with its
+  changes noted.
+- **1.0**: all of the following, with the C interface settled for the 1.x
+  releases.
+  - Renderers: a tree drawn by the graphics processor through OpenGL, Vulkan,
+    Metal and Direct3D 11, or by WebGPU and WebGL2 in a browser, and reduced to
+    cells for a terminal. A program chooses its renderer; the CPU draws in 2D.
+  - Shader programs written once for every renderer, and 3D worlds with sky,
+    fog and shadow.
+  - Gradients made of characters, a blend inside a cell, and new materials,
+    stages and text animations.
+  - The everyday parts screens keep asking for: tabs, trees, sliders, splits,
+    menus, forms, dates, files, Markdown, code and messages, and tables, lanes,
+    differences and a terminal inside a screen.
+  - Projects with several screens; a program that takes SSH connections itself;
+    a test host, an inspector and lines for
+    screen readers; packages that need no compiler; several inputs at once.
+- **A stretch goal**: a first-person 3D game and a world of blocks, drawn in
+  cells at the speed a terminal can show them.
 
 Report what you need at <https://github.com/arf-io/argand/issues>.
 

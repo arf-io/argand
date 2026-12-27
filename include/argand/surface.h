@@ -1,6 +1,7 @@
 #ifndef ARGAND_SURFACE_H
 #define ARGAND_SURFACE_H
 
+#include <argand/blend.h>
 #include <argand/frame.h>
 
 #ifdef __cplusplus
@@ -84,6 +85,10 @@ ArgandResult argand_surface_coverage(const ArgandSurfaceView *view, ArgandCellPo
  * share of the cell it covered, as ARGAND_FLATTEN_SHAPES has it, in the ground. The layers below do the same. */
 ArgandResult argand_surface_fill(const ArgandSurfaceView *view, ArgandCellRect local,
                                  ArgandRgba background, ArgandOwnerToken owner);
+/* argand_frame_link for the frame the surface writes to. */
+ArgandResult argand_surface_link(const ArgandSurfaceView *view, ArgandByteView address);
+/* argand_frame_letters for the frame the surface writes to. */
+ArgandResult argand_surface_letters(const ArgandSurfaceView *view, uint32_t letters);
 ArgandResult argand_surface_glyph(const ArgandSurfaceView *view, ArgandCellPoint local, ArgandByteView glyph,
                                   uint8_t columns, ArgandCellStyle style, ArgandOwnerToken owner);
 ArgandResult argand_surface_erase_glyph(const ArgandSurfaceView *view, ArgandCellPoint local);
@@ -105,6 +110,9 @@ typedef struct ArgandSurfaceLayer {
     ArgandSurfaceOwnerPolicy owners;
     ArgandSurfaceMapOwner map_owner;
     void *owner_context;
+    const ArgandCompositeOptions *composite;    /* How the layer lies on what is beneath (blend.h; cell by cell as cell_blend.h
+                                 * says), or NULL: source-over in linear light, in which ink that is laid over ink of another
+                                 * character replaces it. Borrowed for the call. */
 } ArgandSurfaceLayer;
 
 /* Paint in array order. The entire batch publishes on success. Sources can

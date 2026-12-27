@@ -6,9 +6,13 @@
 #include "component_internal.h"
 #include <string.h>
 
+/* Fingers that are on it as well: it is one press, and the last one up ends it. */
+enum { ARGAND_CONTROL_PRESS_MORE = 4 };
 typedef struct ArgandControlPress {
     ArgandPointerId pointer;
     bool tracking, inside;
+    uint32_t more_count;
+    ArgandPointerId more[ARGAND_CONTROL_PRESS_MORE];
 } ArgandControlPress;
 
 ArgandResult argand_control_validate_mount(const ArgandTree *tree, ArgandNodeId parent, const ArgandNodeId *out);
@@ -18,6 +22,11 @@ ArgandCellSize argand_control_fit(ArgandCellSize size, ArgandConstraints constra
 ArgandCellStyle argand_control_colors(ArgandNodeId node, ArgandControlStyle style, bool engaged);
 bool argand_control_style_valid(ArgandControlStyle style);
 /* Whether two records draw alike. Bytes past a mark's length may differ, which only makes two marks count as two. */
+/* How far value of total reaches along length, rounded down. total is not zero. */
+static inline uint32_t argand_control_ratio(uint32_t length, uint32_t value, uint32_t total)
+{
+    return (uint32_t)(((uint64_t)length * value) / total);
+}
 bool argand_control_style_same(const ArgandControlStyle *a, const ArgandControlStyle *b);
 static inline bool argand_cell_style_same(ArgandCellStyle a, ArgandCellStyle b)
 {

@@ -92,7 +92,7 @@ cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH=$PWD/install && cmake --build bu
 build-apps/gallery/argand-gallery --exhibit <id> --inside                 # in a terminal
 build-apps/gallery/argand-gallery --exhibit <id> --inside --size 120x36 --seconds 3 --dump out.cells
 build-apps/gallery/argand-gallery --exhibit <id> --inside --script steps.txt   # wait/key/text/click/drag/dump
-AK_TRACE=1 ...                                                                 # print refused commands
+ARGAND_KIT_TRACE=1 ...                                                                 # print refused commands
 ```
 
 ## The look
@@ -108,14 +108,14 @@ type and data move. An exhibit is judged by its rendered frames.
 
   | story | ink | deep | raised | line | faint | dim | text | bright | a | b | c | d | e |
   |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-  | `AK_STORY_VELVET` | 0c0d16 | 11121d | 191a2a | 2a2b42 | 3c3e5a | 6d6f90 | b7b8d2 | eeedf8 | 647795 | af88bb | 69a9a5 | b89477 | 7f73ad |
-  | `AK_STORY_TIDAL` | 061118 | 0a1921 | 0f232e | 1b3845 | 2d505e | 5a8491 | a7cbd2 | e6f6f5 | 3a7d9c | 59b8b0 | 8fd6c2 | d9c08a | 4d6fa3 |
-  | `AK_STORY_COPPER` | 110c0a | 19120f | 231914 | 3a2a21 | 574132 | 92725b | d6baa4 | f7ece2 | b5653a | d99a5b | e7c88f | 7fa39a | 8d5a6b |
-  | `AK_STORY_PEARL` | 0d0e11 | 131519 | 1b1e24 | 2f333b | 464b56 | 7b8290 | c3c8d2 | f4f5f8 | 9aa7c7 | d7b9c9 | bfd8d2 | e3d3b0 | a99fc9 |
-  | `AK_STORY_EMBER` | 140b0c | 1c1012 | 27161a | 402429 | 5e383e | 9a6a70 | dcc0c2 | fbeeee | c8553d | e08a4f | f0c27b | 8fb3a6 | a45a7a |
-  | `AK_STORY_MOSS` | 0b100c | 10170f | 172117 | 273826 | 3d543b | 6f8c6a | bdd2b6 | eef6ea | 6f9a5b | a9c46c | d8cf8a | 6aa7a0 | 9a86b8 |
-  | `AK_STORY_DUSK` | 100c16 | 17111f | 21192c | 382a48 | 54416a | 8b77a6 | cfc2e2 | f6f0fc | 8f6fc2 | d07fa8 | f0a98a | 6fa3c9 | b9a4e8 |
-  | `AK_STORY_FROST` | 0a0e14 | 0e141c | 141c27 | 223042 | 34485f | 6884a3 | b9cde2 | f0f6fc | 6fa8dc | 9fc9e8 | d8e8f2 | 8fd0c4 | a3a0dc |
+  | `ARGAND_KIT_STORY_VELVET` | 0c0d16 | 11121d | 191a2a | 2a2b42 | 3c3e5a | 6d6f90 | b7b8d2 | eeedf8 | 647795 | af88bb | 69a9a5 | b89477 | 7f73ad |
+  | `ARGAND_KIT_STORY_TIDAL` | 061118 | 0a1921 | 0f232e | 1b3845 | 2d505e | 5a8491 | a7cbd2 | e6f6f5 | 3a7d9c | 59b8b0 | 8fd6c2 | d9c08a | 4d6fa3 |
+  | `ARGAND_KIT_STORY_COPPER` | 110c0a | 19120f | 231914 | 3a2a21 | 574132 | 92725b | d6baa4 | f7ece2 | b5653a | d99a5b | e7c88f | 7fa39a | 8d5a6b |
+  | `ARGAND_KIT_STORY_PEARL` | 0d0e11 | 131519 | 1b1e24 | 2f333b | 464b56 | 7b8290 | c3c8d2 | f4f5f8 | 9aa7c7 | d7b9c9 | bfd8d2 | e3d3b0 | a99fc9 |
+  | `ARGAND_KIT_STORY_EMBER` | 140b0c | 1c1012 | 27161a | 402429 | 5e383e | 9a6a70 | dcc0c2 | fbeeee | c8553d | e08a4f | f0c27b | 8fb3a6 | a45a7a |
+  | `ARGAND_KIT_STORY_MOSS` | 0b100c | 10170f | 172117 | 273826 | 3d543b | 6f8c6a | bdd2b6 | eef6ea | 6f9a5b | a9c46c | d8cf8a | 6aa7a0 | 9a86b8 |
+  | `ARGAND_KIT_STORY_DUSK` | 100c16 | 17111f | 21192c | 382a48 | 54416a | 8b77a6 | cfc2e2 | f6f0fc | 8f6fc2 | d07fa8 | f0a98a | 6fa3c9 | b9a4e8 |
+  | `ARGAND_KIT_STORY_FROST` | 0a0e14 | 0e141c | 141c27 | 223042 | 34485f | 6884a3 | b9cde2 | f0f6fc | 6fa8dc | 9fc9e8 | d8e8f2 | 8fd0c4 | a3a0dc |
 
   The stories are the SDK's page palettes (`<argand/page_palette.h>`).
   Write colours as these hex values: when a visitor picks another palette

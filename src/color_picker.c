@@ -24,7 +24,7 @@ static bool options_valid(const ArgandColorPickerOptions *o)
 {
     if (o->form < ARGAND_COLOR_PICKER_SHEET || o->form > ARGAND_COLOR_PICKER_SWATCHES_ONLY || o->parts > ARGAND_COLOR_PICKER_ALL || o->spaces >= 1u << PICKER_SPACES ||
         !argand_glyphs_whole(o->glyphs) || o->channel > ALPHA || o->palette_sets > 7 || o->give_sets > 7 ||
-        (o->gamut != ARGAND_GAMUT_CLIP && o->gamut != ARGAND_GAMUT_REDUCE_CHROMA) ||
+        (o->gamut != ARGAND_GAMUT_CLIP && o->gamut != ARGAND_GAMUT_REDUCE_CHROMA && o->gamut != ARGAND_GAMUT_DEFAULT) ||
         (o->palette_count && !o->palettes) || !utf8(o->title)) return false;
     if (o->palette_count > 4096) return false;
     for (size_t i = 0; i < o->palette_count; ++i) {

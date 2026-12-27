@@ -5,14 +5,11 @@ draws it, and this page gets that code running in your own terminal, where you
 can start changing it. Each tab on a component's page is a whole program or a
 whole document, so you can copy it as it stands.
 
-Build and install the SDK first, with its optional parts:
+Build and install the SDK first, with its optional parts and its programs. In the
+folder of its source:
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-  -DARGAND_BUILD_GRAPH=ON -DARGAND_BUILD_SPATIAL=ON \
-  -DARGAND_BUILD_SIMULATION=ON -DARGAND_BUILD_POSIX_HOST=ON
-cmake --build build -j
-cmake --install build --prefix "$PWD/install"
+./build-argand-now
 ```
 
 In what follows, `/path/to/install` is that folder and `/path/to/argand` is
@@ -21,12 +18,7 @@ the SDK's source.
 ## JSON
 
 A screen is a document, and `argand-play` shows one. It is the program that
-runs the pictures on these pages. Build it with the SDK's applications:
-
-```sh
-cmake -S apps -B build-apps -DCMAKE_PREFIX_PATH="$PWD/install"
-cmake --build build-apps --target argand-play
-```
+runs the pictures on these pages, and it is built with the SDK.
 
 Save the JSON as `scene.json` and open it:
 
@@ -37,7 +29,12 @@ build-apps/gallery/argand-play scene.json
 Ctrl+Q leaves. F4 opens a sheet where you change what the picture is drawn
 with and its colours. `--serve` shows the same screen in a browser, and
 `--size 80x24 --seconds 2 --dump out.cells` writes the cells after two seconds
-without a terminal.
+without a terminal. `--check` names every part of the screen that nobody sees,
+because it got no room or its colour is transparent, at three sizes, and says so
+when there is none.
+
+To see your changes as you save them, and to test a screen without a terminal,
+use the scene runner: [Watch and test a screen](areas/scene-tests.md).
 
 ## C
 
@@ -49,7 +46,7 @@ this `CMakeLists.txt`:
 ```cmake
 cmake_minimum_required(VERSION 3.20)
 project(screen LANGUAGES C)
-find_package(Argand 0.3 CONFIG REQUIRED)
+find_package(Argand 0.5 CONFIG REQUIRED)
 add_executable(screen main.c)
 target_link_libraries(screen PRIVATE Argand::posix_host Argand::graph Argand::spatial Argand::simulation)
 target_compile_definitions(screen PRIVATE _POSIX_C_SOURCE=200809L _DARWIN_C_SOURCE)
@@ -88,7 +85,7 @@ Put the code in `main.go`, with
 
 ```sh
 go mod init screen
-go mod edit -require=github.com/arf-io/argand/bindings/go@v0.3.0 \
+go mod edit -require=github.com/arf-io/argand/bindings/go@v0.5.1 \
   -replace=github.com/arf-io/argand/bindings/go=/path/to/argand/bindings/go
 go mod tidy
 go run github.com/arf-io/argand/bindings/go/cmd/argand-config -prefix /path/to/install \
