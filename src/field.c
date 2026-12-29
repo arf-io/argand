@@ -82,7 +82,7 @@ static ArgandResult validate_field(const ArgandField *field, ArgandMotionPolicy 
     }
     if (field->kind != ARGAND_FIELD_RIPPLE) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandRippleField *r = &field->as.ripple;
-    if (!r->rings || !r->lifetime_us || !optical_valid(r->falloff) || r->fade < ARGAND_LINEAR || r->fade > ARGAND_BOUNCE_OUT ||
+    if (!r->rings || !r->lifetime_us || !optical_valid(r->falloff) || !argand_easing_valid(r->fade) ||
         !finite_point(r->origin) || !finite_point(r->aspect) || r->aspect.x <= 0 || r->aspect.y <= 0 ||
         !(r->first_radius >= 0 && isfinite(r->first_radius) && r->last_radius >= 0 && isfinite(r->last_radius) &&
           r->width > 0 && isfinite(r->width) && r->peak >= 0 && r->peak <= 1)) return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -246,8 +246,8 @@ static double ripple_fade(ArgandEasing easing, ArgandTimeUs remaining, ArgandTim
         return sine*sine;
     }
     if (easing == ARGAND_EASE_OUT) return progress*(2-progress);
-    double fade;
-    (void)argand_ease(easing,progress,&fade);
+    double fade = 0;
+    (void)argand_ease_share(easing,progress,&fade);
     return fade;
 }
 

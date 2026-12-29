@@ -9,9 +9,9 @@ extern "C" {
 
 /* The graphics processor, without a window: what it draws is read back and
  * shown in cells, so it serves a terminal as well as a window. It is
- * OpenGL ES 3, which is found through EGL while the program runs; a program
- * that has this library runs where there is neither. Linked as
- * Argand::gpu.
+ * OpenGL, found while the program runs: OpenGL ES 3 through EGL, or on macOS
+ * the OpenGL 4.1 that the system has. A program that has this library runs
+ * where there is neither. Linked as Argand::gpu.
  *
  * One thread uses it. Every call makes its own context current and puts
  * back the one that was, so it lives beside a toolkit that draws with

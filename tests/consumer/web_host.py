@@ -143,7 +143,7 @@ class Client:
         self.closed = False
         self.close_code = None
         self.screen = None
-        self.hellos = []
+        self.hellos, self.links, self.copies = [], [], []
         self.session = None     # (token, verifier) from this connection's S message
 
     def send(self, data):
@@ -296,15 +296,20 @@ class Client:
         elif payload[:1] == b"H":
             self.hellos.append(decode_hello(payload))
             h = self.hellos[-1]
-            self.screen = {"columns": h["columns"], "rows": h["rows"], "cells": {}, "fulls": 0, "frames": 0}
+            self.screen = {"columns": h["columns"], "rows": h["rows"], "cells": {}, "letters": {}, "fulls": 0, "frames": 0}
+        elif payload[:1] == b"L" and self.screen is not None:
+            self.links.append(decode_links(payload))
+        elif payload[:1] == b"C":
+            self.copies.append(payload[1:])
         elif payload[:1] == b"F" and self.screen is not None:
             runs, covered = decode_frame(payload)
             self.screen["frames"] += 1
             self.screen["last_flags"] = payload[5]
             self.screen["last_covered"] = covered
             for x, y, records in runs:
-                for glyph, columns, fg, bg in records:
+                for glyph, columns, fg, bg, letters in records:
                     self.screen["cells"][(x, y)] = (glyph, columns, fg, bg)
+                    self.screen["letters"][(x, y)] = letters
                     if columns == 2:
                         self.screen["cells"].pop((x + 1, y), None)
                     x += columns
@@ -335,6 +340,16 @@ def decode_hello(p):
             "title": p[at + 2:at + 2 + length].decode()}
 
 
+def decode_links(p):
+    links, at = [], 3
+    for _ in range(struct.unpack("<H", p[1:3])[0]):
+        x, y, columns, length = struct.unpack("<HHHH", p[at:at + 8])
+        links.append((x, y, columns, p[at + 8:at + 8 + length].decode()))
+        at += 8 + length
+    assert at == len(p), (at, len(p))
+    return links
+
+
 def decode_frame(p):
     runs = []
     count = struct.unpack("<H", p[6:8])[0]
@@ -347,11 +362,11 @@ def decode_frame(p):
             length = p[at]
             glyph = p[at + 1:at + 1 + length]
             at += 1 + length
-            columns = p[at]
+            columns, letters = p[at] & 15, p[at] >> 4
             fg = tuple(p[at + 1:at + 4])
             bg = tuple(p[at + 4:at + 7])
             at += 7
-            records.append((glyph, columns, fg, bg))
+            records.append((glyph, columns, fg, bg, letters))
             covered += columns
         runs.append((x, y, records))
     assert at == len(p), "an F message has trailing bytes"
@@ -1426,6 +1441,221 @@ def lead_passed_and_view_only():
 
 
 @check
+def letters_with_their_cells():
+    BOLD, ITALIC, UNDERLINE, STRIKE = 1, 2, 4, 8
+    with Host("size=12x3", "content=4") as host:
+        c = connected(host)
+        looks = lambda: [c.screen["letters"].get((x, 0)) for x in (0, 1, 2, 4, 5, 6)]
+        assert looks() == [BOLD, ITALIC, UNDERLINE | STRIKE, UNDERLINE | STRIKE, 0, 0], c.screen["letters"]
+        assert c.screen["cells"][(2, 0)][:2] == ("\u6f22".encode(), 2) and c.screen["cells"][(4, 0)][0] in (b" ", b""), c.screen["cells"]
+        # Marks alone change: the four cells are sent again, and nothing else.
+        for letters in (BOLD, 15, 0):
+            frames = c.screen["frames"]
+            host.call(f"set target {letters}")
+            c.pump(lambda: c.screen["frames"] > frames, steps=20)
+            assert [c.screen["letters"][(x, 1)] for x in range(4)] == [letters] * 4 and c.screen["last_covered"] == 4, c.screen
+        host.step(5)
+        frames = c.screen["frames"]
+        c.pump(steps=3)
+        assert c.screen["frames"] == frames, "letters that did not change are not sent again"
+        host.call("set target 6")
+        c.pump(lambda: c.screen["frames"] > frames, steps=20)
+        late = connected(host)
+        assert late.screen["letters"] == c.screen["letters"], (late.screen["letters"], c.screen["letters"])
+        c.shut()
+        late.shut()
+
+
+@check
+def a_wide_letter_cut_at_the_edge_is_a_plain_space():
+    """A mirrored frame of more than 50,000 cells is cropped: 500x101 is sent as 495x101, and column 494 is its last."""
+    BOLD = 1
+    with Host("mirror", "content=5") as host:
+        host.call("set target 494")
+        assert host.call("publish 500 101")["result"] == 0
+        c = connected(host)
+        assert (c.screen["columns"], c.screen["rows"]) == (495, 101), (c.screen["columns"], c.screen["rows"])
+        assert c.screen["cells"][(492, 0)][:2] == ("\u6f22".encode(), 2) and c.screen["letters"][(492, 0)] == BOLD
+        assert c.screen["cells"][(494, 0)][:2] == (b" ", 1), c.screen["cells"][(494, 0)]
+        assert c.screen["letters"][(494, 0)] == 0, "a letter that is not shown leaves no bold space"
+        c.shut()
+
+
+@check
+def links_beside_the_frame():
+    A, B, LAST = "https://example.org/a", "https://example.org/b", "https://example.org/1"
+    steady = [(3, 0, 3, A), (6, 0, 3, B), (0, 1, 2, A)]
+    with Host("size=40x12", "links", "content=3") as host:
+        c = connected(host)
+        assert c.links == [steady], c.links
+        # A new address on the same letters: the links go out again, and the frame does not.
+        frames, sequence = c.screen["frames"], len(c.messages)
+        host.call("set target 1")
+        c.pump(lambda: len(c.links) > 1, steps=20)
+        assert c.links[-1] == steady + [(1, 3, 4, LAST)] and c.screen["frames"] == frames, c.links
+        host.call("set target 1")
+        host.step(5)
+        c.pump(steps=3)
+        assert len(c.links) == 2 and len(c.messages) == sequence + 1, "links that did not change are not sent again"
+        late = connected(host)
+        assert late.links == [c.links[-1]], late.links
+        host.call("set content 1")
+        c.pump(lambda: len(c.links) > 2, steps=20)
+        assert c.links[-1] == [], c.links
+        c.shut()
+        late.shut()
+    # Nothing about links unless asked for, and nothing where the program has none.
+    for options in (("content=3",), ("links",)):
+        with Host("size=40x12", *options) as host:
+            c = connected(host)
+            c.pump(steps=5)
+            assert not c.links and not any(p[:1] == b"L" for _, p in c.messages), options
+            c.shut()
+    # One address is longer than allowed, or not all of them fit: what does not is plain text.
+    with Host("size=40x12", "links", "content=3", "link-bytes=20") as host:
+        c = connected(host)
+        assert not c.links, c.links
+        c.shut()
+    with Host("size=40x12", "links", "content=3", "page-link-bytes=62") as host:
+        c = connected(host)
+        assert c.links == [steady[:2]], c.links
+        host.call("set target 1")
+        host.step(5)
+        assert c.links == [steady[:2]], c.links
+        c.shut()
+
+
+@check
+def copies_go_to_the_browser_that_copied():
+    NONE, SENT, TOO_LONG = 0, 1, 4
+    with Host("size=40x12", "clipboard", "copy-bytes=200000", "callbacks") as host:
+        a, b = connected(host), connected(host)
+        assert a.hellos[0]["flags"] & 4 and b.hellos[0]["flags"] & 4
+        def ask(client, message, answers):
+            client.send_json(message)
+            seen, status = len(client.copies), NONE
+            for _ in range(200):
+                status = host.step()["copied"] or status
+                client.receive()
+                client.parse()
+                if len(client.copies) > seen:
+                    break
+                time.sleep(0.002)
+            assert len(client.copies) == seen + answers, client.copies
+            return client.copies[-1] if answers else None, status
+        # Nothing is selected: the browser that asked hears so.
+        assert ask(a, {"type": "clipboard", "act": "copy"}, 1) == (b"", NONE)
+        host.call("set copies 3")
+        assert ask(a, {"type": "clipboard", "act": "copy"}, 1) == (b"ccc", SENT)
+        assert ask(a, {"type": "clipboard", "act": "cut"}, 1) == (b"xxx", SENT)
+        # From its key it is the key first: the program sees Ctrl+C, does not use it, and is then asked to copy.
+        host.events()
+        assert ask(a, {"type": "clipboard", "act": "copy", "keyed": True}, 1) == (b"ccc", SENT)
+        assert [(e["kind"], e["key"], e["mods"]) for e in host.events()["events"]] == [(KIND["key"], 99, 4)]
+        # Ctrl+C sent as a key by a browser that has no event for it copies too.
+        assert ask(b, {"type": "key", "key": 99, "mods": 4}, 1) == (b"ccc", SENT)
+        assert len(a.copies) == 4, "only the browser that copied gets the text"
+        host.call("set copies 200000")
+        assert ask(a, {"type": "clipboard", "act": "copy"}, 1) == (b"c" * 200000, SENT)
+        host.call("set copies 200001")
+        assert ask(a, {"type": "clipboard", "act": "copy"}, 1) == (b"", TOO_LONG)
+        # A copy that the program makes itself, from its callback after an input or between inputs.
+        host.call("set copies 0")
+        host.call("set copies_after 1")
+        assert ask(b, {"type": "key", "key": 122}, 1) == (b"after", SENT)
+        host.call("set copies_after 0")
+        before = len(a.copies)
+        host.call("set copy_now 1")
+        b.pump(lambda: b.copies[-1] == b"now", steps=20)
+        assert b.copies[-1] == b"now" and len(a.copies) == before, "the browser last used gets it"
+        for wrong in ({"type": "clipboard"}, {"type": "clipboard", "act": "paste"}, {"type": "clipboard", "act": 1}):
+            a.send_json(wrong)
+            time.sleep(0.01)
+            assert host.step(3)["dropped"] == 1, wrong
+        a.shut()
+        b.shut()
+    # Not asked for, and in a page that only shows.
+    for options, dropped in ((("callbacks",), 1), (("clipboard", "view-only"), 0)):
+        with Host("size=40x12", *options) as host:
+            c = connected(host)
+            host.call("set copies 3")
+            assert not c.hellos[0]["flags"] & 4
+            c.send_json({"type": "clipboard", "act": "copy"})
+            c.send_json({"type": "key", "key": 99, "mods": 4})
+            time.sleep(0.01)
+            report = host.step(3)
+            c.pump(steps=5)
+            assert report["dropped"] == dropped and not c.copies, (options, report, c.copies)
+            c.shut()
+
+
+@check
+def keys_come_up_and_a_browser_that_leaves_lets_go():
+    W, D, SHIFT_W = 119, 100, 87
+    def keys(host):
+        return [(e["key"], e["state"], e["place"], e["down"]) for e in host.events()["events"] if e["kind"] == KIND["key"]]
+    with Host("size=40x12", "key-release") as host:
+        a, b = connected(host), connected(host)
+        assert a.hellos[0]["flags"] & 8 and b.hellos[0]["flags"] & 8
+        a.send_json({"type": "key", "key": W, "place": W})
+        settle(host, input=1)
+        a.send_json({"type": "key", "key": W, "place": W, "state": 1})
+        a.send_json({"type": "key", "key": D, "place": D})
+        settle(host, input=2)
+        b.send_json({"type": "key", "key": 0x110000, "place": 0x110000})
+        settle(host, input=1)
+        assert keys(host) == [(W, 0, W, 1), (W, 1, W, 1), (D, 0, D, 2), (0x110000, 0, 0x110000, 3)]
+        a.send_json({"type": "key", "key": W, "place": W, "state": 2})
+        settle(host, input=1)
+        assert keys(host) == [(W, 2, W, 2)]
+        # The window of the first browser loses the keyboard: only its own key is let go, and only once.
+        for _ in range(2):
+            a.send_json({"type": "focus", "gained": False})
+            settle(host)
+        assert keys(host) == [(D, 2, D, 1)]
+        # A key without a place, and one whose letter changed with Shift, are found again by what is known of them.
+        a.send_json({"type": "key", "key": 0xE4})
+        a.send_json({"type": "key", "key": W, "place": W})
+        settle(host, input=2)
+        a.send_json({"type": "key", "key": 0xE4, "state": 2})
+        a.send_json({"type": "key", "key": SHIFT_W, "mods": 1, "place": W, "state": 2})
+        settle(host, input=2)
+        assert [e[3] for e in keys(host)] == [2, 3, 2, 1]
+        # A browser that goes away takes its keys with it, and more keys than anybody holds do no harm.
+        b.send_json({"type": "key", "key": W, "place": W})
+        settle(host, input=1)
+        b.shut()
+        for _ in range(100):
+            time.sleep(0.002)
+            if host.step(1, 1000)["clients"] == 1:
+                break
+        left = keys(host)
+        assert left[0] == (W, 0, W, 2) and sorted(e[:3] for e in left[1:]) == [(W, 2, W), (0x110000, 2, 0x110000)], left
+        assert left[-1][3] == 0, left
+        for k in range(40):
+            a.send_json({"type": "key", "key": 0x4E00 + k})
+        settle(host, input=40)
+        assert max(e[3] for e in keys(host)) == 32
+        a.send_json({"type": "focus", "gained": False})
+        settle(host)
+        assert keys(host)[-1][3] == 0
+        for wrong in (7, 0xD800, -1, 1.5, "w", 2 ** 32):
+            a.send_json({"type": "key", "key": W, "place": wrong})
+        report = settle(host, dropped=6)
+        assert report["dropped"] == 6 and report["input"] == 0 and keys(host) == [], report
+        a.shut()
+    # Not asked for: the page is not told to send releases, and no key counts as down.
+    for options in ((), ("key-release", "view-only")):
+        with Host("size=40x12", *options) as host:
+            c = connected(host)
+            assert not c.hellos[0]["flags"] & 8
+            c.send_json({"type": "key", "key": W, "place": W})
+            settle(host)
+            assert keys(host) == ([] if options else [(W, 0, W, 0)])
+            c.shut()
+
+
+@check
 def errors_and_reentrancy():
     with Host("size=40x12") as host:
         a, b = connected(host), connected(host)
@@ -1454,6 +1684,89 @@ def errors_and_reentrancy():
         assert host.step(1, 1000)["result"] == 0
         a.shut()
         b.shut()
+
+
+@check
+def each_finger_is_a_pointer():
+    def pointers(host):
+        return [e for e in host.events()["events"] if KIND["down"] <= e["kind"] <= KIND["up"] or e["kind"] == KIND["cancel"]]
+    down = {"type": "down", "button": 1, "device": 2}
+    with Host("size=40x12", "capture", "fingers") as host:
+        a, b = connected(host), connected(host)
+        assert a.hellos[0]["flags"] & 16
+        host.events()
+        a.send_json({**down, "x": 1, "y": 1, "finger": 1, "pressure": 250})
+        a.send_json({**down, "x": 9, "y": 1, "finger": 2})
+        settle(host, input=2)
+        b.send_json({**down, "x": 5, "y": 5, "finger": 1})
+        settle(host, input=1)
+        one, two, other = pointers(host)
+        assert len({one["id"], two["id"], other["id"]}) == 3
+        assert (one["device"], one["pressure"], one["pressed"], two["pressure"]) == (2, 250, 1, 0)
+        # Each moves by itself, by parts of a cell too, and one that goes up leaves the other down.
+        a.send_json({"type": "move", "x": 1, "y": 1, "finger": 1, "device": 2, "dx": 250, "dy": -500})
+        a.send_json({"type": "up", "x": 1, "y": 1, "button": 1, "finger": 1, "device": 2})
+        a.send_json({"type": "move", "x": 8, "y": 1, "finger": 2, "device": 2, "dx": -1000})
+        settle(host, input=3)
+        move, up, still = pointers(host)
+        assert (move["id"], move["dx"], move["dy"], move["pressed"]) == (one["id"], 250, -500, 1)
+        assert (up["id"], up["pressed"]) == (one["id"], 0)
+        assert (still["id"], still["dx"], still["pressed"]) == (two["id"], -1000, 1)
+        # A finger that is up is nobody: its moves and a second release are dropped, and the next press is a new pointer.
+        a.send_json({"type": "move", "x": 2, "y": 1, "finger": 1})
+        a.send_json({"type": "up", "x": 2, "y": 1, "button": 1, "finger": 1})
+        assert settle(host, dropped=2)["dropped"] == 2 and pointers(host) == []
+        a.send_json({**down, "x": 1, "y": 1, "finger": 1})
+        settle(host, input=1)
+        new = pointers(host)[0]
+        assert new["id"] not in (one["id"], two["id"], other["id"])
+        # One the browser took away is cancelled alone, once; one nobody knows is no harm.
+        for finger in (2, 2, 77):
+            a.send_json({"type": "gone", "finger": finger})
+        settle(host)
+        assert [(e["kind"], e["id"]) for e in pointers(host)] == [(KIND["cancel"], two["id"])]
+        # The mouse is there beside them, and the browser that goes away takes all of its own and none of the other's.
+        a.send_json({"type": "down", "x": 3, "y": 3, "button": 1, "device": 1})
+        settle(host, input=1)
+        mouse = pointers(host)[0]
+        a.shut()
+        for _ in range(100):
+            time.sleep(0.002)
+            if host.step(1, 1000)["clients"] == 1:
+                break
+        assert sorted((e["kind"], e["id"]) for e in pointers(host)) == sorted((KIND["cancel"], e["id"]) for e in (new, mouse))
+        b.send_json({"type": "up", "x": 5, "y": 5, "button": 1, "finger": 1})
+        settle(host, input=1)
+        assert [(e["kind"], e["id"]) for e in pointers(host)] == [(KIND["up"], other["id"])]
+        # More than anybody has, and what is no finger.
+        for finger in range(1, 15):
+            b.send_json({**down, "x": 1, "y": 1, "finger": finger})
+        report = settle(host, input=10, dropped=4)
+        assert (report["input"], report["dropped"]) == (10, 4), report
+        b.send_json({"type": "focus", "gained": False})
+        settle(host)
+        assert sum(e["kind"] == KIND["cancel"] for e in pointers(host)) == 10
+        for wrong in ({"finger": -1}, {"finger": 1.5}, {"device": 4}, {"pressure": 1001}, {"dx": 65536001}, {"dy": "a"}):
+            b.send_json({**down, "x": 1, "y": 1, **wrong})
+        b.send_json({"type": "gone"})
+        report = settle(host, dropped=7)
+        assert (report["input"], report["dropped"]) == (0, 7) and pointers(host) == [], report
+        b.shut()
+    # Not asked for: a browser is one pointer, whatever it says of fingers.
+    with Host("size=40x12", "capture") as host:
+        c = connected(host)
+        assert not c.hellos[0]["flags"] & 16
+        host.events()
+        c.send_json({**down, "x": 1, "y": 1, "finger": 1, "pressure": 500})
+        c.send_json({"type": "move", "x": 2, "y": 1, "finger": 2, "dx": 100})
+        settle(host, input=2)
+        first, second = pointers(host)
+        assert first["id"] == second["id"] and (first["device"], first["pressure"], second["dx"]) == (0, 0, 0)
+        c.shut()
+    with Host("size=40x12", "fingers", "view-only") as host:
+        c = connected(host)
+        assert not c.hellos[0]["flags"] & 16
+        c.shut()
 
 
 @check

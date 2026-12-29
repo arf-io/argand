@@ -1,0 +1,64 @@
+[?1049h[16;1H[?1h=  0 [1mbold 0[0m, [4munderlined[24m and [38;5;16mcoloured[0m [m
+  1 [1mbold 1[0m, [4munderlined[24m and [38;5;17mcoloured[0m word [m
+  2 [1mbold 2[0m, [4munderlined[24m and [38;5;18mcoloured[0m word word [m
+  3 [1mbold 3[0m, [4munderlined[24m and [38;5;19mcoloured[0m word word word [m
+  4 [1mbold 4[0m, [4munderlined[24m and [38;5;20mcoloured[0m word word word word [m
+  5 [1mbold 5[0m, [4munderlined[24m and [38;5;21mcoloured[0m word word word word word[m [1m[0m[4m[24m[38;5;21m[0m [m
+  6 [1mbold 6[0m, [4munderlined[24m and [38;5;22mcoloured[0m word word word word word[m [1m[0m[4m[24m[38;5;22m[0m word [m
+  7 [1mbold 7[0m, [4munderlined[24m and [38;5;23mcoloured[0m word word word word word[m [1m[0m[4m[24m[38;5;23m[0m word word [m
+  8 [1mbold 8[0m, [4munderlined[24m and [38;5;24mcoloured[0m word word word word word[m [1m[0m[4m[24m[38;5;24m[0m word word word [m
+  9 [1mbold 9[0m, [4munderlined[24m and [38;5;25mcoloured[0m word word word word word[m [1m[0m[4m[24m[38;5;25m[0m word word word word [m
+[7mprose.txt[27m[K[K 10 [1mbold 10[0m, [4munderlined[24m and [38;5;26mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;26m[0md word word word word word [m
+ 11 [1mbold 11[0m, [4munderlined[24m and [38;5;27mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;27m[0md word word word word word word [m
+ 12 [1mbold 12[0m, [4munderlined[24m and [38;5;28mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;28m[0md word word word word word word word [m
+ 13 [1mbold 13[0m, [4munderlined[24m and [38;5;29mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;29m[0md word word word word word word word word [m
+ 14 [1mbold 14[0m, [4munderlined[24m and [38;5;30mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;30m[0md word word word word word word word word word [m
+ 15 [1mbold 15[0m, [4munderlined[24m and [38;5;31mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;31m[0md word word word word word word word word word word [m
+ 16 [1mbold 16[0m, [4munderlined[24m and [38;5;32mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;32m[0md word word word word word word word word word word word [m
+ 17 [1mbold 17[0m, [4munderlined[24m and [38;5;33mcoloured[0m word word word word wor[m :[K[K[1m[0m[4m[24m[38;5;33m[0md word word word word word word word word word word word wor[m [1m[0m[4m[24m[38;5;33m[0md [m
+ 18 [1mbold 18[0m, [4munderlined[24m and [38;5;34mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;34m[0md word word word word word word word word word word word wor[m [1m[0m[4m[24m[38;5;34m[0md word [m
+ 19 [1mbold 19[0m, [4munderlined[24m and [38;5;35mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;35m[0md word word word word word word word word word word word wor[m [1m[0m[4m[24m[38;5;35m[0md word word [m
+ 20 [1mbold 20[0m, [4munderlined[24m and [38;5;36mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;36m[0md word word word word word word word word word word word wor[m [1m[0m[4m[24m[38;5;36m[0md word word word [m
+ 21 [1mbold 21[0m, [4munderlined[24m and [38;5;37mcoloured[0m word word word word wor[m [1m[0m[4m[24m[38;5;37m[0md word word word word word word word word word word word wor[m [1m[0m[4m[24m[38;5;37m[0md word word word word [m
+ 22 [1mbold 22[0m, [4munderlined[24m and [38;5;38mcoloured[0m word word word word wor[m :[K[K[HM 17 [1mbold 17[0m, [4munderlined[24m and [38;5;33mcoloured[0m word word word word wor[m[HM[1m[0m[4m[24m[38;5;32m[0md word word word word word word word word word word word [m
+[HM 16 [1mbold 16[0m, [4munderlined[24m and [38;5;32mcoloured[0m word word word word wor[m[HM[1m[0m[4m[24m[38;5;31m[0md word word word word word word word word word word [m
+[HM 15 [1mbold 15[0m, [4munderlined[24m and [38;5;31mcoloured[0m word word word word wor[m[HM[1m[0m[4m[24m[38;5;30m[0md word word word word word word word word word [m
+[HM 14 [1mbold 14[0m, [4munderlined[24m and [38;5;30mcoloured[0m word word word word wor[m[HM[1m[0m[4m[24m[38;5;29m[0md word word word word word word word word [m
+[HM 13 [1mbold 13[0m, [4munderlined[24m and [38;5;29mcoloured[0m word word word word wor[m[HM[1m[0m[4m[24m[38;5;28m[0md word word word word word word word [m
+[HM 12 [1mbold 12[0m, [4munderlined[24m and [38;5;28mcoloured[0m word word word word wor[m[HM[1m[0m[4m[24m[38;5;27m[0md word word word word word word [m
+[HM 11 [1mbold 11[0m, [4munderlined[24m and [38;5;27mcoloured[0m word word word word wor[m[HM[1m[0m[4m[24m[38;5;26m[0md word word word word word [m
+[HM 10 [1mbold 10[0m, [4munderlined[24m and [38;5;26mcoloured[0m word word word word wor[m[16;1H[K:[K[K[1m[0m[4m[24m[38;5;33m[0md word word word word word word word word word word word wor[m :[K[K[1m[0m[4m[24m[38;5;33m[0md [m
+:[K[K[HM[1m[0m[4m[24m[38;5;26m[0md word word word word word [m
+[16;1H[K:[K[K/[Kcc[Koo[Kll[Koo[Kuu[Krr[Kee[Kdd[K[1;1H[K[1m[0m[4m[24m[38;5;26m[0md word word word word word [m
+[2;1H[K 11 [1mbold 11[0m, [4munderlined[24m and [38;5;27mcoloured[0m word word word word wor[m [3;1H[K[1m[0m[4m[24m[38;5;27m[0md word word word word word word [m
+[4;1H[K 12 [1mbold 12[0m, [4munderlined[24m and [38;5;28mcoloured[0m word word word word wor[m [5;1H[K[1m[0m[4m[24m[38;5;28m[0md word word word word word word word [m
+[6;1H[K 13 [1mbold 13[0m, [4munderlined[24m and [38;5;29mcoloured[0m word word word word wor[m [7;1H[K[1m[0m[4m[24m[38;5;29m[0md word word word word word word word word [m
+[8;1H[K 14 [1mbold 14[0m, [4munderlined[24m and [38;5;30mcoloured[0m word word word word wor[m [9;1H[K[1m[0m[4m[24m[38;5;30m[0md word word word word word word word word word [m
+[10;1H[K 15 [1mbold 15[0m, [4munderlined[24m and [38;5;31mcoloured[0m word word word word wor[m [11;1H[K[1m[0m[4m[24m[38;5;31m[0md word word word word word word word word word word [m
+[12;1H[K 16 [1mbold 16[0m, [4munderlined[24m and [38;5;32mcoloured[0m word word word word wor[m [13;1H[K[1m[0m[4m[24m[38;5;32m[0md word word word word word word word word word word word [m
+[14;1H[K 17 [1mbold 17[0m, [4munderlined[24m and [38;5;33mcoloured[0m word word word word wor[m [15;1H[K[1m[0m[4m[24m[38;5;33m[0md word word word word word word word word word word word wor[m [16;1H[1;1H[K[1m[0m[4m[24m[38;5;26m[4m[24m[38;5;26m[0md word word word word word [m
+[2;1H[K 11 [1mbold 11[0m, [4munderlined[24m and [38;5;27m[7mcoloured[27m[4m[24m[38;5;27m[0m word word word word wor[m [3;1H[K[1m[0m[4m[24m[38;5;27m[4m[24m[38;5;27m[0md word word word word word word [m
+[4;1H[K 12 [1mbold 12[0m, [4munderlined[24m and [38;5;28m[7mcoloured[27m[4m[24m[38;5;28m[0m word word word word wor[m [5;1H[K[1m[0m[4m[24m[38;5;28m[4m[24m[38;5;28m[0md word word word word word word word [m
+[6;1H[K 13 [1mbold 13[0m, [4munderlined[24m and [38;5;29m[7mcoloured[27m[4m[24m[38;5;29m[0m word word word word wor[m [7;1H[K[1m[0m[4m[24m[38;5;29m[4m[24m[38;5;29m[0md word word word word word word word word [m
+[8;1H[K 14 [1mbold 14[0m, [4munderlined[24m and [38;5;30m[7mcoloured[27m[4m[24m[38;5;30m[0m word word word word wor[m [9;1H[K[1m[0m[4m[24m[38;5;30m[4m[24m[38;5;30m[0md word word word word word word word word word [m
+[10;1H[K 15 [1mbold 15[0m, [4munderlined[24m and [38;5;31m[7mcoloured[27m[4m[24m[38;5;31m[0m word word word word wor[m [11;1H[K[1m[0m[4m[24m[38;5;31m[4m[24m[38;5;31m[0md word word word word word word word word word word [m
+[12;1H[K 16 [1mbold 16[0m, [4munderlined[24m and [38;5;32m[7mcoloured[27m[4m[24m[38;5;32m[0m word word word word wor[m [13;1H[K[1m[0m[4m[24m[38;5;32m[4m[24m[38;5;32m[0md word word word word word word word word word word word [m
+[14;1H[K 17 [1mbold 17[0m, [4munderlined[24m and [38;5;33m[7mcoloured[27m[4m[24m[38;5;33m[0m word word word word wor[m [15;1H[K[1m[0m[4m[24m[38;5;33m[4m[24m[38;5;33m[0md word word word word word word word word word word word wor[m [16;1H[1m[0m[4m[24m[38;5;33m[4m[24m[38;5;33m[0md [m
+:[K[K/[K 18 [1mbold 18[0m, [4munderlined[24m and [38;5;34m[7mcoloured[27m[4m[24m[38;5;34m[0m word word word word wor[m [1m[0m[4m[24m[38;5;34m[4m[24m[38;5;34m[0md word word word word word word word word word word word wor[m :[K[K...skipping...
+[1m[0m[4m[24m[38;5;100m[4m[24m[38;5;100m[0md word word word word word word word word word word [m
+ 85 [1mbold 85[0m, [4munderlined[24m and [38;5;101m[7mcoloured[27m[4m[24m[38;5;101m[0m word word word word wor[m [1m[0m[4m[24m[38;5;101m[4m[24m[38;5;101m[0md word word word word word word word word word word word [m
+ 86 [1mbold 86[0m, [4munderlined[24m and [38;5;102m[7mcoloured[27m[4m[24m[38;5;102m[0m word word word word wor[m [1m[0m[4m[24m[38;5;102m[4m[24m[38;5;102m[0md word word word word word word word word word word word wor[m [1m[0m[4m[24m[38;5;102m[4m[24m[38;5;102m[0md [m
+ 87 [1mbold 87[0m, [4munderlined[24m and [38;5;103m[7mcoloured[27m[4m[24m[38;5;103m[0m word word word word wor[m [1m[0m[4m[24m[38;5;103m[4m[24m[38;5;103m[0md word word word word word word word word word word word wor[m [1m[0m[4m[24m[38;5;103m[4m[24m[38;5;103m[0md word [m
+ 88 [1mbold 88[0m, [4munderlined[24m and [38;5;104m[7mcoloured[27m[4m[24m[38;5;104m[0m word word word word wor[m [1m[0m[4m[24m[38;5;104m[4m[24m[38;5;104m[0md word word word word word word word word word word word wor[m [1m[0m[4m[24m[38;5;104m[4m[24m[38;5;104m[0md word word [m
+ 89 [1mbold 89[0m, [4munderlined[24m and [38;5;105m[7mcoloured[27m[4m[24m[38;5;105m[0m word word word word wor[m [1m[0m[4m[24m[38;5;105m[4m[24m[38;5;105m[0md word word word word word word word word word word word wor[m [1m[0m[4m[24m[38;5;105m[4m[24m[38;5;105m[0md word word word [m
+[7m(END)[27m[K[K[H[2J[HM[1m[0m[4m[24m[38;5;25m[4m[24m[38;5;25m[0m word word word word [m
+[HM  9 [1mbold 9[0m, [4munderlined[24m and [38;5;25m[7mcoloured[27m[4m[24m[38;5;25m[0m word word word word word[m[HM[1m[0m[4m[24m[38;5;24m[4m[24m[38;5;24m[0m word word word [m
+[HM  8 [1mbold 8[0m, [4munderlined[24m and [38;5;24m[7mcoloured[27m[4m[24m[38;5;24m[0m word word word word word[m[HM[1m[0m[4m[24m[38;5;23m[4m[24m[38;5;23m[0m word word [m
+[HM  7 [1mbold 7[0m, [4munderlined[24m and [38;5;23m[7mcoloured[27m[4m[24m[38;5;23m[0m word word word word word[m[HM[1m[0m[4m[24m[38;5;22m[4m[24m[38;5;22m[0m word [m
+[HM  6 [1mbold 6[0m, [4munderlined[24m and [38;5;22m[7mcoloured[27m[4m[24m[38;5;22m[0m word word word word word[m[HM[1m[0m[4m[24m[38;5;21m[4m[24m[38;5;21m[0m [m
+[HM  5 [1mbold 5[0m, [4munderlined[24m and [38;5;21m[7mcoloured[27m[4m[24m[38;5;21m[0m word word word word word[m[HM  4 [1mbold 4[0m, [4munderlined[24m and [38;5;20m[7mcoloured[27m[4m[24m[38;5;20m[0m word word word word [m
+[HM  3 [1mbold 3[0m, [4munderlined[24m and [38;5;19m[7mcoloured[27m[4m[24m[38;5;19m[0m word word word [m
+[HM  2 [1mbold 2[0m, [4munderlined[24m and [38;5;18m[7mcoloured[27m[4m[24m[38;5;18m[0m word word [m
+[HM  1 [1mbold 1[0m, [4munderlined[24m and [38;5;17m[7mcoloured[27m[4m[24m[38;5;17m[0m word [m
+[HM  0 [1mbold 0[0m, [4munderlined[24m and [38;5;16m[7mcoloured[27m[4m[24m[38;5;16m[0m [m
+[16;1H[K:[K[K[?1l>[?1049l

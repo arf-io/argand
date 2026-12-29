@@ -30,6 +30,13 @@ const (
 	TextReverseLogical TextEffectOrder = C.ARGAND_TEXT_EFFECT_REVERSE_LOGICAL
 	TextVisual         TextEffectOrder = C.ARGAND_TEXT_EFFECT_VISUAL
 	TextReverseVisual  TextEffectOrder = C.ARGAND_TEXT_EFFECT_REVERSE_VISUAL
+	TextRows           TextEffectOrder = C.ARGAND_TEXT_EFFECT_ROWS
+	TextColumns        TextEffectOrder = C.ARGAND_TEXT_EFFECT_COLUMNS
+	TextDiagonals      TextEffectOrder = C.ARGAND_TEXT_EFFECT_DIAGONALS
+	TextRings          TextEffectOrder = C.ARGAND_TEXT_EFFECT_RINGS
+	TextSpiral         TextEffectOrder = C.ARGAND_TEXT_EFFECT_SPIRAL
+	TextRandom         TextEffectOrder = C.ARGAND_TEXT_EFFECT_RANDOM
+	TextSpread         TextEffectOrder = C.ARGAND_TEXT_EFFECT_SPREAD
 )
 
 type TextVisibility uint32
@@ -144,20 +151,41 @@ type TextEffect struct {
 	Seed                uint64
 	Trails              TextTrails
 	Transform           TextTransform
+	// OrderFrom is where rings, spirals and spreads begin, in shares of the
+	// way from the text's middle to its edges; OrderSpanUs is the time from
+	// the first beginning to the last, in place of the schedule's stagger.
+	OrderFrom    ContinuousPoint
+	OrderReverse bool
+	OrderSpanUs  uint64
+	// Letters that leave their place, and what goes with them.
+	Path   TextPath
+	Light  TextLight
+	Sparks TextSparks
+	Extras []TextExtra
 }
 
 func (effect TextEffect) native(arena *RawArena) (C.ArgandTextEffect, error) {
 	glyphs := effect.Glyphs
-	alphabet, err := nativeSlice[C.ArgandByteView](arena, len(glyphs.Alphabet))
+	alphabet, err := arenaByteViews(arena, glyphs.Alphabet)
 	if err != nil {
 		return C.ArgandTextEffect{}, err
 	}
-	for index, glyph := range glyphs.Alphabet {
-		bytes, err := arenaByteView(arena, glyph)
-		if err != nil {
+	path, err := effect.Path.native(arena)
+	if err != nil {
+		return C.ArgandTextEffect{}, err
+	}
+	sparks, err := effect.Sparks.native(arena)
+	if err != nil {
+		return C.ArgandTextEffect{}, err
+	}
+	extras, err := nativeSlice[C.ArgandTextExtra](arena, len(effect.Extras))
+	if err != nil {
+		return C.ArgandTextEffect{}, err
+	}
+	for index, extra := range effect.Extras {
+		if extras[index], err = extra.native(arena); err != nil {
 			return C.ArgandTextEffect{}, err
 		}
-		alphabet[index] = bytes
 	}
 	return C.ArgandTextEffect{
 		delay_us: C.ArgandTimeUs(effect.DelayUs), duration_us: C.ArgandTimeUs(effect.DurationUs),
@@ -167,6 +195,9 @@ func (effect TextEffect) native(arena *RawArena) (C.ArgandTextEffect, error) {
 			count: C.size_t(len(alphabet)), interval_us: C.ArgandTimeUs(glyphs.IntervalUs), rotations: C.uint32_t(glyphs.Rotations)},
 		seed: C.uint64_t(effect.Seed), trails: C.ArgandTextTrails{count: C.uint32_t(effect.Trails.Count),
 			spacing_us: C.ArgandTimeUs(effect.Trails.SpacingUs), decay: C.double(effect.Trails.Decay)},
+		order_from: effect.OrderFrom.native(), order_reverse: C.bool(effect.OrderReverse),
+		order_span_us: C.ArgandTimeUs(effect.OrderSpanUs), path: path, light: effect.Light.native(), sparks: sparks,
+		extras: unsafe.SliceData(extras), extra_count: C.size_t(len(extras)),
 	}, nil
 }
 

@@ -380,8 +380,9 @@ static ArgandResult wait_input(ArgandPosixHost *host)
         ARGAND_RESULT_TRANSPORT_FAILED : ARGAND_RESULT_OK;
 }
 
-static ArgandResult run(Bench *app, ArgandTerminalCapabilities capabilities, int *signal)
+static ArgandResult run(Bench *app, const ArgandPosixTerminalReport *terminal, int *signal)
 {
+    const ArgandTerminalCapabilities capabilities = terminal->capabilities;
     ArgandRgba indexed[ARGAND_XTERM256_COLORS];
     ArgandPaletteView palette = {0};
     if (capabilities.color == ARGAND_COLOR_INDEXED) {
@@ -391,6 +392,7 @@ static ArgandResult run(Bench *app, ArgandTerminalCapabilities capabilities, int
     }
     const ArgandPosixHostOptions options = {
         .input_fd=STDIN_FILENO,.output_fd=STDOUT_FILENO,.capabilities=capabilities,.palette=palette,
+        .color_reason=terminal->color_reason,.ask_color=terminal->ask_color,
         .matte={13,17,28,255},.output_timeout_ms=250,.alternate_screen=true,.hide_cursor=true,.catch_signals=true,
         .reserved_key=quit_key,.reserved_context=app,.after_input=after_input,.input_context=app
     };
@@ -434,7 +436,7 @@ int main(void)
     app.style.width = terminal.capabilities.width;
     status = build(&app);
     int signal = 0;
-    if (status == ARGAND_RESULT_OK) status = run(&app,terminal.capabilities,&signal);
+    if (status == ARGAND_RESULT_OK) status = run(&app,&terminal,&signal);
     argand_tree_destroy(app.tree);
     argand_editor_destroy(app.editor);
     argand_spatial_mesh_destroy(app.mesh);

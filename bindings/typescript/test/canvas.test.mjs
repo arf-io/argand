@@ -96,3 +96,13 @@ test("a cell is fitted to its samples", async () => {
     assert.throws(() => sdk.fitCell(Array(count).fill(day), { columns, rows }, sets), error => error.code === 1);
   }
 });
+
+test("the shape of a cell is pixels", async () => {
+  const sdk = await loadArgand(wasm), lowerHalf = sdk.cellShape("\u2584", 6, 12);
+  assert.equal(lowerHalf.length, 72);
+  assert.ok(lowerHalf.every((pixel, index) => pixel === (index < 36 ? 0 : 255)));
+  assert.equal(sdk.cellShape("A", 6, 12), undefined);
+  for (const [character, width, height] of [["\u2584", 0, 12], ["\u2584", 6, 0], ["\u2584", 1025, 12], ["\u2584", 1.5, 12], ["", 6, 12]]) {
+    assert.throws(() => sdk.cellShape(character, width, height), error => error.code === 1);
+  }
+});

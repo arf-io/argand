@@ -6,12 +6,8 @@ static int repeat_valid(ArgandRepeat repeat) {
     return repeat >= ARGAND_ONCE && repeat <= ARGAND_PING_PONG;
 }
 
-static int easing_valid(ArgandEasing easing) {
-    return easing >= ARGAND_LINEAR && easing <= ARGAND_BOUNCE_OUT;
-}
-
 ArgandStatus argand_ease(ArgandEasing easing, double progress, double *out) {
-    if (!out || !easing_valid(easing) || !isfinite(progress) ||
+    if (!out || !argand_easing_valid(easing) || !isfinite(progress) ||
         progress < 0 || progress > 1) return ARGAND_INVALID_ARGUMENT;
     double t = progress;
     switch (easing) {
@@ -37,6 +33,12 @@ ArgandStatus argand_ease(ArgandEasing easing, double progress, double *out) {
             else if (t < 2.5 / b) { t -= 2.25 / b; t = a * t * t + .9375; }
             else { t -= 2.625 / b; t = a * t * t + .984375; }
             break;
+        }
+        case ARGAND_SPRING: {
+            /* 1.35 swings in the time, damped so that the spring stands at its end at 1. */
+            const double w = 8.482300164692441, k = 6.1627518049559304;
+            *out = t == 1 ? 1 : fmax(0, 1 - argand_exp(-k * t) * (argand_cos(w * t) + k / w * argand_sin(w * t)));
+            return ARGAND_OK;
         }
     }
     /* Polynomial roundoff near the endpoint must not escape a property's
@@ -94,7 +96,7 @@ uint64_t argand_animation_timing(uint64_t elapsed, uint64_t delay, uint64_t dura
 ArgandStatus argand_tween_sample(const ArgandTween *tween, uint64_t elapsed_us,
                                  ArgandAnimationSample *out) {
     if (!tween || !out || !isfinite(tween->from) || !isfinite(tween->to) ||
-        !easing_valid(tween->easing) || !repeat_valid(tween->repeat) ||
+        !argand_easing_valid(tween->easing) || !repeat_valid(tween->repeat) ||
         (!tween->duration_us && tween->repeat != ARGAND_ONCE)) return ARGAND_INVALID_ARGUMENT;
     ArgandAnimationSample sample = {0};
     argand_animation_timing(elapsed_us, tween->delay_us, tween->duration_us, tween->repeat, &sample);
@@ -113,7 +115,7 @@ ArgandStatus argand_keyframes_sample(const ArgandKeyframeTrack *track, uint64_t 
         !repeat_valid(track->repeat) || track->keys[0].at_us != 0 ||
         (track->count == 1 && track->repeat != ARGAND_ONCE)) return ARGAND_INVALID_ARGUMENT;
     for (size_t i = 0; i < track->count; ++i) {
-        if (!isfinite(track->keys[i].value) || !easing_valid(track->keys[i].easing) ||
+        if (!isfinite(track->keys[i].value) || !argand_easing_valid(track->keys[i].easing) ||
             (i && track->keys[i].at_us <= track->keys[i - 1].at_us)) return ARGAND_INVALID_ARGUMENT;
     }
     ArgandAnimationSample sample = {0};

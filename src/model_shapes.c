@@ -26,6 +26,7 @@ struct ModelShapes {
     ArgandGlyphStyle mode;        /* Which of ShadyTerm's ways the cells are in. */
     void *view_model;               /* Of this model, as seen so: the same again is the same picture. */
     ArgandPaintedView view;
+    uint64_t reflection;            /* And with this in the mirror. */
 };
 
 ARGAND_DECLARE_ALIGNMENT(ModelShapes);
@@ -112,10 +113,10 @@ static uint64_t mixed(uint64_t hash, const void *bytes, size_t count)
 }
 
 /* A mesh is told by what is in it: another one can come to lie where the last one was. */
-static uint64_t told(const ArgandModelViewOptions *o, const ArgandSpatialTransform *pose)
+static uint64_t told(const ArgandModelViewOptions *o, const ArgandSpatialTransform *pose, bool mirrored)
 {
     const ArgandSpatialMesh *mesh = o->mesh;
-    const uint64_t counts[4] = {mesh->vertex_count, mesh->face_count, (uint64_t)o->draw, (mesh->vertex_colors ? 1u : 0u) | (mesh->face_colors ? 2u : 0u)};
+    const uint64_t counts[4] = {mesh->vertex_count, mesh->face_count, (uint64_t)o->draw, (mesh->vertex_colors ? 1u : 0u) | (mesh->face_colors ? 2u : 0u) | (mirrored ? 4u : 0u)};
     uint64_t hash = mixed(1, counts, sizeof counts);
     hash = mixed(hash, pose, sizeof *pose);
     hash = mixed(hash, &o->wire, sizeof o->wire);
@@ -194,12 +195,12 @@ static ArgandResult triangles(ModelShapes *m, const ArgandSpatialMesh *mesh, con
     return room ? ARGAND_RESULT_OK : ARGAND_RESULT_ALLOCATION_FAILED;
 }
 
-static ArgandPaintedVertex bare(ArgandVec3 at, ArgandRgba color)
+static ArgandPaintedVertex bare(ArgandVec3 at, ArgandVec3 normal, ArgandRgba color)
 {
-    return (ArgandPaintedVertex){.position = {(float)at.x, (float)at.y, (float)at.z}, .color = color};
+    return (ArgandPaintedVertex){.position = {(float)at.x, (float)at.y, (float)at.z}, .normal = {(float)normal.x, (float)normal.y, (float)normal.z}, .color = color};
 }
 
-static ArgandResult load(ModelShapes *m, const ArgandModelViewOptions *o, const ArgandSpatialTransform *pose)
+static ArgandResult load(ModelShapes *m, const ArgandModelViewOptions *o, const ArgandSpatialTransform *pose, bool mirrored)
 {
     const ArgandSpatialMesh *mesh = o->mesh;
     const ArgandPaintedKind kind = o->draw == ARGAND_MODEL_FACES ? ARGAND_PAINTED_TRIANGLES : o->draw == ARGAND_MODEL_WIRE ? ARGAND_PAINTED_LINES : ARGAND_PAINTED_POINTS;
@@ -208,20 +209,26 @@ static ArgandResult load(ModelShapes *m, const ArgandModelViewOptions *o, const 
     ArgandVec3 *at = mesh->vertex_count ? argand_allocate(&m->allocator, mesh->vertex_count * sizeof *at, ARGAND_ALIGNMENT(ArgandVec3)) : NULL;
     ArgandResult result = (count && !corners) || (mesh->vertex_count && !at) ? ARGAND_RESULT_ALLOCATION_FAILED : ARGAND_RESULT_OK;
     for (size_t i = 0; i < mesh->vertex_count && !result; ++i) result = argand_spatial_transform_point(pose, mesh->vertices[i].position, &at[i]);
+    /* Edges and points need a side only in a mirror: that of their face, or between the faces that meet in the point. */
+    const size_t normals = !mirrored || kind == ARGAND_PAINTED_TRIANGLES ? 0 : kind == ARGAND_PAINTED_POINTS ? mesh->vertex_count : mesh->face_count;
+    ArgandVec3 *side = !result && normals ? argand_allocate(&m->allocator, normals * sizeof *side, ARGAND_ALIGNMENT(ArgandVec3)) : NULL;
+    if (side) argand_model_normals(mesh, at, kind == ARGAND_PAINTED_POINTS ? NULL : side, kind == ARGAND_PAINTED_POINTS ? side : NULL);
+    else if (!result && normals) result = ARGAND_RESULT_ALLOCATION_FAILED;
     if (!result && count) {
         /* The edges and points: the wire's color, or their own. */
         const ArgandRgba *colors = o->wire.alpha ? NULL : mesh->vertex_colors;
         const ArgandRgba one = o->wire.alpha ? o->wire : (ArgandRgba){255, 255, 255, 255};
         if (kind == ARGAND_PAINTED_TRIANGLES) result = triangles(m, mesh, at, corners);
-        else if (kind == ARGAND_PAINTED_POINTS) for (size_t i = 0; i < count; ++i) corners[i] = bare(at[i], colors ? colors[i] : one);
+        else if (kind == ARGAND_PAINTED_POINTS) for (size_t i = 0; i < count; ++i) corners[i] = bare(at[i], side ? side[i] : (ArgandVec3){0}, colors ? colors[i] : one);
         else for (size_t i = 0; i < count; ++i) {
             const uint32_t k = mesh->faces[i / 6].indices[(i % 6 / 2 + i % 2) % 3];
-            corners[i] = bare(at[k], colors ? colors[k] : one);
+            corners[i] = bare(at[k], side ? side[i / 6] : (ArgandVec3){0}, colors ? colors[k] : one);
         }
     }
     if (!result) result = m->painter.load_model(m->painter.context, kind, corners, count, &m->model);
     if (!result && !m->model) result = ARGAND_RESULT_CALLBACK_FAILED;
     if (result) m->model = NULL;
+    argand_release(&m->allocator, side, normals * sizeof *side, ARGAND_ALIGNMENT(ArgandVec3));
     argand_release(&m->allocator, at, mesh->vertex_count * sizeof *at, ARGAND_ALIGNMENT(ArgandVec3));
     argand_release(&m->allocator, corners, count * sizeof *corners, ARGAND_ALIGNMENT(ArgandPaintedVertex));
     return result;
@@ -324,33 +331,36 @@ static ArgandResult room(ModelShapes *m, ArgandCellSize size)
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult picture(ModelShapes *m, const ArgandModelViewOptions *o, const ArgandSpatialTransform *pose, const ArgandPaintedView *view)
+static ArgandResult picture(ModelShapes *m, const ArgandModelViewOptions *o, const ArgandSpatialTransform *pose, const ArgandPaintedView *view, const ModelMirror *mirror)
 {
-    const ArgandShaderPainter painter = o->painter.load_model && !m->processor ? o->painter : argand_model_painter(m->allocator.allocate ? &m->allocator : NULL);
+    const ArgandShaderPainter painter = o->painter.load_model && !m->processor && !mirror ? o->painter : argand_model_painter(m->allocator.allocate ? &m->allocator : NULL);
     if (m->model && (painter.context != m->painter.context || painter.load_model != m->painter.load_model)) unload(m);
-    const uint64_t asked = told(o, pose);
+    const uint64_t asked = told(o, pose, mirror != NULL);
     ArgandResult result = ARGAND_RESULT_OK;
     if (!m->model || asked != m->loaded) {
         unload(m);
         m->painter = painter;
-        if ((result = load(m, o, pose))) return result;
+        if ((result = load(m, o, pose, mirror != NULL))) return result;
         m->loaded = asked;
     }
-    if (m->drawn && m->view_model == m->model && !memcmp(view, &m->view, sizeof *view)) return ARGAND_RESULT_OK;
+    const uint64_t reflection = argand_model_mirror_stamp(mirror);
+    if (m->drawn && m->view_model == m->model && m->reflection == reflection && !memcmp(view, &m->view, sizeof *view)) return ARGAND_RESULT_OK;
     ArgandRgba *const last = m->pixels;
     m->pixels = m->before;
     m->before = last;
+    if (mirror) argand_model_painter_mirror(m->model, mirror);
     result = m->painter.draw_model(m->painter.context, m->model, view, m->pixels);
     if (!result) result = fit(m, !m->drawn);
     m->drawn = !result;
     m->view_model = m->model;
     m->view = *view;
+    m->reflection = reflection;
     return result;
 }
 
 ArgandResult argand_model_shapes_paint(ModelShapes *m, const ArgandModelViewOptions *o, const ArgandSpatialTransform *pose,
                                        const ArgandSpatialCamera *camera, const ArgandSpatialProjection *projection, ArgandPaintContext *context, ArgandCellSize size,
-                                       ArgandGlyphStyle mode)
+                                       ArgandGlyphStyle mode, const ModelMirror *mirror)
 {
     if (m->mode != mode) m->drawn = false;     /* The same picture in other characters. */
     m->mode = mode;
@@ -358,12 +368,12 @@ ArgandResult argand_model_shapes_paint(ModelShapes *m, const ArgandModelViewOpti
     ArgandResult result = room(m, size);
     if (result) return result;
     seen(o, camera, projection, size, &view);
-    result = picture(m, o, pose, &view);
-    if (result && result != ARGAND_RESULT_ALLOCATION_FAILED && o->painter.load_model && !m->processor) {
+    result = picture(m, o, pose, &view, mirror);
+    if (result && result != ARGAND_RESULT_ALLOCATION_FAILED && o->painter.load_model && !m->processor && !mirror) {
         /* A graphics processor can be lost at any time. The picture is not. */
         unload(m);
         m->processor = true;
-        result = picture(m, o, pose, &view);
+        result = picture(m, o, pose, &view, NULL);
     }
     if (result) return result;
     const ArgandCellRect clip = argand_paint_clip(context);

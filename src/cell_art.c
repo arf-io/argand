@@ -8,6 +8,7 @@
 #include "color_internal.h"
 #include "component_internal.h"
 #include "frame_internal.h"
+#include "reading_internal.h"
 
 #include <string.h>
 
@@ -289,6 +290,7 @@ ArgandResult argand_cell_art_mount(ArgandTree *tree, ArgandNodeId parent, Argand
     if (result != ARGAND_RESULT_OK) return result;
     result = argand_tree_mount(tree, parent, &art_ops, state, mount, out);
     if (result != ARGAND_RESULT_OK) dispose_art(state);
+    else argand_tree_describes(tree, *out, argand_reading_drawing);
     return result;
 }
 

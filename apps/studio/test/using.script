@@ -8,7 +8,7 @@ text Select
 wait 200
 click-on @to=30 @top=6 Select
 wait 300
-key tab
+key f2
 wait 200
 dump using-start.cells
 key s ctrl

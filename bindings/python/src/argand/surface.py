@@ -12,7 +12,7 @@ from threading import RLock
 
 from ._base import check, counted, ensure_abi
 from ._bridge import Call, CallbackOwner, Hooks, run
-from ._cells import read_cell
+from ._cells import read_background, read_cell, read_links
 from ._values import cell_point, cell_size, rgba, rgba_tuple, style_tuple, text_of, write_rgba, write_style
 from .paint import set_glyph_bytes
 from .raw import ffi, lib
@@ -146,16 +146,37 @@ class _FrameApi:
     def cell(self, at):
         return read_cell(self._frame(), at)
 
+    @property
+    def links(self):
+        """The frame's links as `LinkRun`s, in reading order."""
+        return read_links(self._frame())
+
+    def picture(self, at):
+        """The `argand.picture.PicturePlace` of the cell at (x, y), or None where it shows no picture."""
+        from .picture import read_picture
+        return read_picture(self._frame(), at)
+
+    def copy(self):
+        """An `OffscreenFrame` of its own, with the links and the pictures."""
+        return OffscreenFrame._copy(self._frame())
+
     def background(self, at):
-        out = ffi.new("ArgandCellBackground *")
-        check(lib.argand_frame_background(self._frame(), ffi.new("ArgandCellPoint *", cell_point(at))[0], out))
-        return rgba_tuple(out.color), int(out.owner)
+        return read_background(self._frame(), at)
 
     def set_glyph(self, lead, glyph, columns, foreground, background=(0, 0, 0, 0), owner=0):
         owner_bytes, view = counted(glyph)
         style = {"foreground": rgba(foreground), "background": rgba(background)}
         check(lib.argand_frame_set_glyph(self._frame(), ffi.new("ArgandCellPoint *", cell_point(lead))[0], view, columns,
                                      style, owner))
+
+    def link(self, address):
+        """What is written from here on leads to an address, until the next call; "" ends it."""
+        owner, view = counted(address)
+        check(lib.argand_frame_link(self._frame(), view))
+
+    def letters(self, letters):
+        """What is written from here on has these `Letters`, until the next call; `Letters(0)` is plain again."""
+        check(lib.argand_frame_letters(self._frame(), letters))
 
     def clear_glyph(self, at):
         check(lib.argand_frame_clear_glyph(self._frame(), ffi.new("ArgandCellPoint *", cell_point(at))[0]))
@@ -187,6 +208,12 @@ class OffscreenFrame(_FrameApi):
         frame = cls.__new__(cls)
         frame._init(native)
         return frame
+
+    @classmethod
+    def _copy(cls, native):
+        out = ffi.new("ArgandFrame **")
+        check(lib.argand_frame_copy(ffi.NULL, native, out))
+        return cls._adopt(out[0])
 
     def _init(self, native):
         self._native = ffi.gc(native, lib.argand_frame_destroy)
@@ -313,6 +340,53 @@ class Surface(CallbackOwner):
         style = {"foreground": rgba(foreground), "background": rgba(background)}
         self._finish(lib.argand_surface_glyph(self._native, ffi.new("ArgandCellPoint *", cell_point(at))[0], view,
                                           columns, style, owner))
+
+    def link(self, address):
+        """What is written into the frame from here on leads to an address, until the next call; "" ends it."""
+        owner, view = counted(address)
+        self._finish(lib.argand_surface_link(self._native, view))
+
+    def letters(self, letters):
+        """What is written into the frame from here on has these `Letters`, until the next call; `Letters(0)` is plain
+        again."""
+        self._finish(lib.argand_surface_letters(self._native, letters))
+
+    def picture(self, bounds, picture, options=None, owner=0):
+        """Draw an `argand.picture.Picture` over (x, y, columns, rows), as a `PicturePaint` says. Where it is clear, what
+        is beneath stays."""
+        rect = ffi.new("ArgandCellRect *", {"origin": cell_point(bounds[:2]), "size": cell_size(bounds[2:])})
+        native = options._native() if options is not None else ffi.NULL
+        self._finish(lib.argand_surface_picture(self._native, rect[0], picture._handle(), native, owner))
+
+    def fill_gradient(self, bounds, fill):
+        """Color (x, y, columns, rows) as an `argand.gradient.GradientFill` says. What is refused changes nothing."""
+        rect = ffi.new("ArgandCellRect *", {"origin": cell_point(bounds[:2]), "size": cell_size(bounds[2:])})
+        keep = []
+        self._finish(lib.argand_surface_fill_gradient(self._native, rect[0], fill._native(keep)))
+
+    def glass(self, bounds, glass, owner=0):
+        """Lay an `argand.glass.Glass` over (x, y, columns, rows). With the owner zero each cell keeps the one it has."""
+        rect = ffi.new("ArgandCellRect *", {"origin": cell_point(bounds[:2]), "size": cell_size(bounds[2:])})
+        self._finish(lib.argand_surface_glass(self._native, rect[0], ffi.new("ArgandGlass *", glass._record()), owner))
+
+    def blend_fill(self, bounds, color, composite=None, owner=0):
+        """Lay one color over (x, y, columns, rows) as an `argand.blend.Composite` says. None is normal, in linear light."""
+        rect = ffi.new("ArgandCellRect *", {"origin": cell_point(bounds[:2]), "size": cell_size(bounds[2:])})
+        options = ffi.new("ArgandCompositeOptions *", composite._record()) if composite is not None else ffi.NULL
+        self._finish(lib.argand_surface_blend_fill(self._native, rect[0], ffi.new("ArgandRgba *", rgba(color))[0], options, owner))
+
+    def blend_cells(self, bounds, cells, composite=None, owner=0):
+        """Lay cells (`argand.shade.ShadeCell`), row by row, over (x, y, columns, rows). The cell after a wide character
+        gives only its background."""
+        if len(cells) != bounds[2] * bounds[3]:
+            raise ValueError(f"{bounds[2]} by {bounds[3]} cells are not {len(cells)}")
+        rect = ffi.new("ArgandCellRect *", {"origin": cell_point(bounds[:2]), "size": cell_size(bounds[2:])})
+        keep = []
+        native = ffi.new("ArgandShadeCell[]", max(1, len(cells)))
+        for index, cell in enumerate(cells):
+            native[index] = cell._native(keep)
+        options = ffi.new("ArgandCompositeOptions *", composite._record()) if composite is not None else ffi.NULL
+        self._finish(lib.argand_surface_blend_cells(self._native, rect[0], native, options, owner))
 
     def erase_glyph(self, at):
         self._finish(lib.argand_surface_erase_glyph(self._native, ffi.new("ArgandCellPoint *", cell_point(at))[0]))

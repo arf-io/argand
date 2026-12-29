@@ -25,6 +25,38 @@ class EffectOrder(IntEnum):
     REVERSE_LOGICAL = lib.ARGAND_TEXT_EFFECT_REVERSE_LOGICAL
     VISUAL = lib.ARGAND_TEXT_EFFECT_VISUAL
     REVERSE_VISUAL = lib.ARGAND_TEXT_EFFECT_REVERSE_VISUAL
+    ROWS = lib.ARGAND_TEXT_EFFECT_ROWS
+    COLUMNS = lib.ARGAND_TEXT_EFFECT_COLUMNS
+    DIAGONALS = lib.ARGAND_TEXT_EFFECT_DIAGONALS
+    RINGS = lib.ARGAND_TEXT_EFFECT_RINGS
+    SPIRAL = lib.ARGAND_TEXT_EFFECT_SPIRAL
+    RANDOM = lib.ARGAND_TEXT_EFFECT_RANDOM
+    SPREAD = lib.ARGAND_TEXT_EFFECT_SPREAD
+
+
+class Place(IntEnum):
+    """Where a waypoint is: see `ArgandTextPlace`."""
+
+    HOME = lib.ARGAND_TEXT_PLACE_HOME
+    BOX = lib.ARGAND_TEXT_PLACE_BOX
+    RING = lib.ARGAND_TEXT_PLACE_RING
+    HERE = lib.ARGAND_TEXT_PLACE_HERE
+    OTHER = lib.ARGAND_TEXT_PLACE_OTHER
+    OTHER_ROW = lib.ARGAND_TEXT_PLACE_OTHER_ROW
+
+
+class Way(IntEnum):
+    STRAIGHT = lib.ARGAND_TEXT_WAY_STRAIGHT
+    CURVED = lib.ARGAND_TEXT_WAY_CURVED
+    AROUND = lib.ARGAND_TEXT_WAY_AROUND
+
+
+class Group(IntEnum):
+    LETTER = lib.ARGAND_TEXT_GROUP_LETTER
+    WORD = lib.ARGAND_TEXT_GROUP_WORD
+    ROW = lib.ARGAND_TEXT_GROUP_ROW
+    COLUMN = lib.ARGAND_TEXT_GROUP_COLUMN
+    ALL = lib.ARGAND_TEXT_GROUP_ALL
 
 
 class Visibility(IntEnum):
@@ -91,6 +123,171 @@ class Trails:
     spacing_us: int = 0
     decay: float = 0.0
     mode: int = TrailMode.HISTORY
+
+
+@dataclass(frozen=True)
+class Waypoint:
+    """One point of a way, by default the letter's own cell. Pairs are (across, down)."""
+
+    across: int = Place.HOME
+    down: int = Place.HOME
+    share: tuple = (0.0, 0.0)
+    offset: tuple = (0.0, 0.0)
+    scatter: tuple = (0.0, 0.0)
+    stray: tuple = (0.0, 0.0)
+    radius: float = 0.0
+    angle_degrees: float = 0.0
+    angle_scatter_degrees: float = 0.0
+
+
+@dataclass(frozen=True)
+class Leg:
+    """One leg of a letter's way, over `points` in `duration_us` or at `speed` columns a second. `glyphs` stand in
+    for the letter and `colors` are laid over its own, along the way or in steps of `glyph_us` and `color_us`."""
+
+    points: tuple = ()
+    way: int = Way.STRAIGHT
+    turns: int = 0
+    turns_step: int = 0
+    counter: bool = False
+    wait_us: int = 0
+    duration_us: int = 0
+    speed: float = 0.0
+    easing: int = Easing.LINEAR
+    repeat: int = 0
+    glyphs: tuple = ()
+    glyph_us: int = 0
+    colors: tuple = ()
+    color_us: int = 0
+    dim: float = 0.0
+
+
+@dataclass(frozen=True)
+class TextPath:
+    """Letters that leave their place: each sets out from `start`, follows its `legs` and ends on its own cell."""
+
+    start: Waypoint = field(default_factory=Waypoint)
+    legs: tuple = ()
+    group: int = Group.LETTER
+    rings: int = 0
+    shown: bool = False
+    fade: float = 0.0
+
+
+@dataclass(frozen=True)
+class Light:
+    """`count` lights that wander over the text and show what they fall on, and flashes that light all of it."""
+
+    count: int = 0
+    radius: float = 0.0
+    soft: float = 0.0
+    rest: float = 0.0
+    color: tuple = (0, 0, 0, 0)
+    wander_us: int = 0
+    duration_us: int = 0
+    open_us: int = 0
+    flash_every_us: int = 0
+    flash_us: int = 0
+
+
+@dataclass(frozen=True)
+class Sparks:
+    """`count` sparks thrown where a letter arrives."""
+
+    count: int = 0
+    every: int = 0
+    life_us: int = 0
+    speed: float = 0.0
+    spread_degrees: float = 0.0
+    gravity: float = 0.0
+    glyphs: tuple = ()
+    colors: tuple = ()
+
+
+@dataclass(frozen=True)
+class Extra:
+    """Characters that are not in the text: `count` copies on a `path` of their own, or, with `writes`, on the letter
+    that set out last."""
+
+    glyphs: tuple = ()
+    glyph_us: int = 0
+    count: int = 0
+    writes: bool = False
+    path: TextPath = field(default_factory=TextPath)
+    start_us: int = 0
+    step_us: int = 0
+    jitter_us: int = 0
+    offset: tuple = (0.0, 0.0)
+    colors: tuple = ()
+    dim: float = 0.0
+
+
+def _views(entries, keep):
+    views = []
+    for entry in entries:
+        owner, view = counted(entry)
+        keep.append(owner)
+        views.append(view)
+    if not views:
+        return ffi.NULL
+    keep.append(ffi.new("ArgandByteView[]", views))
+    return keep[-1]
+
+
+def _colors(colors, keep):
+    if not colors:
+        return ffi.NULL
+    keep.append(ffi.new("ArgandRgba[]", [rgba(color) for color in colors]))
+    return keep[-1]
+
+
+def _waypoint(point):
+    return {"across": point.across, "down": point.down, "share": point.share, "offset": point.offset,
+            "scatter": point.scatter, "stray": point.stray, "radius": point.radius,
+            "angle_degrees": point.angle_degrees, "angle_scatter_degrees": point.angle_scatter_degrees}
+
+
+def _leg(leg, keep):
+    points = ffi.NULL
+    if leg.points:
+        points = ffi.new("ArgandTextWaypoint[]", [_waypoint(point) for point in leg.points])
+        keep.append(points)
+    out = {name: getattr(leg, name) for name in ("way", "turns", "turns_step", "counter", "wait_us", "duration_us",
+                                                 "speed", "easing", "repeat", "glyph_us", "color_us", "dim")}
+    out.update(points=points, count=len(leg.points), glyphs=_views(leg.glyphs, keep), glyph_count=len(leg.glyphs),
+               colors=_colors(leg.colors, keep), color_count=len(leg.colors))
+    return out
+
+
+def _path(path, keep):
+    legs = ffi.NULL
+    if path.legs:
+        legs = ffi.new("ArgandTextLeg[]", [_leg(leg, keep) for leg in path.legs])
+        keep.append(legs)
+    return {"start": _waypoint(path.start), "legs": legs, "count": len(path.legs), "group": path.group,
+            "rings": path.rings, "shown": path.shown, "fade": path.fade}
+
+
+def _light(light):
+    out = {name: getattr(light, name) for name in ("count", "radius", "soft", "rest", "wander_us", "duration_us",
+                                                   "open_us", "flash_every_us", "flash_us")}
+    out["color"] = rgba(light.color)
+    return out
+
+
+def _sparks(sparks, keep):
+    out = {name: getattr(sparks, name) for name in ("count", "every", "life_us", "speed", "spread_degrees", "gravity")}
+    out.update(glyphs=_views(sparks.glyphs, keep), glyph_count=len(sparks.glyphs),
+               colors=_colors(sparks.colors, keep), color_count=len(sparks.colors))
+    return out
+
+
+def _extra(extra, keep):
+    out = {name: getattr(extra, name) for name in ("glyph_us", "count", "writes", "start_us", "step_us", "jitter_us",
+                                                   "offset", "dim")}
+    out.update(glyphs=_views(extra.glyphs, keep), glyph_count=len(extra.glyphs), path=_path(extra.path, keep),
+               colors=_colors(extra.colors, keep), color_count=len(extra.colors))
+    return out
 
 
 @dataclass
@@ -191,22 +388,28 @@ class TextEffect:
     ink: int = Ink.OVER
     rounding: int = Rounding.NEAREST
     mix: MixRules = field(default_factory=MixRules)
+    order_from: tuple = (0.0, 0.0)
+    order_reverse: bool = False
+    order_span_us: int = 0
+    path: TextPath = field(default_factory=TextPath)
+    light: Light = field(default_factory=Light)
+    sparks: Sparks = field(default_factory=Sparks)
+    extras: tuple = ()
 
     def _native(self, call, keep):
         hooks = Hooks(call, transform=self.transform, schedule=self.schedule)
-        alphabet = []
-        for entry in self.glyphs.alphabet:
-            owner, view = counted(entry)
-            keep.append(owner)
-            alphabet.append(view)
-        views = ffi.new("ArgandByteView[]", alphabet) if alphabet else ffi.NULL
-        keep.extend((hooks, views))
+        views = _views(self.glyphs.alphabet, keep)
+        keep.append(hooks)
+        extras = ffi.NULL
+        if self.extras:
+            extras = ffi.new("ArgandTextExtra[]", [_extra(extra, keep) for extra in self.extras])
+            keep.append(extras)
         native = ffi.new("ArgandTextEffect *", {
             "delay_us": self.delay_us, "duration_us": self.duration_us,
             "schedule": {name: getattr(self.timing, name)
                          for name in ("stagger_us", "jitter_us", "duration_variation_us", "batch_size", "seed")},
             "order": self.order, "visibility": self.visibility, "opacity_easing": self.opacity_easing,
-            "glyphs": {"kind": self.glyphs.kind, "alphabet": views, "count": len(alphabet),
+            "glyphs": {"kind": self.glyphs.kind, "alphabet": views, "count": len(self.glyphs.alphabet),
                        "interval_us": self.glyphs.interval_us, "rotations": self.glyphs.rotations},
             "seed": self.seed,
             "trails": {"count": self.trails.count, "spacing_us": self.trails.spacing_us,
@@ -215,15 +418,19 @@ class TextEffect:
             "context": hooks.handle,
             "schedule_hook": lib.argand_py_text_schedule if self.schedule else ffi.NULL,
             "transform_all": self.transform_all, "hue": self.hue, "quantize": self.quantize, "ink": self.ink,
-            "rounding": self.rounding, "mix": self.mix._record(call, keep)})
+            "rounding": self.rounding, "mix": self.mix._record(call, keep),
+            "order_from": self.order_from, "order_reverse": self.order_reverse, "order_span_us": self.order_span_us,
+            "path": _path(self.path, keep), "light": _light(self.light), "sparks": _sparks(self.sparks, keep),
+            "extras": extras, "extra_count": len(self.extras)})
         keep.append(native)
         return native
 
 
 def paint(target, position, text, effect, *, foreground=(255, 255, 255, 255), background=(0, 0, 0, 0), owner=0,
           elapsed_us=0, motion=lib.ARGAND_MOTION_FULL, width=(lib.ARGAND_WIDTH_ONE, lib.ARGAND_WIDTH_TWO), tab_stop=4,
-          direction=lib.ARGAND_DIRECTION_AUTO):
-    """Lay `text` out and paint it with `effect` at `elapsed_us`.
+          direction=lib.ARGAND_DIRECTION_AUTO, letters=0):
+    """Lay `text` out and paint it with `effect` at `elapsed_us`. `letters` are `argand.Letters`, beside those of the
+    target's own writing.
 
     `target` is a `Surface` (positions are view-local, and the write is one atomic publication) or a `Paint`
     context (positions are component-local, written by the mounted node)."""
@@ -238,7 +445,8 @@ def paint(target, position, text, effect, *, foreground=(255, 255, 255, 255), ba
     layout = ffi.gc(layout[0], lib.argand_text_layout_destroy)
     try:
         paint_options = ffi.new("ArgandTextPaintOptions *", {
-            "base": {"color": {"foreground": rgba(foreground), "background": rgba(background)}, "owner": owner},
+            "base": {"color": {"foreground": rgba(foreground), "background": rgba(background)}, "owner": owner,
+                     "letters": letters},
             "elapsed_us": elapsed_us, "motion": motion})
         native = effect._native(call, keep)
         at = ffi.new("ArgandCellPoint *", cell_point(position))[0]

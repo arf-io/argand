@@ -36,16 +36,17 @@ The binary is `apps/players/rust/target/release/argand-play-rust`. Set
 ```sh
 P=apps/players/rust/target/release/argand-play-rust
 $P --list                              # the exhibits in ORDER, and which have a Rust feed
-$P signal                              # in a terminal; Ctrl+Q or Ctrl+C quits
+$P signal                              # in a terminal; Ctrl+C copies, Ctrl+Q quits
 $P signal --exhibits apps/exhibits     # the exhibits directory (default: apps/exhibits, relative to the current directory)
 $P signal --size 120x36 --fps 60 --seconds 2 --dump out.cells    # headless
+python3 apps/players/copy_test.py --exhibits $P    # copying and links, on a terminal of its own
 ```
 
 `--size CxR` is the first frame's size in headless mode (default 120x36; in a
 terminal the terminal's own size wins after the first frame). `--fps N`
 (default 60) and `--seconds S` (default 4) only matter headless. Giving
 `--dump` or `--seconds` selects headless mode. `--reduced` asks for reduced
-motion. `AK_TRACE=1` prints commands the scene refuses.
+motion. `ARGAND_KIT_TRACE=1` prints commands the scene refuses.
 
 An exhibit without a Rust feed plays its document only, and the player says so
 on stderr.
@@ -57,7 +58,8 @@ exactly `round(k * 1e6 / fps)` microseconds while that time is at most
 `seconds * 1e6`; the last frame is written. Each line of the dump is
 `x y scalar fg bg lead`: decimal, colours flattened over an opaque black
 matte, scalar 32 for a cell with no visible glyph, lead 0 for the continuation
-of a wide glyph.
+of a wide glyph. A cell whose letters are bold, italic, underlined or struck
+has a seventh number: 1, 2, 4 and 8, added together.
 
 The Rust player matches the C player byte for byte:
 
@@ -97,8 +99,8 @@ Rebuild, then compare its dump with the C player's for the same arguments.
 - `src/main.rs`: arguments, headless loop, exit status.
 - `src/exhibit.rs`: the scene (stock, graph, spatial and simulation
   vocabularies), the feed, and the per-frame order feed, advance, render.
-- `src/stage.rs`: the player's tree with one stage component that paints the
-  scene's frame and forwards keys, text, paste, pointer and wheel to the
+- `src/stage.rs`: the player's tree with one stage component that lays the
+  scene's frame down whole, links and pictures with it, and forwards keys, text, paste, pointer and wheel to the
   scene's dispatch.
 - `src/terminal.rs`: the interactive loop on the SDK's POSIX host. The host
   does the raw mode, alternate screen, hidden cursor, bracketed paste, SGR
@@ -108,11 +110,11 @@ Rebuild, then compare its dump with the C player's for the same arguments.
   pane again at the end of such a frame), of only the cells that changed. It
   restores the terminal when closed; the player closes it on every way out,
   including panics (the message is printed after the restore) and SIGINT or
-  SIGTERM (exit status 128 plus the signal).
+  SIGTERM (exit status 128 plus the signal). It also asks the terminal how it
+  shows pictures, and one that has pixels gets them.
 - `src/feeds.rs`, `src/kit.rs`, `src/dump.rs`: the feed trait and registry,
   the shared helpers, and the dump.
 
-The binding has no typed POSIX host, and neither `Tree` nor `Frame` gives out
-its native pointer, so the tree, the stage and the host calls use
-`argand::raw` directly; the scene, input values, dispatch policy and math
+The binding has no typed POSIX host, and `Tree` keeps its native pointer to
+itself, so the tree, the stage and the host calls use `argand::raw` directly; the scene, input values, dispatch policy and math
 are the binding's.

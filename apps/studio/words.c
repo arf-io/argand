@@ -1,10 +1,10 @@
 /* What an option is called on the desk, and what is said of it.
  *
  * The scene's vocabulary is written for programs: an option is dataLimit, a
- * time is counted in microseconds and its name ends in Us, and the help names
- * the C function behind it. A person reads "data limit", types seconds, and
- * has no use for the function. The names in the project's file and in the
- * exported programs stay as they are. */
+ * time is counted in microseconds and its name ends in Us (but for the time a
+ * notification lasts), and the help names the C function behind it. A person
+ * reads "data limit", types seconds, and has no use for the function. The
+ * names in the project's file and in the exported programs stay as they are. */
 #include "studio.h"
 
 #include <ctype.h>
@@ -55,7 +55,7 @@ void field_label(const Field *field, char *out, size_t capacity)
     if (field->label) { snprintf(out, capacity, "%s", field->label); return; }
     for (size_t i = 0; i < sizeof called / sizeof called[0]; ++i)
         if (!strcmp(called[i].name, field->name)) { snprintf(out, capacity, "%s", called[i].label); return; }
-    words_of(field->name, strlen(field->name) - (field_seconds(field) ? 2 : 0), out, capacity);
+    words_of(field->name, strlen(field->name) - (in_us(field->name) ? 2 : 0), out, capacity);
 }
 
 void path_words(const char *path, char *out, size_t capacity)
@@ -76,7 +76,8 @@ void path_words(const char *path, char *out, size_t capacity)
 
 bool field_seconds(const Field *field)
 {
-    return field && !field->list && (field->kind == FIELD_NUMBER || field->kind == FIELD_INTEGER) && in_us(field->name);
+    return field && !field->list && (field->kind == FIELD_NUMBER || field->kind == FIELD_INTEGER) &&
+           (in_us(field->name) || !strcmp(field->name, "lasts"));
 }
 
 void seconds_text(double us, char *out, size_t capacity)

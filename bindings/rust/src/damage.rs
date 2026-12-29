@@ -31,18 +31,25 @@ impl Tree {
     /// What the last successful publish changed. Generation 0, with
     /// `ARGAND_DAMAGE_FIRST`, before the first publish.
     pub fn damage(&self) -> Result<Damage, NativeError> {
-        let mut out = MaybeUninit::uninit();
-        status(unsafe { raw::argand_tree_damage(self.raw(), out.as_mut_ptr()) })?;
-        let view = unsafe { out.assume_init() };
-        let rects = if view.count > 0 && !view.rects.is_null() {
-            unsafe { std::slice::from_raw_parts(view.rects, view.count) }.to_vec()
-        } else {
-            Vec::new()
-        };
-        Ok(Damage {
-            generation: view.generation,
-            reason: view.reason,
-            rects,
-        })
+        // SAFETY: the tree is alive.
+        unsafe { read(self.raw()) }
     }
+}
+
+/// # Safety
+/// `tree` must be alive.
+pub(crate) unsafe fn read(tree: *const raw::ArgandTree) -> Result<Damage, NativeError> {
+    let mut out = MaybeUninit::uninit();
+    status(unsafe { raw::argand_tree_damage(tree, out.as_mut_ptr()) })?;
+    let view = unsafe { out.assume_init() };
+    let rects = if view.count > 0 && !view.rects.is_null() {
+        unsafe { std::slice::from_raw_parts(view.rects, view.count) }.to_vec()
+    } else {
+        Vec::new()
+    };
+    Ok(Damage {
+        generation: view.generation,
+        reason: view.reason,
+        rects,
+    })
 }

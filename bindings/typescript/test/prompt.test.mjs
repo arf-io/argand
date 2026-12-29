@@ -122,6 +122,9 @@ test("the stock key map is readable, and a custom key map replaces it", async ()
   const undo = stock.bindings.find(b => b.action === EditorAction.undo);
   assert.deepEqual([undo.chord.code, undo.chord.modifiers], ["z".codePointAt(0), 4]);
   assert.ok(stock.bindings.some(b => b.action === EditorAction.deletePrevious && b.chord.code === NamedKey.backspace));
+  // Every action of the stock map has its name.
+  assert.ok(stock.bindings.every(b => Object.values(EditorAction).includes(b.action)));
+  assert.ok(stock.bindings.some(b => b.action === EditorAction.deleteWordPrevious));
   // Only Delete deletes under a custom map: Backspace is not bound.
   const custom = { bindings: [{ chord: { code: NamedKey.delete }, action: EditorAction.deletePrevious }] };
   const f = fixture(sdk, { caret: { shape: "hidden" }, keys: custom }, 0, 20, "abc");

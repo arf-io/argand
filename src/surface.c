@@ -1,11 +1,12 @@
 #include "surface_internal.h"
 
 #include "allocator.h"
-#include "cell_fit_internal.h"
+#include "cell_blend_internal.h"
 #include "color_internal.h"
 #include "frame_internal.h"
 #include "fp_environment_internal.h"
 #include "panel_transform_internal.h"
+#include "shade_internal.h"
 #include <string.h>
 #include "argand_math.h"
 
@@ -443,16 +444,12 @@ static bool is_mark(ArgandByteView glyph)
     return !dots;
 }
 
-/* The one color a cell shows: what a character written there stands on when the one before it goes. */
-static ArgandRgba cell_color(const ArgandFrame *frame, size_t index)
+ArgandRgba argand_cell_flattened(ArgandByteView glyph, ArgandRgba ink, ArgandRgba ground)
 {
     static const ArgandMixRules shapes = {.flatten = ARGAND_FLATTEN_SHAPES};
-    const FrameCell *cell = &frame->cells[index], *lead = &frame->cells[argand_frame_lead(frame, index)];
-    const ArgandRgba ground = cell->background.color;
-    if (!lead->columns || !lead->foreground.alpha || is_mark(argand_frame_glyph_view(lead))) return ground;
-    const double share = argand_glyph_ink_by(argand_frame_glyph_view(lead), &shapes).coverage;
+    if (!glyph.count || !ink.alpha || is_mark(glyph)) return ground;
+    const double share = argand_glyph_ink_by(glyph, &shapes).coverage;
     if (!(share > 0)) return ground;
-    ArgandRgba ink = lead->foreground;
     const double top = ink.alpha * fmin(share, 1), alpha = top + ground.alpha * (1 - top / 255);
     if (!(alpha >= .5)) return ground;
     const double weight = top / alpha;
@@ -463,6 +460,13 @@ static ArgandRgba cell_color(const ArgandFrame *frame, size_t index)
         out[k] = ground.alpha ? argand_srgb_encode_byte(base + (argand_srgb_decode_byte(to[k]) - base) * weight) : to[k];
     }
     return (ArgandRgba){out[0], out[1], out[2], (uint8_t)round(alpha)};
+}
+
+/* The one color a cell shows: what a character written there stands on when the one before it goes. */
+static ArgandRgba cell_color(const ArgandFrame *frame, size_t index)
+{
+    const FrameCell *lead = &frame->cells[argand_frame_lead(frame, index)];
+    return argand_cell_flattened(lead->columns ? argand_frame_glyph_view(lead) : (ArgandByteView){0}, lead->foreground, frame->cells[index].background.color);
 }
 
 /* A tap's compositor decides one cell, which then stores its result as is. */
@@ -491,9 +495,14 @@ static ArgandResult blend_cell(const ArgandSurfaceView *view, ArgandCellPoint po
         if (result == ARGAND_RESULT_OK) result = argand_frame_copy_glyph(frame, cell.glyph, &copy);
         if (result != ARGAND_RESULT_OK) return result;
     }
+    /* The glyph that was here keeps its link and its letters, also where the compositor puts it back; another one
+     * leads and looks as the writer says. */
+    const bool kept = fill ? cell.glyph.count == beneath.count && beneath.count && !memcmp(cell.glyph.data, beneath.data, beneath.count)
+                           : cell.glyph.data == beneath.data;
+    const FrameCarry carried = kept ? argand_frame_carried(under) : fill ? (FrameCarry){0} : argand_frame_pen(frame);
     if (!keep_wide) {
         if (store) argand_frame_store_glyph(frame, index, copy, cell.glyph.count, columns, cell.style.foreground,
-                                       cell.owner, true);
+                                            carried, cell.owner, true);
         else if (under->columns) argand_frame_remove_glyph(frame, index, true);
     }
     if (frame->watch) frame->watch->marks |= ARGAND_PAINT_ENTANGLED;
@@ -502,25 +511,48 @@ static ArgandResult blend_cell(const ArgandSurfaceView *view, ArgandCellPoint po
     return ARGAND_RESULT_OK;
 }
 
+/* The tap is told of a fill, in its own coordinates, and may change it or drop it. */
+static ArgandResult offer_fill(const ArgandSurfaceView *view, ArgandCellRect *area, ArgandRgba *color, ArgandOwnerToken *owner, bool *keep)
+{
+    const ArgandSurfaceTap *tap = view->tap;
+    *keep = true;
+    if (!tap || !tap->fill) return ARGAND_RESULT_OK;
+    if (tap->origin.x == INT32_MIN || tap->origin.y == INT32_MIN) return ARGAND_RESULT_OUT_OF_RANGE;
+    ArgandSurfaceFill asked = {.bounds = *area, .color = *color, .owner = *owner};
+    if (!translate(area->origin, (ArgandCellPoint){-tap->origin.x, -tap->origin.y}, &asked.bounds.origin)) return ARGAND_RESULT_OUT_OF_RANGE;
+    const ArgandResult result = tap->fill(tap->user, &asked, keep);
+    if (result != ARGAND_RESULT_OK || !*keep) return result;
+    if (!translate(tap->origin, asked.bounds.origin, &area->origin)) return ARGAND_RESULT_OUT_OF_RANGE;
+    area->size = asked.bounds.size;
+    *color = asked.color;
+    *owner = asked.owner;
+    return ARGAND_RESULT_OK;
+}
+
+/* The same for a glyph. The position is the frame's, before and after. */
+static ArgandResult offer_glyph(const ArgandSurfaceView *view, ArgandPlacedGlyph *glyph, bool *keep)
+{
+    const ArgandSurfaceTap *tap = view->tap;
+    *keep = true;
+    if (!tap || !tap->glyph) return ARGAND_RESULT_OK;
+    if (tap->origin.x == INT32_MIN || tap->origin.y == INT32_MIN) return ARGAND_RESULT_OUT_OF_RANGE;
+    ArgandPlacedGlyph asked = *glyph;
+    if (!translate(glyph->position, (ArgandCellPoint){-tap->origin.x, -tap->origin.y}, &asked.position)) return ARGAND_RESULT_OUT_OF_RANGE;
+    const ArgandResult result = tap->glyph(tap->user, &asked, keep);
+    if (result != ARGAND_RESULT_OK || !*keep) return result;
+    if ((asked.columns != 1 && asked.columns != 2) || !translate(tap->origin, asked.position, &asked.position)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    *glyph = asked;
+    return ARGAND_RESULT_OK;
+}
+
 static ArgandResult fill(const ArgandSurfaceView *view, ArgandCellRect local, ArgandRgba background, ArgandOwnerToken owner, bool cover)
 {
     if (!view || !view->frame) return ARGAND_RESULT_INVALID_ARGUMENT;
     ArgandCellRect area = local;
     if (!translate(view->bounds.origin, local.origin, &area.origin)) return ARGAND_RESULT_OUT_OF_RANGE;
-    if (view->tap && view->tap->fill) {
-        const ArgandSurfaceTap *tap = view->tap;
-        if (tap->origin.x == INT32_MIN || tap->origin.y == INT32_MIN) return ARGAND_RESULT_OUT_OF_RANGE;
-        const ArgandCellPoint away = {-tap->origin.x, -tap->origin.y};
-        ArgandSurfaceFill asked = {.bounds = area, .color = background, .owner = owner};
-        bool keep = true;
-        if (!translate(area.origin, away, &asked.bounds.origin)) return ARGAND_RESULT_OUT_OF_RANGE;
-        const ArgandResult result = tap->fill(tap->user, &asked, &keep);
-        if (result != ARGAND_RESULT_OK || !keep) return result;
-        if (!translate(tap->origin, asked.bounds.origin, &area.origin)) return ARGAND_RESULT_OUT_OF_RANGE;
-        area.size = asked.bounds.size;
-        background = asked.color;
-        owner = asked.owner;
-    }
+    bool keep;
+    const ArgandResult offered = offer_fill(view, &area, &background, &owner, &keep);
+    if (offered != ARGAND_RESULT_OK || !keep) return offered;
     const ArgandCellRect clip = effective_clip(view);
     area = intersect(area, clip);
     if (!background.alpha) return ARGAND_RESULT_OK;
@@ -560,6 +592,31 @@ ArgandResult argand_surface_ground(const ArgandSurfaceView *view, ArgandCellRect
     return fill(view, local, background, owner, false);
 }
 
+ArgandResult argand_surface_store_ground(const ArgandSurfaceView *view, ArgandCellPoint local, ArgandRgba color, ArgandOwnerToken owner)
+{
+    ArgandCellRect area = {{0}, {1, 1}};
+    if (!translate(view->bounds.origin, local, &area.origin)) return ARGAND_RESULT_OUT_OF_RANGE;
+    bool keep;
+    ArgandResult result = offer_fill(view, &area, &color, &owner, &keep);
+    if (result != ARGAND_RESULT_OK || !keep) return result;
+    const ArgandCellRect clip = effective_clip(view);
+    area = intersect(area, clip);
+    for (int64_t y = area.origin.y; y < bottom(area); ++y)
+        for (int64_t x = area.origin.x; x < right(area); ++x) {
+            if (!coverage(view, clip, x, y).visible) continue;
+            const ArgandCellPoint position = {(int32_t)x, (int32_t)y};
+            if (view->tap && view->tap->blend) {
+                result = blend_cell(view, position, true, (ArgandByteView){0}, 1, (ArgandCellStyle){.foreground = {0}, .background = color}, owner);
+                if (result != ARGAND_RESULT_OK) return result;
+                continue;
+            }
+            const size_t index = argand_frame_index(view->frame, position);
+            argand_frame_watch_write(view->frame, index, owner);
+            store_background(&view->frame->cells[index], color, owner);
+        }
+    return ARGAND_RESULT_OK;
+}
+
 static MaskCoverage footprint_coverage(const ArgandSurfaceView *view, ArgandCellRect clip,
                                        ArgandCellPoint position, uint8_t columns)
 {
@@ -584,6 +641,32 @@ static double glyph_coverage(const ArgandSurfaceView *view, ArgandCellRect clip,
             return 0.0;
     }
     return weight;
+}
+
+ArgandResult argand_surface_store_glyph(const ArgandSurfaceView *view, ArgandCellPoint local, ArgandByteView glyph, uint8_t columns,
+                                        ArgandRgba ink, ArgandOwnerToken owner)
+{
+    ArgandFrame *frame = view->frame;
+    ArgandPlacedGlyph placed = {.glyph = glyph, .columns = columns, .style = {.foreground = ink, .background = {0}}, .owner = owner};
+    if (!translate(view->bounds.origin, local, &placed.position)) return ARGAND_RESULT_OUT_OF_RANGE;
+    bool keep;
+    ArgandResult result = offer_glyph(view, &placed, &keep);
+    if (result != ARGAND_RESULT_OK || !keep) return result;
+    if (!glyph_coverage(view, effective_clip(view), frame, placed.position, placed.columns)) return ARGAND_RESULT_OK;
+    const size_t index = argand_frame_index(frame, placed.position);
+    const bool held = argand_frame_holds_glyph(frame, index, placed.glyph, placed.columns);
+    if (!held && (result = argand_frame_validate_glyph(placed.glyph)) != ARGAND_RESULT_OK) return result;
+    if (view->tap && view->tap->blend) return blend_cell(view, placed.position, false, placed.glyph, placed.columns, placed.style, placed.owner);
+    if (held) {
+        argand_frame_watch_write(frame, index, frame->cells[index].glyph_owner);
+        frame->cells[index].foreground = placed.style.foreground;
+        return ARGAND_RESULT_OK;
+    }
+    const FrameCarry carried = argand_frame_carried(&frame->cells[argand_frame_lead(frame, index)]);
+    FrameGlyph copy;
+    if ((result = argand_frame_copy_glyph(frame, placed.glyph, &copy)) != ARGAND_RESULT_OK) return result;
+    argand_frame_store_glyph(frame, index, copy, placed.glyph.count, placed.columns, placed.style.foreground, carried, placed.owner, true);
+    return ARGAND_RESULT_OK;
 }
 
 /* The character a cell loses leaves its color in the ground. */
@@ -622,13 +705,13 @@ static bool divides_cell(ArgandByteView glyph)
 }
 
 static void paint_glyph(ArgandFrame *frame, size_t index, ArgandByteView glyph, FrameGlyph copy,
-                        uint8_t columns, ArgandRgba foreground, PaintSpan paint, ArgandOwnerToken owner, ArgandRgba ground)
+                        uint8_t columns, ArgandRgba foreground, FrameCarry carried, PaintSpan paint, ArgandOwnerToken owner, ArgandRgba ground)
 {
     const bool held = argand_frame_holds_glyph(frame, index, glyph, columns);
     const ArgandRgba backdrop = !held && ground.alpha ? ground : ink_beneath(frame, index, held);
     if (!held) make_ground(frame, index, columns);
     argand_frame_store_glyph(frame, index, copy, glyph.count, columns,
-                             source_over(backdrop, foreground, paint), owner, true);
+                             source_over(backdrop, foreground, paint), carried, owner, true);
 }
 
 ArgandResult argand_surface_write_glyph(const ArgandSurfaceView *view, ArgandCellPoint local, ArgandByteView glyph,
@@ -638,22 +721,15 @@ ArgandResult argand_surface_write_glyph(const ArgandSurfaceView *view, ArgandCel
     ArgandCellPoint position;
     if (!translate(view->bounds.origin, local, &position)) return ARGAND_RESULT_OUT_OF_RANGE;
     ArgandResult result;
-    if (view->tap && view->tap->glyph) {
-        const ArgandSurfaceTap *tap = view->tap;
-        if (tap->origin.x == INT32_MIN || tap->origin.y == INT32_MIN) return ARGAND_RESULT_OUT_OF_RANGE;
-        const ArgandCellPoint away = {-tap->origin.x, -tap->origin.y};
-        ArgandPlacedGlyph cell = {.position = position, .glyph = glyph, .columns = columns, .style = style, .owner = owner};
-        bool keep = true;
-        if (!translate(position, away, &cell.position)) return ARGAND_RESULT_OUT_OF_RANGE;
-        result = tap->glyph(tap->user, &cell, &keep);
-        if (result != ARGAND_RESULT_OK || !keep) return result;
-        if ((cell.columns != 1 && cell.columns != 2) || !translate(tap->origin, cell.position, &position))
-            return ARGAND_RESULT_INVALID_ARGUMENT;
-        glyph = cell.glyph;
-        columns = cell.columns;
-        style = cell.style;
-        owner = cell.owner;
-    }
+    ArgandPlacedGlyph placed = {.position = position, .glyph = glyph, .columns = columns, .style = style, .owner = owner};
+    bool keep;
+    result = offer_glyph(view, &placed, &keep);
+    if (result != ARGAND_RESULT_OK || !keep) return result;
+    position = placed.position;
+    glyph = placed.glyph;
+    columns = placed.columns;
+    style = placed.style;
+    owner = placed.owner;
     ArgandFrame *frame = view->frame;
     /* A glyph the cell already holds was measured when it was stored. */
     const bool held = position.x >= 0 && position.y >= 0 && (uint32_t)position.x < frame->size.columns &&
@@ -719,17 +795,59 @@ ArgandResult argand_surface_write_glyph(const ArgandSurfaceView *view, ArgandCel
         argand_frame_watch_write(frame, lead, owner);
         frame->cells[lead].foreground = ink;
         frame->cells[lead].glyph_owner = owner;
+        argand_frame_carry(&frame->cells[lead], argand_frame_pen(frame));
         for (unsigned offset = 0; offset < columns; ++offset) frame->cells[lead + offset].attached_background = false;
     } else if (write_ink) {
-        argand_frame_store_glyph(frame, lead, copy, glyph.count, columns, ink, owner, true);
+        argand_frame_store_glyph(frame, lead, copy, glyph.count, columns, ink, argand_frame_pen(frame), owner, true);
     }
     return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_surface_link(const ArgandSurfaceView *view, ArgandByteView address)
+{
+    return view ? argand_frame_link(view->frame, address) : ARGAND_RESULT_INVALID_ARGUMENT;
+}
+
+ArgandResult argand_surface_letters(const ArgandSurfaceView *view, uint32_t letters)
+{
+    return view ? argand_frame_letters(view->frame, letters) : ARGAND_RESULT_INVALID_ARGUMENT;
 }
 
 ArgandResult argand_surface_glyph(const ArgandSurfaceView *view, ArgandCellPoint local, ArgandByteView glyph,
                                   uint8_t columns, ArgandCellStyle style, ArgandOwnerToken owner)
 {
     return argand_surface_write_glyph(view, local, glyph, columns, style, owner, false);
+}
+
+/* Whether a cell can be a part of a picture, and which cell of the frame it is. Where the view is only partly there, or
+ * someone else has a say in what is written, it stays characters. */
+static bool takes_picture(const ArgandSurfaceView *view, ArgandCellPoint local, const PicturePart *part, size_t *index)
+{
+    ArgandCellPoint position;
+    if (!part->picture || (view->tap && (view->tap->glyph || view->tap->blend)) || !translate(view->bounds.origin, local, &position) ||
+        coverage(view, effective_clip(view), position.x, position.y).weight != 1.0) return false;
+    *index = argand_frame_index(view->frame, position);
+    return true;
+}
+
+ArgandResult argand_surface_picture_cell(const ArgandSurfaceView *view, ArgandCellPoint local, ArgandByteView glyph, ArgandCellStyle style,
+                                         ArgandOwnerToken owner, const PicturePart *part)
+{
+    size_t index = 0;
+    const bool whole = takes_picture(view, local, part, &index);
+    const ArgandRgba ground = whole && part->seen_through ? cell_color(view->frame, index) : (ArgandRgba){0};
+    const ArgandResult result = argand_surface_write_glyph(view, local, glyph, 1, style, owner, false);
+    if (result == ARGAND_RESULT_OK && whole && argand_frame_holds_glyph(view->frame, index, glyph, 1))
+        argand_frame_mark_picture(view->frame, index, part, ground);
+    return result;
+}
+
+ArgandResult argand_surface_picture_trace(const ArgandSurfaceView *view, ArgandCellPoint local, ArgandOwnerToken owner, const PicturePart *part)
+{
+    size_t index;
+    if (!takes_picture(view, local, part, &index) || !argand_frame_vacant(view->frame, index)) return ARGAND_RESULT_OK;
+    /* The ink of a space is not seen. Without any, a layer would leave the cell out. */
+    return argand_surface_picture_cell(view, local, (ArgandByteView){" ", 1}, (ArgandCellStyle){.foreground.alpha = 1}, owner, part);
 }
 
 ArgandResult argand_surface_erase_glyph(const ArgandSurfaceView *view, ArgandCellPoint local)
@@ -752,6 +870,7 @@ typedef struct SurfaceComposition {
     ArgandFrame *target;
     ArgandFrame stage;
     bool staged;
+    bool moved;             /* The layer at hand is turned, scaled or remapped. */
 } SurfaceComposition;
 
 static ArgandResult stage_composition(SurfaceComposition *composition)
@@ -807,23 +926,40 @@ static ArgandResult stage_background(SurfaceComposition *composition, SurfaceOwn
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult mapped_glyph(SurfaceComposition *composition, SurfaceOwners owners,
-                                 const FrameCell *source, ArgandOwnerToken *owner, FrameGlyph *copy)
+static ArgandResult mapped_glyph(SurfaceComposition *composition, SurfaceOwners owners, const ArgandFrame *from,
+                                 const FrameCell *source, ArgandOwnerToken *owner, FrameCarry *carried, FrameGlyph *copy)
 {
-    const ArgandResult result = stage_owner(composition,owners,source->glyph_owner,owner);
+    ArgandResult result = stage_owner(composition,owners,source->glyph_owner,owner);
+    if (result == ARGAND_RESULT_OK) result = argand_frame_take(&composition->stage,from,argand_frame_carried(source),carried);
     if (result != ARGAND_RESULT_OK) return result;
     return argand_frame_copy_glyph(&composition->stage,argand_frame_glyph_view(source),copy);
 }
 
+/* What is seen through a picture's cell that is laid over a cell of the target, before anything of it is laid there: the
+ * color it had beneath it where it comes from, over the one here. */
+static ArgandRgba picture_ground(const ArgandFrame *frame, size_t index, const FrameCell *source, PaintSpan paint)
+{
+    if (!source->picture || !source->seen_through) return (ArgandRgba){0};
+    return source->ground.alpha == 255 ? source->ground : source_over(cell_color(frame,index),source->ground,paint);
+}
+
+/* Whether a cell of a layer is a faint part of a picture that cannot be laid here: over something written, or not whole. */
+static bool faint_left_out(const ArgandFrame *from, const FrameCell *source, const ArgandFrame *target, size_t index, bool whole)
+{
+    return source->picture && source->faint && argand_frame_picture_of(from, source) && !(whole && argand_frame_vacant(target, index));
+}
+
+/* `ground`: of a picture that is laid down whole. */
 static ArgandResult stage_glyph(SurfaceComposition *composition, SurfaceOwners owners, size_t index,
-                                const FrameCell *source, ArgandRgba color)
+                                const ArgandFrame *from, const FrameCell *source, ArgandRgba color, const ArgandRgba *ground)
 {
     ArgandOwnerToken owner;
+    FrameCarry carried;
     FrameGlyph copy = {0};
-    const ArgandResult result = mapped_glyph(composition,owners,source,&owner,&copy);
+    const ArgandResult result = mapped_glyph(composition,owners,from,source,&owner,&carried,&copy);
     if (result != ARGAND_RESULT_OK) return result;
-    argand_frame_store_glyph(&composition->stage,index,copy,source->bytes,source->columns,color,owner,true);
-    return ARGAND_RESULT_OK;
+    argand_frame_store_glyph(&composition->stage,index,copy,source->bytes,source->columns,color,carried,owner,true);
+    return ground ? argand_frame_lay_picture(&composition->stage,index,from,source,*ground) : ARGAND_RESULT_OK;
 }
 
 static ArgandResult compose_background(SurfaceComposition *composition, SurfaceOwners owners, size_t index,
@@ -856,20 +992,128 @@ static ArgandResult compose_cell(SurfaceComposition *composition, const ArgandSu
     /* What a divided cell lies over, both its colors alike, before the first of them is laid there. */
     const ArgandRgba ground = !same && source->columns == 1 && source->foreground.alpha && contributes(source->background.color,background) &&
         divides_cell(argand_frame_glyph_view(source)) ? cell_color(composed_frame(composition),index) : (ArgandRgba){0};
+    const ArgandRgba through = picture_ground(composed_frame(composition),index,source,background);
     const ArgandResult result = compose_background(composition,owners,index,source->background,background,clip,same);
     if (result != ARGAND_RESULT_OK) return result;
     if (!source->columns || !source->foreground.alpha) return ARGAND_RESULT_OK;
     const ArgandFrame *current = composed_frame(composition);
+    const bool whole = layer->opacity == 1 && background.weight == 1;
+    if (faint_left_out(layer->source,source,current,index,whole)) return ARGAND_RESULT_OK;
     const PaintSpan foreground = {view, position, source->columns, layer->opacity, 1,
                                   glyph_coverage(view, clip, current, position, source->columns)};
     if (!contributes(source->foreground, foreground)) return ARGAND_RESULT_OK;
     ArgandOwnerToken owner;
+    FrameCarry carried;
     FrameGlyph copy = {0};
-    const ArgandResult mapped = mapped_glyph(composition,owners,source,&owner,&copy);
+    const ArgandResult mapped = mapped_glyph(composition,owners,layer->source,source,&owner,&carried,&copy);
     if (mapped != ARGAND_RESULT_OK) return mapped;
     paint_glyph(&composition->stage,index,argand_frame_glyph_view(source),copy,
-                source->columns,source->foreground,foreground,owner,ground);
+                source->columns,source->foreground,carried,foreground,owner,ground);
+    return whole ? argand_frame_lay_picture(&composition->stage,index,layer->source,source,through) : ARGAND_RESULT_OK;
+}
+
+/* What a cell that is laid down with a blend brings: a cell of a layer, or one that the program made. */
+typedef struct LaidCell {
+    ArgandShadeCell cell;
+    ArgandOwnerToken ground, ink;
+    const ArgandFrame *from;    /* NULL for a cell that no frame has. */
+    const FrameCell *source;
+} LaidCell;
+
+/* The owner of what the cell gives: with none of its own a cell that no frame has leaves the one that is there. */
+static ArgandResult laid_owner(SurfaceOwners owners, const LaidCell *laid, ArgandOwnerToken from, ArgandOwnerToken held, ArgandOwnerToken *out)
+{
+    if (laid->from) return map_owner(owners, from, out);
+    *out = from ? from : held;
     return ARGAND_RESULT_OK;
+}
+
+/* A cell that was mixed, into the copy. `under` is the character that was there, seen from this cell. */
+static ArgandResult store_blended(SurfaceComposition *composition, SurfaceOwners owners, size_t index, const LaidCell *laid, bool grounded, bool inked,
+                                  const ArgandShadeCell *under, const ArgandShadeCell *made)
+{
+    ArgandFrame *stage = &composition->stage;
+    FrameCell *cell = &stage->cells[index];
+    const FrameCell *lead = &stage->cells[argand_frame_lead(stage, index)];
+    const ArgandOwnerToken ground_was = cell->background.owner, ink_was = lead->columns ? lead->glyph_owner : ground_was;
+    ArgandOwnerToken owner = ground_was;
+    ArgandResult result = grounded ? laid_owner(owners, laid, laid->ground, ground_was, &owner) : ARGAND_RESULT_OK;
+    if (result != ARGAND_RESULT_OK) return result;
+    if (grounded || memcmp(&cell->background.color, &made->style.background, sizeof made->style.background)) store_background(cell, made->style.background, owner);
+    if (!inked && (cell->continuation || (!made->glyph.count && !under->glyph.count))) return ARGAND_RESULT_OK;
+    if (!made->glyph.count) {
+        /* A space that was written stays one. */
+        if (cell->continuation || (cell->columns && !(cell->bytes == 1 && *argand_frame_glyph_data(cell) == ' '))) argand_frame_remove_glyph(stage, index, true);
+        return ARGAND_RESULT_OK;
+    }
+    const bool above = inked && argand_shade_same_glyph(made, &laid->cell);
+    if (!above && !cell->continuation && argand_shade_same_glyph(made, under)) { cell->foreground = made->style.foreground; return ARGAND_RESULT_OK; }
+    FrameCarry carried = lead->columns ? argand_frame_carried(lead) : argand_frame_pen(stage);
+    owner = ink_was;
+    if (inked) {
+        result = laid_owner(owners, laid, laid->ink, ink_was, &owner);
+        if (result == ARGAND_RESULT_OK && laid->from) result = argand_frame_take(stage, laid->from, argand_frame_carried(laid->source), &carried);
+        else if (above) carried = argand_frame_pen(stage);
+    } else if (grounded) result = laid_owner(owners, laid, laid->ground, ink_was, &owner);
+    FrameGlyph copy;
+    if (result == ARGAND_RESULT_OK) result = argand_frame_copy_glyph(stage, made->glyph, &copy);
+    if (result != ARGAND_RESULT_OK) return result;
+    if (made->columns == 2) leave_color(stage, index + 1, cell_color(stage, index + 1));
+    argand_frame_store_glyph(stage, index, copy, made->glyph.count, made->columns, made->style.foreground, carried, owner, true);
+    return ARGAND_RESULT_OK;
+}
+
+/* One cell laid over a cell of the target, by the options of a composite (cell_blend.h). */
+static ArgandResult blend_over(SurfaceComposition *composition, SurfaceOwners owners, const ArgandSurfaceView *view, ArgandCellRect clip,
+                               ArgandCellPoint position, const CellBlend *how, const LaidCell *laid, double opacity, uint64_t sample)
+{
+    const MaskCoverage mask = coverage(view, clip, position.x, position.y);
+    if (!mask.visible) return ARGAND_RESULT_OK;
+    const ArgandFrame *current = composed_frame(composition);
+    const size_t index = argand_frame_index(current, position), lead = argand_frame_lead(current, index);
+    const FrameCell *cell = &current->cells[index];
+    ArgandShadeCell above = laid->cell, under = argand_shade_cell_at(current, lead);
+    under.style.background = cell->background.color;
+    double shares[2] = {mask.weight * opacity, mask.weight * opacity};
+    bool inked = above.glyph.count && above.style.foreground.alpha;
+    if (inked) {
+        shares[1] = opacity * glyph_coverage(view, clip, current, position, above.columns);
+        inked = shares[1] > 0;
+    }
+    if (!inked) above = (ArgandShadeCell){.style = {.background = above.style.background}};
+    if (!inked && under.columns == 2 && index == lead) {
+        /* A wide character takes of a ground what lies on both its cells. */
+        const MaskCoverage second = coverage(view, clip, (int64_t)position.x + 1, position.y);
+        if (second.visible) shares[1] = opacity * fmin(mask.weight, second.weight);
+        else under.glyph = (ArgandByteView){0};
+    }
+    CellBlend apiece = *how;
+    if (cell->continuation || lead != index || cell->picture) apiece.composite.method = ARGAND_COMPOSITE_METHOD_CHANNELS;
+    ArgandShadeCell made;
+    ArgandResult result = argand_cell_blend_at(&apiece, &under, &above, shares, sample, position, &made);
+    if (result != ARGAND_RESULT_OK) return result;
+    const PaintSpan ground = {view, position, 1, opacity, 1, mask.weight};
+    const bool grounded = contributes(above.style.background, ground);
+    const bool alike = !memcmp(&made.style.background, &cell->background.color, sizeof cell->background.color) &&
+        (cell->continuation ? !inked : argand_shade_same_glyph(&made, &under) ? !memcmp(&made.style.foreground, &under.style.foreground, sizeof(ArgandRgba)) : !made.glyph.count && !under.glyph.count);
+    if (!grounded && !inked && alike) return ARGAND_RESULT_OK;
+    /* The bytes of a long character may be the target's: they outlive the copy that is made of it. */
+    result = stage_composition(composition);
+    return result == ARGAND_RESULT_OK ? store_blended(composition, owners, index, laid, grounded, inked, &under, &made) : result;
+}
+
+static ArgandResult blend_layer_cell(SurfaceComposition *composition, const ArgandSurfaceLayer *layer, SurfaceOwners owners, const ArgandSurfaceView *view,
+                                     ArgandCellRect clip, ArgandCellPoint position, const CellBlend *how)
+{
+    const ArgandCellPoint from = {(int32_t)((int64_t)layer->region.origin.x + position.x - view->bounds.origin.x),
+                                  (int32_t)((int64_t)layer->region.origin.y + position.y - view->bounds.origin.y)};
+    const size_t index = argand_frame_index(layer->source, from);
+    const FrameCell *source = &layer->source->cells[index];
+    /* Pixels are not mixed. */
+    if (source->picture) return compose_cell(composition, layer, owners, view, clip, position);
+    const LaidCell laid = {argand_shade_cell_at(layer->source, index), source->background.owner, source->glyph_owner, layer->source, source};
+    const uint64_t sample = (uint64_t)((int64_t)position.y - view->bounds.origin.y) * layer->region.size.columns + (uint64_t)((int64_t)position.x - view->bounds.origin.x);
+    return blend_over(composition, owners, view, clip, position, how, &laid, layer->opacity, sample);
 }
 
 static bool region_fits(const ArgandFrame *source, ArgandCellRect region)
@@ -883,7 +1127,7 @@ static ArgandResult compose_layer(SurfaceComposition *composition, const ArgandS
                                   const ArgandSurfaceLayer *layer)
 {
     const SurfaceOwners owners = {layer->owners,layer->map_owner,layer->owner_context,0};
-    if (!layer->source || !argand_unit_interval(layer->opacity) || !owners_valid(owners))
+    if (!layer->source || !argand_unit_interval(layer->opacity) || !owners_valid(owners) || !argand_cell_composite_valid(layer->composite))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandCellRect region = layer->region;
     if (!region_fits(layer->source,region)) return ARGAND_RESULT_OUT_OF_RANGE;
@@ -893,10 +1137,13 @@ static ArgandResult compose_layer(SurfaceComposition *composition, const ArgandS
                                                      layer->mask, &view);
     if (result != ARGAND_RESULT_OK || !layer->opacity) return result;
     const ArgandCellRect clip = effective_clip(&view);
+    const CellBlend how = argand_cell_blend_ready(layer->composite, parent->frame->glyphs, parent->frame->terminal);
+    if (layer->composite) argand_frame_watch_read(parent->frame);
     for (int64_t y = clip.origin.y; y < bottom(clip); ++y) {
         for (int64_t x = clip.origin.x; x < right(clip); ++x) {
-            const ArgandResult status = compose_cell(composition, layer, owners, &view, clip,
-                                                     (ArgandCellPoint){(int32_t)x, (int32_t)y});
+            const ArgandCellPoint at = {(int32_t)x, (int32_t)y};
+            const ArgandResult status = layer->composite ? blend_layer_cell(composition, layer, owners, &view, clip, at, &how) :
+                                                           compose_cell(composition, layer, owners, &view, clip, at);
             if (status != ARGAND_RESULT_OK) return status;
         }
     }
@@ -922,6 +1169,63 @@ ArgandResult argand_surface_compose(const ArgandSurfaceView *view, const ArgandS
         if (result != ARGAND_RESULT_OK) return finish_composition(&composition,result);
     }
     return finish_composition(&composition,ARGAND_RESULT_OK);
+}
+
+ArgandResult argand_surface_blend_each(const ArgandSurfaceView *view, ArgandCellRect local, SurfaceBlendSource source, void *user,
+                                       const ArgandCompositeOptions *options, ArgandOwnerToken owner)
+{
+    if (!view || !view->frame || !argand_cell_composite_valid(options)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!local.size.columns || !local.size.rows) return ARGAND_RESULT_OK;
+    ArgandSurfaceView area;
+    ArgandResult result = argand_surface_child(view, local, NULL, &area);
+    if (result != ARGAND_RESULT_OK) return result;
+    const ArgandCellRect clip = effective_clip(&area);
+    const CellBlend how = argand_cell_blend_ready(options, view->frame->glyphs, view->frame->terminal);
+    SurfaceComposition composition = {.target = view->frame};
+    argand_frame_watch_read(view->frame);
+    for (int64_t y = clip.origin.y; y < bottom(clip) && result == ARGAND_RESULT_OK; ++y)
+        for (int64_t x = clip.origin.x; x < right(clip) && result == ARGAND_RESULT_OK; ++x) {
+            const ArgandCellPoint at = {(int32_t)(x - area.bounds.origin.x), (int32_t)(y - area.bounds.origin.y)};
+            LaidCell laid = {.ground = owner, .ink = owner};
+            result = source(user, at, &laid.cell);
+            if (result == ARGAND_RESULT_OK)
+                result = blend_over(&composition, (SurfaceOwners){0}, &area, clip, (ArgandCellPoint){(int32_t)x, (int32_t)y}, &how, &laid, 1,
+                                    (uint64_t)at.y * local.size.columns + (uint64_t)at.x);
+        }
+    return finish_composition(&composition, result);
+}
+
+typedef struct GivenCells { const ArgandShadeCell *cells; uint32_t columns; } GivenCells;
+
+static ArgandResult given_cell(void *user, ArgandCellPoint at, ArgandShadeCell *out)
+{
+    const GivenCells *given = user;
+    const ArgandShadeCell *cell = &given->cells[(size_t)at.y * given->columns + (size_t)at.x];
+    *out = *cell;
+    /* The second half of a wide character. */
+    if (at.x && cell[-1].glyph.count && cell[-1].columns == 2) out->glyph = (ArgandByteView){0};
+    if (!out->glyph.count) return ARGAND_RESULT_OK;
+    return out->columns == 1 || out->columns == 2 ? argand_frame_validate_glyph(out->glyph) : ARGAND_RESULT_INVALID_ARGUMENT;
+}
+
+static ArgandResult one_color(void *user, ArgandCellPoint at, ArgandShadeCell *out)
+{
+    (void)at;
+    out->style.background = *(const ArgandRgba *)user;
+    return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_surface_blend_cells(const ArgandSurfaceView *view, ArgandCellRect local, const ArgandShadeCell *cells,
+                                        const ArgandCompositeOptions *options, ArgandOwnerToken owner)
+{
+    GivenCells given = {cells, local.size.columns};
+    return cells ? argand_surface_blend_each(view, local, given_cell, &given, options, owner) : ARGAND_RESULT_INVALID_ARGUMENT;
+}
+
+ArgandResult argand_surface_blend_fill(const ArgandSurfaceView *view, ArgandCellRect local, ArgandRgba color,
+                                       const ArgandCompositeOptions *options, ArgandOwnerToken owner)
+{
+    return argand_surface_blend_each(view, local, one_color, &color, options, owner);
 }
 
 typedef struct ProjectedCell {
@@ -1040,7 +1344,7 @@ static ProjectedColors projected_colors(const ArgandFrame *frame, size_t index, 
     return colors;
 }
 
-static ArgandResult compose_projected_row(SurfaceComposition *composition, SurfaceOwners owners,
+static ArgandResult compose_projected_row(SurfaceComposition *composition, SurfaceOwners owners, const ArgandFrame *from,
                                           const ArgandSurfaceView *view, ArgandCellRect clip, int32_t y,
                                           double opacity, const ProjectedCell *row)
 {
@@ -1059,6 +1363,9 @@ static ArgandResult compose_projected_row(SurfaceComposition *composition, Surfa
         if (!argand_panel_begin_geometry(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
         const ProjectedColors colors = projected_colors(composed_frame(composition),index,paint,
                                                          row,columns,i,skip_glyph);
+        /* Turned, scaled, remapped or let fade, a layer's pictures are characters. */
+        const bool whole = !composition->moved && opacity == 1 && cell.glyph && cell.glyph->picture;
+        const ArgandRgba through = whole ? picture_ground(composed_frame(composition),index,cell.glyph,paint) : (ArgandRgba){0};
         if (!argand_panel_finish_geometry(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
         if (colors.background.alpha) {
             const ArgandResult result = stage_background(composition,owners,index,source->background.owner,
@@ -1069,14 +1376,14 @@ static ArgandResult compose_projected_row(SurfaceComposition *composition, Surfa
                 cover_glyph(&composition->stage,index,source->background.color,paint,clip);
             if (!argand_panel_finish_geometry(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
         }
-        if (colors.foreground.alpha) {
+        if (colors.foreground.alpha && !faint_left_out(from,cell.glyph,composed_frame(composition),index,whole)) {
             const uint8_t width = cell.glyph->columns;
             const ArgandResult staged = stage_composition(composition);
             if (staged != ARGAND_RESULT_OK) return staged;
             if (!argand_panel_begin_geometry(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
             if (!argand_frame_holds_glyph(&composition->stage,index,argand_frame_glyph_view(cell.glyph),width)) make_ground(&composition->stage,index,width);
             if (!argand_panel_finish_geometry(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
-            const ArgandResult result = stage_glyph(composition,owners,index,cell.glyph,colors.foreground);
+            const ArgandResult result = stage_glyph(composition,owners,index,from,cell.glyph,colors.foreground,whole ? &through : NULL);
             if (result != ARGAND_RESULT_OK) return result;
             occupied = cell.glyph->columns == 2;
         }
@@ -1111,6 +1418,7 @@ static ArgandResult compose_projected(SurfaceComposition *composition, const Arg
     ProjectedCell *row = argand_allocate(allocator,bytes,ARGAND_ALIGNMENT(ProjectedCell));
     if (!row) return ARGAND_RESULT_ALLOCATION_FAILED;
     const bool plain = placed_plainly(layer,&view);
+    composition->moved = !plain;
     for (int64_t y = clip.origin.y; y < bottom(clip) && result == ARGAND_RESULT_OK; ++y) {
         for (size_t i = 0; i < columns && result == ARGAND_RESULT_OK; ++i) {
             const ArgandCellPoint position = {(int32_t)((int64_t)clip.origin.x+(int64_t)i),(int32_t)y};
@@ -1118,7 +1426,7 @@ static ArgandResult compose_projected(SurfaceComposition *composition, const Arg
             else result = project_cell(layer,&basis,&view,clip,position,&row[i]);
         }
         if (result == ARGAND_RESULT_OK)
-            result = compose_projected_row(composition,owners,&view,clip,(int32_t)y,layer->pose.opacity,row);
+            result = compose_projected_row(composition,owners,layer->source,&view,clip,(int32_t)y,layer->pose.opacity,row);
     }
     argand_release(allocator,row,bytes,ARGAND_ALIGNMENT(ProjectedCell));
     return result;

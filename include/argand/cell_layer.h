@@ -32,7 +32,9 @@ ArgandResult argand_cell_layer_set(ArgandCellLayer *layer, ArgandCellPoint at, A
 
 /* Copy a frame's lead cells (continuations become spaces with their
  * styles) into a layer of the same size, or a layer into a frame. Writing
- * a frame stores each scalar as one column with owner zero. */
+ * a frame stores each scalar as one column with owner zero. A layer's cell
+ * has no room for a link (argand_frame_link): what is read from a frame loses
+ * its links, and what is written leads where the frame's writing does. */
 ArgandResult argand_cell_layer_read_frame(ArgandCellLayer *layer, const ArgandFrame *frame);
 ArgandResult argand_cell_layer_write_frame(const ArgandCellLayer *layer, ArgandFrame *frame);
 

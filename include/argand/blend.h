@@ -27,13 +27,21 @@ typedef enum ArgandCompositeOperator {
     ARGAND_COMPOSITE_XOR, ARGAND_COMPOSITE_LIGHTER
 } ArgandCompositeOperator;
 
+/* What of a cell is mixed. CHANNELS is each color by itself: the ground with the ground, the ink with the ink. SUBCELL is
+ * the picture that the two cells show, at 4 x 8 points, drawn again with the character that comes closest (cell_blend.h). A
+ * single color, a canvas and a mesh have no such picture: they take CHANNELS, refuse SUBCELL as INVALID_ARGUMENT, and never
+ * mix in another way than they were asked to. */
+typedef enum ArgandCompositeMethod { ARGAND_COMPOSITE_METHOD_CHANNELS, ARGAND_COMPOSITE_METHOD_SUBCELL } ArgandCompositeMethod;
+
 typedef struct ArgandCompositeOptions {
     ArgandBlendMode blend;
     ArgandCompositeOperator operation;
-    ArgandColorSpace space;     /* sRGB, linear sRGB, OKLab or OKLCH. */
+    ArgandColorSpace space;     /* sRGB, linear sRGB, OKLab, OKLCH or DEFAULT. */
     ArgandGamutPolicy gamut;
     ArgandHueInterpolation hue;
     uint64_t seed, sample_index; /* Used for deterministic dissolve. */
+    ArgandCompositeMethod method;
+    uint32_t glyphs;            /* SUBCELL: ARGAND_GLYPH_SET_ bits (base.h). CHANNELS draws no characters and takes only zero. */
 } ArgandCompositeOptions;
 
 /* Lowercase canonical names, with "none" also accepted for normal blend.

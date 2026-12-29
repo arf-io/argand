@@ -58,6 +58,8 @@ class CellGlyphs(IntFlag):
     SHADES = lib.ARGAND_GLYPH_SET_SHADES
     SHAPES_SEXTANTS = lib.ARGAND_GLYPH_SET_SHAPES_SEXTANTS
     GLOW = lib.ARGAND_GLYPH_SET_GLOW
+    HALF_BLOCKS = lib.ARGAND_GLYPH_SET_HALF_BLOCKS
+    BRAILLE = lib.ARGAND_GLYPH_SET_BRAILLE
 
 
 class SampleAverage(IntEnum):
@@ -162,11 +164,16 @@ def cell_sample(pixels, options=SampleOptions(), *, background=None, rule=None):
     return _sampled(out)
 
 
-def cell_fit(samples, grid, glyphs=CellGlyphs.FINEST):
+def cell_fit(samples, grid, glyphs=None, *, terminal=None, cell=(0, 0), space=None, gamut=0):
     """The character and the two colors closest to the samples of a cell.
 
     `samples` are colors row by row from the upper left, `grid` is their (columns, rows): (2, 2), (2, 3), (2, 4) or
-    (4, 8)."""
+    (4, 8). Without `glyphs` they are FINEST. An `argand.color.TerminalColors` finds what comes closest on that terminal;
+    `cell` is where the cell is, so that the dots which mix two colors of a palette do not line up with its neighbors'.
+
+    `space` is the `argand.color.ColorSpace` the samples are averaged and compared in: OKLAB without one, or OKLCH,
+    LINEAR_SRGB or SRGB. `gamut` is what becomes of a mean in OKLAB that lies outside sRGB: it is clipped, or takes a
+    `GamutPolicy`."""
     columns, rows = grid
     if len(samples) != columns * rows:
         raise ValueError("one sample for each part of the grid")
@@ -174,8 +181,33 @@ def cell_fit(samples, grid, glyphs=CellGlyphs.FINEST):
     for i, color in enumerate(samples):
         native[i] = rgba(color)
     out = ffi.new("ArgandSampledCell *")
-    check(lib.argand_cell_fit(native, cell_size(grid), int(glyphs), out))
+    if terminal is None and space is None and not gamut:
+        check(lib.argand_cell_fit(native, cell_size(grid), int(glyphs or 0), out))
+    else:
+        keep = []
+        options = ffi.new("ArgandCellFitOptions *", {"glyphs": int(glyphs or 0), "cell": cell_point(cell),
+                                                     "gamut": int(gamut)})
+        if terminal is not None:
+            options.terminal = terminal._record(keep)
+        if space is not None:
+            options.set, options.space = lib.ARGAND_CELL_FIT_SET_SPACE, int(space)
+        check(lib.argand_cell_fit_for(native, cell_size(grid), options, out))
     return _sampled(out)
+
+
+def cell_shape(character, width, height):
+    """How much of each pixel of a cell a character covers, as bytes row by row from the upper left, 0 to 255.
+
+    Lines, blocks, shades, dots, sextants, octants and wedges are geometry and no letters: a host that draws its own cells
+    draws them from here, so that they meet. None for a character that a font draws. Give one that is two columns wide the
+    width of both."""
+    scalar, drawn = ord(character), ffi.new("bool *")
+    check(lib.argand_cell_shape(scalar, width, height, ffi.NULL, 0, drawn))
+    if not drawn[0]:
+        return None
+    coverage = ffi.new("uint8_t[]", width * height)
+    check(lib.argand_cell_shape(scalar, width, height, coverage, width * height, drawn))
+    return bytes(ffi.buffer(coverage))
 
 
 @dataclass(frozen=True)

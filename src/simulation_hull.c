@@ -1,8 +1,10 @@
 #include "simulation_hull_internal.h"
 #include "allocator.h"
+#include <stdlib.h>
 #include <string.h>
 
 ARGAND_DECLARE_ALIGNMENT(ArgandHull);
+ARGAND_DECLARE_ALIGNMENT(uint64_t);
 
 int argand_hull_orientation_2d(ArgandPoint a, ArgandPoint b, ArgandPoint c)
 {
@@ -42,14 +44,19 @@ static ArgandPoint project(ArgandVec3 v, unsigned component)
     return (ArgandPoint){coordinates[(component+1)%3],coordinates[(component+2)%3]};
 }
 
-static bool supporting_face(const ArgandHullGeometry *mesh, size_t face)
+/* What checking a geometry needs: a flag for each vertex and the directed edges, three to a triangle. */
+typedef struct HullScratch {
+    bool *flags;
+    uint64_t *edges;
+} HullScratch;
+
+static bool supporting_face(const ArgandHullGeometry *mesh, size_t face, bool *planar)
 {
     const uint32_t *indices = mesh->triangles[face].indices;
     const ArgandVec3 a = mesh->vertices[indices[0]], b = mesh->vertices[indices[1]];
     const ArgandVec3 c = mesh->vertices[indices[2]];
     ArgandSpatialExact normal[3];
     argand_hull_normal(a,b,c,normal);
-    bool planar[ARGAND_HULL_MAX_VERTICES];
     bool has_inside = false;
     for (size_t i=0;i<mesh->vertex_count;++i) {
         ArgandSpatialExact offset[3], score;
@@ -76,24 +83,35 @@ static bool supporting_face(const ArgandHullGeometry *mesh, size_t face)
     return true;
 }
 
-static bool closed_boundary(const ArgandHullGeometry *mesh)
+static int compare_edges(const void *a, const void *b)
+{
+    const uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return (x>y)-(x<y);
+}
+
+static bool closed_boundary(const ArgandHullGeometry *mesh, const HullScratch *scratch)
 {
     /* Each winding must traverse an edge once in each direction. */
-    uint8_t edges[ARGAND_HULL_MAX_VERTICES][ARGAND_HULL_MAX_VERTICES] = {{0}};
-    bool used[ARGAND_HULL_MAX_VERTICES] = {false};
+    const size_t count = 3*mesh->triangle_count;
+    uint64_t *edges = scratch->edges;
+    bool *used = scratch->flags;
+    memset(used,0,mesh->vertex_count*sizeof(*used));
     for (size_t i=0;i<mesh->triangle_count;++i) {
         const uint32_t *v = mesh->triangles[i].indices;
         for (unsigned j=0;j<3;++j) {
             const uint32_t a = v[j], b = v[(j+1)%3];
-            if (a>=mesh->vertex_count || b>=mesh->vertex_count || a==b || edges[a][b]) return false;
-            edges[a][b] = 1;
+            if (a>=mesh->vertex_count || b>=mesh->vertex_count || a==b) return false;
+            edges[3*i+j] = (uint64_t)a<<32|b;
             used[a] = true;
         }
     }
-    for (size_t i=0;i<mesh->vertex_count;++i) {
+    for (size_t i=0;i<mesh->vertex_count;++i)
         if (!used[i]) return false;
-        for (size_t j=0;j<i;++j)
-            if (edges[i][j]!=edges[j][i]) return false;
+    qsort(edges,count,sizeof(*edges),compare_edges);
+    for (size_t i=0;i<count;++i) {
+        if (i && edges[i]==edges[i-1]) return false;
+        const uint64_t back = edges[i]<<32|edges[i]>>32;
+        if (!bsearch(&back,edges,count,sizeof(*edges),compare_edges)) return false;
     }
     return true;
 }
@@ -129,8 +147,8 @@ static double centering_axis(double min, double max)
     return 0;
 }
 
-static ArgandResult measure_geometry(const ArgandHullGeometry *mesh, ArgandHullMeasure *measure,
-                                     ArgandVec3 *origin)
+static ArgandResult measure_geometry(const ArgandHullGeometry *mesh, const HullScratch *scratch,
+                                     ArgandHullMeasure *measure, ArgandVec3 *origin)
 {
     ArgandVec3 min = mesh->vertices[0], max = min;
     for (size_t i=0;i<mesh->vertex_count;++i) {
@@ -143,9 +161,9 @@ static ArgandResult measure_geometry(const ArgandHullGeometry *mesh, ArgandHullM
             if (a.x==b.x && a.y==b.y && a.z==b.z) return ARGAND_RESULT_INVALID_ARGUMENT;
         }
     }
-    if (!closed_boundary(mesh)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (!closed_boundary(mesh,scratch)) return ARGAND_RESULT_INVALID_ARGUMENT;
     for (size_t i=0;i<mesh->triangle_count;++i) {
-        if (!supporting_face(mesh,i)) return ARGAND_RESULT_INVALID_ARGUMENT;
+        if (!supporting_face(mesh,i,scratch->flags)) return ARGAND_RESULT_INVALID_ARGUMENT;
         const uint32_t *v = mesh->triangles[i].indices;
         argand_hull_measure_tetra(measure,mesh->vertices[0],mesh->vertices[v[0]],
                                   mesh->vertices[v[1]],mesh->vertices[v[2]]);
@@ -159,39 +177,70 @@ ArgandResult argand_hull_create(const ArgandAllocator *allocator, const ArgandHu
     ArgandAllocator resolved;
     if (!geometry || !out || !geometry->vertices || !geometry->triangles ||
         !argand_allocator_get(allocator,&resolved)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (geometry->vertex_count>ARGAND_HULL_MAX_VERTICES || geometry->triangle_count>ARGAND_HULL_MAX_TRIANGLES)
+    const size_t vertices = geometry->vertex_count, triangles = geometry->triangle_count;
+    if (vertices>(geometry->max_vertices ? geometry->max_vertices : ARGAND_HULL_MAX_VERTICES) ||
+        triangles>(geometry->max_triangles ? geometry->max_triangles : ARGAND_HULL_MAX_TRIANGLES))
         return ARGAND_RESULT_OUT_OF_RANGE;
-    if (geometry->vertex_count<4 || geometry->triangle_count<4) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (vertices<4 || triangles<4) return ARGAND_RESULT_INVALID_ARGUMENT;
 
-    fenv_t saved;
-    if (!argand_begin_standard_fp(&saved)) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
-    ArgandHullMeasure measure = {0};
-    ArgandVec3 origin = {0}, points[ARGAND_HULL_MAX_VERTICES];
-    double volume = 0;
-    ArgandResult status = measure_geometry(geometry,&measure,&origin);
-    if (status == ARGAND_RESULT_OK) {
-        ArgandSpatialExact six;
-        argand_spatial_exact_number(&six,6,0);
-        volume = argand_spatial_exact_quotient(&measure.six_volume,&six);
-        if (!volume) status = ARGAND_RESULT_OUT_OF_RANGE;
-        for (size_t i=0;i<geometry->vertex_count;++i) {
-            const ArgandVec3 p = geometry->vertices[i];
-            points[i] = (ArgandVec3){p.x-origin.x,p.y-origin.y,p.z-origin.z};
-        }
+    /* A closed boundary has an even number of triangles, and a convex one half as many vertices and two more.
+     * Refusing far more of them here bounds the sizes below. */
+    if (vertices>triangles+2 || triangles%2) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const size_t each = sizeof(ArgandVec3)+sizeof(ArgandHullTriangle)+3*sizeof(uint64_t)+sizeof(bool);
+    if (triangles>(SIZE_MAX-sizeof(ArgandHull))/each-2) return ARGAND_RESULT_ALLOCATION_FAILED;
+    uint64_t stock_edges[3*ARGAND_HULL_MAX_TRIANGLES];
+    bool stock_flags[ARGAND_HULL_MAX_VERTICES];
+    HullScratch scratch = {stock_flags,stock_edges};
+    const bool large = vertices>ARGAND_HULL_MAX_VERTICES || triangles>ARGAND_HULL_MAX_TRIANGLES;
+    const size_t scratch_bytes = 3*triangles*sizeof(uint64_t)+vertices*sizeof(bool);
+    if (large) {
+        scratch.edges = argand_allocate(&resolved,scratch_bytes,ARGAND_ALIGNMENT(uint64_t));
+        if (!scratch.edges) return ARGAND_RESULT_ALLOCATION_FAILED;
+        scratch.flags = (bool *)(scratch.edges+3*triangles);
     }
-    status = argand_simulation_finish(&saved,status);
+    fenv_t saved;
+    ArgandResult status = argand_begin_standard_fp(&saved) ? ARGAND_RESULT_OK : ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
+    ArgandHullMeasure measure = {0};
+    ArgandVec3 origin = {0};
+    double volume = 0;
+    if (status == ARGAND_RESULT_OK) {
+        status = measure_geometry(geometry,&scratch,&measure,&origin);
+        if (status == ARGAND_RESULT_OK) {
+            ArgandSpatialExact six;
+            argand_spatial_exact_number(&six,6,0);
+            volume = argand_spatial_exact_quotient(&measure.six_volume,&six);
+            if (!volume) status = ARGAND_RESULT_OUT_OF_RANGE;
+        }
+        status = argand_simulation_finish(&saved,status);
+    }
+    if (large) argand_release(&resolved,scratch.edges,scratch_bytes,ARGAND_ALIGNMENT(uint64_t));
     if (status != ARGAND_RESULT_OK) return status;
 
-    ArgandHull *hull = argand_allocate(&resolved,sizeof(*hull),ARGAND_ALIGNMENT(ArgandHull));
+    const size_t bytes = sizeof(ArgandHull)+vertices*sizeof(ArgandVec3)+triangles*sizeof(ArgandHullTriangle);
+    ArgandHull *hull = argand_allocate(&resolved,bytes,ARGAND_ALIGNMENT(ArgandHull));
     if (!hull) return ARGAND_RESULT_ALLOCATION_FAILED;
     hull->allocator = resolved;
-    hull->vertex_count = geometry->vertex_count;
-    hull->triangle_count = geometry->triangle_count;
+    hull->bytes = bytes;
+    hull->vertex_count = vertices;
+    hull->triangle_count = triangles;
+    hull->vertices = (ArgandVec3 *)(hull+1);
+    hull->triangles = (ArgandHullTriangle *)(hull->vertices+vertices);
     hull->volume = volume;
     hull->origin = origin;
     argand_spatial_exact_copy(&hull->six_volume,&measure.six_volume);
-    memcpy(hull->vertices,points,hull->vertex_count*sizeof(hull->vertices[0]));
-    memcpy(hull->triangles,geometry->triangles,hull->triangle_count*sizeof(hull->triangles[0]));
+    memcpy(hull->triangles,geometry->triangles,triangles*sizeof(hull->triangles[0]));
+    status = ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
+    if (argand_begin_standard_fp(&saved)) {
+        for (size_t i=0;i<vertices;++i) {
+            const ArgandVec3 p = geometry->vertices[i];
+            hull->vertices[i] = (ArgandVec3){p.x-origin.x,p.y-origin.y,p.z-origin.z};
+        }
+        status = argand_simulation_finish(&saved,ARGAND_RESULT_OK);
+    }
+    if (status != ARGAND_RESULT_OK) {
+        argand_hull_destroy(hull);
+        return status;
+    }
     *out = hull;
     return ARGAND_RESULT_OK;
 }
@@ -200,7 +249,7 @@ void argand_hull_destroy(ArgandHull *hull)
 {
     if (!hull) return;
     const ArgandAllocator allocator = hull->allocator;
-    argand_release(&allocator,hull,sizeof(*hull),ARGAND_ALIGNMENT(ArgandHull));
+    argand_release(&allocator,hull,hull->bytes,ARGAND_ALIGNMENT(ArgandHull));
 }
 
 bool argand_simulation_valid_body(const ArgandFloatingBody *body)

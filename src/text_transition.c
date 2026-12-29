@@ -62,6 +62,8 @@ static const Identity identities[] = {
     {"zipper-type", "Alternate glyphs close in from above and below like a zipper.", 1, 24},
 };
 #define IDENTITY_COUNT (sizeof(identities) / sizeof(*identities))
+/* What stands in the place of a formula where the letters follow a path. */
+static const Identity path_identity = {NULL, NULL, 1, 0};
 
 typedef struct Glyph { char bytes[4]; uint8_t count; } Glyph;
 
@@ -88,8 +90,18 @@ struct ArgandTextTransition {
     ArgandTimeUs start_us;
     ArgandTextTransitionInk ink_fn;
     void *ink_user;
+    bool keep_spans;
+    struct PathRun *path;           /* A transition of text_transition_path.c, or NULL. */
 };
 typedef struct ArgandTextTransition Run;
+
+struct PathRun {
+    size_t index;
+    bool inked, scramble;           /* An ink of the options' own; their alphabet runs through the letters. */
+    ArgandTextTransitionPathTune tune;
+    ArgandTextTransitionPathStore store;
+    ArgandByteView alphabet[MAX_ALPHABET];
+};
 
 /* ---- text ---- */
 
@@ -178,11 +190,12 @@ static double eased(ArgandEasing easing, double p)
     return out;
 }
 
-/* Easing by index: linear ease-in ease-out smooth smoother sine step cubic back bounce. */
+/* Easing by index: linear ease-in ease-out smooth smoother sine step cubic back bounce spring. */
 static double ease(const Run *q, double p)
 {
     static const ArgandEasing stock[] = {ARGAND_LINEAR, ARGAND_EASE_IN, ARGAND_EASE_OUT, ARGAND_SMOOTH, ARGAND_SMOOTHER,
-                                         ARGAND_SINE, ARGAND_STEP_END, ARGAND_CUBIC_IN_OUT, ARGAND_LINEAR, ARGAND_BOUNCE_OUT};
+                                         ARGAND_SINE, ARGAND_STEP_END, ARGAND_CUBIC_IN_OUT, ARGAND_LINEAR, ARGAND_BOUNCE_OUT,
+                                         ARGAND_SPRING};
     double out = p;
     if (q->easing == 8) argand_ease_back_out(q->overshoot, clamp(p, 0, 1), &out);
     else out = eased(stock[q->easing], p);
@@ -223,6 +236,7 @@ static ArgandResult point_index(const Run *q, const ArgandTextEffectSample *samp
 ArgandResult argand_text_transition_schedule(void *context, const ArgandTextEffectSample *sample, ArgandTextSlot *slot)
 {
     if (!context || !sample || !slot) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (((const Run *)context)->path) return ARGAND_RESULT_INVALID_ARGUMENT;
     int i;
     const ArgandResult r = point_index(context, sample, &i);
     if (r) return r;
@@ -735,6 +749,67 @@ static ArgandResult paint_transform(Run *q, int i, const ArgandTextEffectSample 
     return ARGAND_RESULT_OK;
 }
 
+/* ---- letters on a path ---- */
+
+/* The path is the effect's own; what is left to lay on is an ink or a hue of the options, and the text's own colors over a span's. */
+static ArgandResult path_ink(const Run *q, int i, const ArgandTextEffectSample *sample, ArgandTextPose *pose)
+{
+    const double hue = q->hue_spread * sample->travel;
+    if (!q->path->inked) {
+        pose->hue_degrees += hue;
+        pose->own_style = true;
+        return ARGAND_RESULT_OK;
+    }
+    pose->recolor = true;
+    pose->color = (ArgandCellStyle){.foreground = hue_shift(q->ink, hue), .background = {0}};
+    if (!q->ink_fn) return ARGAND_RESULT_OK;
+    double alpha = 1;
+    const ArgandResult r = ink_of(q, i, sample->elapsed_us, 0, hue, &pose->color.foreground, &alpha);
+    if (r == ARGAND_RESULT_OK) pose->opacity = clamp(pose->opacity * alpha, 0, 1);
+    return r;
+}
+
+static void path_effect(Run *q, ArgandTextEffect *effect)
+{
+    *effect = (ArgandTextEffect){.visibility = q->hide ? ARGAND_TEXT_HIDE : ARGAND_TEXT_REVEAL, .seed = q->seed, .hue = ARGAND_TEXT_HUE_OKLAB,
+                                 .transform = argand_text_transition_transform, .context = q, .transform_all = true};
+    if (q->local) {
+        effect->visibility = ARGAND_TEXT_VISIBLE;
+        return;
+    }
+    effect->delay_us = q->delay_us;
+    effect->schedule = (ArgandTrackSchedule){.jitter_us = q->jitter_us, .batch_size = (uint64_t)q->batch, .seed = q->seed};
+    effect->order_reverse = q->reverse;
+    effect->trails = (ArgandTextTrails){.count = (uint32_t)q->trail_length, .spacing_us = 40000, .decay = .5};
+    if (q->path->scramble)
+        effect->glyphs = (ArgandTextGlyphEffect){.kind = ARGAND_TEXT_SCRAMBLE, .alphabet = q->path->alphabet, .count = (size_t)q->alphabet_count,
+                                                 .interval_us = (ArgandTimeUs)(1000000 / q->scramble_hz)};
+    argand_text_transition_path_lay_(q->path->index, &q->path->tune, &q->path->store, effect);
+}
+
+/* What the options change in the stock's data; what they leave alone stays the stock's. */
+static void tune_path(Run *q, const ArgandTextTransitionOptions *o)
+{
+    static const ArgandEasing easings[] = {ARGAND_LINEAR, ARGAND_LINEAR, ARGAND_EASE_IN, ARGAND_EASE_OUT, ARGAND_SMOOTHER, ARGAND_SINE,
+                                           ARGAND_STEP_END, ARGAND_CUBIC_IN_OUT, ARGAND_SPRING, ARGAND_BOUNCE_OUT, ARGAND_SPRING};
+    const uint32_t set = o->set;
+    ArgandTextTransitionPathTune *tune = &q->path->tune;
+    *tune = (ArgandTextTransitionPathTune){.across = q->scatter / 8, .down = q->distance / 13,
+        .turned = set & ARGAND_TEXT_TRANSITION_SET_CYCLES, .turns = (int32_t)floor(q->cycles + .5),
+        .eased = o->easing != ARGAND_TEXT_TRANSITION_EASE_SMOOTH, .easing = easings[o->easing],
+        .timed = set & ARGAND_TEXT_TRANSITION_SET_DURATION, .duration_us = q->duration_us ? q->duration_us : 1,
+        .staggered = set & ARGAND_TEXT_TRANSITION_SET_STAGGER, .stagger_us = q->stagger_us, .random = o->random_order};
+    /* The formulas' stock is not a path's. */
+    if (set & ARGAND_TEXT_TRANSITION_SET_WIND) tune->wind = q->wind;
+    if (set & ARGAND_TEXT_TRANSITION_SET_VARIATION) tune->variation = q->variation;
+    if (!(set & ARGAND_TEXT_TRANSITION_SET_HUE_SPREAD)) q->hue_spread = 0;
+    if (!(set & ARGAND_TEXT_TRANSITION_SET_TRAILS)) q->trail_length = 0;
+    q->path->inked = o->ink.alpha || o->ink_at;
+    q->path->scramble = (o->alphabet.count || set & ARGAND_TEXT_TRANSITION_SET_SCRAMBLE) && q->scramble_hz > 0;
+    for (int k = 0; k < q->alphabet_count; ++k)
+        q->path->alphabet[k] = (ArgandByteView){q->alphabet[k].bytes, q->alphabet[k].count};
+}
+
 ArgandResult argand_text_transition_transform(void *context, const ArgandTextEffectSample *sample, ArgandTextPose *pose)
 {
     if (!context || !sample || !pose) return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -742,6 +817,8 @@ ArgandResult argand_text_transition_transform(void *context, const ArgandTextEff
     int i;
     const ArgandResult r = point_index(q, sample, &i);
     if (r) return r;
+    pose->keep_spans = q->keep_spans;
+    if (q->path) return path_ink(q, i, sample, pose);
     if (q->phase_model == ARGAND_TEXT_TRANSITION_SOURCE_PAINT) return paint_transform(q, i, sample, pose);
     return sample->trail ? pose_echo(q, sample, pose) : pose_main(q, i, sample, pose);
 }
@@ -749,6 +826,10 @@ ArgandResult argand_text_transition_transform(void *context, const ArgandTextEff
 ArgandResult argand_text_transition_effect(ArgandTextTransition *q, ArgandTextEffect *effect)
 {
     if (!q || !effect) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (q->path) {
+        path_effect(q, effect);
+        return ARGAND_RESULT_OK;
+    }
     const int paint = q->phase_model == ARGAND_TEXT_TRANSITION_SOURCE_PAINT;
     *effect = (ArgandTextEffect){
         .visibility = q->hide ? ARGAND_TEXT_HIDE : ARGAND_TEXT_REVEAL,
@@ -764,12 +845,17 @@ ArgandResult argand_text_transition_effect(ArgandTextTransition *q, ArgandTextEf
 
 /* ---- enumeration ---- */
 
-size_t argand_text_transition_count(void) { return IDENTITY_COUNT; }
+size_t argand_text_transition_count(void) { return IDENTITY_COUNT + argand_text_transition_path_count_(); }
 
 ArgandResult argand_text_transition_info(size_t index, ArgandTextTransitionInfo *out)
 {
     if (!out) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (index >= IDENTITY_COUNT) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (index >= argand_text_transition_count()) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (index >= IDENTITY_COUNT) {
+        *out = (ArgandTextTransitionInfo){.profile = ARGAND_TEXT_TRANSITION_SEQUENCED, .path = true};
+        argand_text_transition_path_info_(index - IDENTITY_COUNT, &out->name, &out->description);
+        return ARGAND_RESULT_OK;
+    }
     const Identity *d = &identities[index];
     *out = (ArgandTextTransitionInfo){.name = d->name, .description = d->description,
                                       .profile = d->profile ? ARGAND_TEXT_TRANSITION_SEQUENCED : ARGAND_TEXT_TRANSITION_SCATTERED,
@@ -781,8 +867,9 @@ ArgandResult argand_text_transition_info(size_t index, ArgandTextTransitionInfo 
 ArgandResult argand_text_transition_find(const char *name, size_t *index)
 {
     if (!name || !index) return ARGAND_RESULT_INVALID_ARGUMENT;
-    for (size_t i = 0; i < IDENTITY_COUNT; ++i)
-        if (!strcmp(name, identities[i].name)) {
+    ArgandTextTransitionInfo info;
+    for (size_t i = 0; argand_text_transition_info(i, &info) == ARGAND_RESULT_OK; ++i)
+        if (!strcmp(name, info.name)) {
             *index = i;
             return ARGAND_RESULT_OK;
         }
@@ -796,7 +883,7 @@ static int finite_in(double v, double lo, double hi) { return v == v && v >= lo 
 static ArgandResult validate(const ArgandTextTransitionOptions *o)
 {
     if (o->set & ~(uint32_t)0xfff) return ARGAND_RESULT_INVALID_ARGUMENT;
-    if ((unsigned)o->easing > ARGAND_TEXT_TRANSITION_EASE_BOUNCE || (unsigned)o->model > ARGAND_TEXT_TRANSITION_SOURCE_PAINT)
+    if ((unsigned)o->easing > ARGAND_TEXT_TRANSITION_EASE_SPRING || (unsigned)o->model > ARGAND_TEXT_TRANSITION_SOURCE_PAINT)
         return ARGAND_RESULT_INVALID_ARGUMENT;
     if ((o->alphabet.count && !o->alphabet.data) || (o->ink_user && !o->ink_at)) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (o->duration_us > 60000000 || o->delay_us > 60000000 || o->stagger_us > 10000000 || o->jitter_us > 10000000 ||
@@ -816,9 +903,9 @@ static ArgandResult validate(const ArgandTextTransitionOptions *o)
 /* Block layout: the record, then each array, 8-byte aligned. */
 static size_t up8(size_t n) { return (n + 7) & ~(size_t)7; }
 
-typedef struct Layout { size_t points, rank, at_byte, column, row, run, shown, order, keys, total; } Layout;
+typedef struct Layout { size_t points, rank, at_byte, column, row, run, shown, order, keys, path, total; } Layout;
 
-static Layout layout_of(size_t count, size_t text_bytes)
+static Layout layout_of(size_t count, size_t text_bytes, bool path)
 {
     Layout l;
     size_t at = up8(sizeof(Run));
@@ -831,6 +918,7 @@ static Layout layout_of(size_t count, size_t text_bytes)
     l.shown = at; at += up8(count * sizeof(Glyph));
     l.order = at; at += up8(count * 2 * sizeof(int));
     l.keys = at; at += up8(count * sizeof(double));
+    l.path = at; at += path ? up8(sizeof(struct PathRun)) : 0;
     l.total = at;
     return l;
 }
@@ -846,7 +934,7 @@ ArgandResult argand_text_transition_measure_(const char *name, ArgandByteView te
     if (text.count > (size_t)MAX_POINTS * 4) return ARGAND_RESULT_OUT_OF_RANGE;
     const int count = decode(text.data, text.count, NULL, 0);
     if (count > MAX_POINTS) return ARGAND_RESULT_OUT_OF_RANGE;
-    *bytes = layout_of((size_t)count, text.count).total;
+    *bytes = layout_of((size_t)count, text.count, index >= IDENTITY_COUNT).total;
     return ARGAND_RESULT_OK;
 }
 
@@ -904,11 +992,12 @@ ArgandResult argand_text_transition_build_(void *memory, size_t bytes, const cha
     const ArgandTextTransitionOptions stock = {0};
     const ArgandTextTransitionOptions *o = options ? options : &stock;
     const int count = decode(text.data, text.count, NULL, 0);
-    const Layout l = layout_of((size_t)count, text.count);
+    const bool path = index >= IDENTITY_COUNT;
+    const Layout l = layout_of((size_t)count, text.count, path);
     char *base = memory;
     memset(base, 0, l.total);
     Run *q = memory;
-    const Identity *identity = &identities[index];
+    const Identity *identity = path ? &path_identity : &identities[index];
     const int p = identity->profile;
     q->identity = identity;
     q->points = (uint32_t *)(void *)(base + l.points);
@@ -923,7 +1012,7 @@ ArgandResult argand_text_transition_build_(void *memory, size_t bytes, const cha
     q->y = o->position.y;
     q->width = o->width ? (int)o->width : 100;
     q->batch = o->batch ? (int)o->batch : 1;
-    static const int easings[] = {3, 0, 1, 2, 4, 5, 6, 7, 8, 9};
+    static const int easings[] = {3, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10};
     q->easing = easings[o->easing];
     const uint32_t set = o->set;
 #define PICK(bit, member, stock_value) ((set & ARGAND_TEXT_TRANSITION_SET_##bit) ? (o->member) : (stock_value))
@@ -952,12 +1041,18 @@ ArgandResult argand_text_transition_build_(void *memory, size_t bytes, const cha
     q->ink = o->ink.alpha ? o->ink : (ArgandRgba){0x71, 0xc2, 0xbc, 255};
     q->ink_fn = o->ink_at;
     q->ink_user = o->ink_user;
+    q->keep_spans = o->keep_spans;
     if (o->alphabet.count) q->alphabet_count = decode(o->alphabet.data, o->alphabet.count, q->alphabet_points, MAX_ALPHABET);
     else
         for (const char *a = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; *a; ++a) q->alphabet_points[q->alphabet_count++] = (uint8_t)*a;
     for (int k = 0; k < q->alphabet_count; ++k) {
         q->alphabet[k] = encode(q->alphabet_points[k]);
         q->alphabet_columns[k] = columns_of((ArgandByteView){q->alphabet[k].bytes, q->alphabet[k].count});
+    }
+    if (path) {
+        q->path = (struct PathRun *)(void *)(base + l.path);
+        q->path->index = index - IDENTITY_COUNT;
+        tune_path(q, o);
     }
     /* Code points, the point of each byte, the layout and the ranks. */
     q->text_bytes = text.count;

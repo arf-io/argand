@@ -83,6 +83,6 @@
  {"op": "progress", "id": "disk-bar", "parent": "disk-col", "value": 0, "maximum": 1000, "filled": {"foreground": "#3a7d9c", "background": "#0f232e"}, "remaining": {"foreground": "#1b3845", "background": "#0f232e"}, "ramp": {"kind": "eighths-right"}},
 
  {"op": "box", "id": "foot", "parent": "page", "kind": "row", "gap": 2, "items": [{"growColumns": true}, {"columns": {"min": 24, "max": 44, "bounded": true}, "growColumns": true}]},
- {"op": "label", "id": "hint", "parent": "foot", "text": "reading the machine…", "foreground": "#5a8491"},
+ {"op": "label", "id": "hint", "keys": true, "parent": "foot", "text": "reading the machine…", "foreground": "#5a8491"},
  {"op": "label", "id": "notice", "parent": "foot", "text": "", "foreground": "#d9c08a", "align": "end"}
 ]}

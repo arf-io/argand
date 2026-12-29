@@ -11,15 +11,19 @@ steps is the document's array of commands (JSON text); live is its live data
 before every frame with the scene and its time in microseconds.
 
 The document is drawn at its designed size, centred in the terminal. Keys,
-text, paste, the pointer and the wheel go to the scene; Ctrl+Q and Ctrl+C
-leave. Headless:
+text, paste, the pointer and the wheel go to the scene. Ctrl+C copies what is
+selected in it; with nothing selected it leaves, and so does Ctrl+Q. In a
+terminal of a kind that knows more than the least, a copy goes to its
+clipboard and the document's links can be opened; one that answers that it has
+pixels gets the document's pictures with them. Headless:
 
     python3 main.py --seconds S [--fps N] [--dump PATH]
 
-runs frame k at round(k * 1e6 / N) microseconds (N defaults to 30) while that
+runs frame k at round(k * 1e6 / N) microseconds (N defaults to 60) while that
 is within S, the live data's clock showing midnight, 1 January 1970, plus the
 scene's time, and writes the last frame to PATH, one line per cell:
-x y scalar fg bg lead, colours flattened over black. Every Argand Stage export, in
+x y scalar fg bg lead, colours flattened over black, and how its letters look
+where they are not plain. Every Argand Stage export, in
 every language, writes the same cells for the same screen.
 """
 
@@ -31,6 +35,7 @@ import time
 
 from argand import Component, NativeError, Tree
 from argand.blend import composite_rgba
+from argand.clipboard import clipboard_key
 from argand.raw import ffi, lib
 from argand.scene import Scene, SceneError, SceneFeeds
 
@@ -74,8 +79,10 @@ def dump_frame(frame, path):
                 lib.argand_utf8_decode(cell.glyph, offset, scalar)
                 glyph = scalar[0]
             flat = _over(bg, foreground)
-            lines.append("%d %d %d %d %d %d\n" % (x, y, glyph, flat[0] << 16 | flat[1] << 8 | flat[2],
-                                                  bg[0] << 16 | bg[1] << 8 | bg[2], 1 if lead else 0))
+            # How its letters look, only where they are not plain.
+            letters = " %d" % cell.letters if cell.letters else ""
+            lines.append("%d %d %d %d %d %d%s\n" % (x, y, glyph, flat[0] << 16 | flat[1] << 8 | flat[2],
+                                                    bg[0] << 16 | bg[1] << 8 | bg[2], 1 if lead else 0, letters))
     with open(path, "w") as out:
         out.writelines(lines)
 
@@ -110,11 +117,17 @@ class _Stage(Component):
         if event.phase != lib.ARGAND_EVENT_TARGET:
             return
         kind = event.kind
+        pastes = False
         if kind == lib.ARGAND_EVENT_KEY:
-            key, modifiers, _ = event.key
-            if modifiers & lib.ARGAND_MOD_CONTROL and key in (ord("q"), ord("c")):
-                self.app.quit = True
+            key, modifiers, state = event.key
+            if modifiers & lib.ARGAND_MOD_CONTROL and key in (ord("q"), ord("c")) and state != lib.ARGAND_KEY_RELEASE:
+                selected = ffi.new("ArgandEvent *", {"kind": lib.ARGAND_EVENT_COPY, "at": event._event.at})
+                if key == ord("q") or not self.app.dispatch(selected, event):
+                    self.app.quit = True
+                else:
+                    event.consume()
                 return
+            pastes = clipboard_key(key, modifiers=modifiers, state=state) == lib.ARGAND_EVENT_PASTE
         native = ffi.new("ArgandEvent *", event._event[0])
         if kind in (lib.ARGAND_EVENT_POINTER_DOWN, lib.ARGAND_EVENT_POINTER_MOVE, lib.ARGAND_EVENT_POINTER_UP):
             native.data.pointer.position.x -= self.origin[0]
@@ -122,14 +135,16 @@ class _Stage(Component):
         elif kind == lib.ARGAND_EVENT_WHEEL:
             native.data.wheel.position.x -= self.origin[0]
             native.data.wheel.position.y -= self.origin[1]
-        used = self.app.dispatch(native)
+        used = self.app.dispatch(native, event)
         if kind == lib.ARGAND_EVENT_POINTER_DOWN:
             event.take_capture()
         elif kind == lib.ARGAND_EVENT_POINTER_UP:
             event._reply.capture = lib.ARGAND_CAPTURE_RELEASE
-        # A key that types a character is left unconsumed so its text follows, unless the screen used the key itself.
-        if used or not (kind == lib.ARGAND_EVENT_KEY and 0x20 <= event.key[0] < 0x110000 and event.key[0] != 0x7F and
-                not event.key[1] & (lib.ARGAND_MOD_ALT | lib.ARGAND_MOD_CONTROL | lib.ARGAND_MOD_SUPER)):
+        # A key that types a character is left unconsumed so its text follows, unless the screen used the key itself, and
+        # a paste key that nothing used so that the host pastes.
+        types = (kind == lib.ARGAND_EVENT_KEY and 0x20 <= event.key[0] < 0x110000 and event.key[0] != 0x7F and
+                 not event.key[1] & (lib.ARGAND_MOD_ALT | lib.ARGAND_MOD_CONTROL | lib.ARGAND_MOD_SUPER))
+        if used or not (types or pastes):
             event.consume()
         event.invalidate()
 
@@ -176,14 +191,21 @@ class App:
         self.scene.advance(now, lib.ARGAND_MOTION_FULL)
         self._render()
 
-    def dispatch(self, native):
-        """Route a native event into the screen; True when the screen consumed it."""
-        policy = ffi.new("ArgandDispatchPolicy *", {"traverse_focus": True})
+    def dispatch(self, native, event):
+        """Route a native event into the screen; True when the screen consumed it. What the screen copies is copied for
+        the host too, through the event around it."""
+        policy = ffi.new("ArgandDispatchPolicy *", {"traverse_focus": True, "clipboard": True})
         result = ffi.new("ArgandDispatchResult *")
         scene = self.scene
         with scene._lock:
             status = lib.argand_scene_dispatch(scene._handle(), native, ffi.new("ArgandByteView *")[0], policy, result)
             scene._after()
+        if status == lib.ARGAND_RESULT_OK and result.copied:
+            event.copy(scene.tree.copied)
+        # A press on a hint, as "n next", presses its key around the screen: this program hears it as from the keyboard.
+        hint = scene.tree.take_pressed_key()
+        if hint is not None:
+            event.press_key(hint)
         # A press focuses what it lands on, when that takes focus.
         if native.kind == lib.ARGAND_EVENT_POINTER_DOWN:
             hit = ffi.new("ArgandNodeId *")
@@ -217,9 +239,13 @@ class App:
         options = ffi.new("ArgandPosixHostOptions *", {
             "input_fd": 0, "output_fd": 1, "matte": {"red": 0, "green": 0, "blue": 0, "alpha": 255},
             "palette": {"colors": indexed, "count": lib.ARGAND_XTERM256_COLORS}, "motion": lib.ARGAND_MOTION_FULL,
-            "output_timeout_ms": 250, "alternate_screen": True, "hide_cursor": True, "report_focus": True,
+            "output_timeout_ms": 5000, "alternate_screen": True, "hide_cursor": True, "report_focus": True,
             "catch_signals": True})
         options.capabilities = report.capabilities
+        options.color_reason, options.ask_color = report.color_reason, report.ask_color
+        options.capabilities.clipboard = options.capabilities.links = report.extensions
+        # Pictures: with its own pixels where the terminal says it can, else with characters.
+        options.capabilities.pictures.way = lib.ARGAND_PICTURES_ASK if report.extensions else lib.ARGAND_PICTURES_CHARACTERS
         host = ffi.new("ArgandPosixHost **")
         if lib.argand_posix_host_open(tree._handle(), 0, ffi.NULL, options, host) != lib.ARGAND_RESULT_OK:
             print(f"{self.title}: could not open the terminal", file=sys.stderr)
@@ -234,12 +260,14 @@ class App:
             # At the end of a synchronized frame tmux paints its whole pane again: it gets the changes alone.
             lib.argand_posix_host_tune(host[0], ffi.new("ArgandPosixHostTuning *",
                                                         {"hover": True, "color_tolerance": 1, "unsynchronized": "TMUX" in os.environ}))
-            policy = ffi.new("ArgandDispatchPolicy *", {"traverse_focus": False})
+            policy = ffi.new("ArgandDispatchPolicy *", {"clipboard": True})
             step = ffi.new("ArgandPosixStep *")
             deadline = time.perf_counter()
             while not self.quit:
                 now = time.monotonic_ns() // 1000 - epoch
                 try:
+                    # Pictures in the scene keep their shape by the cells of this terminal.
+                    self.scene.tree.set_cell_pixels(tree.cell_pixels)
                     self.step(now)
                 except SceneError as problem:
                     print(f"{self.title}: {problem.explanation}", file=sys.stderr)

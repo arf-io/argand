@@ -5,6 +5,10 @@ This product is licensed under the Apache License, Version 2.0 (see
 LICENSE). It includes the third-party material below, which keeps its own
 terms.
 
+The files in src/integer may be used, as you choose, under the GNU General
+Public License, version 2 only (src/integer/LICENSE-GPL-2.0.txt), or under the
+Apache License, Version 2.0: SPDX-License-Identifier: GPL-2.0-only OR Apache-2.0.
+
 fdlibm (Freely Distributable LIBM)
 ----------------------------------
 The files in src/fdlibm are adapted from fdlibm 5.3

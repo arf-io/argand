@@ -23,5 +23,5 @@
   "data": [{"y":4,"color":"#f0434f"},{"y":7,"color":"#c465f5"},{"y":5,"color":"#ff8b3d"},{"y":9,"color":"#ff5c9e"},{"y":6,"color":"#8a5be8"},{"y":3,"color":"#f0434f"}]},
  {"op": "box", "id": "foot", "parent": "page", "kind": "row", "gap": 2, "items": [{"columns": {"min": 40, "max": 40, "bounded": true}}, {"growColumns": true}]},
  {"op": "progress", "id": "load", "parent": "foot", "value": 62, "maximum": 100, "filled": {"foreground": "#ff8b3d", "background": "#281629"}, "remaining": {"foreground": "#452742", "background": "#281629"}, "ramp": {"kind": "eighths-right"}},
- {"op": "label", "id": "hint", "parent": "foot", "text": "capacity 62%   tab focus   q back", "foreground": "#9d6d90"}
+ {"op": "label", "id": "hint", "keys": true, "parent": "foot", "text": "capacity 62%   tab focus   q back", "foreground": "#9d6d90"}
 ]}

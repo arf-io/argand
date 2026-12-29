@@ -8,6 +8,24 @@ from argand.raw import lib
 
 
 class StockKeyTests(unittest.TestCase):
+    def test_every_action_of_the_library_has_its_name_here(self):
+        names = {name for name in dir(lib) if name.startswith("ARGAND_EDITOR_ACTION_")}
+        self.assertEqual({"ARGAND_EDITOR_ACTION_" + action.name for action in EditorAction}, names)
+        self.assertTrue(all(getattr(lib, "ARGAND_EDITOR_ACTION_" + action.name) == action for action in EditorAction))
+
+    def test_the_stock_map_deletes_a_word_each_way(self):
+        def press(editor, key):
+            return editor.input(Input.key(key, modifiers=lib.ARGAND_MOD_CONTROL), stock_keys())
+
+        with Editor("one two three") as editor:
+            editor.move(TextMove.DOCUMENT_END)
+            self.assertTrue(press(editor, lib.ARGAND_KEY_BACKSPACE))
+            self.assertEqual(editor.text, "one two ")
+            editor.move(TextMove.DOCUMENT_START)
+            self.assertTrue(press(editor, lib.ARGAND_KEY_DELETE))
+            self.assertNotIn("one", editor.text)
+            self.assertIn("two", editor.text)
+
     def test_the_stock_map_is_data_and_null_enables_nothing(self):
         keys = stock_keys()
         self.assertGreater(len(keys), 10)
@@ -15,6 +33,8 @@ class StockKeyTests(unittest.TestCase):
         backspace = [b for b in keys.bindings if b.key == lib.ARGAND_KEY_BACKSPACE and b.modifiers == 0]
         self.assertEqual([b.action for b in backspace], [EditorAction.DELETE_PREVIOUS])
         self.assertTrue(any(b.action == EditorAction.MOVE and b.move == TextMove.DOCUMENT_END for b in keys.bindings))
+        for action in (EditorAction.DELETE_WORD_PREVIOUS, EditorAction.DELETE_WORD_NEXT):
+            self.assertTrue(any(b.action == action for b in keys.bindings))
 
         def press(editor, key, modifiers=0, with_keys=keys):
             return editor.input(Input.key(key, modifiers=modifiers), with_keys)

@@ -6,6 +6,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(condition) do { if (!(condition)) { \
     fprintf(stderr, "prompt pointer consumer line %d: %s\n", __LINE__, #condition); \
@@ -89,6 +90,19 @@ int main(void)
     ArgandDispatchResult routed;
     OK(argand_tree_dispatch(tree, &hover, (ArgandByteView){0}, NULL, &routed));
     CHECK(at(editor, 0, 1));
+
+    /* Without a color of its own the selection is a third of the text's ink, and nothing selected draws nothing. */
+    ArgandCellView chosen, plain;
+    options.text.color = (ArgandRgba){240, 60, 60, 255};
+    OK(argand_prompt_set(tree, prompt, &options));
+    click(tree, 1, 1, 0);
+    OK(argand_frame_cell(argand_tree_frame(tree), (ArgandCellPoint){2, 1}, &plain));
+    click(tree, 4, 1, ARGAND_MOD_SHIFT);
+    OK(argand_frame_cell(argand_tree_frame(tree), (ArgandCellPoint){2, 1}, &chosen));
+    CHECK(chosen.style.background.red > plain.style.background.red + 60);
+    CHECK(chosen.style.background.green < 60 && chosen.style.background.alpha >= plain.style.background.alpha);
+    OK(argand_frame_cell(argand_tree_frame(tree), (ArgandCellPoint){5, 1}, &chosen));
+    CHECK(!memcmp(&chosen.style.background, &plain.style.background, sizeof plain.style.background));
 
     /* The selection is drawn where the pointer put it. */
     options.selection = (ArgandTint){.color = {250, 200, 40, 255}, .alpha = 1};

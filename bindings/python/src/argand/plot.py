@@ -55,6 +55,28 @@ class DigitsFace(IntEnum):
     CELLS = lib.ARGAND_DIGITS_CELLS
 
 
+class DigitsFit(IntEnum):
+    """How digits meet a box that is not of their size."""
+
+    #: In proportion: segments as large as fit, the other faces at their scale or a smaller one, and plain text where
+    #: no shape fits.
+    KEEP = lib.ARGAND_DIGITS_FIT_KEEP
+    #: The other faces take the largest scale that fits, too.
+    GROW = lib.ARGAND_DIGITS_FIT_GROW
+    #: Segments are stretched over the whole box, and the other faces are cut off.
+    FILL = lib.ARGAND_DIGITS_FIT_FILL
+
+
+class DigitsPlace(IntEnum):
+    """Where digits stand in what is left over. AUTO: the middle for segments, for GROW and for what had to become
+    smaller, else the start."""
+
+    AUTO = lib.ARGAND_DIGITS_PLACE_AUTO
+    START = lib.ARGAND_DIGITS_PLACE_START
+    MIDDLE = lib.ARGAND_DIGITS_PLACE_MIDDLE
+    END = lib.ARGAND_DIGITS_PLACE_END
+
+
 @dataclass(frozen=True)
 class PlotDatum:
     x: float
@@ -292,6 +314,9 @@ class DigitsOptions:
     ground: PlotGround = field(default_factory=PlotGround)
     cell_rule: int = CellRule.MEAN
     sample_paint: object = None
+    fit: int = DigitsFit.KEEP
+    across: int = DigitsPlace.AUTO
+    down: int = DigitsPlace.AUTO
 
     def _native(self, owner, keep):
         text, text_view = counted(self.text)
@@ -311,7 +336,7 @@ class DigitsOptions:
                       "cell": lib.argand_py_digits_cell if self.cells.cell else ffi.NULL,
                       "user": hooks.handle},
             "reveal": self.reveal._native(), "ground": self.ground._native(owner, keep),
-            "cell_rule": self.cell_rule,
+            "cell_rule": self.cell_rule, "fit": self.fit, "across": self.across, "down": self.down,
         })
         if self.sample_paint is not None:
             native.sample_paint = self.sample_paint

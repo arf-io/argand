@@ -1,14 +1,17 @@
 // The front page as a visitor uses it, in headless Chrome against the built site: it is scrolled from one part to the
 // next, the program that hangs there runs beside the page and is played where it hangs, Argand Stage shows itself and
 // opens, the characters all is drawn with are chosen, and a lost graphics context comes back.
-//   node site/test/front-page.mjs DIST_DIR [--pictures DIR]
-// It serves DIST_DIR itself on a free local port. Exits 1 with the reasons when a check fails.
+//   node site/test/front-page.mjs DIST_DIR [--only visit|stage|itself|rest] [--pictures DIR]
+// Each of these has pages of its own and can run beside the others; without --only all of them run. It serves DIST_DIR
+// itself on a free local port. Exits 1 with the reasons when a check fails.
 import {readFileSync, statSync} from 'node:fs';
 import {createServer} from 'node:http';
 import {extname, join, normalize} from 'node:path';
 import {launch, patience} from '../../tools/gallery/chrome.mjs';
 
 const dist = process.argv[2] ?? 'dist-site', pictures = process.argv.indexOf('--pictures') < 0 ? null : process.argv[process.argv.indexOf('--pictures') + 1];
+const PARTS = {visit, stage, itself, rest}, only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+if (only !== null && !Object.hasOwn(PARTS, only)) { console.error(`--only is one of ${Object.keys(PARTS).join(', ')}`); process.exit(2); }
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm',
                '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2'};
 const server = createServer((request, response) => {
@@ -57,13 +60,24 @@ const press = async (page, key, code, windowsVirtualKeyCode, text) => {
     await page.key('keyUp', {key, code, windowsVirtualKeyCode});
 };
 const still = async page => { for (let was = -1, n = 0; n < 5; await wait(100)) { const now = await page.evaluate('scrollY'); n = now === was ? n + 1 : 0; was = now; } };
+// A picture begun after now. A key goes one stop on from where the page's last picture was, and the page sets out with the next
+// one: a page that stands still may not have set out yet, and on a slow machine that is for long.
+const drawn = async page => { const n = await page.evaluate(`${STAGE}.pictures`); await page.waitFor(`${STAGE}.pictures > ${n} + 1`, 20000); };
 // Scrolled to the stop of a program by the page's own keys, and the program has come.
 async function to(page, piece) {
     await focus(page);
     const want = piece ? story.stops.findIndex(stop => stop.piece === piece) : 0;
+    await page.evaluate(`window.arrived ??= (addEventListener('scrollend', () => ++window.arrived), 0)`);
     await press(page, 'Home', 'Home', 36);
+    await page.waitFor(`${STAGE}.where() < 0.01`, 20000);
     await still(page);
-    for (let i = 0; i < want; i++) { await press(page, 'ArrowDown', 'ArrowDown', 40); await still(page); }
+    await drawn(page);
+    for (let i = 0; i < want; i++) {
+        const was = await page.evaluate('window.arrived');
+        await press(page, 'ArrowDown', 'ArrowDown', 40);
+        await page.waitFor(`window.arrived > ${was}`, 20000);
+        await drawn(page);
+    }
     if (!piece) return null;
     await page.waitFor(`${STAGE}.middle?.running.id === '${piece}' && ${STAGE}.middle.running.frames > 2`, 60000);
     await wait(900);
@@ -71,13 +85,17 @@ async function to(page, piece) {
 }
 const errorsOf = page => page.logs.filter(line => /^(exception|error)/.test(line));
 
-try {
-    let page = await front();
+// The first of the programs, as a visitor comes to it, plays it and leaves it.
+async function visit() {
+    const page = await front();
     expect(await page.evaluate(`${STAGE}.painter`) === 'LayerCanvas', 'the front is drawn with WebGL2');
     const long = await page.evaluate(`[document.querySelector('.story').offsetHeight / innerHeight, ${STAGE}.app.scrollLength]`);
     expect(Math.abs(long[0] - long[1] - 1) < 0.1, `the page is as long as the program asks for: ${long.map(v => v.toFixed(1))} windows`);
-    const asked = await page.evaluate(`performance.getEntriesByType('resource').map(r => r.name).filter(n => /play\.wasm|studio\.wasm/.test(n)).length`);
-    expect(asked === 0, 'a program that hangs further down is not fetched for the top of the page');
+    // The exhibits come early, but never before the front itself has; Argand Stage, the largest, not for the top at all.
+    const asked = await page.evaluate(`Object.fromEntries(performance.getEntriesByType('resource').reverse().map(r => [r.name.match(/(front|play|studio)\\.wasm/)?.[1], [r.startTime, r.responseEnd]]))`);
+    expect(asked.front && (!asked.play || asked.play[0] >= asked.front[1]),
+        `a program that hangs further down does not hold up the top of the page: ${JSON.stringify([asked.front, asked.play])}`);
+    expect(!asked.studio, 'and the largest is not fetched for the top of the page');
 
     // A little scrolling is a little of the way: it does not jump from one part to the next.
     const cells = () => page.evaluate(`${STAGE}.text.data.slice().join()`);
@@ -87,7 +105,7 @@ try {
     const inside = await page.evaluate(`[scrollY / innerHeight, ${STAGE}.app.scrollLength]`);
     expect(await cells() !== top && inside[0] < 1, 'the scroll moves the picture on the way to the next part');
 
-    let there = await to(page, 'orrery');
+    const there = await to(page, 'orrery');
     expect(there?.beside && !there.failed, 'the program that hangs there runs in a thread of its own');
     expect(there.left >= 0 && there.top >= 0 && there.right <= 1280 && there.bottom <= 900, `the whole of it is in the window: ${[there.left, there.top, there.right, there.bottom].map(Math.round)}`);
     const calls = await page.evaluate(`(() => { const s = ${STAGE}; return [s.layers.calls, s.layers.grids.size]; })()`);
@@ -164,10 +182,12 @@ try {
     expect(hash === '#signal', `which opens it there: ${hash}`);
     expect(!errorsOf(page).length, `no error is logged: ${errorsOf(page).slice(0, 3).join(' | ')}`);
     await page.close();
+}
 
-    // Argand Stage shows itself, takes nothing a visitor does, and a press opens Argand Stage's page.
-    page = await front({width: 1500});
-    there = await to(page, 'studio');
+// Argand Stage shows itself, takes nothing a visitor does, and a press opens Argand Stage's page.
+async function stage() {
+    const page = await front({width: 1500});
+    const there = await to(page, 'studio');
     const size = await page.evaluate(`[${STAGE}.middle.running.grid.columns, ${STAGE}.middle.running.grid.rows]`);
     expect(size[0] === 170 && size[1] === 50, `Argand Stage hangs at the size its demonstration is for: ${size}`);
     const screen = await screenOf(page);
@@ -180,11 +200,13 @@ try {
     expect(arrived, `a press opens Argand Stage's page: ${await page.evaluate('location.pathname')}`);
     expect(!errorsOf(page).length, `no error is logged there either: ${errorsOf(page).slice(0, 3).join(' | ')}`);
     await page.close();
+}
 
-    // The front hangs in a window of itself: the same program, beside the page, which goes from part to part by itself
-    // there, and which the arrows move once it is played.
-    page = await front({width: 1500});
-    there = await to(page, 'front');
+// The front hangs in a window of itself: the same program, beside the page, which goes from part to part by itself
+// there, and which the arrows move once it is played.
+async function itself() {
+    const page = await front({width: 1500});
+    const there = await to(page, 'front');
     expect(!!there?.beside && !there.failed, `the front runs in a window of itself, beside the page: ${JSON.stringify(there && {beside: there.beside, failed: there.failed})}`);
     const inner = await screenOf(page);
     if (pictures) await page.screenshot(join(pictures, 'front-in-itself.png'));
@@ -199,10 +221,12 @@ try {
     expect((await page.evaluate(`${STAGE}.middle.running.told`)).key > keysBefore && await scrollOf(page) === scrolledBefore, 'and then the arrow keys are its own, not the page\'s');
     expect(!errorsOf(page).length, `no error is logged: ${errorsOf(page).slice(0, 3).join(' | ')}`);
     await page.close();
+}
 
+async function rest() {
     // A finger: scrolling past the program opens nothing, a tap on it plays it.
-    page = await front({touch: true});
-    there = await to(page, 'orrery');
+    let page = await front({touch: true});
+    let there = await to(page, 'orrery');
     const finger = (type, y) => page.call('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x: there.x, y}]});
     const from = await scrollOf(page);
     await finger('touchStart', there.y);
@@ -239,6 +263,10 @@ try {
     for (let i = 0; i <= 12; i++) { await page.evaluate(`scrollTo({top: innerHeight * ${(i * 0.2).toFixed(1)}, behavior: 'instant'})`); await wait(250); kinds.add(await textOf(page)); }
     expect(kinds.size <= 3, `and scrolling goes from one part to the next with nothing in between: ${kinds.size} pictures`);
     await page.close();
+}
+
+try {
+    for (const [name, run] of Object.entries(PARTS)) if (only === null || only === name) await run();
 } finally {
     await browser.close();
     server.close();
@@ -247,4 +275,4 @@ function screenOf(page) { return page.evaluate(`[...${STAGE}.middle.running.grid
 function textOf(page) { return page.evaluate(`[...${STAGE}.text.scalars].join()`); }
 function scrollOf(page) { return page.evaluate('scrollY'); }
 if (failures.length) { console.log(`${failures.length} failed`); process.exit(1); }
-console.log('front page: ok');
+console.log(`front page${only ? ` (${only})` : ''}: ok`);

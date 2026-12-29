@@ -97,6 +97,10 @@ typedef struct ArgandGtkHostOptions {
      * its own. */
     size_t paste_limit;
     bool no_paste_chords;
+    /* Each finger on the window is a pointer of its own (fingers.h says what they mean together), numbered on from
+     * pointer_id, and every pointer says what it is, how hard it is pressed and how far it went in parts of a cell.
+     * Otherwise the first finger is the window's pointer and the others are left out. */
+    bool fingers;
     /* Optional, as the POSIX host's: called for a reserved chord, and after
      * each delivered window event. A failure drops that event only. */
     ArgandGtkReservedKey reserved_key;
@@ -105,6 +109,9 @@ typedef struct ArgandGtkHostOptions {
     void *input_context;
     ArgandGtkWake wake;
     void *wake_context;
+    /* On a touch screen a hint of a key (focus.h) can be pressed this near, in the window's pixels: it is at least so high
+     * and so wide for a finger. Zero: 44. 1 is as large as it is drawn. */
+    uint32_t finger_pixels;
 } ArgandGtkHostOptions;
 
 typedef struct ArgandGtkStep {
@@ -237,6 +244,10 @@ ArgandResult argand_gtk_host_present_stats(const ArgandGtkHost *host, ArgandGtkP
  * counted in dropped_events. While a read is pending argand_gtk_host_deadline
  * asks the loop to come back soon (GDK finishes the read on another
  * thread). The window's own chords call this.
+ * With ArgandDispatchPolicy.clipboard in the step's policy, text the tree
+ * copies goes on the desktop's clipboard, up to a NUL. The window draws
+ * links as the rest and opens none: argand_frame_next_link lists them for
+ * an application that does.
  * ALLOCATION_FAILED when the record of the read cannot be allocated. */
 ArgandResult argand_gtk_host_paste(ArgandGtkHost *host, ArgandGtkPasteSource source);
 

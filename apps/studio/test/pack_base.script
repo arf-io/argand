@@ -12,7 +12,9 @@ wait 300
 key p
 wait 200
 text night sky
+wait 100
 key tab
+key enter
 wait 400
 click-on @to=40 change the base
 wait 300
@@ -23,7 +25,9 @@ dump base-kept.cells
 key p
 wait 200
 text from Untitled
+wait 100
 key tab
+key enter
 wait 400
 click-on @top=40 @to=60 Night sky
 wait 300
@@ -53,7 +57,9 @@ wait 300
 key p
 wait 200
 text backdrop2 from
+wait 100
 key tab
+key enter
 wait 400
 click-on @top=40 @to=60 Night sky
 wait 300

@@ -39,7 +39,8 @@ export interface SimulationOptions {
   readonly triangles?: readonly SimTriangle[];
   readonly stepsPerSecond?: number;
   /** The most of each list and capacity, zero or absent for the stock value: maxTriangles, maxFlows, maxSinks,
-   * maxChanges, maxColliders, maxParticles, maxWaves, maxDeposits. Past one is OUT_OF_RANGE. */
+   * maxChanges, maxColliders, maxParticles, maxWaves, maxDeposits, maxBodies, maxRates,
+   * maxHullVertices, maxHullTriangles. Past one is OUT_OF_RANGE. */
   readonly limits?: { readonly [limit: string]: number };
   readonly [member: string]: unknown;
 }

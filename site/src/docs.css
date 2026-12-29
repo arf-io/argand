@@ -306,6 +306,18 @@ dialog.dx-search::backdrop { background: var(--scrim); -webkit-backdrop-filter: 
 .dx-keys kbd { margin-right: 4px; }
 @media (max-width: 560px) { .dx-keys { display: none; } }
 
+/* ---- under a finger --------------------------------------------------------- */
+/* As in site.css: 44 pixels for what is in a menu, 24 at least for what stands alone. */
+@media (pointer: coarse), (max-width: 899.98px) {
+    .dx-nav a, .dx-nav summary { min-height: 44px; box-sizing: border-box; padding-top: 11px; padding-bottom: 11px; }
+    .dx-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+    .dx-toc a { padding-top: 8px; padding-bottom: 8px; }
+    .dx-copy, .dx-tab, .cx-bar select, .cx-bar button, .cx-looks button { min-height: 44px; }
+    .dx-edit, .dx-source a, .dx-body .prose summary { min-height: 24px; }
+    .dx-source a { display: inline-flex; align-items: center; }
+    .dx-body .prose a.anchor { display: inline-block; min-height: 24px; }
+}
+
 /* ---- motion, print --------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
     html.dx *, html.dx *::before, html.dx *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }

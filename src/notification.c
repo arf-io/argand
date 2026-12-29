@@ -2,6 +2,7 @@
 
 #include "controls_internal.h"
 #include "surface_internal.h"
+#include "reading_internal.h"
 
 typedef struct NoticeAction { ArgandText *label; uint64_t id; bool disabled; } NoticeAction;
 typedef struct NoticeContent {
@@ -353,6 +354,26 @@ static ArgandResult event_notice(void *value, ArgandEventContext *context, const
     return ARGAND_RESULT_OK;
 }
 
+static ArgandResult describe_notice(const void *value, ReadingContext *context, ArgandCellSize size)
+{
+    const Notice *notice = value;
+    const NoticeContent *content = notice->content;
+    if (!active(notice)) return ARGAND_RESULT_OK;
+    const bool titled = content->title != NULL;
+    ArgandResult result = argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_ALERT,
+        .name=argand_reading_of(titled ? content->title : content->message),.value=argand_reading_of(titled ? content->message : NULL)});
+    argand_reading_in(context);
+    const uint32_t start = action_start(content);
+    for (size_t i = 0; i < actions_shown(content) && start + i < size.rows && result == ARGAND_RESULT_OK; ++i) {
+        const NoticeAction *action = i < content->action_count ? &content->actions[i] : NULL;
+        result = argand_reading_say(context,&(ReadingPart){
+            .role=ARGAND_ROLE_BUTTON,.name=argand_reading_of(action ? action->label : content->dismiss_label),
+            .state=!action ? 0 : action->disabled ? ARGAND_READING_DISABLED : action->id == notice->selected ? ARGAND_READING_HIGHLIGHTED : 0,
+            .bounds={{0,(int32_t)(start+i)},{size.columns,1}}});
+    }
+    return result;
+}
+
 static const ArgandComponentOps notice_ops = {
     .measure=measure_notice,.layout=argand_control_leaf,.update=update_notice,.paint=paint_notice,.event=event_notice,.dispose=dispose_notice
 };
@@ -372,6 +393,7 @@ ArgandResult argand_notification_mount(ArgandTree *tree, ArgandNodeId parent, Ar
     if (result == ARGAND_RESULT_OK) result = argand_tree_mount(tree,parent,&notice_ops,notice,mount,out);
     if (result == ARGAND_RESULT_OK) {
         notice->mount = *out;
+        argand_tree_describes(tree,*out,describe_notice);
         state_changed(notice,expires_now(notice,tree->watermark) ? ARGAND_NOTIFICATION_EXPIRED : ARGAND_NOTIFICATION_ACTIVE);
     } else if (notice) {
         tree->busy = true;

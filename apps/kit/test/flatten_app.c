@@ -1,11 +1,11 @@
 /* An application that draws translucent colors three ways over the matte,
  * for kit_flatten. Never installed.
  *
- *   rows 0 and 1   a translucent fill (ak_fill), with a translucent "A" at 0,0
- *   rows 2 and 3   ak_thumb of a frame whose only cell color is a translucent panel
+ *   rows 0 and 1   a translucent fill (argand_kit_fill), with a translucent "A" at 0,0
+ *   rows 2 and 3   argand_kit_thumb of a frame whose only cell color is a translucent panel
  *
  * Each must show what the presenter's linear-light source-over gives. */
-#include "ak.h"
+#include "kit.h"
 #include <argand/widgets.h>
 
 static const ArgandRgba fill = {200, 100, 50, 128};
@@ -32,10 +32,10 @@ static ArgandResult stage_layout(const void *state, ArgandLayoutContext *context
 static ArgandResult stage_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     const Test *test = state;
-    const AkInk ink = ak_ink(paint, assigned);
-    ak_fill(&ink, 0, 0, 12, 2, fill);
-    ak_text(&ink, 0, 0, "A", ghost);
-    ak_thumb(&ink, 0, 2, 12, 2, argand_tree_frame(test->source), matte, 0.0);
+    const ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    argand_kit_fill(&ink, 0, 0, 12, 2, fill);
+    argand_kit_text(&ink, 0, 0, "A", ghost);
+    argand_kit_thumb(&ink, 0, 2, 12, 2, argand_tree_frame(test->source), matte, 0.0);
     return ARGAND_RESULT_OK;
 }
 
@@ -53,8 +53,8 @@ int main(int argc, char **argv)
     if (argand_tree_publish(test.source, (ArgandCellSize){8, 4}) != ARGAND_RESULT_OK) return 1;
     if (argand_tree_create(NULL, &tree) != ARGAND_RESULT_OK) return 1;
     if (argand_tree_mount(tree, (ArgandNodeId){0}, &stage_ops, &test, (ArgandMountOptions){.enabled = true}, &node) != ARGAND_RESULT_OK) return 1;
-    const AkAppOptions options = {.name = "kit flatten", .tree = tree, .matte = matte, .size = {12, 4}};
-    const int status = ak_app_run(&options, &argc, argv);
+    const ArgandKitAppOptions options = {.name = "kit flatten", .tree = tree, .matte = matte, .size = {12, 4}};
+    const int status = argand_kit_app_run(&options, &argc, argv);
     argand_tree_destroy(tree);
     argand_tree_destroy(test.source);
     return status;

@@ -503,7 +503,7 @@ static ArgandResult check_component(Check *k, uint32_t c)
 
 bool scene_pack_format(const char *format)
 {
-    return !strcmp(format, "argand.pack.v1") || !strcmp(format, "argand.pack.v2") || !strcmp(format, "nocturne.pack.v1");  /* earlier */
+    return !strcmp(format, "argand.pack.v1") || !strcmp(format, "argand.pack.v2");
 }
 
 /* A component of format 2 that names a base: what it says is checked here, and what it makes is checked when it is
@@ -1261,9 +1261,10 @@ static void write_base(ArgandScene *s, const ScenePack *p, const ArgandJson *j, 
     const uint32_t named_pack = argand_json_field(p->source, base, "pack");
     char *base_pack = named_pack == ARGAND_JSON_NONE ? name_part(s, p->name, strlen(p->name)) : name_at(s, p->source, named_pack);
     char *base_name = name_at(s, p->source, argand_json_field(p->source, base, "component"));
-    char *text = base_pack && base_name ? (char *)argand_heap_alloc(&s->allocator, strlen(base_pack) + strlen(base_name) + 2) : NULL;
+    const size_t room = base_pack && base_name ? strlen(base_pack) + strlen(base_name) + 2 : 0;
+    char *text = room ? (char *)argand_heap_alloc(&s->allocator, room) : NULL;
     if (text) {
-        sprintf(text, "%s/%s", base_pack, base_name);
+        snprintf(text, room, "%s/%s", base_pack, base_name);
         argand_json_write_key(w, "base");
         argand_json_write_text(w, text);
     }
@@ -1366,9 +1367,10 @@ static ArgandResult write_string(Expansion *x, ArgandJsonWriter *w, const Argand
     case TOKEN_NONE: argand_json_write_raw(w, argand_json_span(j, token)); break;
     case TOKEN_DOLLAR: argand_json_write_text(w, t.rest); break;
     case TOKEN_ID: {
-        char *id = (char *)argand_heap_alloc(&x->s->allocator, strlen(x->id) + strlen(t.rest) + 1);
+        const size_t room = strlen(x->id) + strlen(t.rest) + 1;
+        char *id = (char *)argand_heap_alloc(&x->s->allocator, room);
         if (!id) { r = ARGAND_RESULT_ALLOCATION_FAILED; break; }
-        sprintf(id, "%s%s", x->id, t.rest);
+        snprintf(id, room, "%s%s", x->id, t.rest);
         argand_json_write_text(w, id);
         name_free(x->s, id);
         break;
@@ -1727,10 +1729,11 @@ static ArgandResult write_origins(Expansion *x, ArgandJsonWriter *w, const char 
         const uint32_t c = p ? component_named(p->source, at_name) : ARGAND_JSON_NONE;
         if (c == ARGAND_JSON_NONE || count > (size_t)s->options.packs.chain + 2) break;
         Level *level = &levels[count++];
-        *level = (Level){(char *)argand_heap_alloc(&s->allocator, strlen(at_pack) + strlen(at_name) + 2), p->source,
+        const size_t room = strlen(at_pack) + strlen(at_name) + 2;
+        *level = (Level){(char *)argand_heap_alloc(&s->allocator, room), p->source,
                          argand_json_field(p->source, c, "parts"), argand_json_field(p->source, c, "commands")};
         if (!level->label) { r = ARGAND_RESULT_ALLOCATION_FAILED; break; }
-        sprintf(level->label, "%s/%s", at_pack, at_name);
+        snprintf(level->label, room, "%s/%s", at_pack, at_name);
         const uint32_t base = argand_json_field(p->source, c, "base");
         if (base == ARGAND_JSON_NONE) break;
         const uint32_t named_pack = argand_json_field(p->source, base, "pack");
@@ -1747,9 +1750,10 @@ static ArgandResult write_origins(Expansion *x, ArgandJsonWriter *w, const char 
         const uint32_t commands = argand_json_field(x->j, x->component, "commands");
         for (uint32_t cmd = argand_json_first(x->j, commands); cmd != ARGAND_JSON_NONE; cmd = argand_json_after(x->j, commands, cmd)) {
             char path[256] = "", *id = name_at(s, x->j, argand_json_field(x->j, cmd, "id"));
-            char *real = id ? (char *)argand_heap_alloc(&s->allocator, strlen(x->id) + strlen(id) + 1) : NULL;
+            const size_t room = id ? strlen(x->id) + strlen(id) + 1 : 0;
+            char *real = room ? (char *)argand_heap_alloc(&s->allocator, room) : NULL;
             if (!real) { name_free(s, id); r = ARGAND_RESULT_ALLOCATION_FAILED; break; }
-            sprintf(real, "%s%s", x->id, id + 3);
+            snprintf(real, room, "%s%s", x->id, id + 3);
             argand_json_write_key(w, real);
             argand_json_write_begin(w, '{');
             write_leaves(s, w, x->j, cmd, path, 0, sizeof path, levels, count, id);
@@ -2175,13 +2179,14 @@ static ArgandResult write_tokens(Making *m, ArgandJsonWriter *w, const ArgandJso
         const size_t n = strlen(m->id);
         int alpha = 256;
         const int role = role_named(m, text, &alpha);
-        char *out = (char *)argand_heap_alloc(&m->s->allocator, strlen(text) + 24);
+        const size_t room = strlen(text) + 24;
+        char *out = (char *)argand_heap_alloc(&m->s->allocator, room);
         if (!out) { name_free(m->s, text); return ARGAND_RESULT_ALLOCATION_FAILED; }
-        if (role >= 0 && alpha < 256) sprintf(out, "$%s/%02x", argand_page_role_name((ArgandPageRole)role), alpha);
-        else if (role >= 0) sprintf(out, "$%s", argand_page_role_name((ArgandPageRole)role));
-        else if (!strncmp(text, m->id, n) && (text[n] == 0 || text[n] == '-')) sprintf(out, "$id%s", text + n);
-        else if (text[0] == '$') sprintf(out, "$%s", text);
-        else sprintf(out, "%s", text);
+        if (role >= 0 && alpha < 256) snprintf(out, room, "$%s/%02x", argand_page_role_name((ArgandPageRole)role), alpha);
+        else if (role >= 0) snprintf(out, room, "$%s", argand_page_role_name((ArgandPageRole)role));
+        else if (!strncmp(text, m->id, n) && (text[n] == 0 || text[n] == '-')) snprintf(out, room, "$id%s", text + n);
+        else if (text[0] == '$') snprintf(out, room, "$%s", text);
+        else snprintf(out, room, "%s", text);
         argand_json_write_text(w, out);
         name_free(m->s, out);
         name_free(m->s, text);
@@ -2523,9 +2528,10 @@ ArgandResult argand_scene_make_component(ArgandScene *scene, ArgandByteView requ
                 for (uint32_t key = argand_json_first(q, params); key != ARGAND_JSON_NONE && !r; key = argand_json_after(q, params, key)) {
                     char *param = name_at(s, q, key), *part = name_at(s, q, argand_json_field(q, key + 1, "part")), *field = name_at(s, q, argand_json_field(q, key + 1, "field"));
                     if (param && part && field && argand_json_string_equal(cur, argand_json_field(cur, cur_at, "id"), part)) {
-                        char *token = (char *)argand_heap_alloc(&s->allocator, strlen(param) + 4);
+                        const size_t room = strlen(param) + 4;
+                        char *token = (char *)argand_heap_alloc(&s->allocator, room);
                         ArgandJsonWriter *one = NULL;
-                        if (token) sprintf(token, "$(%s)", param);
+                        if (token) snprintf(token, room, "$(%s)", param);
                         r = token ? argand_json_writer_create(argand_allocator_arg(&s->allocator), 0, &one) : ARGAND_RESULT_ALLOCATION_FAILED;
                         if (!r) r = write_replaced(s, one, cur, cur_at, field, token);
                         ArgandJson *next = NULL;

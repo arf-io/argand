@@ -320,12 +320,14 @@ static void digit_slots(void)
         }
     }
     /* Sizes where the digits only just fit: two cells each and a clear cell
-     * between them. Below that nothing is drawn, as it is for a slot under
-     * two cells. */
+     * between them. Below that they are written, one beside the other; filling
+     * the box draws nothing there, as it did for a slot under two cells. */
     ArgandDigitsOptions tight = {.value=806,.face=ARGAND_DIGITS_SEGMENTS,.sampling=ARGAND_GLYPHS_BRAILLE,.stroke=1};
     CHECK(digit_runs(tight,8,5) == 3);
-    CHECK(digit_runs(tight,7,5) == 0);
-    /* One digit still fills its box to the edge. */
+    CHECK(digit_runs(tight,7,5) == 1);
+    tight.fit = ARGAND_DIGITS_FIT_FILL;
+    CHECK(digit_runs(tight,8,5) == 3 && digit_runs(tight,7,5) == 0);
+    /* One digit keeps its shape in the middle, and fills its box to the edge when asked. */
     ArgandDigitsOptions single = {.value=7,.face=ARGAND_DIGITS_SEGMENTS,.sampling=ARGAND_GLYPHS_BRAILLE,.stroke=1};
     ArgandTree *tree;
     ArgandNodeId node;
@@ -334,6 +336,10 @@ static void digit_slots(void)
     OK(argand_digits_mount(tree,(ArgandNodeId){0},enabled,&single,&node));
     OK(argand_tree_publish(tree,(ArgandCellSize){10,5}));
     bool column[10];
+    CHECK(runs(tree,10,5,column) == 1 && !column[0] && column[1] && column[8] && !column[9]);
+    single.fit = ARGAND_DIGITS_FIT_FILL;
+    OK(argand_digits_set(tree,node,&single));
+    OK(argand_tree_publish(tree,(ArgandCellSize){10,5}));
     CHECK(runs(tree,10,5,column) == 1 && column[0] && column[9]);
     argand_tree_destroy(tree);
 

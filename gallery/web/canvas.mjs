@@ -8,7 +8,7 @@
 // one draw call paints every cell. A frame that changed nothing is not drawn
 // at all. Elsewhere, or with {renderer: '2d'}, a 2D canvas paints the cells
 // that changed.
-import {paintGeometric} from './glyphs.mjs';
+import {fontOf, lettersOf, paintGeometric, paintLines} from './glyphs.mjs';
 
 export const FONT = 'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
 const hex = new Map();
@@ -90,15 +90,20 @@ class Canvas2DCells {
     }
 
     glyph(frame, i) {
-        const c = frame.cells, k = i * 4, flags = c[k + 3];
-        if (!(flags & 1) || (flags & 2) || c[k] === 32) return;
+        const c = frame.cells, k = i * 4, flags = c[k + 3], letters = lettersOf(flags);
+        if (!(flags & 1) || (flags & 2) || (c[k] === 32 && !(letters & 12))) return;
         const {ctx, w, h} = this;
         const x = (i % frame.columns) * w, y = Math.floor(i / frame.columns) * h;
-        ctx.fillStyle = css(c[k + 1]);
-        if (!(flags & 4) && paintGeometric(ctx, c[k], x, y, w, h)) return;
         const columns = Math.max(1, (flags >> 8) & 255);
-        const text = flags & 4 ? frame.clusters.get(i) ?? String.fromCodePoint(c[k]) : String.fromCodePoint(c[k]);
-        ctx.fillText(text, x + (w * columns) / 2, y + h / 2 + h * 0.03);
+        ctx.fillStyle = css(c[k + 1]);
+        if ((flags & 4) || !paintGeometric(ctx, c[k], x, y, w, h)) {
+            const text = flags & 4 ? frame.clusters.get(i) ?? String.fromCodePoint(c[k]) : String.fromCodePoint(c[k]);
+            const plain = ctx.font;
+            if (letters & 3) ctx.font = fontOf(letters, Math.round(h * 0.7), FONT);
+            ctx.fillText(text, x + (w * columns) / 2, y + h / 2 + h * 0.03);
+            if (letters & 3) ctx.font = plain;
+        }
+        paintLines(ctx, letters, x, y, w * columns, h);
     }
 
     // The cell under a client point (CSS pixels), clamped to the frame.
@@ -249,11 +254,11 @@ class WebGLCells {
 
     // The glyph's place in the atlas, drawn there the first time it is seen; 0 for a cell without one.
     place(frame, i) {
-        const c = frame.cells, k = i * 4, flags = c[k + 3];
-        if (!(flags & 1) || (flags & 2) || c[k] === 32) return 0;
+        const c = frame.cells, k = i * 4, flags = c[k + 3], letters = lettersOf(flags);
+        if (!(flags & 1) || (flags & 2) || (c[k] === 32 && !(letters & 12))) return 0;
         const columns = Math.max(1, (flags >> 8) & 255);
         const text = flags & 4 ? frame.clusters.get(i) ?? String.fromCodePoint(c[k]) : null;
-        const key = text === null ? c[k] * 4 + columns : `${columns}:${text}`;
+        const key = text === null ? (c[k] * 4 + columns) * 16 + letters : `${columns}:${letters}:${text}`;
         let at = this.places.get(key);
         if (at !== undefined) return at;
         if (this.places.size >= this.capacity) return -1;
@@ -265,11 +270,12 @@ class WebGLCells {
         ink.fillStyle = '#ffffff';
         if (text !== null || !paintGeometric(ink, c[k], 0, 0, w, h)) {
             ink.globalAlpha = 1;
-            ink.font = `${Math.round(h * 0.7)}px ${FONT}`;
+            ink.font = fontOf(letters, Math.round(h * 0.7), FONT);
             ink.textAlign = 'center';
             ink.textBaseline = 'middle';
             ink.fillText(text ?? String.fromCodePoint(c[k]), (w * columns) / 2, h / 2 + h * 0.03);
         }
+        paintLines(ink, letters, 0, 0, w * columns, h);
         // Drawn in white, a glyph with any other colour in it is a colour glyph.
         const pixels = ink.getImageData(0, 0, 2 * w, h).data;
         let colour = false;

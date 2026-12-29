@@ -153,6 +153,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     key: u32::from(key),
                     modifiers: 0,
                     state: raw::ARGAND_KEY_PRESS,
+                    place: 0,
                 },
                 text: "",
             };

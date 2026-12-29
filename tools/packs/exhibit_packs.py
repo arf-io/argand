@@ -29,9 +29,9 @@ ROOT = Path(__file__).resolve().parents[2]
 EXHIBITS = ROOT / "apps" / "exhibits"
 VERSION = "1.0.0"
 ROLES = ["ink", "deep", "raised", "line", "faint", "dim", "text", "bright", "a", "b", "c", "d", "e", "good", "warn", "bad"]
-RESOURCE_OPS = {"paint", "material", "mesh"}
+RESOURCE_OPS = {"paint", "mesh", "material", "image"}
 DROPPED_OPS = {"focus"}
-REF_KEYS = {"fill", "material", "fillPaint", "inkPaint", "mesh"}
+REF_KEYS = {"fill", "material", "fillPaint", "inkPaint", "mesh", "image", "texture"}
 DESCRIPTION_MAX = 390  # Argand Stage keeps 400 bytes of a description
 
 
@@ -540,9 +540,36 @@ def logbook():
         ])
 
 
+def collection():
+    return dict(title="The Night Collection", story="copper", still={}, drop=[], entries=[
+        whole("screen", (120, 36), "An accession register for oddments from the night collection."),
+        piece("ledger", "Accession table", "ledger", W, (76, 10), "A pinned heading over sortable accessions, with a row to pick."),
+        piece("title", "Collection title", "title", W, (42, 1), "The letter-spaced collection name."),
+    ])
+
+
+def postcard():
+    return dict(title="Postcard", story="dusk", still={}, drop=[], entries=[
+        whole("screen", (120, 36), "A picture postcard: a photograph, a stamp and a few words from the harbour."),
+        section("writing", "Writing side", "writing", W, (28, 20), "A greeting beside a stamp, a message that arrives and a signature."),
+        piece("photograph", "Harbour photograph", "view", W, (60, 18), "A JPEG that covers its box, whatever the shape of it."),
+        piece("stamp", "Stamp", "corner", "section-writing", (22, 13), "Pixel art of 22 by 26 pixels, with clear ones between its teeth."),
+        piece("title", "Postcard title", "title", W, (40, 1), "A letter-spaced title that arrives thread by thread."),
+    ])
+
+
+def dictation():
+    return dict(title="Dictation", story="moss", still={}, drop=[], entries=[
+        whole("screen", (120, 36), "A letter as it is written and as it is read, side by side: a recipe with a list, a quote and a table."),
+        section("reading", "Reading side", "readspanel", W, (62, 30), "A letter in Markdown, laid out for the width there is, in a frame that scrolls."),
+        section("writing", "Writing side", "comespanel", W, (46, 30), "The same letter as plain text, marks and all."),
+        piece("title", "Dictation title", "title", W, (30, 1), "A letter-spaced title."),
+    ])
+
+
 EXHIBITS_SPEC = {"signal": signal, "writing": writing, "prompts": prompts, "palettes": palettes_exhibit, "oblique": oblique,
                  "radio": radio, "tidewatch": tidewatch, "departures": departures, "orrery": orrery, "starwrite": starwrite,
-                 "ramps": ramps, "logbook": logbook}
+                 "ramps": ramps, "logbook": logbook, "collection": collection, "postcard": postcard, "dictation": dictation}
 
 
 # ---- cutting -----------------------------------------------------------------
@@ -678,6 +705,11 @@ class Exhibit:
 
 # ---- documents --------------------------------------------------------------
 
+def named(spec):
+    """An exhibit in a sentence: "the Signal exhibit", and "the Night Collection exhibit" of a title with its own The."""
+    return f"the {re.sub('^The ', '', spec['title'])} exhibit"
+
+
 def check_text(exhibit, text):
     assert len(text.encode("utf-8")) <= DESCRIPTION_MAX, (exhibit, len(text), text)
 
@@ -703,12 +735,12 @@ def build(ident):
         commands, params, rules = ex.cut(e)
         kids = [f"{k['kind']}-{k['name']}" for k in entries if k["parent"] == full]
         if e["kind"] == "whole":
-            text = f"{e['text']} From the {ex.spec['title']} exhibit."
+            text = f"{e['text']} From {named(ex.spec)}."
             if kids:
                 text += " Its parts: " + ", ".join(kids) + "."
         else:
             label = "Section" if e["kind"] == "section" else "Piece"
-            text = f"{e['text']} {label} of the {ex.spec['title']} exhibit. Part of: {' > '.join(chain)}."
+            text = f"{e['text']} {label} of {named(ex.spec)}. Part of: {' > '.join(chain)}."
             if kids and len(text) < 250:
                 text += " Its parts: " + ", ".join(kids) + "."
         text += f" Element: {e['root']}."
@@ -729,7 +761,7 @@ def build(ident):
 def pack_text(ident, ex, components):
     name = "exhibit-" + ident.replace("_", "-")
     head = {"format": "argand.pack.v1", "name": name, "title": f"Exhibit: {ex.spec['title']}", "version": VERSION,
-            "description": (f"The {ex.spec['title']} exhibit as ready pieces: the whole screen, its sections and its single pieces. "
+            "description": (f"T{named(ex.spec)[1:]} as ready pieces: the whole screen, its sections and its single pieces. "
                             f"Each takes the colours of the page palette it is placed in and runs without the exhibit's program.")}
     lines = [json.dumps(c, ensure_ascii=False) for c in components]
     return json.dumps(head, ensure_ascii=False)[:-1] + ',\n "components": [\n  ' + ',\n  '.join(lines) + '\n ]}\n'
@@ -788,7 +820,7 @@ def verify():
                 continue
             root = m.group(1)
             root_of[c["name"]] = root
-            if f"{spec['title']} exhibit" not in d:
+            if named(spec) not in d:
                 faults.append(f"{where}: description does not name the exhibit")
             parts = set()
             for cmd in c["commands"]:

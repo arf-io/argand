@@ -1,0 +1,376 @@
+80 24
+@ 870 8 0 24
+sh-3.2$             
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 13096 8 22 24
+ 79 [1mbold 79[0m, [4munderlined[0m and [38;5;95mcoloured[39m word word word word word word word word wor
+d word              
+ 80 [1mbold 80[0m, [4munderlined[0m and [38;5;96mcoloured[39m word word word word word word word word wor
+d word word         
+ 81 [1mbold 81[0m, [4munderlined[0m and [38;5;97mcoloured[39m word word word word word word word word wor
+d word word word    
+ 82 [1mbold 82[0m, [4munderlined[0m and [38;5;98mcoloured[39m word word word word word word word word wor
+d word word word word                   
+ 83 [1mbold 83[0m, [4munderlined[0m and [38;5;99mcoloured[39m word word word word word word word word wor
+d word word word word word              
+ 84 [1mbold 84[0m, [4munderlined[0m and [38;5;100mcoloured[39m word word word word word word word word wor
+d word word word word word word         
+ 85 [1mbold 85[0m, [4munderlined[0m and [38;5;101mcoloured[39m word word word word word word word word wor
+d word word word word word word word    
+ 86 [1mbold 86[0m, [4munderlined[0m and [38;5;102mcoloured[39m word word word word word word word word wor
+d word word word word word word word word                                       
+ 87 [1mbold 87[0m, [4munderlined[0m and [38;5;103mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word                                  
+ 88 [1mbold 88[0m, [4munderlined[0m and [38;5;104mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word                             
+ 89 [1mbold 89[0m, [4munderlined[0m and [38;5;105mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word word                        
+sh-3.2$             
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 14440 8 12 24
+ 85 [1mbold 85[0m, [4munderlined[0m and [38;5;101mcoloured[39m word word word word word word word word wor
+d word word word word word word word    
+ 86 [1mbold 86[0m, [4munderlined[0m and [38;5;102mcoloured[39m word word word word word word word word wor
+d word word word word word word word word                                       
+ 87 [1mbold 87[0m, [4munderlined[0m and [38;5;103mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word                                  
+ 88 [1mbold 88[0m, [4munderlined[0m and [38;5;104mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word                             
+ 89 [1mbold 89[0m, [4munderlined[0m and [38;5;105mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word word                        
+sh-3.2$                                                                         
+[38;2;179;179;179m─────────────────────────────────────────[38;2;154;205;50m───────────────────────────────────────
+[39msh-3.2$             
+
+
+
+
+
+
+
+
+
+
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 15612 8 22 24
+ 85 [1mbold 85[0m, [4munderlined[0m and [38;5;101mcoloured[39m word word word word word word word word wor
+d word word word word word word word    
+ 86 [1mbold 86[0m, [4munderlined[0m and [38;5;102mcoloured[39m word word word word word word word word wor
+d word word word word word word word word                                       
+ 87 [1mbold 87[0m, [4munderlined[0m and [38;5;103mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word                                  
+ 88 [1mbold 88[0m, [4munderlined[0m and [38;5;104mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word                             
+ 89 [1mbold 89[0m, [4munderlined[0m and [38;5;105mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word word                        
+sh-3.2$                                                                         
+[38;2;179;179;179m─────────────────────────────────────────[38;2;154;205;50m───────────────────────────────────────
+[39mint value_50 = 50 * 0x32;               
+int value_51 = 51 * 0x33;               
+int value_52 = 52 * 0x34;               
+int value_53 = 53 * 0x35;               
+int value_54 = 54 * 0x36;               
+int value_55 = 55 * 0x37;               
+int value_56 = 56 * 0x38;               
+int value_57 = 57 * 0x39;               
+int value_58 = 58 * 0x3a;               
+int value_59 = 59 * 0x3b;               
+sh-3.2$             
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 17638 49 12 24
+ 85 [1mbold 85[0m, [4munderlined[0m and [38;5;101mcoloured[39m word word word word word word word word wor
+d word word word word word word word    
+ 86 [1mbold 86[0m, [4munderlined[0m and [38;5;102mcoloured[39m word word word word word word word word wor
+d word word word word word word word word                                       
+ 87 [1mbold 87[0m, [4munderlined[0m and [38;5;103mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word                                  
+ 88 [1mbold 88[0m, [4munderlined[0m and [38;5;104mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word                             
+ 89 [1mbold 89[0m, [4munderlined[0m and [38;5;105mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word word                        
+sh-3.2$                                                                         
+[38;2;179;179;179m────────────────────────────────────────[38;2;154;205;50m┬───────────────────────────────────────
+[39mint value_50 = 50 * 0x32;               [38;2;154;205;50m│[39msh-3.2$                                
+int value_51 = 51 * 0x33;               [38;2;154;205;50m│[39m                                       
+int value_52 = 52 * 0x34;               [38;2;154;205;50m│[39m                                       
+int value_53 = 53 * 0x35;               [38;2;154;205;50m│[39m                                       
+int value_54 = 54 * 0x36;               [38;2;154;205;50m│[39m                                       
+int value_55 = 55 * 0x37;               [38;2;154;205;50m│[39m                                       
+int value_56 = 56 * 0x38;               [38;2;154;205;50m│[39m                                       
+int value_57 = 57 * 0x39;               [38;2;154;205;50m│[39m                                       
+int value_58 = 58 * 0x3a;               [38;2;154;205;50m│[39m                                       
+int value_59 = 59 * 0x3b;               [38;2;154;205;50m│[39m                                       
+sh-3.2$                                 [38;2;154;205;50m│[39m                                       
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 17970 49 22 24
+ 85 [1mbold 85[0m, [4munderlined[0m and [38;5;101mcoloured[39m word word word word word word word word wor
+d word word word word word word word    
+ 86 [1mbold 86[0m, [4munderlined[0m and [38;5;102mcoloured[39m word word word word word word word word wor
+d word word word word word word word word                                       
+ 87 [1mbold 87[0m, [4munderlined[0m and [38;5;103mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word                                  
+ 88 [1mbold 88[0m, [4munderlined[0m and [38;5;104mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word                             
+ 89 [1mbold 89[0m, [4munderlined[0m and [38;5;105mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word word                        
+sh-3.2$                                                                         
+[38;2;179;179;179m────────────────────────────────────────[38;2;154;205;50m┬───────────────────────────────────────
+[39mint value_50 = 50 * 0x32;               [38;2;154;205;50m│[39m31                                     
+int value_51 = 51 * 0x33;               [38;2;154;205;50m│[39m32                                     
+int value_52 = 52 * 0x34;               [38;2;154;205;50m│[39m33                                     
+int value_53 = 53 * 0x35;               [38;2;154;205;50m│[39m34                                     
+int value_54 = 54 * 0x36;               [38;2;154;205;50m│[39m35                                     
+int value_55 = 55 * 0x37;               [38;2;154;205;50m│[39m36                                     
+int value_56 = 56 * 0x38;               [38;2;154;205;50m│[39m37                                     
+int value_57 = 57 * 0x39;               [38;2;154;205;50m│[39m38                                     
+int value_58 = 58 * 0x3a;               [38;2;154;205;50m│[39m39                                     
+int value_59 = 59 * 0x3b;               [38;2;154;205;50m│[39m40                                     
+sh-3.2$                                 [38;2;154;205;50m│[39msh-3.2$                                
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 20011 8 10 24
+ 85 [1mbold 85[0m, [4munderlined[0m and [38;5;101mcoloured[39m word word word word word word word word wor
+d word word word word word word word    
+ 86 [1mbold 86[0m, [4munderlined[0m and [38;5;102mcoloured[39m word word word word word word word word wor
+d word word word word word word word word                                       
+ 87 [1mbold 87[0m, [4munderlined[0m and [38;5;103mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word                                  
+ 88 [1mbold 88[0m, [4munderlined[0m and [38;5;104mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word                             
+ 89 [1mbold 89[0m, [4munderlined[0m and [38;5;105mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word word                        
+sh-3.2$                                                                         
+[38;2;154;205;50m────────────────────────────────────────┬───────────────────────────────────────
+[39mint value_50 = 50 * 0x32;               [38;2;179;179;179m│[39m31                                     
+int value_51 = 51 * 0x33;               [38;2;179;179;179m│[39m32                                     
+int value_52 = 52 * 0x34;               [38;2;179;179;179m│[39m33                                     
+int value_53 = 53 * 0x35;               [38;2;179;179;179m│[39m34                                     
+int value_54 = 54 * 0x36;               [38;2;179;179;179m│[39m35                                     
+int value_55 = 55 * 0x37;               [38;2;179;179;179m│[39m36                                     
+int value_56 = 56 * 0x38;               [38;2;179;179;179m│[39m37                                     
+int value_57 = 57 * 0x39;               [38;2;179;179;179m│[39m38                                     
+int value_58 = 58 * 0x3a;               [38;2;179;179;179m│[39m39                                     
+int value_59 = 59 * 0x3b;               [38;2;179;179;179m│[39m40                                     
+sh-3.2$                                 [38;2;179;179;179m│[39msh-3.2$                                
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 20153 8 10 24
+sh-3.2$ seq 9                                                                   
+1                   
+2                   
+3                   
+4                   
+5                   
+6                   
+7                   
+8                   
+9                   
+sh-3.2$             
+[38;2;154;205;50m────────────────────────────────────────┬───────────────────────────────────────
+[39mint value_50 = 50 * 0x32;               [38;2;179;179;179m│[39m31                                     
+int value_51 = 51 * 0x33;               [38;2;179;179;179m│[39m32                                     
+int value_52 = 52 * 0x34;               [38;2;179;179;179m│[39m33                                     
+int value_53 = 53 * 0x35;               [38;2;179;179;179m│[39m34                                     
+int value_54 = 54 * 0x36;               [38;2;179;179;179m│[39m35                                     
+int value_55 = 55 * 0x37;               [38;2;179;179;179m│[39m36                                     
+int value_56 = 56 * 0x38;               [38;2;179;179;179m│[39m37                                     
+int value_57 = 57 * 0x39;               [38;2;179;179;179m│[39m38                                     
+int value_58 = 58 * 0x3a;               [38;2;179;179;179m│[39m39                                     
+int value_59 = 59 * 0x3b;               [38;2;179;179;179m│[39m40                                     
+sh-3.2$                                 [38;2;179;179;179m│[39msh-3.2$                                
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 21358 8 22 24
+ 84 [1mbold 84[0m, [4munderlined[0m and [38;5;100mcoloured[39m word word word word word word word word wor
+d word word word word word word         
+ 85 [1mbold 85[0m, [4munderlined[0m and [38;5;101mcoloured[39m word word word word word word word word wor
+d word word word word word word word    
+ 86 [1mbold 86[0m, [4munderlined[0m and [38;5;102mcoloured[39m word word word word word word word word wor
+d word word word word word word word word                                       
+ 87 [1mbold 87[0m, [4munderlined[0m and [38;5;103mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word                                  
+ 88 [1mbold 88[0m, [4munderlined[0m and [38;5;104mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word                             
+ 89 [1mbold 89[0m, [4munderlined[0m and [38;5;105mcoloured[39m word word word word word word word word wor
+d word word word word word word word word word word word                        
+sh-3.2$ seq 9                                                                   
+1                                                                               
+2                                                                               
+3                                                                               
+4                                                                               
+5                                                                               
+6                                                                               
+7                                                                               
+8                                                                               
+9                                                                               
+sh-3.2$                                                                         
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 24052 8 10 24
+sh-3.2$ seq 9                                                                   
+1                                       
+2                                                                               
+3                                       
+4                                                                               
+5                                                                               
+6                                                                               
+7                                                                               
+8                                                                               
+9                                                                               
+sh-3.2$                                                                         
+[38;2;154;205;50m────────────────────────────────────────┬───────────────────────────────────────
+[39mint value_50 = 50 * 0x32;               [38;2;179;179;179m│[39m31                                     
+int value_51 = 51 * 0x33;               [38;2;179;179;179m│[39m32                                     
+int value_52 = 52 * 0x34;               [38;2;179;179;179m│[39m33                                     
+int value_53 = 53 * 0x35;               [38;2;179;179;179m│[39m34                                     
+int value_54 = 54 * 0x36;               [38;2;179;179;179m│[39m35                                     
+int value_55 = 55 * 0x37;               [38;2;179;179;179m│[39m36                                     
+int value_56 = 56 * 0x38;               [38;2;179;179;179m│[39m37                                     
+int value_57 = 57 * 0x39;               [38;2;179;179;179m│[39m38                                     
+int value_58 = 58 * 0x3a;               [38;2;179;179;179m│[39m39                                     
+int value_59 = 59 * 0x3b;               [38;2;179;179;179m│[39m40                                     
+sh-3.2$                                 [38;2;179;179;179m│[39msh-3.2$                                
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 24137 8 0 24
+sh-3.2$             
+
+
+
+
+
+
+
+
+
+
+[38;2;154;205;50m────────────────────────────────────────┬───────────────────────────────────────
+[39mint value_50 = 50 * 0x32;               [38;2;179;179;179m│[39m31                                     
+int value_51 = 51 * 0x33;               [38;2;179;179;179m│[39m32                                     
+int value_52 = 52 * 0x34;               [38;2;179;179;179m│[39m33                                     
+int value_53 = 53 * 0x35;               [38;2;179;179;179m│[39m34                                     
+int value_54 = 54 * 0x36;               [38;2;179;179;179m│[39m35                                     
+int value_55 = 55 * 0x37;               [38;2;179;179;179m│[39m36                                     
+int value_56 = 56 * 0x38;               [38;2;179;179;179m│[39m37                                     
+int value_57 = 57 * 0x39;               [38;2;179;179;179m│[39m38                                     
+int value_58 = 58 * 0x3a;               [38;2;179;179;179m│[39m39                                     
+int value_59 = 59 * 0x3b;               [38;2;179;179;179m│[39m40                                     
+sh-3.2$                                 [38;2;179;179;179m│[39msh-3.2$                                
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 24687 8 0 24
+sh-3.2$                                                                   [38;2;13;13;13m[48;2;184;134;11m[0/10]
+
+
+
+
+
+
+
+
+
+
+[38;2;184;134;11m[49m────────────────────────────────────────┬───────────────────────────────────────
+[39mint value_50 = 50 * 0x32;               [38;2;179;179;179m│[39m31                                     
+int value_51 = 51 * 0x33;               [38;2;179;179;179m│[39m32                                     
+int value_52 = 52 * 0x34;               [38;2;179;179;179m│[39m33                                     
+int value_53 = 53 * 0x35;               [38;2;179;179;179m│[39m34                                     
+int value_54 = 54 * 0x36;               [38;2;179;179;179m│[39m35                                     
+int value_55 = 55 * 0x37;               [38;2;179;179;179m│[39m36                                     
+int value_56 = 56 * 0x38;               [38;2;179;179;179m│[39m37                                     
+int value_57 = 57 * 0x39;               [38;2;179;179;179m│[39m38                                     
+int value_58 = 58 * 0x3a;               [38;2;179;179;179m│[39m39                                     
+int value_59 = 59 * 0x3b;               [38;2;179;179;179m│[39m40                                     
+sh-3.2$                                 [38;2;179;179;179m│[39msh-3.2$                                
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 25348 1 0 24
+2                                                                   [38;2;13;13;13m[48;2;184;134;11m19:46 [9/10]
+[39m[49m3                   
+4                   
+5                   
+6                   
+7                   
+8                   
+9                   
+sh-3.2$ clear       
+sh-3.2$             
+
+[38;2;184;134;11m────────────────────────────────────────┬───────────────────────────────────────
+[39mint value_50 = 50 * 0x32;               [38;2;179;179;179m│[39m31                                     
+int value_51 = 51 * 0x33;               [38;2;179;179;179m│[39m32                                     
+int value_52 = 52 * 0x34;               [38;2;179;179;179m│[39m33                                     
+int value_53 = 53 * 0x35;               [38;2;179;179;179m│[39m34                                     
+int value_54 = 54 * 0x36;               [38;2;179;179;179m│[39m35                                     
+int value_55 = 55 * 0x37;               [38;2;179;179;179m│[39m36                                     
+int value_56 = 56 * 0x38;               [38;2;179;179;179m│[39m37                                     
+int value_57 = 57 * 0x39;               [38;2;179;179;179m│[39m38                                     
+int value_58 = 58 * 0x3a;               [38;2;179;179;179m│[39m39                                     
+int value_59 = 59 * 0x3b;               [38;2;179;179;179m│[39m40                                     
+sh-3.2$                                 [38;2;179;179;179m│[39msh-3.2$                                
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 26276 8 0 24
+sh-3.2$                                                                         
+
+
+
+
+
+
+
+
+
+
+[38;2;154;205;50m────────────────────────────────────────┬───────────────────────────────────────
+[39mint value_50 = 50 * 0x32;               [38;2;179;179;179m│[39m31                                     
+int value_51 = 51 * 0x33;               [38;2;179;179;179m│[39m32                                     
+int value_52 = 52 * 0x34;               [38;2;179;179;179m│[39m33                                     
+int value_53 = 53 * 0x35;               [38;2;179;179;179m│[39m34                                     
+int value_54 = 54 * 0x36;               [38;2;179;179;179m│[39m35                                     
+int value_55 = 55 * 0x37;               [38;2;179;179;179m│[39m36                                     
+int value_56 = 56 * 0x38;               [38;2;179;179;179m│[39m37                                     
+int value_57 = 57 * 0x39;               [38;2;179;179;179m│[39m38                                     
+int value_58 = 58 * 0x3a;               [38;2;179;179;179m│[39m39                                     
+int value_59 = 59 * 0x3b;               [38;2;179;179;179m│[39m40                                     
+sh-3.2$                                 [38;2;179;179;179m│[39msh-3.2$                                
+[38;2;13;13;13m[48;2;154;205;50minner [4mx[0m[48;2;154;205;50m                                                                         
+@ 27668 0 1 24
+[server exited]     
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

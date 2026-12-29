@@ -11,7 +11,11 @@ typedef struct ArgandTextLayout ArgandTextLayout;
 
 typedef enum ArgandCaretAffinity { ARGAND_CARET_LEADING, ARGAND_CARET_TRAILING } ArgandCaretAffinity;
 typedef struct ArgandCaret { size_t offset; ArgandCaretAffinity affinity; } ArgandCaret;
-typedef enum ArgandWrapMode { ARGAND_WRAP_NONE, ARGAND_WRAP_WORD, ARGAND_WRAP_CLUSTER } ArgandWrapMode;
+/* WORD breaks a row between words, and a word that is wider than a row anywhere. Spaces that no longer fit behind a word stay
+ * with it, at the edge, and have no glyph. CLUSTER breaks between any two characters. GROUP breaks where two or more spaces
+ * stand side by side, so a line of hints, "n next   esc back", keeps each of them whole; what is wider than a row on its own
+ * is broken as WORD does. An editor has no use for it and refuses it. */
+typedef enum ArgandWrapMode { ARGAND_WRAP_NONE, ARGAND_WRAP_WORD, ARGAND_WRAP_CLUSTER, ARGAND_WRAP_GROUP } ArgandWrapMode;
 typedef struct ArgandTextLayoutOptions {
     ArgandWidthPolicy width;
     ArgandConstraints bounds;

@@ -1,5 +1,6 @@
 #include <argand/modal_edit.h>
 
+#include "clipboard_internal.h"
 #include "controls_internal.h"
 #include "editor_internal.h"
 
@@ -502,6 +503,16 @@ static ArgandResult insert_text(ArgandModalEditor *m, const Doc *d, ArgandByteVi
     if (r != ARGAND_RESULT_OK) return r;
     /* The selection is replaced; undo returns to the caret before. */
     return edit(m,d,caret,first,last,text,scalars,first + scalars);
+}
+
+ArgandResult argand_modal_editor_delete_selected(ArgandModalEditor *m)
+{
+    Doc d;
+    ArgandResult r = doc_load(m,&d);
+    if (r != ARGAND_RESULT_OK) return r;
+    r = insert_text(m,&d,(ArgandByteView){"",0});
+    doc_free(&d);
+    return r;
 }
 
 static ArgandResult undo_steps(ArgandModalEditor *m, bool redo, uint32_t repeats)

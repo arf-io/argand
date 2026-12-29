@@ -43,10 +43,11 @@
 
 typedef struct Logged {
     ArgandEventKind kind;
-    uint32_t key, mods, state, button, pressed;
+    uint32_t key, mods, state, place, button, pressed;
+    size_t down;               /* how many keys the tree knew to be down after a key */
     ArgandPointerId id;
-    int32_t x, y, dx, dy;
-    int reason;
+    int32_t x, y, dx, dy;      /* a pointer's way is in thousandths of a cell, and so is its pressure */
+    int reason, device, pressure;
     char text[48];
     size_t text_count, full_count;
 } Logged;
@@ -58,7 +59,10 @@ typedef struct App {
     ArgandWebHost *web;
     ArgandPosixHost *posix;
     unsigned updates;
-    int content;               /* 0 demo, 1 animated row, 2 every cell changes */
+    int content;               /* 0 demo, 1 animated row, 2 every cell changes, 3 links, 4 letters */
+    int target;                /* where the last link of content 3 leads: 0 nowhere; how the last word of content 4 looks */
+    bool copies_after;         /* the callback after an input copies "after" */
+    size_t copies;             /* how many letters a copy has to give; 0 has nothing selected */
     bool capture, fail_update, consume_keys;
     unsigned reserved_calls, after_calls;
     uint32_t reserved_last;
@@ -129,6 +133,41 @@ static ArgandResult paint(const void *state, ArgandPaintContext *paint, ArgandCe
             }
         return ARGAND_RESULT_OK;
     }
+    if (a->content == 3) {
+        /* A word, two links side by side, a wide glyph, and one whose address changes with `target`. */
+        text_at(paint, 0, 0, "no ", ink, size.columns);
+        CHECK(argand_paint_link(paint, (ArgandByteView){"https://example.org/a", 21}) == ARGAND_RESULT_OK);
+        text_at(paint, 3, 0, "one", ink, size.columns);
+        (void)glyph(paint, 0, 1, "\xe6\xbc\xa2", 2, ink);
+        CHECK(argand_paint_link(paint, (ArgandByteView){"https://example.org/b", 21}) == ARGAND_RESULT_OK);
+        text_at(paint, 6, 0, "two", ink, size.columns);
+        char address[64] = "";
+        if (a->target) snprintf(address, sizeof address, "https://example.org/%d", a->target);
+        CHECK(argand_paint_link(paint, (ArgandByteView){address, strlen(address)}) == ARGAND_RESULT_OK);
+        text_at(paint, 1, 3, "last", ink, size.columns);
+        return ARGAND_RESULT_OK;
+    }
+    if (a->content == 4) {
+        /* Bold, slanted, a wide glyph and a space with both lines, a word whose look changes with `target`, and plain. */
+        static const struct { const char *text; uint8_t columns; uint32_t letters; } looks[] = {
+            {"b", 1, ARGAND_LETTERS_BOLD}, {"i", 1, ARGAND_LETTERS_ITALIC}, {"\xe6\xbc\xa2", 2, ARGAND_LETTERS_UNDERLINE | ARGAND_LETTERS_STRIKE},
+            {" ", 1, ARGAND_LETTERS_UNDERLINE | ARGAND_LETTERS_STRIKE}, {"p", 1, 0}};
+        int32_t x = 0;
+        for (size_t i = 0; i < sizeof looks / sizeof *looks; x += looks[i++].columns) {
+            CHECK(argand_paint_letters(paint, looks[i].letters) == ARGAND_RESULT_OK);
+            (void)glyph(paint, x, 0, looks[i].text, looks[i].columns, ink);
+        }
+        CHECK(argand_paint_letters(paint, (uint32_t)a->target) == ARGAND_RESULT_OK);
+        text_at(paint, 0, 1, "last", ink, size.columns);
+        return ARGAND_RESULT_OK;
+    }
+    if (a->content == 5) {
+        /* Two bold wide glyphs side by side, the second one begins at the column that `target` names. */
+        CHECK(argand_paint_letters(paint, ARGAND_LETTERS_BOLD) == ARGAND_RESULT_OK);
+        (void)glyph(paint, a->target - 2, 0, "\xe6\xbc\xa2", 2, ink);
+        (void)glyph(paint, a->target, 0, "\xe6\xbc\xa2", 2, ink);
+        return ARGAND_RESULT_OK;
+    }
     if (size.columns < 12 || size.rows < 9) return ARGAND_RESULT_OK;
     text_at(paint, 0, 0, "Argand web", ink, size.columns);
     text_at(paint, 0, 1, "\xe2\x94\x8c\xe2\x94\x80\xe2\x94\xac\xe2\x94\x80\xe2\x94\x90", ink, size.columns);
@@ -158,7 +197,13 @@ static ArgandResult paint(const void *state, ArgandPaintContext *paint, ArgandCe
 static ArgandResult on_event(void *state, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
 {
     App *a = state;
-    (void)context;
+    if ((event->kind == ARGAND_EVENT_COPY || event->kind == ARGAND_EVENT_CUT) && a->copies) {
+        static char letters[300000];
+        CHECK(a->copies <= sizeof letters);
+        memset(letters, event->kind == ARGAND_EVENT_CUT ? 'x' : 'c', a->copies);
+        reply->consume = true;
+        return argand_event_copy(context, (ArgandByteView){letters, a->copies});
+    }
     if (a->logged < LOG_LIMIT) {
         Logged *l = &a->log[a->logged++];
         memset(l, 0, sizeof *l);
@@ -166,6 +211,7 @@ static ArgandResult on_event(void *state, ArgandEventContext *context, const Arg
         switch (event->kind) {
             case ARGAND_EVENT_KEY:
                 l->key = event->data.key.key; l->mods = event->data.key.modifiers; l->state = event->data.key.state;
+                l->place = event->data.key.place; l->down = argand_tree_keys_down(a->tree).count;
                 break;
             case ARGAND_EVENT_TEXT: case ARGAND_EVENT_PASTE:
                 l->full_count = event->data.text.count;
@@ -176,6 +222,9 @@ static ArgandResult on_event(void *state, ArgandEventContext *context, const Arg
                 l->id = event->data.pointer.id; l->x = event->data.pointer.position.x; l->y = event->data.pointer.position.y;
                 l->button = event->data.pointer.button; l->pressed = event->data.pointer.pressed;
                 l->mods = event->data.pointer.modifiers;
+                l->device = (int)event->data.pointer.kind;
+                l->pressure = (int)(event->data.pointer.pressure * 1000 + .5f);
+                l->dx = (int32_t)(event->data.pointer.dx * 1000); l->dy = (int32_t)(event->data.pointer.dy * 1000);
                 break;
             case ARGAND_EVENT_WHEEL:
                 l->x = event->data.wheel.position.x; l->y = event->data.wheel.position.y;
@@ -234,6 +283,7 @@ static ArgandResult reserved_key(void *context, const ArgandEvent *key, ArgandBy
 static ArgandResult after_input(void *context, const ArgandDispatchResult *dispatch)
 {
     App *a = context;
+    if (a->copies_after) CHECK(argand_tree_copy(a->tree, (ArgandByteView){"after", 5}) == ARGAND_RESULT_OK);
     (void)dispatch;
     ++a->after_calls;
     return a->fail_after ? ARGAND_RESULT_CALLBACK_FAILED : ARGAND_RESULT_OK;
@@ -386,7 +436,8 @@ static void refusals(void)
     for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i)
         CHECK(argand_web_host_open(app.tree, 0, NULL, &bad[i], &web) == ARGAND_RESULT_INVALID_ARGUMENT && web == sentinel);
     /* Browsers and pending connections are settings with no limit but their int type's. */
-    const ArgandWebHostOptions past[] = {{.max_clients = UINT32_MAX}, {.max_pending = UINT32_MAX}, {.max_clients = 2147483647u}};
+    const ArgandWebHostOptions past[] = {{.max_clients = UINT32_MAX}, {.max_pending = UINT32_MAX}, {.max_clients = 2147483647u},
+                                         {.link_bytes = 65536}, {.page_link_bytes = 2097153}, {.clipboard_bytes = 2097153}};
     for (size_t i = 0; i < sizeof past / sizeof *past; ++i)
         CHECK(argand_web_host_open(app.tree, 0, NULL, &past[i], &web) == ARGAND_RESULT_OUT_OF_RANGE && web == sentinel);
     const ArgandWebHostOptions zero = {0};
@@ -744,9 +795,9 @@ static void report_events(void)
     for (size_t i = 0; i < app.logged; ++i) {
         const Logged *l = &app.log[i];
         fprintf(report, "%s{\"kind\":%d,\"key\":%u,\"mods\":%u,\"state\":%u,\"id\":%llu,\"x\":%d,\"y\":%d,"
-                "\"button\":%u,\"pressed\":%u,\"dx\":%d,\"dy\":%d,\"reason\":%d,\"count\":%zu,\"text\":\"",
+                "\"button\":%u,\"pressed\":%u,\"dx\":%d,\"dy\":%d,\"reason\":%d,\"place\":%u,\"device\":%d,\"pressure\":%d,\"down\":%zu,\"count\":%zu,\"text\":\"",
                 i ? "," : "", (int)l->kind, l->key, l->mods, l->state, (unsigned long long)l->id, l->x, l->y,
-                l->button, l->pressed, l->dx, l->dy, l->reason, l->full_count);
+                l->button, l->pressed, l->dx, l->dy, l->reason, l->place, l->device, l->pressure, l->down, l->full_count);
         hexdump(l->text, l->text_count);
         fprintf(report, "\"}");
     }
@@ -815,16 +866,17 @@ static void serve_loop(FILE *commands, const char *order)
                 total.admissions += step.admissions;
                 total.bytes_sent += step.bytes_sent;
                 total.broadcast = total.broadcast || step.broadcast;
+                if (step.copied) total.copied = step.copied;
                 total.resized = total.resized || step.resized;
                 last = step;
                 if (!app.web) break;
             }
             fprintf(report, "{\"result\":%d,\"input\":%zu,\"dropped\":%zu,\"clients\":%zu,\"dropped_clients\":%zu,"
                     "\"admissions\":%zu,\"bytes\":%llu,\"broadcast\":%d,\"resized\":%d,\"size\":[%u,%u],\"now\":%lld,"
-                    "\"posix_steps\":%u}\n",
+                    "\"posix_steps\":%u,\"copied\":%d}\n",
                     (int)worst, total.input_events, total.dropped_events, last.clients, total.dropped_clients,
                     total.admissions, (unsigned long long)total.bytes_sent, total.broadcast, total.resized,
-                    last.size.columns, last.size.rows, (long long)now, posix_steps);
+                    last.size.columns, last.size.rows, (long long)now, posix_steps, (int)total.copied);
         } else if (!strcmp(word, "url")) {
             fprintf(report, "{\"url\":\"%s\",\"port\":%u}\n", argand_web_host_url(app.web), (unsigned)argand_web_host_port(app.web));
         } else if (!strcmp(word, "events")) {
@@ -857,6 +909,10 @@ static void serve_loop(FILE *commands, const char *order)
             long value = 0;
             sscanf(line, "%*s %31s %ld", name, &value);
             if (!strcmp(name, "content")) app.content = (int)value;
+            else if (!strcmp(name, "target")) app.target = (int)value;
+            else if (!strcmp(name, "copies")) app.copies = (size_t)value;
+            else if (!strcmp(name, "copies_after")) app.copies_after = value != 0;
+            else if (!strcmp(name, "copy_now")) CHECK(argand_tree_copy(app.tree, (ArgandByteView){"now", 3}) == ARGAND_RESULT_OK);
             else if (!strcmp(name, "capture")) app.capture = value != 0;
             else if (!strcmp(name, "fail_update")) app.fail_update = value != 0;
             else if (!strcmp(name, "fail_key")) app.fail_key = (uint32_t)value;
@@ -874,6 +930,10 @@ static void serve_loop(FILE *commands, const char *order)
             ArgandResult invalidated = ARGAND_RESULT_OK;
             (void)invalidated;
             fprintf(report, "{\"ok\":1}\n");
+        } else if (!strcmp(word, "publish")) {
+            /* publish COLUMNS ROWS: what the terminal's host does for a mirror. */
+            const ArgandResult result = argand_tree_publish(app.tree, (ArgandCellSize){(uint32_t)a, (uint32_t)b});
+            fprintf(report, "{\"result\":%d}\n", (int)result);
         } else if (!strcmp(word, "cancel")) {
             /* What a terminal's focus loss does to the tree. */
             const ArgandEvent cancel = {.kind = ARGAND_EVENT_HOST_CANCEL, .at = now, .data.reason = ARGAND_CANCEL_FOCUS_LOSS};
@@ -930,6 +990,13 @@ static ArgandResult open_web(int argc, char **argv, int first)
         else if (sscanf(argv[i], "pending=%u", &c) == 1) o.max_pending = c;
         else if (sscanf(argv[i], "content=%u", &c) == 1) app.content = (int)c;
         else if (!strcmp(argv[i], "capture")) app.capture = true;
+        else if (!strcmp(argv[i], "links")) o.links = true;
+        else if (!strcmp(argv[i], "clipboard")) o.clipboard = true;
+        else if (!strcmp(argv[i], "key-release")) o.key_release = true;
+        else if (!strcmp(argv[i], "fingers")) o.fingers = true;
+        else if (sscanf(argv[i], "link-bytes=%u", &c) == 1) o.link_bytes = c;
+        else if (sscanf(argv[i], "page-link-bytes=%u", &c) == 1) o.page_link_bytes = c;
+        else if (sscanf(argv[i], "copy-bytes=%u", &c) == 1) o.clipboard_bytes = c;
         else if (!strcmp(argv[i], "callbacks")) {
             o.reserved_key = reserved_key;
             o.reserved_context = &app;

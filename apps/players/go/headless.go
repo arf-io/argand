@@ -31,23 +31,9 @@ func runHeadless(e *exhibit, size argand.Size, fps, seconds float64, dump string
 	return dumpFrame(e.frame, argand.Color{Alpha: 255}, dump)
 }
 
-// overChecked composites above onto below in linear light, as argand_rgba_composite and the terminal presenter do.
-func overChecked(below, above argand.Color) (argand.Color, error) {
-	// Linear-light source-over, as the terminal presenter flattens a cell.
+// over composites above onto below in linear light, as the terminal presenter flattens a cell.
+func over(below, above argand.Color) (argand.Color, error) {
 	return argand.CompositeRGBA(below, above, nil)
-}
-
-// over is overChecked for painting, where a cell has nowhere to report an error:
-// it keeps below, and with ARGAND_APP_CHECK set (the debug switch) it panics.
-func over(below, above argand.Color) argand.Color {
-	color, err := overChecked(below, above)
-	if err != nil {
-		if os.Getenv("ARGAND_APP_CHECK") != "" {
-			panic("compositing a cell failed: " + err.Error())
-		}
-		return below
-	}
-	return color
 }
 
 func packRGB(c argand.Color) uint32 {
@@ -83,8 +69,9 @@ func writeAtomically(path string, write func(io.Writer) error) error {
 	return err
 }
 
-// dumpFrame writes one line per cell, "x y scalar fg bg lead", in decimal,
-// the format of ak_dump_frame: colours flattened over an opaque matte, a cell
+// dumpFrame writes one line per cell, "x y scalar fg bg lead", in decimal, and how
+// its letters look where they are bold, italic, underlined or struck,
+// the format of argand_kit_dump_frame: colours flattened over an opaque matte, a cell
 // with no visible glyph is scalar 32, a continuation cell has lead 0.
 func dumpFrame(frame argand.SceneFrame, matte argand.Color, path string) error {
 	size, err := frame.Size()
@@ -105,11 +92,11 @@ func writeCells(out io.Writer, frame argand.SceneFrame, size argand.Size, matte 
 			if err != nil {
 				continue
 			}
-			bg, err := overChecked(matte, cell.Style.Background)
+			bg, err := over(matte, cell.Style.Background)
 			if err != nil {
 				return err
 			}
-			fg, err := overChecked(bg, cell.Style.Foreground)
+			fg, err := over(bg, cell.Style.Foreground)
 			if err != nil {
 				return err
 			}
@@ -122,7 +109,12 @@ func writeCells(out io.Writer, frame argand.SceneFrame, size argand.Size, matte 
 			if lead {
 				leadFlag = 1
 			}
-			fmt.Fprintf(out, "%d %d %d %d %d %d\n", x, y, scalar, packRGB(fg), packRGB(bg), leadFlag)
+			fmt.Fprintf(out, "%d %d %d %d %d %d", x, y, scalar, packRGB(fg), packRGB(bg), leadFlag)
+			// The marks of its letters, only where it has any.
+			if cell.Letters != 0 {
+				fmt.Fprintf(out, " %d", uint32(cell.Letters))
+			}
+			fmt.Fprintln(out)
 		}
 	}
 	return nil

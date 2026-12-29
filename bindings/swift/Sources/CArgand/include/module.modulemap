@@ -1,0 +1,4 @@
+module CArgand {
+    umbrella header "CArgand.h"
+    export *
+}

@@ -54,6 +54,9 @@ test("a scene runs JSON commands as transactions, explains failures and renders"
     assert.equal(scene.info().values["/n"], 3);
     scene.advance(250000n);
     assert.equal(scene.time, 250000n);
+    assert.equal(scene.nextUpdate, undefined);
+    scene.command({ op: "schedule", id: 71, atUs: 900000, command: { op: "define", path: "/later" } });
+    assert.equal(scene.nextUpdate, 900000n);
     // A trigger counts checkbox changes delivered through dispatch.
     scene.command([{ op: "define", path: "/clicks" }, { op: "trigger", id: 1, source: "/n", threshold: 0,
       event: "/element/check/checkbox-changed", target: "/clicks", action: "increment", value: 1 }]);
@@ -389,6 +392,21 @@ test("dispatch takes wheel events, and Tab moves focus only with traverseFocus",
     const wheel = scene.dispatch(4n, { kind: "wheel", at: { x: 1, y: 1 }, dx: 0, dy: -2 });
     assert.equal(typeof wheel.consumed, "boolean");
     assert.throws(() => scene.dispatch(5n, { kind: "drag", at: { x: 1, y: 1 } }));
+  } finally {
+    scene.close();
+  }
+});
+
+test("a part that nobody sees is named", async () => {
+  const scene = (await loadArgand(source)).createScene();
+  try {
+    scene.command([{ op: "box", id: "page", kind: "column" }, { op: "label", id: "ghost", parent: "page", text: "boo", foreground: "#00000000" },
+      { op: "label", id: "seen", parent: "page", text: "here", foreground: "#ffffff" }]);
+    scene.render(size);
+    assert.deepEqual(scene.blank(), [{ id: "ghost", op: "label", why: "nothing-drawn", bounds: [0, 0, 3, 1] }]);
+    scene.command({ op: "label", id: "ghost", foreground: "#ffffff" });
+    scene.render(size);
+    assert.deepEqual(scene.blank(), []);
   } finally {
     scene.close();
   }

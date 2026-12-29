@@ -50,7 +50,8 @@ export async function catalogueStarters(createScene, entries) {
 // What the ops that cannot stand on their fields alone need, as data:
 // resources (made as project commands, each under a fresh id the fields
 // name as "$<key>"), a parent element the op goes into (wrap, outermost
-// first), elements placed inside it (inner), and fields that draw
+// first), elements that go into that parent before it (beside), elements
+// placed inside it (inner), and fields that draw
 // something (absent colours are transparent). Ops whose only providers are
 // stream callbacks (content, shade) name those: their exports need the
 // callback registered (the C program reports it).
@@ -58,6 +59,9 @@ const MESH = 'v 0 1 0 0.53 0.84 0.75\nv -1 -1 0 0.91 0.68 0.45\nv 1 -1 0 0.84 0.
              'f 1 2 3\nf 1 2 4\nf 2 3 4\nf 3 1 4\n';
 // The cell-art starter spells this word, and its art is as wide as the word.
 const ART_WORD = 'ARGAND';
+// A sun over water, four pixels by four.
+const [NIGHT, SUN, WATER, FOAM] = ['#1b2340', '#f2c063', '#2f7f8c', '#bfe3dc'];
+const PIXELS = [NIGHT, NIGHT, NIGHT, NIGHT, NIGHT, SUN, SUN, NIGHT, WATER, FOAM, FOAM, WATER, WATER, WATER, WATER, WATER];
 const EMITTER = {capacity: 64, birthsPerTick: 2, periodUs: 50000, lifetimeMinUs: 400000, lifetimeMaxUs: 900000,
                  origin: {min: [12, 4], max: [12, 4]}, velocity: {min: [-8, -4], max: [8, 4]}, birthColor: '#86d5c0', endColor: '#0b1016'};
 const ink = (foreground, background = '#18222d') => ({foreground, background});
@@ -71,6 +75,21 @@ export const NEEDS = {
     'modal-layer': {wrap: [{op: 'modal-stack', fields: {settle: true}}], width: 26, height: 8,
                     fields: {bounds: {x: 2, y: 1, columns: 22, rows: 5}},
                     inner: [{op: 'label', fields: {text: 'Modal layer', foreground: '#d6dde6', background: '#18222d'}}]},
+    popover: {wrap: [{op: 'modal-stack', fields: {settle: true}}], width: 26, height: 8,
+              fields: {at: {x: 2, y: 1}, columns: 20, rows: 3},
+              inner: [{op: 'label', fields: {text: 'Popover', foreground: '#d6dde6', background: '#18222d'}}]},
+    table: {width: 26, height: 4,
+            fields: {columns: [{title: 'Guest', width: 12}, {title: 'Spoons', align: 'end', numeric: true}],
+                     rows: [{cells: ['Otter', '2']}, {cells: ['Heron', '1']}, {cells: ['Moth', '0.5']}]}},
+    form: {width: 30, height: 7,
+           fields: {submit: 'Reserve', fields: [{name: 'name', label: 'Name', required: true}, {name: 'guests', label: 'Guests', kind: 'number', text: '2', minimum: 1}]}},
+    'gradient-fill': {width: 26, height: 6,
+                      fields: {target: 'cell', stops: [{position: 0, color: '#18222d'}, {position: 1, color: '#86d5c0'}]}},
+    'gradient-text': {width: 20, height: 1,
+                      fields: {text: 'Gradient text', stops: [{position: 0, color: '#86d5c0'}, {position: 1, color: '#f2c063'}]}},
+    'image-view': {width: 16, height: 8,
+                   resources: [{key: 'image', op: 'image', fields: {size: {columns: 4, rows: 4}, pixels: PIXELS}}],
+                   fields: {image: '$image', nearest: true}},
     shade: {width: 20, height: 3,
             fields: {shade: {callback: 'window-glass', params: {color: 0x1b2830, alpha: 0.9, lines: ['Shade'], ink: [0xbad9cd], indent: 1}}}},
     content: {width: 20, height: 2, fields: {provider: 'window-glass-content'}},
@@ -85,10 +104,18 @@ export const NEEDS = {
                    fields: {mesh: '$mesh', draw: 'faces', tint: '#ffffffff', azimuth: 0.7, elevation: 0.35,
                             light: {direction: [0.35, -0.5, -0.8], ambient: 0.3, viewSpace: true}, sample: {mode: 'braille', average: 'linear'},
                             background: '#0b0f16', turnPerSecond: 0.6}},
+    // A pin ties its words to a point of what it shares its parent with: here the top of the model.
+    pin: {wrap: [{op: 'pins', fields: {}}], width: 30, height: 12,
+          resources: [{key: 'mesh', op: 'mesh', fields: {obj: MESH}}],
+          beside: [{op: 'model-view', fields: {mesh: '$mesh', draw: 'faces', tint: '#ffffffff', azimuth: 0.7, elevation: 0.35,
+                                               light: {direction: [0.35, -0.5, -0.8], ambient: 0.3, viewSpace: true}, sample: {mode: 'braille', average: 'linear'},
+                                               background: '#0b0f16'}}],
+          fields: {point: [0, 1, 0]},
+          inner: [{op: 'label', fields: {text: 'Top', foreground: '#f2c063', background: '#18222d'}}]},
 };
 
-// A placement plan for op: the elements to add (outer wrap first, the op's
-// own element, then inner ones), each {op, fields, parent: index | null},
+// A placement plan for op: the elements to add (outer wrap first, those
+// beside it, the op's own element, then inner ones), each {op, fields, parent: index | null},
 // and the resource commands, with ids drawn from taken (a set of ids in
 // use, extended in place). fields is the op's own starting fields.
 export function placementPlan(op, fields, needs, taken, base) {
@@ -100,10 +127,12 @@ export function placementPlan(op, fields, needs, taken, base) {
     // A resource may name one made before it (a material inked with a paint).
     for (const r of needs?.resources ?? []) commands.push({op: r.op, id: names[r.key], ...bind(structuredClone(r.fields))});
     const elements = [];
-    for (const w of needs?.wrap ?? []) elements.push({op: w.op, fields: structuredClone(w.fields), parent: elements.length ? elements.length - 1 : null});
-    const own = elements.length;
-    elements.push({op, fields: bind(structuredClone(fields)), parent: own ? own - 1 : null});
-    for (const i of needs?.inner ?? []) elements.push({op: i.op, fields: structuredClone(i.fields), parent: own});
+    const add = (e, parent) => elements.push({op: e.op, fields: bind(structuredClone(e.fields)), parent}) - 1;
+    let within = null;
+    for (const w of needs?.wrap ?? []) within = add(w, within);
+    for (const b of needs?.beside ?? []) add(b, within);
+    const own = add({op, fields}, within);
+    for (const i of needs?.inner ?? []) add(i, own);
     return {elements, commands, own};
 }
 

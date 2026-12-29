@@ -66,6 +66,6 @@
  {"op": "plot", "id": "chart", "parent": "detail-rows", "ownColors": true, "kind": "bars", "sampling": "half-block", "foreground": "#e2c1d1", "domain": {"y": {"min": 0, "max": 1}}, "barGap": 0, "barFill": 1, "barSnap": true, "sampleColors": true, "data": [{"y": 0.5}]},
  {"op": "panel", "id": "all-panel", "parent": "page", "title": {"text": " EVERY PALETTE ", "style": {"foreground": "#9d6d90"}}, "padding": {"left": 1, "top": 0, "right": 1, "bottom": 0}, "framed": true, "glyphs": {"style": "rounded"}, "border": {"foreground": "#452742"}, "fill": "#1b0f1c"},
  {"op": "text-effect", "id": "all", "parent": "all-panel", "ownColors": true, "hitTestable": false, "text": "", "foreground": "#9d6d90", "layout": {"wrap": "none"}},
- {"op": "label", "id": "hint", "parent": "page", "foreground": "#9d6d90", "text": "↑ ↓ or click a palette   it moves on by itself until you choose one"},
+ {"op": "label", "id": "hint", "keys": true, "parent": "page", "foreground": "#9d6d90", "text": "↑ ↓ or click a palette   it moves on by itself until you choose one"},
  {"op": "focus", "id": "list"}
 ]}

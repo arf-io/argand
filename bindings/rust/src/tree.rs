@@ -1,7 +1,7 @@
 use crate::component::{self, CallbackFailure, CallbackFailures, Component, MountOptions};
 use crate::{
-    bytes, ensure_abi, native_error, raw, status, DispatchError, DispatchPolicy, Frame, FrameMut,
-    Input, NativeError, Rect, Size,
+    bytes, ensure_abi, native_error, raw, status, view_str, DispatchError, DispatchPolicy, Frame, FrameMut,
+    Input, Letters, NativeError, Rect, Size,
 };
 use std::any::Any;
 use std::cell::RefCell;
@@ -38,6 +38,42 @@ impl fmt::Display for CallError {
 
 impl std::error::Error for CallError {}
 
+/// A line of text with all it can have.
+#[derive(Clone, Copy, Default)]
+pub struct Label<'a> {
+    pub text: &'a str,
+    pub style: raw::ArgandLabelStyle,
+    /// The address it leads to, empty for nowhere.
+    pub link: &'a str,
+    /// How its letters look.
+    pub letters: Letters,
+    /// It is a line of hints, "n next   esc back": each can be pressed, by
+    /// pointer, finger or Tab and Enter, and does what its key does. Mount it
+    /// hit-testable for the pointer and focusable for Tab.
+    pub keys: bool,
+}
+
+impl<'a> Label<'a> {
+    /// Text that leads nowhere, in plain letters.
+    pub fn new(text: &'a str, style: raw::ArgandLabelStyle) -> Self {
+        Self {
+            text,
+            style,
+            ..Self::default()
+        }
+    }
+
+    pub(crate) fn native(&self) -> raw::ArgandLabelOptions {
+        raw::ArgandLabelOptions {
+            text: bytes(self.text),
+            style: self.style,
+            link: bytes(self.link),
+            letters: self.letters.0,
+            keys: self.keys,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Node {
     id: raw::ArgandNodeId,
@@ -68,6 +104,8 @@ pub struct Dispatch {
     pub reserved: bool,
     pub consumed: bool,
     pub text_delivered: bool,
+    /// Text was copied or cut: [`Tree::copied`] has it.
+    pub copied: bool,
 }
 
 pub struct Intent<'tree> {
@@ -87,6 +125,7 @@ pub(crate) enum Kept {
     #[allow(dead_code)]
     Content,
     Ink,
+    Reveal,
 }
 
 struct KeptEntry {
@@ -270,7 +309,7 @@ impl Tree {
         self.native.expect("live tree").as_ptr()
     }
 
-    fn node(&self, id: raw::ArgandNodeId) -> Node {
+    pub(crate) fn node(&self, id: raw::ArgandNodeId) -> Node {
         Node {
             id,
             tree: Rc::downgrade(&self.identity),
@@ -385,15 +424,7 @@ impl Tree {
         text: &str,
         style: raw::ArgandLabelStyle,
     ) -> Result<Node, CallError> {
-        let label = raw::ArgandLabelOptions {
-            text: bytes(text),
-            style,
-        };
-        unsafe {
-            self.mount_native(parent, |tree, parent, out| {
-                raw::argand_label_mount(tree, parent, options, &label, out)
-            })
-        }
+        self.mount_label_with(parent, options, &Label::new(text, style))
     }
 
     pub fn set_label(
@@ -402,11 +433,59 @@ impl Tree {
         text: &str,
         style: raw::ArgandLabelStyle,
     ) -> Result<(), CallError> {
-        let label = raw::ArgandLabelOptions {
-            text: bytes(text),
-            style,
-        };
+        self.set_label_with(node, &Label::new(text, style))
+    }
+
+    /// A label with a link, letters, or both.
+    pub fn mount_label_with(
+        &mut self,
+        parent: Option<&Node>,
+        options: MountOptions,
+        label: &Label<'_>,
+    ) -> Result<Node, CallError> {
+        let label = label.native();
+        unsafe {
+            self.mount_native(parent, |tree, parent, out| {
+                raw::argand_label_mount(tree, parent, options, &label, out)
+            })
+        }
+    }
+
+    /// Change all of a label: what is left out of it is gone.
+    pub fn set_label_with(&mut self, node: &Node, label: &Label<'_>) -> Result<(), CallError> {
+        let label = label.native();
         unsafe { self.call_native(node, |tree, id| raw::argand_label_set(tree, id, &label)) }
+    }
+
+    /// A label that leads to an address: printable ASCII without spaces, or empty for nowhere.
+    pub fn mount_link(
+        &mut self,
+        parent: Option<&Node>,
+        options: MountOptions,
+        text: &str,
+        style: raw::ArgandLabelStyle,
+        address: &str,
+    ) -> Result<Node, CallError> {
+        let label = Label {
+            link: address,
+            ..Label::new(text, style)
+        };
+        self.mount_label_with(parent, options, &label)
+    }
+
+    /// Change a label's text and where it leads. [`Tree::set_label`] leaves it leading nowhere.
+    pub fn set_link(
+        &mut self,
+        node: &Node,
+        text: &str,
+        style: raw::ArgandLabelStyle,
+        address: &str,
+    ) -> Result<(), CallError> {
+        let label = Label {
+            link: address,
+            ..Label::new(text, style)
+        };
+        self.set_label_with(node, &label)
     }
 
     pub fn mount_box(
@@ -526,9 +605,19 @@ impl Tree {
         self.finish(unsafe { raw::argand_tree_tick(self.raw(), now, motion) })
     }
 
+    /// The time of the last tick. A tick to an earlier one is refused.
+    pub fn time(&self) -> u64 {
+        unsafe { raw::argand_tree_time(self.raw()) }
+    }
+
     pub fn next_update(&self) -> Option<u64> {
         let deadline = unsafe { raw::argand_tree_next_update(self.raw()) };
         deadline.scheduled.then_some(deadline.at)
+    }
+
+    /// What waits for the next publish: nothing, paint or layout.
+    pub fn pending(&self) -> raw::ArgandInvalidation {
+        unsafe { raw::argand_tree_pending(self.raw()) }
     }
 
     pub fn publish(&mut self, size: Size) -> Result<(), CallError> {
@@ -585,6 +674,7 @@ impl Tree {
             reserved: false,
             consumed: false,
             text_delivered: false,
+            copied: false,
         };
         let result =
             unsafe { raw::argand_tree_dispatch(self.raw(), &event, text, &policy, &mut out) };
@@ -593,6 +683,7 @@ impl Tree {
             reserved: out.reserved,
             consumed: out.consumed,
             text_delivered: out.text_delivered,
+            copied: out.copied,
         });
         match self.finish(result) {
             Ok(()) => Ok(delivery.expect("admitted dispatch returned no report")),
@@ -602,6 +693,23 @@ impl Tree {
 
     pub fn paste(&mut self, at: u64, text: &str) -> Result<Dispatch, DispatchError> {
         self.dispatch(at, Input::Paste(text), DispatchPolicy::default())
+    }
+
+    /// The text last copied or cut in this tree, empty before the first.
+    pub fn copied(&self) -> &str {
+        unsafe { view_str(raw::argand_tree_copied(self.raw())) }
+    }
+
+    /// Copy text for the program itself, as a Copy button does. The next
+    /// dispatch reports it as copied, and so does a host that is stepped.
+    pub fn copy(&mut self, text: &str) -> Result<(), CallError> {
+        self.finish(unsafe { raw::argand_tree_copy(self.raw(), bytes(text)) })
+    }
+
+    /// Whether a paste would go into something now.
+    pub fn takes_text(&mut self) -> Result<bool, CallError> {
+        let takes = unsafe { raw::argand_tree_takes_text(self.raw()) };
+        self.finish(raw::ARGAND_RESULT_OK).map(|()| takes)
     }
 
     pub fn peek_intent(&self) -> Option<Intent<'_>> {

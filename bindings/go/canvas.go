@@ -3,6 +3,7 @@ package argand
 /*
 #include <argand/canvas.h>
 #include <argand/cell_fit.h>
+#include <argand/cell_shape.h>
 */
 import "C"
 
@@ -92,6 +93,8 @@ const (
 	CellGlyphsShades         CellGlyphs = C.ARGAND_GLYPH_SET_SHADES
 	CellGlyphsShapesSextants CellGlyphs = C.ARGAND_GLYPH_SET_SHAPES_SEXTANTS
 	CellGlyphsGlow           CellGlyphs = C.ARGAND_GLYPH_SET_GLOW
+	CellGlyphsHalfBlocks     CellGlyphs = C.ARGAND_GLYPH_SET_HALF_BLOCKS
+	CellGlyphsBraille        CellGlyphs = C.ARGAND_GLYPH_SET_BRAILLE
 )
 
 // FitCell finds the character and the two colors closest to the samples of a cell, row by row from the upper left on a
@@ -112,6 +115,73 @@ func FitCell(samples []Color, grid Size, glyphs CellGlyphs) (SampledCell, error)
 		return SampledCell{}, err
 	}
 	return sampledCellFromNative(out), nil
+}
+
+// CellFit says what FitCellFor may choose from: the characters, and what the terminal shows. Cell is where the cell is, so
+// that the dots which mix two colors of a palette do not line up with those of its neighbors.
+type CellFit struct {
+	Glyphs   CellGlyphs
+	Terminal TerminalColors
+	Cell     Point
+	// Space is what the samples are averaged and compared in: ColorOKLab, ColorOKLCH, ColorLinearSRGB or ColorSRGB. Nil
+	// is ColorOKLab.
+	Space *ColorSpace
+	// Gamut is what becomes of a mean in OKLab that lies outside sRGB. Zero clips it.
+	Gamut GamutPolicy
+}
+
+// FitCellFor is FitCell for the terminal that shows the cell. CellGlyphsHalfBlocks, CellGlyphsShades and CellGlyphsBraille
+// may join the others.
+func FitCellFor(samples []Color, grid Size, fit CellFit) (SampledCell, error) {
+	if err := ensureABI(); err != nil {
+		return SampledCell{}, err
+	}
+	if grid.Columns > 4 || grid.Rows > 8 || len(samples) != int(grid.Columns*grid.Rows) {
+		return SampledCell{}, InvalidArgument
+	}
+	var arena RawArena
+	defer arena.close()
+	terminal, err := fit.Terminal.native(&arena)
+	if err != nil {
+		return SampledCell{}, err
+	}
+	var input [32]C.ArgandRgba
+	for index, sample := range samples {
+		input[index] = sample.native()
+	}
+	options := C.ArgandCellFitOptions{glyphs: C.uint32_t(fit.Glyphs), terminal: terminal, cell: fit.Cell.native(),
+		gamut: C.ArgandGamutPolicy(fit.Gamut)}
+	if fit.Space != nil {
+		options.set, options.space = C.ARGAND_CELL_FIT_SET_SPACE, C.ArgandColorSpace(*fit.Space)
+	}
+	var out C.ArgandSampledCell
+	if err := check(C.argand_cell_fit_for(&input[0], grid.native(), &options, &out)); err != nil {
+		return SampledCell{}, err
+	}
+	return sampledCellFromNative(out), nil
+}
+
+// CellShape says how much of each pixel of a cell a character covers, row by row from the upper left, 0 for none and 255
+// for all: lines, blocks, shades, dots, sextants, octants and wedges, which are geometry and no letters. It is for a host
+// that draws its own cells. Nil is a character that a font draws. Give one that is two columns wide the width of both.
+func CellShape(character rune, width, height uint32) ([]byte, error) {
+	if err := ensureABI(); err != nil {
+		return nil, err
+	}
+	var drawn C.bool
+	scalar := C.uint32_t(character)
+	if err := check(C.argand_cell_shape(scalar, C.uint32_t(width), C.uint32_t(height), nil, 0, &drawn)); err != nil {
+		return nil, err
+	}
+	if !bool(drawn) {
+		return nil, nil
+	}
+	coverage := make([]byte, int(width)*int(height))
+	if err := check(C.argand_cell_shape(scalar, C.uint32_t(width), C.uint32_t(height), (*C.uint8_t)(&coverage[0]),
+		C.size_t(len(coverage)), &drawn)); err != nil {
+		return nil, err
+	}
+	return coverage, nil
 }
 
 // CanvasInk specifies sample color and owner. Nil Composite selects the native

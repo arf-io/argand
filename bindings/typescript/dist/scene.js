@@ -2,7 +2,12 @@ import { digitsInkRecord } from "./charts.js";
 import { paintHookRecord, readByteView, Registration } from "./hooks.js";
 import { shaderPainterRecord } from "./painter.js";
 import { glyphStyles } from "./palettes.js";
+import { setTreeTerminalColors, treeTerminalColors } from "./gradients.js";
+import { copyFrame, readPicture, setTreeCellPixels, treeCellPixels } from "./pictures.js";
 import { cString } from "./skin.js";
+import { readLinks, readTruth } from "./clipboard.js";
+import { setFingerSize, takePressedKey } from "./focus.js";
+import { readTree } from "./reading.js";
 import { enumSlot, writeEvent } from "./native.js";
 import { nativeCellPoint, nativeField, nativeSize, pointerSlot, readCellStyle, readRGBA, setNativeField, toU32, toU64, writeCellStyle, writeNativeSize } from "./native.js";
 /* The JSON scene layer (<argand/scene.h>): a retained scene driven by
@@ -144,8 +149,19 @@ class SceneFrame {
             return { owner: arena.unsigned(out + offset, size), glyph: readByteView(arena, out + arena.api.field(type, "glyph").offset),
                 lead: nativeCellPoint(arena, out + arena.api.field(type, "lead").offset),
                 columns: nativeField(arena, out, type, "glyph_columns"),
-                style: readCellStyle(arena, out + arena.api.field(type, "style").offset) };
+                style: readCellStyle(arena, out + arena.api.field(type, "style").offset),
+                link: readByteView(arena, out + arena.api.field(type, "link").offset),
+                letters: nativeField(arena, out, type, "letters") };
         });
+    }
+    links() {
+        return this.use((arena, frame) => readLinks(arena, pointerSlot(arena, frame)));
+    }
+    picture(at) {
+        return this.use((arena, frame) => readPicture(this.runtime.raw, arena, pointerSlot(arena, frame), at, code => this.runtime.failure(code)));
+    }
+    copy() {
+        return this.use((arena, frame) => copyFrame(arena, pointerSlot(arena, frame), address => this.runtime.ownFrame(address)));
     }
 }
 export function createScene(runtime, options = {}) {
@@ -245,7 +261,7 @@ export function createScene(runtime, options = {}) {
             finally {
                 arena.call("argand_json_writer_destroy", writer);
             }
-        }, name === "argand_scene_info" || name === "argand_scene_snapshot");
+        }, name === "argand_scene_info" || name === "argand_scene_snapshot" || name === "argand_scene_blank");
     }
     function contextFor(frame, context, live) {
         const arena = frame.arena, slot = pointerSlot(arena, context);
@@ -504,6 +520,13 @@ export function createScene(runtime, options = {}) {
         get time() {
             return use((arena, scene) => arena.unsigned(arena.call("argand_scene_time", scene), 8), false);
         },
+        get nextUpdate() {
+            return use((arena, scene) => {
+                const next = arena.call("argand_scene_next_update", scene), type = "ArgandDeadline";
+                return nativeField(arena, next, type, "scheduled")
+                    ? arena.unsigned(next + arena.api.field(type, "at").offset, 8) : undefined;
+            }, false);
+        },
         render(size) {
             return use((arena, scene) => {
                 const cells = arena.value("ArgandCellSize"), out = arena.value("pointer");
@@ -517,13 +540,22 @@ export function createScene(runtime, options = {}) {
                 }
                 frameAddress = arena.pointer(out);
                 const issued = publication;
-                return new SceneFrame(runtime, call => {
+                const ready = () => {
                     if (!handle || issued !== publication)
                         throw runtime.failure(5);
                     if (busy)
                         throw runtime.failure(6);
+                };
+                const frame = new SceneFrame(runtime, call => {
+                    ready();
                     return raw.withArena(local => call(local, frameAddress));
                 });
+                runtime.frame(frame, ops, frame, () => {
+                    ready();
+                    busy = true;
+                    return { handle: frameAddress, release: () => { busy = false; } };
+                });
+                return frame;
             });
         },
         dispatch(at, input, policy) {
@@ -532,17 +564,39 @@ export function createScene(runtime, options = {}) {
                 const text = writeEvent(arena, event, at, input);
                 const out = arena.value("ArgandDispatchResult");
                 let native = 0;
-                if (policy?.traverseFocus) {
+                if (policy?.traverseFocus || policy?.clipboard) {
                     native = arena.value("ArgandDispatchPolicy");
-                    setNativeField(arena, native, "ArgandDispatchPolicy", "traverse_focus", 1);
+                    setNativeField(arena, native, "ArgandDispatchPolicy", "traverse_focus", policy.traverseFocus ? 1 : 0);
+                    setNativeField(arena, native, "ArgandDispatchPolicy", "clipboard", policy.clipboard ? 1 : 0);
                 }
                 arena.result("argand_scene_dispatch", scene, pointerSlot(arena, event), arena.byteView(text), pointerSlot(arena, native), pointerSlot(arena, out));
                 return { consumed: nativeField(arena, out, "ArgandDispatchResult", "consumed") !== 0,
-                    textDelivered: nativeField(arena, out, "ArgandDispatchResult", "text_delivered") !== 0 };
+                    textDelivered: nativeField(arena, out, "ArgandDispatchResult", "text_delivered") !== 0,
+                    copied: nativeField(arena, out, "ArgandDispatchResult", "copied") !== 0 };
             }, true, true);
+        },
+        get copied() {
+            return use((arena, scene) => readByteView(arena, arena.call("argand_tree_copied", arena.call("argand_scene_tree", scene))), false);
+        },
+        copy(value) {
+            use((arena, scene) => arena.result("argand_tree_copy", arena.call("argand_scene_tree", scene), arena.byteView(value)), false);
+        },
+        takePressedKey() {
+            const pressed = use((arena, scene) => takePressedKey(arena, arena.call("argand_scene_tree", scene)), false);
+            return pressed && { kind: "key", ...pressed.key, text: pressed.text };
+        },
+        setFingerSize(cells) {
+            use((arena, scene) => setFingerSize(arena, arena.call("argand_scene_tree", scene), cells), false);
+        },
+        takesText() {
+            return use((arena, scene) => readTruth(arena, arena.call("argand_tree_takes_text", arena.call("argand_scene_tree", scene))), false);
+        },
+        read(options = {}) {
+            return use((arena, scene) => readTree(arena, arena.call("argand_scene_tree", scene), options), false);
         },
         info: () => writer("argand_scene_info", text => JSON.parse(text)),
         help: () => writer("argand_scene_help", text => JSON.parse(text)),
+        blank: () => writer("argand_scene_blank", text => JSON.parse(text)),
         snapshot: () => writer("argand_scene_snapshot", text => text),
         restore(snapshot) {
             use((arena, scene) => arena.result("argand_scene_restore", scene, arena.byteView(snapshot)), true, true);
@@ -687,6 +741,18 @@ export function createScene(runtime, options = {}) {
         unregisterCallback(name) {
             use(arena => arena.result("argand_scene_unregister_callback", pointerSlot(arena, handle), cString(arena, name)), false);
             release(callbacks, name);
+        },
+        get cellPixels() {
+            return use((arena, scene) => treeCellPixels(arena, arena.call("argand_scene_tree", scene)), false);
+        },
+        set cellPixels(cell) {
+            use((arena, scene) => setTreeCellPixels(arena, arena.call("argand_scene_tree", scene), cell));
+        },
+        get terminalColors() {
+            return use((arena, scene) => treeTerminalColors(arena, arena.call("argand_scene_tree", scene)), false);
+        },
+        set terminalColors(colors) {
+            use((arena, scene) => setTreeTerminalColors(arena, arena.call("argand_scene_tree", scene), colors));
         },
         get glyphStyle() {
             return use((arena, scene) => glyphStyles[Number(arena.unsigned(arena.call("argand_tree_glyph_style", arena.call("argand_scene_tree", scene)), arena.api.size("ArgandGlyphStyle")))], false);

@@ -70,6 +70,15 @@ impl Editor {
         status(unsafe { raw::argand_editor_delete(self.raw(), backward) })
     }
 
+    /// A private document's text is never copied or cut, as a password's.
+    pub fn set_private(&self, private: bool) -> Result<(), NativeError> {
+        status(unsafe { raw::argand_editor_set_private(self.raw(), private) })
+    }
+
+    pub fn private(&self) -> bool {
+        unsafe { raw::argand_editor_private(self.raw()) }
+    }
+
     pub fn move_caret(
         &self,
         movement: raw::ArgandTextMove,

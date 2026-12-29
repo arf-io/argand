@@ -239,6 +239,53 @@ func (tree *Tree) SetLabel(node Node, text string, palette Style) error {
 	})
 }
 
+// Label is a line of text with all it can have.
+type Label struct {
+	Text    string
+	Style   Style
+	Link    string  // The address it leads to, "" for nowhere.
+	Letters Letters // How its letters look.
+	// Keys makes it a line of hints, "n next   esc back": each can be pressed, by pointer, finger or Tab and Enter, and does
+	// what its key does. Mount it HitTestable for the pointer and Focusable for Tab.
+	Keys bool
+}
+
+func (label Label) native() C.ArgandLabelOptions {
+	out := labelOptions(label.Text, label.Style)
+	out.link = nativeBytes(label.Link)
+	out.letters = C.uint32_t(label.Letters)
+	out.keys = C.bool(label.Keys)
+	return out
+}
+
+// MountLabelWith mounts a label with a link, letters, or both.
+func (tree *Tree) MountLabelWith(parent Node, options MountOptions, label Label) (Node, error) {
+	return tree.mountNative(parent, func(tree *C.ArgandTree, parent C.ArgandNodeId, out *C.ArgandNodeId) C.ArgandResult {
+		status := C.go_label_mount(tree, parent, options.native(), label.native(), out)
+		runtime.KeepAlive(label)
+		return status
+	})
+}
+
+// SetLabelWith changes all of a label: what is left out of it is gone.
+func (tree *Tree) SetLabelWith(node Node, label Label) error {
+	return tree.callNode(node, func(tree *C.ArgandTree, node C.ArgandNodeId) C.ArgandResult {
+		status := C.go_label_set(tree, node, label.native())
+		runtime.KeepAlive(label)
+		return status
+	})
+}
+
+// MountLink mounts a label that leads to an address, in a terminal and on a page that have links.
+func (tree *Tree) MountLink(parent Node, options MountOptions, text string, palette Style, address string) (Node, error) {
+	return tree.MountLabelWith(parent, options, Label{Text: text, Style: palette, Link: address})
+}
+
+// SetLink changes a label's text and where it leads; "" for nowhere, as SetLabel leaves it.
+func (tree *Tree) SetLink(node Node, text string, palette Style, address string) error {
+	return tree.SetLabelWith(node, Label{Text: text, Style: palette, Link: address})
+}
+
 func (tree *Tree) callNode(node Node, operation func(*C.ArgandTree, C.ArgandNodeId) C.ArgandResult) error {
 	state, err := tree.acquire()
 	if err != nil {
@@ -356,6 +403,16 @@ func (tree *Tree) Tick(now uint64, motion Motion) error {
 	}
 	defer state.release()
 	return state.finish(C.argand_tree_tick(state.native, C.ArgandTimeUs(now), C.ArgandMotionPolicy(motion)))
+}
+
+// Time is the time of the last tick. A tick to an earlier one is refused.
+func (tree *Tree) Time() (uint64, error) {
+	state, err := tree.acquire()
+	if err != nil {
+		return 0, err
+	}
+	defer state.release()
+	return uint64(C.argand_tree_time(state.native)), nil
 }
 
 func (tree *Tree) NextUpdate() (Deadline, error) {

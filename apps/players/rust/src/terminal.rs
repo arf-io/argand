@@ -49,7 +49,21 @@ pub fn run(
     let options = raw::ArgandPosixHostOptions {
         input_fd: 0,
         output_fd: 1,
-        capabilities: report.capabilities,
+        capabilities: raw::ArgandTerminalCapabilities {
+            // A terminal that says it knows more than the least gets the links, and what is copied.
+            clipboard: report.extensions,
+            links: report.extensions,
+            // Pictures: with its own pixels where the terminal says it can, else with characters.
+            pictures: raw::ArgandTerminalPictures {
+                way: if report.extensions {
+                    raw::ARGAND_PICTURES_ASK
+                } else {
+                    raw::ARGAND_PICTURES_CHARACTERS
+                },
+                ..Default::default()
+            },
+            ..report.capabilities
+        },
         matte: raw::ArgandRgba {
             red: 0,
             green: 0,
@@ -62,7 +76,7 @@ pub fn run(
         },
         input: ptr::null(),
         motion,
-        output_timeout_ms: 250,
+        output_timeout_ms: 5000,
         alternate_screen: true,
         hide_cursor: true,
         report_focus: true,
@@ -71,6 +85,9 @@ pub fn run(
         reserved_context: ptr::null_mut(),
         after_input: None,
         input_context: ptr::null_mut(),
+        color_reason: report.color_reason,
+        ask_color: report.ask_color,
+        ..Default::default()
     };
     let mut native = ptr::null_mut();
     // SAFETY: the tree outlives the host (the host is dropped first); the
@@ -100,11 +117,16 @@ pub fn run(
         reserved: ptr::null(),
         reserved_count: 0,
         traverse_focus: false,
+        clipboard: true,
     };
     let epoch = Instant::now();
     while !exhibit.shared.quit.get() {
         let frame_start = Instant::now();
         let now = epoch.elapsed().as_micros() as u64;
+        // Pictures in the scene keep their shape by the cells of this terminal.
+        let cell = stage.cell_pixels();
+        let told = exhibit.shared.scene.borrow_mut().set_cell_pixels(cell);
+        told.map_err(|error| error.message)?;
         exhibit.advance(now, size);
         stage.prepare();
         let mut step = raw::ArgandPosixStep::default();

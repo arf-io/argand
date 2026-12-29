@@ -13,6 +13,11 @@
  *                                          screen that command shows it on
  *   argand-play FILE.json                  a scene document: an array of commands,
  *                                          or {"title", "size", "palette", "steps"}
+ *   argand-play FILE.json --check [--size CxR]
+ *                                          names the parts the document has and
+ *                                          the picture does not show, after a
+ *                                          second, at 80x24, 120x36 and 200x56
+ *                                          or at that size; ends with 1 for any
  *   argand-play --expand PACK.json COMPONENT [ID [PALETTE]]
  *                                          the commands a pack's component is;
  *                                          for COMPONENT '*', of each of them
@@ -27,7 +32,7 @@
 
 #include "exhibit.h"
 #include "look.h"
-#include "ak.h"
+#include "kit.h"
 
 #include <argand/json.h>
 #include <argand/scene_graph.h>
@@ -58,8 +63,8 @@ static void show(void *user, const Look *look)
     const bool other = look_find(look->colors, &colors, NULL);
     player->exhibit.look = *look;
     (void)exhibit_show(&player->exhibit, other ? &colors.page : NULL, look->style);
-    if (other) ak_story_show(&colors.page, player->now);
-    else ak_story_set(player->exhibit.spec->story, player->now);
+    if (other) argand_kit_story_show(&colors.page, player->now);
+    else argand_kit_story_set(player->exhibit.spec->story, player->now);
 }
 static void shown(void *user) { (void)user; }
 
@@ -80,9 +85,9 @@ static ArgandResult stage_layout(const void *state, ArgandLayoutContext *context
 static ArgandResult stage_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     const Player *player = state;
-    const AkInk ink = ak_ink(paint, assigned);
-    if (player->exhibit.failed) ak_text(&ink, 2, 1, player->exhibit.error, ak_now()->bad);
-    else ak_blit(&ink, 0, 0, ak_w(&ink), ak_h(&ink), player->exhibit.frame, 1.0);
+    const ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    if (player->exhibit.failed) argand_kit_text(&ink, 2, 1, player->exhibit.error, argand_kit_now()->bad);
+    else argand_kit_blit(&ink, 0, 0, argand_kit_w(&ink), argand_kit_h(&ink), player->exhibit.frame, 1.0);
     return ARGAND_RESULT_OK;
 }
 
@@ -90,11 +95,6 @@ static ArgandResult stage_event(void *state, ArgandEventContext *context, const 
 {
     Player *player = state;
     if (argand_event_phase(context) != ARGAND_EVENT_TARGET) return ARGAND_RESULT_OK;
-    const ArgandKeyInput pressed = event->data.key;
-    if (event->kind == ARGAND_EVENT_KEY && (pressed.modifiers & ARGAND_MOD_CONTROL) && (pressed.key == 'q' || pressed.key == 'c')) {
-        ak_app_quit();
-        return ARGAND_RESULT_OK;
-    }
     /* Between the key that opens the sheet and the next picture, the keys still come here. */
     if (look_sheet_is_open(player->sheet) || look_key(event)) {
         ArgandCellPoint at;
@@ -103,11 +103,12 @@ static ArgandResult stage_event(void *state, ArgandEventContext *context, const 
         reply->consume = true;
         return ARGAND_RESULT_OK;
     }
-    const bool used = exhibit_dispatch(&player->exhibit, event);
+    const bool used = exhibit_dispatch(&player->exhibit, context, event);
     if (event->kind == ARGAND_EVENT_POINTER_DOWN) reply->capture = ARGAND_CAPTURE_TAKE;
     if (event->kind == ARGAND_EVENT_POINTER_UP) reply->capture = ARGAND_CAPTURE_RELEASE;
-    /* A typing key the exhibit did not use stays unconsumed, so its text follows and reaches the exhibit. */
-    reply->consume = used || !ak_key_types(event);
+    /* A typing key the exhibit did not use stays unconsumed, so its text follows and reaches the exhibit; a paste key
+     * does, so that the host pastes. */
+    reply->consume = used || !argand_kit_event_left(event);
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
     return ARGAND_RESULT_OK;
 }
@@ -117,7 +118,7 @@ static const ArgandComponentOps stage_ops = {.measure = stage_measure, .layout =
 static void frame(void *user, ArgandTimeUs now, ArgandCellSize size)
 {
     Player *player = user;
-    const unsigned long renders = ak_scene_renders(false), kept = ak_scene_renders(true);
+    const unsigned long renders = argand_kit_scene_renders(false), kept = argand_kit_scene_renders(true);
     const bool failed = player->exhibit.failed;
     player->now = now;
     if (!player->looked) {
@@ -125,22 +126,24 @@ static void frame(void *user, ArgandTimeUs now, ArgandCellSize size)
         looks_open();
         Look look = looks_of(player->exhibit.spec->id);
         /* A host may hang it in colours of its own, where nobody has chosen any. */
-        const char *colors = getenv("AK_COLORS");
+        const char *colors = getenv("ARGAND_KIT_COLORS");
         if (colors && !look.colors[0] && strlen(colors) < sizeof look.colors) strcpy(look.colors, colors);
         if (look.style || look.colors[0]) show(player, &look);
     }
-    if (ak_app_glyphs() != player->asked) {
+    if (argand_kit_app_glyphs() != player->asked) {
         Look look = player->exhibit.look;
-        look.style = player->asked = ak_app_glyphs();
+        look.style = player->asked = argand_kit_app_glyphs();
         show(player, &look);
     }
-    ak_story_tick(now);
+    argand_kit_story_tick(now);
     look_sheet_update(player->sheet, now, size);
     exhibit_advance(&player->exhibit, now, size);
+    /* Tab goes through the piece, and out of it at its last thing. */
+    if (player->exhibit.scene) argand_kit_keyboard_tree(argand_scene_tree(player->exhibit.scene), true);
     if (!argand_tree_focus(player->tree).tree) (void)argand_tree_set_focus(player->tree, player->stage);
     /* The exhibit's last frame stands where nothing in it asked to be drawn again. */
-    if (ak_scene_renders(false) - renders == ak_scene_renders(true) - kept && renders &&
-        failed == player->exhibit.failed && !ak_app_every_frame()) return;
+    if (argand_kit_scene_renders(false) - renders == argand_kit_scene_renders(true) - kept && renders &&
+        failed == player->exhibit.failed && !argand_kit_app_every_frame()) return;
     (void)argand_tree_invalidate(player->tree, player->stage, ARGAND_INVALIDATE_PAINT);
 }
 
@@ -151,11 +154,19 @@ enum { DOCUMENT_LIMIT = 16 << 20, VOCABULARY_LIMIT = 64 << 20 };
 /* A screen that no exhibit is: what is in the file, and the words in it that say how it is shown. */
 typedef struct Own { ExhibitSpec spec; ArgandCellSize size; char title[96]; char *text; } Own;
 
+/* Whether the steps hold a command: a list among them may be empty. */
+static bool holds_a_command(const ArgandJson *json, uint32_t steps)
+{
+    for (uint32_t at = argand_json_first(json, steps); at != ARGAND_JSON_NONE; at = argand_json_after(json, steps, at))
+        if (argand_json_token(json, at)->type != ARGAND_JSON_ARRAY || argand_json_token(json, at)->count) return true;
+    return false;
+}
+
 static bool own_open(Own *own, const char *path)
 {
     size_t bytes = 0;
     bool there = false;
-    char *text = ak_file_read(path, DOCUMENT_LIMIT, &bytes, &there);
+    char *text = argand_kit_file_read(path, DOCUMENT_LIMIT, &bytes, &there);
     if (!text) {
         fprintf(stderr, "argand-play: %s %s\n", path, there ? "cannot be read, or is larger than 16 MiB" : "is not there");
         return false;
@@ -191,10 +202,31 @@ static bool own_open(Own *own, const char *path)
     if (title == ARGAND_JSON_NONE || argand_json_token(json, title)->type != ARGAND_JSON_STRING ||
         argand_json_string(json, title, own->title, sizeof own->title, NULL) != ARGAND_RESULT_OK)
         snprintf(own->title, sizeof own->title, "%s", path);
-    /* The exhibit's way in looks for the commands under "steps". */
+    /* The exhibit's way in looks for the commands under "steps". A part that names no color has one of the palette the
+     * document names (docs/SCENE.md), so the scene is told of it first. */
+    char look[192] = "";
+    if (name[0]) snprintf(look, sizeof look, "{\"op\":\"look\",\"made\":\"%s\",\"colors\":\"%s\"}%s", name, name, !wrong && holds_a_command(json, steps) ? "," : "");
     const ArgandByteView commands = wrong ? (ArgandByteView){0} : argand_json_span(json, steps);
-    own->text = wrong ? NULL : malloc(commands.count + 16);
-    if (own->text) snprintf(own->text, commands.count + 16, "{\"steps\":%.*s}", (int)commands.count, commands.data);
+    own->text = wrong ? NULL : malloc(commands.count + sizeof look + 16);
+    if (own->text) {
+        /* A step is a command, or a list of them that go together (docs/SCENE.md): all of it is sent as one list here, so
+         * a list within it gives its commands and leaves its brackets behind. */
+        size_t end = (size_t)snprintf(own->text, sizeof look + 16, "{\"steps\":[%s", look);
+        bool first = true;
+        for (uint32_t at = argand_json_first(json, steps); at != ARGAND_JSON_NONE; at = argand_json_after(json, steps, at)) {
+            const ArgandJsonToken *t = argand_json_token(json, at);
+            ArgandByteView step = argand_json_span(json, at);
+            if (t->type == ARGAND_JSON_ARRAY) {
+                if (!t->count) continue;
+                step = (ArgandByteView){step.data + 1, step.count - 2};
+            }
+            if (!first) own->text[end++] = ',';
+            first = false;
+            memcpy(own->text + end, step.data, step.count);
+            end += step.count;
+        }
+        memcpy(own->text + end, "]}", 3);
+    }
     argand_json_destroy(json);
     free(text);
     if (!own->text) { fprintf(stderr, "argand-play: %s: %s\n", path, wrong ? wrong : "there is not the memory for it"); return false; }
@@ -235,7 +267,7 @@ static int say_pack(const char *path, const char *wanted, const char *id, const 
     const ArgandJsonLimits limits = {.bytes = DOCUMENT_LIMIT, .tokens = 1u << 21, .depth = 64};
     size_t bytes = 0;
     bool there = false;
-    char *text = ak_file_read(path, DOCUMENT_LIMIT, &bytes, &there), name[96] = "";
+    char *text = argand_kit_file_read(path, DOCUMENT_LIMIT, &bytes, &there), name[96] = "";
     if (!text) { fprintf(stderr, "argand-play: %s %s\n", path, there ? "cannot be read, or is larger than 16 MiB" : "is not there"); return 1; }
     ArgandScene *scene = NULL;
     ArgandJson *json = NULL;
@@ -280,17 +312,52 @@ static int say_vocabulary(void)
     return !ok;
 }
 
+/* The parts of a screen that nobody sees, one a line; the status to leave with. */
+static int say_blank(Exhibit *exhibit, const char *name, ArgandCellSize given)
+{
+    static const ArgandCellSize usual[] = {{80, 24}, {120, 36}, {200, 56}};
+    ArgandJsonWriter *out = NULL;
+    ArgandTimeUs now = 0;
+    int told = 0;
+    bool ok = argand_json_writer_create(NULL, 0, &out) == ARGAND_RESULT_OK;
+    for (size_t i = 0; ok && i < (given.columns ? 1 : sizeof usual / sizeof *usual); ++i) {
+        const ArgandCellSize size = given.columns ? given : usual[i];
+        for (int k = 0; k < 30 && !exhibit->failed; ++k) exhibit_advance(exhibit, now += 33333, size);
+        const ArgandCellSize drawn = exhibit->size;      /* an exhibit has a least size of its own */
+        ArgandJson *json = NULL;
+        if (exhibit->failed) break;
+        ok = argand_scene_blank(exhibit->scene, out) == ARGAND_RESULT_OK && argand_json_parse(NULL, argand_json_writer_view(out), NULL, &json, NULL) == ARGAND_RESULT_OK;
+        for (uint32_t at = ok ? argand_json_first(json, 0) : ARGAND_JSON_NONE; at != ARGAND_JSON_NONE; at = argand_json_after(json, 0, at), ++told) {
+            char id[256] = "?", op[64] = "";
+            (void)argand_json_string(json, argand_json_field(json, at, "id"), id, sizeof id, NULL);
+            (void)argand_json_string(json, argand_json_field(json, at, "op"), op, sizeof op, NULL);
+            const ArgandByteView bounds = argand_json_span(json, argand_json_field(json, at, "bounds"));
+            const bool room = !argand_json_string_equal(json, argand_json_field(json, at, "why"), "no-room");
+            printf("%s at %ux%u: \"%s\" (%s) %s%.*s\n", name, drawn.columns, drawn.rows, id, op, room ? "draws nothing in " : "got no room", room ? (int)bounds.count : 0, bounds.data);
+        }
+        argand_json_destroy(json);
+    }
+    if (exhibit->failed) fprintf(stderr, "%s: %s\n", name, exhibit->error);
+    else if (!ok) fprintf(stderr, "argand-play: there is not the memory for it\n");
+    else if (!told) printf("%s: every part is seen\n", name);
+    argand_json_writer_destroy(out);
+    return exhibit->failed || !ok || told;
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "--vocabulary")) return say_vocabulary();
     if (argc > 3 && !strcmp(argv[1], "--expand")) return say_pack(argv[2], argv[3], argc > 4 ? argv[4] : NULL, argc > 5 ? argv[5] : NULL);
     const ExhibitSpec *spec = NULL;
     Own own = {0};
+    bool check = false;
+    for (int i = 1; i < argc; ++i) check |= !strcmp(argv[i], "--check");
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--list")) {
             for (size_t k = 0; k < exhibit_count(); ++k) printf("%-12s %s\n", exhibit_spec(k)->id, exhibit_spec(k)->line);
             return 0;
         }
+        if (!strcmp(argv[i], "--script") || !strcmp(argv[i], "--dump") || !strcmp(argv[i], "--record")) argand_kit_app_no_screen();
         for (size_t k = 0; k < exhibit_count() && !spec; ++k)
             if (!strcmp(argv[i], exhibit_spec(k)->id)) spec = exhibit_spec(k);
         if (!strcmp(argv[i], exhibit_building.id)) spec = &exhibit_building;
@@ -302,14 +369,31 @@ int main(int argc, char **argv)
         spec = &own.spec;
     }
     if (!spec) {
-        fprintf(stderr, "usage: argand-play ID|FILE.json [--serve [PORT]] [--size CxR --fps N --seconds S --dump PATH]\n       argand-play --list\n");
+        fprintf(stderr, "usage: argand-play ID|FILE.json [--serve [PORT]] [--size CxR --fps N --seconds S --dump PATH]\n"
+                        "       argand-play ID|FILE.json --check [--size CxR]\n       argand-play --list\n");
         return 2;
     }
     Player player = {0};
+    if (check) {
+        unsigned columns = 0, rows = 0;
+        int used = 0;
+        for (int i = 1; i + 1 < argc; ++i)
+            if (!strcmp(argv[i], "--size") && (sscanf(argv[i + 1], "%ux%u%n", &columns, &rows, &used) != 2 || argv[i + 1][used] || !columns || columns > 512 || !rows || rows > 256)) {
+                fprintf(stderr, "argand-play: --size takes columns and rows, as in 80x24\n");
+                return 2;
+            }
+        int status = 1;
+        if (!exhibit_open(&player.exhibit, spec)) fprintf(stderr, "%s: %s\n", spec->id, player.exhibit.error);
+        else status = say_blank(&player.exhibit, spec->id, (ArgandCellSize){columns, rows});
+        exhibit_close(&player.exhibit);
+        free(own.text);
+        return status;
+    }
     ArgandResult made = argand_tree_create(NULL, &player.tree);
-    if (made == ARGAND_RESULT_OK) made = ak_shell_mount(player.tree, &player.shell);
+    if (made == ARGAND_RESULT_OK) made = argand_kit_shell_mount(player.tree, &player.shell);
     if (made == ARGAND_RESULT_OK)
         made = argand_tree_mount(player.tree, player.shell, &stage_ops, &player, (ArgandMountOptions){true, true, true}, &player.stage);
+    if (made == ARGAND_RESULT_OK) made = argand_tree_set_tab(player.tree, player.stage, ARGAND_TAB_INNER);
     if (made == ARGAND_RESULT_OK && !(player.sheet = look_sheet_mount(player.tree, player.shell, &(LookHost){show, shown, &player})))
         made = ARGAND_RESULT_ALLOCATION_FAILED;
     if (made != ARGAND_RESULT_OK) {
@@ -320,10 +404,10 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s: %s\n", spec->id, player.exhibit.error);
         return 1;
     }
-    ak_story_set(spec->story, 0);
-    const AkAppOptions options = {.name = spec->title, .tree = player.tree, .matte = {0, 0, 0, 255}, .frame = frame,
-                                  .user = &player, .size = own.text ? own.size : (ArgandCellSize){120, 36}};
-    const int status = ak_app_run(&options, &argc, argv);
+    argand_kit_story_set(spec->story, 0);
+    const ArgandKitAppOptions options = {.name = spec->title, .tree = player.tree, .matte = {0, 0, 0, 255}, .frame = frame,
+                                         .user = &player, .size = own.text ? own.size : (ArgandCellSize){120, 36}};
+    const int status = argand_kit_app_run(&options, &argc, argv);
     const bool failed = player.exhibit.failed;
     if (failed) fprintf(stderr, "%s: %s\n", spec->id, player.exhibit.error);
     exhibit_close(&player.exhibit);

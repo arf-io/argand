@@ -61,6 +61,7 @@ type leaseSlot uint8
 const (
 	leasePaintHook leaseSlot = iota
 	leaseOptions
+	leaseFocusReveal
 )
 
 type leaseKey struct {

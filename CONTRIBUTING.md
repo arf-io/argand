@@ -60,7 +60,8 @@ help, and is not merged until it has them.
 3. **A green run of the checks.** The workflow in
    [.github/workflows/ci.yml](.github/workflows/ci.yml) builds and tests on
    Linux and macOS and runs the coverage check. It runs on every pull
-   request. Link the green run.
+   request: one into main runs every job, one into integration the jobs for
+   the files it changes. Link the green run.
 
 Screens are held to the same three, in the form that fits a screen: a
 scripted test that drives the screen and checks what changed (see
@@ -88,7 +89,11 @@ Every change under `src/` also needs the committed WebAssembly bundle rebuilt
 and committed with it: `bindings/typescript/dist/` holds the SDK compiled for
 wasm32-wasi, and its producers record the compiler (zig's clang 20.1.2), so a
 bundle built with another compiler differs even from unchanged sources. Use
-zig 0.15.2 exactly. The CI rebuilds it and fails when `dist/` differs.
+zig 0.15.2 exactly, as ziglang.org ships it: a packaged zig of the same version
+can carry another clang (Homebrew's carries 20.1.8), so check that
+`zig cc --version` says 20.1.2, and give it a cache of its own
+(`ZIG_GLOBAL_CACHE_DIR`) so nothing another zig compiled is reused. The CI
+rebuilds it and fails when `dist/` differs.
 
 ```sh
 cmake -S . -B build-wasi -DCMAKE_TOOLCHAIN_FILE=tools/wasi/toolchain.cmake \
@@ -167,3 +172,17 @@ Contributions are under the
 [Apache License 2.0](LICENSE.md), the same as the rest of the repository.
 
 Be kind and be specific. That is the whole code of conduct.
+
+## Runners
+
+Two sets of machines test a change. Which one a piece of work asks for is its label, `runs-on:`.
+
+- **On our own forge** every piece asks for `ubuntu-latest` and names the container it wants. Linux is all that these
+  tests need: the browser draws WebGL with the processor, so no graphics card is asked for, and a container is the same
+  whichever machine is free. Each piece says with `timeout-minutes` how long it may take.
+- **On GitHub** a checkpoint of `integration` is tested on `ubuntu-latest` and `ubuntu-24.04`, and on what the forge has no
+  test for: `macos-latest` and `macos-15` for the Mac's window, the C library and the bindings there, `windows-2022` for
+  the Windows host.
+
+What each label gives on our forge, and what a piece may not do there, is written in one place for all projects:
+RUNNERS.md in the promotion repository.

@@ -389,7 +389,14 @@ export function lendFrame(raw, frame, live, fail) {
             arena.setPointer(outSlot, out);
             arena.result("argand_frame_cell", slot, point(arena, at), outSlot);
             return { glyph: readByteView(arena, field(arena, out, type, "glyph")), columns: nativeField(arena, out, type, "glyph_columns"),
-                style: readCellStyle(arena, field(arena, out, type, "style")), owner: timeField(arena, out, type, "owner") };
+                style: readCellStyle(arena, field(arena, out, type, "style")), owner: timeField(arena, out, type, "owner"),
+                link: readByteView(arena, field(arena, out, type, "link")), letters: nativeField(arena, out, type, "letters") };
+        }),
+        link: address => use((arena, slot) => arena.result("argand_frame_link", slot, arena.byteView(address))),
+        letters: letters => use((arena, slot) => {
+            const marks = arena.value("uint32_t");
+            arena.setUnsigned(marks, 4, BigInt(toU32(letters)));
+            arena.result("argand_frame_letters", slot, marks);
         }),
         setGlyph: (at, glyph, columns, style, owner = 0n) => use((arena, slot) => {
             const cells = arena.value("uint8_t"), styled = arena.value("ArgandCellStyle"), ownerSlot = arena.value("ArgandOwnerToken");

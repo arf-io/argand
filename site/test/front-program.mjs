@@ -1,9 +1,10 @@
 // The programs of the front page, run outside a browser with the site's host module: that the page is handed only the
 // cells that changed, that everything they draw is cells, and what a picture costs.
 //
-//   node site/test/front-program.mjs DIST-SITE
+//   node site/test/front-program.mjs DIST-SITE [--only wide|passages|others]
 //
-// DIST-SITE is a built site (node site/build.mjs).
+// DIST-SITE is a built site (node site/build.mjs). Its two longest parts can be run apart from the others, and all three
+// beside each other: every stop in a very wide window, and the passages between them. Without --only all of it is run.
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -12,6 +13,9 @@ const site = resolve(process.argv[2] ?? 'dist-site');
 globalThis.fetch = async url => new Response(readFileSync(String(url).split('?')[0]), {headers: {'content-type': 'application/wasm'}});
 const {App, KEY} = await import(pathToFileURL(`${site}/js/host.mjs`).href);
 const EXHIBITS = ['orrery', 'prompts', 'signal', 'oblique', 'departures', 'radio'];
+const PARTS = ['wide', 'passages', 'others'], only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
+if (only !== null && !PARTS.includes(only)) { console.error(`--only is one of ${PARTS.join(', ')}`); process.exit(2); }
+const wanted = part => only === null || only === part;
 let failed = 0;
 const check = (what, right, found = '') => { console.log(`${right ? 'ok  ' : 'FAIL'} ${what}${right && found === '' ? '' : `: ${found}`}`); if (!right) failed++; };
 const {storyOf} = await import('../pages.mjs');
@@ -36,7 +40,7 @@ Date.now = () => 1767225600000 + day.ms;
 // somebody points, turns and changes the colours.
 async function same(name, args, columns, rows) {
     const some = await start(name, args), whole = await start(name, args);
-    whole.x.aw_every_frame(1);
+    whole.x.argand_kit_web_every_frame(1);
     const acts = {80: app => app.pointer(0, columns - 12, 1), 110: app => app.pointer(0, columns >> 1, rows >> 1), 150: app => app.key(0x11000d),
                   180: app => app.pointer(0, 2, rows - 1), 200: app => app.key(0x76, 0, 'v')};
     const grid = new Uint32Array(columns * rows * 4), texts = new Map();
@@ -61,8 +65,8 @@ async function same(name, args, columns, rows) {
     }
     check(`${name} ${args.join(' ')}: the changes alone make the same ${columns} by ${rows} cells in 240 pictures`, !wrong, wrong ? `${wrong} differ` : `${pictures} changed, ${sent} cells sent of ${240 * columns * rows}`);
 }
-await same('front', [], 144, 62);
-for (const id of EXHIBITS) await same('play', [id], 154, 43);
+if (wanted('others')) await same('front', [], 144, 62);
+if (wanted('others')) for (const id of EXHIBITS) await same('play', [id], 154, 43);
 
 // Where each stop of the front is, in windows of scrolling: as the program itself says when somebody steps through it.
 const places = [];
@@ -83,11 +87,11 @@ const places = [];
 }
 // The front in a window of itself (--tour): no page scrolls it there, so it goes from one stop to the next by itself, five
 // seconds at each, and the keys take it on from where they take it. Without --tour, nobody scrolling, it stays.
-{
+if (wanted('others')) {
     const says = (app, t, stop) => {
-        app.x.aw_every_frame(1);
+        app.x.argand_kit_web_every_frame(1);
         const cells = app.frame(t, 144, 62).cells, read = Array.from({length: 62}, (_, y) => line(cells, 144, y)).join(' ').replace(/\s+/g, ' ');
-        app.x.aw_every_frame(0);
+        app.x.argand_kit_web_every_frame(0);
         let from = 0;
         for (const word of story.stops[stop].text.split(' ')) { from = read.indexOf(word, from); if (from < 0) return false; }
         return true;
@@ -113,18 +117,19 @@ const at = async (place, columns, rows, {reduced = false, from = place} = {}) =>
     app.reduced = reduced;
     // A step of 50 ms is enough for it to settle.
     for (let i = 0; i < 80; i++) { app.scrolled(i < 20 ? from : place); app.change(i * 5e4, columns, rows); }
-    app.x.aw_every_frame(1);
+    app.x.argand_kit_web_every_frame(1);
     return {app, frame: app.frame(4e6, columns, rows), screens: app.screens()};
 };
 
 for (const [columns, rows] of [[144, 62], [256, 88], [55, 62]]) {
+    if (!wanted(columns > 200 ? 'wide' : 'others')) continue;
     const size = `${columns} by ${rows}`, app = await start('front');
     let t = 0, sent = 0, pictures = 0;
     for (; t < 5; t += 1 / 60) app.change(t * 1e6, columns, rows);
     const before = process.cpuUsage();
     for (; t < 8; t += 1 / 60) { const change = app.change(t * 1e6, columns, rows); if (change) { pictures++; sent += change.words.length / 4; } }
     const spent = process.cpuUsage(before);
-    app.x.aw_every_frame(1);
+    app.x.argand_kit_web_every_frame(1);
     const shown = app.frame(8e6, columns, rows).cells, drawn = Array.from({length: columns * rows}, (_, k) => shown[k * 4]).filter(part).length;
     check(`${size}: the word and the sky are drawn in parts of cells`, drawn > columns, `${drawn} cells`);
     console.log(`     ${((spent.user + spent.system) / 1000 / 180).toFixed(1)} processor milliseconds a picture, in which ${Math.round(sent / pictures)} of ${columns * rows} cells change`);
@@ -156,18 +161,21 @@ for (const [columns, rows] of [[144, 62], [256, 88], [55, 62]]) {
 
 // The scroll moves it, both ways: what stands in the middle of a passage is the same whether somebody came from above or
 // from below. And each passage shows something other than the stops on its two sides.
-{
+if (wanted('passages')) {
     const same = (a, b) => { let n = 0; for (let k = 0; k < a.length; k += 4) if (a[k] === b[k] && a[k + 1] === b[k + 1] && a[k + 2] === b[k + 2]) n++; return n * 4 / a.length; };
     const ways = [], plain = [];
+    let here = await at(places[0], 100, 40);
     for (let i = 0; i + 1 < places.length; i++) {
         const middle = places[i + 1] - 0.9;             // a passage ends where the next stop begins
-        const [down, up, here, next] = await Promise.all([at(middle, 100, 40, {from: places[i]}), at(middle, 100, 40, {from: places[i + 1]}), at(places[i], 100, 40), at(places[i + 1], 100, 40)]);
+        const [down, up, next] = await Promise.all([at(middle, 100, 40, {from: places[i]}), at(middle, 100, 40, {from: places[i + 1]}), at(places[i + 1], 100, 40)]);
         if (same(down.frame.cells, up.frame.cells) < 0.97) ways.push(`${story.stops[i].heading} ${same(down.frame.cells, up.frame.cells).toFixed(2)}`);
         if (same(down.frame.cells, here.frame.cells) > 0.97 || same(down.frame.cells, next.frame.cells) > 0.97) plain.push(story.stops[i].heading);
+        here = next;                                    // the stop that one passage goes to is where the next begins
     }
     check('a passage looks the same whichever way it is scrolled', !ways.length, ways.join(', '));
     check('and differs from the stops on both its sides', !plain.length, plain.join(', '));
 }
+if (!wanted('others')) process.exit(failed ? 1 : 0);
 
 // The characters that all is drawn with are somebody's to choose, and the programs that hang are told.
 {
@@ -193,7 +201,7 @@ for (const [columns, rows] of [[144, 62], [256, 88], [55, 62]]) {
 // count is the mean of a minute, since a few more or fewer pass the edges at any moment.
 for (const [name, args, columns, rows] of [['front', [], 144, 62], ['play', ['oblique'], 154, 43]]) {
     const app = await start(name, args), counts = [], what = args[0] ?? name;
-    app.x.aw_every_frame(1);
+    app.x.argand_kit_web_every_frame(1);
     for (const at of [5, 70, 140, 300, 900, 1800, 3600]) {
         let sum = 0;
         for (let i = 0; i < 30; i++) sum += stars(app.frame((at + i * 2) * 1e6, columns, rows).cells, columns);
@@ -205,7 +213,7 @@ for (const [name, args, columns, rows] of [['front', [], 144, 62], ['play', ['ob
 
 // Less motion: an exhibit that only moves stands still. What shows something arriving goes on showing it.
 for (const id of EXHIBITS) {
-    const app = await start('play', [id], {AK_PACE: 'display'});
+    const app = await start('play', [id], {ARGAND_KIT_PACE: 'display'});
     app.reduced = true;
     let again = 0;
     for (let i = 0; i < 300; i++) {
@@ -214,6 +222,88 @@ for (const id of EXHIBITS) {
     }
     if (['orrery', 'oblique', 'radio'].includes(id)) check(`${id}: stands with less motion`, again === 0, `${again} changes in three seconds`);
     else console.log(`     ${id}, with less motion: ${again} changes in three seconds`);
+}
+
+// A program that is not there yet: its place says what is going on, and invites only to what can be done. With less motion
+// too each change is drawn, and nothing in between.
+{
+    const states = [
+        ['loading', [1, 0, 37], 'Loading, 37% of it is here'], ['loading, nobody knows how far', [1, 0, -1], 'Loading'],
+        ['starting', [2, 1, 100], 'Starting'], ['trying once more', [4, 0, -1], 'It did not load. Trying once more.'],
+        ['its start tried once more', [4, 1, -1], 'It did not start. Trying once more.'], ['failed', [5, 0, -1], 'It did not load.'],
+        ['its start failed', [5, 1, -1], 'It did not start.'], ['ready', [3, 1, 100], 'Click to use.'],
+        ['only when asked', [6, 0, -1], 'Its program is fetched when you ask.'],
+    ];
+    const stop = story.stops.findIndex(({piece}) => EXHIBITS.includes(piece));
+    for (const [columns, rows] of [[53, 57], [144, 56]]) for (const reduced of [false, true]) {
+        const {app} = await at(places[stop], columns, rows, {reduced}), wrong = [];
+        app.x.argand_kit_web_every_frame(0);
+        let t = 4e6, again = 0;
+        for (; t < 6e6; t += 5e4) app.change(t, columns, rows);
+        for (const [name, [state, came, percent], says] of states) {
+            for (let i = 0; i < 16; i++) app.x.argand_kit_web_part(i, state, came, percent);
+            let pictures = 0;
+            for (let i = 0; i < 20; i++, t += 5e4) if (app.change(t, columns, rows)) pictures++;
+            app.x.argand_kit_web_every_frame(1);
+            const {cells} = app.frame(t, columns, rows), read = Array.from({length: rows}, (_, y) => line(cells, columns, y)).join('\n');
+            app.x.argand_kit_web_every_frame(0);
+            app.change(t, columns, rows);
+            if (!read.includes(says)) wrong.push(`${name}: not said`);
+            if (/Click to use/.test(read) !== (state === 3)) wrong.push(`${name}: "Click to use"`);
+            if (/Try again/.test(read) !== (state === 5)) wrong.push(`${name}: "Try again"`);
+            if (/Load it/.test(read) !== (state === 6)) wrong.push(`${name}: "Load it"`);
+            if (reduced && pictures !== 1) wrong.push(`${name}: ${pictures} pictures`);
+            if (state === 5 || state === 6) { app.key(KEY.Enter); app.change(t += 5e4, columns, rows); if (app.x.argand_kit_web_part_again() >= 0) again++; else wrong.push(`${name}: Enter does not ask for it`); }
+        }
+        check(`${columns} by ${rows}${reduced ? ', less motion' : ''}: a place says how far its program is, and invites only to what can be done`, !wrong.length && again === 3, wrong.join('; '));
+    }
+}
+
+// When the programs are fetched is the visitor's to choose, at the foot of the page: which of them it is stands there with
+// what it means, and P goes through them. Where nothing is fetched, as in a terminal, nothing is asked.
+{
+    const stop = story.stops.findIndex(({kind}) => kind === 'STOP_FOOT'), MEANS = ['While you read, to be there when you come.', 'Each one when you come to its place.', 'Nothing of one before you ask for it.'], LABELS = ['early', 'when reached', 'only when asked'];
+    for (const [columns, rows] of [[51, 52], [55, 60], [80, 40], [144, 56], [200, 62]]) {
+        const {app, frame} = await at(places[stop], columns, rows), wrong = [];
+        const read = cells => Array.from({length: rows}, (_, y) => line(cells, columns, y));
+        if (read(frame.cells).some(row => row.includes('programs load'))) wrong.push('it is asked where nothing is fetched');
+        app.key(0x70, 0, 'p');
+        if (app.x.argand_kit_web_parts_when() !== 0) wrong.push('P chose where nothing is fetched');
+        let t = 9e6;
+        app.x.argand_kit_web_parts_when_is(1);
+        for (const now of [0, 1, 2, 0]) {
+            app.x.argand_kit_web_every_frame(1);
+            const rowsNow = read(app.frame(t += 5e4, columns, rows).cells), at = rowsNow.findIndex(row => row.includes('programs load'));
+            if (app.x.argand_kit_web_parts_when() !== now + 1) wrong.push(`P chose ${app.x.argand_kit_web_parts_when()} and not ${now + 1}`);
+            if (at < 0 || !rowsNow[at].includes(LABELS[now]) || !rowsNow[at + 1].includes(MEANS[now])) wrong.push(`${LABELS[now]}: ${at < 0 ? 'not there' : rowsNow[at].trim() + ' / ' + rowsNow[at + 1].trim()}`);
+            for (const way of story.ways.filter(way => ['FROM_SITE', 'FROM_BOOKS', 'FROM_SOURCE'].includes(way.from))) if (!rowsNow.some(row => row.includes(way.label))) wrong.push(`no room for ${way.label}`);
+            app.key(0x70, 0, 'p');
+        }
+        app.key(0x50, 0, 'P');
+        if (app.x.argand_kit_web_parts_when() !== 1) wrong.push('P backwards does not go back');
+        check(`${columns} by ${rows}: when programs are fetched is chosen at the foot, and it says what that means`, !wrong.length, wrong.join('; '));
+    }
+}
+
+// One program in every place there is a host for: at the same moment, whatever is around it, in every window.
+{
+    const stop = story.stops.findIndex(({kind}) => kind === 'STOP_WHERE'), ways = story.ways.filter(way => way.from === 'FROM_WHERE');
+    for (const [columns, rows] of [[45, 40], [48, 57], [53, 57], [60, 40], [80, 24], [100, 30], [144, 40], [144, 56], [256, 88]]) {
+        const {frame: {cells}} = await at(places[stop], columns, rows), read = Array.from({length: rows}, (_, y) => line(cells, columns, y));
+        const missing = ways.filter(way => !read.some(row => row.includes(way.label))).map(way => way.label);
+        const clocks = read.flatMap(row => [...row.matchAll(/\btide +(\d\d:\d\d\.\d)/g)].map(found => found[1]));
+        check(`${columns} by ${rows}: a program is in five places at one moment`, !missing.length && clocks.length === ways.length && new Set(clocks).size === 1, `without ${missing.join(', ') || 'none'}, ${clocks.join(' ')}`);
+        check(`${columns} by ${rows}: and each says how it got there`, ['$ yourprogram', '$ ssh -t host', '\u2039 \u203a  localhos', 'yourprogram \u00d7'].every(mark => read.some(row => row.includes(mark))));
+    }
+}
+
+// The foot of the page has room in every window: each place it names is there once, one under or beside another, and whose it
+// is under them all; in a low one its words give way first.
+for (const [columns, rows] of [[45, 40], [48, 57], [53, 57], [55, 24], [100, 30], [144, 40], [144, 56], [256, 88]]) {
+    const {frame: {cells}} = await at(places.at(-1), columns, rows), read = Array.from({length: rows}, (_, y) => line(cells, columns, y));
+    const ways = story.ways.filter(way => ['FROM_SITE', 'FROM_BOOKS', 'FROM_SOURCE'].includes(way.from)), on = ways.map(way => read.findLastIndex(row => row.includes(way.label)));
+    const whose = read.findLastIndex(row => row.includes('Damien Heiser'));
+    check(`${columns} by ${rows}: the foot of the page names every place, and whose it is`, on.every(y => y > 2 && y < whose) && on.every((y, i) => i % 3 === 0 || y > on[i - 1]), `rows ${on.join(' ')} and ${whose}`);
 }
 
 // The doors are all there from the narrowest phone up.
@@ -225,7 +315,7 @@ for (const columns of [45, 48, 55, 90, 144]) {
 
 // What a picture of each exhibit costs at the size it hangs, at its own pace and at the display's.
 for (const id of EXHIBITS) for (const pace of ['its own', "the display's"]) {
-    const app = await start('play', [id], pace === 'its own' ? {} : {AK_PACE: 'display'});
+    const app = await start('play', [id], pace === 'its own' ? {} : {ARGAND_KIT_PACE: 'display'});
     let t = 0, pictures = 0, cells = 0;
     for (let i = 0; i < 60; i++, t += 1e6 / 60) { day.ms = t / 1e3; app.change(t, 154, 43); }
     const before = process.cpuUsage();

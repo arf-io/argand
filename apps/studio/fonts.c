@@ -19,7 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
 #include <sys/wait.h>
 #include <unistd.h>
 #endif
@@ -74,7 +74,7 @@ static bool exists(const char *path)
     return !stat(path, &info) && S_ISREG(info.st_mode);
 }
 
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
 static bool make_directories(const char *path)
 {
     char partial[1024];
@@ -90,7 +90,7 @@ static bool make_directories(const char *path)
 
 static void cache_directory(char *out, size_t capacity)
 {
-    if (!ak_data_folder("tdfiglet", out, capacity)) snprintf(out, capacity, "./.local/share/argand/tdfiglet");
+    if (!argand_kit_data_folder("tdfiglet", out, capacity)) snprintf(out, capacity, "./.local/share/argand/tdfiglet");
 }
 
 /* curl, run directly (no shell), into a temporary name; its exit status, or 127 when there is no curl. */
@@ -120,7 +120,7 @@ bool tdf_resolve(Studio *studio, const char *path, char *full, size_t capacity, 
         snprintf(why, why_capacity, "%s is not a font of the tdfiglet collection (fonts/NAME.tdf or unused-fonts/NAME.tdf).", path);
         return false;
     }
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     /* The page fetches it and pastes /tdfiglet/PATH back. */
     snprintf(full, capacity, "/tdfiglet/%s", path);
     if (exists(full)) return true;
@@ -130,7 +130,7 @@ bool tdf_resolve(Studio *studio, const char *path, char *full, size_t capacity, 
     return false;
 #else
     (void)studio;
-    const char *clone = ak_setting("TDFIGLET");
+    const char *clone = argand_kit_setting("TDFIGLET");
     if (clone && clone[0]) {
         snprintf(full, capacity, "%s/%s", clone, path);
         if (exists(full)) return true;
@@ -145,7 +145,7 @@ bool tdf_resolve(Studio *studio, const char *path, char *full, size_t capacity, 
     char folder[800], part[1100], url[1100];
     snprintf(folder, sizeof folder, "%s/%.*s", cache, (int)(strchr(path, '/') - path), path);
     if (!make_directories(folder)) { snprintf(why, why_capacity, "Cannot make %s: %s.", folder, strerror(errno)); return false; }
-    const char *base = ak_setting("TDFIGLET_URL");
+    const char *base = argand_kit_setting("TDFIGLET_URL");
     if (!base || !base[0]) base = TDFIGLET_RAW;
     size_t n = (size_t)snprintf(url, sizeof url, "%s%s", base, base[strlen(base) - 1] == '/' ? "" : "/");
     for (const char *p = path; *p && n + 4 < sizeof url; ++p) {

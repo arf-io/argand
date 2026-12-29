@@ -162,3 +162,52 @@ func TestMountedTextEffectClipOwnerAndReentry(t *testing.T) {
 		t.Fatalf("escaped paint effect = %v", err)
 	}
 }
+
+// The effect and the rows of languages() in tests/consumer/text_path.c.
+func TestLettersLeaveTheirPlaceAndComeHome(t *testing.T) {
+	layout, err := LayoutText("ab", TextLayoutOptions{})
+	mustOK(t, err)
+	defer layout.Close()
+	frame := offscreenFixture(t, 8)
+	root, err := frame.Surface()
+	mustOK(t, err)
+	red := Color{Red: 255, Alpha: 255}
+	effect := TextEffect{
+		Path: TextPath{Start: TextWaypoint{Offset: ContinuousPoint{X: 4}}, Shown: true,
+			Legs: []TextLeg{{DurationUs: 100, Glyphs: []string{"x"}, Colors: []Color{red}}, {DurationUs: 100}}},
+		Sparks: TextSparks{Count: 1, Every: 2, LifeUs: 100, Speed: .001, Glyphs: []string{"^"}},
+		Extras: []TextExtra{{Glyphs: []string{"|"}, Writes: true, Offset: ContinuousPoint{X: 6}}}}
+	paint := func(effect TextEffect, at uint64) (string, error) {
+		for x := int32(0); x < 8; x++ {
+			mustOK(t, root.Glyph(Point{X: x}, " ", 1, panelInk, 0))
+		}
+		err := root.PaintTextEffect(Point{}, layout, TextPaintOptions{Base: TextPaintStyle{Color: panelInk}, ElapsedUs: at}, effect)
+		row := ""
+		for x := int32(0); x < 8; x++ {
+			cell, err := frame.Frame().Cell(Point{X: x})
+			row += must(t, cell, err).Glyph
+		}
+		return row, err
+	}
+	for _, want := range []struct {
+		at  uint64
+		row string
+	}{{50, "    xx |"}, {150, "  ab   |"}, {250, "^b      "}, {300, "ab      "}} {
+		row, err := paint(effect, want.at)
+		if mustOK(t, err); row != want.row {
+			t.Errorf("at %d: %q, want %q", want.at, row, want.row)
+		}
+	}
+	turned := TextEffect{Order: TextRandom, OrderReverse: true, OrderSpanUs: 100, OrderFrom: ContinuousPoint{X: -1},
+		Path:  TextPath{Start: TextWaypoint{Across: TextPlaceBox, Share: ContinuousPoint{X: 5}}, Legs: []TextLeg{{DurationUs: 10}}},
+		Light: TextLight{Count: 1, Rest: 1, OpenUs: 5}}
+	if row, err := paint(turned, 400); err != nil || row != "ab      " {
+		t.Errorf("lit and shuffled: %q, %v", row, err)
+	}
+	for index, wrong := range []TextEffect{{Path: TextPath{Legs: []TextLeg{{Dim: 2}}}}, {Light: TextLight{Count: 17}},
+		{Sparks: TextSparks{Count: 1, Glyphs: []string{"界"}}}, {Extras: []TextExtra{{}}}} {
+		if _, err := paint(wrong, 0); err != InvalidArgument {
+			t.Errorf("wrong effect %d: %v", index, err)
+		}
+	}
+}

@@ -1,15 +1,50 @@
 use crate::component::{callback, scoped, CallbackFailures, CallbackPhase};
 use crate::shade::{shade_trampoline, ShadeState};
 use crate::{
-    bytes, ensure_abi, raw, status, view_str, CellStyle, NativeError, Point, Rect, ShadeCell,
-    ShadeSample, Size,
+    bytes, ensure_abi, raw, status, view_str, CellStyle, CompositeOptions, Glass, GradientFill,
+    NativeError, Picture, PicturePaint, Point, Rect, Rgba, ShadeCell, ShadeSample, Size,
 };
 use std::ffi::c_void;
 use std::marker::PhantomData;
 use std::mem::MaybeUninit;
+use std::ops::{BitOr, BitOrAssign};
 use std::ptr::{self, NonNull};
 
 pub use raw::ArgandFrameColor as FrameColor;
+
+/// How the letters of a glyph look, beside its two colors: any of these
+/// together, `Letters::BOLD | Letters::UNDERLINE`. A terminal shows those it
+/// knows, a window and a page draw them. A mark that is none of these is refused.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Letters(pub u32);
+
+impl Letters {
+    pub const PLAIN: Self = Self(0);
+    pub const BOLD: Self = Self(raw::ARGAND_LETTERS_BOLD as u32);
+    pub const ITALIC: Self = Self(raw::ARGAND_LETTERS_ITALIC as u32);
+    pub const UNDERLINE: Self = Self(raw::ARGAND_LETTERS_UNDERLINE as u32);
+    pub const STRIKE: Self = Self(raw::ARGAND_LETTERS_STRIKE as u32);
+    pub const ALL: Self = Self(raw::ARGAND_LETTERS_ALL as u32);
+
+    /// Whether all of `other` is among these.
+    pub const fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+}
+
+impl BitOr for Letters {
+    type Output = Self;
+
+    fn bitor(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+
+impl BitOrAssign for Letters {
+    fn bitor_assign(&mut self, other: Self) {
+        self.0 |= other.0;
+    }
+}
 
 /// A view of the tree's current committed cell frame.
 pub struct Frame<'tree> {
@@ -24,6 +59,18 @@ pub struct Cell<'frame> {
     pub columns: u8,
     pub style: raw::ArgandCellStyle,
     pub owner: u64,
+    /// The address the glyph leads to, empty for none.
+    pub link: &'frame str,
+    /// How the glyph's letters look.
+    pub letters: Letters,
+}
+
+/// Cells side by side that lead to one address.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LinkRun<'frame> {
+    pub at: Point,
+    pub columns: u32,
+    pub address: &'frame str,
 }
 
 impl<'tree> Frame<'tree> {
@@ -35,6 +82,12 @@ impl<'tree> Frame<'tree> {
     }
 
     pub(crate) fn raw(&self) -> *const raw::ArgandFrame {
+        self.raw
+    }
+
+    /// For calls of the raw layer, such as `raw::argand_ansi_diff_present`. It is
+    /// valid as long as this view.
+    pub fn as_ptr(&self) -> *const raw::ArgandFrame {
         self.raw
     }
 
@@ -87,7 +140,25 @@ impl<'tree> Frame<'tree> {
             columns: cell.glyph_columns,
             style: cell.style,
             owner: cell.owner,
+            link: unsafe { view_str(cell.link) },
+            letters: Letters(cell.letters),
         })
+    }
+
+    /// The links of the frame, in reading order. A host that opens an address
+    /// should take only the kinds it knows, such as https: a program may link
+    /// what somebody else wrote.
+    pub fn links(&self) -> Vec<LinkRun<'_>> {
+        let mut run = raw::ArgandLinkRun::default();
+        let mut out = Vec::new();
+        while unsafe { raw::argand_frame_next_link(self.raw, &mut run) } {
+            out.push(LinkRun {
+                at: run.at,
+                columns: run.columns,
+                address: unsafe { view_str(run.address) },
+            });
+        }
+        out
     }
 }
 
@@ -123,6 +194,18 @@ impl<'a> FrameMut<'a> {
     /// Preserve complete glyphs at their existing coordinates.
     pub fn resize(&mut self, size: Size) -> Result<(), NativeError> {
         status(unsafe { raw::argand_frame_resize(self.raw, size) })
+    }
+
+    /// What is written from here on leads to an address, until the next call;
+    /// an empty one ends it. Printable ASCII without spaces.
+    pub fn link(&mut self, address: &str) -> Result<(), NativeError> {
+        status(unsafe { raw::argand_frame_link(self.raw, bytes(address)) })
+    }
+
+    /// What is written from here on has these letters, until the next call;
+    /// [`Letters::PLAIN`] is plain again.
+    pub fn letters(&mut self, letters: Letters) -> Result<(), NativeError> {
+        status(unsafe { raw::argand_frame_letters(self.raw, letters.0) })
     }
 
     /// Copy one renderable extended grapheme with the chosen one- or
@@ -576,6 +659,88 @@ impl<'a> Surface<'a> {
         self.with_failures(|| unsafe {
             raw::argand_surface_glyph(&*self.view, local, bytes(glyph), columns, style, owner)
         })
+    }
+
+    /// Draw a picture over `bounds`. Where it is clear, what is beneath stays.
+    pub fn picture(
+        &self,
+        bounds: Rect,
+        picture: &Picture,
+        options: &PicturePaint,
+        owner: u64,
+    ) -> Result<(), NativeError> {
+        self.with_failures(|| unsafe {
+            raw::argand_surface_picture(&*self.view, bounds, picture.as_ptr(), options, owner)
+        })
+    }
+
+    /// Color `bounds` with a gradient. What is refused changes nothing.
+    pub fn fill_gradient(&self, bounds: Rect, fill: &GradientFill<'_>) -> Result<(), NativeError> {
+        let native = fill.native();
+        self.with_failures(|| unsafe {
+            raw::argand_surface_fill_gradient(&*self.view, bounds, &native.record)
+        })
+    }
+
+    /// Lay a pane of glass over `bounds`. With the owner zero each cell keeps
+    /// the one it has.
+    pub fn glass(&self, bounds: Rect, glass: &Glass, owner: u64) -> Result<(), NativeError> {
+        self.with_failures(|| unsafe {
+            raw::argand_surface_glass(&*self.view, bounds, &glass.native(), owner)
+        })
+    }
+
+    /// Lay one color over `bounds` as the options say; `None` is normal, in
+    /// linear light.
+    pub fn blend_fill(
+        &self,
+        bounds: Rect,
+        color: Rgba,
+        options: Option<&CompositeOptions>,
+        owner: u64,
+    ) -> Result<(), NativeError> {
+        let options = options.map_or(std::ptr::null(), std::ptr::from_ref);
+        self.with_failures(|| unsafe {
+            raw::argand_surface_blend_fill(&*self.view, bounds, color, options, owner)
+        })
+    }
+
+    /// Lay cells, row by row, over `bounds`. The cell after a wide character
+    /// gives only its background.
+    pub fn blend_cells(
+        &self,
+        bounds: Rect,
+        cells: &[ShadeCell],
+        options: Option<&CompositeOptions>,
+        owner: u64,
+    ) -> Result<(), NativeError> {
+        if cells.len() as u64 != u64::from(bounds.size.columns) * u64::from(bounds.size.rows) {
+            return Err(crate::native_error(raw::ARGAND_RESULT_INVALID_ARGUMENT));
+        }
+        let native: Vec<raw::ArgandShadeCell> = cells
+            .iter()
+            .map(|cell| raw::ArgandShadeCell {
+                glyph: bytes(&cell.glyph),
+                columns: cell.columns,
+                style: cell.style,
+            })
+            .collect();
+        let options = options.map_or(std::ptr::null(), std::ptr::from_ref);
+        self.with_failures(|| unsafe {
+            raw::argand_surface_blend_cells(&*self.view, bounds, native.as_ptr(), options, owner)
+        })
+    }
+
+    /// What is written into the frame from here on leads to an address, until
+    /// the next call; an empty one ends it.
+    pub fn link(&self, address: &str) -> Result<(), NativeError> {
+        status(unsafe { raw::argand_surface_link(&*self.view, bytes(address)) })
+    }
+
+    /// What is written into the frame from here on has these letters, until
+    /// the next call; [`Letters::PLAIN`] is plain again.
+    pub fn letters(&self, letters: Letters) -> Result<(), NativeError> {
+        status(unsafe { raw::argand_surface_letters(&*self.view, letters.0) })
     }
 
     pub fn erase_glyph(&self, local: Point) -> Result<(), NativeError> {

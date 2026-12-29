@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync, existsSync} from 'node:fs';
+import {readFileSync, readdirSync, existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {DOCS, componentPage, componentsPage, docPage, docsIndex, livePictures} from '../pages.mjs';
 import {LANGUAGES, withLook} from '../src/js/program.mjs';
@@ -20,6 +20,12 @@ const count = (s, re) => (s.match(re) ?? []).length;
 test('no two pages have one address', () => {
     const slugs = all.map(p => p.slug);
     assert.deepEqual(slugs.filter((slug, i) => slugs.indexOf(slug) !== i), []);
+});
+
+test('every page about an area is on the site', () => {
+    const shown = new Set(pages.map(p => p.source));
+    const missing = readdirSync(repo + 'docs/areas').filter(name => name.endsWith('.md') && !shown.has(`docs/areas/${name}`));
+    assert.deepEqual(missing, []);
 });
 
 test('every documentation page has the landmarks, one h1 and an id on each outline heading', () => {

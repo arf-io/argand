@@ -53,9 +53,18 @@ bool argand_composite_options_valid(const ArgandCompositeOptions *options)
     return !options || (options->blend >= ARGAND_BLEND_NORMAL && options->blend <= ARGAND_BLEND_DISSOLVE &&
         options->operation >= ARGAND_COMPOSITE_SOURCE_OVER && options->operation <= ARGAND_COMPOSITE_LIGHTER &&
         (options->space == ARGAND_COLOR_SRGB || options->space == ARGAND_COLOR_LINEAR_SRGB ||
-         options->space == ARGAND_COLOR_OKLAB || options->space == ARGAND_COLOR_OKLCH) &&
+         options->space == ARGAND_COLOR_OKLAB || options->space == ARGAND_COLOR_OKLCH || options->space == ARGAND_COLOR_DEFAULT) &&
         argand_gamut_valid(options->gamut) && options->hue >= ARGAND_HUE_SHORTER &&
-        options->hue <= ARGAND_HUE_DECREASING);
+        options->hue <= ARGAND_HUE_DECREASING &&
+        options->method == ARGAND_COMPOSITE_METHOD_CHANNELS && !options->glyphs);
+}
+
+/* No options are linear light. */
+static ArgandCompositeOptions options_chosen(const ArgandCompositeOptions *options)
+{
+    ArgandCompositeOptions out = options ? *options : (ArgandCompositeOptions){.space = ARGAND_COLOR_LINEAR_SRGB};
+    out.space = argand_space_chosen(out.space, out.hue);
+    return out;
 }
 
 static double clip(double value)
@@ -247,9 +256,9 @@ static uint64_t dissolve_sample(uint64_t seed, uint64_t index)
 static ArgandResult composite(ArgandColor backdrop, ArgandColor source, const ArgandCompositeOptions *options,
                               bool byte_channels, ArgandColor *out, AlphaFactors *contributions)
 {
-    const ArgandCompositeOptions defaults = {.space = ARGAND_COLOR_LINEAR_SRGB};
-    if (!options) options = &defaults;
     if (!argand_composite_options_valid(options)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandCompositeOptions chosen = options_chosen(options);
+    options = &chosen;
     ArgandColor b, s;
     ArgandResult result = argand_color_convert(backdrop, ARGAND_COLOR_SRGB, options->gamut, &b);
     if (result != ARGAND_RESULT_OK) return result;
@@ -421,7 +430,7 @@ ArgandResult argand_composite_pixel(ArgandRgba backdrop, ArgandRgba source, cons
                              ArgandRgba *out, double *source_weight, double *backdrop_weight)
 {
     if (!argand_composite_options_valid(options)) return ARGAND_RESULT_INVALID_ARGUMENT;
-    ArgandCompositeOptions spec = options ? *options : (ArgandCompositeOptions){.space = ARGAND_COLOR_LINEAR_SRGB};
+    ArgandCompositeOptions spec = options_chosen(options);
     if (spec.blend == ARGAND_BLEND_DISSOLVE) {
         const uint64_t sample = dissolve_sample(spec.seed, spec.sample_index);
         source.alpha = sample * 255 < (uint64_t)source.alpha * (UINT64_C(1) << 53) ? 255 : 0;

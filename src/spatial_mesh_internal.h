@@ -3,6 +3,7 @@
 
 #include <argand/spatial_mesh.h>
 #include "allocator.h"
+#include "inner_names.h"
 
 struct ArgandSpatialMesh {
     ArgandAllocator allocator;

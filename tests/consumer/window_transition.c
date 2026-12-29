@@ -269,6 +269,41 @@ static void parameters(void)
 #undef TEXEL_SHOWS
 }
 
+/* The patches at the cut of a pocket and of circle-bloom fill with the last frame, which is the stock, or before it where the
+ * options say over how much of the way. Nothing else changes, and no other transition. */
+static void settling(void)
+{
+    static const char *const cuts[] = {"pocket-left", "pocket-right", "pocket-top", "pocket-bottom", "circle-bloom", NULL};
+    size_t filled = 0, stock_short = 0;
+    for (int source = 0; source < 2; ++source)
+        for (size_t k = 0; k < argand_window_transition_count(); ++k) {
+            ArgandWindowTransitionInfo info;
+            OK(argand_window_transition_info(k, &info));
+            const ArgandWindowTransitionOptions stock = {.geometry = source ? ARGAND_WINDOW_GEOMETRY_SOURCE : ARGAND_WINDOW_GEOMETRY_NATIVE};
+            ArgandWindowTransitionOptions o = stock;
+            o.settle = .2;
+            ArgandFrame *end = draw(info.name, 2030, stock, 1), *near = draw(info.name, 2030, stock, .999999), *full = draw(info.name, 2030, o, .999999),
+                        *soon = draw(info.name, 2030, o, .985), *before = draw(info.name, 2030, stock, .985);
+            if (listed(info.name, cuts)) {
+                stock_short += differ(near, end) > 0;
+                filled += differ(full, end) == 0;
+                size_t fills = differ(soon, before);
+                for (int i = 0; i < 6; ++i) fills += changes(info.name, stock, o, .85 + i * .02);
+                if (!fills) fprintf(stderr, "%s, %s: nothing fills before the end\n", info.name, source ? "source" : "native");
+                CHECK(fills > 0);
+            } else CHECK(changes(info.name, stock, o, .9) == 0 && differ(full, near) == 0 && differ(soon, before) == 0);
+            /* Before its time and at either end it is the stock. */
+            CHECK(changes(info.name, stock, o, .4) == 0 && changes(info.name, stock, o, .8) == 0 && changes(info.name, stock, o, 1) == 0 && changes(info.name, stock, o, 0) == 0);
+            argand_frame_destroy(end); argand_frame_destroy(near); argand_frame_destroy(full); argand_frame_destroy(soon); argand_frame_destroy(before);
+        }
+    CHECK(filled == 10 && stock_short >= 7);
+    ArgandWindowTransitionOptions o = texel_window();
+    const ArgandWindowTransitionOptions texel = o;
+    o.settle = 1;
+    CHECK(changes("pocket-left", texel, o, .95) == 0);
+    printf("window transition: settle fills the patches at the cut before the end (%zu of 10; %zu of them fall short in the stock)\n", filled, stock_short);
+}
+
 /* ---- the callbacks, to wrap, and the formula alone ---- */
 
 static unsigned wrapped;
@@ -394,6 +429,9 @@ static void refusals(void)
     REFUSED((o.set = S(ALPHA), o.alpha = 1.5), ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED((o.set = S(FADE), o.fade = -.1), ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED((o.set = S(BODY), o.body = 2), ARGAND_RESULT_OUT_OF_RANGE);
+    REFUSED((o.settle = -.1), ARGAND_RESULT_OUT_OF_RANGE);
+    REFUSED((o.settle = 1.1), ARGAND_RESULT_OUT_OF_RANGE);
+    REFUSED((o.settle = NAN), ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED((o.set = 1u << 12), ARGAND_RESULT_INVALID_ARGUMENT);
     REFUSED((o.folds = 65), ARGAND_RESULT_OUT_OF_RANGE);
     REFUSED((o.width = -1), ARGAND_RESULT_OUT_OF_RANGE);
@@ -527,6 +565,7 @@ static void scene_field(void)
         {"lamp-genie", "\"anchorX\":1.4", 2030, 1e6, false, false, 0, {.set = S(ANCHOR_X), .anchor_x = 1.4}},
         {"lamp-genie", "\"anchorY\":-0.5", 2030, 1e6, false, false, 0, {.set = S(ANCHOR_Y), .anchor_y = -.5}},
         {"concertina", "\"folds\":11", 2030, 1e6, false, false, 0, {.folds = 11}},
+        {"pocket-top", "\"settle\":0.5", 2030, 1e6, false, false, 0, {.settle = .5}},
         {"glass-dissolve", "\"alpha\":0.4", 2030, 1e6, false, false, 0, {.set = S(ALPHA), .alpha = .4}},
         {"glass-dissolve", "\"position\":[6,2,-4],\"yaw\":25,\"pitch\":-10,\"roll\":5", 2030, 1e6, false, false, 0,
          {.position = {6, 2, -4}, .yaw = 25, .pitch = -10, .roll = 5}},
@@ -583,6 +622,7 @@ static void scene_field(void)
         "\"transition\":\"no-such\"",
         "\"transition\":\"lamp-genie\",\"transitionOptions\":{\"overshoot\":4}",
         "\"transition\":\"lamp-genie\",\"transitionOptions\":{\"folds\":65}",
+        "\"transition\":\"pocket-top\",\"transitionOptions\":{\"settle\":1.5}",
         "\"transition\":\"lamp-genie\",\"transitionOptions\":{\"camera\":{\"fov\":180}}",
         "\"transition\":\"lamp-genie\",\"transitionOptions\":{\"camera\":{\"near\":10,\"far\":5}}",
         "\"transition\":\"lamp-genie\",\"formula\":{\"callback\":\"nope\"}",
@@ -684,6 +724,7 @@ int main(void)
     enumeration();
     runs();
     parameters();
+    settling();
     hooks();
     refusals();
     scene_field();

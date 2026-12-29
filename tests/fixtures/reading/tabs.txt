@@ -1,0 +1,5 @@
+tab list
+  tab "Summary", selected, 1 of 3
+  tab "Details", 2 of 3
+  tab "History", 3 of 3
+text "Three readings, all well."

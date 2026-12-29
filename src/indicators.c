@@ -5,6 +5,7 @@
 #include "controls_internal.h"
 #include "property_internal.h"
 #include "skin_internal.h"
+#include "reading_internal.h"
 
 typedef enum IndicatorKind { CURSOR, WAIT, PROGRESS, SCROLLBAR } IndicatorKind;
 typedef union IndicatorOptions {
@@ -141,11 +142,6 @@ static ArgandResult update_indicator(void *value, ArgandUpdateInfo info, ArgandU
     return ARGAND_RESULT_OK;
 }
 
-static uint32_t ratio(uint32_t length, uint32_t value, uint32_t total)
-{
-    return (uint32_t)(((uint64_t)length * value) / total);
-}
-
 static void dispose_scrollbar_paint(void *value)
 {
     ScrollbarPaint *snapshot = value;
@@ -205,9 +201,9 @@ static ArgandResult paint_bar(const Indicator *state, ArgandPaintContext *paint,
     *snapshot = (ScrollbarPaint){state->allocator,limit,vertical};
     argand_component_attach_paint_data(paint,snapshot,dispose_scrollbar_paint);
     if (limit) {
-        count = ratio(length,bar.viewport,bar.content);
+        count = argand_control_ratio(length,bar.viewport,bar.content);
         if (!count) count = 1;
-        start = ratio(length-count,bar.offset,limit);
+        start = argand_control_ratio(length-count,bar.offset,limit);
     }
     const bool focused = argand_node_same(argand_tree_focus(state->node.tree),state->node);
     const ArgandGlyph *thumb = focused && bar.focused_thumb_glyph.length ? &bar.focused_thumb_glyph : &bar.thumb_glyph;
@@ -295,7 +291,7 @@ static ArgandResult event_scroll(void *value, ArgandEventContext *context, const
         const int64_t cell = bar.vertical ? point.y : point.x;
         if (length > 1) {
             const uint32_t bounded = cell <= 0 ? 0 : cell >= length ? length-1 : (uint32_t)cell;
-            return change_offset(state,context,reply,ratio(limit,bounded,length-1));
+            return change_offset(state,context,reply,argand_control_ratio(limit,bounded,length-1));
         }
         return ARGAND_RESULT_OK;
     }
@@ -325,6 +321,23 @@ static void dispose_indicator(void *value)
     if (state->sequence) argand_release(&allocator,state->sequence,state->sequence_bytes,1);
     if (state->glyphs) argand_release(&allocator,state->glyphs,state->glyph_count * sizeof(*state->glyphs),ARGAND_ALIGNMENT(ArgandGlyph));
     argand_release(&allocator,state,sizeof(*state),ARGAND_ALIGNMENT(Indicator));
+}
+
+static ArgandResult describe_indicator(const void *value, ReadingContext *context, ArgandCellSize size)
+{
+    (void)size;
+    const Indicator *state = value;
+    char percent[8];
+    switch (state->kind) {
+    case WAIT: return argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_STATUS,.state=ARGAND_READING_BUSY});
+    case PROGRESS:
+        return argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_PROGRESS,
+            .value=argand_reading_percent(state->options.progress.value,state->options.progress.maximum,percent)});
+    case SCROLLBAR:
+        return argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_SCROLLBAR,
+            .value=argand_reading_percent(state->options.scrollbar.offset,scroll_limit(state->options.scrollbar),percent)});
+    default: return ARGAND_RESULT_OK;
+    }
 }
 
 static const ArgandComponentOps animated_ops = {
@@ -447,6 +460,7 @@ static ArgandResult mount_indicator(ArgandTree *tree, ArgandNodeId parent, Argan
     result = argand_tree_mount(tree,parent,ops,state,mount,&state->node);
     if (result == ARGAND_RESULT_OK) {
         tree->nodes[state->node.slot].closed = kind == PROGRESS || kind == SCROLLBAR;
+        argand_tree_describes(tree,state->node,describe_indicator);
         if (kind == PROGRESS || kind == SCROLLBAR)
             argand_property_stock_table(tree, state->node,
                                         kind == PROGRESS ? &progress_property : &scrollbar_property, 1);

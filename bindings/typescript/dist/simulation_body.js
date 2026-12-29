@@ -1,3 +1,4 @@
+import { toU32 } from "./native.js";
 import { sizeSlot, sizeValue, timeSlot } from "./simulation_flow.js";
 import { checkedCount, double, field, pointer, readDouble, readTransform, readVector, vector, writeTriangle, writeUInt, writeVector } from "./spatial.js";
 const bodyType = "ArgandFloatingBody";
@@ -49,9 +50,6 @@ function hullPointer(arena, geometry, failure) {
     const vertexStride = arena.api.size("ArgandVec3"), triangleType = "ArgandHullTriangle", triangleStride = arena.api.size(triangleType);
     const vertexCount = checkedCount(vertices.length, vertexStride, failure);
     const triangleCount = checkedCount(triangles.length, triangleStride, failure);
-    if (vertexCount > Number(arena.api.constant("ARGAND_HULL_MAX_VERTICES")) ||
-        triangleCount > Number(arena.api.constant("ARGAND_HULL_MAX_TRIANGLES")))
-        throw failure(2);
     const points = vertexCount ? arena.allocate(vertexCount * vertexStride) : 0;
     const faces = triangleCount ? arena.allocate(triangleCount * triangleStride) : 0;
     for (let i = 0; i < vertexCount; i++)
@@ -68,13 +66,13 @@ function hullPointer(arena, geometry, failure) {
     arena.setPointer(field(arena, input, type, "triangles"), faces);
     writeUInt(arena, input, type, "vertex_count", BigInt(vertexCount));
     writeUInt(arena, input, type, "triangle_count", BigInt(triangleCount));
+    writeUInt(arena, input, type, "max_vertices", BigInt(toU32(geometry.maxVertices ?? 0)));
+    writeUInt(arena, input, type, "max_triangles", BigInt(toU32(geometry.maxTriangles ?? 0)));
     return pointer(arena, input);
 }
 function waterArguments(arena, triangles, failure) {
     const type = "ArgandWaterTriangle", stride = arena.api.size(type);
     const count = checkedCount(triangles.length, stride, failure);
-    if (count > Number(arena.api.constant("ARGAND_WATER_MAX_TRIANGLES")))
-        throw failure(2);
     const input = count ? arena.allocate(count * stride) : 0;
     for (let i = 0; i < count; i++) {
         writeTriangle(arena, field(arena, input + i * stride, type, "vertices"), triangles[i], failure);

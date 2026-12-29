@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync} from 'node:fs';
-import {isGeometric, paintGeometric} from '../../gallery/web/glyphs.mjs';
+import {fontOf, isGeometric, lettersOf, paintGeometric, paintLines} from '../../gallery/web/glyphs.mjs';
+import {CellCanvas} from '../../gallery/web/canvas.mjs';
 
 const unicode = new URL('../../unicode/', import.meta.url);
 const data = readFileSync(new URL(`${readdirSync(unicode).filter(name => /^\d/.test(name)).sort().at(-1)}/UnicodeData.txt`, unicode), 'utf8');
@@ -82,4 +83,49 @@ test('the corner triangles fill the half of the cell that their names say', () =
         }
     }
     for (const scalar of [0x25e1, 0x25e6]) assert.equal(isGeometric(scalar), false);
+});
+
+test('letters are bold, slanted, underlined and struck by their flags', () => {
+    assert.deepEqual([0, 1 << 24, 0x0f0000ff | 5 << 24, 0xffffffff].map(lettersOf), [0, 1, 15, 15]);
+    assert.deepEqual([0, 1, 2, 3, 12].map(letters => fontOf(letters, 11, 'mono')), ['11px mono', 'bold 11px mono', 'italic 11px mono', 'italic bold 11px mono', '11px mono']);
+    for (const [w, h] of [[8, 16], [9, 19], [12, 24], [3, 6]]) {
+        const rows = letters => {
+            const canvas = cell(w, h), on = [];
+            paintLines(canvas, letters, 0, 0, w, h);
+            for (let y = 0; y < h; y++) {
+                const row = canvas.on.subarray(y * w, (y + 1) * w), sum = row.reduce((a, b) => a + b, 0);
+                assert.ok(!sum || sum === w, 'a line goes through all of the cell');
+                if (sum) on.push(y);
+            }
+            return on;
+        };
+        const under = rows(4), struck = rows(8);
+        assert.deepEqual(rows(3), []);
+        assert.ok(under.length && struck.length && struck.at(-1) < under[0] && under.at(-1) < h, `${w} x ${h}: ${struck} and ${under}`);
+        assert.deepEqual(rows(12), [...struck, ...under]);
+    }
+});
+
+test('the 2D canvas draws a cell of its letters, and one whose letters alone changed again', () => {
+    const told = [];
+    const ctx = {fillText(text) { told.push([text, this.font.split(/\d/)[0].trim()]); }, fillRect(x, y, w, h) { if (h < 16) told.push(['line', x, w]); },
+                 save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}};
+    globalThis.window = {devicePixelRatio: 1};
+    try {
+        const canvas = new CellCanvas({getContext: () => ctx, style: {}}, {renderer: '2d', cellWidth: 8});
+        const frame = letters => {
+            const word = (scalar, columns, marks) => [scalar, 0xffffff, 0, 1 | columns << 8 | marks << 24];
+            return {columns: 5, rows: 1, clusters: new Map(), cells: Uint32Array.from([...word(0x62, 1, letters), ...word(0x6f22, 2, 4), 32, 0xffffff, 0, 2 | 1 << 8, ...word(32, 1, 8), ...word(32, 1, 0)])};
+        };
+        canvas.draw(frame(3));
+        assert.deepEqual(told, [['b', 'italic bold'], ['\u6f22', ''], ['line', 8, 16], [' ', ''], ['line', 24, 8]]);
+        told.length = 0;
+        canvas.draw(frame(1));
+        assert.deepEqual(told, [['b', 'bold']]);
+        told.length = 0;
+        canvas.draw(frame(1));
+        assert.deepEqual(told, []);
+    } finally {
+        delete globalThis.window;
+    }
 });

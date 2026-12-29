@@ -1,7 +1,7 @@
 //! Shared helpers for the typed-layer tests.
 #![allow(dead_code)]
 
-use argand::{CellStyle, MountOptions, Point, Rgba, Size, Tree};
+use argand::{raw, CellStyle, DispatchPolicy, Input, MountOptions, Point, Rgba, Size, Tree};
 
 pub const INTERACTIVE: MountOptions = MountOptions {
     enabled: true,
@@ -43,4 +43,16 @@ pub fn row(tree: &Tree, y: i32, expected: &[&str]) {
         .map(|x| glyph(tree, x, y))
         .collect();
     assert_eq!(actual, expected, "row {y}");
+}
+
+/// Press a key without modifiers.
+pub fn press(tree: &mut Tree, key: u32) {
+    let key = raw::ArgandKeyInput {
+        key,
+        modifiers: 0,
+        state: raw::ARGAND_KEY_PRESS,
+        ..Default::default()
+    };
+    tree.dispatch(0, Input::Key { key, text: "" }, DispatchPolicy::default())
+        .unwrap();
 }

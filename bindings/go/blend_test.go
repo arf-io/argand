@@ -27,6 +27,7 @@ func TestColorComposableModes(t *testing.T) {
 		gray    uint8
 	}{
 		{nil, 188}, {&defaults, 188}, {&CompositeOptions{}, 128}, {&CompositeOptions{Space: ColorOKLab}, 100},
+		{&CompositeOptions{Space: ColorDefault, Gamut: GamutDefault}, 100},
 	} {
 		color, err := CompositeRGBA(black, white, test.options)
 		if must(t, color, err) != (Color{test.gray, test.gray, test.gray, 255}) {

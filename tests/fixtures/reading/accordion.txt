@@ -1,0 +1,5 @@
+group
+  section "Readings", expanded, highlighted, 1 of 3
+    text "Three readings, all well."
+  section "Settings", collapsed, 2 of 3
+  section "About", collapsed, 3 of 3

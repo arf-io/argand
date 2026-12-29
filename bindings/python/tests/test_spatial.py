@@ -1,19 +1,21 @@
 """Mesh colors, layers, lines, points, light, shaders and the model view, after tests/consumer/model_view.c."""
 
+import math
 import unittest
 from dataclasses import replace
 
 from argand import CallError, NativeError, Tree, available_components
 from argand.blend import Composite
 from argand.canvas import SampleAverage, SampleOptions, GlyphStyle
+from argand.input import Input
 from argand.raw import lib
 from support import publish
 
 if "spatial" not in available_components():
     raise unittest.SkipTest("spatial omitted from this wheel")
 
-from argand.spatial import (Camera, Light, Lines, Mesh, MeshInstance, ModelDraw, ModelViewOptions, Points,
-                              Projection, RasterOptions, Transform, rasterize)
+from argand.spatial import (Camera, Light, Lines, Mesh, MeshInstance, ModelDraw, ModelGesture, ModelMirror, ModelViewOptions,
+                              Points, Projection, RasterOptions, Transform, rasterize)
 
 WHITE = (255, 255, 255, 255)
 VIEW = RasterOptions(projection=Projection(half_width=1, half_height=1, near_depth=1, far_depth=100),
@@ -242,6 +244,64 @@ class ModelViewTests(unittest.TestCase):
             mesh.close()
             with self.assertRaises(ReferenceError):
                 mesh.data()
+
+    def test_model_view_gestures(self):
+        with Mesh.from_obj(CUBE) as mesh, Tree() as tree:
+            options = ModelViewOptions.recommended(mesh)
+            node = tree.mount_model_view(options)
+            publish(tree, 40, 20)
+            primary = lib.ARGAND_BUTTON_PRIMARY
+
+            def drag():
+                for kind, x, button, pressed in ((lib.ARGAND_EVENT_POINTER_DOWN, 10, primary, primary),
+                                                 (lib.ARGAND_EVENT_POINTER_MOVE, 20, 0, primary),
+                                                 (lib.ARGAND_EVENT_POINTER_UP, 20, primary, 0)):
+                    tree.dispatch(1, Input.pointer(kind, 1, (x, 10), button=button, pressed=pressed,
+                                                   device=lib.ARGAND_POINTER_FINGER))
+                    publish(tree, 40, 20)
+                return tree.model_view_orbit(node)
+
+            self.assertEqual(drag(), (0, 0, 1))
+            every = ModelGesture.TURN | ModelGesture.ZOOM | ModelGesture.RETURN | ModelGesture.MOUSE
+            tree.set_model_view(node, replace(options, gestures=every))
+            azimuth, elevation, zoom = drag()
+            self.assertAlmostEqual(azimuth, -math.pi / 4)
+            self.assertEqual((elevation, zoom), (0, 1))
+            tree.set_model_view_orbit(node, elevation=.25, zoom=2)
+            self.assertEqual(tree.model_view_orbit(node), (0, .25, 2))
+            tree.set_model_view_orbit(node)
+            self.assertEqual(tree.model_view_orbit(node), (0, 0, 1))
+            with self.assertRaises(NativeError):
+                tree.set_model_view_orbit(node, zoom=9)
+
+    def test_mirror_of_the_nearest_a_named_and_no_backdrop(self):
+        import argand.backdrop as b
+        view = b.BackdropView((24, 12), background=(4, 6, 14, 255), fov_degrees=70, far_depth=1000)
+        layers = [b.StarLayer(source=b.StarSource.LATTICE, cell_size=12, radius=80, per_cell=2)]
+        with Mesh.from_obj(CUBE) as mesh, Tree() as tree, Tree() as other:
+            stack = tree.mount_box(fallback=((24, 24), (12, 12), False, False))
+            stars = tree.mount_backdrop(layers, view, parent=stack)
+            tree.mount_backdrop([], view, parent=stack)
+            options = ModelViewOptions.recommended(mesh)
+            self.assertEqual(options.mirror, ModelMirror(0, None))
+            node = tree.mount_model_view(options, parent=stack)
+
+            def look(mirror):
+                tree.set_model_view(node, replace(options, mirror=mirror))
+                frame = publish(tree, 24, 12)
+                cells = [frame.cell((x, y)) for y in range(12) for x in range(24)]
+                return [(cell.glyph, cell.foreground, cell.background) for cell in cells]
+
+            plain, dark, starry = look(ModelMirror()), look(ModelMirror(1)), look(ModelMirror(1, stars))
+            self.assertNotEqual(plain, dark)
+            self.assertNotEqual(dark, starry)
+            self.assertNotEqual(plain, starry)
+            self.assertEqual(plain, look(ModelMirror(0, stars)))
+            foreign = other.mount_backdrop(layers, view)
+            for wrong in (ModelMirror(1.5), ModelMirror(-1), ModelMirror(1, node), ModelMirror(1, foreign)):
+                with self.assertRaises(NativeError):
+                    tree.set_model_view(node, replace(options, mirror=wrong))
+            tree.remove(node)
 
     def test_model_view_extras_shade_and_failure(self):
         calls = []

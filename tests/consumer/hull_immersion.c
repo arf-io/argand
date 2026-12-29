@@ -148,8 +148,26 @@ static int water_patches(void)
     CHECK(close_point(wet.center,(ArgandVec3){.5,.25,.5}));
     OK(argand_hull_immerse_water(hull,&still,NULL,0,&wet));
     CHECK(wet.full_volume==1 && wet.displaced_volume==0 && close_point(wet.center,(ArgandVec3){0}));
-    CHECK(argand_hull_immerse_water(hull,&still,water,ARGAND_WATER_MAX_TRIANGLES+1,&wet)==ARGAND_RESULT_OUT_OF_RANGE);
-    CHECK(wet.full_volume==1 && wet.displaced_volume==0);
+    /* Any number of triangles: the half-filled cube under 2, 8 and 1152 of them is the same to the last bit, and one
+     * of them given twice is refused wherever it is. */
+    enum { SIDE = 24 };
+    static ArgandWaterTriangle fine[2*SIDE*SIDE+1];
+    for (int side=1;side<=SIDE;side*=side==2 ? 12 : 2) {
+        size_t n = 0;
+        for (int z=0;z<side;++z) {
+            for (int x=0;x<side;++x) {
+                const double x0 = -1+4.0*x/side, x1 = -1+4.0*(x+1)/side, z0 = -1+4.0*z/side, z1 = -1+4.0*(z+1)/side;
+                fine[n++] = (ArgandWaterTriangle){.vertices={{x0,.5,z0},{x0,.5,z1},{x1,.5,z0}}};
+                fine[n++] = (ArgandWaterTriangle){.vertices={{x1,.5,z0},{x0,.5,z1},{x1,.5,z1}}};
+            }
+        }
+        ArgandHullImmersion filled;
+        OK(argand_hull_immerse_water(hull,&still,fine,n,&filled));
+        CHECK(filled.displaced_volume==.5 && filled.center.x==.5 && filled.center.y==.25 && filled.center.z==.5);
+        fine[n] = fine[n/2];
+        CHECK(argand_hull_immerse_water(hull,&still,fine,n+1,&filled)==ARGAND_RESULT_INVALID_ARGUMENT);
+        CHECK(filled.displaced_volume==.5);
+    }
     OK(argand_hull_immerse_water(hull,&still,water,1,&wet));
     const ArgandHullImmersion prior = wet;
     water[1] = water[0];
@@ -394,35 +412,98 @@ static int failure_and_ownership(void)
     return 0;
 }
 
-static int maximum_hull(void)
+/* A drum of two rings, upright between y = -1 and 1: 2 * ring vertices, 4 * ring - 4 triangles. */
+static size_t drum(unsigned ring, ArgandVec3 *vertices, ArgandHullTriangle *triangles)
 {
-    enum { RING = ARGAND_HULL_MAX_VERTICES/2 };
-    ArgandVec3 vertices[ARGAND_HULL_MAX_VERTICES];
-    ArgandHullTriangle triangles[ARGAND_HULL_MAX_TRIANGLES];
     size_t count = 0;
-    const double angle = 2*acos(-1.0)/RING;
-    for (unsigned i=0;i<RING;++i) {
+    const double angle = 2*acos(-1.0)/ring;
+    for (unsigned i=0;i<ring;++i) {
         vertices[i] = (ArgandVec3){cos(i*angle),-1,sin(i*angle)};
-        vertices[RING+i] = (ArgandVec3){vertices[i].x,1,vertices[i].z};
-        const unsigned j = (i+1)%RING;
-        triangles[count++] = (ArgandHullTriangle){.indices={i,RING+i,RING+j}};
-        triangles[count++] = (ArgandHullTriangle){.indices={i,RING+j,j}};
+        vertices[ring+i] = (ArgandVec3){vertices[i].x,1,vertices[i].z};
+        const unsigned j = (i+1)%ring;
+        triangles[count++] = (ArgandHullTriangle){.indices={i,ring+i,ring+j}};
+        triangles[count++] = (ArgandHullTriangle){.indices={i,ring+j,j}};
     }
-    for (unsigned i=1;i+1<RING;++i) {
+    for (unsigned i=1;i+1<ring;++i) {
         triangles[count++] = (ArgandHullTriangle){.indices={0,i,i+1}};
-        triangles[count++] = (ArgandHullTriangle){.indices={RING,RING+i+1,RING+i}};
+        triangles[count++] = (ArgandHullTriangle){.indices={ring,ring+i+1,ring+i}};
     }
-    CHECK(count==ARGAND_HULL_MAX_TRIANGLES);
-    const ArgandHullGeometry geometry = {.vertices=vertices,.vertex_count=ARGAND_HULL_MAX_VERTICES,.triangles=triangles,.triangle_count=count};
-    ArgandHull *hull;
-    OK(argand_hull_create(NULL,&geometry,&hull));
+    return count;
+}
+
+static int half_under(const ArgandHull *hull, unsigned ring)
+{
     const ArgandWaterPlane plane = {.point={0,0,0},.normal={0,1,0}};
     ArgandHullImmersion wet;
     OK(argand_hull_immerse_plane(hull,&still,&plane,&wet));
-    const double area = RING*sin(angle)/2;
+    const double area = ring*sin(2*acos(-1.0)/ring)/2;
     CHECK(close_value(wet.full_volume,2*area) && close_value(wet.displaced_volume,area));
     CHECK(close_point(wet.center,(ArgandVec3){0,-.5,0}));
+    /* The same through water triangles: a square and a half of a square, each past the drum's edge. */
+    const ArgandWaterTriangle water[] = {{.vertices={{-2,0,-2},{-2,0,2},{2,0,-2}}},{.vertices={{2,0,-2},{-2,0,2},{2,0,2}}}};
+    ArgandHullImmersion patch;
+    OK(argand_hull_immerse_water(hull,&still,water,2,&patch));
+    CHECK(close_value(patch.displaced_volume,area) && close_point(patch.center,(ArgandVec3){0,-.5,0}));
+    return 0;
+}
+
+/* The stock limits, past them, and raised: a hull's sizes are settings. */
+static int hull_sizes(void)
+{
+    enum { STOCK = ARGAND_HULL_MAX_VERTICES/2, LARGE = 150 };
+    static ArgandVec3 vertices[2*LARGE];
+    static ArgandHullTriangle triangles[4*LARGE];
+    size_t count = drum(STOCK,vertices,triangles);
+    CHECK(count==ARGAND_HULL_MAX_TRIANGLES);
+    ArgandHullGeometry geometry = {.vertices=vertices,.vertex_count=2*STOCK,.triangles=triangles,.triangle_count=count};
+    ArgandHull *hull = NULL;
+    OK(argand_hull_create(NULL,&geometry,&hull));
+    if (half_under(hull,STOCK)) return 1;
     argand_hull_destroy(hull);
+    hull = NULL;
+    /* Lowered, each is refused alone. */
+    geometry.max_vertices = 2*STOCK-1;
+    CHECK(argand_hull_create(NULL,&geometry,&hull)==ARGAND_RESULT_OUT_OF_RANGE && !hull);
+    geometry.max_vertices = 0;
+    geometry.max_triangles = (uint32_t)count-1;
+    CHECK(argand_hull_create(NULL,&geometry,&hull)==ARGAND_RESULT_OUT_OF_RANGE && !hull);
+    /* Past the stock sizes: refused until both are raised, and one past what they are raised to. */
+    for (unsigned ring=STOCK+1;ring<=LARGE;ring+=LARGE-STOCK-1) {
+        count = drum(ring,vertices,triangles);
+        geometry = (ArgandHullGeometry){.vertices=vertices,.vertex_count=2*ring,.triangles=triangles,.triangle_count=count};
+        CHECK(argand_hull_create(NULL,&geometry,&hull)==ARGAND_RESULT_OUT_OF_RANGE && !hull);
+        geometry.max_vertices = 2*ring;
+        CHECK(argand_hull_create(NULL,&geometry,&hull)==ARGAND_RESULT_OUT_OF_RANGE && !hull);
+        geometry.max_triangles = (uint32_t)count-1;
+        CHECK(argand_hull_create(NULL,&geometry,&hull)==ARGAND_RESULT_OUT_OF_RANGE && !hull);
+        geometry.max_triangles = (uint32_t)count;
+        OK(argand_hull_create(NULL,&geometry,&hull));
+        if (half_under(hull,ring)) return 1;
+        argand_hull_destroy(hull);
+        hull = NULL;
+    }
+    /* A large one is checked as a small one is: a missing face, a face turned over, far too many vertices. */
+    geometry.triangle_count = count-2;
+    CHECK(argand_hull_create(NULL,&geometry,&hull)==ARGAND_RESULT_INVALID_ARGUMENT && !hull);
+    geometry.triangle_count = count;
+    const ArgandHullTriangle kept = triangles[7];
+    triangles[7] = (ArgandHullTriangle){.indices={kept.indices[0],kept.indices[2],kept.indices[1]}};
+    CHECK(argand_hull_create(NULL,&geometry,&hull)==ARGAND_RESULT_INVALID_ARGUMENT && !hull);
+    triangles[7] = kept;
+    geometry.triangle_count = 4;
+    CHECK(argand_hull_create(NULL,&geometry,&hull)==ARGAND_RESULT_INVALID_ARGUMENT && !hull);
+    geometry.triangle_count = count;
+    /* What checking it takes is given back, and either allocation may be refused. */
+    RefinementMemory memory = {.fail_at=0};
+    const ArgandAllocator allocator = {.context=&memory,.allocate=allocate_refinement,.release=release_refinement};
+    CHECK(argand_hull_create(&allocator,&geometry,&hull)==ARGAND_RESULT_ALLOCATION_FAILED && !hull && !memory.live);
+    memory = (RefinementMemory){.fail_at=1};
+    CHECK(argand_hull_create(&allocator,&geometry,&hull)==ARGAND_RESULT_ALLOCATION_FAILED && !hull && !memory.live);
+    memory = (RefinementMemory){.fail_at=SIZE_MAX};
+    OK(argand_hull_create(&allocator,&geometry,&hull));
+    CHECK(memory.attempts==2 && memory.live==1);
+    argand_hull_destroy(hull);
+    CHECK(!memory.live);
     return 0;
 }
 
@@ -430,5 +511,5 @@ static int run_contract(void)
 {
     return planes() || tetrahedron() || water_patches() || coplanar_patch() ||
            narrow_immersion() || rounding_and_symmetry() || finite_water_midpoint() ||
-           failure_and_ownership() || maximum_hull();
+           failure_and_ownership() || hull_sizes();
 }

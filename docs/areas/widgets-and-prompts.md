@@ -17,6 +17,7 @@ glyphs come from skins, and paint hooks can restyle anything they draw.
 |---|---|
 | [`<argand/widgets.h>`](../../include/argand/widgets.h) | `argand_label_mount`, `argand_panel_mount`, `argand_rule_mount` and their setters |
 | [`<argand/controls.h>`](../../include/argand/controls.h) | `argand_button_mount`, `argand_item_mount`, `argand_checkbox_mount`, `argand_choice_mount` (radio and select), `argand_cursor_mount`, `argand_wait_mount`, `argand_progress_mount`, `argand_scrollbar_mount`, `argand_editor_view_mount`; `argand_control_event_decode` reads their typed intents |
+| [`<argand/table.h>`](../../include/argand/table.h) | [Sortable tables](tables.md) with a pinned header, keyboard and mouse selection, and indexed rows |
 | [`<argand/color_picker.h>`](../../include/argand/color_picker.h) | The colour picker, as a component (`argand_color_picker_view_mount`) and as an object that paints into a part of your own page (`argand_color_picker_create`, `_paint`, `_event`) |
 | [`<argand/skin.h>`](../../include/argand/skin.h) | Glyph sets: `argand_glyph_ramp`, `argand_glyph_pattern`, `argand_border_glyphs`, and the marks beside buttons, items and choices |
 | [`<argand/paint.h>`](../../include/argand/paint.h), [`<argand/component.h>`](../../include/argand/component.h) | `ArgandPaintHook`, installed with `argand_tree_set_paint_hook`: it sees every glyph and fill a node writes and can restyle, add to or replace it. `argand_tree_set_post_process` rewrites the finished frame. |

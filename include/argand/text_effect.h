@@ -6,15 +6,24 @@
 #include <argand/motion.h>
 #include <argand/paint.h>
 #include <argand/text_paint.h>
+#include <argand/text_path.h>
 #include <argand/timeline.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+/* Who begins when. The clusters of one rank begin together. */
 typedef enum ArgandTextEffectOrder {
     ARGAND_TEXT_EFFECT_LOGICAL, ARGAND_TEXT_EFFECT_REVERSE_LOGICAL,
-    ARGAND_TEXT_EFFECT_VISUAL, ARGAND_TEXT_EFFECT_REVERSE_VISUAL
+    ARGAND_TEXT_EFFECT_VISUAL, ARGAND_TEXT_EFFECT_REVERSE_VISUAL,
+    ARGAND_TEXT_EFFECT_ROWS,      /* Row by row. */
+    ARGAND_TEXT_EFFECT_COLUMNS,   /* Column by column. */
+    ARGAND_TEXT_EFFECT_DIAGONALS, /* From the upper left corner, a row counting as two columns. */
+    ARGAND_TEXT_EFFECT_RINGS,     /* In rings around order_from. */
+    ARGAND_TEXT_EFFECT_SPIRAL,    /* One by one along a spiral out of order_from. */
+    ARGAND_TEXT_EFFECT_RANDOM,    /* One by one, shuffled by the seed. */
+    ARGAND_TEXT_EFFECT_SPREAD     /* From neighbor to neighbor, some quicker than others, from order_from like a stain. */
 } ArgandTextEffectOrder;
 
 typedef enum ArgandTextVisibility { ARGAND_TEXT_REVEAL, ARGAND_TEXT_HIDE, ARGAND_TEXT_VISIBLE } ArgandTextVisibility;
@@ -74,6 +83,12 @@ typedef struct ArgandTextPose {
     /* FLATTEN ink: write even at zero opacity; the glyph replaces the
      * cell's and its ink is the color the cell flattened to. */
     bool stamp;
+    /* A recolor leaves what a span of the text names: its foreground, its background or both. */
+    bool keep_spans;
+    ArgandRgba tint;            /* Laid over the foreground before hue; alpha says how much of it is hidden. */
+    /* Without a recolor: paint the text's own style in place of a span's. With
+     * keep_spans what the span names lies over it. */
+    bool own_style;
 } ArgandTextPose;
 
 typedef struct ArgandTextEffectSample {
@@ -120,7 +135,24 @@ typedef struct ArgandTextEffect {
     ArgandTextInk ink;
     ArgandTextRounding rounding;
     ArgandMixRules mix;          /* The flatten and mix of FLATTEN ink. */
+    ArgandPoint order_from;      /* Where RINGS, SPIRAL and SPREAD begin: shares of the way from the text's middle to its edges. */
+    bool order_reverse;          /* The last rank begins first. */
+    ArgandTimeUs order_span_us;  /* The time from the first beginning to the last, in place of the schedule's stagger; zero: the stagger. */
+    /* Letters that leave their place, lights and what flies about them
+     * (<argand/text_path.h>). With any of them HIDE plays the whole
+     * backwards, glyph effects and trails too, and then draws nothing. */
+    ArgandTextPath path;
+    ArgandTextLight light;
+    ArgandTextSparks sparks;
+    const ArgandTextExtra *extras;
+    size_t extra_count;          /* At most 16. */
 } ArgandTextEffect;
+
+/* How long the effect takes over this layout until nothing in it moves any
+ * more, delay, trails, sparks and lights counted; zero when nothing does.
+ * What a transform does after that is its own. A NULL allocator is stock. */
+ArgandResult argand_text_effect_measure(const ArgandAllocator *allocator, const ArgandTextLayout *layout,
+                                        const ArgandTextEffect *effect, ArgandTimeUs *out);
 
 typedef struct ArgandTextMotion {
     ArgandPoint travel, orbit;

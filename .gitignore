@@ -5,6 +5,9 @@ __pycache__/
 /dist/Argand-Gallery.html
 /dist/Argand-Workshop.html
 /dist-site/
+# What the Swift package manager builds
+/.build/
+/.swiftpm/
 # The Python module as built in place by an editable install
 bindings/python/src/argand/_native*.so
 bindings/python/src/argand/_native*.pyd

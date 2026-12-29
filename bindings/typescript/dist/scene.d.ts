@@ -1,9 +1,11 @@
-import type { CallbackFailure, Color, Frame, Motion, Paint, Size, Style, Utf8 } from "./index.js";
+import type { CallbackFailure, Color, Frame, Motion, OffscreenFrame, Paint, Size, Style, Utf8 } from "./index.js";
 import type { RawAPI, RawArena } from "./raw.js";
 import { type DigitsInk } from "./charts.js";
 import { type HookHost, type PaintHook } from "./hooks.js";
 import { type ShaderPainter } from "./painter.js";
 import { type GlyphStyle } from "./palettes.js";
+import { type TerminalColors } from "./gradients.js";
+import { type Reading, type ReadingOptions } from "./reading.js";
 import { type HostEvent } from "./native.js";
 export declare const sceneFieldTypes: readonly ["number", "integer", "boolean", "string", "choice", "color", "glyph", "element", "path", "json", "object", "expression", "condition", "command", "callback", "map", "tuple", "resource"];
 export type SceneFieldType = typeof sceneFieldTypes[number];
@@ -150,6 +152,13 @@ export interface SceneOptions {
     /** Register the stock vocabulary of every linked library; true when omitted. */
     readonly stock?: boolean;
 }
+/** A part that a scene has and its last picture does not show. bounds is [column, row, columns, rows]. */
+export interface SceneBlank {
+    readonly id: string;
+    readonly op: string;
+    readonly why: "no-room" | "nothing-drawn";
+    readonly bounds: readonly [number, number, number, number];
+}
 export interface Scene {
     /** One command object or an array of them, as one transaction. */
     command(json: string | object): void;
@@ -157,6 +166,8 @@ export interface Scene {
     readonly error: string;
     advance(nowUs: bigint, motion?: Motion): void;
     readonly time: bigint;
+    /** When the scene has to be advanced and rendered next; undefined: not until a command or an input comes. */
+    readonly nextUpdate: bigint | undefined;
     /** Publish the scene's tree. The frame expires at the next scene call that changes it. */
     render(size: Size): Frame;
     /** Route a key, text, paste, pointer or wheel event, turn the intents it raised into scene events and run one value
@@ -164,9 +175,24 @@ export interface Scene {
     dispatch(at: bigint, input: SceneInput, policy?: SceneDispatchPolicy): {
         readonly consumed: boolean;
         readonly textDelivered: boolean;
+        readonly copied: boolean;
     };
+    /** The text last copied or cut in the scene, "" before the first. */
+    readonly copied: string;
+    /** Copy text for the program itself, as a Copy button does. The next dispatch reports it as copied. */
+    copy(value: Utf8): void;
+    /** Whether a paste would go into something now. */
+    takesText(): boolean;
+    /** Tree.takePressedKey for a scene: the key that a press of a hint has made, to be given to dispatch. */
+    takePressedKey(): ScenePressedKey | undefined;
+    /** Tree.setFingerSize for a scene. */
+    setFingerSize(cells: Size): void;
+    /** Tell what the last render shows, in the order a person reads it. An element is named with "says". */
+    read(options?: ReadingOptions): Reading;
     info(): unknown;
     help(): unknown;
+    /** The parts that the scene has and its last picture does not show. Render first. */
+    blank(): readonly SceneBlank[];
     snapshot(): string;
     restore(snapshot: string): void;
     /** Read a component pack (docs/PACKS.md, argand.pack.v1) and keep it; the place op makes its components. */
@@ -195,6 +221,12 @@ export interface Scene {
     /** What every picture of the scene is drawn with: "shapes" has its models drawn by the painter, and "asDrawn" leaves
      * each its own sampling. A restore keeps it. */
     glyphStyle: GlyphStyle;
+    /** The pixels of a cell where the scene is shown, so that pictures keep their shape. Zero by zero, as it begins, is
+     * unknown and counts as eight by sixteen. */
+    cellPixels: Size;
+    /** What the terminal shows, as a tree's terminalColors. */
+    get terminalColors(): Required<TerminalColors>;
+    set terminalColors(colors: TerminalColors);
     /** Draw the scene's shaders and 3D models with this, or with undefined: then a shader shows what its element names
      * beside it, and the SDK draws a model itself. A restore keeps it. With one in place, a source that it refuses fails
      * the command that brings it, with the compiler's words. */
@@ -221,8 +253,18 @@ export interface SceneFeeds {
     close(): void;
 }
 export type SceneInput = HostEvent;
+/** The key that a hint pressed, as an input for the scene's dispatch. */
+export interface ScenePressedKey {
+    readonly kind: "key";
+    readonly code: number;
+    readonly modifiers: number;
+    readonly state: number;
+    readonly text: string;
+}
 export interface SceneDispatchPolicy {
     readonly traverseFocus?: boolean;
+    /** The copy, cut and select-all keys work where no component uses them. */
+    readonly clipboard?: boolean;
 }
 export interface SceneRuntime {
     readonly raw: RawAPI;
@@ -232,6 +274,12 @@ export interface SceneRuntime {
     callError(native: Error | null, failures: readonly CallbackFailure[]): Error;
     isolate<T>(call: () => T): T;
     paint(context: number, borrow: () => void, host: HookHost): Paint;
+    /** Let a frame stand wherever a frame is taken. Frames of one owner share what claim holds. */
+    frame(frame: Frame, owner: object, publication: object, claim: () => {
+        readonly handle: number;
+        readonly release: () => void;
+    }): void;
+    ownFrame(address: number): OffscreenFrame;
     /** The bridge trampoline for an op member: 0 apply, 1 check, 2 collect, 3 save, 4 load. */
     sceneTrampoline(kind: number): number;
     /** The size of the bridge's trampoline table. */

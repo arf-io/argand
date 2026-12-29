@@ -13,8 +13,26 @@ export type { CellRule, DigitsCellFace, DigitsInk, DigitsSegment, Flatten, LineR
   PlotInk, PlotInkAt, SampleAverage } from "./charts.js";
 import { createScene, type Scene, type SceneOptions } from "./scene.js";
 export type { Scene, SceneArg, SceneArgs, SceneCallback, SceneContext, SceneFeedOptions, SceneFeeds, SceneField,
-  SceneFieldType, SceneDispatchPolicy, SceneInput, SceneNativeScope, SceneOp, SceneOptions, PackLimits } from "./scene.js";
+  SceneFieldType, SceneDispatchPolicy, SceneInput, ScenePressedKey, SceneNativeScope, SceneOp, SceneOptions, PackLimits } from "./scene.js";
+import { createSceneProject, type SceneProject } from "./scene_project.js";
+export type { SceneProject, SceneProjectEvent } from "./scene_project.js";
 export type { ModelPicture, ShaderFrame, ShaderPainter } from "./painter.js";
+import { rowSourceBindings, rowSourceHandle, type RowSource, type RowSources } from "./rows.js";
+export type { RowCell, RowSource, RowSourceOptions, RowSources } from "./rows.js";
+import { laneMarkPlace, lanesEvent, lanesOptions, lanesState, lanesView, type LanesEvent, type LanesOptions, type LanesState,
+  type LanesView } from "./lanes.js";
+export { LanesIntent } from "./lanes.js";
+export type { Lane, LaneMark, LanesEvent, LanesOptions, LanesState, LanesStyle, LanesView } from "./lanes.js";
+import { diffBindings, diffEvent, diffState, diffViewOptions, readDiffLines, readDiffSections, readDiffShown, type Diffs, type DiffEvent,
+  type DiffLine, type DiffSection, type DiffShown, type DiffState, type DiffViewOptions } from "./diff.js";
+export { DiffIntent } from "./diff.js";
+export type { Diff, DiffEvent, DiffInfo, DiffLine, DiffOptions, Diffs, DiffSection, DiffShown, DiffState, DiffStyle,
+  DiffViewOptions } from "./diff.js";
+import { readTerminalShown, terminalBindings, terminalEvent, terminalLineSlot, terminalRange, terminalViewOptions, type TerminalEvent,
+  type TerminalRange, type Terminals, type TerminalShown, type TerminalViewOptions } from "./terminal.js";
+export { TerminalIntent } from "./terminal.js";
+export type { Terminal, TerminalColorScheme, TerminalEvent, TerminalInfo, TerminalLine, TerminalOptions, TerminalRange, Terminals,
+  TerminalShown, TerminalViewOptions } from "./terminal.js";
 import { cellLayerBindings, type CellLayers } from "./cell_layer.js";
 export type { CellCompositeOptions, CellLayer, CellLayers, LayerCell } from "./cell_layer.js";
 import { cameraPoses, deterministicMath, mathPointer, type CameraPoses, type DeterministicMath,
@@ -26,6 +44,19 @@ import { backdropBindings, writeBackdropOptions, type BackdropOptions, type Back
 export type { BackdropLayer, BackdropOptions, BackdropView, Backdrops, CellStarsLayer, StarDrift, StarLayer,
   StarStyle } from "./backdrop.js";
 import { assetBindings, cellArtOptions, type Assets, type CellArt, type CellArtOptions } from "./assets.js";
+import { copyFrame, pictureBindings, pictureHandle, picturePaint, pictureView, readPicture, setTreeCellPixels, treeCellPixels, type Picture,
+  type PicturePaint, type PicturePlace, type Pictures, type PictureViewOptions } from "./pictures.js";
+export { PictureError } from "./pictures.js";
+export type { Picture, PictureDraw, PictureFit, PictureFormat, PictureInfo, PictureLimits, PictureLook, PicturePaint, PicturePlace, PicturePlay,
+  PictureReport, Pictures, PictureViewOptions } from "./pictures.js";
+import { cellGlyphs, cellSamples, compositePointer, fitCellFor, gradientFill, gradientText, setTreeTerminalColors, treeTerminalColors,
+  writeColorInterpolation, writeGradient, writePalette, type CellFitOptions, type CompositeMethod, type GradientFill,
+  type GradientText, type TerminalColors } from "./gradients.js";
+export { colorDepths, compositeMethods, gradientShapes, gradientTargets } from "./gradients.js";
+export type { CellFitOptions, ColorDepth, CompositeMethod, GradientFill, GradientShape, GradientTarget, GradientText,
+  TerminalColors } from "./gradients.js";
+import { blendedCells, glassPanelPointer, glassPointer, type BlendedCell, type Glass } from "./glass.js";
+export type { BlendedCell, Glass } from "./glass.js";
 export type { AnsiArtOptions, ArtCell, Assets, CellArt, CellArtOptions, NamedPalette } from "./assets.js";
 import { colorMapHandle, glyphStyles, paletteBindings, type ColorMap, type GlyphStyle, type Palettes } from "./palettes.js";
 export { glyphStyles, pageRoles } from "./palettes.js";
@@ -33,7 +64,7 @@ export type { ColorMap, GlyphStyle, PagePalette, PageRole, Palettes } from "./pa
 import { colorPickerBindings, colorPickerOptions, type ColorPickerOptions, type ColorPickers } from "./color_picker.js";
 export { ColorPickerIntent, colorPickerWords } from "./color_picker.js";
 export type { ColorChannel, ColorPickerChange, ColorPickerEvent, ColorPickerForm, ColorPickerOptions, ColorPickerPart,
-  ColorPickers, ColorPickerWord, PaletteSet } from "./color_picker.js";
+  ColorPickers, ColorPickerWord, ColorsApartOptions, PaletteSet } from "./color_picker.js";
 import { spatialGraphs, type SpatialGraphs } from "./graph3d.js";
 export type { SpatialGraphEdge, SpatialGraphLayout, SpatialGraphLayoutOptions, SpatialGraphNode, SpatialGraphPlacement,
   SpatialGraphs } from "./graph3d.js";
@@ -50,14 +81,29 @@ export type { CaretChange, CaretOptions, CaretShape, CaretState, InputEffect, In
   ModalEditorOptions, ModalMode, PromptLabel, PromptLook } from "./prompt.js";
 import type { HostEvent } from "./native.js";
 export type { HostEvent } from "./native.js";
+export { CopyStatus, type ClipboardKey } from "./clipboard.js";
+import { fingerCells, focusedStop, focusMark, focusOptions, focusRevealer, keyHints, keyHintStop, setFingerSize, setFocusOptions, stopAt,
+  stopSlot, tabSlot, takePressedKey, type FocusedStop, type FocusMark, type FocusOptions, type FocusRevealer, type FocusStop,
+  type KeyHint, type PressedKey, type PressedStop, type TabUse } from "./focus.js";
+export { fingerPixels, FocusMark, revealAfter, revealBefore, StopKind, TabUse, type FocusedStop, type FocusOptions, type FocusReveal,
+  type FocusRevealer, type FocusStop, type KeyHint, type PressedKey, type PressedStop } from "./focus.js";
+import { readTree, type Reading, type ReadingOptions } from "./reading.js";
+export { readingStates, roles, type Reading, type ReadingItem, type ReadingOptions, type ReadingState,
+  type Role } from "./reading.js";
+export { KeysDown, type HeldKey, type KeyHold } from "./keys_down.js";
+export { Fingers, type FingersEvent, type FingersOptions, type FingersReport, type FingerWheel, type PressYield } from "./fingers.js";
+export { PointerDevice, type PointerDeviceInput } from "./native.js";
 export type { BorderGlyphs, BorderGlyphSet, BorderStyle, ControlMarks, Glyph, GlyphPattern, GlyphRamp,
   GlyphRampKind } from "./skin.js";
 import { borderGlyphs, defaultControlMarks, glyph as checkedGlyph, glyphPattern, glyphRamp, readGlyph, readPattern,
   readRamp, writeBorder, writeGlyph, writeMarks, writePattern, writeRamp, type BorderGlyphs, type BorderGlyphSet,
   type BorderStyle, type ControlMarks, type Glyph, type GlyphPattern, type GlyphRamp, type GlyphRampKind } from "./skin.js";
 import { writeTint } from "./native.js";
-import { writeEvent } from "./native.js";
-import { boolSlot, cellPointSlot, colorAt, copyNativeValue, enumSlot, floatSlot, nativeBounds, nativeCellPoint, nativeField, nativeSize, packedColor, paintColorSlot, pointerSlot, readCellStyle, readPaintColor, readRGBA, rgbaSlot, setNativeField, sizeSlot, timeSlot, toI32, toI64, toU32, toU64, valueArray, writeCellPoint, writeCellStyle, writeNativeBounds, writeNativeSize, writePaintColor } from "./native.js";
+import { nonzero, readPointerDevice, writeEvent, type PointerDeviceInput } from "./native.js";
+import { Fingers, fingerWheelValue, readFingerWheel, type FingersOptions, type FingerWheel, type PressYield } from "./fingers.js";
+import { clipboardKey, clipboardSequence, readLinks, readText, readTruth, type ClipboardKey, type CopyStatus } from "./clipboard.js";
+import { keyHoldValue, noKeysDown, readKeyHold, readKeysDown, type KeyHold, type KeysDown } from "./keys_down.js";
+import { boolSlot, cellPointSlot, colorAt, copyNativeValue, enumSlot, floatSlot, nativeBounds, nativeCellPoint, nativeField, nativeSize, packedColor, paintColorSlot, pointerSlot, readCellStyle, readPaintColor, readRGBA, rgbaSlot, setNativeField, setRealField, setTextField, sizeSlot, timeSlot, toI32, toI64, toU32, toU64, valueArray, writeCellPoint, writeCellStyle, writeNativeBounds, writeNativeSize, writePaintColor } from "./native.js";
 import { spatialGeometry, type SpatialGeometry } from "./spatial.js";
 import { geometryArray, spatialMeshBindings, spatialShade, writeLight, writeSampleOptions as writeSpatialSampleOptions,
   type SpatialCellSampling, type SpatialCellHit, type SpatialLight, type SpatialLines, type SpatialMesh, type SpatialMeshes,
@@ -125,6 +171,7 @@ type NativeWasm = WebAssembly.Exports & RawExports & {
   argand_wasm_tree_frame_size(tree: number, out: number): void;
   argand_wasm_tree_frame_cell(tree: number, x: number, y: number, out: number): number;
   argand_wasm_tree_tick(tree: number, now: bigint, motion: number): number;
+  argand_wasm_tree_time(tree: number): bigint;
   argand_wasm_tree_next_update(tree: number, scheduled: number): bigint;
   argand_wasm_tree_set_focus(tree: number, slot: number, generation: number): number;
   argand_wasm_measure_count(context: number): number;
@@ -139,7 +186,7 @@ type NativeWasm = WebAssembly.Exports & RawExports & {
     columns: number, foreground: number, background: number): number;
   argand_wasm_paint_fill(context: number, x: number, y: number, columns: number, rows: number, fill: number): number;
   argand_wasm_tree_dispatch(tree: number, input: number, text: number, count: number, reserved: number,
-    reservedCount: number, traverse: number, delivery: number): number;
+    reservedCount: number, traverse: number, clipboard: number, delivery: number): number;
   argand_wasm_event_key(input: number, out: number): void;
   argand_wasm_event_text(input: number, out: number): void;
   argand_wasm_event_local(context: number, out: number): number;
@@ -147,12 +194,15 @@ type NativeWasm = WebAssembly.Exports & RawExports & {
   argand_wasm_event_consume(reply: number): void;
   argand_wasm_event_invalidate(reply: number, flags: number): void;
   argand_wasm_event_capture(reply: number, capture: number): void;
+  argand_wasm_event_yield(reply: number, yields: number): void;
+  argand_wasm_event_wake(reply: number, scheduled: number, next: bigint): void;
   argand_wasm_tree_focus(tree: number, out: number): void;
   argand_wasm_tree_capture(tree: number, pointer: bigint, out: number): void;
   argand_wasm_tree_intent(tree: number, out: number): number;
   argand_wasm_tree_pop_intent(tree: number): void;
   argand_wasm_scene_op_size(): number;
   argand_wasm_scene_op_trampoline(kind: number): number;
+  argand_wasm_scene_project_prepare(): number;
 };
 
 const encoder = new TextEncoder();
@@ -170,6 +220,7 @@ export type Utf8 = string | Uint8Array;
 export const Easing = Object.freeze({
   linear: 0, easeIn: 1, easeOut: 2, easeInOut: 3, smooth: 4,
   smoother: 5, sine: 6, stepStart: 7, stepEnd: 8,
+  cubicInOut: 9, bounceOut: 10, spring: 11,
 } as const);
 export const Repeat = Object.freeze({ once: 0, loop: 1, pingPong: 2 } as const);
 export const AnimationPhase = Object.freeze({ delayed: 0, running: 1, finished: 2 } as const);
@@ -312,6 +363,9 @@ export interface SurfaceLayer {
   readonly opacity?: number;
   readonly mask?: SurfaceMask;
   readonly owners?: SurfaceOwners;
+  /** How the layer lies on what is beneath. Without it, source over in linear light, in which a character over another
+   * replaces it. */
+  readonly composite?: CompositeOptions;
 }
 
 export interface SurfacePanelLayer extends PanelLayer {
@@ -473,7 +527,7 @@ export interface GlyphMetrics {
   readonly columns: number;
 }
 
-export type WrapMode = "none" | "word" | "cluster";
+export type WrapMode = "none" | "word" | "cluster" | "group";
 export type TextAlign = "start" | "center" | "end";
 
 export interface TextLayoutOptions {
@@ -523,11 +577,14 @@ export interface Selection {
   readonly active: Caret;
 }
 
-export type TextMove = "previousCluster" | "nextCluster" | "lineStart" | "lineEnd" | "documentStart" | "documentEnd";
+/** Where a caret goes. An editor takes `previousCluster` to `documentEnd`, `wordNext` and `wordPrevious`, and refuses the rest. */
+export type TextMove = "previousCluster" | "nextCluster" | "lineStart" | "lineEnd" | "documentStart" | "documentEnd"
+  | "rowUp" | "rowDown" | "lineFirst" | "lineLast" | "wordNext" | "wordPrevious" | "wordEnd";
 
 export const EditorAction = Object.freeze({
   move: 0, deletePrevious: 1, deleteNext: 2, newline: 3, undo: 4, redo: 5,
   historyOlder: 6, historyNewer: 7, registerCopy: 8, registerPaste: 9,
+  deleteWordPrevious: 10, deleteWordNext: 11,
 } as const);
 
 export interface EditorBinding {
@@ -564,6 +621,8 @@ export interface Editor {
   readonly value: string;
   readonly selection: Selection;
   readonly selectedText: string;
+  /** Whether the text is kept from being copied or cut, as a password's. */
+  private: boolean;
   readonly undoState: EditorUndoState;
   readonly historyCount: number;
   setSelection(selection: Selection): void;
@@ -606,7 +665,7 @@ export interface Point {
 
 export type Color = readonly [number, number, number, number];
 
-const terminalColors = { mono: 0, indexed: 1, truecolor: 2 } as const;
+const terminalColors = { mono: 0, indexed: 1, truecolor: 2, sixteen: 3 } as const;
 export type TerminalColorMode = keyof typeof terminalColors;
 
 export interface TerminalCapabilities {
@@ -618,6 +677,67 @@ export interface TerminalCapabilities {
   readonly pointer?: boolean;
   readonly bracketedPaste?: boolean;
   readonly width?: WidthPolicy;
+  /** Say where linked text leads (OSC 8). */
+  readonly links?: boolean;
+  /** The longest address that is sent; zero, or absent, is 2083. */
+  readonly linkBytes?: number;
+  /** The marks the terminal shows, Letters together. They are sent without colors too; a mark not named here is not
+   * sent. */
+  readonly letters?: number;
+  /** How an AnsiDiff sends pictures; as characters where nothing is said. */
+  readonly pictures?: TerminalPictures;
+}
+
+/** The ways pictures go to a terminal: characters, which every one shows, the kitty graphics protocol with placeholders,
+ * the inline images of iTerm2, and sixels, which need a cell. "ask" is for a host that asks: InputDecoder.askPictures. */
+export const pictureWays = ["characters", "ask", "kitty", "iterm", "sixel"] as const;
+export type PictureWay = typeof pictureWays[number];
+
+/** Zero, or absent, is stock: characters, 65,536 pixels with a frame, 4,194,304 pixels to a picture and 128 MiB in the
+ * terminal, 256 colors and images of 1,000 by 1,000 pixels for sixels. */
+export interface TerminalPictures {
+  readonly way?: PictureWay;
+  /** The pixels of a cell. */
+  readonly cell?: Size;
+  readonly stepPixels?: number;
+  readonly mostPixels?: number;
+  readonly terminalBytes?: number;
+  readonly firstId?: number;
+  /** Wrap what kitty gets for tmux to pass on, which needs its option allow-passthrough. */
+  readonly tmux?: boolean;
+  readonly colors?: number;
+  readonly imagePixels?: Size;
+}
+
+export type TerminalAnswer = "unasked" | "waiting" | "answered" | "silent";
+
+/** What an AnsiDiff wrote since it was made. pictureWay is how pictures went out with the last frame. */
+export interface AnsiDiffStats {
+  readonly frames: bigint;
+  readonly bytes: bigint;
+  readonly cellsChanged: bigint;
+  readonly lastBytes: number;
+  readonly lastCellsChanged: number;
+  readonly pictures: bigint;
+  readonly pictureBytes: bigint;
+  readonly pictureWay: PictureWay;
+}
+
+/** Writes frames to a terminal and remembers what it shows, so that only the cells that changed are written. With a way
+ * in capabilities.pictures it sends the pixels of pictures too. */
+export interface AnsiDiff {
+  /** Write what changed since the last frame. With synchronized the terminal is asked to show it all at once. */
+  present(frame: Frame, options: AnsiOptions, write: (bytes: Uint8Array) => void, synchronized?: boolean): void;
+  /** Some of a picture is still on its way: present again soon, the same frame if there is no newer one. */
+  readonly pending: boolean;
+  readonly stats: AnsiDiffStats;
+  /** The next present writes every cell: after a resize, or when something else wrote to the terminal. */
+  invalidate(): void;
+  /** Leave a color that is this near to what is shown, in levels of 255, where that saves a write. Zero is exact. */
+  setTolerance(levels: number): void;
+  /** Take back the pictures the terminal was given: when the program leaves it, before the alternate screen is left. */
+  dropPictures(options: AnsiOptions, write: (bytes: Uint8Array) => void): void;
+  close(): void;
 }
 
 export interface AnsiOptions {
@@ -633,9 +753,11 @@ export interface Style {
 
 export const ColorSpace = Object.freeze({
   srgb: 0, linearSrgb: 1, hsl: 2, hsv: 3, oklab: 4, oklch: 5, cmyk: 6,
+  /** No space of a color. In options it stands for oklab, or oklch where a direction of hue is named. */
+  default: 7,
 } as const);
 export type ColorSpace = typeof ColorSpace[keyof typeof ColorSpace];
-export const GamutPolicy = Object.freeze({ clip: 0, reduceChroma: 1, reject: 2 } as const);
+export const GamutPolicy = Object.freeze({ clip: 0, reduceChroma: 1, reject: 2, /** reduceChroma. */ default: 3 } as const);
 export type GamutPolicy = typeof GamutPolicy[keyof typeof GamutPolicy];
 export const HueInterpolation = Object.freeze({ shorter: 0, longer: 1, increasing: 2, decreasing: 3 } as const);
 export type HueInterpolation = typeof HueInterpolation[keyof typeof HueInterpolation];
@@ -734,6 +856,9 @@ export interface CompositeOptions {
   readonly hue?: HueInterpolation;
   readonly seed?: bigint;
   readonly sampleIndex?: bigint;
+  readonly method?: CompositeMethod;
+  /** "subcell": the characters it may use. */
+  readonly glyphs?: readonly CellGlyphs[];
 }
 
 /** One adjustment of a color (<argand/color.h>). invert, opacity, grayscale and threshold take 0 to 1;
@@ -905,6 +1030,10 @@ export interface TextPaintStyle {
   readonly owner?: bigint;
   readonly foreground?: PaintSource;
   readonly background?: PaintSource;
+  /** The address the text leads to: printable ASCII without spaces. */
+  readonly link?: Utf8;
+  /** Letters, beside those of the view's writing. */
+  readonly letters?: number;
 }
 
 /** A half-open UTF-8 byte range matched against a cluster's first byte. */
@@ -922,7 +1051,8 @@ export interface TextPaintOptions {
   readonly gamut?: GamutPolicy;
 }
 
-export const TextEffectOrder = Object.freeze({ logical: 0, reverseLogical: 1, visual: 2, reverseVisual: 3 } as const);
+export const TextEffectOrder = Object.freeze({ logical: 0, reverseLogical: 1, visual: 2, reverseVisual: 3,
+  rows: 4, columns: 5, diagonals: 6, rings: 7, spiral: 8, random: 9, spread: 10 } as const);
 export type TextEffectOrder = typeof TextEffectOrder[keyof typeof TextEffectOrder];
 export const TextVisibility = Object.freeze({ reveal: 0, hide: 1, visible: 2 } as const);
 export type TextVisibility = typeof TextVisibility[keyof typeof TextVisibility];
@@ -994,6 +1124,99 @@ export type TextTransform = (sample: TextEffectSample, pose: TextPose) => TextPo
 export type TextSchedule = (sample: TextEffectSample, slot: { readonly startUs: number; readonly durationUs: number }) =>
   { readonly startUs: number; readonly durationUs: number } | undefined | void;
 
+/** Where a waypoint is on one axis: the letter's own cell, a share of the text's box, a circle around its middle,
+ * where the leg begins, the cell of another letter, or the row of another line. */
+export type TextPlace = "home" | "box" | "ring" | "here" | "other" | "otherRow";
+
+/** One point of a way; an empty one is the letter's own cell. */
+export interface TextWaypoint {
+  readonly across?: TextPlace;
+  readonly down?: TextPlace;
+  readonly share?: Point;
+  readonly offset?: Point;
+  /** Cells at most to either side by chance, one chance for each of the path's groups. */
+  readonly scatter?: Point;
+  /** The same with a chance for each letter. */
+  readonly stray?: Point;
+  readonly radius?: number;
+  readonly angleDegrees?: number;
+  readonly angleScatterDegrees?: number;
+}
+
+/** One leg of a letter's way, over its points in `durationUs` or at `speed` columns a second. `glyphs` stand in for the
+ * letter and `colors` are laid over its own, along the way or in steps of `glyphUs` and `colorUs`. */
+export interface TextLeg {
+  readonly points?: readonly TextWaypoint[];
+  readonly way?: "straight" | "curved" | "around";
+  readonly turns?: number;
+  readonly turnsStep?: number;
+  readonly counter?: boolean;
+  readonly waitUs?: bigint;
+  readonly durationUs?: bigint;
+  readonly speed?: number;
+  readonly easing?: Keyframe["easing"];
+  readonly repeat?: number;
+  readonly glyphs?: readonly Utf8[];
+  readonly glyphUs?: bigint;
+  readonly colors?: readonly Color[];
+  readonly colorUs?: bigint;
+  readonly dim?: number;
+}
+
+/** Letters that leave their place: each sets out from `start`, follows its `legs` and ends on its own cell. */
+export interface TextPath {
+  readonly start?: TextWaypoint;
+  readonly legs?: readonly TextLeg[];
+  readonly group?: "letter" | "word" | "row" | "column" | "all";
+  readonly rings?: number;
+  /** The letters stand at the start before they set out. */
+  readonly shown?: boolean;
+  /** The share of the way on which a letter appears. */
+  readonly fade?: number;
+}
+
+/** Lights that wander over the text and show what they fall on, and flashes that light all of it. */
+export interface TextLight {
+  readonly count?: number;
+  readonly radius?: number;
+  readonly soft?: number;
+  readonly rest?: number;
+  readonly color?: Color;
+  readonly wanderUs?: bigint;
+  readonly durationUs?: bigint;
+  readonly openUs?: bigint;
+  readonly flashEveryUs?: bigint;
+  readonly flashUs?: bigint;
+}
+
+/** Sparks thrown where a letter arrives. */
+export interface TextSparks {
+  readonly count: number;
+  readonly every?: number;
+  readonly lifeUs?: bigint;
+  readonly speed?: number;
+  readonly spreadDegrees?: number;
+  readonly gravity?: number;
+  readonly glyphs?: readonly Utf8[];
+  readonly colors?: readonly Color[];
+}
+
+/** Characters that are not in the text: `count` copies on a `path` of their own or, with `writes`, on the letter that
+ * set out last. */
+export interface TextExtra {
+  readonly glyphs: readonly Utf8[];
+  readonly glyphUs?: bigint;
+  readonly count?: number;
+  readonly writes?: boolean;
+  readonly path?: TextPath;
+  readonly startUs?: bigint;
+  readonly stepUs?: bigint;
+  readonly jitterUs?: bigint;
+  readonly offset?: Point;
+  readonly colors?: readonly Color[];
+  readonly dim?: number;
+}
+
 export interface TextEffect {
   readonly delayUs?: bigint;
   readonly durationUs?: bigint;
@@ -1017,7 +1240,28 @@ export interface TextEffect {
   readonly rounding?: "nearest" | "halfUp" | "floor";
   /** The flatten and mix of flatten ink. */
   readonly mix?: MixRules;
+  /** Where rings, spirals and spreads begin, in shares of the way from the text's middle to its edges. */
+  readonly orderFrom?: Point;
+  readonly orderReverse?: boolean;
+  /** The time from the first beginning to the last, in place of the schedule's stagger. */
+  readonly orderSpanUs?: bigint;
+  readonly path?: TextPath;
+  readonly light?: TextLight;
+  readonly sparks?: TextSparks;
+  readonly extras?: readonly TextExtra[];
 }
+
+/** Cells side by side that lead to one address. */
+export interface LinkRun {
+  readonly at: Point;
+  readonly columns: number;
+  readonly address: string;
+}
+
+/** How the letters of a glyph look, beside its two colors: any of these together, Letters.bold | Letters.underline, and
+ * zero for plain. A terminal shows those it knows, a window and a page draw them. A mark that is none of these is
+ * refused. */
+export const Letters = { plain: 0, bold: 1, italic: 2, underline: 4, strike: 8, all: 15 } as const;
 
 export interface Cell {
   readonly owner: bigint;
@@ -1025,11 +1269,23 @@ export interface Cell {
   readonly lead: Point;
   readonly columns: number;
   readonly style: Style;
+  /** The address the glyph leads to, "" for none. */
+  readonly link: string;
+  /** How the glyph's letters look, Letters together. */
+  readonly letters: number;
 }
 
 export interface Frame {
   readonly size: Size;
   cell(at: Point): Cell;
+  /** The frame's links, in reading order. A host that opens an address should take only the kinds it knows, such as
+   * https: a program may link what somebody else wrote. */
+  links(): readonly LinkRun[];
+  /** The picture a cell is a part of. A page or host of your own that has pixels puts them there in place of the
+   * character. */
+  picture(at: Point): PicturePlace | undefined;
+  /** A frame of its own that stays when this one is replaced, with its links and its pictures. */
+  copy(): OffscreenFrame;
 }
 
 export interface CellBackground {
@@ -1041,6 +1297,10 @@ export interface CellBackground {
 export interface OffscreenFrame extends Frame {
   background(at: Point): CellBackground;
   resize(size: Size): void;
+  /** What is written from here on leads to an address, until the next call; "" ends it. */
+  link(address: Utf8): void;
+  /** What is written from here on has these Letters, until the next call; zero is plain again. */
+  letters(letters: number): void;
   setGlyph(at: Point, glyph: Utf8, columns: number, style: Style, owner?: bigint): void;
   clearGlyph(at: Point): void;
   surface(): Surface;
@@ -1057,6 +1317,20 @@ export interface Surface {
   fill(bounds: Bounds, color: Color, owner?: bigint): void;
   glyph(at: Point, glyph: Utf8, columns: number, style: Style, owner?: bigint): void;
   eraseGlyph(at: Point): void;
+  /** What is written into the frame from here on leads to an address, until the next call; "" ends it. */
+  link(address: Utf8): void;
+  /** What is written into the frame from here on has these Letters, until the next call; zero is plain again. */
+  letters(letters: number): void;
+  /** Draw a picture over bounds. Where it is clear, what is beneath stays. */
+  picture(bounds: Bounds, picture: Picture, paint?: PicturePaint, owner?: bigint): void;
+  /** Color the rectangle. What is refused changes nothing. */
+  fillGradient(bounds: Bounds, fill: GradientFill): void;
+  /** Lay a pane of glass over the rectangle. With the owner zero each cell keeps the one it has. */
+  glass(bounds: Bounds, glass: Glass, owner?: bigint): void;
+  /** Lay one color over the rectangle; without `composite`, normal in linear light. */
+  blendFill(bounds: Bounds, color: Color, composite?: CompositeOptions, owner?: bigint): void;
+  /** Lay cells, row by row, over the rectangle. The cell after a wide character gives only its background. */
+  blendCells(bounds: Bounds, cells: readonly BlendedCell[], composite?: CompositeOptions, owner?: bigint): void;
   /** Paint a layout atomically, with the last matching byte span winning. */
   paintText(at: Point, layout: TextLayout, options: TextPaintOptions): void;
   paintStyledText(at: Point, layout: TextLayout, options: TextPaintOptions, styles: TextStyles): void;
@@ -1165,6 +1439,483 @@ export interface ChoiceOptions {
 export interface ChoiceState {
   readonly selected: number | undefined;
   readonly expanded: boolean;
+}
+
+export const menuIntentKind = 0x4e550001;
+
+/** One item of a menu. The items are an outline: `depth` 0 is on the bar, and an item's list is the items after it
+ * one deeper. `id` is the program's own number, given back when it is chosen. */
+export interface MenuItem {
+  readonly label?: Utf8;
+  readonly shortcut?: Utf8;
+  readonly depth?: number;
+  readonly id?: number | bigint;
+  readonly separator?: boolean;
+  readonly disabled?: boolean;
+  readonly checked?: boolean;
+}
+
+/** A menu's items and look. No style draws the stock palette. */
+export interface MenuOptions {
+  readonly items: readonly MenuItem[];
+  readonly hideBar?: boolean;
+  readonly ascii?: boolean;
+  readonly style?: ControlStyle;
+}
+
+/** Lists open, the highlighted item, and whether the menu takes keys. */
+export interface MenuState {
+  readonly open: number;
+  readonly highlighted: number | undefined;
+  readonly active: boolean;
+}
+
+/** A command palette's commands, given as a menu's items (each item without a list is a command, named by its path),
+ * the placeholder drawn while the query is empty, and the look. No style draws the stock palette. */
+export interface PaletteCommandOptions {
+  readonly items: readonly MenuItem[];
+  readonly placeholder?: Utf8;
+  readonly ascii?: boolean;
+  readonly style?: ControlStyle;
+}
+
+/** The commands, those that match the query, and the highlighted item. */
+export interface PaletteCommandState {
+  readonly commands: number;
+  readonly matches: number;
+  readonly highlighted: number | undefined;
+}
+
+export interface MenuChosen {
+  readonly id: bigint;
+  readonly index: number;
+}
+
+export const tabsIntentKind = 0x4e550002;
+
+/** Tabs' names, one per page, the selected page and the look. The pages are the children mounted on the tabs, in the
+ * order of the names. No style draws the stock palette. */
+export interface TabsOptions {
+  readonly names: readonly string[];
+  readonly selected?: number;
+  readonly ascii?: boolean;
+  readonly style?: ControlStyle;
+}
+
+/** The selected page, the first name that does not fit, and the lit name in the open list of those that do not. */
+export interface TabsState {
+  readonly selected: number;
+  readonly hidden: number;
+  readonly highlighted: number | undefined;
+  readonly open: boolean;
+}
+
+/** Where toasts stack their cards; zero is the bottom end. */
+export const ToastsCorner = {
+  bottomEnd: 0, bottomStart: 1, bottomCenter: 2, topEnd: 3, topStart: 4, topCenter: 5,
+} as const;
+
+/** The corner the cards stack in, the most shown at once (zero is three), the rows between two cards and the cells
+ * between the cards and the edges. */
+export interface ToastsOptions {
+  readonly corner?: number;
+  readonly shown?: number;
+  readonly gap?: number;
+  readonly margin?: number;
+}
+
+/** The cards in the stack and those waiting for room. */
+export interface ToastsState {
+  readonly shown: number;
+  readonly waiting: number;
+}
+
+export const pagesIntentKind = 0x4e550007;
+
+/** How many pages, the page shown (counted from zero; past the last is the last) and the look. No style draws the
+ * stock palette. */
+export interface PagesOptions {
+  readonly count: number;
+  readonly current?: number;
+  readonly ascii?: boolean;
+  readonly style?: ControlStyle;
+}
+
+/** The page shown and the number of pages. */
+export interface PagesState {
+  readonly current: number;
+  readonly count: number;
+}
+
+export const breadcrumbIntentKind = 0x4e550006;
+
+/** A breadcrumb's parts, first to last, and the look. The content is the children mounted on it. No style draws the
+ * stock palette. */
+export interface BreadcrumbOptions {
+  readonly parts: readonly string[];
+  readonly ascii?: boolean;
+  readonly style?: ControlStyle;
+}
+
+/** The part the keys are on, the parts folded into the ellipsis at the published width (from `hiddenFrom` up to
+ * `hiddenTo`, equal when every part shows), the lit part of the open list, and whether that list is open. */
+export interface BreadcrumbState {
+  readonly current: number;
+  readonly hiddenFrom: number;
+  readonly hiddenTo: number;
+  readonly highlighted: number | undefined;
+  readonly open: boolean;
+}
+
+export const accordionIntentKind = 0x4e550005;
+
+/** An accordion's titles, one per section, the sections open (counted from zero) and the look. The bodies are the
+ * children mounted on it, in the order of the titles. With `single` at most one section is open; with `fill` the open
+ * bodies share the rows the titles leave. No style draws the stock palette. */
+export interface AccordionOptions {
+  readonly titles: readonly string[];
+  readonly open?: readonly number[];
+  readonly single?: boolean;
+  readonly fill?: boolean;
+  readonly ascii?: boolean;
+  readonly style?: ControlStyle;
+}
+
+/** The title the keys act on, and how many sections are open. */
+export interface AccordionState {
+  readonly current: number;
+  readonly opened: number;
+}
+
+/** What a person did on an accordion: the section, and whether it is now open. */
+export interface AccordionToggle {
+  readonly index: number;
+  readonly open: boolean;
+}
+
+export const sliderIntentKind = 0x4e550003;
+
+/** A slider: one value, or with `range` a low and a high end that never cross, between `minimum` and `maximum` (both
+ * zero: 0 to 1), on whole steps from the minimum when `step` is not zero. `page` is what PageUp and PageDown move
+ * (zero: a tenth of the range, at least a step). No style draws the stock palette. */
+export interface SliderOptions {
+  readonly minimum?: number;
+  readonly maximum?: number;
+  readonly step?: number;
+  readonly page?: number;
+  readonly value?: number;
+  readonly high?: number;
+  readonly range?: boolean;
+  readonly vertical?: boolean;
+  readonly showValue?: boolean;
+  readonly ascii?: boolean;
+  readonly style?: ControlStyle;
+}
+
+/** Both ends, the thumb the keys move, the thumbs held by a pointer (bit 0 the low, bit 1 the high) and whether a
+ * number is being typed. */
+export interface SliderState {
+  readonly value: number;
+  readonly high: number;
+  readonly thumb: number;
+  readonly held: number;
+  readonly typing: boolean;
+}
+
+/** What a person changed: both ends after the change, the thumb that moved, and whether the change is finished (a
+ * release, a cancel, a key or a typed number), so one drag can be one undo step. */
+export interface SliderChange {
+  readonly value: number;
+  readonly high: number;
+  readonly thumb: number;
+  readonly done: boolean;
+}
+
+export const splitIntentKind = 0x4e550004;
+
+/** A split: its children are its parts, side by side, or one above another when `stacked`, each given its share of
+ * the room and never less than its least size in cells. A part past `shares` has share 1, and one past `least` least
+ * size 1; a second press on an edge within `doublePressUs` (zero: 400 ms) puts it back. No style draws the stock
+ * palette. */
+export interface SplitOptions {
+  readonly shares?: readonly number[];
+  readonly least?: readonly number[];
+  readonly doublePressUs?: bigint;
+  readonly stacked?: boolean;
+  readonly ascii?: boolean;
+  readonly style?: ControlStyle;
+}
+
+/** Its parts, the edge the keys move, and the edge a pointer holds. */
+export interface SplitState {
+  readonly parts: number;
+  readonly edge: number;
+  readonly held: number | undefined;
+}
+
+/** An edge a person moved: which, the cell it stands on counted from the split's start, and whether the move is
+ * finished (a release, a cancel, a key or a double press), so one drag can be one undo step. */
+/** How a tooltip host shows its tips. Absent is stock: a 500 ms rest, 40 columns, above its node. */
+export interface TooltipOptions {
+  /** How long the pointer rests on a node before its tip shows, in microseconds; 0 is 500 ms. */
+  readonly delayUs?: bigint;
+  /** The most columns of a tip's text before it wraps; 0 is 40. */
+  readonly width?: number;
+  /** Below its node when it fits there; otherwise above. */
+  readonly below?: boolean;
+  /** The look; the tips take its focused colours. */
+  readonly style?: ControlStyle;
+}
+
+/** What a tooltip host shows. */
+export interface TooltipState {
+  /** The node whose tip shows. */
+  readonly showing: Node | undefined;
+  /** The node whose tip waits for the delay. */
+  readonly waiting: Node | undefined;
+  /** How many nodes have a tip. */
+  readonly tips: number;
+}
+
+export interface SplitMove {
+  readonly edge: number;
+  readonly at: number;
+  readonly done: boolean;
+}
+
+export const placeSides = ["below", "above", "right", "left"] as const;
+export const placeAligns = ["start", "center", "end"] as const;
+
+export interface CellRect {
+  readonly x: number;
+  readonly y: number;
+  readonly columns: number;
+  readonly rows: number;
+}
+
+/** Where the placement rule put a box. */
+export interface Placed {
+  readonly rect: CellRect;
+  readonly side: typeof placeSides[number];
+  readonly moved: boolean;
+  readonly smaller: boolean;
+}
+
+const tableOrders = ["unsorted", "ascending", "descending"] as const;
+const tableKinds = ["text", "number", "time", "bar", "sparkline", "state"] as const;
+const tableEvents = ["selected", "scrolled", "sorted", "resized", "movedSideways"] as const;
+
+/** A state that a cell of a "state" column can name. */
+export interface TableStateMark {
+  readonly name: Utf8;
+  /** Before the name, one glyph. It stands alone where there is no room for both. */
+  readonly mark?: Utf8;
+  /** Left out: as the column. */
+  readonly ink?: Color;
+}
+
+export interface TableColumn {
+  readonly title: Utf8;
+  /** Zero shares the width left by the fixed columns. */
+  readonly width?: number;
+  readonly unsortable?: boolean;
+  /** Where the title and the cells sit. Numbers go at the end. */
+  readonly align?: typeof placeAligns[number];
+  /** Cells kept after the decimal point of a column aligned to the end, so that points stand under one another. */
+  readonly decimals?: number;
+  /** Literal rows sort by the number in the cell. Cells without one come last. */
+  readonly numeric?: boolean;
+  /** What the cells hold, and so how they look and sort: a "time" is a count of seconds, a "sparkline" numbers with spaces
+   * between, a "state" the name of one of the table's states. A cell that holds anything else is shown as the text it is. */
+  readonly kind?: typeof tableKinds[number];
+  /** What an empty and a full bar stand for, and the lowest and highest small column. Both left out: 0 and 1 for a bar, the
+   * least and greatest number of the cell for a sparkline. */
+  readonly minimum?: number;
+  readonly maximum?: number;
+  /** Of its cells, unless a cell has its own. Left out: as the row. */
+  readonly ink?: Color;
+  /** A column that shares the width left over gets at least so many cells. */
+  readonly least?: number;
+  /** Left out: always there. When the columns do not fit, the one with the greatest number is left out first. */
+  readonly hide?: number;
+}
+
+export interface TableSort {
+  readonly order: typeof tableOrders[number];
+  readonly column?: number;
+}
+
+export interface TableState {
+  readonly selected?: number;
+  readonly firstRow?: number;
+  readonly sort?: TableSort;
+  /** With selectCells: of the selected cell. */
+  readonly column?: number;
+  /** With sideways: how many columns after the pinned ones are scrolled off. */
+  readonly firstColumn?: number;
+}
+
+export interface TableOptions {
+  readonly columns: readonly TableColumn[];
+  readonly rows?: readonly (readonly Utf8[])[];
+  /** Where each cell leads, in the shape of rows; "" for nowhere. */
+  readonly links?: readonly (readonly Utf8[])[];
+  readonly page?: { readonly rowCount: number; readonly start?: number };
+  readonly state?: TableState;
+  /** Focused supplies the header colors; engaged supplies selected rows. */
+  readonly style?: ControlStyle;
+  readonly preferredRows?: number;
+  readonly maxColumns?: number;
+  readonly maxLoadedRows?: number;
+  readonly maxCellBytes?: number;
+  /** "^" and "v" by the sorted title and "|" for the position, for want of finer marks. */
+  readonly ascii?: boolean;
+  /** A mark at the right edge says which rows are in view. */
+  readonly position?: boolean;
+  /** Text of a cell that leads somewhere, outside the selected row. Left out: as its row. */
+  readonly linkForeground?: Color;
+  /** How the letters of the headings look, Letters together. */
+  readonly headerLetters?: number;
+  /** Gives the rows in place of rows, links and page. The table shows its first columns, and none once it is closed. */
+  readonly source?: RowSource;
+  /** With source: when the last row is in view and rows are added, so are they. */
+  readonly follow?: boolean;
+  /** What the state columns name. */
+  readonly states?: readonly TableStateMark[];
+  /** One cell of a row is selected, and Left and Right go to the next column. */
+  readonly selectCells?: boolean;
+  /** Columns that do not fit keep their width and are scrolled, but the first pinnedColumns. */
+  readonly sideways?: boolean;
+  readonly pinnedColumns?: number;
+  /** A drag on the end of a heading changes the width of its column. */
+  readonly resizable?: boolean;
+  /** No headings: one column, a source and follow make a list or a log. */
+  readonly bare?: boolean;
+}
+
+export const TableIntent = 0x4e540001;
+
+export interface TableEvent {
+  /** "movedSideways": index is how many columns are scrolled off. */
+  readonly kind: typeof tableEvents[number];
+  /** A row for select or scroll, a column for sort and resize. */
+  readonly index: number;
+  readonly order: typeof tableOrders[number];
+  /** Of the cell that was selected, with selectCells. */
+  readonly column: number;
+  /** Of a column that was resized. */
+  readonly width: number;
+}
+
+/** A language as far as its colors go: lists of words and marks with spaces between, and pairs of what opens and what
+ * closes. */
+export interface CodeLanguage {
+  /** What it is called, in any case: "c h". */
+  readonly names: Utf8;
+  readonly keywords?: Utf8;
+  readonly types?: Utf8;
+  readonly constants?: Utf8;
+  /** What begins a comment that ends with its line. */
+  readonly comments?: Utf8;
+  readonly commentPairs?: Utf8;
+  /** Pairs around a string of one line, in which a backslash takes the next character with it. */
+  readonly strings?: Utf8;
+  /** The same over many lines. */
+  readonly longStrings?: Utf8;
+  /** Over many lines, and a backslash is only itself. */
+  readonly rawStrings?: Utf8;
+  /** Marks around one character. */
+  readonly characters?: Utf8;
+  /** A word right after one of these is a name: "@" or "$". */
+  readonly marks?: Utf8;
+  readonly nestedComments?: boolean;
+  readonly capitalTypes?: boolean;
+  /** A string before a colon is a name. */
+  readonly keys?: boolean;
+  readonly anyCase?: boolean;
+}
+
+/** The colors of code. What is left out has the stock color. */
+export interface CodeStyle {
+  readonly plain?: Color;
+  readonly comment?: Color;
+  readonly keyword?: Color;
+  readonly type?: Color;
+  readonly constant?: Color;
+  readonly string?: Color;
+  readonly number?: Color;
+  readonly name?: Color;
+  readonly function?: Color;
+  readonly background?: Color;
+  readonly numbers?: Color;
+  readonly ambiguousWidth?: 1 | 2;
+  readonly emojiWidth?: 1 | 2;
+}
+
+export interface CodeOptions {
+  readonly text: Utf8;
+  /** Plain text without it. A name that nobody has is refused. */
+  readonly language?: Utf8;
+  /** Yours, asked before the stock ones. */
+  readonly languages?: readonly CodeLanguage[];
+  readonly style?: CodeStyle;
+  /** A line that is too long goes on in the next row. Otherwise it ends in an ellipsis. */
+  readonly wrap?: boolean;
+  readonly numbers?: boolean;
+  readonly firstNumber?: number;
+  readonly tabStop?: number;
+  readonly maxBytes?: number;
+}
+
+/** The colors of Markdown. What is left out has the stock color; without a background, what is there stays. */
+export interface MarkdownStyle {
+  readonly text?: Color;
+  readonly marks?: Color;
+  /** Up to six, from the largest heading down. */
+  readonly headings?: readonly Color[];
+  readonly strong?: Color;
+  readonly emphasis?: Color;
+  readonly strike?: Color;
+  readonly link?: Color;
+  readonly code?: Color;
+  readonly codeBackground?: Color;
+  readonly background?: Color;
+  readonly blocks?: CodeStyle;
+  readonly ambiguousWidth?: 1 | 2;
+  readonly emojiWidth?: 1 | 2;
+}
+
+export interface MarkdownOptions {
+  readonly text?: Utf8;
+  /** More of it is on its way: what is begun at its end is shown as if it were finished. */
+  readonly open?: boolean;
+  readonly style?: MarkdownStyle;
+  readonly languages?: readonly CodeLanguage[];
+  /** - + | in place of bullets, lines and bars. */
+  readonly ascii?: boolean;
+  readonly tabStop?: number;
+  readonly maxBytes?: number;
+  readonly maxDepth?: number;
+  readonly maxColumns?: number;
+  /** Emphasis as colors alone: nothing bold, slanted, underlined or struck. */
+  readonly plain?: boolean;
+}
+
+/** How much text has come, in how many blocks. */
+export interface MarkdownView {
+  readonly bytes: number;
+  readonly blocks: number;
+  readonly open: boolean;
+}
+
+export interface TableView {
+  readonly state: TableState;
+  readonly firstRow: number;
+  readonly visibleRows: number;
+  /** How many there are now. */
+  readonly rows: number;
+  /** The rows of the source are still being put in order: they stand as before. */
+  readonly sorting: boolean;
 }
 
 export interface ProgressOptions {
@@ -1293,8 +2044,10 @@ export interface Damage {
 
 const plotKinds = ["bars", "pie", "donut", "scatter", "line", "edges"] as const;
 
-/** A set of characters that fitCell may choose from; finest is every set but the octants, which many fonts lack. */
-export type CellGlyphs = "quadrants" | "sextants" | "octants" | "eighths" | "wedges" | "finest" | "shapes" | "shades" | "shapesSextants" | "glow";
+/** A set of characters that fitCell may choose from; finest is every set but the octants, which many fonts lack. Half
+ * blocks and Braille are for fitCellFor and a gradient. */
+export type CellGlyphs = "quadrants" | "sextants" | "octants" | "eighths" | "wedges" | "finest" | "shapes" | "shades" | "shapesSextants" | "glow" |
+  "halfBlocks" | "braille";
 
 export interface CanvasPixel {
   readonly color: Color;
@@ -1490,7 +2243,7 @@ export interface DigitsOptions {
   readonly minimumDigits?: number;
   /** Strokes face: the cell glyph. Blocks face: the vertical stroke. */
   readonly glyph?: Glyph;
-  /** Segments face: thickness in samples; zero selects 2. */
+  /** Segments face: thickness in samples, less where it would close the digit; zero selects 2, and more in large digits. */
   readonly stroke?: number;
   readonly sampling?: GlyphStyle;
   readonly average?: SampleAverage;
@@ -1510,6 +2263,14 @@ export interface DigitsOptions {
   readonly ground?: PlotGround;
   readonly cellRule?: CellRule;
   readonly samplePaint?: PlotSamplePaint;
+  /** How digits meet a box that is not of their size. keep: in proportion; segments as large as fit, the other faces at
+   * their scale or a smaller one, and plain text where no shape fits. grow: the other faces take the largest scale that fits, too.
+   * fill: segments are stretched over the whole box, and the other faces are cut off. */
+  readonly fit?: "keep" | "grow" | "fill";
+  /** Where they stand in what is left over. auto: the middle for segments, for grow and for what had to become smaller,
+   * else the start. */
+  readonly across?: "auto" | "start" | "middle" | "end";
+  readonly down?: "auto" | "start" | "middle" | "end";
 }
 
 /**
@@ -1544,6 +2305,18 @@ export interface ModelViewOptions {
   readonly layers?: number;
   readonly composite?: CompositeOptions;
   readonly shade?: SpatialShade;
+  readonly mirror?: ModelMirror;
+}
+
+/**
+ * A surface that shows the stars of the backdrop the model stands in. It follows them by itself as they
+ * twinkle, drift and turn.
+ */
+export interface ModelMirror {
+  /** 0 to 1: how much of the surface is mirror. Zero reflects nothing. */
+  readonly strength: number;
+  /** The backdrop to reflect, wherever it is in the tree. Without one, the nearest beneath the model. */
+  readonly backdrop?: Node;
 }
 
 /** A color mixed in at alpha. */
@@ -1613,6 +2386,54 @@ export interface StatusRecord {
   readonly replacements: number;
   readonly important: boolean;
   readonly acknowledged: boolean;
+}
+
+/**
+ * Where a popover stands: beside `anchor`, a node inside its stack, or with none beside `at`, a stack-local
+ * rectangle or point. `size` is its content's, a zero dimension taking the content's own; `side` is the side wanted
+ * (below when absent) and `align` lines it up with the anchor's start, middle or end. A press outside asks for it to
+ * close unless it `stay`s.
+ */
+export interface PopoverOptions {
+  readonly anchor?: Node;
+  readonly at?: Bounds;
+  readonly size?: Size;
+  readonly side?: typeof placeSides[number];
+  readonly align?: typeof placeAligns[number];
+  readonly stay?: boolean;
+}
+
+/** `gap` cells stay free between two pins; with `crowd` they may cover each other. */
+export interface PinsOptions {
+  readonly gap?: number;
+  readonly crowd?: boolean;
+}
+
+/**
+ * What a pin is tied to and how it stands there. `point` is in the space of a model's vertices, with `world` in the world,
+ * and of a graph scene in its world; with `node` the pin stands beside that node's card. The highest `rank` has the first
+ * choice of a place, `through` shows a pin also where something is in front of its point, and `over` lays its middle on
+ * the point.
+ */
+export interface Pin {
+  readonly point?: Vec3;
+  readonly node?: bigint;
+  readonly world?: boolean;
+  readonly rank?: number;
+  readonly through?: boolean;
+  readonly over?: boolean;
+  readonly side?: typeof placeSides[number];
+  readonly align?: typeof placeAligns[number];
+}
+
+export const pinStates = ["nowhere", "shown", "outside", "behind", "crowded"] as const;
+
+/** What became of a pin in the last publication; `at`, in the cells of the pins node, and `side` when it is shown. */
+export interface PinReport {
+  readonly state: typeof pinStates[number];
+  readonly at?: Bounds;
+  readonly side?: typeof placeSides[number];
+  readonly depth: number;
 }
 
 export interface ModalLayerOptions {
@@ -2004,6 +2825,16 @@ export interface Paint {
   /** Paintable rectangle in component-local coordinates. */
   readonly clip: Bounds;
   eraseGlyph(at: Point): void;
+  /** What is written from here on leads to an address, until the next call; "" ends it. Printable ASCII without spaces.
+   * It ends with this paint. */
+  link(address: Utf8): void;
+  /** What is written from here on has these Letters, however it is written, until the next call; zero is plain again.
+   * It ends with this paint. */
+  letters(letters: number): void;
+  /** Say that there is something to click, for Tab to come to. It holds until the node is painted again. */
+  stop(stop: FocusStop): void;
+  /** Paint a picture over bounds. Where it is clear, what is beneath stays. */
+  picture(bounds: Bounds, picture: Picture, paint?: PicturePaint): void;
   glyph(at: Point, value: Utf8, columns: number, style: Style): void;
   fill(bounds: Bounds, color: Color): void;
   /** Paint a layout into this component's clip, using its mounted owner. */
@@ -2031,6 +2862,8 @@ export interface Update {
   readonly now: bigint;
   readonly elapsed: bigint;
   readonly motion: Motion;
+  /** The keys that are down, for the component with the focus and those around it. */
+  readonly keys: KeysDown;
 }
 
 export interface UpdateReply {
@@ -2041,6 +2874,7 @@ export interface UpdateReply {
 export const EventKind = Object.freeze({
   key: 0, text: 1, paste: 2, pointerDown: 3, pointerMove: 4, pointerUp: 5, wheel: 6,
   pointerCancel: 7, focusGain: 8, focusLoss: 9, hostCancel: 10, resize: 11,
+  copy: 12, cut: 13, selectAll: 14,
 } as const);
 
 export const EventPhase = Object.freeze({ preview: 0, target: 1, bubble: 2 } as const);
@@ -2067,6 +2901,8 @@ export interface KeyChord {
 
 export interface KeyInput extends KeyChord {
   readonly state?: number;
+  /** Where the key is, whatever it types: the key that is there on a US keyboard, in lower case. 0: the host does not know. */
+  readonly place?: number;
 }
 
 export type Input =
@@ -2074,16 +2910,21 @@ export type Input =
   | { readonly kind: typeof EventKind.text | typeof EventKind.paste; readonly text: Utf8 }
   | { readonly kind: typeof EventKind.pointerDown | typeof EventKind.pointerMove | typeof EventKind.pointerUp;
       readonly pointer: bigint; readonly at?: Point; readonly button?: number; readonly pressed?: number;
-      readonly modifiers?: number }
+      readonly modifiers?: number } & PointerDeviceInput
   | { readonly kind: typeof EventKind.pointerCancel; readonly pointer: bigint; readonly reason?: number }
   | { readonly kind: typeof EventKind.hostCancel; readonly reason?: number }
   | { readonly kind: typeof EventKind.wheel; readonly at: Point; readonly dx: number; readonly dy: number;
-      readonly modifiers?: number }
-  | { readonly kind: typeof EventKind.resize; readonly size: Size };
+      readonly modifiers?: number;
+      /** dx and dy are cells to scroll by, as a finger went, and not notches of a wheel. */ readonly cells?: boolean }
+  | { readonly kind: typeof EventKind.resize; readonly size: Size }
+  /** What a menu asks of the focus. Consumed when something was selected, or could be. */
+  | { readonly kind: typeof EventKind.copy | typeof EventKind.cut | typeof EventKind.selectAll };
 
 export interface DispatchPolicy {
   readonly reserved?: readonly KeyChord[];
   readonly traverseFocus?: boolean;
+  /** The copy, cut and select-all keys work where no component uses them. */
+  readonly clipboard?: boolean;
 }
 
 export interface Delivery {
@@ -2092,6 +2933,8 @@ export interface Delivery {
   readonly reserved: boolean;
   readonly consumed: boolean;
   readonly textDelivered: boolean;
+  /** Text was copied or cut: the tree's `copied` has it. */
+  readonly copied: boolean;
 }
 
 export interface Intent {
@@ -2146,6 +2989,12 @@ export interface InputDecoder {
   read(bytes: Uint8Array, now: bigint): InputRead;
   deadline(): bigint | undefined;
   expectCursorReport(expected: boolean): void;
+  /** Ask the terminal how it shows pictures. Its answers come in with the input and never become events. */
+  askPictures(now: bigint, write: (bytes: Uint8Array) => void): void;
+  /** How far the question got; call it after reading, for it may ask again. Once it is answered or silent, the way, the
+   * cell and the limits of sixels in pictures are the terminal's; before that, and in all else, they are those given. */
+  picturesAnswered(now: bigint, write: (bytes: Uint8Array) => void, pictures?: TerminalPictures):
+    { readonly answer: TerminalAnswer; readonly pictures: TerminalPictures };
   cancel(now: bigint, reason: number): Input;
   close(): void;
 }
@@ -2199,14 +3048,24 @@ export interface Event {
   readonly input: ObservedInput;
   readonly phase: EventPhaseValue;
   readonly key?: KeyInput;
+  /** The keys that are down now. */
+  readonly keysDown: KeysDown;
   readonly text?: string;
   readonly localPosition?: Point;
   emit(kind: number, value: Utf8): void;
   emitFields(kind: number, fields: readonly IntentField[]): void;
   applyRules(rules: readonly EventRule[]): number;
+  /** Answer a copy or cut event with the text; consume the event too. */
+  copy(value: Utf8): void;
+  /** Press a key in the tree this component is in, as when a hint was pressed in a tree of its own (Tree.takePressedKey). */
+  pressKey(key: KeyInput): void;
   consume(): void;
   invalidate(reason?: Invalidation): void;
-  capture(request: "keep" | "take" | "release"): void;
+  /** Hear this pointer until it is let go. `yields` says whether a finger's press gives way when fingers scroll
+   * (`Tree.fingerWheel`): not in the beginning, "two" to two fingers, "one" to one as well. */
+  capture(request: "keep" | "take" | "release", yields?: PressYield): void;
+  /** Have `update` called at this time if nothing calls it sooner; undefined leaves it as it is. */
+  wakeAt(time: bigint | undefined): void;
   requestFocus(): void;
 }
 
@@ -2268,6 +3127,21 @@ export interface GraphLabel {
   readonly text: Utf8;
 }
 
+/** How one edge looks and what it says; what is absent is as the view has it. */
+export interface GraphEdgeLook {
+  readonly edge: bigint;
+  /** Of the line and its label. */
+  readonly color?: Color;
+  /** From 2 on the line is heavy; the heavier edge lies on top. */
+  readonly weight?: number;
+  readonly label?: Utf8;
+  /** The time a light takes from source to target, over and over; absent or zero: none. */
+  readonly pulseUs?: bigint;
+  /** 0 to 1, how far the light is at time zero. */
+  readonly pulsePhase?: number;
+  readonly pulseColor?: Color;
+}
+
 export interface GraphViewColors {
   readonly node?: Color;
   readonly pinned?: Color;
@@ -2297,6 +3171,7 @@ export interface Graph {
   readonly forceIterations?: number;
   readonly preferred?: Size;
   readonly labels?: readonly GraphLabel[];
+  readonly edgeLooks?: readonly GraphEdgeLook[];
   readonly width?: WidthPolicy;
   readonly colors?: GraphViewColors;
   /** The most nodes, edges and force iterations it takes; absent or zero: 512, 4096 and 64. */
@@ -2334,6 +3209,8 @@ export interface WaterSample {
 export interface Tree {
   readonly frame: Frame | undefined;
   readonly focus: Node | undefined;
+  /** The time of the last tick. A tick to an earlier one is refused. */
+  readonly time: bigint;
   readonly nextUpdate: bigint | undefined;
   mountBox(kind: BoxKind, options?: MountOptions, gap?: number): Node;
   mountBoxLayout(layout: BoxLayout, options?: MountOptions): Node;
@@ -2358,6 +3235,22 @@ export interface Tree {
   /** A leaf that measures to its art and draws it; the cells are copied. */
   mountCellArt(art: CellArt, draw?: CellArtOptions, options?: MountOptions): Node;
   updateCellArt(node: Node, art: CellArt, draw?: CellArtOptions): void;
+  /** Mount a picture. A moving one wakes the tree when its frame changes. */
+  /** A gradient colors all of its rectangle over what lies beneath. */
+  mountGradientFill(fill: GradientFill, options?: MountOptions): Node;
+  configureGradientFill(node: Node, fill: GradientFill): void;
+  mountGradientText(text: GradientText, options?: MountOptions): Node;
+  /** Changes all of it: what is left out is gone. */
+  configureGradientText(node: Node, text: GradientText): void;
+  mountPicture(view: PictureViewOptions, options?: MountOptions): Node;
+  configurePicture(node: Node, view: PictureViewOptions): void;
+  /** The pixels of a cell where the tree is shown, so that pictures keep their shape. Zero by zero, as it begins, is
+   * unknown and counts as eight by sixteen. */
+  cellPixels: Size;
+  /** What the terminal shows. A gradient with the target "cell" chooses its characters and colors by it; everything
+   * else is drawn as in true color, and the presenter reduces it. A terminal host sets it as it opens. */
+  get terminalColors(): Required<TerminalColors>;
+  set terminalColors(colors: TerminalColors);
   /** A color chosen by key, press or drag, typed, or taken from a palette. A person's change is an intent of the kind
    * ColorPickerIntent, which decodeColorPickerIntent reads. */
   mountColorPicker(color: PaintColor, picker?: ColorPickerOptions, options?: MountOptions): Node;
@@ -2392,11 +3285,27 @@ export interface Tree {
   /** The most layers the stack takes; zero restores the stock limit of 8. */
   setModalMaxLayers(stack: Node, most: number): void;
   modalTop(stack: Node): Node | undefined;
+  /**
+   * Push a popover: a modal layer whose content, mounted as its children, stands beside the anchor on the side that
+   * has room. Escape and a press outside it (unless it stays) emit a modal-dismiss intent; answer with dismissModal.
+   */
+  pushPopover(stack: Node, popover?: PopoverOptions): Node;
+  /** Replace a popover's anchor, size, side, alignment and stay. */
+  setPopover(popover: Node, options: PopoverOptions): void;
+  /** Where the last publication put a popover's content, or undefined when it put it nowhere. */
+  popoverPlaced(popover: Node): Placed | undefined;
   /** Mount a view of one mesh (spatial module). */
   mountModelView(view: ModelViewOptions, options?: MountOptions): Node;
   setModelView(node: Node, view: ModelViewOptions): void;
   /** The mesh fragment under a component-local cell of the last painted frame. */
   modelViewHit(node: Node, cell: Point): SpatialCellHit | undefined;
+  /** Mount a node that holds a model view or a graph scene and, over it, pins that follow points of it (spatial module). */
+  mountPins(pins?: PinsOptions, options?: MountOptions): Node;
+  setPins(node: Node, pins: PinsOptions): void;
+  /** Put a pin in a pins node; what it holds is mounted with the returned node as parent. */
+  mountPin(pins: Node, pin: Pin, options?: Omit<MountOptions, "parent">): Node;
+  setPin(node: Node, pin: Pin): void;
+  pinReport(node: Node): PinReport;
   /** Run process on every painted frame before it is published; undefined clears it. A thrown cause fails the publish. */
   setPostProcess(process?: (frame: LentFrame, now: bigint, motion: Motion) => void): void;
   /** Install, replace or clear (undefined) the paint hook of one node. */
@@ -2409,7 +3318,10 @@ export interface Tree {
   mountBackdrop(backdrop: BackdropOptions, options?: MountOptions): Node;
   setBackdrop(node: Node, backdrop: BackdropOptions): void;
   setRule(node: Node, rule: RuleOptions): void;
-  mountLabel(value: Utf8, options?: MountOptions, style?: Style): Node;
+  /** A line of text. `link` is the address it leads to, printable ASCII without spaces, and `letters` is how it looks,
+   * Letters together. With `keys` it is a line of hints, "n next   esc back", and each can be pressed, by pointer, finger or
+   * Tab and Enter, and does what its key does: mount it hitTestable for the pointer and focusable for Tab. */
+  mountLabel(value: Utf8, options?: MountOptions, style?: Style, link?: Utf8, letters?: number, keys?: boolean): Node;
   mountButton(label: Utf8, options?: MountOptions, style?: ControlStyle): Node;
   /** Replace a mounted control's label and style, keeping its node, focus, state and any press. */
   configureButton(node: Node, label: Utf8, style?: ControlStyle): void;
@@ -2423,9 +3335,152 @@ export interface Tree {
   checkbox(node: Node): boolean;
   setCheckbox(node: Node, checked: boolean): void;
   mountChoice(choice: ChoiceOptions, options?: MountOptions): Node;
+  mountTable(table: TableOptions, options?: MountOptions): Node;
+  configureTable(node: Node, table: TableOptions): void;
+  setTable(node: Node, state: TableState): void;
+  table(node: Node): TableView;
+  /** Which row of the literal data, or of the source, a display index is now: what an event's index stands for once the
+   * table has sorted. */
+  tableRow(node: Node, index: number): number;
+  /** Give a column a width, as a person's drag does. Zero goes back to what it was configured with. */
+  resizeTableColumn(node: Node, column: number, width: number): void;
+  /** How wide the first columns are on the last published frame. Zero is one that is not there. */
+  tableWidths(node: Node, count: number): readonly number[];
+  /** Mount lanes over time: a line for each thing that goes on, marks for when it did, one axis for all of them. */
+  mountLanes(lanes: LanesOptions, options?: MountOptions): Node;
+  /** Replace everything. With no state what is in view, the cursor and the selection stay. */
+  configureLanes(node: Node, lanes: LanesOptions): void;
+  /** Write state without an intent. A mark that is newly selected is brought into view. */
+  setLanes(node: Node, state: LanesState): void;
+  lanes(node: Node): LanesView;
+  /** Where a mark stands on the last published frame, in cells of the view; undefined when it is not in it. */
+  laneMarkPlace(node: Node, mark: number): CellRect | undefined;
+  /** Mount a view of two texts or of a patch: in one column or side by side, with what changed within a line, and with the
+   * parts that did not change folded away. */
+  mountDiff(diff: DiffViewOptions, options?: MountOptions): Node;
+  /** Replace everything. With no state the place and the selection stay as far as they are still there. */
+  configureDiff(node: Node, diff: DiffViewOptions): void;
+  /** Write state without an intent. What is newly selected is brought into view, and unfolded if it has to be. */
+  setDiff(node: Node, state: DiffState): void;
+  /** Fold or unfold a section without an intent; undefined does so with all that have a heading. */
+  foldDiff(node: Node, section?: number, folded?: boolean): void;
+  diffFolded(node: Node, section: number): boolean;
+  /** What is shown of the difference. */
+  diff(node: Node): DiffShown;
+  /** Lines of the difference that is shown: all of them, or count from the line first on. */
+  diffLines(node: Node, first?: number, count?: number): readonly DiffLine[];
+  diffSections(node: Node): readonly DiffSection[];
+  /** Mount a view of a terminal. It takes the keys, text, pastes and the pointer to the program, and lets a person scroll,
+   * select and copy. */
+  mountTerminal(terminal: TerminalViewOptions, options?: MountOptions): Node;
+  /** Replace the options. With the same terminal the place and the selection stay. */
+  configureTerminal(node: Node, terminal: TerminalViewOptions): void;
+  /** What of the terminal is in view. */
+  terminalShown(node: Node): TerminalShown;
+  /** Show from this line on, as near as there is, without an intent; undefined follows the screen. */
+  scrollTerminal(node: Node, line?: number): void;
+  /** Select without an intent and without scrolling, or nothing. */
+  selectTerminal(node: Node, range?: TerminalRange): void;
+  /** Mount the text of a program, in color. Put it into a viewport to scroll it. */
+  mountCode(code: CodeOptions, options?: MountOptions): Node;
+  configureCode(node: Node, code: CodeOptions): void;
+  /** Mount Markdown, laid out for the width there is. Put it into a viewport to scroll it. */
+  mountMarkdown(markdown: MarkdownOptions, options?: MountOptions): Node;
+  configureMarkdown(node: Node, markdown: MarkdownOptions): void;
+  /** Replace the text. When it begins with the text that is there, only what is new is read. */
+  setMarkdown(node: Node, text: Utf8, open?: boolean): void;
+  /** Add to the text as it arrives. While it is open it may end within a character. */
+  appendMarkdown(node: Node, more: Utf8, open?: boolean): void;
+  markdown(node: Node): MarkdownView;
   configureChoice(node: Node, choice: ChoiceOptions): void;
   choice(node: Node): ChoiceState;
   setChoice(node: Node, selected?: number): void;
+  /** Mount a bar over the children mounted on it, with dropdowns, menus in menus and a menu at the pointer. */
+  mountMenu(menu: MenuOptions, options?: MountOptions): Node;
+  /** Replace the items and look; every list closes. */
+  configureMenu(node: Node, menu: MenuOptions): void;
+  /** Open the bar's items as a list at a point in the menu. */
+  openMenuAt(node: Node, x: number, y: number): void;
+  closeMenu(node: Node): void;
+  menu(node: Node): MenuState;
+  /** Mount a command palette: a query over the commands, the best matches first. Choosing one raises the menu's
+   * intent, which decodeMenuIntent reads. */
+  mountPaletteCommand(palette: PaletteCommandOptions, options?: MountOptions): Node;
+  /** Replace the commands and look, keeping the query. */
+  configurePaletteCommand(node: Node, palette: PaletteCommandOptions): void;
+  /** Replace the query, one line, and match it again. */
+  setPaletteQuery(node: Node, query: Utf8): void;
+  paletteQuery(node: Node): string;
+  paletteCommand(node: Node): PaletteCommandState;
+  /** The item indexes of the matches, best first. */
+  paletteMatches(node: Node): number[];
+  /** Mount a row of names over the page of the selected one; the pages are the children mounted on it, in order. */
+  mountTabs(tabs: TabsOptions, options?: MountOptions): Node;
+  /** Replace the names, the selection and the look; the list closes. */
+  configureTabs(node: Node, tabs: TabsOptions): void;
+  /** Select a page from the program: no intent is emitted. */
+  selectTab(node: Node, index: number): void;
+  tabs(node: Node): TabsState;
+  /** Mount notification cards stacked in a corner over the content that is the node's other children, the newest
+   * nearest the corner. */
+  mountToasts(toasts?: ToastsOptions, options?: MountOptions): Node;
+  /** Replace the corner, the number shown, the gap and the margin. */
+  configureToasts(node: Node, toasts?: ToastsOptions): void;
+  /** Post a card as the newest; a nonzero `lasts` (microseconds) sets it to expire that long after the tree's latest
+   * time. The cards that have expired or been dismissed are removed. */
+  postToast(node: Node, card: NotificationOptions, lasts?: bigint): Node;
+  toasts(node: Node): ToastsState;
+  /** Mount page numbers along one row; numbers that do not fit fold into an ellipsis, the first and the last kept. */
+  mountPages(pages: PagesOptions, options?: MountOptions): Node;
+  /** Replace the count, the page shown and the look. */
+  configurePages(node: Node, pages: PagesOptions): void;
+  /** Show a page from the program: no intent is emitted. */
+  setPage(node: Node, page: number): void;
+  pages(node: Node): PagesState;
+  /** Mount a path along the top row over the content, the children mounted on it; parts that do not fit fold into an
+   * ellipsis that lists them. */
+  mountBreadcrumb(breadcrumb: BreadcrumbOptions, options?: MountOptions): Node;
+  /** Replace the parts and the look; the keys go to the last part and the list closes. */
+  configureBreadcrumb(node: Node, breadcrumb: BreadcrumbOptions): void;
+  breadcrumb(node: Node): BreadcrumbState;
+  /** Mount titles on rows of their own, each open section's body below its title; the bodies are the children mounted
+   * on it, in order. */
+  mountAccordion(accordion: AccordionOptions, options?: MountOptions): Node;
+  /** Replace the titles, the open sections and the look. */
+  configureAccordion(node: Node, accordion: AccordionOptions): void;
+  /** Open or close a section from the program: no intent is emitted. */
+  setSection(node: Node, index: number, open: boolean): void;
+  sectionOpen(node: Node, index: number): boolean;
+  accordion(node: Node): AccordionState;
+  /** Mount a slider. */
+  mountSlider(slider: SliderOptions, options?: MountOptions): Node;
+  /** Replace everything, the value included; any drag and typing end without an intent. */
+  configureSlider(node: Node, slider: SliderOptions): void;
+  /** Set the value, and a range's high end, from the program: no intent is emitted. */
+  setSlider(node: Node, value: number, high?: number): void;
+  slider(node: Node): SliderState;
+  /** Mount a split; its children, mounted under it, are its parts. */
+  mountSplit(split: SplitOptions, options?: MountOptions): Node;
+  /** Replace everything, the shares included; a drag ends without an intent. */
+  configureSplit(node: Node, split: SplitOptions): void;
+  /** Set the shares from the program, as a saved arrangement: no intent is emitted, and a double press still puts an
+   * edge back where the configured shares place it. */
+  setSplit(node: Node, shares: readonly number[]): void;
+  split(node: Node): SplitState;
+  /** Each part's size in cells along the split at the last publication. */
+  splitSizes(node: Node): number[];
+  /**
+   * Mount a tooltip host: its children fill it, and any node inside it can be given a tip with `setTooltip`.
+   * A tip shows beside its node when the pointer rests on it, or on anything inside it, or when a key leaves
+   * the focus there. The host never takes the focus and emits nothing; it is hit-testable unless told not to be.
+   */
+  mountTooltips(tooltips?: TooltipOptions, options?: MountOptions): Node;
+  /** Replace the delay, the width, the side and the look; the tips are kept. */
+  configureTooltips(node: Node, tooltips: TooltipOptions): void;
+  /** Give a node inside the host a tip, change it, or take it away with empty text. A removed node loses its tip. */
+  setTooltip(host: Node, node: Node, text: Utf8): void;
+  /** The node whose tip shows, the one waiting for the delay and how many tips there are. */
+  tooltips(node: Node): TooltipState;
   mountProgress(progress: ProgressOptions, options?: MountOptions): Node;
   setProgress(node: Node, progress: ProgressOptions): void;
   progress(node: Node): ProgressOptions;
@@ -2443,6 +3498,10 @@ export interface Tree {
   /** Mount a leaf with a required paint callback and optional update, event and disposal. */
   mountPanelContent(provider: PanelContentProvider, options?: MountOptions): Node;
   setPanel(node: Node, panel: PanelOptions): void;
+  /** A panel of glass over what lies beneath it. A fill of the panel lies on the glass. */
+  mountGlassPanel(panel: PanelOptions, glass: Glass, options?: MountOptions): Node;
+  /** Changes all of it, the panel and its glass. */
+  setGlassPanel(node: Node, panel: PanelOptions, glass: Glass): void;
   mountViewport(viewport: ViewportOptions, options?: MountOptions): Node;
   setViewport(node: Node, viewport: ViewportOptions): void;
   viewport(node: Node): ViewportState;
@@ -2468,7 +3527,8 @@ export interface Tree {
   setParticleView(node: Node, view: ParticleViewOptions): void;
   mountComponent(component: Component, options?: MountOptions): Node;
   mountGraph(graph: Graph, options?: MountOptions): Node;
-  setLabel(node: Node, value: Utf8, style?: Style): void;
+  /** Change all of a label: a link or letters that are left out are gone. */
+  setLabel(node: Node, value: Utf8, style?: Style, link?: Utf8, letters?: number, keys?: boolean): void;
   setGraph(node: Node, graph: Graph): void;
   graphHitAt(node: Node, at: Point): GraphHit;
   graphSelection(node: Node): GraphHit;
@@ -2503,8 +3563,60 @@ export interface Tree {
   tick(now: bigint, motion?: Motion): void;
   setFocus(node?: Node): void;
   focusAdvance(reverse?: boolean): void;
+  /** The keys that are down. The tree knows them once `keyReleases` or `keyHold` is set; until then there are none. */
+  readonly keysDown: KeysDown;
+  /** Whether every key that is pressed is let go in a later event. A component that loses the focus then gets the
+   * releases of the keys that are down. */
+  keyReleases: boolean;
+  /** How a key is let go when the host has no releases. Off in the beginning. */
+  get keyHold(): Required<KeyHold>;
+  set keyHold(hold: KeyHold);
+  /** Let go of every key now, as when the keyboard goes to another window. The focus stays. */
+  letGoKeys(now: bigint): void;
+  /** Whether fingers scroll and zoom as the wheel does. Off in the beginning: every finger is a pointer of its own.
+   * Fingers that are down at a change go on as they began, but scroll no more. */
+  get fingerWheel(): Required<FingerWheel>;
+  set fingerWheel(wheel: FingerWheel);
   capture(pointer: bigint): Node | undefined;
   dispatch(now: bigint, input: Input, policy?: DispatchPolicy): Delivery;
+  /** The text last copied or cut in this tree, "" before the first. */
+  readonly copied: string;
+  /** Copy text for the program itself, as a Copy button does. The next dispatch reports it as copied. */
+  copy(value: Utf8): void;
+  /** Whether a paste would go into something now. */
+  takesText(): boolean;
+  /** What a node does with Tab. */
+  setTab(node: Node, use: TabUse): void;
+  tab(node: Node): TabUse;
+  /** Let Tab reach what a node does not show yet; undefined takes it away. */
+  setFocusReveal(node: Node, reveal?: FocusRevealer): void;
+  /** The mark, and whether Tab goes out of the tree at its ends. */
+  setFocusOptions(options: FocusOptions): void;
+  focusOptions(): Required<FocusOptions>;
+  /** The stop that has the focus and its node. undefined when none has, or the pointer was used since. */
+  focusStop(): FocusedStop | undefined;
+  /** What a press at this cell of the tree is on, for a pointer that changes its shape. undefined where nothing can be pressed. */
+  stopAt(at: Point): PressedStop | undefined;
+  /** The key that a press of a hint has made since the last call, to be given to dispatch. A loop of your own asks after each
+   * dispatch, until there is none; the library's hosts do it by themselves. */
+  takePressedKey(): PressedKey | undefined;
+  /** Make each hint of a key at least this large to press, however small it is drawn (Argand.fingerCells). A host sets it before
+   * the events of a finger, and to zero before those of a mouse. */
+  setFingerSize(cells: Size): void;
+  fingerSize(): Size;
+  /** Whether the focus was moved by a key, and not by the pointer since. */
+  focusByKey(): boolean;
+  /** Whether Tab, or Shift+Tab, would now go out of the tree (FocusOptions.leaves). */
+  tabLeaves(reverse?: boolean): boolean;
+  /** The focus is elsewhere: the next Tab comes to the first stop, Shift+Tab to the last. */
+  focusOutside(): void;
+  /** Tell what the tree published last, in the order a person reads it. Refused before the first publish. */
+  read(options?: ReadingOptions): Reading;
+  /** Say what a component is called, for one that has no words of its own, such as a slider or a drawing, or in place of
+   * those it has. An empty name takes it away. */
+  setName(node: Node, name: Utf8): void;
+  /** The name given with setName, "" for none. */
+  name(node: Node): string;
   peekIntent(): Intent | undefined;
   peekEventIntent(): EventIntent | undefined;
   popIntent(): void;
@@ -2512,7 +3624,7 @@ export interface Tree {
   close(): void;
 }
 
-export interface Argand extends FlowSimulation, SurfaceTransportSimulation, BodySimulation, CellLayers, Assets,
+export interface Argand extends FlowSimulation, SurfaceTransportSimulation, BodySimulation, CellLayers, RowSources, Diffs, Terminals, Assets,
   Palettes, ColorPickers, DepositStores, Twinkles {
   readonly abiVersion: number;
   readonly unicodeVersion: string;
@@ -2521,6 +3633,20 @@ export interface Argand extends FlowSimulation, SurfaceTransportSimulation, Body
   readonly spatial: SpatialGeometry & SpatialMeshes & CameraPoses & SpatialGraphs & LayerRasters & Backdrops;
   /** Bundled deterministic math: the same bits on every host. */
   readonly math: DeterministicMath;
+  /** What a key asks for, undefined for any other key and for a release. A program that reads the keys itself gives a
+   * key to the tree first, and pastes when nothing used it. */
+  clipboardKey(key: KeyInput): ClipboardKey | undefined;
+  /** The FocusMark called "calm" or "automatic", "fill", "strong" or "edge", or "none". */
+  focusMark(name: string): FocusMark;
+  /** The keys that a line such as "n next   ctrl+s save   1-9 palette" names, in order. Between two hints are two spaces, " · " or
+   * " | "; what does not begin with a key names none. */
+  keyHints(text: Utf8): readonly KeyHint[];
+  /** The stop of a hint drawn at these cells, for a paint context's stop. */
+  keyHintStop(hint: KeyHint, bounds: Bounds, section?: number): FocusStop;
+  /** What a finger takes, 44 pixels unless another number is given, where a cell has these pixels: for setFingerSize. */
+  fingerCells(cell: { readonly width: number; readonly height: number }, pixels?: number): Size;
+  /** Write text to a terminal's clipboard with OSC 52. The limit, 0 or absent, is 74,994 bytes. */
+  copyToTerminal(value: Utf8, write: (bytes: Uint8Array) => void, limit?: number): CopyStatus;
   createText(value: Utf8): Text;
   /** The conventional editor key map (argand_editor_stock_keys), as bindings to pass or change. */
   editorStockKeys(): EditorKeyMap;
@@ -2528,6 +3654,8 @@ export interface Argand extends FlowSimulation, SurfaceTransportSimulation, Body
   createModalEditor(editor: Editor, options: ModalEditorOptions): ModalEditor;
   /** A retained scene driven by JSON commands, with the stock vocabulary of every linked library. */
   createScene(options?: SceneOptions): Scene;
+  /** Play a program of several screens (docs/PROJECTS.md): JSON text or the object. */
+  createSceneProject(document: string | object): SceneProject;
   /** Validate one single-column grapheme cluster; throws INVALID_ARGUMENT otherwise. */
   glyph(value: string): Glyph;
   /** The steps of a stock coverage ramp. */
@@ -2587,17 +3715,26 @@ export interface Argand extends FlowSimulation, SurfaceTransportSimulation, Body
   createEditorRegisters(slots: number): EditorRegisters;
   createTree(): Tree;
   createInputDecoder(options?: InputDecoderOptions): InputDecoder;
+  /** Gestures of the fingers on a component. */
+  createFingers(options?: FingersOptions): Fingers;
   resolveScroll(options: ViewportOptions, viewport: Size, content: Size): Size;
   anchorRect(parent: Size, child: Size, horizontal: BoxAlign, vertical: BoxAlign, offset: Point): Bounds;
   xterm256Palette(): readonly Color[];
   /** Present one frame synchronously to a caller-owned byte writer. */
   writeAnsi(frame: Frame, now: bigint, options: AnsiOptions, write: (bytes: Uint8Array) => void): void;
+  createAnsiDiff(): AnsiDiff;
   createCanvas(size: Size): Canvas;
   /** Resolve the native name, including "half-block" for the "halfBlock" mode. */
   parseGlyphStyle(name: string): GlyphStyle;
   /** The character and the two colors closest to the samples of a cell, row by row from the upper left on a grid of
    *  2 x 2, 2 x 3, 2 x 4 or 4 x 8. No sets are the finest. */
   fitCell(samples: readonly Color[], grid: Size, glyphs?: readonly CellGlyphs[]): SampledCell;
+  /** fitCell for the terminal that shows the cell. */
+  fitCellFor(samples: readonly Color[], grid: Size, options?: CellFitOptions): SampledCell;
+  /** How much of each pixel of a cell a character covers, row by row from the upper left, 0 to 255: lines, blocks, shades,
+   * dots, sextants, octants and wedges, which are geometry and no letters. For a page that draws its own cells. Undefined
+   * for a character that a font draws. Give one that is two columns wide the width of both. */
+  cellShape(character: string, width: number, height: number): Uint8Array | undefined;
   /** Reduce eight row-major final pixels and their underlying background colors. */
   /** Reduce eight samples to a cell; options choose the average, and a cell rule what a covered tile writes. */
   reduceCellSamples(pixels: readonly CanvasPixel[], background: readonly Color[], mode: GlyphStyle | SampleOptions,
@@ -2638,8 +3775,34 @@ export interface Argand extends FlowSimulation, SurfaceTransportSimulation, Body
   clipPlotSegment(domain: PlotBounds, segment: PlotSegment): PlotSegment | undefined;
   /** Decode the kind and payload of a queued stock-control intent. */
   decodeControlIntent(intent: Intent): ControlEvent;
+  /** Decode the item a menu's user chose. */
+  decodeMenuIntent(intent: Intent): MenuChosen;
+  /** Decode the page a person selected in tabs. */
+  decodeTabsIntent(intent: Intent): number;
+  /** Decode the page a person turned to on page numbers. */
+  decodePagesIntent(intent: Intent): number;
+  /** Decode the part a person chose on a breadcrumb. */
+  decodeBreadcrumbIntent(intent: Intent): number;
+  /** Decode the section a person opened or closed on an accordion. */
+  decodeAccordionIntent(intent: Intent): AccordionToggle;
+  /** Decode what a person changed on a slider. */
+  decodeSliderIntent(intent: Intent): SliderChange;
+  /** Decode the edge a person moved on a split. */
+  decodeSplitIntent(intent: Intent): SplitMove;
+  /** The one placement rule of tooltips, popovers and menus: a box of a size beside an anchor inside an area, on the
+   * wanted side, another side, moved, and only then smaller. */
+  place(anchor: CellRect, columns: number, rows: number, area: CellRect, wanted?: typeof placeSides[number],
+    align?: typeof placeAligns[number]): Placed;
   /** Decode a typed notification FIFO item. */
   decodeNotificationIntent(intent: EventIntent): NotificationEvent;
+  /** What a person did with a table, of a TableIntent. */
+  decodeTableIntent(intent: EventIntent): TableEvent;
+  /** What a person did with lanes, of a LanesIntent. */
+  decodeLanesIntent(intent: EventIntent): LanesEvent;
+  /** What a person did with a view of a difference, of a DiffIntent. */
+  decodeDiffIntent(intent: EventIntent): DiffEvent;
+  /** What a person did with a terminal, of a TerminalIntent. */
+  decodeTerminalIntent(intent: EventIntent): TerminalEvent;
   layoutGraph(graph: Graph): GraphSnapshot;
   decodeGraphIntent(intent: EventIntent): GraphHit;
   crossVector(left: Vec3, right: Vec3): Vec3;
@@ -2893,6 +4056,7 @@ const boxKind = { row: 0, column: 1, stack: 2 } as const;
 const motionCode = { full: 0, reduced: 1 } as const;
 const invalidationCode = { none: 0, paint: 1, layout: 2 } as const;
 const captureCode = { keep: 0, take: 1, release: 2 } as const;
+const yieldCode = { keeps: 0, two: 1, one: 2 } as const;
 const defaultStyle: Style = { foreground: [235, 240, 250, 255], background: [0, 0, 0, 0] };
 
 function mountFlags(options: MountOptions): number {
@@ -2920,7 +4084,7 @@ function nativeSourceSpan(arena: RawArena, address: number, type: string): Pick<
 }
 
 const bidiDirection = { auto: 0, ltr: 1, rtl: 2 } as const;
-const wrapCode = { none: 0, word: 1, cluster: 2 } as const;
+const wrapCode = { none: 0, word: 1, cluster: 2, group: 3 } as const;
 const textAlignCode = { start: 0, center: 1, end: 2 } as const;
 
 function writeWidthPolicy(arena: RawArena, address: number, width?: WidthPolicy): void {
@@ -3717,6 +4881,20 @@ function intentFieldArray(arena: RawArena, fields: readonly IntentField[]): numb
   return address;
 }
 
+/** An intent as the tree had it, for a native decoder. */
+function eventIntentInput(arena: RawArena, intent: EventIntent): number {
+  const type = "ArgandEventIntentView", viewType = "ArgandIntentView", out = arena.value(type);
+  const view = out + arena.api.field(type, "intent").offset;
+  setNativeField(arena, view, viewType, "kind", toU32(intent.kind));
+  setTextField(arena, view, viewType, "payload", intent.payload);
+  if (intent.payloadKind === "fields") {
+    setNativeField(arena, out, type, "payload_kind", arena.api.constant("ARGAND_INTENT_FIELDS")!);
+    setNativeField(arena, out, type, "fields", intentFieldArray(arena, intent.fields));
+    setNativeField(arena, out, type, "field_count", intent.fields.length);
+  }
+  return out;
+}
+
 function readEventIntent(runtime: Runtime, arena: RawArena, address: number,
   node: (address: number) => Node | undefined): EventIntent {
   const type = "ArgandEventIntentView";
@@ -3750,7 +4928,8 @@ function readObservedInput(runtime: Runtime, arena: RawArena, address: number): 
       const key = at("key");
       return { kind, key: { code: nativeField(arena, key, "ArgandKeyInput", "key"),
         modifiers: nativeField(arena, key, "ArgandKeyInput", "modifiers"),
-        state: nativeField(arena, key, "ArgandKeyInput", "state") } };
+        state: nativeField(arena, key, "ArgandKeyInput", "state"),
+        ...nonzero("place", nativeField(arena, key, "ArgandKeyInput", "place")) } };
     }
     case EventKind.text:
     case EventKind.paste:
@@ -3766,7 +4945,7 @@ function readObservedInput(runtime: Runtime, arena: RawArena, address: number): 
           ? nativeCellPoint(arena, pointer + arena.api.field(pointerType, "position").offset) : undefined,
         button: nativeField(arena, pointer, pointerType, "button"),
         pressed: nativeField(arena, pointer, pointerType, "pressed"),
-        modifiers: nativeField(arena, pointer, pointerType, "modifiers") };
+        modifiers: nativeField(arena, pointer, pointerType, "modifiers"), ...readPointerDevice(arena, pointer) };
     }
     case EventKind.wheel: {
       const wheel = at("wheel");
@@ -3774,7 +4953,8 @@ function readObservedInput(runtime: Runtime, arena: RawArena, address: number): 
       return { kind, at: nativeCellPoint(arena, wheel + arena.api.field(wheelType, "position").offset),
         dx: nativeField(arena, wheel, wheelType, "dx", true),
         dy: nativeField(arena, wheel, wheelType, "dy", true),
-        modifiers: nativeField(arena, wheel, wheelType, "modifiers") };
+        modifiers: nativeField(arena, wheel, wheelType, "modifiers"),
+        ...nativeField(arena, wheel, wheelType, "cells") && { cells: true } };
     }
     case EventKind.pointerCancel: {
       const cancel = at("pointer_cancel");
@@ -3788,6 +4968,9 @@ function readObservedInput(runtime: Runtime, arena: RawArena, address: number): 
       return { kind, size: nativeSize(arena, at("resize")) };
     case EventKind.focusGain:
     case EventKind.focusLoss:
+    case EventKind.copy:
+    case EventKind.cut:
+    case EventKind.selectAll:
       return { kind };
     default:
       throw runtime.failure(1);
@@ -3910,6 +5093,7 @@ function writeCaret(arena: RawArena, address: number, caret: Caret): void {
 
 const editorMove = {
   previousCluster: 0, nextCluster: 1, lineStart: 2, lineEnd: 3, documentStart: 4, documentEnd: 5,
+  rowUp: 6, rowDown: 7, lineFirst: 8, lineLast: 9, wordNext: 10, wordPrevious: 11, wordEnd: 12,
 } as const;
 
 function readByteViewBytes(arena: RawArena, address: number): Uint8Array {
@@ -4298,6 +5482,14 @@ class OwnedEditor implements Editor {
     });
   }
 
+  get private(): boolean {
+    return this.#call((arena, editor) => readTruth(arena, arena.call("argand_editor_private", editor)));
+  }
+
+  set private(value: boolean) {
+    this.#call((arena, editor) => arena.result("argand_editor_set_private", editor, boolSlot(arena, value)));
+  }
+
   replaceSelection(value: Utf8): void {
     this.#call((arena, editor) => arena.result("argand_editor_replace_selection", editor, arena.byteView(value)));
   }
@@ -4368,6 +5560,7 @@ class OwnedEditor implements Editor {
         setNativeField(arena, data, "ArgandKeyInput", "key", toU32(key.code));
         setNativeField(arena, data, "ArgandKeyInput", "modifiers", toU32(key.modifiers ?? 0));
         setNativeField(arena, data, "ArgandKeyInput", "state", toU32(key.state ?? KeyState.press));
+        setNativeField(arena, data, "ArgandKeyInput", "place", toU32(key.place ?? 0));
         const map = keymap ? editorKeyMap(arena, keymap, registers) : pointerSlot(arena, 0);
         const out = arena.value("_Bool");
         arena.result("argand_editor_input", editor, pointerSlot(arena, event), map, pointerSlot(arena, out));
@@ -4620,27 +5813,6 @@ function imageSampling(arena: RawArena, sampling: ImageSampling): number {
   return address;
 }
 
-function writeColorInterpolation(arena: RawArena, address: number, value: ColorInterpolation = {}): void {
-  const type = "ArgandColorInterpolation";
-  setNativeField(arena, address, type, "space", toU32(value.space ?? ColorSpace.srgb));
-  setNativeField(arena, address, type, "gamut", toU32(value.gamut ?? GamutPolicy.clip));
-  setNativeField(arena, address, type, "hue", toU32(value.hue ?? HueInterpolation.shorter));
-  setNativeField(arena, address, type, "alpha", toU32(value.alpha ?? AlphaInterpolation.premultiplied));
-}
-
-function compositePointer(arena: RawArena, options: CompositeOptions | undefined): number {
-  if (!options) return pointerSlot(arena, 0);
-  const type = "ArgandCompositeOptions", address = arena.value(type);
-  setNativeField(arena, address, type, "blend", toU32(options.blend ?? BlendMode.normal));
-  setNativeField(arena, address, type, "operation", toU32(options.operation ?? CompositeOperator.sourceOver));
-  setNativeField(arena, address, type, "space", toU32(options.space ?? ColorSpace.linearSrgb));
-  setNativeField(arena, address, type, "gamut", toU32(options.gamut ?? GamutPolicy.clip));
-  setNativeField(arena, address, type, "hue", toU32(options.hue ?? HueInterpolation.shorter));
-  setNativeField(arena, address, type, "seed", toU64(options.seed ?? 0n));
-  setNativeField(arena, address, type, "sample_index", toU64(options.sampleIndex ?? 0n));
-  return pointerSlot(arena, address);
-}
-
 function parseNativeName(runtime: Runtime, name: string, type: string, operation: string): number {
   if (typeof name !== "string" || name.includes("\0")) throw runtime.failure(1);
   const bytes = encoder.encode(name);
@@ -4651,38 +5823,6 @@ function parseNativeName(runtime: Runtime, name: string, type: string, operation
     arena.result(operation, pointerSlot(arena, input), pointerSlot(arena, out));
     return Number(arena.unsigned(out, arena.api.size(type)));
   });
-}
-
-function writeGradient(arena: RawArena, address: number, gradient: Gradient): void {
-  const type = "ArgandGradient";
-  const stopType = "ArgandGradientStop";
-  const stops = gradient.stops;
-  const count = toU32(stops.length);
-  const size = arena.api.size(stopType);
-  const array = count ? arena.allocate(count * size) : 0;
-  for (let index = 0; index < count; index++) {
-    const stop = stops[index];
-    const at = array + index * size;
-    arena.setFloat64(at + arena.api.field(stopType, "position").offset, stop.position);
-    writePaintColor(arena, at + arena.api.field(stopType, "color").offset, stop.color);
-    setNativeField(arena, at, stopType, "from_here", toU32(stop.easing ?? Easing.linear));
-  }
-  setNativeField(arena, address, type, "stops", array);
-  setNativeField(arena, address, type, "count", count);
-  setNativeField(arena, address, type, "address", toU32(gradient.address ?? PaintAddress.pad));
-  writeColorInterpolation(arena, address + arena.api.field(type, "interpolation").offset, gradient.interpolation);
-}
-
-function writePalette(arena: RawArena, address: number, palette: readonly Color[]): void {
-  const type = "ArgandPaletteView";
-  const count = toU32(palette.length);
-  const size = arena.api.size("ArgandRgba");
-  const array = count ? arena.allocate(count * size) : 0;
-  for (let index = 0; index < count; index++) {
-    arena.setUnsigned(array + index * size, size, BigInt(packedColor(palette[index])));
-  }
-  setNativeField(arena, address, type, "colors", array);
-  setNativeField(arena, address, type, "count", count);
 }
 
 function writePaletteRamp(arena: RawArena, address: number, ramp: PaletteRamp): void {
@@ -4877,6 +6017,8 @@ function writeTextPaintStyle(runtime: Runtime, arena: RawArena, address: number,
   setNativeField(arena, address, type, "owner", toU64(style.owner ?? 0n));
   if (foreground !== undefined) setNativeField(arena, address, type, "foreground", paintSourceAddress(runtime, arena, foreground));
   if (background !== undefined) setNativeField(arena, address, type, "background", paintSourceAddress(runtime, arena, background));
+  if (style.link !== undefined) copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "link").offset, arena.byteView(style.link));
+  setNativeField(arena, address, type, "letters", toU32(style.letters ?? 0));
 }
 
 function textPaintOptions(runtime: Runtime, arena: RawArena, options: TextPaintOptions): number {
@@ -4956,7 +6098,121 @@ function textEffectAddress(arena: RawArena, effect: TextEffect): number {
   setNativeField(arena, out, type, "ink", choiceCode(arena, ["over", "flatten"], effect.ink));
   setNativeField(arena, out, type, "rounding", choiceCode(arena, ["nearest", "halfUp", "floor"], effect.rounding));
   writeMixRules(arena, out + arena.api.field(type, "mix").offset, effect.mix);
+  if (effect.orderFrom !== undefined) writeContinuousPoint(arena, out + arena.api.field(type, "order_from").offset, effect.orderFrom);
+  setNativeField(arena, out, type, "order_reverse", effect.orderReverse ? 1 : 0);
+  setNativeField(arena, out, type, "order_span_us", toU64(effect.orderSpanUs ?? 0n));
+  if (effect.path !== undefined) writeTextPath(arena, out + arena.api.field(type, "path").offset, effect.path);
+  if (effect.light !== undefined) writeTextLight(arena, out + arena.api.field(type, "light").offset, effect.light);
+  if (effect.sparks !== undefined) writeTextSparks(arena, out + arena.api.field(type, "sparks").offset, effect.sparks);
+  writeRecords(arena, out, type, "extras", "extra_count", "ArgandTextExtra", effect.extras, writeTextExtra);
   return out;
+}
+
+/** Writes an array of records and the pointer and count that lead to it. */
+function writeRecords<T>(arena: RawArena, address: number, type: string, field: string, countField: string,
+  itemType: string, items: readonly T[] | undefined, write: (arena: RawArena, address: number, item: T) => void): void {
+  const count = toU32(items?.length ?? 0);
+  if (!count) return;
+  const size = arena.api.size(itemType);
+  const array = arena.allocate(count * size);
+  for (let index = 0; index < count; index++) write(arena, array + index * size, items![index]);
+  setNativeField(arena, address, type, field, array);
+  setNativeField(arena, address, type, countField, count);
+}
+
+function writeUtf8(arena: RawArena, address: number, text: Utf8): void {
+  copyNativeValue(arena, "ArgandByteView", address, arena.byteView(text));
+}
+
+function writeColor(arena: RawArena, address: number, color: Color): void {
+  copyNativeValue(arena, "ArgandRgba", address, rgbaSlot(arena, color));
+}
+
+function writeNumber(arena: RawArena, address: number, type: string, field: string, value: number | undefined): void {
+  arena.setFloat64(address + arena.api.field(type, field).offset, value ?? 0);
+}
+
+function writeTextWaypoint(arena: RawArena, address: number, point: TextWaypoint): void {
+  const type = "ArgandTextWaypoint";
+  const places = ["home", "box", "ring", "here", "other", "otherRow"];
+  setNativeField(arena, address, type, "across", choiceCode(arena, places, point.across));
+  setNativeField(arena, address, type, "down", choiceCode(arena, places, point.down));
+  for (const [field, value] of [["share", point.share], ["offset", point.offset], ["scatter", point.scatter],
+    ["stray", point.stray]] as const)
+    if (value !== undefined) writeContinuousPoint(arena, address + arena.api.field(type, field).offset, value);
+  writeNumber(arena, address, type, "radius", point.radius);
+  writeNumber(arena, address, type, "angle_degrees", point.angleDegrees);
+  writeNumber(arena, address, type, "angle_scatter_degrees", point.angleScatterDegrees);
+}
+
+function writeTextLeg(arena: RawArena, address: number, leg: TextLeg): void {
+  const type = "ArgandTextLeg";
+  writeRecords(arena, address, type, "points", "count", "ArgandTextWaypoint", leg.points, writeTextWaypoint);
+  setNativeField(arena, address, type, "way", choiceCode(arena, ["straight", "curved", "around"], leg.way));
+  setNativeField(arena, address, type, "turns", toI32(leg.turns ?? 0));
+  setNativeField(arena, address, type, "turns_step", toI32(leg.turnsStep ?? 0));
+  setNativeField(arena, address, type, "counter", leg.counter ? 1 : 0);
+  setNativeField(arena, address, type, "wait_us", toU64(leg.waitUs ?? 0n));
+  setNativeField(arena, address, type, "duration_us", toU64(leg.durationUs ?? 0n));
+  writeNumber(arena, address, type, "speed", leg.speed);
+  setNativeField(arena, address, type, "easing", toU32(leg.easing ?? Easing.linear));
+  setNativeField(arena, address, type, "repeat", toU32(leg.repeat ?? 0));
+  writeRecords(arena, address, type, "glyphs", "glyph_count", "ArgandByteView", leg.glyphs, writeUtf8);
+  setNativeField(arena, address, type, "glyph_us", toU64(leg.glyphUs ?? 0n));
+  writeRecords(arena, address, type, "colors", "color_count", "ArgandRgba", leg.colors, writeColor);
+  setNativeField(arena, address, type, "color_us", toU64(leg.colorUs ?? 0n));
+  writeNumber(arena, address, type, "dim", leg.dim);
+}
+
+function writeTextPath(arena: RawArena, address: number, path: TextPath): void {
+  const type = "ArgandTextPath";
+  if (path.start !== undefined) writeTextWaypoint(arena, address + arena.api.field(type, "start").offset, path.start);
+  writeRecords(arena, address, type, "legs", "count", "ArgandTextLeg", path.legs, writeTextLeg);
+  setNativeField(arena, address, type, "group", choiceCode(arena, ["letter", "word", "row", "column", "all"], path.group));
+  setNativeField(arena, address, type, "rings", toU32(path.rings ?? 0));
+  setNativeField(arena, address, type, "shown", path.shown ? 1 : 0);
+  writeNumber(arena, address, type, "fade", path.fade);
+}
+
+function writeTextLight(arena: RawArena, address: number, light: TextLight): void {
+  const type = "ArgandTextLight";
+  setNativeField(arena, address, type, "count", toU32(light.count ?? 0));
+  writeNumber(arena, address, type, "radius", light.radius);
+  writeNumber(arena, address, type, "soft", light.soft);
+  writeNumber(arena, address, type, "rest", light.rest);
+  if (light.color !== undefined) writeColor(arena, address + arena.api.field(type, "color").offset, light.color);
+  setNativeField(arena, address, type, "wander_us", toU64(light.wanderUs ?? 0n));
+  setNativeField(arena, address, type, "duration_us", toU64(light.durationUs ?? 0n));
+  setNativeField(arena, address, type, "open_us", toU64(light.openUs ?? 0n));
+  setNativeField(arena, address, type, "flash_every_us", toU64(light.flashEveryUs ?? 0n));
+  setNativeField(arena, address, type, "flash_us", toU64(light.flashUs ?? 0n));
+}
+
+function writeTextSparks(arena: RawArena, address: number, sparks: TextSparks): void {
+  const type = "ArgandTextSparks";
+  setNativeField(arena, address, type, "count", toU32(sparks.count));
+  setNativeField(arena, address, type, "every", toU32(sparks.every ?? 0));
+  setNativeField(arena, address, type, "life_us", toU64(sparks.lifeUs ?? 0n));
+  writeNumber(arena, address, type, "speed", sparks.speed);
+  writeNumber(arena, address, type, "spread_degrees", sparks.spreadDegrees);
+  writeNumber(arena, address, type, "gravity", sparks.gravity);
+  writeRecords(arena, address, type, "glyphs", "glyph_count", "ArgandByteView", sparks.glyphs, writeUtf8);
+  writeRecords(arena, address, type, "colors", "color_count", "ArgandRgba", sparks.colors, writeColor);
+}
+
+function writeTextExtra(arena: RawArena, address: number, extra: TextExtra): void {
+  const type = "ArgandTextExtra";
+  writeRecords(arena, address, type, "glyphs", "glyph_count", "ArgandByteView", extra.glyphs, writeUtf8);
+  setNativeField(arena, address, type, "glyph_us", toU64(extra.glyphUs ?? 0n));
+  setNativeField(arena, address, type, "count", toU32(extra.count ?? 0));
+  setNativeField(arena, address, type, "writes", extra.writes ? 1 : 0);
+  if (extra.path !== undefined) writeTextPath(arena, address + arena.api.field(type, "path").offset, extra.path);
+  setNativeField(arena, address, type, "start_us", toU64(extra.startUs ?? 0n));
+  setNativeField(arena, address, type, "step_us", toU64(extra.stepUs ?? 0n));
+  setNativeField(arena, address, type, "jitter_us", toU64(extra.jitterUs ?? 0n));
+  if (extra.offset !== undefined) writeContinuousPoint(arena, address + arena.api.field(type, "offset").offset, extra.offset);
+  writeRecords(arena, address, type, "colors", "color_count", "ArgandRgba", extra.colors, writeColor);
+  writeNumber(arena, address, type, "dim", extra.dim);
 }
 
 /** The index of an optional choice name; omission is the zero constant. */
@@ -5201,6 +6457,372 @@ function choiceOptions(arena: RawArena, choice: ChoiceOptions): number {
   setNativeField(arena, address, type, "selected", choiceIndex(choice.selected));
   setNativeField(arena, address, type, "visible_rows", toU32(choice.visibleRows ?? 0));
   setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, choice.style)));
+  return pointerSlot(arena, address);
+}
+
+/** A menu's items as the C calls take them, for a menu or a command palette: their address and count. */
+function menuItems(arena: RawArena, source: readonly MenuItem[]): [number, number] {
+  const itemType = "ArgandMenuItem";
+  const itemSize = arena.api.size(itemType);
+  const count = source.length;
+  const items = count ? arena.allocate(count * itemSize) : 0;
+  const label = arena.api.field(itemType, "label"), shortcut = arena.api.field(itemType, "shortcut");
+  for (let index = 0; index < count; index++) {
+    const item = source[index];
+    const start = items + index * itemSize;
+    arena.write(start + label.offset, arena.read(arena.byteView(item.label ?? ""), label.size));
+    arena.write(start + shortcut.offset, arena.read(arena.byteView(item.shortcut ?? ""), shortcut.size));
+    setNativeField(arena, start, itemType, "depth", toU32(item.depth ?? 0));
+    setNativeField(arena, start, itemType, "id", BigInt(item.id ?? 0));
+    setNativeField(arena, start, itemType, "flags", (item.separator ? 1 : 0) | (item.disabled ? 2 : 0) | (item.checked ? 4 : 0));
+  }
+  return [items, count];
+}
+
+function menuOptions(arena: RawArena, menu: MenuOptions): number {
+  const type = "ArgandMenuOptions";
+  const address = arena.value(type);
+  const [items, count] = menuItems(arena, menu.items);
+  setNativeField(arena, address, type, "items", items);
+  setNativeField(arena, address, type, "count", count);
+  setNativeField(arena, address, type, "hide_bar", menu.hideBar ? 1 : 0);
+  setNativeField(arena, address, type, "ascii", menu.ascii ? 1 : 0);
+  setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, menu.style)));
+  return pointerSlot(arena, address);
+}
+
+function paletteCommandOptions(arena: RawArena, palette: PaletteCommandOptions): number {
+  const type = "ArgandPaletteCommandOptions";
+  const address = arena.value(type);
+  const [items, count] = menuItems(arena, palette.items);
+  setNativeField(arena, address, type, "items", items);
+  setNativeField(arena, address, type, "count", count);
+  const placeholder = arena.api.field(type, "placeholder");
+  arena.write(address + placeholder.offset, arena.read(arena.byteView(palette.placeholder ?? ""), placeholder.size));
+  setNativeField(arena, address, type, "ascii", palette.ascii ? 1 : 0);
+  setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, palette.style)));
+  return pointerSlot(arena, address);
+}
+
+function tabsOptions(arena: RawArena, tabs: TabsOptions): number {
+  const type = "ArgandTabsOptions";
+  const address = arena.value(type);
+  const viewSize = arena.api.size("ArgandByteView");
+  const count = tabs.names.length;
+  const names = count ? arena.allocate(count * viewSize) : 0;
+  for (let index = 0; index < count; index++)
+    arena.write(names + index * viewSize, arena.read(arena.byteView(tabs.names[index]), viewSize));
+  setNativeField(arena, address, type, "names", names);
+  setNativeField(arena, address, type, "count", count);
+  setNativeField(arena, address, type, "selected", toU32(tabs.selected ?? 0));
+  setNativeField(arena, address, type, "ascii", tabs.ascii ? 1 : 0);
+  setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, tabs.style)));
+  return pointerSlot(arena, address);
+}
+
+function toastsOptions(arena: RawArena, toasts: ToastsOptions): number {
+  const type = "ArgandToastsOptions";
+  const address = arena.value(type);
+  setNativeField(arena, address, type, "corner", toU32(toasts.corner ?? 0));
+  setNativeField(arena, address, type, "shown", toU32(toasts.shown ?? 0));
+  setNativeField(arena, address, type, "gap", toU32(toasts.gap ?? 0));
+  setNativeField(arena, address, type, "margin", toU32(toasts.margin ?? 0));
+  return pointerSlot(arena, address);
+}
+
+function pagesOptions(arena: RawArena, pages: PagesOptions): number {
+  const type = "ArgandPagesOptions";
+  const address = arena.value(type);
+  setNativeField(arena, address, type, "count", toU32(pages.count));
+  setNativeField(arena, address, type, "current", toU32(pages.current ?? 0));
+  setNativeField(arena, address, type, "ascii", pages.ascii ? 1 : 0);
+  setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, pages.style)));
+  return pointerSlot(arena, address);
+}
+
+function breadcrumbOptions(arena: RawArena, breadcrumb: BreadcrumbOptions): number {
+  const type = "ArgandBreadcrumbOptions";
+  const address = arena.value(type);
+  const viewSize = arena.api.size("ArgandByteView");
+  const count = breadcrumb.parts.length;
+  const parts = count ? arena.allocate(count * viewSize) : 0;
+  for (let index = 0; index < count; index++)
+    arena.write(parts + index * viewSize, arena.read(arena.byteView(breadcrumb.parts[index]), viewSize));
+  setNativeField(arena, address, type, "parts", parts);
+  setNativeField(arena, address, type, "count", count);
+  setNativeField(arena, address, type, "ascii", breadcrumb.ascii ? 1 : 0);
+  setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, breadcrumb.style)));
+  return pointerSlot(arena, address);
+}
+
+function accordionOptions(arena: RawArena, accordion: AccordionOptions): number {
+  const type = "ArgandAccordionOptions";
+  const address = arena.value(type);
+  const viewSize = arena.api.size("ArgandByteView"), boolSize = arena.api.size("_Bool");
+  const count = accordion.titles.length;
+  const open = new Set(accordion.open ?? []);
+  for (const index of open)
+    if (!Number.isInteger(index) || index < 0 || index >= count)
+      throw new RangeError("An open section is one of the titles, counted from zero");
+  const titles = count ? arena.allocate(count * viewSize) : 0;
+  const flags = count ? arena.allocate(count * boolSize) : 0;
+  for (let index = 0; index < count; index++) {
+    arena.write(titles + index * viewSize, arena.read(arena.byteView(accordion.titles[index]), viewSize));
+    arena.setUnsigned(flags + index * boolSize, boolSize, open.has(index) ? 1n : 0n);
+  }
+  setNativeField(arena, address, type, "titles", titles);
+  setNativeField(arena, address, type, "count", count);
+  setNativeField(arena, address, type, "open", flags);
+  setNativeField(arena, address, type, "single", accordion.single ? 1 : 0);
+  setNativeField(arena, address, type, "fill", accordion.fill ? 1 : 0);
+  setNativeField(arena, address, type, "ascii", accordion.ascii ? 1 : 0);
+  setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, accordion.style)));
+  return pointerSlot(arena, address);
+}
+
+function sliderOptions(arena: RawArena, slider: SliderOptions): number {
+  const type = "ArgandSliderOptions";
+  const address = arena.value(type);
+  for (const [name, value] of [["minimum", slider.minimum], ["maximum", slider.maximum], ["step", slider.step],
+    ["page", slider.page], ["value", slider.value], ["high", slider.high]] as const)
+    arena.setFloat64(address + arena.api.field(type, name).offset, value ?? 0);
+  setNativeField(arena, address, type, "range", slider.range ? 1 : 0);
+  setNativeField(arena, address, type, "vertical", slider.vertical ? 1 : 0);
+  setNativeField(arena, address, type, "show_value", slider.showValue ? 1 : 0);
+  setNativeField(arena, address, type, "ascii", slider.ascii ? 1 : 0);
+  setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, slider.style)));
+  return pointerSlot(arena, address);
+}
+
+function tooltipOptions(arena: RawArena, tooltips: TooltipOptions): number {
+  const type = "ArgandTooltipOptions";
+  const address = arena.value(type);
+  setNativeField(arena, address, type, "delay_us", toU64(tooltips.delayUs ?? 0n));
+  setNativeField(arena, address, type, "width", toU32(tooltips.width ?? 0));
+  setNativeField(arena, address, type, "below", tooltips.below ? 1 : 0);
+  setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, tooltips.style)));
+  return pointerSlot(arena, address);
+}
+
+function splitOptions(arena: RawArena, split: SplitOptions): number {
+  const type = "ArgandSplitOptions";
+  const address = arena.value(type);
+  const shares = split.shares ?? [], least = split.least ?? [];
+  const count = Math.max(shares.length, least.length);
+  const shareList = count ? arena.allocate(count * 8) : 0, leastList = count ? arena.allocate(count * 4) : 0;
+  for (let index = 0; index < count; index++) {
+    arena.setFloat64(shareList + index * 8, shares[index] ?? 1);
+    arena.setUnsigned(leastList + index * 4, 4, BigInt(toU32(least[index] ?? 1)));
+  }
+  setNativeField(arena, address, type, "shares", shareList);
+  setNativeField(arena, address, type, "least", leastList);
+  setNativeField(arena, address, type, "count", count);
+  setNativeField(arena, address, type, "double_press_us", toU64(split.doublePressUs ?? 0n));
+  setNativeField(arena, address, type, "stacked", split.stacked ? 1 : 0);
+  setNativeField(arena, address, type, "ascii", split.ascii ? 1 : 0);
+  setNativeField(arena, address, type, "style", arena.pointer(controlStyle(arena, split.style)));
+  return pointerSlot(arena, address);
+}
+
+function tableState(arena: RawArena, state: TableState): number {
+  const type = "ArgandTableState";
+  const address = arena.value(type);
+  setNativeField(arena, address, type, "selected", choiceIndex(state.selected));
+  setNativeField(arena, address, type, "first_row", toU32(state.firstRow ?? 0));
+  setNativeField(arena, address, type, "column", toU32(state.column ?? 0));
+  setNativeField(arena, address, type, "first_column", toU32(state.firstColumn ?? 0));
+  const sort = address + arena.api.field(type, "sort").offset;
+  setNativeField(arena, sort, "ArgandTableSort", "order", toU32(tableOrders.indexOf(state.sort?.order ?? "unsorted")));
+  setNativeField(arena, sort, "ArgandTableSort", "column", toU32(state.sort?.column ?? 0));
+  return address;
+}
+
+/** The binding's label, one unwrapped line, with a link, letters, or keys that can be pressed. */
+function labelOptions(arena: RawArena, value: Utf8, style: Style, link: Utf8, letters: number, keys: boolean): number {
+  const address = arena.value("ArgandLabelOptions");
+  writeLabel(arena, address, value, style, link, letters);
+  setNativeField(arena, address, "ArgandLabelOptions", "keys", keys ? 1 : 0);
+  return pointerSlot(arena, address);
+}
+
+function gradientTextOptions(arena: RawArena, text: GradientText): number {
+  return gradientText(arena, text, label =>
+    writeLabel(arena, label, text.text, text.style ?? defaultStyle, text.link ?? "", text.letters ?? 0));
+}
+
+function writeLabel(arena: RawArena, address: number, value: Utf8, style: Style, link: Utf8, letters: number): void {
+  const type = "ArgandLabelOptions", styleType = "ArgandLabelStyle";
+  copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "text").offset, arena.byteView(value));
+  copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "link").offset, arena.byteView(link));
+  setNativeField(arena, address, type, "letters", toU32(letters));
+  const native = address + arena.api.field(type, "style").offset;
+  const width = native + arena.api.field(styleType, "width").offset;
+  setNativeField(arena, width, "ArgandWidthPolicy", "ambiguous", 1);
+  setNativeField(arena, width, "ArgandWidthPolicy", "emoji", 2);
+  setNativeField(arena, native, styleType, "tab_stop", 4);
+  writeCellStyle(arena, native + arena.api.field(styleType, "color").offset, style);
+}
+
+function codeLanguages(arena: RawArena, languages: readonly CodeLanguage[]): number {
+  const type = "ArgandCodeLanguage", size = arena.api.size(type);
+  const first = languages.length ? arena.allocate(languages.length * size) : 0;
+  languages.forEach((own, index) => {
+    const entry = first + index * size;
+    for (const [name, list] of [["names", own.names], ["keywords", own.keywords], ["types", own.types], ["constants", own.constants],
+                                ["comments", own.comments], ["comment_pairs", own.commentPairs], ["strings", own.strings],
+                                ["long_strings", own.longStrings], ["raw_strings", own.rawStrings], ["characters", own.characters],
+                                ["marks", own.marks]] as const)
+      copyNativeValue(arena, "ArgandByteView", entry + arena.api.field(type, name).offset, arena.byteView(list ?? ""));
+    for (const [name, set] of [["nested_comments", own.nestedComments], ["capital_types", own.capitalTypes], ["keys", own.keys],
+                               ["any_case", own.anyCase]] as const)
+      setNativeField(arena, entry, type, name, set ? 1 : 0);
+  });
+  return first;
+}
+
+function widthPolicy(arena: RawArena, address: number, type: string, style: { readonly ambiguousWidth?: 1 | 2; readonly emojiWidth?: 1 | 2 }): void {
+  const width = address + arena.api.field(type, "width").offset;
+  setNativeField(arena, width, "ArgandWidthPolicy", "ambiguous", style.ambiguousWidth ?? 1);
+  setNativeField(arena, width, "ArgandWidthPolicy", "emoji", style.emojiWidth ?? 2);
+}
+
+function codeStyle(arena: RawArena, style: CodeStyle): number {
+  const type = "ArgandCodeStyle", address = arena.value(type);
+  const first = address + arena.api.field(type, "foreground").offset;
+  [style.plain, style.comment, style.keyword, style.type, style.constant, style.string, style.number, style.name, style.function].forEach((color, index) => {
+    if (color) arena.setUnsigned(first + 4 * index, 4, BigInt(packedColor(color)));
+  });
+  if (style.background) setNativeField(arena, address, type, "background", packedColor(style.background));
+  if (style.numbers) setNativeField(arena, address, type, "numbers", packedColor(style.numbers));
+  widthPolicy(arena, address, type, style);
+  return address;
+}
+
+function codeOptions(arena: RawArena, code: CodeOptions): number {
+  const type = "ArgandCodeOptions", address = arena.value(type), languages = code.languages ?? [];
+  copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "text").offset, arena.byteView(code.text));
+  copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "language").offset, arena.byteView(code.language ?? ""));
+  setNativeField(arena, address, type, "languages", codeLanguages(arena, languages));
+  setNativeField(arena, address, type, "language_count", languages.length);
+  if (code.style) setNativeField(arena, address, type, "style", codeStyle(arena, code.style));
+  setNativeField(arena, address, type, "wrap", code.wrap ? 1 : 0);
+  setNativeField(arena, address, type, "numbers", code.numbers ? 1 : 0);
+  setNativeField(arena, address, type, "first_number", toU32(code.firstNumber ?? 0));
+  setNativeField(arena, address, type, "tab_stop", toU32(code.tabStop ?? 0));
+  setNativeField(arena, address, type, "max_bytes", toU32(code.maxBytes ?? 0));
+  return pointerSlot(arena, address);
+}
+
+function markdownStyle(arena: RawArena, style: MarkdownStyle): number {
+  const type = "ArgandMarkdownStyle", address = arena.value(type), headings = style.headings ?? [];
+  if (headings.length > 6) throw new RangeError("There are six headings");
+  for (const [name, color] of [["text", style.text], ["marks", style.marks], ["strong", style.strong], ["emphasis", style.emphasis],
+                               ["strike", style.strike], ["link", style.link], ["code", style.code], ["code_background", style.codeBackground],
+                               ["background", style.background]] as const)
+    if (color) setNativeField(arena, address, type, name, packedColor(color));
+  const first = address + arena.api.field(type, "heading").offset;
+  headings.forEach((color, index) => arena.setUnsigned(first + 4 * index, 4, BigInt(packedColor(color))));
+  if (style.blocks) setNativeField(arena, address, type, "blocks", codeStyle(arena, style.blocks));
+  widthPolicy(arena, address, type, style);
+  return address;
+}
+
+function markdownOptions(arena: RawArena, markdown: MarkdownOptions): number {
+  const type = "ArgandMarkdownOptions", address = arena.value(type), languages = markdown.languages ?? [];
+  copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, "text").offset, arena.byteView(markdown.text ?? ""));
+  setNativeField(arena, address, type, "open", markdown.open ? 1 : 0);
+  if (markdown.style) setNativeField(arena, address, type, "style", markdownStyle(arena, markdown.style));
+  setNativeField(arena, address, type, "languages", codeLanguages(arena, languages));
+  setNativeField(arena, address, type, "language_count", languages.length);
+  setNativeField(arena, address, type, "ascii", markdown.ascii ? 1 : 0);
+  setNativeField(arena, address, type, "tab_stop", toU32(markdown.tabStop ?? 0));
+  setNativeField(arena, address, type, "max_bytes", toU32(markdown.maxBytes ?? 0));
+  setNativeField(arena, address, type, "max_depth", toU32(markdown.maxDepth ?? 0));
+  setNativeField(arena, address, type, "max_columns", toU32(markdown.maxColumns ?? 0));
+  setNativeField(arena, address, type, "plain", markdown.plain ? 1 : 0);
+  return pointerSlot(arena, address);
+}
+
+function tableOptions(arena: RawArena, table: TableOptions): number {
+  const type = "ArgandTableOptions";
+  const address = arena.value(type);
+  const rows = table.rows ?? [];
+  const columns = toU32(table.columns.length);
+  const count = toU32(columns * rows.length);
+  if (rows.some(row => row.length !== columns)) throw new RangeError("Every row needs one cell per column");
+  const columnType = "ArgandTableColumn", columnSize = arena.api.size(columnType);
+  const specs = columns ? arena.allocate(columns * columnSize) : 0;
+  table.columns.forEach((column, index) => {
+    const entry = specs + index * columnSize;
+    const title = entry + arena.api.field(columnType, "title").offset;
+    copyNativeValue(arena, "ArgandByteView", title, arena.byteView(column.title));
+    setNativeField(arena, entry, columnType, "columns", toU32(column.width ?? 0));
+    setNativeField(arena, entry, columnType, "unsortable", Number(Boolean(column.unsortable)));
+    setNativeField(arena, entry, columnType, "align", toU32(placeAligns.indexOf(column.align ?? "start")));
+    setNativeField(arena, entry, columnType, "decimals", toU32(column.decimals ?? 0));
+    setNativeField(arena, entry, columnType, "numeric", Number(Boolean(column.numeric)));
+    setNativeField(arena, entry, columnType, "kind", toU32(tableKinds.indexOf(column.kind ?? "text")));
+    setRealField(arena, entry, columnType, "minimum", column.minimum ?? 0);
+    setRealField(arena, entry, columnType, "maximum", column.maximum ?? 0);
+    if (column.ink) setNativeField(arena, entry, columnType, "ink", packedColor(column.ink));
+    setNativeField(arena, entry, columnType, "least", toU32(column.least ?? 0));
+    setNativeField(arena, entry, columnType, "hide", toU32(column.hide ?? 0));
+  });
+  const links = table.links;
+  if (links && (links.length !== rows.length || links.some(row => row.length !== columns)))
+    throw new RangeError("links has the shape of rows");
+  const views = (values: readonly (readonly Utf8[])[]): number => {
+    const size = arena.api.size("ArgandByteView"), out = count ? arena.allocate(count * size) : 0;
+    let offset = out;
+    for (const row of values) for (const value of row) {
+      copyNativeValue(arena, "ArgandByteView", offset, arena.byteView(value));
+      offset += size;
+    }
+    return out;
+  };
+  setNativeField(arena, address, type, "columns", specs);
+  setNativeField(arena, address, type, "column_count", columns);
+  setNativeField(arena, address, type, "cells", views(rows));
+  if (links) setNativeField(arena, address, type, "links", views(links));
+  setNativeField(arena, address, type, "cell_count", count);
+  setNativeField(arena, address, type, "row_count", toU32(table.page?.rowCount ?? rows.length));
+  setNativeField(arena, address, type, "page_start", toU32(table.page?.start ?? 0));
+  setNativeField(arena, address, type, "paged", Number(table.page !== undefined));
+  setNativeField(arena, address, type, "preferred_rows", toU32(table.preferredRows ?? 0));
+  setNativeField(arena, address, type, "max_columns", toU32(table.maxColumns ?? 0));
+  setNativeField(arena, address, type, "max_loaded_rows", toU32(table.maxLoadedRows ?? 0));
+  setNativeField(arena, address, type, "max_cell_bytes", toU32(table.maxCellBytes ?? 0));
+  setNativeField(arena, address, type, "ascii", table.ascii ? 1 : 0);
+  setNativeField(arena, address, type, "position", table.position ? 1 : 0);
+  if (table.linkForeground) setNativeField(arena, address, type, "link_foreground", packedColor(table.linkForeground));
+  setNativeField(arena, address, type, "header_letters", toU32(table.headerLetters ?? 0));
+  if (table.source) setNativeField(arena, address, type, "source", rowSourceHandle(arena, table.source));
+  setNativeField(arena, address, type, "follow", table.follow ? 1 : 0);
+  const states = table.states ?? [], markType = "ArgandTableStateMark", marks = valueArray(arena, markType, states.length);
+  states.forEach((state, index) => {
+    const entry = marks + index * arena.api.size(markType);
+    setTextField(arena, entry, markType, "name", state.name);
+    setTextField(arena, entry, markType, "mark", state.mark ?? "");
+    if (state.ink) setNativeField(arena, entry, markType, "ink", packedColor(state.ink));
+  });
+  setNativeField(arena, address, type, "states", marks);
+  setNativeField(arena, address, type, "state_count", states.length);
+  setNativeField(arena, address, type, "select_cells", table.selectCells ? 1 : 0);
+  setNativeField(arena, address, type, "sideways", table.sideways ? 1 : 0);
+  setNativeField(arena, address, type, "pinned_columns", toU32(table.pinnedColumns ?? 0));
+  setNativeField(arena, address, type, "resizable", table.resizable ? 1 : 0);
+  setNativeField(arena, address, type, "bare", table.bare ? 1 : 0);
+  if (table.state !== undefined) setNativeField(arena, address, type, "state", tableState(arena, table.state));
+  if (table.style !== undefined) {
+    const styleType = "ArgandTableStyle", style = arena.value(styleType);
+    for (const [name, colors] of [["header", table.style.focused], ["normal", table.style.normal],
+                                  ["selected", table.style.engaged]] as const)
+      writeCellStyle(arena, style + arena.api.field(styleType, name).offset, colors);
+    const width = style + arena.api.field(styleType, "width").offset;
+    setNativeField(arena, width, "ArgandWidthPolicy", "ambiguous", table.style.ambiguousWidth ?? 1);
+    setNativeField(arena, width, "ArgandWidthPolicy", "emoji", table.style.emojiWidth ?? 2);
+    setNativeField(arena, address, type, "style", style);
+  }
   return pointerSlot(arena, address);
 }
 
@@ -5769,6 +7391,14 @@ function digitsOptions(arena: RawArena, digits: DigitsOptions, callbacks?: Optio
     if (digits.cells) callbacks.keep(digitsCellFaceRecord(callbacks.host, arena, glyphAt("cells"), digits.cells));
   }
   writeSamplePaint(arena, glyphAt("sample_paint"), digits.samplePaint, callbacks);
+  const choice = (name: string, words: readonly string[], word: string | undefined) => {
+    const index = word === undefined ? 0 : words.indexOf(word);
+    if (index < 0) throw arena.error(1);
+    setNativeField(arena, address, type, name, index);
+  };
+  choice("fit", ["keep", "grow", "fill"], digits.fit);
+  choice("across", ["auto", "start", "middle", "end"], digits.across);
+  choice("down", ["auto", "start", "middle", "end"], digits.down);
   return pointerSlot(arena, address);
 }
 
@@ -6061,6 +7691,19 @@ function ownedInputDecoder(runtime: Runtime, handle: number): InputDecoder {
     expectCursorReport: expected => use((arena, decoder) => {
       arena.result("argand_input_expect_cursor_report", decoder, boolSlot(arena, expected));
     }),
+    askPictures: (now, write) => use((arena, decoder) => withAnsiWriter(runtime, write, (writer, context) =>
+      arena.result("argand_pictures_ask_terminal", decoder, timeSlot(arena, now), pointerSlot(arena, writer), pointerSlot(arena, context)))),
+    picturesAnswered: (now, write, pictures = {}) => use((arena, decoder) => withAnsiWriter(runtime, write, (writer, context) => {
+      const type = "ArgandTerminalPictures", out = arena.value(type), answer = arena.value("ArgandTerminalAnswer");
+      writeTerminalPictures(runtime, arena, out, pictures);
+      arena.result("argand_pictures_answered", decoder, timeSlot(arena, now), pointerSlot(arena, writer), pointerSlot(arena, context),
+        pointerSlot(arena, answer), pointerSlot(arena, out));
+      const small = (name: string) => nativeField(arena, out, type, name), size = (name: string) => nativeSize(arena, out + arena.api.field(type, name).offset);
+      return { answer: (["unasked", "waiting", "answered", "silent"] as const)[Number(arena.unsigned(answer, arena.api.size("ArgandTerminalAnswer")))],
+        pictures: { way: pictureWays[small("way")], cell: size("cell"), stepPixels: small("step_pixels"), mostPixels: small("most_pixels"),
+          terminalBytes: small("terminal_bytes"), firstId: small("first_id"), tmux: small("tmux") !== 0, colors: small("colors"),
+          imagePixels: size("image_pixels") } };
+    })),
     cancel: (now, reason) => use((arena, decoder) => {
       const out = arena.value("ArgandEvent");
       arena.result("argand_input_cancel", decoder, timeSlot(arena, now), enumSlot(arena, "ArgandCancelReason", reason), pointerSlot(arena, out));
@@ -6105,8 +7748,11 @@ function ownedParticleEmitter(runtime: Runtime, handle: number): ParticleEmitter
   return emitter;
 }
 
+/* sizeof(WasmInput) of native/bridge.c. */
+const inputBytes = 96;
+
 function storeInput(runtime: Runtime, address: number, now: bigint, input: Input): Utf8 {
-  new Uint8Array(runtime.native.memory.buffer, address, 72).fill(0);
+  new Uint8Array(runtime.native.memory.buffer, address, inputBytes).fill(0);
   const word = (offset: number, value: number) => runtime.view().setUint32(address + offset, toU32(value), true);
   const coordinate = (offset: number, value: number) => runtime.view().setInt32(address + offset, toI32(value), true);
   const identity = (offset: number, value: bigint) => runtime.view().setBigUint64(address + offset, toU64(value), true);
@@ -6117,6 +7763,7 @@ function storeInput(runtime: Runtime, address: number, now: bigint, input: Input
       word(20, input.key.code);
       word(24, input.key.state ?? KeyState.press);
       word(28, input.key.modifiers ?? 0);
+      word(72, input.key.place ?? 0);
       return input.text ?? "";
     case EventKind.text:
     case EventKind.paste:
@@ -6129,6 +7776,9 @@ function storeInput(runtime: Runtime, address: number, now: bigint, input: Input
       word(28, input.modifiers ?? 0);
       word(32, input.button ?? 0);
       word(36, input.pressed ?? 0);
+      word(76, input.device ?? 0);
+      for (const [index, value] of [input.pressure ?? 0, input.way?.x ?? 0, input.way?.y ?? 0].entries())
+        runtime.view().setFloat32(address + 80 + 4 * index, value, true);
       if (at) {
         word(40, 1);
         coordinate(44, at.x);
@@ -6149,10 +7799,15 @@ function storeInput(runtime: Runtime, address: number, now: bigint, input: Input
       coordinate(48, input.at.y);
       coordinate(52, input.dx);
       coordinate(56, input.dy);
+      word(92, input.cells ? 1 : 0);
       break;
     case EventKind.resize:
       word(60, input.size.columns);
       word(64, input.size.rows);
+      break;
+    case EventKind.copy:
+    case EventKind.cut:
+    case EventKind.selectAll:
       break;
   }
   return "";
@@ -6178,15 +7833,29 @@ function createOffscreen(runtime: Runtime, size: Size): OffscreenFrame {
   });
 }
 
+function writeTerminalPictures(runtime: Runtime, arena: RawArena, address: number, pictures: TerminalPictures): void {
+  const type = "ArgandTerminalPictures", way = pictureWays.indexOf(pictures.way ?? "characters");
+  if (way < 0) throw runtime.failure(1);
+  setNativeField(arena, address, type, "way", way);
+  for (const [field, value] of [["step_pixels", pictures.stepPixels], ["most_pixels", pictures.mostPixels], ["terminal_bytes", pictures.terminalBytes],
+    ["first_id", pictures.firstId], ["colors", pictures.colors]] as const) setNativeField(arena, address, type, field, toU32(value ?? 0));
+  setNativeField(arena, address, type, "tmux", pictures.tmux ? 1 : 0);
+  if (pictures.cell) writeNativeSize(arena, address + arena.api.field(type, "cell").offset, pictures.cell);
+  if (pictures.imagePixels) writeNativeSize(arena, address + arena.api.field(type, "image_pixels").offset, pictures.imagePixels);
+}
+
 function ansiOptions(runtime: Runtime, arena: RawArena, options: AnsiOptions): number {
   const type = "ArgandAnsiPresenter", address = arena.value(type);
   const capsType = "ArgandTerminalCapabilities", caps = address + arena.api.field(type, "capabilities").offset;
   const settings = options.capabilities;
   setNativeField(arena, caps, capsType, "color", enumCode(runtime, terminalColors, settings.color ?? "mono"));
   for (const [field, value] of [["interactive", settings.interactive], ["utf8", settings.utf8], ["pointer", settings.pointer],
-    ["bracketed_paste", settings.bracketedPaste]] as const) {
+    ["bracketed_paste", settings.bracketedPaste], ["links", settings.links]] as const) {
     setNativeField(arena, caps, capsType, field, value ? 1 : 0);
   }
+  setNativeField(arena, caps, capsType, "link_bytes", toU32(settings.linkBytes ?? 0));
+  setNativeField(arena, caps, capsType, "letters", toU32(settings.letters ?? 0));
+  if (settings.pictures) writeTerminalPictures(runtime, arena, caps + arena.api.field(capsType, "pictures").offset, settings.pictures);
   const glyphBit = (name: string) => Number(arena.api.constant(name));
   setNativeField(arena, caps, capsType, "glyphs", (settings.halfBlocks ? glyphBit("ARGAND_GLYPH_SET_HALF_BLOCKS") : 0) |
     (settings.braille ? glyphBit("ARGAND_GLYPH_SET_BRAILLE") : 0));
@@ -6206,37 +7875,102 @@ function ansiOptions(runtime: Runtime, arena: RawArena, options: AnsiOptions): n
   return address;
 }
 
+/** Lend a writer to one native call as a function and its context. A cause of its own comes before what it led to. */
+function withAnsiWriter<T>(runtime: Runtime, write: (bytes: Uint8Array) => void, call: (writer: number, context: number) => T): T {
+  if (typeof write !== "function") throw runtime.failure(1);
+  const handler = runtime.raw.callbacks({
+    ArgandOutputWrite(callback) {
+      const bytes = readByteViewBytes(callback.arena, callback.argument(0));
+      synchronousCompositionValue(write(bytes), "ANSI writer must complete synchronously");
+    },
+  });
+  try {
+    return call(handler.function("ArgandOutputWrite"), handler.context);
+  } catch (error) {
+    const failures = handler.takeErrors();
+    if (failures.length) throw failures[0];
+    throw error;
+  } finally {
+    handler.close();
+  }
+}
+
+/** An ArgandAnsiPresenter for one call. */
+function withAnsiPresenter<T>(runtime: Runtime, arena: RawArena, options: AnsiOptions, write: (bytes: Uint8Array) => void,
+  call: (presenter: number) => T): T {
+  return withAnsiWriter(runtime, write, (writer, context) => {
+    const presenter = ansiOptions(runtime, arena, options);
+    setNativeField(arena, presenter, "ArgandAnsiPresenter", "write", writer);
+    setNativeField(arena, presenter, "ArgandAnsiPresenter", "write_context", context);
+    return call(pointerSlot(arena, presenter));
+  });
+}
+
+function withFrame<T>(runtime: Runtime, arena: RawArena, frame: Frame, call: (frame: number) => T): T {
+  const args = new FrameArguments(runtime, arena);
+  try {
+    return call(pointerSlot(arena, args.frame(frame)));
+  } finally {
+    args.close();
+  }
+}
+
 function writeAnsi(runtime: Runtime, frame: Frame, now: bigint, options: AnsiOptions,
   write: (bytes: Uint8Array) => void): void {
-  if (typeof write !== "function") throw runtime.failure(1);
-  runtime.raw.withArena(arena => {
-    const args = new FrameArguments(runtime, arena);
-    try {
-      const native = args.frame(frame), context = ansiOptions(runtime, arena, options);
-      const handler = args.callback(runtime.raw.callbacks({
-        ArgandOutputWrite(callback) {
-          const bytes = readByteViewBytes(callback.arena, callback.argument(0));
-          synchronousCompositionValue(write(bytes), "ANSI writer must complete synchronously");
-        },
-      }));
-      setNativeField(arena, context, "ArgandAnsiPresenter", "write", handler.function("ArgandOutputWrite"));
-      setNativeField(arena, context, "ArgandAnsiPresenter", "write_context", handler.context);
-      try {
-        arena.result("argand_ansi_present", pointerSlot(arena, context), pointerSlot(arena, native), pointerSlot(arena, 0), timeSlot(arena, now));
-      } catch (error) {
-        const failures = handler.takeErrors();
-        if (failures.length) throw failures[0];
-        throw error;
-      }
-    } finally {
-      args.close();
-    }
+  runtime.raw.withArena(arena => withFrame(runtime, arena, frame, native => withAnsiPresenter(runtime, arena, options, write, presenter =>
+    arena.result("argand_ansi_present", presenter, native, pointerSlot(arena, 0), timeSlot(arena, now)))));
+}
+
+function ownedAnsiDiff(runtime: Runtime): AnsiDiff {
+  const { use, close } = ownedNativeSource(runtime, runtime.raw.withArena(arena => {
+    const out = arena.value("pointer");
+    arena.result("argand_ansi_diff_create", pointerSlot(arena, 0), pointerSlot(arena, out));
+    return arena.pointer(out);
+  }), "argand_ansi_diff_destroy");
+  return Object.freeze<AnsiDiff>({
+    present: (frame, options, write, synchronized = true) => use((arena, diff) => withFrame(runtime, arena, frame, native =>
+      withAnsiPresenter(runtime, arena, options, write, presenter =>
+        arena.result("argand_ansi_diff_present", diff, presenter, native, pointerSlot(arena, 0), boolSlot(arena, synchronized))))),
+    get pending() {
+      return use((arena, diff) => readTruth(arena, arena.call("argand_ansi_diff_pending", diff)));
+    },
+    get stats() {
+      return use((arena, diff) => {
+        const type = "ArgandAnsiDiffStats", out = arena.call("argand_ansi_diff_stats", diff);
+        const big = (name: string) => unsignedNativeField(arena, out, type, name), small = (name: string) => nativeField(arena, out, type, name);
+        return { frames: big("frames"), bytes: big("bytes"), cellsChanged: big("cells_changed"), lastBytes: small("last_bytes"),
+          lastCellsChanged: small("last_cells_changed"), pictures: big("pictures"), pictureBytes: big("picture_bytes"),
+          pictureWay: pictureWays[small("picture_way")] };
+      });
+    },
+    invalidate: () => use((arena, diff) => { arena.call("argand_ansi_diff_invalidate", diff); }),
+    setTolerance: levels => use((arena, diff) => {
+      const near = arena.value("uint8_t");
+      if (toU32(levels) > 255) throw runtime.failure(1);
+      arena.setUnsigned(near, 1, BigInt(levels));
+      arena.result("argand_ansi_diff_set_tolerance", diff, near);
+    }),
+    dropPictures: (options, write) => use((arena, diff) => withAnsiPresenter(runtime, arena, options, write, presenter =>
+      arena.result("argand_ansi_diff_drop_pictures", diff, presenter))),
+    close,
   });
+}
+
+function boundsSlot(arena: RawArena, bounds: Bounds): number {
+  const out = arena.value("ArgandCellRect");
+  writeNativeBounds(arena, out, bounds);
+  return out;
 }
 
 function ownerSlot(arena: RawArena, owner: bigint): number {
   const out = arena.value("ArgandOwnerToken");
   arena.setUnsigned(out, arena.api.size("ArgandOwnerToken"), toU64(owner));
+  return out;
+}
+
+function u32Slot(arena: RawArena, value: number): number {
+  const out = arena.value("uint32_t");
+  arena.setUnsigned(out, 4, BigInt(toU32(value)));
   return out;
 }
 
@@ -6325,6 +8059,23 @@ function graphViewOptions(runtime: Runtime, arena: RawArena, graph: Graph): numb
     }
     setNativeField(arena, address, type, "labels", start);
     setNativeField(arena, address, type, "label_count", count);
+  }
+  if (graph.edgeLooks) {
+    const count = toU32(graph.edgeLooks.length), lookType = "ArgandGraphEdgeLook";
+    if (count > graph.edges.length) throw runtime.failure(1);
+    const start = valueArray(arena, lookType, count), size = arena.api.size(lookType);
+    for (let index = 0; index < count; index++) {
+      const { edge, color, weight, label, pulseUs, pulsePhase, pulseColor } = graph.edgeLooks[index], look = start + size * index;
+      setNativeField(arena, look, lookType, "edge", toU64(edge));
+      if (color !== undefined) setNativeField(arena, look, lookType, "color", packedColor(color));
+      arena.setFloat64(look + arena.api.field(lookType, "weight").offset, weight ?? 0);
+      if (label !== undefined) copyNativeValue(arena, "ArgandByteView", look + arena.api.field(lookType, "label").offset, arena.byteView(label));
+      setNativeField(arena, look, lookType, "pulse_us", toU64(pulseUs ?? 0n));
+      arena.setFloat64(look + arena.api.field(lookType, "pulse_phase").offset, pulsePhase ?? 0);
+      if (pulseColor !== undefined) setNativeField(arena, look, lookType, "pulse_color", packedColor(pulseColor));
+    }
+    setNativeField(arena, address, type, "edge_looks", start);
+    setNativeField(arena, address, type, "edge_look_count", count);
   }
   return pointerSlot(arena, address);
 }
@@ -6616,8 +8367,30 @@ class OwnedOffscreenFrame implements OffscreenFrame {
         lead: nativeCellPoint(arena, out + arena.api.field(type, "lead").offset),
         columns: nativeField(arena, out, type, "glyph_columns"),
         style: readCellStyle(arena, out + arena.api.field(type, "style").offset),
+        link: readByteView(this.#runtime, arena, out + arena.api.field(type, "link").offset),
+        letters: nativeField(arena, out, type, "letters"),
       };
     });
+  }
+
+  links(): readonly LinkRun[] {
+    return this.#call(readLinks);
+  }
+
+  picture(at: Point): PicturePlace | undefined {
+    return this.#call((arena, frame) => readPicture(this.#runtime.raw, arena, frame, at, code => this.#runtime.failure(code)));
+  }
+
+  copy(): OffscreenFrame {
+    return this.#call((arena, frame) => copyFrame(arena, frame, handle => new OwnedOffscreenFrame(this.#runtime, handle)));
+  }
+
+  link(address: Utf8): void {
+    this.#call((arena, frame) => arena.result("argand_frame_link", frame, arena.byteView(address)));
+  }
+
+  letters(letters: number): void {
+    this.#call((arena, frame) => arena.result("argand_frame_letters", frame, u32Slot(arena, letters)));
   }
 
   background(at: Point): CellBackground {
@@ -6836,6 +8609,42 @@ class OwnedSurface implements Surface {
     });
   }
 
+  link(address: Utf8): void {
+    this.#call((arena, view) => arena.result("argand_surface_link", view, arena.byteView(address)));
+  }
+
+  letters(letters: number): void {
+    this.#call((arena, view) => arena.result("argand_surface_letters", view, u32Slot(arena, letters)));
+  }
+
+  picture(bounds: Bounds, picture: Picture, paint: PicturePaint = {}, owner = 0n): void {
+    const failure = (code: number) => this.#runtime.failure(code);
+    this.#call((arena, view) => arena.result("argand_surface_picture", view, boundsSlot(arena, bounds),
+      pointerSlot(arena, pictureHandle(this.#runtime.raw, picture, failure)), picturePaint(arena, paint, failure), ownerSlot(arena, owner)));
+  }
+
+  fillGradient(bounds: Bounds, fill: GradientFill): void {
+    this.#call((arena, view) => arena.result("argand_surface_fill_gradient", view, boundsSlot(arena, bounds), gradientFill(arena, fill)));
+  }
+
+  glass(bounds: Bounds, glass: Glass, owner = 0n): void {
+    this.#call((arena, view) => arena.result("argand_surface_glass", view, boundsSlot(arena, bounds), glassPointer(arena, glass),
+      ownerSlot(arena, owner)));
+  }
+
+  blendFill(bounds: Bounds, color: Color, composite?: CompositeOptions, owner = 0n): void {
+    this.#call((arena, view) => arena.result("argand_surface_blend_fill", view, boundsSlot(arena, bounds), rgbaSlot(arena, color),
+      compositePointer(arena, composite), ownerSlot(arena, owner)));
+  }
+
+  blendCells(bounds: Bounds, cells: readonly BlendedCell[], composite?: CompositeOptions, owner = 0n): void {
+    if (cells.length !== bounds.size.columns * bounds.size.rows) {
+      throw new RangeError(`${bounds.size.columns} by ${bounds.size.rows} cells are not ${cells.length}`);
+    }
+    this.#call((arena, view) => arena.result("argand_surface_blend_cells", view, boundsSlot(arena, bounds), blendedCells(arena, cells),
+      compositePointer(arena, composite), ownerSlot(arena, owner)));
+  }
+
   eraseGlyph(at: Point): void {
     this.#call((arena, view) => arena.result("argand_surface_erase_glyph", view, cellPointSlot(arena, at)));
   }
@@ -6882,6 +8691,7 @@ class OwnedSurface implements Surface {
         arena.setFloat64(out + arena.api.field(type, "opacity").offset, layer.opacity ?? 1);
         const mask = layer.mask;
         if (mask) setNativeField(arena, out, type, "mask", nativeSurfaceMask(arena, mask));
+        if (layer.composite) setNativeField(arena, out, type, "composite", arena.pointer(compositePointer(arena, layer.composite)));
         writeSurfaceOwners(batch, out, type, layer.owners);
       });
     });
@@ -6912,7 +8722,7 @@ class PublishedFrame implements Frame {
   }
 
   cell(at: Point): Cell {
-    return this.useTree(tree => this.runtime.withBuffer(40, out => {
+    return this.useTree(tree => this.runtime.withBuffer(48, out => {
       this.runtime.check(this.runtime.native.argand_wasm_tree_frame_cell(tree, toI32(at.x), toI32(at.y), out));
       const data = this.runtime.view();
       return {
@@ -6921,8 +8731,25 @@ class PublishedFrame implements Frame {
         lead: { x: data.getInt32(out + 16, true), y: data.getInt32(out + 20, true) },
         columns: data.getUint32(out + 24, true),
         style: { foreground: colorAt(data, out + 28), background: colorAt(data, out + 32) },
+        link: this.runtime.decode(data.getUint32(out + 36, true), data.getUint32(out + 40, true)),
+        letters: data.getUint32(out + 44, true),
       };
     }));
+  }
+
+  links(): readonly LinkRun[] {
+    return this.useTree(tree => this.runtime.raw.withArena(arena =>
+      readLinks(arena, arena.call("argand_tree_frame", pointerSlot(arena, tree)))));
+  }
+
+  picture(at: Point): PicturePlace | undefined {
+    return this.useTree(tree => this.runtime.raw.withArena(arena => readPicture(this.runtime.raw, arena,
+      arena.call("argand_tree_frame", pointerSlot(arena, tree)), at, code => this.runtime.failure(code))));
+  }
+
+  copy(): OffscreenFrame {
+    return this.useTree(tree => this.runtime.raw.withArena(arena => copyFrame(arena,
+      arena.call("argand_tree_frame", pointerSlot(arena, tree)), handle => new OwnedOffscreenFrame(this.runtime, handle))));
   }
 }
 
@@ -7268,7 +9095,10 @@ class OwnedTree implements Tree {
     });
   }
 
-  mountLabel(value: Utf8, options: MountOptions = {}, style: Style = defaultStyle): Node {
+  mountLabel(value: Utf8, options: MountOptions = {}, style: Style = defaultStyle, link: Utf8 = "", letters = 0, keys = false): Node {
+    if (link.length || letters || keys) {
+      return this.#mountStock("argand_label_mount", options, arena => [labelOptions(arena, value, style, link, letters, keys)]);
+    }
     return this.#mount(options, (tree, slot, generation, out) => this.runtime.withBytes(value, (address, count) =>
       this.runtime.native.argand_wasm_tree_mount_label(tree, slot, generation, mountFlags(options), address, count,
         packedColor(style.foreground), packedColor(style.background), out)));
@@ -7355,6 +9185,340 @@ class OwnedTree implements Tree {
     this.withNative(scope => scope.arena.result(setter, scope.handle(), scope.node(node), boolSlot(scope.arena, value)));
   }
 
+  mountMenu(menu: MenuOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_menu_mount", options, arena => [menuOptions(arena, menu)]);
+  }
+
+  configureMenu(node: Node, menu: MenuOptions): void {
+    this.withNative(scope => scope.arena.result("argand_menu_configure",
+      scope.handle(), scope.node(node), menuOptions(scope.arena, menu)));
+  }
+
+  openMenuAt(node: Node, x: number, y: number): void {
+    this.withNative(scope => {
+      const point = scope.arena.value("ArgandCellPoint");
+      setNativeField(scope.arena, point, "ArgandCellPoint", "x", x | 0);
+      setNativeField(scope.arena, point, "ArgandCellPoint", "y", y | 0);
+      scope.arena.result("argand_menu_open_at", scope.handle(), scope.node(node), point);
+    });
+  }
+
+  closeMenu(node: Node): void {
+    this.withNative(scope => scope.arena.result("argand_menu_close", scope.handle(), scope.node(node)));
+  }
+
+  menu(node: Node): MenuState {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const type = "ArgandMenuState";
+      const out = arena.value(type);
+      arena.result("argand_menu_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      const highlighted = nativeField(arena, out, type, "highlighted");
+      return { open: nativeField(arena, out, type, "open"), highlighted: highlighted === choiceNone ? undefined : highlighted,
+        active: nativeField(arena, out, type, "active") !== 0 };
+    });
+  }
+
+  mountPaletteCommand(palette: PaletteCommandOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_palette_command_mount", options, arena => [paletteCommandOptions(arena, palette)]);
+  }
+
+  configurePaletteCommand(node: Node, palette: PaletteCommandOptions): void {
+    this.withNative(scope => scope.arena.result("argand_palette_command_configure",
+      scope.handle(), scope.node(node), paletteCommandOptions(scope.arena, palette)));
+  }
+
+  setPaletteQuery(node: Node, query: Utf8): void {
+    this.withNative(scope => scope.arena.result("argand_palette_command_set_query",
+      scope.handle(), scope.node(node), scope.arena.byteView(query)));
+  }
+
+  paletteQuery(node: Node): string {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const out = arena.value("ArgandByteView");
+      arena.result("argand_palette_command_query", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      return readByteView(this.runtime, arena, out);
+    });
+  }
+
+  paletteCommand(node: Node): PaletteCommandState {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const type = "ArgandPaletteCommandState";
+      const out = arena.value(type);
+      arena.result("argand_palette_command_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      const highlighted = nativeField(arena, out, type, "highlighted");
+      return { commands: nativeField(arena, out, type, "commands"), matches: nativeField(arena, out, type, "matches"),
+        highlighted: highlighted === choiceNone ? undefined : highlighted };
+    });
+  }
+
+  paletteMatches(node: Node): number[] {
+    const matches = this.paletteCommand(node).matches;
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const out = arena.value("size_t"), at = arena.value("size_t");
+      const found: number[] = [];
+      for (let rank = 0; rank < matches; rank++) {
+        arena.setUnsigned(at, arena.api.size("size_t"), BigInt(rank));
+        arena.result("argand_palette_command_match", scope.handle(), scope.node(node), at, pointerSlot(arena, out));
+        found.push(Number(arena.unsigned(out, arena.api.size("size_t"))));
+      }
+      return found;
+    });
+  }
+
+  mountTabs(tabs: TabsOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_tabs_mount", options, arena => [tabsOptions(arena, tabs)]);
+  }
+
+  configureTabs(node: Node, tabs: TabsOptions): void {
+    this.withNative(scope => scope.arena.result("argand_tabs_configure",
+      scope.handle(), scope.node(node), tabsOptions(scope.arena, tabs)));
+  }
+
+  selectTab(node: Node, index: number): void {
+    this.withNative(scope => {
+      const arena = scope.arena;
+      const at = arena.value("size_t");
+      arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(index)));
+      arena.result("argand_tabs_select", scope.handle(), scope.node(node), at);
+    });
+  }
+
+  tabs(node: Node): TabsState {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const type = "ArgandTabsState";
+      const out = arena.value(type);
+      arena.result("argand_tabs_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      const highlighted = nativeField(arena, out, type, "highlighted");
+      return { selected: nativeField(arena, out, type, "selected"), hidden: nativeField(arena, out, type, "hidden"),
+        highlighted: highlighted === choiceNone ? undefined : highlighted, open: nativeField(arena, out, type, "open") !== 0 };
+    });
+  }
+
+  mountToasts(toasts: ToastsOptions = {}, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_toasts_mount", options, arena => [toastsOptions(arena, toasts)]);
+  }
+
+  configureToasts(node: Node, toasts: ToastsOptions = {}): void {
+    this.withNative(scope => scope.arena.result("argand_toasts_configure",
+      scope.handle(), scope.node(node), toastsOptions(scope.arena, toasts)));
+  }
+
+  postToast(node: Node, card: NotificationOptions, lasts = 0n): Node {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const time = arena.value("ArgandTimeUs");
+      arena.setUnsigned(time, 8, toU64(lasts));
+      const out = arena.value("ArgandNodeId");
+      arena.result("argand_toasts_post", scope.handle(), scope.node(node), notificationOptions(this.runtime, arena, card),
+        time, pointerSlot(arena, out));
+      return scope.adopt(out);
+    });
+  }
+
+  toasts(node: Node): ToastsState {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const type = "ArgandToastsState";
+      const out = arena.value(type);
+      arena.result("argand_toasts_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      return { shown: nativeField(arena, out, type, "shown"), waiting: nativeField(arena, out, type, "waiting") };
+    });
+  }
+
+  mountPages(pages: PagesOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_pages_mount", options, arena => [pagesOptions(arena, pages)]);
+  }
+
+  configurePages(node: Node, pages: PagesOptions): void {
+    this.withNative(scope => scope.arena.result("argand_pages_configure",
+      scope.handle(), scope.node(node), pagesOptions(scope.arena, pages)));
+  }
+
+  setPage(node: Node, page: number): void {
+    this.withNative(scope => {
+      const arena = scope.arena;
+      const at = arena.value("size_t");
+      arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(page)));
+      arena.result("argand_pages_set", scope.handle(), scope.node(node), at);
+    });
+  }
+
+  pages(node: Node): PagesState {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const type = "ArgandPagesState";
+      const out = arena.value(type);
+      arena.result("argand_pages_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      return { current: nativeField(arena, out, type, "current"), count: nativeField(arena, out, type, "count") };
+    });
+  }
+
+  mountBreadcrumb(breadcrumb: BreadcrumbOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_breadcrumb_mount", options, arena => [breadcrumbOptions(arena, breadcrumb)]);
+  }
+
+  configureBreadcrumb(node: Node, breadcrumb: BreadcrumbOptions): void {
+    this.withNative(scope => scope.arena.result("argand_breadcrumb_configure",
+      scope.handle(), scope.node(node), breadcrumbOptions(scope.arena, breadcrumb)));
+  }
+
+  breadcrumb(node: Node): BreadcrumbState {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const type = "ArgandBreadcrumbState";
+      const out = arena.value(type);
+      arena.result("argand_breadcrumb_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      const highlighted = nativeField(arena, out, type, "highlighted");
+      return { current: nativeField(arena, out, type, "current"), hiddenFrom: nativeField(arena, out, type, "hidden_from"),
+        hiddenTo: nativeField(arena, out, type, "hidden_to"), highlighted: highlighted === choiceNone ? undefined : highlighted,
+        open: nativeField(arena, out, type, "open") !== 0 };
+    });
+  }
+
+  mountAccordion(accordion: AccordionOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_accordion_mount", options, arena => [accordionOptions(arena, accordion)]);
+  }
+
+  configureAccordion(node: Node, accordion: AccordionOptions): void {
+    this.withNative(scope => scope.arena.result("argand_accordion_configure",
+      scope.handle(), scope.node(node), accordionOptions(scope.arena, accordion)));
+  }
+
+  setSection(node: Node, index: number, open: boolean): void {
+    this.withNative(scope => {
+      const arena = scope.arena;
+      const at = arena.value("size_t");
+      arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(index)));
+      arena.result("argand_accordion_set", scope.handle(), scope.node(node), at, boolSlot(arena, open));
+    });
+  }
+
+  sectionOpen(node: Node, index: number): boolean {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const at = arena.value("size_t"), out = arena.value("_Bool");
+      arena.setUnsigned(at, arena.api.size("size_t"), BigInt(toU32(index)));
+      arena.result("argand_accordion_is_open", scope.handle(), scope.node(node), at, pointerSlot(arena, out));
+      return arena.unsigned(out, arena.api.size("_Bool")) !== 0n;
+    });
+  }
+
+  accordion(node: Node): AccordionState {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const type = "ArgandAccordionState";
+      const out = arena.value(type);
+      arena.result("argand_accordion_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      return { current: nativeField(arena, out, type, "current"), opened: nativeField(arena, out, type, "opened") };
+    });
+  }
+
+  mountSlider(slider: SliderOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_slider_mount", options, arena => [sliderOptions(arena, slider)]);
+  }
+
+  configureSlider(node: Node, slider: SliderOptions): void {
+    this.withNative(scope => scope.arena.result("argand_slider_configure",
+      scope.handle(), scope.node(node), sliderOptions(scope.arena, slider)));
+  }
+
+  setSlider(node: Node, value: number, high: number = value): void {
+    this.withNative(scope => {
+      const arena = scope.arena;
+      const low = arena.value("double"), top = arena.value("double");
+      arena.setFloat64(low, value);
+      arena.setFloat64(top, high);
+      arena.result("argand_slider_set", scope.handle(), scope.node(node), low, top);
+    });
+  }
+
+  slider(node: Node): SliderState {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const type = "ArgandSliderState";
+      const out = arena.value(type);
+      arena.result("argand_slider_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      return { value: arena.float64(out + arena.api.field(type, "value").offset),
+        high: arena.float64(out + arena.api.field(type, "high").offset), thumb: nativeField(arena, out, type, "thumb"),
+        held: nativeField(arena, out, type, "dragged"), typing: nativeField(arena, out, type, "typing") !== 0 };
+    });
+  }
+
+  mountSplit(split: SplitOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_split_mount", options, arena => [splitOptions(arena, split)]);
+  }
+
+  configureSplit(node: Node, split: SplitOptions): void {
+    this.withNative(scope => scope.arena.result("argand_split_configure",
+      scope.handle(), scope.node(node), splitOptions(scope.arena, split)));
+  }
+
+  setSplit(node: Node, shares: readonly number[]): void {
+    this.withNative(scope => {
+      const arena = scope.arena;
+      const list = shares.length ? arena.allocate(shares.length * 8) : 0;
+      shares.forEach((share, index) => arena.setFloat64(list + index * 8, share));
+      arena.result("argand_split_set", scope.handle(), scope.node(node), pointerSlot(arena, list), sizeSlot(arena, shares.length));
+    });
+  }
+
+  split(node: Node): SplitState {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const type = "ArgandSplitState";
+      const out = arena.value(type);
+      arena.result("argand_split_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      const held = nativeField(arena, out, type, "dragged");
+      return { parts: nativeField(arena, out, type, "parts"), edge: nativeField(arena, out, type, "edge"),
+        held: held === choiceNone ? undefined : held };
+    });
+  }
+
+  mountTooltips(tooltips: TooltipOptions = {}, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_tooltips_mount", { hitTestable: true, ...options, focusable: false },
+      arena => [tooltipOptions(arena, tooltips)]);
+  }
+
+  configureTooltips(node: Node, tooltips: TooltipOptions): void {
+    this.withNative(scope => scope.arena.result("argand_tooltips_configure",
+      scope.handle(), scope.node(node), tooltipOptions(scope.arena, tooltips)));
+  }
+
+  setTooltip(host: Node, node: Node, text: Utf8): void {
+    this.withNative(scope => scope.arena.result("argand_tooltip_set",
+      scope.handle(), scope.node(host), scope.node(node), scope.arena.byteView(text)));
+  }
+
+  tooltips(node: Node): TooltipState {
+    return this.withNative(scope => {
+      const arena = scope.arena;
+      const type = "ArgandTooltipState";
+      const out = arena.value(type);
+      arena.result("argand_tooltips_get", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      return { showing: this.#intentSource(arena, out + arena.api.field(type, "showing").offset),
+        waiting: this.#intentSource(arena, out + arena.api.field(type, "waiting").offset),
+        tips: nativeField(arena, out, type, "tips") };
+    });
+  }
+
+  splitSizes(node: Node): number[] {
+    return this.withNative(scope => {
+      const arena = scope.arena, sizeT = arena.api.size("size_t");
+      const count = arena.value("size_t");
+      arena.result("argand_split_sizes", scope.handle(), scope.node(node), pointerSlot(arena, 0), sizeSlot(arena, 0), pointerSlot(arena, count));
+      const parts = Number(arena.unsigned(count, sizeT));
+      if (parts === 0) return [];
+      const list = arena.allocate(parts * 4);
+      arena.result("argand_split_sizes", scope.handle(), scope.node(node), pointerSlot(arena, list), sizeSlot(arena, parts), pointerSlot(arena, count));
+      return Array.from({ length: parts }, (_, index) => Number(arena.unsigned(list + index * 4, 4)));
+    });
+  }
+
   mountChoice(choice: ChoiceOptions, options: MountOptions = {}): Node {
     return this.#mountStock("argand_choice_mount", options, arena => [choiceOptions(arena, choice)]);
   }
@@ -7382,6 +9546,184 @@ class OwnedTree implements Tree {
       const index = arena.value("size_t");
       arena.setUnsigned(index, arena.api.size("size_t"), BigInt(choiceIndex(selected)));
       arena.result("argand_choice_set", scope.handle(), scope.node(node), index);
+    });
+  }
+
+  mountTable(table: TableOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_table_mount", options, arena => [tableOptions(arena, table)]);
+  }
+
+  configureTable(node: Node, table: TableOptions): void {
+    this.withNative(scope => scope.arena.result("argand_table_configure",
+      scope.handle(), scope.node(node), tableOptions(scope.arena, table)));
+  }
+
+  setTable(node: Node, state: TableState): void {
+    this.withNative(scope => scope.arena.result("argand_table_set",
+      scope.handle(), scope.node(node), tableState(scope.arena, state)));
+  }
+
+  table(node: Node): TableView {
+    return this.withNative(scope => {
+      const arena = scope.arena, type = "ArgandTableView", stateType = "ArgandTableState";
+      const out = arena.value(type);
+      arena.result("argand_table_view", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      const state = out + arena.api.field(type, "state").offset;
+      const selected = nativeField(arena, state, stateType, "selected");
+      const order = state + arena.api.field(stateType, "sort").offset;
+      return { firstRow: nativeField(arena, out, type, "first_row"), visibleRows: nativeField(arena, out, type, "visible_rows"),
+        rows: nativeField(arena, out, type, "rows"), sorting: nativeField(arena, out, type, "sorting") !== 0,
+        state: { selected: selected === choiceNone ? undefined : selected, firstRow: nativeField(arena, state, stateType, "first_row"),
+          sort: { order: tableOrders[nativeField(arena, order, "ArgandTableSort", "order")],
+            column: nativeField(arena, order, "ArgandTableSort", "column") },
+          column: nativeField(arena, state, stateType, "column"), firstColumn: nativeField(arena, state, stateType, "first_column") } };
+    });
+  }
+
+  tableRow(node: Node, index: number): number {
+    return this.withNative(scope => {
+      const arena = scope.arena, at = arena.value("uint32_t"), out = arena.value("uint32_t");
+      arena.setUnsigned(at, 4, BigInt(toU32(index)));
+      arena.result("argand_table_row", scope.handle(), scope.node(node), at, pointerSlot(arena, out));
+      return Number(arena.unsigned(out, 4));
+    });
+  }
+
+  resizeTableColumn(node: Node, column: number, width: number): void {
+    this.withNative(scope => scope.arena.result("argand_table_resize", scope.handle(), scope.node(node),
+      enumSlot(scope.arena, "uint32_t", column), enumSlot(scope.arena, "uint32_t", width)));
+  }
+
+  tableWidths(node: Node, count: number): readonly number[] {
+    return this.withNative(scope => {
+      const arena = scope.arena, out = arena.allocate(4 * Math.max(toU32(count), 1));
+      arena.result("argand_table_widths", scope.handle(), scope.node(node), pointerSlot(arena, out),
+        enumSlot(arena, "uint32_t", count));
+      return Array.from({ length: count }, (_, index) => Number(arena.unsigned(out + 4 * index, 4)));
+    });
+  }
+
+  mountLanes(lanes: LanesOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_lanes_mount", options, arena => [lanesOptions(arena, lanes)]);
+  }
+
+  configureLanes(node: Node, lanes: LanesOptions): void {
+    this.withNative(scope => scope.arena.result("argand_lanes_configure",
+      scope.handle(), scope.node(node), lanesOptions(scope.arena, lanes)));
+  }
+
+  setLanes(node: Node, state: LanesState): void {
+    this.withNative(scope => scope.arena.result("argand_lanes_set", scope.handle(), scope.node(node), lanesState(scope.arena, state)));
+  }
+
+  lanes(node: Node): LanesView {
+    return this.withNative(scope => lanesView(scope.arena, scope.handle(), scope.node(node)));
+  }
+
+  laneMarkPlace(node: Node, mark: number): CellRect | undefined {
+    return this.withNative(scope => laneMarkPlace(scope.arena, scope.handle(), scope.node(node), mark));
+  }
+
+  mountDiff(diff: DiffViewOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_diff_view_mount", options, arena => [diffViewOptions(arena, diff)]);
+  }
+
+  configureDiff(node: Node, diff: DiffViewOptions): void {
+    this.withNative(scope => scope.arena.result("argand_diff_view_configure",
+      scope.handle(), scope.node(node), diffViewOptions(scope.arena, diff)));
+  }
+
+  setDiff(node: Node, state: DiffState): void {
+    this.withNative(scope => scope.arena.result("argand_diff_view_set", scope.handle(), scope.node(node), diffState(scope.arena, state)));
+  }
+
+  foldDiff(node: Node, section?: number, folded = true): void {
+    this.withNative(scope => scope.arena.result("argand_diff_view_fold", scope.handle(), scope.node(node),
+      enumSlot(scope.arena, "uint32_t", section ?? choiceNone), boolSlot(scope.arena, folded)));
+  }
+
+  diffFolded(node: Node, section: number): boolean {
+    return this.withNative(scope => {
+      const arena = scope.arena, out = boolSlot(arena, false);
+      arena.result("argand_diff_view_folded", scope.handle(), scope.node(node), enumSlot(arena, "uint32_t", section),
+        pointerSlot(arena, out));
+      return arena.unsigned(out, 1) !== 0n;
+    });
+  }
+
+  diff(node: Node): DiffShown {
+    return this.withNative(scope => readDiffShown(scope.arena, scope.handle(), scope.node(node)));
+  }
+
+  /** The difference of a view, borrowed for the call. */
+  #shownDiff<T>(node: Node, read: (arena: RawArena, diff: number) => T): T {
+    return this.withNative(scope => {
+      const arena = scope.arena, out = arena.value("pointer");
+      arena.result("argand_diff_view_diff", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      return read(arena, arena.pointer(out));
+    });
+  }
+
+  diffLines(node: Node, first?: number, count?: number): readonly DiffLine[] {
+    return this.#shownDiff(node, (arena, diff) => readDiffLines(arena, diff, first, count));
+  }
+
+  diffSections(node: Node): readonly DiffSection[] {
+    return this.#shownDiff(node, readDiffSections);
+  }
+
+  mountTerminal(terminal: TerminalViewOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_terminal_view_mount", options, arena => [terminalViewOptions(arena, terminal)]);
+  }
+
+  configureTerminal(node: Node, terminal: TerminalViewOptions): void {
+    this.withNative(scope => scope.arena.result("argand_terminal_view_configure",
+      scope.handle(), scope.node(node), terminalViewOptions(scope.arena, terminal)));
+  }
+
+  terminalShown(node: Node): TerminalShown {
+    return this.withNative(scope => readTerminalShown(scope.arena, scope.handle(), scope.node(node)));
+  }
+
+  scrollTerminal(node: Node, line?: number): void {
+    this.withNative(scope => scope.arena.result("argand_terminal_view_scroll", scope.handle(), scope.node(node),
+      terminalLineSlot(scope.arena, line)));
+  }
+
+  selectTerminal(node: Node, range?: TerminalRange): void {
+    this.withNative(scope => scope.arena.result("argand_terminal_view_select", scope.handle(), scope.node(node),
+      range ? terminalRange(scope.arena, range) : pointerSlot(scope.arena, 0)));
+  }
+
+  mountCode(code: CodeOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_code_mount", options, arena => [codeOptions(arena, code)]);
+  }
+
+  configureCode(node: Node, code: CodeOptions): void {
+    this.withNative(scope => scope.arena.result("argand_code_configure", scope.handle(), scope.node(node), codeOptions(scope.arena, code)));
+  }
+
+  mountMarkdown(markdown: MarkdownOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_markdown_mount", options, arena => [markdownOptions(arena, markdown)]);
+  }
+
+  configureMarkdown(node: Node, markdown: MarkdownOptions): void {
+    this.withNative(scope => scope.arena.result("argand_markdown_configure", scope.handle(), scope.node(node), markdownOptions(scope.arena, markdown)));
+  }
+
+  setMarkdown(node: Node, text: Utf8, open = false): void {
+    this.withNative(scope => scope.arena.result("argand_markdown_set", scope.handle(), scope.node(node), scope.arena.byteView(text), boolSlot(scope.arena, open)));
+  }
+
+  appendMarkdown(node: Node, more: Utf8, open = false): void {
+    this.withNative(scope => scope.arena.result("argand_markdown_append", scope.handle(), scope.node(node), scope.arena.byteView(more), boolSlot(scope.arena, open)));
+  }
+
+  markdown(node: Node): MarkdownView {
+    return this.withNative(scope => {
+      const arena = scope.arena, type = "ArgandMarkdownView", out = arena.value(type);
+      arena.result("argand_markdown_view", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      return { bytes: nativeField(arena, out, type, "bytes"), blocks: nativeField(arena, out, type, "blocks"), open: Boolean(nativeField(arena, out, type, "open")) };
     });
   }
 
@@ -7521,6 +9863,16 @@ class OwnedTree implements Tree {
 
   setPanel(node: Node, panel: PanelOptions): void {
     this.#setWithCallbacks("argand_panel_set", "options", node, (arena, keep) => [this.#panelRecord(arena, panel, keep)]);
+  }
+
+  mountGlassPanel(panel: PanelOptions, glass: Glass, options: MountOptions = {}): Node {
+    return this.#mountWithCallbacks("argand_glass_panel_mount", "options", options, (arena, keep) =>
+      [glassPanelPointer(arena, this.#panelRecord(arena, panel, keep), glass)]);
+  }
+
+  setGlassPanel(node: Node, panel: PanelOptions, glass: Glass): void {
+    this.#setWithCallbacks("argand_glass_panel_set", "options", node, (arena, keep) =>
+      [glassPanelPointer(arena, this.#panelRecord(arena, panel, keep), glass)]);
   }
 
   #panelRecord(arena: RawArena, panel: PanelOptions, keep: (registration: Registration) => void): number {
@@ -7774,6 +10126,49 @@ class OwnedTree implements Tree {
       paintColorSlot(scope.arena, color)));
   }
 
+  mountGradientFill(fill: GradientFill, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_gradient_fill_mount", options, arena => [gradientFill(arena, fill)]);
+  }
+
+  configureGradientFill(node: Node, fill: GradientFill): void {
+    this.withNative(scope => scope.arena.result("argand_gradient_fill_set", scope.handle(), scope.node(node),
+      gradientFill(scope.arena, fill)));
+  }
+
+  mountGradientText(text: GradientText, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_gradient_text_mount", options, arena => [gradientTextOptions(arena, text)]);
+  }
+
+  configureGradientText(node: Node, text: GradientText): void {
+    this.withNative(scope => scope.arena.result("argand_gradient_text_set", scope.handle(), scope.node(node),
+      gradientTextOptions(scope.arena, text)));
+  }
+
+  get terminalColors(): Required<TerminalColors> {
+    return this.withNative(scope => treeTerminalColors(scope.arena, scope.handle()));
+  }
+
+  set terminalColors(colors: TerminalColors) {
+    this.withNative(scope => setTreeTerminalColors(scope.arena, scope.handle(), colors));
+  }
+
+  mountPicture(view: PictureViewOptions, options: MountOptions = {}): Node {
+    return this.#mountStock("argand_picture_view_mount", options, arena => [pictureView(this.runtime.raw, arena, view, code => this.runtime.failure(code))]);
+  }
+
+  configurePicture(node: Node, view: PictureViewOptions): void {
+    this.withNative(scope => scope.arena.result("argand_picture_view_set", scope.handle(), scope.node(node),
+      pictureView(this.runtime.raw, scope.arena, view, code => this.runtime.failure(code))));
+  }
+
+  get cellPixels(): Size {
+    return this.withNative(scope => treeCellPixels(scope.arena, scope.handle()));
+  }
+
+  set cellPixels(cell: Size) {
+    this.withNative(scope => setTreeCellPixels(scope.arena, scope.handle(), cell));
+  }
+
   get glyphStyle(): GlyphStyle {
     return this.withNative(scope => glyphStyles[Number(scope.arena.unsigned(
       scope.arena.call("argand_tree_glyph_style", scope.handle()), scope.arena.api.size("ArgandGlyphStyle")))]);
@@ -8010,6 +10405,53 @@ class OwnedTree implements Tree {
     });
   }
 
+  #popover(scope: RawTree, popover: PopoverOptions): number {
+    const arena = scope.arena, type = "ArgandPopoverOptions", record = arena.value(type);
+    if (popover.anchor) copyNativeValue(arena, "ArgandNodeId", record + arena.api.field(type, "anchor").offset, scope.node(popover.anchor));
+    if (popover.at) writeNativeBounds(arena, record + arena.api.field(type, "at").offset, popover.at);
+    const size = record + arena.api.field(type, "size").offset;
+    setNativeField(arena, size, "ArgandCellSize", "columns", toU32(popover.size?.columns ?? 0));
+    setNativeField(arena, size, "ArgandCellSize", "rows", toU32(popover.size?.rows ?? 0));
+    const side = placeSides.indexOf(popover.side ?? "below"), align = placeAligns.indexOf(popover.align ?? "start");
+    setNativeField(arena, record, type, "side", side < 0 ? 0xffffffff : side);
+    setNativeField(arena, record, type, "align", align < 0 ? 0xffffffff : align);
+    setNativeField(arena, record, type, "stay", popover.stay ? 1 : 0);
+    return pointerSlot(arena, record);
+  }
+
+  pushPopover(stack: Node, popover: PopoverOptions = {}): Node {
+    return this.withNative(scope => {
+      const out = scope.arena.value("ArgandNodeId");
+      scope.arena.result("argand_popover_push", scope.handle(), scope.node(stack), this.#popover(scope, popover),
+        pointerSlot(scope.arena, out));
+      return scope.adopt(out);
+    });
+  }
+
+  setPopover(popover: Node, options: PopoverOptions): void {
+    this.withNative(scope => scope.arena.result("argand_popover_set", scope.handle(), scope.node(popover),
+      this.#popover(scope, options)));
+  }
+
+  popoverPlaced(popover: Node): Placed | undefined {
+    return this.withNative(scope => {
+      const arena = scope.arena, out = arena.value("ArgandPlaced");
+      const status = arena.call("argand_popover_placed", scope.handle(), scope.node(popover), pointerSlot(arena, out));
+      const code = Number(arena.unsigned(status, arena.api.size("ArgandResult"))) | 0;
+      if (code === 2) return undefined;   /* out of range: placed nowhere */
+      this.runtime.check(code);
+      const at = out + arena.api.field("ArgandPlaced", "rect").offset;
+      const origin = at + arena.api.field("ArgandCellRect", "origin").offset, extent = at + arena.api.field("ArgandCellRect", "size").offset;
+      return {
+        rect: { x: nativeField(arena, origin, "ArgandCellPoint", "x", true), y: nativeField(arena, origin, "ArgandCellPoint", "y", true),
+          columns: nativeField(arena, extent, "ArgandCellSize", "columns"), rows: nativeField(arena, extent, "ArgandCellSize", "rows") },
+        side: placeSides[nativeField(arena, out, "ArgandPlaced", "side")],
+        moved: nativeField(arena, out, "ArgandPlaced", "moved") !== 0,
+        smaller: nativeField(arena, out, "ArgandPlaced", "smaller") !== 0,
+      };
+    });
+  }
+
   modalTop(stack: Node): Node | undefined {
     return this.withNative(scope => {
       const arena = scope.arena, out = arena.value("ArgandNodeId");
@@ -8025,6 +10467,61 @@ class OwnedTree implements Tree {
 
   setModelView(node: Node, view: ModelViewOptions): void {
     this.#setWithCallbacks("argand_model_view_set", "options", node, (arena, keep) => [this.#modelViewRecord(arena, view, keep)]);
+  }
+
+  mountPins(pins: PinsOptions = {}, options: MountOptions = {}): Node {
+    requireSpatial(this.runtime);
+    return this.#mountStock("argand_pins_mount", options, arena => [this.#pinsRecord(arena, pins)]);
+  }
+
+  setPins(node: Node, pins: PinsOptions): void {
+    requireSpatial(this.runtime);
+    this.withNative(scope => scope.arena.result("argand_pins_set", scope.handle(), scope.node(node),
+      this.#pinsRecord(scope.arena, pins)));
+  }
+
+  mountPin(pins: Node, pin: Pin, options: Omit<MountOptions, "parent"> = {}): Node {
+    requireSpatial(this.runtime);
+    return this.#mountStock("argand_pin_mount", { ...options, parent: pins }, arena => [this.#pinRecord(arena, pin)]);
+  }
+
+  setPin(node: Node, pin: Pin): void {
+    requireSpatial(this.runtime);
+    this.withNative(scope => scope.arena.result("argand_pin_set", scope.handle(), scope.node(node),
+      this.#pinRecord(scope.arena, pin)));
+  }
+
+  pinReport(node: Node): PinReport {
+    requireSpatial(this.runtime);
+    return this.withNative(scope => {
+      const arena = scope.arena, type = "ArgandPinReport", out = arena.value(type);
+      arena.result("argand_pin_report", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      const state = pinStates[nativeField(arena, out, type, "state")];
+      return { state, depth: arena.float64(out + arena.api.field(type, "depth").offset),
+        ...(state === "shown" ? { at: nativeBounds(arena, out + arena.api.field(type, "at").offset),
+          side: placeSides[nativeField(arena, out, type, "side")] } : {}) };
+    });
+  }
+
+  #pinsRecord(arena: RawArena, pins: PinsOptions): number {
+    const type = "ArgandPinsOptions", record = arena.value(type);
+    setNativeField(arena, record, type, "gap", toU32(pins.gap ?? 0));
+    setNativeField(arena, record, type, "crowd", pins.crowd ? 1 : 0);
+    return pointerSlot(arena, record);
+  }
+
+  #pinRecord(arena: RawArena, pin: Pin): number {
+    const type = "ArgandPin", record = arena.value(type);
+    const point = record + arena.api.field(type, "point").offset;
+    for (const axis of ["x", "y", "z"] as const)
+      arena.setFloat64(point + arena.api.field("ArgandVec3", axis).offset, pin.point?.[axis] ?? 0);
+    arena.setUnsigned(record + arena.api.field(type, "node").offset, 8, toU64(pin.node ?? 0n));
+    setNativeField(arena, record, type, "rank", toI32(pin.rank ?? 0));
+    for (const flag of ["world", "through", "over"] as const) setNativeField(arena, record, type, flag, pin[flag] ? 1 : 0);
+    const side = placeSides.indexOf(pin.side ?? "below"), align = placeAligns.indexOf(pin.align ?? "start");
+    setNativeField(arena, record, type, "side", side < 0 ? 0xffffffff : side);
+    setNativeField(arena, record, type, "align", align < 0 ? 0xffffffff : align);
+    return pointerSlot(arena, record);
   }
 
   modelViewHit(node: Node, cell: Point): SpatialCellHit | undefined {
@@ -8092,6 +10589,12 @@ class OwnedTree implements Tree {
         setNativeField(lasting, options, type, kind === "lines" ? "line_count" : "point_count", items.length);
       }
       if (view.layers !== undefined) setNativeField(lasting, options, type, "layers", toU32(view.layers));
+      if (view.mirror) {
+        const mirror = field("mirror"), kind = "ArgandModelMirror";
+        setRealField(lasting, mirror, kind, "strength", view.mirror.strength);
+        if (view.mirror.backdrop) this.#writeNativeNode(lasting, mirror + lasting.api.field(kind, "backdrop").offset,
+          this.#handle, this.#validated(view.mirror.backdrop));
+      }
       if (view.composite) setNativeField(lasting, options, type, "composite",
         lasting.pointer(compositePointer(lasting, view.composite)));
       let shade: RawCallbacks | undefined;
@@ -8198,7 +10701,12 @@ class OwnedTree implements Tree {
     });
   }
 
-  setLabel(node: Node, value: Utf8, style: Style = defaultStyle): void {
+  setLabel(node: Node, value: Utf8, style: Style = defaultStyle, link: Utf8 = "", letters = 0, keys = false): void {
+    if (link.length || letters || keys) {
+      this.withNative(scope => scope.arena.result("argand_label_set", scope.handle(), scope.node(node),
+        labelOptions(scope.arena, value, style, link, letters, keys)));
+      return;
+    }
     this.#withTree(tree => this.runtime.withBytes(value, (address, count) => {
       const id = this.#validated(node);
       this.runtime.check(this.runtime.native.argand_wasm_tree_set_label(tree, id.slot, id.generation, address, count,
@@ -8676,6 +11184,10 @@ class OwnedTree implements Tree {
       toU64(now), toU32(motionCode[motion]))));
   }
 
+  get time(): bigint {
+    return this.#withTree(tree => BigInt.asUintN(64, this.runtime.native.argand_wasm_tree_time(tree)));
+  }
+
   get nextUpdate(): bigint | undefined {
     return this.#withTree(tree => this.runtime.withBuffer(4, out => {
       const next = this.runtime.native.argand_wasm_tree_next_update(tree, out);
@@ -8697,6 +11209,147 @@ class OwnedTree implements Tree {
     }));
   }
 
+  read(options: ReadingOptions = {}): Reading {
+    return this.withNative(scope => readTree(scope.arena, scope.handle(), options,
+      address => this.#nodeFromNative(scope.arena, address)));
+  }
+
+  setName(node: Node, name: Utf8): void {
+    this.withNative(scope => scope.arena.result("argand_tree_set_name", scope.handle(), scope.node(node), scope.arena.byteView(name)));
+  }
+
+  name(node: Node): string {
+    return this.withNative(scope => {
+      const arena = scope.arena, out = arena.value("ArgandByteView");
+      arena.result("argand_tree_name", scope.handle(), scope.node(node), pointerSlot(arena, out));
+      return readText(arena, out);
+    });
+  }
+
+  get keysDown(): KeysDown {
+    return this.#withTree(tree => this.runtime.raw.withArena(arena =>
+      readKeysDown(arena, arena.call("argand_tree_keys_down", pointerSlot(arena, tree)))));
+  }
+
+  get keyReleases(): boolean {
+    return this.#withTree(tree => this.runtime.raw.withArena(arena =>
+      readTruth(arena, arena.call("argand_tree_key_releases", pointerSlot(arena, tree)))));
+  }
+
+  set keyReleases(come: boolean) {
+    this.#withTree(tree => this.#finish(this.runtime.raw.withArena(arena => {
+      return Number(arena.unsigned(arena.call("argand_tree_set_key_releases", pointerSlot(arena, tree), boolSlot(arena, come)), 4));
+    })));
+  }
+
+  get keyHold(): Required<KeyHold> {
+    return this.#withTree(tree => this.runtime.raw.withArena(arena =>
+      readKeyHold(arena, arena.call("argand_tree_key_hold", pointerSlot(arena, tree)))));
+  }
+
+  set keyHold(hold: KeyHold) {
+    this.#withTree(tree => this.#finish(this.runtime.raw.withArena(arena =>
+      Number(arena.unsigned(arena.call("argand_tree_set_key_hold", pointerSlot(arena, tree), keyHoldValue(arena, hold)), 4)))));
+  }
+
+  get fingerWheel(): Required<FingerWheel> {
+    return this.#withTree(tree => this.runtime.raw.withArena(arena =>
+      readFingerWheel(arena, arena.call("argand_tree_finger_wheel", pointerSlot(arena, tree)))));
+  }
+
+  set fingerWheel(wheel: FingerWheel) {
+    this.#withTree(tree => this.#finish(this.runtime.raw.withArena(arena =>
+      Number(arena.unsigned(arena.call("argand_tree_set_finger_wheel", pointerSlot(arena, tree), fingerWheelValue(arena, wheel)), 4)))));
+  }
+
+  letGoKeys(now: bigint): void {
+    this.#withTree(tree => this.#finish(this.runtime.raw.withArena(arena =>
+      Number(arena.unsigned(arena.call("argand_tree_let_go_keys", pointerSlot(arena, tree), timeSlot(arena, now)), 4)))));
+  }
+
+  get copied(): string {
+    return this.#withTree(tree => this.runtime.raw.withArena(arena =>
+      readText(arena, arena.call("argand_tree_copied", pointerSlot(arena, tree)))));
+  }
+
+  copy(value: Utf8): void {
+    this.#withTree(tree => this.runtime.raw.withArena(arena =>
+      arena.result("argand_tree_copy", pointerSlot(arena, tree), arena.byteView(value))));
+  }
+
+  takesText(): boolean {
+    return this.#withTree(tree => this.runtime.raw.withArena(arena =>
+      readTruth(arena, arena.call("argand_tree_takes_text", pointerSlot(arena, tree)))));
+  }
+
+  setTab(node: Node, use: TabUse): void {
+    this.withNative(({ arena, handle, node: slot }) => arena.result("argand_tree_set_tab", handle(), slot(node), tabSlot(arena, use)));
+  }
+
+  tab(node: Node): TabUse {
+    return this.withNative(({ arena, handle, node: slot }) => {
+      const use = arena.call("argand_tree_tab", handle(), slot(node));
+      return Number(arena.unsigned(use, arena.api.size("ArgandTabUse"))) as TabUse;
+    });
+  }
+
+  setFocusReveal(node: Node, reveal?: FocusRevealer): void {
+    this.#withCallbacks("focusReveal", (arena, keep) => {
+      const fn = arena.value("pointer"), user = arena.value("pointer");
+      if (reveal) {
+        const made = focusRevealer(this.hookHost, reveal), callbacks = made.callbacks!;
+        keep(made);
+        arena.setPointer(fn, callbacks.function("ArgandFocusRevealer"));
+        arena.setPointer(user, callbacks.context);
+      }
+      return [fn, user] as const;
+    }, (scope, [fn, user]) => {
+      scope.arena.result("argand_tree_set_focus_reveal", scope.handle(), scope.node(node), fn, user);
+      return node;
+    });
+  }
+
+  setFocusOptions(options: FocusOptions): void {
+    this.withNative(scope => setFocusOptions(scope, options));
+  }
+
+  focusOptions(): Required<FocusOptions> {
+    return this.withNative(focusOptions);
+  }
+
+  focusStop(): FocusedStop | undefined {
+    return this.withNative(focusedStop);
+  }
+
+  stopAt(at: Point): PressedStop | undefined {
+    return this.withNative(scope => stopAt(scope, at));
+  }
+
+  takePressedKey(): PressedKey | undefined {
+    return this.withNative(({ arena, handle }) => takePressedKey(arena, handle()));
+  }
+
+  setFingerSize(cells: Size): void {
+    this.withNative(({ arena, handle }) => setFingerSize(arena, handle(), cells));
+  }
+
+  fingerSize(): Size {
+    return this.withNative(({ arena, handle }) => nativeSize(arena, arena.call("argand_tree_finger_size", handle())));
+  }
+
+  focusByKey(): boolean {
+    return this.withNative(({ arena, handle }) => readTruth(arena, arena.call("argand_tree_focus_by_key", handle())));
+  }
+
+  tabLeaves(reverse = false): boolean {
+    return this.withNative(({ arena, handle }) =>
+      readTruth(arena, arena.call("argand_tree_tab_leaves", handle(), boolSlot(arena, reverse))));
+  }
+
+  focusOutside(): void {
+    this.withNative(({ arena, handle }) => arena.result("argand_tree_focus_outside", handle()));
+  }
+
   capture(pointer: bigint): Node | undefined {
     return this.#withTree(tree => this.runtime.withBuffer(8, out => {
       this.runtime.native.argand_wasm_tree_capture(tree, toU64(pointer), out);
@@ -8705,7 +11358,7 @@ class OwnedTree implements Tree {
   }
 
   dispatch(now: bigint, input: Input, policy: DispatchPolicy = {}): Delivery {
-    return this.#withTree(tree => this.runtime.withBuffer(72, value => {
+    return this.#withTree(tree => this.runtime.withBuffer(inputBytes, value => {
       const text = storeInput(this.runtime, value, now, input);
       const chords = (policy.reserved ?? []).map(chord => [toU32(chord.code), toU32(chord.modifiers ?? 0)] as const);
       return this.runtime.withBytes(text, (bytes, count) => this.runtime.withBuffer(8 * chords.length, reserved => {
@@ -8714,9 +11367,9 @@ class OwnedTree implements Tree {
           entries.setUint32(reserved + index * 8, key, true);
           entries.setUint32(reserved + index * 8 + 4, modifiers, true);
         });
-        return this.runtime.withBuffer(24, out => {
+        return this.runtime.withBuffer(28, out => {
           const status = this.runtime.native.argand_wasm_tree_dispatch(tree, value, bytes, count, reserved,
-            chords.length, Number(Boolean(policy.traverseFocus)), out);
+            chords.length, Number(Boolean(policy.traverseFocus)), Number(Boolean(policy.clipboard)), out);
           const data = this.runtime.view();
           const delivery: Delivery = {
             admitted: data.getUint32(out, true) !== 0,
@@ -8724,6 +11377,7 @@ class OwnedTree implements Tree {
             reserved: data.getUint32(out + 12, true) !== 0,
             consumed: data.getUint32(out + 16, true) !== 0,
             textDelivered: data.getUint32(out + 20, true) !== 0,
+            copied: data.getUint32(out + 24, true) !== 0,
           };
           try {
             this.#finish(status);
@@ -8883,11 +11537,12 @@ function hostCallbacks(getRuntime: () => Runtime) {
         component.layout?.(layout, { columns: columns >>> 0, rows: rows >>> 0 });
       });
     },
-    update(id: number, now: bigint, elapsed: bigint, motion: number, out: number): number {
+    update(id: number, now: bigint, elapsed: bigint, motion: number, keys: number, out: number): number {
       const runtime = getRuntime();
       return runtime.invoke(id, "update", component => {
         const reply = component.update?.({ now: BigInt.asUintN(64, now), elapsed: BigInt.asUintN(64, elapsed),
-          motion: motion === 0 ? "full" : "reduced" });
+          motion: motion === 0 ? "full" : "reduced",
+          keys: keys ? runtime.raw.withArena(arena => readKeysDown(arena, keys)) : noKeysDown });
         const next = reply?.next;
         runtime.native.argand_wasm_update_reply(out, toU32(invalidationCode[reply?.invalidate ?? "none"]),
           Number(next !== undefined), toU64(next ?? 0n));
@@ -8956,6 +11611,10 @@ function hostCallbacks(getRuntime: () => Runtime) {
             borrow();
             return kind === EventKind.key ? (observedInput() as Extract<Input, { kind: 0 }>).key : undefined;
           },
+          get keysDown() {
+            borrow();
+            return runtime.raw.withArena(arena => readKeysDown(arena, arena.call("argand_event_keys_down", pointerSlot(arena, context))));
+          },
           get text() {
             borrow();
             if (kind !== EventKind.text && kind !== EventKind.paste) return undefined;
@@ -8975,6 +11634,19 @@ function hostCallbacks(getRuntime: () => Runtime) {
                 pointerSlot(arena, nativeFields), sizeSlot(arena, entries.length));
             }));
           },
+          copy(value) {
+            stage(() => runtime.raw.withArena(arena =>
+              arena.result("argand_event_copy", pointerSlot(arena, context), arena.byteView(value))));
+          },
+          pressKey(key) {
+            stage(() => runtime.raw.withArena(arena => {
+              const type = "ArgandKeyInput", native = arena.value(type);
+              setNativeField(arena, native, type, "key", toU32(key.code));
+              setNativeField(arena, native, type, "modifiers", toU32(key.modifiers ?? 0));
+              setNativeField(arena, native, type, "state", toU32(key.state ?? 0));
+              arena.result("argand_event_press_key", pointerSlot(arena, context), pointerSlot(arena, native));
+            }));
+          },
           applyRules(rules) {
             return stage(() => applyEventRules(runtime, ruleScope, rules));
           },
@@ -8986,9 +11658,14 @@ function hostCallbacks(getRuntime: () => Runtime) {
             writable();
             runtime.native.argand_wasm_event_invalidate(reply, toU32(invalidationCode[reason]));
           },
-          capture(request) {
+          capture(request, yields = "keeps") {
             writable();
             runtime.native.argand_wasm_event_capture(reply, toU32(captureCode[request]));
+            runtime.native.argand_wasm_event_yield(reply, toU32(yieldCode[yields]));
+          },
+          wakeAt(time) {
+            writable();
+            runtime.native.argand_wasm_event_wake(reply, time === undefined ? 0 : 1, toU64(time ?? 0n));
           },
           requestFocus() {
             writable();
@@ -9028,6 +11705,24 @@ function paintView(runtime: Runtime, owner: OwnedTree | undefined, context: numb
       writable();
       return runtime.raw.withArena(arena =>
         nativeBounds(arena, arena.call("argand_paint_clip", pointerSlot(arena, context))));
+    },
+    link(address) {
+      writable();
+      runtime.raw.withArena(arena => arena.result("argand_paint_link", pointerSlot(arena, context), arena.byteView(address)));
+    },
+    letters(letters) {
+      writable();
+      runtime.raw.withArena(arena => arena.result("argand_paint_letters", pointerSlot(arena, context), u32Slot(arena, letters)));
+    },
+    stop(stop) {
+      writable();
+      runtime.raw.withArena(arena => arena.result("argand_paint_stop", pointerSlot(arena, context), stopSlot(arena, stop)));
+    },
+    picture(bounds, picture, paint = {}) {
+      writable();
+      const failure = (code: number) => runtime.failure(code);
+      runtime.raw.withArena(arena => arena.result("argand_paint_picture", pointerSlot(arena, context), boundsSlot(arena, bounds),
+        pointerSlot(arena, pictureHandle(runtime.raw, picture, failure)), picturePaint(arena, paint, failure)));
     },
     eraseGlyph(at) {
       writable();
@@ -9255,7 +11950,11 @@ export async function loadArgand(source: BufferSource | WebAssembly.Module): Pro
     ...surfaceTransportSimulation(runtime.raw, code => runtime.failure(code)),
     ...bodySimulation(runtime.raw, code => runtime.failure(code)),
     ...cellLayerBindings(runtime.raw, code => runtime.failure(code)),
+    ...rowSourceBindings(runtime.raw, code => runtime.failure(code)),
+    ...diffBindings(runtime.raw, code => runtime.failure(code)),
+    ...terminalBindings(runtime.raw, code => runtime.failure(code)),
     ...assetBindings(runtime.raw, code => runtime.failure(code)),
+    ...pictureBindings(runtime.raw, code => runtime.failure(code), imageView),
     ...paletteBindings(runtime.raw, code => runtime.failure(code)),
     ...colorPickerBindings(runtime.raw),
     ...depositBindings(runtime.raw, code => runtime.failure(code),
@@ -9292,11 +11991,30 @@ export async function loadArgand(source: BufferSource | WebAssembly.Module): Pro
         callError: (native, failures) => new CallError(native instanceof NativeError ? native : null, failures),
         isolate: call => runtime.withoutComponentContext(call),
         paint: (context, borrow, host) => paintView(runtime, undefined, context, borrow, host),
+        frame: (frame, owner, publication, claim) => frameSources.set(frame, { runtime, owner, publication, claim }),
+        ownFrame: address => new OwnedOffscreenFrame(runtime, address),
         sceneTrampoline: kind => runtime.native.argand_wasm_scene_op_trampoline(kind) >>> 0,
         sceneOpSize: runtime.native.argand_wasm_scene_op_size() >>> 0 }, options);
     },
+    createSceneProject(document) {
+      return createSceneProject({ raw: runtime.raw, failure: code => runtime.failure(code),
+        sceneError: (code, explanation) => new SceneError(code, (runtime.failure(code) as NativeError).nativeName, explanation),
+        ownFrame: address => new OwnedOffscreenFrame(runtime, address),
+        prepare: runtime.native.argand_wasm_scene_project_prepare() >>> 0 }, document);
+    },
     glyph(value) {
       return runtime.raw.withArena(arena => checkedGlyph(arena, value));
+    },
+    clipboardKey: key => clipboardKey(runtime.raw, key),
+    focusMark: name => focusMark(runtime.raw, name),
+    keyHints: text => keyHints(runtime.raw, text),
+    keyHintStop: (hint, bounds, section) => keyHintStop(runtime.raw, hint, bounds, section),
+    fingerCells: (cell, pixels) => fingerCells(runtime.raw, cell, pixels),
+    copyToTerminal(value, write, limit = 0) {
+      if (typeof write !== "function") throw runtime.failure(1);
+      const { status, bytes } = clipboardSequence(runtime.raw, value, limit);
+      if (bytes.length) write(bytes);
+      return status;
     },
     glyphRamp(kind) {
       return runtime.raw.withArena(arena => glyphRamp(arena, kind));
@@ -9643,6 +12361,8 @@ export async function loadArgand(source: BufferSource | WebAssembly.Module): Pro
     writeAnsi(frame, now, options, write) {
       writeAnsi(runtime, frame, now, options, write);
     },
+    createAnsiDiff: () => ownedAnsiDiff(runtime),
+    createFingers: options => new Fingers(runtime.raw, options),
     createInputDecoder(options) {
       return runtime.raw.withArena(arena => {
         const out = arena.value("pointer");
@@ -9672,18 +12392,35 @@ export async function loadArgand(source: BufferSource | WebAssembly.Module): Pro
     fitCell(samples, grid, glyphs = []) {
       return runtime.raw.withArena(arena => {
         if (samples.length !== grid.columns * grid.rows || samples.length < 1 || samples.length > 32) throw runtime.failure(1);
-        const stride = arena.api.size("ArgandRgba"), input = valueArray(arena, "ArgandRgba", samples.length);
-        samples.forEach((color, index) => arena.setUnsigned(input + index * stride, stride, BigInt(packedColor(color))));
         const size = arena.value("ArgandCellSize"), sets = arena.value("uint32_t"), out = arena.value("ArgandSampledCell");
         writeNativeSize(arena, size, grid);
-        const bits = glyphs.reduce((all, set) => {
-          const bit = { quadrants: 1, sextants: 2, octants: 4, eighths: 8, wedges: 16, finest: 27, shapes: 32, shades: 64, shapesSextants: 128, glow: 256 }[set];
-          if (bit === undefined) throw runtime.failure(1);
-          return all | bit;
-        }, 0);
-        arena.setUnsigned(sets, 4, BigInt(bits));
-        arena.result("argand_cell_fit", pointerSlot(arena, input), size, sets, pointerSlot(arena, out));
+        arena.setUnsigned(sets, 4, BigInt(cellGlyphs(glyphs)));
+        arena.result("argand_cell_fit", cellSamples(arena, samples), size, sets, pointerSlot(arena, out));
         return sampledCell(runtime, arena, out);
+      });
+    },
+    fitCellFor(samples, grid, options = {}) {
+      return runtime.raw.withArena(arena => {
+        if (samples.length !== grid.columns * grid.rows || samples.length < 1 || samples.length > 32) throw runtime.failure(1);
+        return fitCellFor(arena, samples, grid, options, out => sampledCell(runtime, arena, out));
+      });
+    },
+    cellShape(character, width, height) {
+      const scalar = character.codePointAt(0);
+      if (scalar === undefined) throw runtime.failure(1);
+      return runtime.raw.withArena(arena => {
+        const sides = [width, height].map(side => {
+          if (!Number.isInteger(side) || side < 0 || side > 0xffffffff) throw runtime.failure(1);
+          return u32Slot(arena, side);
+        }) as [number, number];
+        const drawn = arena.value("_Bool"), ask = (coverage: number, capacity: number) =>
+          arena.result("argand_cell_shape", u32Slot(arena, scalar), ...sides, pointerSlot(arena, coverage),
+            pointerSlot(arena, capacity), pointerSlot(arena, drawn));
+        ask(0, 0);
+        if (!arena.read(drawn, 1)[0]) return undefined;
+        const coverage = arena.allocate(width * height);
+        ask(coverage, width * height);
+        return arena.read(coverage, width * height);
       });
     },
     reduceCellSamples(pixels, background, mode, cellRule) {
@@ -9970,6 +12707,120 @@ export async function loadArgand(source: BufferSource | WebAssembly.Module): Pro
           { first: readContinuousPoint(arena, outFirst), last: readContinuousPoint(arena, outLast) };
       });
     },
+    decodeMenuIntent(intent) {
+      return runtime.raw.withArena(arena => {
+        const type = "ArgandIntentView";
+        const native = arena.value(type), out = arena.value("ArgandMenuChosen");
+        setNativeField(arena, native, type, "kind", toU32(intent.kind));
+        const payload = arena.api.field(type, "payload");
+        arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+        arena.result("argand_menu_chosen_decode", native, pointerSlot(arena, out));
+        const id = arena.api.field("ArgandMenuChosen", "id");
+        return { id: arena.unsigned(out + id.offset, id.size), index: nativeField(arena, out, "ArgandMenuChosen", "index") };
+      });
+    },
+    decodeTabsIntent(intent) {
+      return runtime.raw.withArena(arena => {
+        const type = "ArgandIntentView";
+        const native = arena.value(type), out = arena.value("size_t");
+        setNativeField(arena, native, type, "kind", toU32(intent.kind));
+        const payload = arena.api.field(type, "payload");
+        arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+        arena.result("argand_tabs_selected_decode", native, pointerSlot(arena, out));
+        return Number(arena.unsigned(out, arena.api.size("size_t")));
+      });
+    },
+    decodePagesIntent(intent) {
+      return runtime.raw.withArena(arena => {
+        const type = "ArgandIntentView";
+        const native = arena.value(type), out = arena.value("size_t");
+        setNativeField(arena, native, type, "kind", toU32(intent.kind));
+        const payload = arena.api.field(type, "payload");
+        arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+        arena.result("argand_pages_chosen_decode", native, pointerSlot(arena, out));
+        return Number(arena.unsigned(out, arena.api.size("size_t")));
+      });
+    },
+    decodeBreadcrumbIntent(intent) {
+      return runtime.raw.withArena(arena => {
+        const type = "ArgandIntentView";
+        const native = arena.value(type), out = arena.value("size_t");
+        setNativeField(arena, native, type, "kind", toU32(intent.kind));
+        const payload = arena.api.field(type, "payload");
+        arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+        arena.result("argand_breadcrumb_chosen_decode", native, pointerSlot(arena, out));
+        return Number(arena.unsigned(out, arena.api.size("size_t")));
+      });
+    },
+    decodeAccordionIntent(intent) {
+      return runtime.raw.withArena(arena => {
+        const type = "ArgandIntentView", toggled = "ArgandAccordionToggled";
+        const native = arena.value(type), out = arena.value(toggled);
+        setNativeField(arena, native, type, "kind", toU32(intent.kind));
+        const payload = arena.api.field(type, "payload");
+        arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+        arena.result("argand_accordion_toggled_decode", native, pointerSlot(arena, out));
+        return { index: nativeField(arena, out, toggled, "index"), open: nativeField(arena, out, toggled, "open") !== 0 };
+      });
+    },
+    decodeSliderIntent(intent) {
+      return runtime.raw.withArena(arena => {
+        const type = "ArgandIntentView", change = "ArgandSliderChange";
+        const native = arena.value(type), out = arena.value(change);
+        setNativeField(arena, native, type, "kind", toU32(intent.kind));
+        const payload = arena.api.field(type, "payload");
+        arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+        arena.result("argand_slider_change_decode", native, pointerSlot(arena, out));
+        return { value: arena.float64(out + arena.api.field(change, "value").offset),
+          high: arena.float64(out + arena.api.field(change, "high").offset), thumb: nativeField(arena, out, change, "thumb"),
+          done: nativeField(arena, out, change, "done") !== 0 };
+      });
+    },    decodeSplitIntent(intent) {
+      return runtime.raw.withArena(arena => {
+        const type = "ArgandIntentView", move = "ArgandSplitMove";
+        const native = arena.value(type), out = arena.value(move);
+        setNativeField(arena, native, type, "kind", toU32(intent.kind));
+        const payload = arena.api.field(type, "payload");
+        arena.write(native + payload.offset, arena.read(arena.byteView(intent.payload), payload.size));
+        arena.result("argand_split_move_decode", native, pointerSlot(arena, out));
+        return { edge: nativeField(arena, out, move, "edge"), at: nativeField(arena, out, move, "at"),
+          done: nativeField(arena, out, move, "done") !== 0 };
+      });
+    },
+
+    place(anchor, columns, rows, area, wanted = "below", align = "start") {
+      return runtime.raw.withArena(arena => {
+        const rect = (r: CellRect) => {
+          const at = arena.value("ArgandCellRect");
+          const origin = arena.api.field("ArgandCellRect", "origin").offset, size = arena.api.field("ArgandCellRect", "size").offset;
+          setNativeField(arena, at + origin, "ArgandCellPoint", "x", r.x | 0);
+          setNativeField(arena, at + origin, "ArgandCellPoint", "y", r.y | 0);
+          setNativeField(arena, at + size, "ArgandCellSize", "columns", toU32(r.columns));
+          setNativeField(arena, at + size, "ArgandCellSize", "rows", toU32(r.rows));
+          return at;
+        };
+        const size = arena.value("ArgandCellSize");
+        setNativeField(arena, size, "ArgandCellSize", "columns", toU32(columns));
+        setNativeField(arena, size, "ArgandCellSize", "rows", toU32(rows));
+        const out = arena.value("ArgandPlaced");
+        const choice = (type: string, index: number) => {
+          const at = arena.value(type);
+          arena.setUnsigned(at, arena.api.size(type), BigInt(index < 0 ? 0xffffffff : index));
+          return at;
+        };
+        arena.result("argand_place", rect(anchor), size, rect(area), choice("ArgandPlaceSide", placeSides.indexOf(wanted)),
+          choice("ArgandAlign", placeAligns.indexOf(align)), pointerSlot(arena, out));
+        const at = out + arena.api.field("ArgandPlaced", "rect").offset;
+        const origin = at + arena.api.field("ArgandCellRect", "origin").offset, extent = at + arena.api.field("ArgandCellRect", "size").offset;
+        return {
+          rect: { x: nativeField(arena, origin, "ArgandCellPoint", "x", true), y: nativeField(arena, origin, "ArgandCellPoint", "y", true),
+            columns: nativeField(arena, extent, "ArgandCellSize", "columns"), rows: nativeField(arena, extent, "ArgandCellSize", "rows") },
+          side: placeSides[nativeField(arena, out, "ArgandPlaced", "side")],
+          moved: nativeField(arena, out, "ArgandPlaced", "moved") !== 0,
+          smaller: nativeField(arena, out, "ArgandPlaced", "smaller") !== 0,
+        };
+      });
+    },
     decodeControlIntent(intent) {
       return runtime.raw.withArena(arena => {
         const type = "ArgandIntentView";
@@ -10007,6 +12858,16 @@ export async function loadArgand(source: BufferSource | WebAssembly.Module): Pro
         return graphHit(arena, out);
       });
     },
+    decodeTableIntent: intent => runtime.raw.withArena(arena => {
+      const type = "ArgandTableEvent", out = arena.value(type);
+      arena.result("argand_table_event_decode", eventIntentInput(arena, intent), pointerSlot(arena, out));
+      const field = (name: string) => nativeField(arena, out, type, name);
+      return { kind: tableEvents[field("kind")], index: field("index"), order: tableOrders[field("order")],
+        column: field("column"), width: field("width") };
+    }),
+    decodeLanesIntent: intent => runtime.raw.withArena(arena => lanesEvent(arena, eventIntentInput(arena, intent))),
+    decodeDiffIntent: intent => runtime.raw.withArena(arena => diffEvent(arena, eventIntentInput(arena, intent))),
+    decodeTerminalIntent: intent => runtime.raw.withArena(arena => terminalEvent(arena, eventIntentInput(arena, intent))),
     decodeNotificationIntent(intent) {
       if (intent.kind !== NotificationIntentKind || intent.payloadKind !== "fields") throw runtime.failure(1);
       const entries = intent.fields;

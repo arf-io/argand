@@ -12,11 +12,11 @@ export const DEMOS = {
     // to 3 s and type 96, play it, then show the code. The cells are those
     // of that layout (the shelf and the configurator share the bar on the
     // left: each placement goes to the shelf tab first);
-    // apps/studio/test/demo.script runs the same steps, and AK_SCRIPT_TRACE=1
+    // apps/studio/test/demo.script runs the same steps, and ARGAND_KIT_SCRIPT_TRACE=1
     // prints the cells its text-anchored steps land on.
     studio: [
         ['wait', 1400], ['key', 'space'], ['key', 'home'],
-        ['click', 3, 4], ['wait', 300], ['click', 8, 9], ['wait', 400], ['click', 3, 4], ['wait', 300], ['click', 8, 27], ['wait', 400],
+        ['click', 3, 4], ['wait', 300], ['click', 8, 9], ['wait', 400], ['click', 3, 4], ['wait', 300], ['click', 8, 30], ['wait', 400],
         ['drag', 113, 22, 113, 26, 500], ['wait', 900],
         ['click', 81, 43], ['wait', 100], ['click', 81, 43], ['text', '4'], ['key', 'enter'], ['wait', 600],
         ['click', 3, 24], ['wait', 600], ['key', 'k'], ['wait', 700],

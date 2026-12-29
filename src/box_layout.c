@@ -1,6 +1,7 @@
 #include <argand/layout.h>
 
 #include "component_internal.h"
+#include "reading_internal.h"
 
 #include <string.h>
 
@@ -13,6 +14,7 @@ typedef struct BoxChild {
     ArgandNodeId node;
     ArgandCellSize preferred;
     uint32_t main_size, capacity;
+    size_t index;      /* Its number among all children: the size said for a place stays with that place. */
 } BoxChild;
 
 ARGAND_DECLARE_ALIGNMENT(BoxState);
@@ -88,43 +90,6 @@ static ArgandExtentRange child_range(ArgandExtentRange item, ArgandExtentRange p
     return (ArgandExtentRange){.min = item.min, .max = limit, .bounded = true};
 }
 
-static ArgandResult measure_box(const void *value, ArgandMeasureContext *context,
-                                ArgandConstraints constraints, ArgandCellSize *out)
-{
-    const ArgandBoxLayout *layout = &((const BoxState *)value)->layout;
-    const ArgandBoxInsets padding = layout->padding;
-    const uint32_t horizontal = add_extent(padding.left, padding.right);
-    const uint32_t vertical = add_extent(padding.top, padding.bottom);
-    const bool row = layout->kind == ARGAND_BOX_LAYOUT_ROW;
-    const bool column = layout->kind == ARGAND_BOX_LAYOUT_COLUMN;
-    const size_t count = argand_measure_child_count(context);
-    ArgandNodeId child = {0};
-    ArgandCellSize preferred = {0};
-    for (size_t i = 0; i < count; ++i) {
-        ArgandResult result = argand_measure_child_after(context, child, &child);
-        if (result != ARGAND_RESULT_OK) return result;
-        const ArgandBoxItem item = item_at(layout, i);
-        const ArgandConstraints bounds = {
-            .columns = child_range(item.columns, constraints.columns, horizontal),
-            .rows = child_range(item.rows, constraints.rows, vertical)
-        };
-        ArgandCellSize size;
-        result = argand_measure_child(context, child, bounds, &size);
-        if (result != ARGAND_RESULT_OK) return result;
-        preferred.columns = row ? add_extent(preferred.columns, size.columns) :
-            (preferred.columns > size.columns ? preferred.columns : size.columns);
-        preferred.rows = column ? add_extent(preferred.rows, size.rows) :
-            (preferred.rows > size.rows ? preferred.rows : size.rows);
-        if (i) {
-            if (row) preferred.columns = add_extent(preferred.columns, layout->gap);
-            if (column) preferred.rows = add_extent(preferred.rows, layout->gap);
-        }
-    }
-    *out = (ArgandCellSize){bound_extent(add_extent(preferred.columns, horizontal), constraints.columns),
-                            bound_extent(add_extent(preferred.rows, vertical), constraints.rows)};
-    return ARGAND_RESULT_OK;
-}
-
 static uint64_t share_at(const BoxChild *children, size_t count, uint32_t share)
 {
     uint64_t total = 0;
@@ -155,6 +120,87 @@ static void distribute(BoxChild *children, size_t count, uint64_t amount, bool g
         if (growing) children[i].main_size += delta;
         else children[i].main_size -= delta;
     }
+}
+
+/* A child in a row that is too narrow for all of them gets less than it asked for, and what wraps in it then needs more
+ * rows. So those that get less are measured again, for the width that arrange_line will give them. */
+static ArgandResult measure_narrower(const BoxState *state, ArgandMeasureContext *context, ArgandConstraints constraints, uint32_t horizontal,
+                                     uint32_t vertical, size_t count, ArgandCellSize *preferred)
+{
+    const ArgandBoxLayout *layout = &state->layout;
+    const uint32_t available = subtract_extent(constraints.columns.max, horizontal);
+    if (count > SIZE_MAX / sizeof(BoxChild)) return ARGAND_RESULT_OUT_OF_RANGE;
+    BoxChild *children = argand_allocate(&state->allocator, count * sizeof(BoxChild), ARGAND_ALIGNMENT(BoxChild));
+    if (!children) return ARGAND_RESULT_ALLOCATION_FAILED;
+    ArgandNodeId child = {0};
+    ArgandResult result = ARGAND_RESULT_OK;
+    uint64_t natural = 0;
+    size_t shown = 0;
+    for (size_t i = 0; i < count && result == ARGAND_RESULT_OK; ++i) {
+        result = argand_measure_child_after(context, child, &child);
+        if (result != ARGAND_RESULT_OK) break;
+        if (argand_tree_skipped(child.tree, child.slot)) continue;
+        const ArgandCellSize size = argand_measure_child_answer(context, child);
+        children[shown++] = (BoxChild){child, size, size.columns, size.columns - item_at(layout, i).columns.min, i};
+        natural += size.columns;
+    }
+    const uint64_t gaps = (uint64_t)(shown ? shown - 1 : 0) * layout->gap, budget = gaps >= available ? 0 : available - gaps;
+    if (result == ARGAND_RESULT_OK && natural > budget) distribute(children, shown, natural - budget, false);
+    for (size_t i = 0; i < shown && result == ARGAND_RESULT_OK; ++i) {
+        const uint32_t columns = children[i].main_size;
+        if (columns >= children[i].preferred.columns) continue;
+        const ArgandConstraints bounds = {.columns = {.min = columns, .max = columns, .bounded = true},
+                                          .rows = child_range(item_at(layout, children[i].index).rows, constraints.rows, vertical)};
+        ArgandCellSize size;
+        result = argand_measure_child(context, children[i].node, bounds, &size);
+        if (result == ARGAND_RESULT_OK && size.rows > preferred->rows) preferred->rows = size.rows;
+    }
+    argand_release(&state->allocator, children, count * sizeof(BoxChild), ARGAND_ALIGNMENT(BoxChild));
+    return result;
+}
+
+static ArgandResult measure_box(const void *value, ArgandMeasureContext *context,
+                                ArgandConstraints constraints, ArgandCellSize *out)
+{
+    const ArgandBoxLayout *layout = &((const BoxState *)value)->layout;
+    const ArgandBoxInsets padding = layout->padding;
+    const uint32_t horizontal = add_extent(padding.left, padding.right);
+    const uint32_t vertical = add_extent(padding.top, padding.bottom);
+    const bool row = layout->kind == ARGAND_BOX_LAYOUT_ROW;
+    const bool column = layout->kind == ARGAND_BOX_LAYOUT_COLUMN;
+    const size_t count = argand_measure_child_count(context);
+    ArgandNodeId child = {0};
+    ArgandCellSize preferred = {0};
+    size_t shown = 0;
+    for (size_t i = 0; i < count; ++i) {
+        ArgandResult result = argand_measure_child_after(context, child, &child);
+        if (result != ARGAND_RESULT_OK) return result;
+        if (argand_tree_skipped(child.tree, child.slot)) continue;
+        const ArgandBoxItem item = item_at(layout, i);
+        const ArgandConstraints bounds = {
+            .columns = child_range(item.columns, constraints.columns, horizontal),
+            .rows = child_range(item.rows, constraints.rows, vertical)
+        };
+        ArgandCellSize size;
+        result = argand_measure_child(context, child, bounds, &size);
+        if (result != ARGAND_RESULT_OK) return result;
+        preferred.columns = row ? add_extent(preferred.columns, size.columns) :
+            (preferred.columns > size.columns ? preferred.columns : size.columns);
+        preferred.rows = column ? add_extent(preferred.rows, size.rows) :
+            (preferred.rows > size.rows ? preferred.rows : size.rows);
+        if (shown++) {
+            if (row) preferred.columns = add_extent(preferred.columns, layout->gap);
+            if (column) preferred.rows = add_extent(preferred.rows, layout->gap);
+        }
+    }
+    if (row && shown > 1 && constraints.columns.bounded && add_extent(preferred.columns, horizontal) > constraints.columns.max &&
+        argand_measure_again(context)) {
+        const ArgandResult result = measure_narrower(value, context, constraints, horizontal, vertical, count, &preferred);
+        if (result != ARGAND_RESULT_OK) return result;
+    }
+    *out = (ArgandCellSize){bound_extent(add_extent(preferred.columns, horizontal), constraints.columns),
+                            bound_extent(add_extent(preferred.rows, vertical), constraints.rows)};
+    return ARGAND_RESULT_OK;
 }
 
 static uint32_t align_offset(ArgandAlign align, uint32_t available, uint32_t size)
@@ -197,6 +243,7 @@ static ArgandResult arrange_stack(const ArgandBoxLayout *layout, ArgandLayoutCon
     for (size_t i = 0; i < count; ++i) {
         ArgandResult result = argand_layout_child_after(context, child, &child);
         if (result != ARGAND_RESULT_OK) return result;
+        if (argand_tree_skipped(child.tree, child.slot)) continue;
         ArgandCellSize preferred;
         result = argand_layout_child_size(context, child, &preferred);
         if (result != ARGAND_RESULT_OK) return result;
@@ -220,23 +267,27 @@ static ArgandResult arrange_line(const ArgandBoxLayout *layout, ArgandLayoutCont
 {
     const bool row = layout->kind == ARGAND_BOX_LAYOUT_ROW;
     const uint32_t available = row ? content.size.columns : content.size.rows;
-    const uint64_t gaps = (uint64_t)(count - 1) * layout->gap;
-    const uint64_t budget = gaps >= available ? 0 : available - gaps;
     ArgandNodeId child = {0};
     uint64_t natural = 0;
+    size_t shown = 0;
     for (size_t i = 0; i < count; ++i) {
         ArgandResult result = argand_layout_child_after(context, child, &child);
         if (result != ARGAND_RESULT_OK) return result;
+        if (argand_tree_skipped(child.tree, child.slot)) continue;
         ArgandCellSize preferred;
         result = argand_layout_child_size(context, child, &preferred);
         if (result != ARGAND_RESULT_OK) return result;
         const uint32_t size = row ? preferred.columns : preferred.rows;
-        children[i] = (BoxChild){child, preferred, size, 0};
+        children[shown++] = (BoxChild){child, preferred, size, 0, i};
         natural += size;
     }
+    if (!shown) return ARGAND_RESULT_OK;
+    count = shown;
+    const uint64_t gaps = (uint64_t)(count - 1) * layout->gap;
+    const uint64_t budget = gaps >= available ? 0 : available - gaps;
     const bool growing = natural < budget;
     for (size_t i = 0; i < count; ++i) {
-        const ArgandBoxItem item = item_at(layout, i);
+        const ArgandBoxItem item = item_at(layout, children[i].index);
         const ArgandExtentRange range = row ? item.columns : item.rows;
         const uint32_t size = children[i].main_size;
         if (growing) {
@@ -251,7 +302,7 @@ static ArgandResult arrange_line(const ArgandBoxLayout *layout, ArgandLayoutCont
     const ArgandAlign align = row ? layout->horizontal : layout->vertical;
     uint64_t cursor = align_offset(align, available, (uint32_t)(used < available ? used : available));
     for (size_t i = 0; i < count && cursor < available; ++i) {
-        const ArgandBoxItem item = item_at(layout, i);
+        const ArgandBoxItem item = item_at(layout, children[i].index);
         const BoxChild *entry = &children[i];
         const ArgandCellSize size = row ?
             (ArgandCellSize){entry->main_size, cross_extent(item.rows, entry->preferred.rows,
@@ -324,7 +375,10 @@ ArgandResult argand_box_layout_mount(ArgandTree *tree, ArgandNodeId parent, Arga
     if (result != ARGAND_RESULT_OK) return result;
     result = argand_tree_mount(tree, parent, &box_ops, state, options, out);
     if (result != ARGAND_RESULT_OK) dispose_box(state);
-    else tree->nodes[out->slot].closed = true;
+    else {
+        tree->nodes[out->slot].closed = tree->nodes[out->slot].skips = true;
+        argand_tree_describes(tree, *out, argand_reading_holder);
+    }
     return result;
 }
 

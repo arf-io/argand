@@ -139,6 +139,16 @@ char *sj_get(const char *json, const char *path)
     return value;
 }
 
+char *sj_member(const char *json, const char *name)
+{
+    ArgandJson *parsed = json ? parse(json) : NULL;
+    if (!parsed) return NULL;
+    const uint32_t at = argand_json_field(parsed, 0, name);
+    char *value = at == ARGAND_JSON_NONE ? NULL : span_dup(parsed, at);
+    argand_json_destroy(parsed);
+    return value;
+}
+
 static void write_new(SjBuffer *out, const char *path, const char *value)
 {
     if (!*path) { sj_puts(out, value); return; }
@@ -409,4 +419,61 @@ bool sj_named_numbers_text(const char *value, char *out, size_t capacity)
     if (good) memcpy(out, whole, strlen(whole) + 1);
     free(whole);
     return good;
+}
+
+/* ---- one member by its path ---- */
+
+bool sj_text_at(const char *json, const char *path, char *out, size_t capacity)
+{
+    char *value = json ? sj_get(json, path) : NULL;
+    const bool ok = value && sj_string(value, out, capacity);
+    if (!ok && capacity) out[0] = 0;
+    free(value);
+    return ok;
+}
+
+double sj_number_at(const char *json, const char *path, double otherwise)
+{
+    char *value = json ? sj_get(json, path) : NULL;
+    double number;
+    const bool ok = value && sj_number(value, &number);
+    free(value);
+    return ok ? number : otherwise;
+}
+
+bool sj_yes_at(const char *json, const char *path)
+{
+    char *value = json ? sj_get(json, path) : NULL;
+    bool yes = false;
+    if (!value || !sj_bool(value, &yes)) yes = false;
+    free(value);
+    return yes;
+}
+
+int sj_members(const char *list)
+{
+    ArgandJson *j = NULL;
+    if (!list || argand_json_parse(NULL, (ArgandByteView){list, strlen(list)}, &sj_limits, &j, NULL) != ARGAND_RESULT_OK) return 0;
+    const int n = argand_json_token(j, 0)->type == ARGAND_JSON_ARRAY ? (int)argand_json_token(j, 0)->count : 0;
+    argand_json_destroy(j);
+    return n;
+}
+
+/* A member set (NULL: taken away) in a text that is replaced. */
+void sj_change(char **json, const char *path, const char *value)
+{
+    char *next = *json ? sj_set(*json, path, value) : NULL;
+    if (next) { free(*json); *json = next; }
+}
+void sj_change_text(char **json, const char *path, const char *text)
+{
+    char *quoted = sj_quote(text);
+    if (quoted) sj_change(json, path, quoted);
+    free(quoted);
+}
+void sj_change_number(char **json, const char *path, double number)
+{
+    char text[40];
+    sj_number_text(number, text, sizeof text);
+    sj_change(json, path, text);
 }

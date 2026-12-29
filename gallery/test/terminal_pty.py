@@ -27,15 +27,14 @@ DISABLE = b"\x1b[?1049l"
 
 
 class Terminal:
-    def __init__(self, program, report, columns, rows, color_term):
+    def __init__(self, program, report, columns, rows, said):
         self.master, self.slave = pty.openpty()
         self.set_size(columns, rows)
         # The test sends xterm keys and SGR mouse sequences to this PTY. What the terminal says of its colours is
-        # the test's, not the machine's: without COLORTERM an xterm-256color terminal is given 256 colours.
-        env = {k: v for k, v in os.environ.items() if k not in ("COLORTERM", "NO_COLOR")}
+        # the test's, not the machine's: an xterm-256color terminal of which nothing more is known gets every colour.
+        env = {k: v for k, v in os.environ.items() if k not in ("COLORTERM", "NO_COLOR", "ARGAND_COLORS", "TERM_PROGRAM")}
         env["TERM"] = "xterm-256color"
-        if color_term:
-            env["COLORTERM"] = color_term
+        env.update(said)
         self.process = subprocess.Popen([program, "--report", report], stdin=self.slave, stdout=self.slave,
                                         stderr=subprocess.PIPE, start_new_session=True, env=env)
         self.display = bytearray()
@@ -90,15 +89,15 @@ class Terminal:
 
 
 def main(program):
-    run(program, None, rb"38;5;\d", rb"38;2;\d")         # 256 colours: indexed foregrounds only
-    run(program, "truecolor", rb"38;2;\d", rb"38;5;\d")  # 24-bit colours only
+    run(program, {}, rb"38;2;\d", rb"38;5;\d")                          # 24-bit colours only
+    run(program, {"ARGAND_COLORS": "256"}, rb"38;5;\d", rb"38;2;\d")    # 256 colours: indexed foregrounds only
 
 
-def run(program, color_term, wanted, unwanted):
-    colours = f"COLORTERM={color_term}" if color_term else "no COLORTERM"
+def run(program, said, wanted, unwanted):
+    colours = " ".join(f"{name}={value}" for name, value in said.items()) or "TERM alone"
     with tempfile.TemporaryDirectory() as scratch:
         report_path = os.path.join(scratch, "report.json")
-        tty = Terminal(program, report_path, 210, 62, color_term)
+        tty = Terminal(program, report_path, 210, 62, said)
         tty.read_until(b"Argand Gallery")
         assert ENABLE in tty.display, "the alternate screen was entered"
         assert b"\x1b[?1006h" in tty.display, "SGR mouse reporting was enabled"

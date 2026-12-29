@@ -2,20 +2,25 @@
  * runner's vocabulary (stock, spatial, graph, every stream's named
  * callbacks; "rule-hue" and "segment-hue" are stock).
  *
- * The runner's source is compiled here with its entry point renamed, as the
- * stream glue does with the examples' mains, so the callbacks and the cell
- * rule of its --dump are the runner's own. Every family of stream sources is
+ * The vocabulary, the callbacks and the cell rule of --dump are the runner's
+ * own (runner_streams.h, screen.c). Every family of stream sources is
  * linked in (see CMakeLists.txt for how their shared helper names are kept
  * apart), so one scene accepts every document of examples/scene-json/.
  *
  * Calls return 0 for success or an ArgandResult; gw_error has the scene's
  * explanation. Text results (info, help, snapshot, a cell's glyph) stay
  * valid until the next call that produces text; gw_length is their size. */
-#define main scene_json_main
-#include "../../examples/scene-json/main.c"
-#undef main
+#include "screen.h"
+#include "runner_streams.h"
 
 #include "catalog.h"
+
+#include <argand/clipboard.h>
+
+#include <stdlib.h>
+#include <string.h>
+
+#include "../../apps/kit/kit_page_links.h"
 
 #define GW_EXPORT(name) __attribute__((export_name(#name)))
 
@@ -28,7 +33,8 @@ typedef struct Gallery {
     uint32_t *cells;
     size_t capacity;
     uint32_t buttons;       /* the pointer buttons that are down */
-    bool consumed;
+    bool consumed, copied;
+    PageLinks links;
 } Gallery;
 
 GW_EXPORT(gw_alloc) void *gw_alloc(size_t bytes) { return malloc(bytes ? bytes : 1); }
@@ -119,7 +125,8 @@ static size_t scalar_bytes(unsigned char lead)
  * is not its glyph's lead column (the runner's "lead" dump writes such a
  * cell, and a glyphless one, as a space in its background), bit 2 the glyph
  * is more than one scalar (gw_glyph has its text), bits 8..15 the glyph's
- * columns, bits 16..23 the foreground alpha. */
+ * columns, bits 16..23 the foreground alpha, bits 24..27 how its letters
+ * look (ARGAND_LETTERS_). */
 GW_EXPORT(gw_render) int gw_render(Gallery *g)
 {
     const ArgandFrame *frame = NULL;
@@ -139,12 +146,12 @@ GW_EXPORT(gw_render) int gw_render(Gallery *g)
             if ((r = argand_frame_cell(frame, (ArgandCellPoint){x, y}, &cell))) return (int)r;
             const ArgandRgba f = cell.style.foreground, b = cell.style.background;
             const bool glyph = cell.glyph.count > 0;
-            c[0] = glyph ? decode(cell.glyph) : 32;
+            c[0] = glyph ? screen_scalar(cell.glyph) : 32;
             c[1] = ((uint32_t)f.red << 16) | ((uint32_t)f.green << 8) | f.blue;
             c[2] = ((uint32_t)b.red << 16) | ((uint32_t)b.green << 8) | b.blue;
             c[3] = (glyph ? 1u : 0u) | (cell.lead.x != x ? 2u : 0u) |
                    (glyph && cell.glyph.count > scalar_bytes(*(const unsigned char *)cell.glyph.data) ? 4u : 0u) |
-                   ((uint32_t)cell.glyph_columns << 8) | ((uint32_t)f.alpha << 16);
+                   ((uint32_t)cell.glyph_columns << 8) | ((uint32_t)f.alpha << 16) | (cell.letters << 24);
         }
     return 0;
 }
@@ -172,12 +179,44 @@ static int dispatch(Gallery *g, const ArgandEvent *event)
     const ArgandFrame *ignored;
     ArgandDispatchResult routed = {0};
     ArgandResult r = argand_scene_render(g->scene, g->size, &ignored);
-    if (!r) r = argand_scene_dispatch(g->scene, event, (ArgandByteView){0}, NULL, &routed);
+    if (!r) r = argand_scene_dispatch(g->scene, event, (ArgandByteView){0}, &(ArgandDispatchPolicy){.clipboard = true}, &routed);
     g->consumed = !r && routed.consumed;
+    g->copied = !r && routed.copied;
     return (int)r;
 }
 
 GW_EXPORT(gw_consumed) int gw_consumed(Gallery *g) { return g->consumed; }
+
+/* The text the last input copied or cut, empty when it copied none. */
+GW_EXPORT(gw_copied) const char *gw_copied(Gallery *g)
+{
+    const ArgandByteView text = g->copied ? argand_tree_copied(argand_scene_tree(g->scene)) : (ArgandByteView){0};
+    g->text = text.count ? text.data : "";
+    g->length = text.count;
+    return g->text;
+}
+
+/* Whether a paste would go into something now. */
+GW_EXPORT(gw_takes_text) int gw_takes_text(Gallery *g) { return argand_tree_takes_text(argand_scene_tree(g->scene)); }
+
+/* kind: 0 copy, 1 cut, 2 select all. */
+GW_EXPORT(gw_clipboard) int gw_clipboard(Gallery *g, int kind)
+{
+    static const ArgandEventKind kinds[] = {ARGAND_EVENT_COPY, ARGAND_EVENT_CUT, ARGAND_EVENT_SELECT_ALL};
+    if (kind < 0 || kind > 2) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandEvent event = {.kind = kinds[kind], .at = argand_scene_time(g->scene)};
+    return dispatch(g, &event);
+}
+
+/* The links of the frame at the current size, where they are others than when they were last asked for: gw_length bytes
+ * of them, as kit_page_links.h has them. NULL where they are the same. */
+GW_EXPORT(gw_links) const unsigned char *gw_links(Gallery *g)
+{
+    const ArgandFrame *frame;
+    if (argand_scene_render(g->scene, g->size, &frame) || !page_links_read(&g->links, frame)) return NULL;
+    g->length = g->links.count;
+    return g->links.data[g->links.shown];
+}
 
 GW_EXPORT(gw_key) int gw_key(Gallery *g, uint32_t key, uint32_t modifiers, uint32_t state)
 {
@@ -218,7 +257,7 @@ GW_EXPORT(gw_pointer) int gw_pointer(Gallery *g, int kind, int32_t x, int32_t y,
 
 GW_EXPORT(gw_wheel) int gw_wheel(Gallery *g, int32_t x, int32_t y, int32_t dx, int32_t dy, uint32_t modifiers)
 {
-    const ArgandEvent event = {ARGAND_EVENT_WHEEL, argand_scene_time(g->scene), {.wheel = {{x, y}, dx, dy, modifiers}}};
+    const ArgandEvent event = {ARGAND_EVENT_WHEEL, argand_scene_time(g->scene), {.wheel = {.position = {x, y}, .dx = dx, .dy = dy, .modifiers = modifiers}}};
     return dispatch(g, &event);
 }
 

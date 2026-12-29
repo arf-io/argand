@@ -203,6 +203,7 @@ fn the_stock_key_map_binds_editing_keys_and_without_it_no_key_commands_run() {
             key: raw::ARGAND_KEY_BACKSPACE,
             modifiers: 0,
             state: raw::ARGAND_KEY_PRESS,
+            place: 0,
         },
         text: "",
     };

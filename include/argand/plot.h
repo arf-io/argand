@@ -150,10 +150,9 @@ ArgandResult argand_plot_set(ArgandTree *tree, ArgandNodeId node, const ArgandPl
 
 /* STROKES draws five-row, three-column characters, one glyph per cell.
  * SEGMENTS draws seven-segment characters on the 2 by 4 sample grid, in
- * equal slots that fill the assigned box, so the digits scale with it.
- * Neighbouring digits are one whole cell apart (the last has no gap after
- * it, a lone digit fills the box), so strokes never touch under any
- * sampling. A digit narrower than two cells is not drawn.
+ * equal slots, as large as the assigned box and the fit allow. Neighbouring
+ * digits are at least one whole cell apart, so strokes never touch under any
+ * sampling.
  * BLOCKS draws seven segments in a four-column, five-row slot of whole
  * cells, one blank column apart: the top and middle strokes span the two
  * inner columns of rows 0 and 2 in a lower-half glyph, the bottom stroke
@@ -162,6 +161,22 @@ ArgandResult argand_plot_set(ArgandTree *tree, ArgandNodeId node, const ArgandPl
  * CELLS draws each character from a caller's face, any slot size: see
  * ArgandDigitsCellFace. BLOCKS is the stock face of that kind. */
 typedef enum ArgandDigitsFace { ARGAND_DIGITS_STROKES, ARGAND_DIGITS_SEGMENTS, ARGAND_DIGITS_BLOCKS, ARGAND_DIGITS_CELLS } ArgandDigitsFace;
+
+/* How digits meet a box that is not of their size.
+ * KEEP keeps their proportions. Segments take the largest size that fits in
+ * the width and in the height: from 1.2 to 2.25 times as high as wide, and
+ * small ones up to the slim three by five cells they measure. The other faces
+ * keep their scale and take a smaller one where that does not fit. Below five
+ * rows strokes and blocks with their stock glyphs are drawn in half blocks.
+ * What fits in no shape is plain text, and a number longer than its box ends
+ * with an ellipsis ('~' with ascii), so that it is never read as another.
+ * GROW is KEEP, and the other faces take the largest scale that fits as well.
+ * FILL stretches segments over the whole box, each way by itself, draws
+ * nothing where a digit has under two cells, and cuts the other faces off. */
+typedef enum ArgandDigitsFit { ARGAND_DIGITS_FIT_KEEP, ARGAND_DIGITS_FIT_GROW, ARGAND_DIGITS_FIT_FILL } ArgandDigitsFit;
+/* Where they stand in what is left over. AUTO is the middle for segments, for
+ * GROW and for whatever had to become smaller, else the start. */
+typedef enum ArgandDigitsPlace { ARGAND_DIGITS_PLACE_AUTO, ARGAND_DIGITS_PLACE_START, ARGAND_DIGITS_PLACE_MIDDLE, ARGAND_DIGITS_PLACE_END } ArgandDigitsPlace;
 
 /* One cell of a character in a cell face: its glyph (empty leaves the cell
  * untouched) and the segment, 0 to 7 in ArgandDigitsSegment order, whose ink
@@ -201,7 +216,7 @@ typedef struct ArgandDigitsOptions {
     ArgandDigitsFace face;
     uint8_t minimum_digits;       /* Pad the whole part with leading zeros, up to 19. */
     ArgandGlyph glyph;            /* Strokes face: the cell glyph. Empty selects a full block. */
-    uint32_t stroke;              /* Segments face: thickness in samples. Zero selects 2. */
+    uint32_t stroke;              /* Segments face: thickness in samples, less where it would close the digit. Zero selects 2, and a fifth of the width in large digits (FILL: 2). */
     ArgandGlyphStyle sampling;  /* Segments face. */
     ArgandSampleAverage average;
     ArgandDigitsInk ink;          /* Segments and blocks faces. */
@@ -216,6 +231,8 @@ typedef struct ArgandDigitsOptions {
     ArgandPlotGround ground;
     ArgandCellRule cell_rule;
     ArgandPlotPaint sample_paint;
+    ArgandDigitsFit fit;
+    ArgandDigitsPlace across, down; /* Unused by FILL. */
 } ArgandDigitsOptions;
 
 /* Draw a signed fixed-point number, or the characters of text: one slot
@@ -224,7 +241,7 @@ typedef struct ArgandDigitsOptions {
  * face needs a callback and a nonempty slot, and a callback that fails or
  * names a segment past 7 for a glyph fails the frame with CALLBACK_FAILED.
  * The mount copies the text. In the blocks face, glyph is the vertical
- * stroke (empty selects a full block). An invalid face, sampling mode,
+ * stroke (empty selects a full block). An invalid face, fit, place, sampling mode,
  * average or glyph fails with INVALID_ARGUMENT, and longer text with
  * OUT_OF_RANGE. */
 ArgandResult argand_digits_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount,

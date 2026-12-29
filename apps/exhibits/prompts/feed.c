@@ -161,6 +161,7 @@ static bool input(Exhibit *exhibit, const ArgandEvent *event)
 {
     Room *room = exhibit->data;
     if (!room) return false;
+    if (event->kind == ARGAND_EVENT_PASTE && !event->data.text.count) return false;     /* only a question (argand_tree_takes_text) */
     room->poked |= event->kind == ARGAND_EVENT_KEY || event->kind == ARGAND_EVENT_TEXT || event->kind == ARGAND_EVENT_PASTE ||
                    event->kind == ARGAND_EVENT_POINTER_DOWN || event->kind == ARGAND_EVENT_WHEEL;
     if (event->kind != ARGAND_EVENT_KEY || event->data.key.state == ARGAND_KEY_RELEASE) return false;
@@ -206,6 +207,6 @@ const ExhibitSpec exhibit_prompts = {
     .id = "prompts", .title = "PROMPT MATERIALS",
     .line = "Sixteen looks for an input line, from a field of stars to a nebula. Choose one, type into it, and read the one command that makes it.",
     .medium = "prompt (look) \xc2\xb7 choice \xc2\xb7 text-effect (transition) \xc2\xb7 panel \xc2\xb7 label",
-    .story = AK_STORY_DESERT, .document = doc_prompts, .open = open, .feed = feed, .close = close_room, .input = input,
+    .story = ARGAND_KIT_STORY_DESERT, .document = doc_prompts, .open = open, .feed = feed, .close = close_room, .input = input,
     .code = EXHIBIT_SOURCES_prompts,
 };

@@ -1,0 +1,310 @@
+{
+ "schema": "argand.project.v3",
+ "needs": [
+  "screens"
+ ],
+ "name": "Harbour \"desk\" {0}",
+ "viewport": {
+  "columns": 44,
+  "rows": 12
+ },
+ "opens": "overview",
+ "screens": [
+  {
+   "id": "overview",
+   "name": "Overview",
+   "background": "#101820",
+   "timeUs": 0,
+   "seed": 2030,
+   "story": 0,
+   "seconds": 4.0,
+   "secondsChosen": true,
+   "commands": [],
+   "elements": [
+    {
+     "id": "title",
+     "op": "label",
+     "name": "title",
+     "x": 1,
+     "y": 0,
+     "width": 30,
+     "height": 1,
+     "fields": {
+      "text": "HARBOUR \\ \"desk\" {0}"
+     },
+     "activation": []
+    },
+    {
+     "id": "wind",
+     "op": "label",
+     "name": "wind",
+     "x": 1,
+     "y": 2,
+     "width": 20,
+     "height": 1,
+     "fields": {
+      "text": {
+       "expression": {
+        "text": {
+         "path": "/shared/wind"
+        },
+        "decimals": 1
+       }
+      }
+     },
+     "activation": []
+    },
+    {
+     "id": "tide",
+     "op": "progress",
+     "name": "tide",
+     "x": 1,
+     "y": 4,
+     "width": 24,
+     "height": 1,
+     "fields": {
+      "value": 40,
+      "maximum": 100
+     },
+     "activation": [],
+     "data": {
+      "feeds": [
+       {
+        "field": "value",
+        "source": "walk",
+        "min": 0,
+        "max": 100,
+        "step": 20,
+        "round": true,
+        "intervalUs": 250000,
+        "seed": 3
+       }
+      ]
+     }
+    },
+    {
+     "id": "warning",
+     "op": "label",
+     "name": "warning",
+     "x": 1,
+     "y": 6,
+     "width": 20,
+     "height": 1,
+     "fields": {
+      "text": "STORM",
+      "shownWhen": {
+       "expression": {
+        "path": "/shared/storm"
+       }
+      },
+      "enter": {
+       "transition": "scroll-down",
+       "durationUs": 300000
+      },
+      "leave": "reversed"
+     },
+     "activation": []
+    },
+    {
+     "id": "boats",
+     "op": "button",
+     "name": "boats",
+     "x": 1,
+     "y": 9,
+     "width": 12,
+     "height": 1,
+     "fields": {
+      "label": "Boats"
+     },
+     "activation": []
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "boats",
+   "name": "Boats",
+   "background": "#101820",
+   "timeUs": 0,
+   "seed": 2030,
+   "story": 0,
+   "seconds": 4.0,
+   "secondsChosen": true,
+   "commands": [],
+   "elements": [
+    {
+     "id": "list",
+     "op": "choice",
+     "name": "list",
+     "x": 2,
+     "y": 2,
+     "width": 20,
+     "height": 4,
+     "fields": {
+      "kind": "list",
+      "entries": [
+       {
+        "label": "Wren"
+       },
+       {
+        "label": "Tern"
+       },
+       {
+        "label": "Skua"
+       },
+       {
+        "label": "Gull"
+       }
+      ],
+      "selected": 0
+     },
+     "activation": []
+    }
+   ],
+   "timeline": []
+  },
+  {
+   "id": "order",
+   "name": "Order",
+   "background": "#101820",
+   "timeUs": 0,
+   "seed": 2030,
+   "story": 0,
+   "seconds": 4.0,
+   "secondsChosen": true,
+   "commands": [],
+   "elements": [
+    {
+     "id": "boat",
+     "op": "label",
+     "name": "boat",
+     "x": 2,
+     "y": 2,
+     "width": 30,
+     "height": 1,
+     "fields": {
+      "text": {
+       "expression": {
+        "path": "/shared/chosen-boat"
+       }
+      }
+     },
+     "activation": []
+    }
+   ],
+   "timeline": []
+  }
+ ],
+ "shared": [
+  {
+   "id": "wind",
+   "name": "Wind",
+   "kind": "number",
+   "low": 0,
+   "high": 60,
+   "first": 12,
+   "by": "program"
+  },
+  {
+   "id": "chosen-boat",
+   "name": "Chosen boat",
+   "kind": "text",
+   "first": "",
+   "by": "screens",
+   "from": {
+    "screen": "boats",
+    "part": "list",
+    "event": "choice-changed",
+    "take": "text"
+   }
+  },
+  {
+   "id": "storm",
+   "name": "Storm",
+   "kind": "yes-no",
+   "by": "worked-out",
+   "is": {
+    "greaterThan": [
+     {
+      "path": "/shared/wind"
+     },
+     30
+    ]
+   }
+  }
+ ],
+ "moves": [
+  {
+   "id": "m1",
+   "from": "overview",
+   "to": "boats",
+   "starts": [
+    {
+     "kind": "key",
+     "key": "b"
+    },
+    {
+     "kind": "used",
+     "part": "boats",
+     "event": "activated"
+    }
+   ],
+   "transition": {
+    "name": "circular-iris",
+    "durationUs": 420000
+   },
+   "back": {
+    "starts": [
+     {
+      "kind": "key",
+      "key": "escape"
+     }
+    ],
+    "transition": "reversed"
+   }
+  },
+  {
+   "id": "m2",
+   "from": "boats",
+   "to": "order",
+   "starts": [
+    {
+     "kind": "used",
+     "part": "list",
+     "event": "choice-changed"
+    },
+    {
+     "kind": "says",
+     "name": "order-in"
+    }
+   ],
+   "transition": {
+    "name": "lamp-genie",
+    "durationUs": 500000
+   },
+   "back": {
+    "starts": [
+     {
+      "kind": "key",
+      "key": "escape"
+     }
+    ]
+   }
+  },
+  {
+   "id": "m3",
+   "from": "order",
+   "to": "overview",
+   "starts": [
+    {
+     "kind": "after",
+     "us": 1500000
+    }
+   ],
+   "transition": {
+    "name": "scroll-up",
+    "durationUs": 400000
+   }
+  }
+ ]
+}

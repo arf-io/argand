@@ -1,0 +1,24 @@
+# exhibit dictation
+wait 5000
+dump dictation-comes.cells
+wait 12000
+dump dictation-whole.cells
+key right
+wait 2000
+dump dictation-duck.cells
+key space
+wait 300
+dump dictation-atonce.cells
+key space
+wait 300
+key left
+key left
+wait 300
+key space
+wait 300
+key home
+wait 300
+dump dictation-top.cells
+key end
+wait 300
+dump dictation-end.cells

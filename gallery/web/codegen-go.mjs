@@ -105,7 +105,15 @@ func writeFrame(dst io.Writer, frame argand.SceneFrame, dump bool) error {
 			}
 			fg, bg := cell.Style.Foreground, cell.Style.Background
 			if dump {
-				_, err = fmt.Fprintf(out, "%d\t%d\t%d\t%d\t%d\n", x, y, scalar(cell.Glyph), packed(fg), packed(bg))
+				letters := ""
+				if cell.Letters != 0 {
+					lead := 0
+					if cell.Lead == at {
+						lead = 1
+					}
+					letters = fmt.Sprintf("\t%d\t%d", lead, uint32(cell.Letters))
+				}
+				_, err = fmt.Fprintf(out, "%d\t%d\t%d\t%d\t%d%s\n", x, y, scalar(cell.Glyph), packed(fg), packed(bg), letters)
 			} else if cell.Glyph == "" || cell.Lead == at {
 				glyph := cell.Glyph
 				if glyph == "" {
@@ -188,7 +196,7 @@ func main() {
 
 go 1.23
 
-require github.com/arf-io/argand/bindings/go v0.3.0
+require github.com/arf-io/argand/bindings/go v0.6.0
 `;
     const readme = `# Argand Workshop scene for Go
 
@@ -198,7 +206,7 @@ verified offline proxy and set GOSUMDB=off to use that proxy without a
 network checksum lookup.
 
     go mod download github.com/arf-io/argand/bindings/go
-    go run github.com/arf-io/argand/bindings/go/cmd/argand-config@v0.3.0 \\
+    go run github.com/arf-io/argand/bindings/go/cmd/argand-config@v0.6.0 \\
       -prefix /path/to/argand -components graph,spatial,simulation > cgo.env
     . ./cgo.env
     go run -tags "$ARGAND_GO_TAGS" .

@@ -1,4 +1,5 @@
 #include <argand/blend.h>
+#include <string.h>
 
 #include <math.h>
 #include <stdio.h>
@@ -166,8 +167,28 @@ static void exact_boundaries(void)
     }
 }
 
+/* The mix of today takes no method but its own and no characters; what it has not is refused, and nothing is written. */
+static void methods(void)
+{
+    const ArgandRgba beneath = {10, 20, 30, 255}, above = {200, 100, 50, 128}, before = {1, 2, 3, 4};
+    ArgandCompositeOptions options = {.space = ARGAND_COLOR_LINEAR_SRGB, .method = ARGAND_COMPOSITE_METHOD_CHANNELS};
+    ArgandRgba plain, out;
+    CHECK(argand_rgba_composite(beneath, above, NULL, &plain) == ARGAND_RESULT_OK);
+    CHECK(argand_rgba_composite(beneath, above, &options, &out) == ARGAND_RESULT_OK && !memcmp(&out, &plain, sizeof out));
+    const struct { ArgandCompositeMethod method; uint32_t glyphs; } bad[] = {
+        {ARGAND_COMPOSITE_METHOD_SUBCELL, 0}, {ARGAND_COMPOSITE_METHOD_SUBCELL, ARGAND_GLYPH_SET_QUADRANTS}, {(ArgandCompositeMethod)2, 0},
+        {ARGAND_COMPOSITE_METHOD_CHANNELS, ARGAND_GLYPH_SET_QUADRANTS}};
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; ++i) {
+        options.method = bad[i].method;
+        options.glyphs = bad[i].glyphs;
+        out = before;
+        CHECK(argand_rgba_composite(beneath, above, &options, &out) == ARGAND_RESULT_INVALID_ARGUMENT && !memcmp(&out, &before, sizeof out));
+    }
+}
+
 int main(void)
 {
+    methods();
     all_blends();
     all_operators();
     gamma_and_dissolve();

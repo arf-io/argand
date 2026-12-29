@@ -113,6 +113,14 @@ static INPUT_RECORD key(BOOL down, WORD code, WCHAR text, WORD repeat, DWORD mod
     return input;
 }
 
+/* A key as a keyboard sends it: with the number of its place. */
+static INPUT_RECORD placed(BOOL down, WORD code, WORD scan, WCHAR text, DWORD mods)
+{
+    INPUT_RECORD input = key(down, code, text, 1, mods);
+    input.Event.KeyEvent.wVirtualScanCode = scan;
+    return input;
+}
+
 static bool enqueue(HANDLE handle, const INPUT_RECORD *records, DWORD count)
 {
     DWORD written;
@@ -131,6 +139,7 @@ static int exercise(HANDLE input, HANDLE output)
     OK(argand_windows_terminal_probe(input, output, &probe));
     CHECK(probe.host_available && probe.input_console && probe.output_console && probe.capabilities.utf8);
     CHECK(probe.capabilities.pointer && !probe.capabilities.bracketed_paste);
+    CHECK((probe.capabilities.letters & (ARGAND_LETTERS_BOLD | ARGAND_LETTERS_UNDERLINE)) == (ARGAND_LETTERS_BOLD | ARGAND_LETTERS_UNDERLINE));
     HANDLE pipe_read, pipe_write;
     CHECK(CreatePipe(&pipe_read, &pipe_write, NULL, 0));
     OK(argand_windows_terminal_probe(input, pipe_write, &probe));
@@ -147,6 +156,7 @@ static int exercise(HANDLE input, HANDLE output)
         .input_handle = input, .output_handle = output, .capabilities = probe.capabilities,
         .motion = ARGAND_MOTION_FULL, .hide_cursor = true,
         .after_resize = resized, .resize_context = &fixture, .reserved_key = reserved, .reserved_context = &fixture,
+        .key_release = true,
     };
     ArgandWindowsHost *host;
     OK(argand_windows_host_open(fixture.tree, 100, NULL, &options, &host));
@@ -238,6 +248,24 @@ static int exercise(HANDLE input, HANDLE output)
     OK(argand_windows_host_step(host, 104, &policy, &report));
     CHECK(fixture.text == 144);
 
+    /* Two keys at once, on a French keyboard where W's place types z; and an arrow, which the number pad has too. */
+    const INPUT_RECORD held[] = {
+        placed(TRUE, 'Z', 17, 'z', 0), placed(TRUE, VK_RIGHT, 77, 0, ENHANCED_KEY), placed(TRUE, VK_LEFT, 75, 0, 0),
+    };
+    CHECK(argand_tree_key_releases(fixture.tree));
+    CHECK(enqueue(input, held, sizeof(held) / sizeof(*held)));
+    OK(argand_windows_host_step(host, 104, &policy, &report));
+    ArgandKeysView down = argand_tree_keys_down(fixture.tree);
+    CHECK(argand_keys_have(down, 'z') && argand_keys_have_place(down, 'w') && !argand_keys_have_place(down, 'z'));
+    CHECK(argand_keys_have_place(down, ARGAND_KEY_RIGHT) && argand_keys_have(down, ARGAND_KEY_LEFT));
+    for (size_t i = 0; i < down.count; ++i) CHECK(down.keys[i].key != ARGAND_KEY_LEFT || !down.keys[i].place);
+    const INPUT_RECORD up = placed(FALSE, 'Z', 17, 'z', 0);
+    const unsigned releases = fixture.releases;
+    CHECK(enqueue(input, &up, 1));
+    OK(argand_windows_host_step(host, 104, &policy, &report));
+    down = argand_tree_keys_down(fixture.tree);
+    CHECK(fixture.releases == releases + 1 && !argand_keys_have(down, 'z') && argand_keys_have(down, ARGAND_KEY_RIGHT));
+
     const COORD position = {(SHORT)(screen.srWindow.Left + 1), screen.srWindow.Top};
     const INPUT_RECORD mouse[] = {
         {.EventType = MOUSE_EVENT, .Event.MouseEvent = {position, FROM_LEFT_1ST_BUTTON_PRESSED, 0, 0}},
@@ -251,7 +279,7 @@ static int exercise(HANDLE input, HANDLE output)
     CHECK(fixture.down == 1);
     CHECK(fixture.move == 1);
     CHECK(fixture.wheel == 1);
-    CHECK(fixture.cancel == 1);
+    CHECK(fixture.cancel == 1 && !argand_tree_keys_down(fixture.tree).count);
     fixture.fail_reserved = true;
     CHECK(enqueue(input, &keys[2], 1));
     CHECK(argand_windows_host_step(host, 106, &policy, &report) == ARGAND_RESULT_CALLBACK_FAILED);

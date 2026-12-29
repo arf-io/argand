@@ -39,6 +39,49 @@ fn graph_can_mount_in_the_safe_tree() {
     .unwrap();
     tree.publish(size).unwrap();
     assert!(tree.geometry(&graph).unwrap().placed);
+
+    let node = |id, x| raw::ArgandGraphNode {
+        id,
+        pinned: true,
+        position: raw::ArgandPoint { x, y: 0.5 },
+    };
+    let nodes = [node(1, 0.0), node(2, 1.0)];
+    let edge = raw::ArgandGraphEdge {
+        id: 7,
+        source: 1,
+        target: 2,
+        directed: false,
+    };
+    let name = "calls";
+    let mut look = raw::ArgandGraphEdgeLook::default();
+    look.edge = 7;
+    look.weight = 2.0;
+    look.label = raw::ArgandByteView {
+        data: name.as_ptr().cast(),
+        count: name.len(),
+    };
+    options.data.nodes = nodes.as_ptr();
+    options.data.node_count = nodes.len();
+    options.data.edges = &edge;
+    options.data.edge_count = 1;
+    options.edge_looks = &look;
+    options.edge_look_count = 1;
+    unsafe {
+        tree.call_native(&graph, |tree, id| {
+            raw::argand_graph_view_set(tree, id, &options)
+        })
+    }
+    .unwrap();
+    tree.publish(Size {
+        columns: 21,
+        rows: 1,
+    })
+    .unwrap();
+    let frame = tree.frame().unwrap();
+    let row: String = (0..21)
+        .map(|x| frame.cell(argand::Point { x, y: 0 }).unwrap().glyph)
+        .collect();
+    assert_eq!(row, "@━━━━━━ calls ━━━━━━@");
     tree.remove(&graph).unwrap();
 }
 

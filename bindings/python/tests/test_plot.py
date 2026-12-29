@@ -5,7 +5,7 @@ from dataclasses import replace
 
 from argand import CallError, NativeError, Tree
 from argand.canvas import GlyphStyle
-from argand.plot import (DigitsCellFace, DigitsFace, DigitsInk, DigitsOptions, PlotDatum, PlotInk, PlotKind,
+from argand.plot import (DigitsCellFace, DigitsFace, DigitsFit, DigitsInk, DigitsOptions, DigitsPlace, PlotDatum, PlotInk, PlotKind,
                            PlotMarker, PlotOptions, PlotReveal, PlotRevealStyle)
 from argand.raw import lib
 from support import glyphs, publish
@@ -132,6 +132,27 @@ class PieAndScatterTests(unittest.TestCase):
 
 
 class DigitsTests(unittest.TestCase):
+    def test_a_number_keeps_its_shape_in_a_tall_field(self):
+        number = DigitsOptions(value=62, foreground=RED, background=CLEAR_INK, face=DigitsFace.SEGMENTS, stroke=4,
+                               sampling=GlyphStyle.BRAILLE)
+        with Tree() as tree:
+            node = tree.mount_digits(number)
+
+            def rows():
+                publish(tree, 18, 24)
+                return [y for y in range(24) if any(glyphs(tree, y, 18))]
+
+            kept = rows()
+            self.assertLessEqual(len(kept), 10)
+            self.assertLessEqual(abs(kept[0] - (23 - kept[-1])), 1)
+            tree.set_digits(node, replace(number, fit=DigitsFit.FILL))
+            self.assertEqual(rows(), list(range(24)))
+            tree.set_digits(node, replace(number, down=DigitsPlace.END, across=DigitsPlace.START))
+            self.assertEqual(rows()[-1], 23)
+            for wrong in ({"fit": 3}, {"across": 4}, {"down": 4}):
+                with self.assertRaises(NativeError):
+                    tree.set_digits(node, replace(number, **wrong))
+
     def test_segments_ink_strokes_and_cell_face(self):
         calls = []
 

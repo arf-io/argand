@@ -14,9 +14,12 @@ import (
 
 type HullTriangle [3]uint32
 
+// HullGeometry is a closed convex boundary. MaxVertices and MaxTriangles are the most of each, past which is
+// OutOfRange; zero is the stock 128 and 252.
 type HullGeometry struct {
-	Vertices  []Vec3
-	Triangles []HullTriangle
+	Vertices                  []Vec3
+	Triangles                 []HullTriangle
+	MaxVertices, MaxTriangles uint32
 }
 
 // Hull owns a closed, outward-wound convex boundary. Copies share its owner.
@@ -46,9 +49,6 @@ func NewHull(geometry HullGeometry) (*Hull, error) {
 	if err := ensureABI(); err != nil {
 		return nil, err
 	}
-	if len(geometry.Vertices) > C.ARGAND_HULL_MAX_VERTICES || len(geometry.Triangles) > C.ARGAND_HULL_MAX_TRIANGLES {
-		return nil, OutOfRange
-	}
 	var arena RawArena
 	defer arena.close()
 	vertices, err := nativeSlice[C.ArgandVec3](&arena, len(geometry.Vertices))
@@ -68,7 +68,8 @@ func NewHull(geometry HullGeometry) (*Hull, error) {
 		}
 	}
 	input := C.ArgandHullGeometry{vertices: unsafe.SliceData(vertices), vertex_count: C.size_t(len(vertices)),
-		triangles: unsafe.SliceData(triangles), triangle_count: C.size_t(len(triangles))}
+		triangles: unsafe.SliceData(triangles), triangle_count: C.size_t(len(triangles)),
+		max_vertices: C.uint32_t(geometry.MaxVertices), max_triangles: C.uint32_t(geometry.MaxTriangles)}
 	state := &hullState{}
 	if err := check(C.argand_hull_create(nil, &input, &state.native)); err != nil {
 		return nil, err
@@ -103,9 +104,6 @@ func (hull *Hull) ImmersePlane(body FloatingBody, plane WaterPlane) (HullImmersi
 
 // ImmerseWater queries the finite columns below the supplied water triangles.
 func (hull *Hull) ImmerseWater(body FloatingBody, triangles []WaterTriangle) (HullImmersion, error) {
-	if len(triangles) > C.ARGAND_WATER_MAX_TRIANGLES {
-		return HullImmersion{}, OutOfRange
-	}
 	var arena RawArena
 	defer arena.close()
 	input, err := nativeSlice[C.ArgandWaterTriangle](&arena, len(triangles))

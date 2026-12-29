@@ -16,13 +16,13 @@ Contents:
 
 ## The packages
 
-Every package is version 0.3.0 and expects C ABI 3 (`argand_abi_version()`
+Every package is version 0.6.0 and expects C ABI 3 (`argand_abi_version()`
 against `ARGAND_ABI_VERSION`, `<argand/abi.h>`). Rust, Python and Go link
 the native SDK you installed; TypeScript carries its own WebAssembly build.
 
 | Language | Get it | Build needs | Choose optional parts |
 |---|---|---|---|
-| C, C++ | `cmake --install build --prefix install`, then `find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS ...)` | a C99 compiler, CMake 3.20 | components `posix_host`, `windows_host`, `graph`, `spatial`, `simulation`; targets `Argand::<name>` |
+| C, C++ | `cmake --install build --prefix install`, then `find_package(Argand 0.6 CONFIG REQUIRED COMPONENTS ...)` | a C99 compiler, CMake 3.20 | components `posix_host`, `windows_host`, `graph`, `spatial`, `simulation`; targets `Argand::<name>` |
 | Rust | crate `argand`, a path dependency on `bindings/rust`; in code it is `argand` | `ARGAND_SDK_PREFIX`, CMake, libclang (`LIBCLANG_PATH` if not found) | Cargo features `posix-host`, `graph`, `spatial`, `simulation` |
 | Python | the wheel `argand`, built with `pip wheel ./bindings/python` | `ARGAND_SDK_PREFIX`, CMake, a C compiler; CFFI at run time | `ARGAND_PYTHON_COMPONENTS=posix_host,graph,spatial,simulation` |
 | Go | module `github.com/arf-io/argand/bindings/go` | Go 1.23, cgo, CMake; `go run ./cmd/argand-config -prefix PREFIX` prints the cgo settings | `-components ...`; pass the printed `ARGAND_GO_TAGS` to every `go` command |
@@ -61,10 +61,10 @@ player is built on it (its README lists what that `Scene` still lacks).
 | Language | POSIX terminal host | Notes |
 |---|---|---|
 | C | `Argand::posix_host`, typed C | the reference |
-| Rust | through `raw` (`posix-host` feature) | "The binding has no typed POSIX host, and neither `Tree` nor `Frame` gives out its native pointer, so the tree, the stage and the host calls use `argand::raw` directly" (`apps/players/rust/README.md`). The player destroys the host in `Drop`. |
+| Rust | through `raw` (`posix-host` feature) | "The binding has no typed POSIX host, and `Tree` keeps its native pointer to itself, so the tree, the stage and the host calls use `argand::raw` directly" (`apps/players/rust/README.md`). The player destroys the host in `Drop`. |
 | Python | through `argand.raw` (`posix_host` component) | the player opens it with `lib.argand_posix_host_open` and closes it in `finally` |
-| Go | not used by the player | "A `Scene` does not lend out its tree or its published frame", so `apps/players/go` does raw mode with termios (`tty.go`) and re-implements the differential presenter (`present.go`), with the SDK's `InputDecoder` for input |
-| TypeScript | none | the package is wasm32-wasi; "The host supplies the input, clock and output pipe" (`bindings/typescript/README.md`). `writeTerminalRows` writes a frame's glyphs to a line-oriented host |
+| Go | not used by the player | a `Scene` does not lend out its tree, so `apps/players/go` has a loop of its own: raw mode with termios (`tty.go`), the SDK's `InputDecoder` for input and its `ANSIDiff` for output, which takes `SceneFrame.Frame()` |
+| TypeScript | none | the package is wasm32-wasi; "The host supplies the input, clock and output pipe" (`bindings/typescript/README.md`). `sdk.createAnsiDiff` writes what changed to a terminal, as `apps/studio/export/typescript/argand_app.ts` does; `writeTerminalRows` writes a frame's glyphs to a line-oriented host |
 
 The Windows console host is C only (`docs/WINDOWS-HOST.md`: "This optional
 host API is exposed through C. Foreign language applications can continue
@@ -84,7 +84,8 @@ cmp c.cells rust.cells && echo identical
 
 Headless time is exact: frame k is fed, advanced and rendered at
 `k * 1000000 / fps` microseconds, and the last frame is written as
-`x y scalar fg bg lead` with colours flattened over black. Feeds use the
+`x y scalar fg bg lead` with colours flattened over black, and a seventh
+number, the marks, where a glyph is bold, italic, underlined or struck. Feeds use the
 binding's bundled math (`argand::math::sin` in Rust, `kit.Sin` in Go),
 never the language's own `sin`, which differs across platforms.
 

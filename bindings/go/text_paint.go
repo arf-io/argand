@@ -12,6 +12,8 @@ type TextPaintStyle struct {
 	Color                  Style
 	Owner                  uint64
 	Foreground, Background *PaintSource
+	Link                   string  // Where the text leads; "" leads where the view's writing does.
+	Letters                Letters // Beside those of the view's writing.
 }
 
 func (style TextPaintStyle) native(arena *RawArena) (C.ArgandTextPaintStyle, error) {
@@ -23,8 +25,12 @@ func (style TextPaintStyle) native(arena *RawArena) (C.ArgandTextPaintStyle, err
 	if err != nil {
 		return C.ArgandTextPaintStyle{}, err
 	}
+	link, err := arenaByteView(arena, style.Link)
+	if err != nil {
+		return C.ArgandTextPaintStyle{}, err
+	}
 	return C.ArgandTextPaintStyle{color: style.Color.native(), owner: C.ArgandOwnerToken(style.Owner),
-		foreground: foreground, background: background}, nil
+		foreground: foreground, background: background, link: link, letters: C.uint32_t(style.Letters)}, nil
 }
 
 // TextPaintSpan matches the first source byte of a cluster.

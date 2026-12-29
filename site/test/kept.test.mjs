@@ -9,8 +9,8 @@ import {pathToFileURL} from 'node:url';
 // host.mjs imports canvas.mjs, glyphs.mjs and its tables, which the build copies beside it from gallery/web/: do the same.
 const here = new URL('.', import.meta.url).pathname;
 const folder = mkdtempSync(join(tmpdir(), 'kept-'));
-for (const name of ['host.mjs', 'files.mjs']) copyFileSync(join(here, '../src/js', name), join(folder, name));
-for (const name of ['canvas.mjs', 'glyphs.mjs', 'glyph-geometry.mjs', 'painter.mjs']) copyFileSync(join(here, '../../gallery/web', name), join(folder, name));
+for (const name of ['host.mjs', 'programs.mjs', 'files.mjs']) copyFileSync(join(here, '../src/js', name), join(folder, name));
+for (const name of ['canvas.mjs', 'glyphs.mjs', 'glyph-geometry.mjs', 'painter.mjs', 'clipboard.mjs', 'keys.mjs', 'links.mjs', 'pointers.mjs']) copyFileSync(join(here, '../../gallery/web', name), join(folder, name));
 const {Files, keptDirectories} = await import(pathToFileURL(join(folder, 'host.mjs')).href);
 
 test('Argand Stage keeps its library, and the Gallery keeps the journal and nothing else', () => {

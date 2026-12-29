@@ -83,7 +83,7 @@ drag-on @to=16 @dy=1 @by=20,0 hole ratio
 wait 200
 key o
 wait 300
-key tab
+click-on @top=4 Layout
 wait 300
 dump numbers-sheet.cells
 click-on center

@@ -24,10 +24,7 @@ wait 300
 dump editors-desk.cells
 key o
 wait 300
-key tab
-key tab
-key tab
-key tab
+click-on @from=12 @top=4 Interaction
 wait 200
 key down
 text 2

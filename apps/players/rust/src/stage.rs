@@ -2,11 +2,12 @@
 //! frame and hands every event it receives to the scene. The tree is the one
 //! the SDK's POSIX host drives in a terminal and the one the dump reads.
 //!
-//! The binding's `Tree` keeps its native pointer to itself and its `Frame`
-//! keeps its own, and the host and the panel projection need both, so this
-//! module builds the tree, mounts the stage and reads the result through
-//! `argand::raw`. The scene is the binding's `Scene`.
-use argand::{raw, DispatchPolicy, Frame, Input, Point, Rgba, Scene, Size};
+//! The binding's `Tree` keeps its native pointer to itself and the host needs
+//! it, so this module builds the tree, mounts the stage and reads the result
+//! through `argand::raw`. The scene is the binding's `Scene`.
+use argand::{
+    clipboard_key, raw, DispatchPolicy, Frame, Input, OffscreenFrame, Point, Rect, Rgba, Scene, Size,
+};
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -17,7 +18,8 @@ use std::rc::Rc;
 /// whether the player should stop.
 pub struct Shared {
     pub scene: RefCell<Scene>,
-    pub snapshot: RefCell<Snapshot>,
+    /// A copy, so that the stage can paint it while the scene renders the next one.
+    pub picture: RefCell<Option<OffscreenFrame>>,
     pub quit: Cell<bool>,
     /// Set when the document, an advance or a render failed.
     pub failure: RefCell<Option<String>>,
@@ -25,13 +27,18 @@ pub struct Shared {
 }
 
 impl Shared {
-    /// Route one tree event into the scene's dispatch. True when the exhibit
-    /// consumed it.
-    fn dispatch(&self, event: &raw::ArgandEvent) -> bool {
+    /// Give the scene one input. True when the exhibit used it. What it
+    /// copied is passed on to the player's tree, whose host shares it.
+    fn dispatch(
+        &self,
+        context: *mut raw::ArgandEventContext,
+        at: u64,
+        input: Option<Input<'_>>,
+    ) -> bool {
         if self.failure.borrow().is_some() {
             return false;
         }
-        let Some(input) = input_of(event) else {
+        let Some(input) = input else {
             return false;
         };
         let Ok(mut scene) = self.scene.try_borrow_mut() else {
@@ -40,9 +47,23 @@ impl Shared {
         let policy = DispatchPolicy {
             reserved: &[],
             traverse_focus: true,
+            clipboard: true,
         };
-        match scene.dispatch(event.at, input, policy) {
-            Ok(report) => report.consumed,
+        match scene.dispatch(at, input, policy) {
+            Ok(report) => {
+                if report.copied {
+                    // SAFETY: `context` is the live context of this callback;
+                    // the tree copies the bytes.
+                    unsafe { raw::argand_event_copy(context, byte_view(scene.copied())) };
+                }
+                // A press on "n next" is the key n, for the player as for the
+                // exhibit.
+                if let Some((key, _)) = scene.take_pressed_key() {
+                    // SAFETY: as above.
+                    unsafe { raw::argand_event_press_key(context, &key) };
+                }
+                report.consumed
+            }
             Err(error) => {
                 if self.trace {
                     eprintln!("dispatch: {}", error.message);
@@ -72,6 +93,9 @@ fn input_of(event: &raw::ArgandEvent) -> Option<Input<'_>> {
             raw::ARGAND_EVENT_POINTER_CANCEL => Input::PointerCancel(event.data.pointer_cancel),
             raw::ARGAND_EVENT_HOST_CANCEL => Input::HostCancel(event.data.reason),
             raw::ARGAND_EVENT_RESIZE => Input::Resize(event.data.resize),
+            raw::ARGAND_EVENT_COPY => Input::Copy,
+            raw::ARGAND_EVENT_CUT => Input::Cut,
+            raw::ARGAND_EVENT_SELECT_ALL => Input::SelectAll,
             _ => return None,
         })
     }
@@ -94,119 +118,25 @@ pub fn byte_view(text: &str) -> raw::ArgandByteView {
     }
 }
 
-/// One cell of the exhibit's frame, kept for the stage to paint.
-struct SnapCell {
-    glyph_start: usize,
-    glyph_len: usize,
-    columns: u8,
-    lead: bool,
-    foreground: Rgba,
-    background: Rgba,
-}
-
-/// The exhibit's frame copied cell by cell, so the stage can paint it while
-/// the scene is free to render the next one.
-#[derive(Default)]
-pub struct Snapshot {
-    size: Size,
-    cells: Vec<SnapCell>,
-    glyphs: String,
-}
-
-impl Snapshot {
-    pub fn update(&mut self, frame: &Frame<'_>) {
-        self.size = frame.size();
-        self.cells.clear();
-        self.glyphs.clear();
-        for y in 0..self.size.rows as i32 {
-            for x in 0..self.size.columns as i32 {
-                let point = Point { x, y };
-                let background = frame.background(point).map(|(color, _)| color);
-                let background = background.unwrap_or_default();
-                let cell = match frame.cell(point) {
-                    Ok(cell) => cell,
-                    Err(_) => {
-                        self.cells.push(SnapCell {
-                            glyph_start: 0,
-                            glyph_len: 0,
-                            columns: 0,
-                            lead: false,
-                            foreground: Rgba::default(),
-                            background,
-                        });
-                        continue;
-                    }
-                };
-                let glyph_start = self.glyphs.len();
-                self.glyphs.push_str(cell.glyph);
-                self.cells.push(SnapCell {
-                    glyph_start,
-                    glyph_len: cell.glyph.len(),
-                    columns: cell.columns,
-                    lead: cell.lead == point,
-                    foreground: cell.style.foreground,
-                    background,
-                });
-            }
-        }
-    }
-
-    /// Backgrounds as horizontal runs, then the glyphs over them.
-    fn paint(&self, paint: *mut raw::ArgandPaintContext) -> raw::ArgandResult {
-        let columns = self.size.columns as usize;
-        if columns == 0 {
-            return raw::ARGAND_RESULT_OK;
-        }
-        for (y, row) in self.cells.chunks(columns).enumerate() {
-            let mut x = 0;
-            while x < row.len() {
-                let color = row[x].background;
-                let mut end = x + 1;
-                while end < row.len() && row[end].background == color {
-                    end += 1;
-                }
-                if color.alpha != 0 {
-                    let bounds = raw::ArgandCellRect {
-                        origin: Point {
-                            x: x as i32,
-                            y: y as i32,
-                        },
-                        size: Size {
-                            columns: (end - x) as u32,
-                            rows: 1,
-                        },
-                    };
-                    // SAFETY: `paint` is the live context of this callback.
-                    let result = unsafe { raw::argand_paint_fill(paint, bounds, color) };
-                    if result != raw::ARGAND_RESULT_OK {
-                        return result;
-                    }
-                }
-                x = end;
-            }
-        }
-        for (index, cell) in self.cells.iter().enumerate() {
-            if !cell.lead || cell.glyph_len == 0 || cell.columns == 0 {
-                continue;
-            }
-            let at = Point {
-                x: (index % columns) as i32,
-                y: (index / columns) as i32,
-            };
-            let glyph = &self.glyphs[cell.glyph_start..cell.glyph_start + cell.glyph_len];
-            let style = raw::ArgandCellStyle {
-                foreground: cell.foreground,
-                background: Rgba::default(),
-            };
-            // SAFETY: as above; the glyph bytes outlive the call.
-            let result =
-                unsafe { raw::argand_paint_glyph(paint, at, byte_view(glyph), cell.columns, style) };
-            if result != raw::ARGAND_RESULT_OK {
-                return result;
-            }
-        }
-        raw::ARGAND_RESULT_OK
-    }
+/// Lay a frame down whole, with its links and its pictures.
+fn lay(paint: *mut raw::ArgandPaintContext, frame: Frame<'_>) -> raw::ArgandResult {
+    let all = Rect {
+        origin: Point { x: 0, y: 0 },
+        size: frame.size(),
+    };
+    let layer = raw::ArgandPanelLayer {
+        source: frame.as_ptr(),
+        region: all,
+        viewport: all,
+        pose: raw::ArgandPanelPose {
+            scale: raw::ArgandPoint { x: 1.0, y: 1.0 },
+            opacity: 1.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    // SAFETY: `paint` is the live context of the caller's callback, and the frame outlives the call.
+    unsafe { raw::argand_paint_project_panels(paint, &layer, 1) }
 }
 
 /// A callback body that never unwinds into C. A panic is reported as a
@@ -255,9 +185,9 @@ unsafe extern "C" fn paint(
         if let Some(message) = shared.failure.borrow().as_deref() {
             return paint_message(context, message);
         }
-        match shared.snapshot.try_borrow() {
-            Ok(snapshot) => snapshot.paint(context),
-            Err(_) => raw::ARGAND_RESULT_OK,
+        match shared.picture.try_borrow().as_deref() {
+            Ok(Some(picture)) => lay(context, picture.frame()),
+            _ => raw::ARGAND_RESULT_OK,
         }
     })
 }
@@ -302,12 +232,31 @@ unsafe extern "C" fn event(
         if unsafe { raw::argand_event_phase(context) } != raw::ARGAND_EVENT_TARGET {
             return raw::ARGAND_RESULT_OK;
         }
-        let mut types = false;
+        // A key that types, a paste key, and what a menu asks for: left for the
+        // host when the exhibit has no use for them.
+        let mut leaves = matches!(
+            event.kind,
+            raw::ARGAND_EVENT_COPY | raw::ARGAND_EVENT_CUT | raw::ARGAND_EVENT_SELECT_ALL
+        );
+        if event.kind == raw::ARGAND_EVENT_PASTE {
+            // SAFETY: a paste carries text.
+            leaves = unsafe { event.data.text }.count == 0;
+        }
         if event.kind == raw::ARGAND_EVENT_KEY {
             // SAFETY: a key event carries a key.
             let pressed = unsafe { event.data.key };
-            let quits = pressed.key == u32::from('q') || pressed.key == u32::from('c');
-            if quits && pressed.modifiers & raw::ARGAND_MOD_CONTROL != 0 {
+            let control = pressed.state != raw::ARGAND_KEY_RELEASE
+                && pressed.modifiers & raw::ARGAND_MOD_CONTROL != 0;
+            // Ctrl+C copies what is selected, and ends when nothing is.
+            if control && pressed.key == u32::from('c') {
+                if !shared.dispatch(context, event.at, Some(Input::Copy)) {
+                    shared.quit.set(true);
+                }
+                reply.consume = true;
+                reply.invalidate = raw::ARGAND_INVALIDATE_PAINT;
+                return raw::ARGAND_RESULT_OK;
+            }
+            if control && pressed.key == u32::from('q') {
                 shared.quit.set(true);
                 return raw::ARGAND_RESULT_OK;
             }
@@ -316,13 +265,14 @@ unsafe extern "C" fn event(
                 | raw::ARGAND_MOD_SUPER
                 | raw::ARGAND_MOD_HYPER
                 | raw::ARGAND_MOD_META;
-            types = pressed.state != raw::ARGAND_KEY_RELEASE
-                && pressed.modifiers & chord == 0
-                && pressed.key >= 0x20
-                && pressed.key != 0x7f
-                && pressed.key < 0x110000;
+            leaves = clipboard_key(&pressed) == Some(raw::ARGAND_EVENT_PASTE)
+                || (pressed.state != raw::ARGAND_KEY_RELEASE
+                    && pressed.modifiers & chord == 0
+                    && pressed.key >= 0x20
+                    && pressed.key != 0x7f
+                    && pressed.key < 0x110000);
         }
-        let used = shared.dispatch(event);
+        let used = shared.dispatch(context, event.at, input_of(event));
         if event.kind == raw::ARGAND_EVENT_POINTER_DOWN {
             reply.capture = raw::ARGAND_CAPTURE_TAKE;
         }
@@ -332,7 +282,7 @@ unsafe extern "C" fn event(
         // The tree sends a key's text only when the key was not consumed: a key
         // that types a character is left for its text to follow, unless the
         // exhibit used the key itself.
-        reply.consume = used || !types;
+        reply.consume = used || !leaves;
         reply.invalidate = raw::ARGAND_INVALIDATE_PAINT;
         raw::ARGAND_RESULT_OK
     })
@@ -404,6 +354,12 @@ impl Stage {
     /// The native tree, for the POSIX host. Valid until the stage is dropped.
     pub fn tree(&self) -> *mut raw::ArgandTree {
         self.tree
+    }
+
+    /// The pixels of a cell of the terminal, zero while they are unknown.
+    pub fn cell_pixels(&self) -> Size {
+        // SAFETY: the tree is live and owned by this stage.
+        unsafe { raw::argand_tree_cell_pixels(self.tree) }
     }
 
     /// Before each frame: keep the stage focused and ask it to repaint.

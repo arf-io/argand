@@ -28,6 +28,10 @@ test("presents an owned frame through native ANSI capabilities and stops on sink
     assert.ok(output.startsWith("\x1b[0m\x1b[2J"));
     assert.ok(output.includes("界"));
     assert.ok(output.endsWith("\x1b[0m"));
+    chunks = [];
+    sdk.writeAnsi(frame, 50n, { ...options, capabilities: { ...options.capabilities, color: "sixteen" } }, bytes => { chunks.push(bytes); });
+    assert.match(Buffer.concat(chunks).toString(), /\x1b\[(3|9)[0-7];(4|10)[0-7]m/);
+    assert.doesNotMatch(Buffer.concat(chunks).toString(), /[34]8;[25];/);
 
     const cause = new Error("cannot write frame");
     let calls = 0;

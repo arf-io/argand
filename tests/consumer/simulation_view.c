@@ -8,6 +8,7 @@
 #include <argand/scene_spatial.h>
 #include <argand/simulation_view.h>
 
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -713,6 +714,13 @@ static void scene_rows(void)
         {"\"tileCapacity\":300,\"limits\":{\"maxDeposits\":299}", "tileCapacity", "300 tiles: at most 299 (limits.maxDeposits)"},
         {"\"sinks\":[{\"surface\":1,\"flow\":1,\"fraction\":0.5,\"capacity\":1},"
          "{\"surface\":2,\"flow\":1,\"fraction\":0.5,\"capacity\":1}],\"limits\":{\"maxSinks\":1}", "sinks", "2 sinks: at most 1 (limits.maxSinks)"},
+        {"\"bodies\":[{\"id\":1,\"hull\":{\"vertices\":[[0,0,0],[1,0,0],[0,1,0],[0,0,1]],"
+         "\"triangles\":[[0,2,1],[0,1,3],[1,2,3],[2,0,3]],\"inertia\":[1,1,1]}}],\"limits\":{\"maxHullVertices\":3}",
+         "bodies[0].hull.vertices", "4 vertices: at most 3 (limits.maxHullVertices)"},
+        {"\"bodies\":[{\"id\":1,\"hull\":{\"vertices\":[[0,0,0],[1,0,0],[0,1,0],[0,0,1]],"
+         "\"triangles\":[[0,2,1],[0,1,3],[1,2,3],[2,0,3]],\"inertia\":[1,1,1]}}],\"limits\":{\"maxHullTriangles\":3}",
+         "bodies[0].hull.triangles", "4 triangles: at most 3 (limits.maxHullTriangles)"},
+        {"\"bodies\":[{\"id\":1},{\"id\":2}],\"limits\":{\"maxBodies\":1}", "bodies", "2 bodies: at most 1 (limits.maxBodies)"},
         {"\"emitters\":[{\"id\":1,\"colliders\":[1,2,1]}],\"limits\":{\"maxColliders\":2}", "emitters[0].colliders",
          "3 colliders: at most 2 (limits.maxColliders)"},
         {"\"thickness\":[{\"surface\":1,\"changes\":[{\"atUs\":1},{\"atUs\":2}]}],\"limits\":{\"maxChanges\":1}", "thickness[0].changes",
@@ -743,6 +751,8 @@ static void scene_rows(void)
          "flows[0].rates", "later"},
         {"{\"op\":\"simulation-view\",\"id\":\"rows\",\"parent\":\"row\",\"flows\":[{\"id\":1},{\"id\":2}],\"limits\":{\"maxFlows\":1}}",
          "flows", "2 flows: at most 1 (limits.maxFlows)"},
+        {"{\"op\":\"simulation-view\",\"id\":\"rows\",\"parent\":\"row\",\"flows\":[{\"id\":2,\"rates\":[{\"atUs\":5,\"rate\":1},{\"atUs\":6,\"rate\":2}]}],"
+         "\"limits\":{\"maxRates\":1}}", "flows[0].rates", "2 rates: at most 1 (limits.maxRates)"},
         {"{\"op\":\"simulation-view\",\"id\":\"rows\",\"parent\":\"row\",\"triangles\":[{\"a\":[0,0,0],\"b\":[1,0,0],\"c\":[0,0,1]},"
          "{\"a\":[0,0,0],\"b\":[1,0,0],\"c\":[0,0,1]}],\"limits\":{\"maxTriangles\":1}}", "triangles", "2 triangles: at most 1 (limits.maxTriangles)"},
         {"{\"op\":\"simulation-view\",\"id\":\"rows\",\"parent\":\"row\",\"surfaces\":[{\"id\":1,\"waves\":[[0.1,1,0,1,0],[0.1,0,1,1,0]]}],"
@@ -1221,9 +1231,288 @@ static void limits(void)
     puts("  every limit of a definition is its setting");
 }
 
+/* An allocator that counts what it holds and refuses one allocation. */
+typedef struct Heap { size_t calls, fail_at, live; } Heap;
+static void *heap_take(void *context, size_t size, size_t alignment)
+{
+    Heap *h = context;
+    (void)alignment;
+    if (++h->calls == h->fail_at) return NULL;
+    void *p = malloc(size ? size : 1);
+    h->live += p != NULL;
+    return p;
+}
+static void heap_give(void *context, void *p, size_t size, size_t alignment)
+{
+    Heap *h = context;
+    (void)size; (void)alignment;
+    if (p) --h->live;
+    free(p);
+}
+
+/* More bodies than the stock limit, each floating as it would alone, through a redefinition and a capture. */
+static void many_bodies(void)
+{
+    enum { COUNT = 100 };
+    static const ArgandVec3 corners[4] = {{-.5,-.5,-.5},{.5,-.5,-.5},{0,-.5,.5},{0,.5,0}};
+    static const ArgandHullTriangle faces[4] = {{{0,1,2}},{{0,3,1}},{{1,3,2}},{{2,3,0}}};
+    const ArgandSimHull buoy = {.vertices=corners,.vertex_count=4,.triangles=faces,.triangle_count=4,.inertia={8,8,8}};
+    const ArgandSimTriangle pool[4] = {{.vertices={{-9,0,-9},{-9,0,9},{9,0,-9}},.color=water,.alpha=1,.surface=1},
+                                       {.vertices={{9,0,-9},{-9,0,9},{9,0,9}},.color=water,.alpha=1,.surface=1},
+                                       {.vertices={{-9,.5,-9},{-9,.5,9},{9,.5,-9}},.color=water,.alpha=1,.surface=255},
+                                       {.vertices={{9,.5,-9},{-9,.5,9},{9,.5,9}},.color=water,.alpha=1,.surface=255}};
+    const ArgandAngularWave swell = {.2,.5,.3,2,0};
+    const ArgandSimSurface surfaces[2] = {{.id=1},{.id=255,.waves=&swell,.wave_count=1}};
+    /* In turn on the one pool and on the other; two have a surface that is not there, and fall. */
+    static ArgandSimBody bodies[COUNT+1];
+    for (uint32_t i = 0; i <= COUNT; ++i)
+        bodies[i] = (ArgandSimBody){.id=i+1,.surface=i == 73 ? 4000000000u : i == 64 ? 256 : i%2 ? 255 : 1,.sphere={.radius=.2,.mass=10,.drag=2},.color=gold,
+                                    .position={-8+(i%10)*1.7,.2+i*.01,-8+i/10*1.7},.hull=i%10 == 3 ? &buoy : NULL};
+    ArgandSimulationOptions o = {.triangles=pool,.triangle_count=4,.surfaces=surfaces,.surface_count=2,.bodies=bodies,
+                                 .body_count=ARGAND_SIM_MAX_BODIES+1};
+    ArgandSimulation *many = NULL, *one;
+    CHECK(argand_simulation_create(NULL,&o,&many) == ARGAND_RESULT_OUT_OF_RANGE);
+    o.body_count = ARGAND_SIM_MAX_BODIES;
+    OK(argand_simulation_create(NULL,&o,&many));
+    argand_simulation_destroy(many);
+    o.body_count = COUNT;
+    o.limits.max_bodies = COUNT;
+    OK(argand_simulation_create(NULL,&o,&many));
+    OK(argand_simulation_advance(many,1500000));
+    static const uint32_t looked_at[] = {0,3,4,63,64,73,99};
+    for (size_t k = 0; k < sizeof looked_at/sizeof *looked_at; ++k) {
+        ArgandSimulationOptions alone = o;
+        alone.bodies = &bodies[looked_at[k]];
+        alone.body_count = 1;
+        OK(argand_simulation_create(NULL,&alone,&one));
+        OK(argand_simulation_advance(one,1500000));
+        ArgandFloatSphere a, b;
+        OK(argand_simulation_body_state(many,looked_at[k]+1,&a));
+        OK(argand_simulation_body_state(one,looked_at[k]+1,&b));
+        CHECK(!memcmp(&a,&b,sizeof a) && a.position.y != bodies[looked_at[k]].position.y);
+        argand_simulation_destroy(one);
+    }
+    /* Fewer and in another order: each that stays keeps its motion by its id. */
+    size_t size;
+    void *bytes = capture(many,&size);
+    ArgandFloatSphere before, after;
+    OK(argand_simulation_body_state(many,90,&before));
+    static ArgandSimBody turned[COUNT];
+    for (uint32_t i = 0; i < COUNT; ++i) turned[i] = bodies[COUNT-1-i];
+    ArgandSimulationOptions fewer = o;
+    fewer.bodies = turned;
+    fewer.body_count = 70;
+    OK(argand_simulation_set(many,&fewer));
+    OK(argand_simulation_body_state(many,90,&after));
+    CHECK(!memcmp(&before,&after,sizeof before));
+    CHECK(argand_simulation_body_state(many,1,&after) == ARGAND_RESULT_OUT_OF_RANGE);
+    CHECK(argand_simulation_restore(many,bytes,size) == ARGAND_RESULT_INVALID_ARGUMENT);
+    /* A capture of them all goes back to a definition of them all, whatever its order. */
+    fewer.body_count = COUNT;
+    OK(argand_simulation_set(many,&fewer));
+    OK(argand_simulation_advance(many,1700000));
+    OK(argand_simulation_restore(many,bytes,size));
+    OK(argand_simulation_body_state(many,90,&after));
+    CHECK(!memcmp(&before,&after,sizeof before));
+    fewer.body_count = COUNT+1;
+    fewer.bodies = bodies;
+    CHECK(argand_simulation_set(many,&fewer) == ARGAND_RESULT_OUT_OF_RANGE);
+    argand_simulation_destroy(many);
+    /* Without room for one allocation after another: refused whole, and nothing is left behind. */
+    Heap heap = {0};
+    const ArgandAllocator counted = {.allocate=heap_take,.release=heap_give,.context=&heap};
+    OK(argand_simulation_create(&counted,&o,&many));
+    const size_t calls = heap.calls;
+    argand_simulation_destroy(many);
+    CHECK(!heap.live);
+    for (size_t at = 1; at <= calls; ++at) {
+        heap = (Heap){.fail_at=at};
+        CHECK(argand_simulation_create(&counted,&o,&many) == ARGAND_RESULT_ALLOCATION_FAILED && !heap.live);
+    }
+    heap = (Heap){0};
+    OK(argand_simulation_create(&counted,&o,&many));
+    const size_t live = heap.live, size_before = size;
+    for (size_t at = 1;; ++at) {
+        heap.calls = 0;
+        heap.fail_at = at;
+        const ArgandResult r = argand_simulation_restore(many,bytes,size);
+        if (r == ARGAND_RESULT_OK) break;
+        CHECK(r == ARGAND_RESULT_ALLOCATION_FAILED && heap.live == live && at < 100);
+    }
+    CHECK(size == size_before);
+    free(bytes);
+    argand_simulation_destroy(many);
+    CHECK(!heap.live);
+    puts("  a hundred bodies float as each would alone");
+}
+
+/* A capture says which version wrote it: 1 and 2 are the same bytes and both are read, others are refused. */
+static void old_captures(void)
+{
+    const ArgandSimBody body = {.id=1,.position={0,1,0},.velocity={1,0,0}};
+    const ArgandSimulationOptions o = {.bodies=&body,.body_count=1};
+    ArgandSimulation *a, *b;
+    OK(argand_simulation_create(NULL,&o,&a));
+    OK(argand_simulation_create(NULL,&o,&b));
+    OK(argand_simulation_advance(a,500000));
+    size_t size;
+    uint8_t *bytes = capture(a,&size);
+    CHECK(bytes[8] == 2);
+    for (uint8_t version = 0; version <= 3; ++version) {
+        bytes[8] = version;
+        uint64_t sum = 1469598103934665603u;
+        for (size_t i = 0; i < size-8; ++i) { sum ^= bytes[i]; sum *= 1099511628211u; }
+        for (int i = 0; i < 8; ++i) bytes[size-8+i] = (uint8_t)(sum >> 8*i);
+        const bool read = version == 1 || version == 2;
+        CHECK(argand_simulation_restore(b,bytes,size) == (read ? ARGAND_RESULT_OK : ARGAND_RESULT_INVALID_ARGUMENT));
+        CHECK(!read || same_state(a,b));
+    }
+    free(bytes);
+    argand_simulation_destroy(a);
+    argand_simulation_destroy(b);
+}
+
+/* A rate history of any length says what the same rate in one piece says. */
+static void long_rate_history(void)
+{
+    enum { COUNT = 1000 };
+    static ArgandSimRate rates[COUNT];
+    for (uint32_t i = 0; i < COUNT; ++i) rates[i] = (ArgandSimRate){.at_us=i*(ArgandTimeUs)1000,.rate=2};
+    const ArgandFlowStage stage = {.transit_us=100000,.residence_us=300000};
+    ArgandSimFlow flow = {.id=1,.stages=&stage,.stage_count=1,.rates=rates,.rate_count=1,.method=ARGAND_FLOW_STEP_EXPONENTIAL};
+    const ArgandSimSurface surface = {.id=1,.flow=1,.reference_flux=2};
+    ArgandSimulationOptions o = {.surfaces=&surface,.surface_count=1,.flows=&flow,.flow_count=1};
+    ArgandSimulation *sim = NULL;
+    ArgandFlowPort whole[2], ports[2];
+    double kept[1], retained[1];
+    ArgandFlowSample one = {.ports=whole,.retained=kept,.capacity=1}, many = {.ports=ports,.retained=retained,.capacity=1};
+    OK(argand_simulation_create(NULL,&o,&sim));
+    OK(argand_simulation_flow_state(sim,1,1500000,&one));
+    argand_simulation_destroy(sim);
+    /* 65 to 128 were taken when made and refused when read. */
+    static const size_t counts[] = {64,65,ARGAND_SIM_MAX_RATES,ARGAND_SIM_MAX_RATES+1,COUNT};
+    for (size_t k = 0; k < sizeof counts/sizeof *counts; ++k) {
+        flow.rate_count = counts[k];
+        o.limits.max_rates = 0;
+        if (counts[k] > ARGAND_SIM_MAX_RATES) {
+            CHECK(argand_simulation_create(NULL,&o,&sim) == ARGAND_RESULT_OUT_OF_RANGE);
+            o.limits.max_rates = (uint32_t)counts[k];
+        }
+        OK(argand_simulation_create(NULL,&o,&sim));
+        OK(argand_simulation_advance(sim,200000));
+        OK(argand_simulation_flow_state(sim,1,1500000,&many));
+        for (int i = 0; i < 2; ++i)
+            CHECK(fabs(ports[i].rate-whole[i].rate) < 1e-9 && fabs(ports[i].volume-whole[i].volume) < 1e-9);
+        CHECK(fabs(retained[0]-kept[0]) < 1e-9);
+        argand_simulation_destroy(sim);
+    }
+    flow.rate_count = 3;
+    o.limits.max_rates = 2;
+    CHECK(argand_simulation_create(NULL,&o,&sim) == ARGAND_RESULT_OUT_OF_RANGE);
+    /* The room it takes past the stock length is given back, and none is refused. */
+    Heap heap = {0};
+    const ArgandAllocator counted = {.allocate=heap_take,.release=heap_give,.context=&heap};
+    flow.rate_count = COUNT;
+    o.limits.max_rates = COUNT;
+    OK(argand_simulation_create(&counted,&o,&sim));
+    const size_t live = heap.live;
+    OK(argand_simulation_flow_state(sim,1,1500000,&many));
+    CHECK(heap.live == live);
+    heap.fail_at = heap.calls+1;
+    CHECK(argand_simulation_flow_state(sim,1,1500000,&many) == ARGAND_RESULT_ALLOCATION_FAILED && heap.live == live);
+    argand_simulation_destroy(sim);
+    CHECK(!heap.live);
+    puts("  a rate history of any length is read");
+}
+
+/* A hull floats the same on a pool of 2 triangles and of 1800, and its own sizes are the simulation's settings. */
+static void hull_limits(void)
+{
+    enum { SIDE = 30, RING = 70 };
+    static ArgandSimTriangle pool[2*SIDE*SIDE];
+    static ArgandVec3 corners[2*RING];
+    static ArgandHullTriangle faces[4*RING];
+    size_t face_count = 0;
+    for (uint32_t i = 0; i < RING; ++i) {
+        const double turn = 6.283185307179586*i/RING;
+        const uint32_t j = (i+1)%RING;
+        corners[i] = (ArgandVec3){cos(turn)/2,-.5,sin(turn)/2};
+        corners[RING+i] = (ArgandVec3){corners[i].x,.5,corners[i].z};
+        faces[face_count++] = (ArgandHullTriangle){{i,RING+i,RING+j}};
+        faces[face_count++] = (ArgandHullTriangle){{i,RING+j,j}};
+    }
+    for (uint32_t i = 1; i+1 < RING; ++i) {
+        faces[face_count++] = (ArgandHullTriangle){{0,i,i+1}};
+        faces[face_count++] = (ArgandHullTriangle){{RING,RING+i+1,RING+i}};
+    }
+    const ArgandSimHull drum = {.vertices=corners,.vertex_count=2*RING,.triangles=faces,.triangle_count=face_count,
+                                .inertia={60,60,60},.angular_velocity={.4,.5,.2}};
+    const ArgandSimSurface surface = {.id=1};
+    const ArgandSimBody body = {.id=1,.surface=1,.sphere={.mass=400,.drag=3},.position={.1,.6,.2},.color=gold,.hull=&drum};
+    ArgandSimulationOptions o = {.triangles=pool,.surfaces=&surface,.surface_count=1,.bodies=&body,.body_count=1,
+                                 .camera={.position={0,4,8},.pitch=-25}};
+    ArgandSimulation *sim = NULL;
+    CHECK(argand_simulation_create(NULL,&o,&sim) == ARGAND_RESULT_OUT_OF_RANGE);
+    o.limits.max_hull_vertices = 2*RING;
+    CHECK(argand_simulation_create(NULL,&o,&sim) == ARGAND_RESULT_OUT_OF_RANGE);
+    o.limits.max_hull_triangles = (uint32_t)face_count-1;
+    CHECK(argand_simulation_create(NULL,&o,&sim) == ARGAND_RESULT_OUT_OF_RANGE);
+    o.limits.max_hull_triangles = (uint32_t)face_count;
+    ArgandFloatSphere coarse, at;
+    for (int side = 1; side <= SIDE; side *= SIDE) {
+        for (int z = 0, n = 0; z < side; ++z)
+            for (int x = 0; x < side; ++x) {
+                const double x0 = -5+10.0*x/side, x1 = -5+10.0*(x+1)/side, z0 = -5+10.0*z/side, z1 = -5+10.0*(z+1)/side;
+                pool[n++] = (ArgandSimTriangle){.vertices={{x0,0,z0},{x0,0,z1},{x1,0,z0}},.color=water,.alpha=1,.surface=1};
+                pool[n++] = (ArgandSimTriangle){.vertices={{x1,0,z0},{x0,0,z1},{x1,0,z1}},.color=water,.alpha=1,.surface=1};
+            }
+        o.triangle_count = (size_t)(2*side*side);
+        OK(argand_simulation_create(NULL,&o,&sim));
+        OK(argand_simulation_advance(sim,300000));
+        OK(argand_simulation_body_state(sim,1,side == 1 ? &coarse : &at));
+        argand_simulation_destroy(sim);
+    }
+    /* Exactly the same motion. (Only a zero of the normal, taken from whichever triangle is under it, may differ in sign.) */
+    CHECK(coarse.immersion > 0 && coarse.immersion < 1 && coarse.immersion == at.immersion && coarse.buoyant_force == at.buoyant_force);
+    CHECK(!memcmp(&coarse.position,&at.position,sizeof at.position) && !memcmp(&coarse.velocity,&at.velocity,sizeof at.velocity));
+    /* Drawn, with the room its corners take given back or refused. */
+    Heap heap = {0};
+    const ArgandAllocator counted = {.allocate=heap_take,.release=heap_give,.context=&heap};
+    ArgandLayerRaster *raster;
+    OK(argand_layer_raster_create(NULL,&(ArgandLayerRasterOptions){.cells={20,8}},&raster));
+    OK(argand_simulation_create(&counted,&o,&sim));
+    size_t live = heap.live;
+    OK(argand_simulation_draw(sim,raster,0));
+    CHECK(heap.live == live);
+    ArgandResult r = ARGAND_RESULT_ALLOCATION_FAILED;
+    for (size_t at_call = 1; r; ++at_call) {
+        heap.calls = 0;
+        heap.fail_at = at_call;
+        r = argand_simulation_draw(sim,raster,0);
+        CHECK((!r || r == ARGAND_RESULT_ALLOCATION_FAILED) && heap.live == live && at_call < 100);
+    }
+    argand_simulation_destroy(sim);
+    argand_layer_raster_destroy(raster);
+    CHECK(!heap.live);
+    o.triangle_count = 2;
+    heap = (Heap){0};
+    OK(argand_simulation_create(&counted,&o,&sim));
+    const size_t calls = heap.calls;
+    argand_simulation_destroy(sim);
+    for (size_t k = 1; k <= calls; ++k) {
+        heap = (Heap){.fail_at=k};
+        CHECK(argand_simulation_create(&counted,&o,&sim) == ARGAND_RESULT_ALLOCATION_FAILED && !heap.live);
+    }
+    puts("  a hull of any size floats on a pool of any number of triangles");
+}
+
 int main(void)
 {
     limits();
+    hull_limits();
+    many_bodies();
+    long_rate_history();
+    old_captures();
     two_views();
     quiet_stretches();
     redefinition();

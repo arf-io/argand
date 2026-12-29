@@ -32,12 +32,25 @@ test("colors in words", async () => {
   assert.deepEqual(sdk.parseColor("oklch 0.72 0.13 250"), blue);
   assert.deepEqual(sdk.parseColor("hsl(200, 0.5, 0.6 / 0.8)"), { space: ColorSpace.hsl, channels: [200, 0.5, 0.6, 0], alpha: 0.8 });
   for (const refused of ["", "sea", "oklch 0.72", "#12"]) assert.throws(() => sdk.parseColor(refused), invalid);
-  for (const space of Object.values(ColorSpace)) assert.equal(sdk.parseColorSpace(sdk.colorSpaceName(space)), space);
-  assert.throws(() => sdk.colorSpaceName(7), invalid);
+  for (const space of Object.values(ColorSpace).filter(space => space !== ColorSpace.default)) assert.equal(sdk.parseColorSpace(sdk.colorSpaceName(space)), space);
+  for (const none of [ColorSpace.default, 8]) assert.throws(() => sdk.colorSpaceName(none), invalid);
   assert.throws(() => sdk.parseColorSpace("sea"));
   const channels = sdk.colorChannels(ColorSpace.oklch);
   assert.deepEqual(channels.map(channel => channel.name), ["lightness", "chroma", "hue"]);
   assert.deepEqual([channels[2].high, channels[2].turns, sdk.colorChannels(ColorSpace.cmyk).length], [360, true, 4]);
+});
+
+test("colors for telling things apart", async () => {
+  const sdk = await loadArgand(wasm);
+  const four = [[112, 179, 247, 255], [222, 160, 82, 255], [225, 143, 198, 255], [97, 197, 148, 255]];
+  assert.deepEqual(sdk.colorsApart(4), four);
+  assert.deepEqual(sdk.colorsApart(9).slice(0, 4), four);
+  assert.deepEqual(sdk.colorsApart(0), []);
+  const paper = [250, 248, 240, 255], made = sdk.colorsApart(3, { ground: paper, contrast: 4.5, turn: 90 });
+  assert.deepEqual(made[0], [142, 86, 124, 255]);
+  assert.ok(made.every(color => sdk.colorContrast(color, paper) >= 4.5));
+  assert.throws(() => sdk.colorsApart(2, { ground: [118, 118, 118, 255], contrast: 7 }), { nativeName: "ARGAND_RESULT_OUT_OF_RANGE" });
+  assert.throws(() => sdk.colorsApart(2, { lightness: 2 }), invalid);
 });
 
 test("page palettes, shipped palettes and color maps", async () => {

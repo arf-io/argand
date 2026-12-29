@@ -3,8 +3,9 @@
 
 use argand::raw;
 use argand::{
-    fit_cell, parse_glyph_style, sample_cell, Canvas, CanvasFragment, CanvasRender, CellSamples,
-    CompositeOptions, DepthRule, Ink, NativeError, Point, Rgba, SampleOptions, SampledCell, Size,
+    cell_shape, fit_cell, parse_glyph_style, sample_cell, Canvas, CanvasFragment, CanvasRender,
+    CellSamples, CompositeOptions, DepthRule, Ink, NativeError, Point, Rgba, SampleOptions,
+    SampledCell, Size,
 };
 use std::cell::Cell;
 use std::rc::Rc;
@@ -469,6 +470,21 @@ fn a_cell_is_fitted_to_its_samples() {
     ] {
         assert_eq!(
             name(fit_cell(&vec![RED; count], size, glyphs).unwrap_err()),
+            "ARGAND_RESULT_INVALID_ARGUMENT"
+        );
+    }
+}
+
+#[test]
+fn the_shapes_of_cells_are_pixels() {
+    let lower_half = cell_shape('\u{2584}', 6, 12).unwrap().unwrap();
+    assert_eq!(lower_half.len(), 72);
+    assert!(lower_half[..36].iter().all(|pixel| *pixel == 0));
+    assert!(lower_half[36..].iter().all(|pixel| *pixel == 255));
+    assert_eq!(cell_shape('A', 6, 12).unwrap(), None);
+    for (width, height) in [(0, 12), (6, 0), (1025, 12)] {
+        assert_eq!(
+            name(cell_shape('\u{2584}', width, height).unwrap_err()),
             "ARGAND_RESULT_INVALID_ARGUMENT"
         );
     }

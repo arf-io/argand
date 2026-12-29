@@ -37,6 +37,8 @@ type Deadline struct {
 type UpdateInfo struct {
 	Now, Elapsed uint64
 	Motion       Motion
+	// Keys are the keys that are down, for the component with the focus and those around it.
+	Keys KeysDown
 }
 
 type UpdateReply struct {
@@ -252,6 +254,27 @@ func (context *Paint) Glyph(at Point, glyph string, columns uint8, style Style) 
 	return check(result)
 }
 
+// Link makes what is written from here on lead to an address, until the next call; "" ends it. An address is printable
+// ASCII without spaces. It ends with this paint.
+func (context *Paint) Link(address string) error {
+	if err := context.check(); err != nil {
+		return err
+	}
+	result := C.argand_paint_link(context.native, nativeBytes(address))
+	runtime.KeepAlive(address)
+	return check(result)
+}
+
+// Letters makes what is written from here on bold, slanted, underlined or
+// struck, however it is written, until the next call; zero is plain again. It
+// ends with this paint.
+func (context *Paint) Letters(letters Letters) error {
+	if err := context.check(); err != nil {
+		return err
+	}
+	return check(C.argand_paint_letters(context.native, C.uint32_t(letters)))
+}
+
 func (context *Paint) Fill(bounds Rect, color Color) error {
 	if err := context.check(); err != nil {
 		return err
@@ -332,7 +355,8 @@ func argandGoLayout(handle C.uintptr_t, native *C.ArgandLayoutContext, assigned 
 //export argandGoUpdate
 func argandGoUpdate(handle C.uintptr_t, info C.ArgandUpdateInfo, out *C.ArgandUpdateReply) C.ArgandResult {
 	return invoke(handle, "update", func(component Component) error {
-		reply, err := component.Update(UpdateInfo{Now: uint64(info.now), Elapsed: uint64(info.elapsed), Motion: Motion(info.motion)})
+		reply, err := component.Update(UpdateInfo{Now: uint64(info.now), Elapsed: uint64(info.elapsed), Motion: Motion(info.motion),
+			Keys: keysDown(info.keys)})
 		if err == nil {
 			*out = C.ArgandUpdateReply{invalidate: C.ArgandInvalidation(reply.Invalidate),
 				next: C.ArgandDeadline{scheduled: C.bool(reply.Next.Scheduled), at: C.ArgandTimeUs(reply.Next.At)}}

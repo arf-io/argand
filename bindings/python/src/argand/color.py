@@ -5,7 +5,7 @@ from enum import IntEnum
 
 from ._base import check, counted
 from ._bridge import Call
-from ._values import rgba, rgba_tuple
+from ._values import array, rgba, rgba_tuple
 from .numeric import Math
 from .raw import ffi, lib
 
@@ -18,12 +18,53 @@ class ColorSpace(IntEnum):
     OKLAB = lib.ARGAND_COLOR_OKLAB
     OKLCH = lib.ARGAND_COLOR_OKLCH
     CMYK = lib.ARGAND_COLOR_CMYK
+    DEFAULT = lib.ARGAND_COLOR_DEFAULT  # In options only: OKLAB, or OKLCH where a direction of hue is named.
 
 
 class GamutPolicy(IntEnum):
     CLIP = lib.ARGAND_GAMUT_CLIP
     REDUCE_CHROMA = lib.ARGAND_GAMUT_REDUCE_CHROMA
     REJECT = lib.ARGAND_GAMUT_REJECT
+    DEFAULT = lib.ARGAND_GAMUT_DEFAULT  # REDUCE_CHROMA.
+
+
+class ColorDepth(IntEnum):
+    """How many colors a terminal shows: all of them, those of a palette, or none."""
+
+    TRUECOLOR = lib.ARGAND_DEPTH_TRUECOLOR
+    PALETTE = lib.ARGAND_DEPTH_PALETTE
+    MONO = lib.ARGAND_DEPTH_MONO
+
+
+@dataclass(frozen=True)
+class TerminalColors:
+    """What a terminal shows. An empty `palette` with PALETTE is xterm's, with 256 colors. `matte` lies beneath what is
+    translucent. `lacks` may name `CellGlyphs.HALF_BLOCKS` and `CellGlyphs.BRAILLE`; a width is a native
+    `lib.ARGAND_WIDTH_*`."""
+
+    depth: int = ColorDepth.TRUECOLOR
+    palette: tuple = ()
+    matte: tuple = (0, 0, 0)
+    ascii: bool = False
+    ambiguous_width: int = lib.ARGAND_WIDTH_ONE
+    emoji_width: int = lib.ARGAND_WIDTH_TWO
+    lacks: int = 0
+
+    def _record(self, keep):
+        return {"depth": self.depth, "matte": rgba(self.matte), "ascii": self.ascii, "lacks": int(self.lacks),
+                "palette": {"colors": array("ArgandRgba", [rgba(color) for color in self.palette], keep),
+                            "count": len(self.palette)},
+                "width": {"ambiguous": self.ambiguous_width, "emoji": self.emoji_width}}
+
+    def _native(self, keep):
+        native = ffi.new("ArgandTerminalColors *", self._record(keep))
+        keep.append(native)
+        return native
+
+    @classmethod
+    def _read(cls, native):
+        return cls(ColorDepth(native.depth), tuple(rgba_tuple(native.palette.colors[i]) for i in range(native.palette.count)),
+                   rgba_tuple(native.matte), bool(native.ascii), native.width.ambiguous, native.width.emoji, native.lacks)
 
 
 class Quantize(IntEnum):
@@ -192,3 +233,22 @@ def nearest_encoded(palette, color):
     index = ffi.new("size_t *")
     check(lib.argand_palette_nearest_encoded({"colors": colors, "count": len(palette)}, rgba(color), index))
     return int(index[0])
+
+
+def color_contrast(a, b):
+    """How far apart two colors are in the light they give, 1 to 21: small text is read from 4.5, lines from 3
+    (`argand_color_contrast`)."""
+    return lib.argand_color_contrast(rgba(a), rgba(b))
+
+
+def colors_apart(count, *, ground=None, contrast=0.0, lightness=0.0, chroma=0.0, turn=0.0):
+    """Colors for telling `count` things apart: one lightness (zero is 0.75) and one chroma (zero is 0.12) in OKLCH, and
+    hues of which each halves the widest gap left before it, so more of them leave the first ones as they are. On a
+    `ground` each keeps the contrast (zero is 3), lighter or darker than asked where it takes that. `turn` turns all
+    hues by degrees (`argand_colors_apart`)."""
+    out = ffi.new("ArgandRgba[]", count)
+    options = {"contrast": contrast, "lightness": lightness, "chroma": chroma, "turn": turn}
+    if ground is not None:
+        options["ground"] = rgba(ground)
+    check(lib.argand_colors_apart(ffi.new("ArgandColorsApart *", options), out, count))
+    return [rgba_tuple(color) for color in out]

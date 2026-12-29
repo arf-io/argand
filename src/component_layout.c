@@ -1,4 +1,8 @@
 #include "component_internal.h"
+
+#include <argand/cell_blend.h>
+
+#include "focus_internal.h"
 #include "frame_internal.h"
 #include "panel_transform_internal.h"
 #include "surface_internal.h"
@@ -116,6 +120,8 @@ static ArgandResult child_after(const ArgandTree *tree, uint32_t slot, ArgandNod
     return result;
 }
 
+const ArgandTree *argand_measure_tree(const ArgandMeasureContext *context) { return context->tree; }
+
 size_t argand_measure_child_count(const ArgandMeasureContext *context)
 {
     return context ? context->tree->nodes[context->slot].children : 0;
@@ -146,6 +152,13 @@ ArgandResult argand_measure_child(ArgandMeasureContext *context, ArgandNodeId ch
     if (result != ARGAND_RESULT_OK) context->failure = result;
     return result;
 }
+
+ArgandCellSize argand_measure_child_answer(const ArgandMeasureContext *context, ArgandNodeId child)
+{
+    return context->snapshot->placements[child.slot].preferred;
+}
+
+bool argand_measure_again(const ArgandMeasureContext *context) { return *context->sequence < 1024 + 8 * context->tree->slots; }
 
 size_t argand_layout_child_count(const ArgandLayoutContext *context)
 {
@@ -242,6 +255,7 @@ static ArgandResult place_child(ArgandLayoutContext *context, ArgandNodeId child
     ArgandPlacement *placements = context->snapshot->placements;
     ArgandPlacement *place = &placements[child.slot];
     if (place->placed) return ARGAND_RESULT_WRONG_PHASE;
+    if (context->tree->nodes[child.slot].hidden) return ARGAND_RESULT_OK;
     const ArgandPlacement *parent = &placements[context->slot];
     ArgandSurfaceView surface;
     result = argand_surface_child(&parent->surface, bounds, NULL, &surface);
@@ -295,6 +309,29 @@ ArgandResult argand_paint_glyph(ArgandPaintContext *paint, ArgandCellPoint lead,
     return argand_surface_glyph(paint->surface, lead, glyph, columns, style, paint->owner);
 }
 
+ArgandResult argand_paint_glyph_again(ArgandPaintContext *paint, ArgandCellPoint at, const ArgandCellView *cell, ArgandByteView glyph,
+                                      ArgandCellStyle style, ArgandOwnerToken owner)
+{
+    ArgandFrame *frame = paint->surface->frame;
+    const FrameCarry current = argand_frame_pen(frame), carried = argand_frame_carried(&frame->cells[argand_frame_index(frame, cell->lead)]);
+    frame->link = carried.link;
+    frame->letters = carried.letters;
+    const ArgandResult result = argand_surface_glyph(paint->surface, at, glyph, cell->glyph_columns, style, owner);
+    frame->link = current.link;
+    frame->letters = current.letters;
+    return result;
+}
+
+ArgandResult argand_paint_link(ArgandPaintContext *paint, ArgandByteView address)
+{
+    return paint ? argand_surface_link(paint->surface, address) : ARGAND_RESULT_INVALID_ARGUMENT;
+}
+
+ArgandResult argand_paint_letters(ArgandPaintContext *paint, uint32_t letters)
+{
+    return paint ? argand_surface_letters(paint->surface, letters) : ARGAND_RESULT_INVALID_ARGUMENT;
+}
+
 ArgandTimeUs argand_paint_time(const ArgandPaintContext *paint)
 {
     if (paint && paint->read_time) *paint->read_time = true;
@@ -314,6 +351,16 @@ ArgandGlyphStyle argand_paint_glyph_style(const ArgandPaintContext *paint)
 ArgandResult argand_paint_fill(ArgandPaintContext *paint, ArgandCellRect bounds, ArgandRgba color)
 {
     return paint ? argand_surface_fill(paint->surface, bounds, color, paint->owner) : ARGAND_RESULT_INVALID_ARGUMENT;
+}
+
+ArgandResult argand_paint_blend_cells(ArgandPaintContext *paint, ArgandCellRect local, const ArgandShadeCell *cells, const ArgandCompositeOptions *options)
+{
+    return paint ? argand_surface_blend_cells(paint->surface, local, cells, options, paint->owner) : ARGAND_RESULT_INVALID_ARGUMENT;
+}
+
+ArgandResult argand_paint_blend_fill(ArgandPaintContext *paint, ArgandCellRect local, ArgandRgba color, const ArgandCompositeOptions *options)
+{
+    return paint ? argand_surface_blend_fill(paint->surface, local, color, options, paint->owner) : ARGAND_RESULT_INVALID_ARGUMENT;
 }
 
 ArgandResult argand_paint_erase_glyph(ArgandPaintContext *paint, ArgandCellPoint lead)
@@ -351,8 +398,9 @@ void argand_component_attach_paint_data(ArgandPaintContext *paint, void *data, v
 static void release_placements(const ArgandTree *tree, ArgandSnapshot *snapshot)
 {
     if (snapshot->placements) for (size_t i = 0; i < snapshot->slots; ++i) {
-        const ArgandPlacement *place = &snapshot->placements[i];
+        ArgandPlacement *place = &snapshot->placements[i];
         if (place->dispose_paint_data) place->dispose_paint_data(place->paint_data);
+        argand_focus_release_stops(&tree->allocator, place);
         const ArgandSurfaceMask *mask = &place->surface.mask;
         argand_release(&tree->allocator, (void *)mask->alpha, mask->count, 1);
     }
@@ -396,6 +444,8 @@ static ArgandResult begin_snapshot(ArgandTree *tree, ArgandCellSize size, Argand
     ArgandResult result = argand_frame_create(allocator, size, &snapshot->frame);
     if (result != ARGAND_RESULT_OK) return result;
     snapshot->frame->render = &tree->render;
+    snapshot->frame->links = &tree->links;
+    snapshot->frame->pictures = &tree->pictures;
     if (tree->root == ARGAND_NO_SLOT) return ARGAND_RESULT_OK;
     const size_t slots = tree->slots;
     if (slots > SIZE_MAX / sizeof(ArgandPlacement) || slots > SIZE_MAX / sizeof(ArgandPaintOrder))
@@ -422,6 +472,7 @@ static ArgandResult arrange(ArgandTree *tree, ArgandSnapshot *snapshot, ArgandCe
     const uint32_t root = tree->root;
     ArgandPlacement *placements = snapshot->placements;
     ArgandPlacement *root_place = &placements[root];
+    if (tree->nodes[root].hidden) return ARGAND_RESULT_OK;
     root_place->id = argand_node_ref(tree, root);
     root_place->placed = true;
     root_place->enabled = tree->nodes[root].options.enabled;
@@ -505,16 +556,56 @@ static ArgandResult hook_blend(void *user, ArgandSurfaceBlend *cell)
     return result;
 }
 
-ArgandResult argand_render_paint_node(ArgandTree *tree, ArgandPlacement *place)
+static const ArgandPlacement *snapshot_placement(const ArgandSnapshot *snapshot, ArgandNodeId node)
+{
+    if (!snapshot || !node.tree || !argand_node_live(node.tree, node)) return NULL;
+    const ArgandPlacement *place = NULL;
+    /* Placed in this arrangement, and every ancestor with it: a reused snapshot can hold an older one's marks. */
+    for (ArgandNodeId at = node; at.tree;) {
+        if (at.slot >= snapshot->slots) return NULL;
+        const ArgandPlacement *here = &snapshot->placements[at.slot];
+        if (!here->placed || !argand_node_same(here->id, at)) return NULL;
+        if (!place) place = here;
+        at = here->parent;
+    }
+    return place;
+}
+
+const ArgandPlacement *argand_paint_placement(const ArgandPaintContext *paint, ArgandNodeId node)
+{
+    return paint ? snapshot_placement(paint->snapshot, node) : NULL;
+}
+
+const ArgandPlacement *argand_layout_placement(const ArgandLayoutContext *context, ArgandNodeId node)
+{
+    return context ? snapshot_placement(context->snapshot, node) : NULL;
+}
+
+ArgandTimeUs argand_layout_time(const ArgandLayoutContext *context)
+{
+    return context->tree->watermark;
+}
+
+ArgandMotionPolicy argand_layout_motion(const ArgandLayoutContext *context)
+{
+    return context->tree->motion;
+}
+
+static ArgandResult paint_node(ArgandTree *tree, const ArgandSnapshot *snapshot, ArgandPlacement *place)
 {
     const ArgandNode *node = &tree->nodes[place->id.slot];
     const ArgandCellSize assigned = place->surface.bounds.size;
     ArgandPaintContext context = {&place->surface, argand_node_owner(place->id), place,
-                                  assigned, tree->watermark, tree->motion, &tree->painting_read_time};
+                                  assigned, tree->watermark, tree->motion, &tree->painting_read_time, snapshot};
     const ArgandPaintHook *hook = node->hooked ? &node->hook : NULL;
     if (hook) tree->painting_read_time = true;   /* Its records carry the time. */
     ArgandResult result = ARGAND_RESULT_OK;
+    ArgandFrame *frame = place->surface.frame;
+    frame->link = 0;                            /* A link ends with the callback that began it, and so do letters. */
+    frame->letters = 0;
     if (hook && hook->before) result = hook->before(hook->user, &context, assigned);
+    frame->link = 0;
+    frame->letters = 0;
     if (result == ARGAND_RESULT_OK && !(hook && hook->replace)) {
         HookTap listener = {hook, assigned, tree->watermark, tree->motion, 0};
         const ArgandSurfaceTap tap = {.glyph = hook && hook->glyph ? hook_glyph : NULL,
@@ -528,8 +619,20 @@ ArgandResult argand_render_paint_node(ArgandTree *tree, ArgandPlacement *place)
         }
         result = node->ops.paint(node->state, &context, assigned);
         context.surface = &place->surface;
+        frame->link = 0;
+        frame->letters = 0;
     }
     if (result == ARGAND_RESULT_OK && hook && hook->after) result = hook->after(hook->user, &context, assigned);
+    frame->link = 0;
+    frame->letters = 0;
+    return result;
+}
+
+ArgandResult argand_render_paint_node(ArgandTree *tree, const ArgandSnapshot *snapshot, ArgandPlacement *place)
+{
+    tree->painting = true;
+    const ArgandResult result = paint_node(tree, snapshot, place);
+    tree->painting = false;
     return result;
 }
 
@@ -602,6 +705,9 @@ ArgandResult argand_tree_publish(ArgandTree *tree, ArgandCellSize size)
     if (result == ARGAND_RESULT_OK && reason != ARGAND_DAMAGE_PARTIAL) {
         if (reused) argand_frame_empty(candidate.frame);
         candidate.frame->glyphs = tree->glyphs;
+        candidate.frame->cell_pixels = tree->cell_pixels;
+        candidate.frame->terminal = &tree->terminal;
+        candidate.frame->terminal_turn = tree->terminal_turn;
         /* A tree without a root has no node to paint, so no list is made for it. */
         if (tree->root != ARGAND_NO_SLOT) result = argand_render_record_cpu(tree, &candidate, size, NULL, 0);
         if (result == ARGAND_RESULT_OK && tree->root != ARGAND_NO_SLOT)
@@ -617,10 +723,10 @@ ArgandResult argand_tree_publish(ArgandTree *tree, ArgandCellSize size)
             /* The shown snapshot stays, with those nodes painted again. What reads the time is every node of it. */
             const ArgandSnapshot *shown = &tree->committed;
             ++tree->render.partial;
-            for (size_t i = 0; i < count; ++i) {
-                const ArgandCellRect clip = argand_render_clip(&shown->placements[named[i]], size);
-                if (clip.size.columns && clip.size.rows) tree->damage.rects[tree->damage.count++] = clip;
-            }
+            ArgandRepaintPart parts[ARGAND_DAMAGE_RECTS];
+            const size_t made = argand_render_parts(tree, named, count, parts);
+            for (size_t i = 0; i < made; ++i)
+                if (parts[i].clip.size.columns && parts[i].clip.size.rows) tree->damage.rects[tree->damage.count++] = parts[i].clip;
             tree->painting_read_time = false;
             for (size_t i = 0; i < shown->count && !tree->painting_read_time; ++i)
                 tree->painting_read_time = shown->placements[shown->order[i].slot].marks & ARGAND_PAINT_READ_TIME;
@@ -640,7 +746,9 @@ ArgandResult argand_tree_publish(ArgandTree *tree, ArgandCellSize size)
         tree->published_at = tree->watermark;
         tree->published_read_time = tree->painting_read_time;
         argand_tree_prune_input(tree);
+        argand_focus_settle(tree);
     }
+    const bool sweep = result == ARGAND_RESULT_OK && argand_links_due(&tree->links);
     /* What is left is the snapshot that is not shown: the one before (after a publish that painted every node), the
      * one this publish arranged and did not paint (after one that painted some), or the failed one. A snapshot
      * this publish allocated and could not use is freed, so a failure leaves the allocations as they were; any
@@ -652,6 +760,17 @@ ArgandResult argand_tree_publish(ArgandTree *tree, ArgandCellSize size)
         tree->spare = candidate;
     } else {
         argand_snapshot_destroy(tree, &candidate);
+    }
+    if (sweep) {
+        /* The view shows the committed frame's cells, and the spare still holds its own. */
+        argand_frame_keep_links(tree->committed.frame);
+        argand_frame_keep_links(tree->spare.frame);
+        argand_links_sweep(&tree->links);
+    }
+    if (result == ARGAND_RESULT_OK && tree->pictures.count) {
+        /* At once, for a picture is large. The spare is emptied before it is looked at again. */
+        argand_frame_keep_pictures(tree->committed.frame);
+        argand_pictures_sweep(&tree->pictures);
     }
     tree->busy = false;
     return result;

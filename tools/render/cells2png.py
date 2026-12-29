@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Render Argand cell dumps to PNG, the way a good terminal would show them.
 
-A dump is one cell per line: `x y scalar fg bg [lead]` with scalar, fg and bg
-in decimal (the format `--dump` writes in the gallery, studio and showcase
-programs). Braille, block elements and box drawing are drawn procedurally so
-that edges meet exactly; every other glyph comes from a monospace font.
+A dump is one cell per line: `x y scalar fg bg [lead [letters]]` with scalar,
+fg and bg in decimal (the format `--dump` writes in the gallery, studio and
+showcase programs). Braille, block elements and box drawing are drawn
+procedurally so that edges meet exactly; every other glyph comes from a
+monospace font. `letters` is there only for a cell whose glyph is bold (1),
+italic (2), underlined (4) or struck (8), added up: bold and italic letters
+come from the font's own bold and italic where it has them, and are thickened
+and slanted where it has not.
 
     cells2png.py frame.cells frame.png [--cell 10x20] [--scale 2]
     cells2png.py a.cells b.cells sheet.png --columns 2 --title "..."
@@ -23,12 +27,25 @@ FONTS = [
     '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
     '/usr/share/fonts/TTF/DejaVuSansMono.ttf',
 ]
+# The bold, italic and bold italic of each font above, as (file, number in a collection); None where there is none.
+BOLD, ITALIC, UNDERLINE, STRIKE = 1, 2, 4, 8
+VARIANTS = {
+    'LigaSFMonoNerdFont-Regular.otf': [('LigaSFMonoNerdFont-Bold.otf', 0), ('LigaSFMonoNerdFont-RegularItalic.otf', 0), ('LigaSFMonoNerdFont-BoldItalic.otf', 0)],
+    'SFNSMono.ttf': [None, ('SFNSMonoItalic.ttf', 0), None],
+    'Menlo.ttc': [('Menlo.ttc', 1), ('Menlo.ttc', 2), ('Menlo.ttc', 3)],
+    'DejaVuSansMono.ttf': [('DejaVuSansMono-Bold.ttf', 0), ('DejaVuSansMono-Oblique.ttf', 0), ('DejaVuSansMono-BoldOblique.ttf', 0)],
+}
+# For a letter the font above lacks, asked in this order: symbols, then the wide scripts.
 FALLBACKS = [
     '/System/Library/Fonts/Apple Symbols.ttf',
     '/Library/Fonts/Arial Unicode.ttf',
     '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+    '/System/Library/Fonts/Hiragino Sans GB.ttc',
     '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
     '/usr/share/fonts/TTF/DejaVuSans.ttf',
+    '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+    '/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc',
+    '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc',
 ]
 
 
@@ -39,6 +56,40 @@ def load(paths, size):
                 return ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.BASIC)
             except OSError:
                 continue
+    return None
+
+
+def load_all(paths, size):
+    """Every font of the list that is there, in its order."""
+    fonts = []
+    for path in paths:
+        if os.path.exists(path):
+            try:
+                fonts.append(ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.BASIC))
+            except OSError:
+                continue
+    return fonts
+
+
+def load_variants(paths, size):
+    """The first font there is, and its bold, italic and bold italic: [regular, bold, italic, both], None for a missing one."""
+    for path in paths:
+        if not os.path.exists(path):
+            continue
+        try:
+            fonts = [ImageFont.truetype(path, size, layout_engine=ImageFont.Layout.BASIC)]
+        except OSError:
+            continue
+        for variant in VARIANTS.get(os.path.basename(path), [None, None, None]):
+            font = None
+            if variant:
+                try:
+                    font = ImageFont.truetype(os.path.join(os.path.dirname(path), variant[0]), size, index=variant[1],
+                                              layout_engine=ImageFont.Layout.BASIC)
+                except OSError:
+                    font = None
+            fonts.append(font)
+        return fonts
     return None
 
 
@@ -54,7 +105,8 @@ def read_cells(path):
             scalar = int(parts[2])
             fg = int(parts[3]) & 0xFFFFFF
             bg = int(parts[4]) & 0xFFFFFF
-            cells[(x, y)] = (scalar, fg, bg)
+            letters = int(parts[6]) & 15 if len(parts) > 6 else 0
+            cells[(x, y)] = (scalar, fg, bg, letters)
             width = max(width, x + 1)
             height = max(height, y + 1)
     return width, height, cells
@@ -68,22 +120,41 @@ class Painter:
     def __init__(self, cw, ch):
         self.cw, self.ch = cw, ch
         size = int(ch * 0.74)
-        self.font = load(FONTS, size) or ImageFont.load_default()
-        self.fallback = load(FALLBACKS, size)
+        self.fonts = load_variants(FONTS, size) or [ImageFont.load_default(), None, None, None]
+        self.font = self.fonts[0]
+        self.fallbacks = load_all(FALLBACKS, size)
+        self.missing = {}
         self.cache = {}
         self.ascent = int(ch * 0.76)
 
     def has(self, font, ch):
+        """Whether the font has the letter itself. For one it lacks a font draws a box, which is not the letter."""
         try:
             mask = font.getmask(ch)
-            return mask.getbbox() is not None
+            if mask.getbbox() is None:
+                return False
+            if id(font) not in self.missing:
+                box = font.getmask('\U0010FFFF')         # a place no font has a letter for
+                self.missing[id(font)] = (box.size, bytes(box))
+            return (mask.size, bytes(mask)) != self.missing[id(font)]
         except Exception:
             return False
 
-    def glyph(self, scalar):
-        """An L-mode coverage tile for one cell (two cells wide when needed)."""
-        if scalar in self.cache:
-            return self.cache[scalar]
+    def font_for(self, text, first):
+        """The first of these that has the letter: the font asked for, then the others. The font asked for when none has."""
+        if self.has(first, text):
+            return first
+        for font in self.fallbacks:
+            if self.has(font, text):
+                return font
+        return first
+
+    def glyph(self, scalar, letters=0):
+        """An L-mode coverage tile for one cell (two cells wide when needed). Bold and italic change a letter; the two
+        lines are drawn by render, so that they also run under a space."""
+        weight = letters & (BOLD | ITALIC)
+        if (scalar, weight) in self.cache:
+            return self.cache[(scalar, weight)]
         cw, ch = self.cw, self.ch
         tile = Image.new('L', (cw, ch), 0)
         draw = ImageDraw.Draw(tile)
@@ -105,13 +176,28 @@ class Painter:
         else:
             text = chr(scalar)
             font = self.font
-            if not self.has(font, text) and self.fallback is not None and self.has(self.fallback, text):
-                font = self.fallback
+            own = self.fonts[weight] if weight else None      # the font's own bold or italic, when it has the letter
+            if own is not None and self.has(own, text):
+                font, made = own, 0
+            else:
+                made = weight                                  # to be thickened and slanted here
+                font = self.font_for(text, font)
             box = font.getbbox(text)
             advance = box[2] - box[0] if box else cw
-            x = (cw - font.getlength(text)) / 2 if advance <= cw * 1.2 else 0
+            if advance > cw * 1.2:
+                # A wide letter has two cells: the one after it in the dump is a space that is not drawn.
+                tile = Image.new('L', (cw * 2, ch), 0)
+                draw = ImageDraw.Draw(tile)
+                x = max(0, (cw * 2 - font.getlength(text)) / 2)
+            else:
+                x = (cw - font.getlength(text)) / 2
             draw.text((x, self.ascent), text, font=font, fill=255, anchor='ls')
-        self.cache[scalar] = tile
+            if made & BOLD:
+                draw.text((x + max(1, cw // 10), self.ascent), text, font=font, fill=255, anchor='ls')
+            if made & ITALIC:
+                lean = 0.2                                      # the top goes right, the foot of the letter stays
+                tile = tile.transform(tile.size, Image.AFFINE, (1, lean, -lean * self.ascent, 0, 1, 0), Image.BILINEAR)
+        self.cache[(scalar, weight)] = tile
         return tile
 
     def block(self, draw, scalar):
@@ -203,13 +289,17 @@ def render(path, cw, ch, painter=None, default_bg=0x0B0E14):
     painter = painter or Painter(cw, ch)
     image = Image.new('RGB', (width * cw, height * ch), rgb(default_bg))
     draw = ImageDraw.Draw(image)
-    for (x, y), (scalar, fg, bg) in cells.items():
+    for (x, y), (scalar, fg, bg, letters) in cells.items():
         draw.rectangle([x * cw, y * ch, x * cw + cw - 1, y * ch + ch - 1], fill=rgb(bg))
-    for (x, y), (scalar, fg, bg) in sorted(cells.items()):
-        if scalar in (0, 0x20):
-            continue
-        tile = painter.glyph(scalar)
-        image.paste(Image.new('RGB', tile.size, rgb(fg)), (x * cw, y * ch), tile)
+    thick = max(1, ch // 16)
+    for (x, y), (scalar, fg, bg, letters) in sorted(cells.items()):
+        if scalar not in (0, 0x20):
+            tile = painter.glyph(scalar, letters)
+            image.paste(Image.new('RGB', tile.size, rgb(fg)), (x * cw, y * ch), tile)
+        # The lines run through the whole cell, a space too, in the colour of the letters.
+        for mark, top in ((UNDERLINE, painter.ascent + max(1, ch // 10)), (STRIKE, int(ch * 0.52))):
+            if letters & mark:
+                draw.rectangle([x * cw, y * ch + top, x * cw + cw - 1, y * ch + top + thick - 1], fill=rgb(fg))
     return image
 
 

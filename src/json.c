@@ -1,6 +1,7 @@
 #include <argand/json.h>
 
 #include "heap_internal.h"
+#include "json_internal.h"
 
 #include <stdio.h>
 
@@ -20,7 +21,7 @@ typedef struct Parser {
     bool failed, memory;
 } Parser;
 
-enum { STOCK_BYTES = 16u << 20, STOCK_TOKENS = 16384, STOCK_DEPTH = 24 };
+enum { STOCK_BYTES = 16u << 20, STOCK_TOKENS = 65536, STOCK_DEPTH = 24 };
 
 static int fail(Parser *p, const char *message)
 {
@@ -654,6 +655,37 @@ ArgandResult argand_json_write_text(ArgandJsonWriter *writer, const char *utf8)
 {
     if (!utf8) return ARGAND_RESULT_INVALID_ARGUMENT;
     return argand_json_write_string(writer, (ArgandByteView){utf8, strlen(utf8)});
+}
+
+ArgandResult argand_json_number_short(double number, char out[ARGAND_NUMBER_BYTES], size_t *length)
+{
+    if (!(number >= -1e100 && number <= 1e100)) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (number < 0 ? number > -1e-60 : number < 1e-60) number = 0; /* No room for its zeros, and nobody reads them. */
+    for (int digits = 15; digits <= 17; digits++) {
+        /* The point of printf follows the locale, so only its digits and its exponent are used. */
+        char plain[48], figures[24];
+        const int n = snprintf(plain, sizeof plain, "%.*e", digits - 1, number < 0 ? -number : number);
+        const char *e = n > 0 && n < (int)sizeof plain ? strchr(plain, 'e') : NULL;
+        if (!e) return ARGAND_RESULT_OUT_OF_RANGE;
+        int count = 0, power = 0;
+        for (const char *p = plain; p < e; p++) if (*p >= '0' && *p <= '9' && count < digits) figures[count++] = *p;
+        for (const char *p = e + 2; *p >= '0' && *p <= '9'; p++) power = power * 10 + (*p - '0');
+        if (e[1] == '-') power = -power;
+        while (count > 1 && figures[count - 1] == '0') count--;
+        size_t at = 0;
+        if (number < 0) out[at++] = '-';
+        for (int i = power < 0 ? power : 0; i < count || i <= power; i++) {
+            if (i == power + 1) out[at++] = '.';
+            out[at++] = i < 0 || i >= count ? '0' : figures[i];
+        }
+        out[at] = 0;
+        double back;
+        if (digits == 17 || (argand_json_decimal((ArgandByteView){out, at}, &back) == ARGAND_RESULT_OK && back == number)) {
+            *length = at;
+            return ARGAND_RESULT_OK;
+        }
+    }
+    return ARGAND_RESULT_OUT_OF_RANGE;
 }
 
 ArgandResult argand_json_write_number(ArgandJsonWriter *writer, double number)

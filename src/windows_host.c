@@ -3,7 +3,10 @@
 
 #include <argand/windows_host.h>
 
+#include <argand/clipboard.h>
+
 #include "allocator.h"
+#include "component_internal.h"
 #include "event_internal.h"
 #include "input_internal.h"
 #include "present_internal.h"
@@ -72,8 +75,10 @@ ArgandResult argand_windows_terminal_probe(void *input_handle, void *output_hand
     const bool input = input_handle && input_console(input_handle, &input_mode);
     const bool output = output_console(output_handle, &output_mode);
     const bool pointer = input && output && (input_mode & ENABLE_EXTENDED_FLAGS);
+    /* Windows Terminal shows all four marks. The older console window is only sure of bold and underlined. */
+    const uint32_t letters = !output ? 0 : GetEnvironmentVariableW(L"WT_SESSION", NULL, 0) ? ARGAND_LETTERS_ALL : ARGAND_LETTERS_BOLD | ARGAND_LETTERS_UNDERLINE;
     *out = (ArgandWindowsTerminalReport){
-        .capabilities = {.color = ARGAND_COLOR_MONO, .interactive = output, .utf8 = output,
+        .capabilities = {.color = ARGAND_COLOR_MONO, .interactive = output, .utf8 = output, .letters = letters,
                          .pointer = pointer, .width = {ARGAND_WIDTH_ONE, ARGAND_WIDTH_TWO}},
         .input_console = input, .output_console = output, .host_available = input && output,
     };
@@ -145,6 +150,9 @@ static ArgandResult restore_console(ArgandWindowsHost *host)
     ArgandResult result = ARGAND_RESULT_OK;
     if (host->presentation_started && write_console(host, BYTES("\x1b[0m")) != ARGAND_RESULT_OK)
         result = ARGAND_RESULT_TRANSPORT_FAILED;
+    /* A frame that broke off may have left a link open. */
+    if (host->presentation_started && host->options.capabilities.links && write_console(host, BYTES("\x1b]8;;\x1b\\")) != ARGAND_RESULT_OK)
+        result = ARGAND_RESULT_TRANSPORT_FAILED;
     if (host->alternate && write_console(host, BYTES("\x1b[?1049l")) != ARGAND_RESULT_OK)
         result = ARGAND_RESULT_TRANSPORT_FAILED;
     if (host->cursor_changed && !SetConsoleCursorInfo(host->options.output_handle, &host->prior_cursor))
@@ -181,7 +189,11 @@ ArgandResult argand_windows_host_open(ArgandTree *tree, ArgandTimeUs now, const 
                 .time = now, .prior_input_mode = input, .prior_output_mode = output, .prior_cursor = cursor};
             host->presenter = (ArgandAnsiPresenter){options->capabilities, options->matte, options->palette,
                                                write_console, host};
-            result = start_console(host);
+            const ArgandTerminalColors colors = argand_presenter_colors(&host->presenter);
+            result = argand_tree_set_terminal_colors(tree, &colors);
+            if (result == ARGAND_RESULT_OK) result = start_console(host);
+            /* Last, so that what fails after it has nothing to take back. */
+            if (result == ARGAND_RESULT_OK && options->key_release) result = argand_tree_set_key_releases(tree, true);
             if (result == ARGAND_RESULT_OK) {
                 host->open = true;
                 *out = host;
@@ -195,19 +207,46 @@ ArgandResult argand_windows_host_open(ArgandTree *tree, ArgandTimeUs now, const 
     return result;
 }
 
-static ArgandResult dispatch(ArgandWindowsHost *host, const ArgandEvent *event, ArgandByteView text,
-                             const ArgandDispatchPolicy *policy, ArgandWindowsStep *step)
+/* Copied text goes to the console's terminal, which does not say what it does with it. */
+static ArgandResult share_copied(ArgandWindowsHost *host, ArgandWindowsStep *step)
+{
+    ArgandCopyStatus status;
+    if (!host->options.capabilities.clipboard) return ARGAND_RESULT_OK;
+    const ArgandResult result = argand_clipboard_to_terminal(argand_tree_copied(host->tree), 0, write_console, host, &status);
+    if (result == ARGAND_RESULT_OK) step->copied = status == ARGAND_COPY_SENT ? ARGAND_COPY_UNSURE : status;
+    return result;
+}
+
+static ArgandResult dispatch_one(ArgandWindowsHost *host, const ArgandEvent *event, ArgandByteView text,
+                                 const ArgandDispatchPolicy *policy, ArgandWindowsStep *step)
 {
     ArgandDispatchResult delivery;
     ArgandResult result = argand_tree_dispatch(host->tree, event, text, policy, &delivery);
     if (result != ARGAND_RESULT_OK) return result;
     ++step->input_events;
+    if (delivery.copied && (result = share_copied(host, step)) != ARGAND_RESULT_OK) return result;
     if (delivery.reserved && host->options.reserved_key) {
         result = host->options.reserved_key(host->options.reserved_context, event, text);
         if (result != ARGAND_RESULT_OK) return result;
     }
-    return host->options.after_input ?
-        host->options.after_input(host->options.input_context, &delivery) : ARGAND_RESULT_OK;
+    if (host->options.after_input) result = host->options.after_input(host->options.input_context, &delivery);
+    if (result != ARGAND_RESULT_OK || !host->options.capabilities.clipboard) return result;
+    /* A paste key nothing used pastes what this program copied. */
+    ArgandEventKind wanted;
+    const ArgandEvent paste = {.kind = ARGAND_EVENT_PASTE, .at = event->at, .data.text = argand_tree_copied(host->tree)};
+    if (event->kind != ARGAND_EVENT_KEY || delivery.consumed || delivery.reserved || !paste.data.text.count ||
+        !argand_clipboard_key(&event->data.key, &wanted) || wanted != ARGAND_EVENT_PASTE) return ARGAND_RESULT_OK;
+    return dispatch_one(host, &paste, (ArgandByteView){0}, policy, step);
+}
+
+/* An event, and the key it pressed on the screen, as if it had been typed. */
+static ArgandResult dispatch(ArgandWindowsHost *host, const ArgandEvent *event, ArgandByteView text,
+                             const ArgandDispatchPolicy *policy, ArgandWindowsStep *step)
+{
+    const ArgandResult result = dispatch_one(host, event, text, policy, step);
+    ArgandEvent key = {.kind = ARGAND_EVENT_KEY, .at = event->at};
+    if (result != ARGAND_RESULT_OK || !argand_tree_take_pressed_key(host->tree, &key.data.key, &text)) return result;
+    return dispatch(host, &key, text, policy, step);
 }
 
 static ArgandResult cancel(ArgandWindowsHost *host, ArgandCancelReason reason)
@@ -222,6 +261,7 @@ static ArgandResult close_host(ArgandWindowsHost *host)
     host->open = false;
     const ArgandResult restored = restore_console(host);
     const ArgandResult canceled = cancel(host, ARGAND_CANCEL_HOST);
+    if (host->options.key_release) (void)argand_tree_set_key_releases(host->tree, false);
     InterlockedExchange(&owner, 0);
     return restored != ARGAND_RESULT_OK ? restored : canceled;
 }
@@ -335,6 +375,14 @@ static unsigned key_utf16(ArgandWindowsHost *host, const KEY_EVENT_RECORD *recor
     return 1;
 }
 
+/* The arrows and the keys above them share their numbers with the number pad, which is the one that is not marked. */
+static uint32_t place_of(const KEY_EVENT_RECORD *record)
+{
+    if (!(record->dwControlKeyState & ENHANCED_KEY)) return argand_key_place_scan(record->wVirtualScanCode);
+    const uint32_t key = named_key(record->wVirtualKeyCode);
+    return key == ARGAND_KEY_ENTER ? 0 : key;
+}
+
 static void queue_key(ArgandWindowsHost *host, const KEY_EVENT_RECORD *record)
 {
     WCHAR text[2] = {0};
@@ -366,7 +414,8 @@ static void queue_key(ArgandWindowsHost *host, const KEY_EVENT_RECORD *record)
     if (!key) return;
     if (code && code < VIRTUAL_KEY_COUNT) host->keys[code] = down ? key : 0;
     *pending = (PendingKey){
-        .input = {key, mods, !down ? ARGAND_KEY_RELEASE : previous == key ? ARGAND_KEY_REPEAT : ARGAND_KEY_PRESS},
+        .input = {key, mods, !down ? ARGAND_KEY_RELEASE : previous == key ? ARGAND_KEY_REPEAT : ARGAND_KEY_PRESS,
+                  place_of(record)},
         .count = down && record->wRepeatCount ? record->wRepeatCount : 1,
     };
     const DWORD raw = record->dwControlKeyState;
@@ -418,13 +467,14 @@ static ArgandResult mouse(ArgandWindowsHost *host, const MOUSE_EVENT_RECORD *rec
         changed ^= button;
         const ArgandEventKind kind = (pressed & button) ? ARGAND_EVENT_POINTER_DOWN : ARGAND_EVENT_POINTER_UP;
         const ArgandEvent event = {.kind = kind, .at = host->time,
-                                   .data.pointer = {1, point, button, host->pressed, true, mods}};
+                                   .data.pointer = {.id = 1, .position = point, .button = button, .pressed = host->pressed,
+                                                    .has_position = true, .modifiers = mods}};
         const ArgandResult result = dispatch(host, &event, (ArgandByteView){0}, policy, step);
         if (result != ARGAND_RESULT_OK) return result;
     }
     if (record->dwEventFlags == MOUSE_MOVED) {
         const ArgandEvent event = {.kind = ARGAND_EVENT_POINTER_MOVE, .at = host->time,
-                                   .data.pointer = {1, point, 0, pressed, true, mods}};
+                                   .data.pointer = {.id = 1, .position = point, .pressed = pressed, .has_position = true, .modifiers = mods}};
         return dispatch(host, &event, (ArgandByteView){0}, policy, step);
     }
     if (record->dwEventFlags == MOUSE_WHEELED || record->dwEventFlags == MOUSE_HWHEELED) {
@@ -436,7 +486,7 @@ static ArgandResult mouse(ArgandWindowsHost *host, const MOUSE_EVENT_RECORD *rec
         *residue %= WHEEL_DELTA;
         if (steps) {
             const ArgandEvent event = {.kind = ARGAND_EVENT_WHEEL, .at = host->time,
-                .data.wheel = {point, horizontal ? steps : 0, horizontal ? 0 : steps, mods}};
+                .data.wheel = {.position = point, .dx = horizontal ? steps : 0, .dy = horizontal ? 0 : steps, .modifiers = mods}};
             return dispatch(host, &event, (ArgandByteView){0}, policy, step);
         }
     }
@@ -477,11 +527,16 @@ static ArgandResult read_console(ArgandWindowsHost *host, const ArgandDispatchPo
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult drive(ArgandWindowsHost *host, const ArgandDispatchPolicy *policy, ArgandWindowsStep *step)
+static ArgandResult drive(ArgandWindowsHost *host, const ArgandDispatchPolicy *given, ArgandWindowsStep *step)
 {
+    ArgandDispatchPolicy own = given ? *given : (ArgandDispatchPolicy){0};
+    own.clipboard = own.clipboard || host->options.capabilities.clipboard;
+    const ArgandDispatchPolicy *policy = given || own.clipboard ? &own : NULL;
     ArgandResult result = argand_tree_tick(host->tree, host->time, host->options.motion);
     if (result == ARGAND_RESULT_OK) result = resize_console(host, step);
     if (result == ARGAND_RESULT_OK) result = read_console(host, policy, step);
+    /* Copied by the program, outside a dispatch. */
+    if (result == ARGAND_RESULT_OK && argand_tree_take_copied(host->tree)) result = share_copied(host, step);
     if (result != ARGAND_RESULT_OK) return result;
     const bool dirty = argand_tree_pending(host->tree) != ARGAND_INVALIDATE_NONE;
     if (dirty) {

@@ -10,6 +10,7 @@
 #include <argand/widget_look.h>
 #include <argand/cell_art.h>
 #include <argand/modal.h>
+#include <argand/popover.h>
 #include <argand/modal_edit.h>
 #include <argand/notification.h>
 #include <argand/outline_font.h>
@@ -33,7 +34,6 @@
 #include "window_background_internal.h"
 #include "color_map_internal.h"
 
-#define EASINGS "linear ease-in ease-out ease-in-out smooth smoother sine step-start step-end cubic-in-out bounce-out"
 #define AVERAGES "linear srgb srgb-floor oklab oklch hsl last"
 #define SAMPLINGS ARGAND_SAMPLING_NAMES
 
@@ -124,7 +124,7 @@ static const ArgandSceneField axis_fields[] = {
 static const ArgandSceneField text_layout_fields[] = {
     OBJ("width", width_fields, NULL),
     OBJ("columns", axis_fields, "Layout bounds across."), OBJ("rows", axis_fields, "Layout bounds down."),
-    FLD("wrap", ARGAND_SCENE_CHOICE, 0, 0, 0, "none word cluster", NULL, NULL),
+    FLD("wrap", ARGAND_SCENE_CHOICE, 0, 0, 0, "none word cluster group", NULL, NULL),
     FLD("align", ARGAND_SCENE_CHOICE, 0, 0, 0, "start center end", NULL, NULL),
     FLD("direction", ARGAND_SCENE_CHOICE, 0, 0, 0, "auto ltr rtl", NULL, NULL),
     FLD("tabStop", ARGAND_SCENE_INTEGER, B, 0, 256, NULL, NULL, "Zero selects 4."),
@@ -134,6 +134,8 @@ static const ArgandSceneField span_fields[] = {
     FLD("begin", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Source byte range start."),
     FLD("end", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, NULL),
     FLD("foreground", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL), FLD("background", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL),
+    LINK_FIELD,
+    LETTERS_FIELDS,
 };
 static const ArgandSceneField schedule_fields[] = {
     FLD("staggerUs", ARGAND_SCENE_INTEGER, B, 0, 86400000000.0, NULL, NULL, NULL),
@@ -163,7 +165,8 @@ static const ArgandSceneField effect_fields[] = {
     FLD("delayUs", ARGAND_SCENE_INTEGER, B, 0, 86400000000.0, NULL, NULL, NULL),
     FLD("durationUs", ARGAND_SCENE_INTEGER, B, 0, 86400000000.0, NULL, NULL, NULL),
     OBJ("schedule", schedule_fields, NULL),
-    FLD("order", ARGAND_SCENE_CHOICE, 0, 0, 0, "logical reverse-logical visual reverse-visual", NULL, NULL),
+    FLD("order", ARGAND_SCENE_CHOICE, 0, 0, 0, "logical reverse-logical visual reverse-visual rows columns diagonals rings spiral random spread", NULL,
+        "Which letters begin first; spread goes from one letter to its neighbors."),
     FLD("visibility", ARGAND_SCENE_CHOICE, 0, 0, 0, "reveal hide visible", NULL, NULL),
     FLD("opacityEasing", ARGAND_SCENE_CHOICE, 0, 0, 0, EASINGS, NULL, NULL),
     OBJ("glyphs", glyph_effect_fields, NULL),
@@ -176,6 +179,13 @@ static const ArgandSceneField effect_fields[] = {
     FLD("ink", ARGAND_SCENE_CHOICE, 0, 0, 0, "over flatten", NULL, NULL),
     FLD("rounding", ARGAND_SCENE_CHOICE, 0, 0, 0, "nearest half-up floor", NULL, NULL),
     OBJ("mix", text_mix_fields, "How FLATTEN ink reads the cell beneath and mixes toward the pose."),
+    OBJ("orderFrom", scene_text_point_fields, "Where rings, spiral and spread begin: shares of the way from the text's middle to its edges."),
+    FLD("orderReverse", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "The last begin first."),
+    FLD("orderSpanUs", ARGAND_SCENE_INTEGER, B, 0, 86400000000.0, NULL, NULL, "From the first beginning to the last, in place of the schedule's stagger."),
+    OBJ("path", scene_text_path_fields, "The way on which the letters come to their cells. The last picture is the plain text, and visibility hide plays the whole backwards."),
+    OBJ("light", scene_text_light_fields, "Lights that wander over the text and flashes; letters are dark where none falls."),
+    OBJ("sparks", scene_text_sparks_fields, "What flies off where a letter arrives."),
+    LST("extras", scene_text_extra_fields, 0, 16, "Characters that are not in the text."),
 };
 /* The stock transitions, in argand_text_transition_info order
  * (tests/consumer/text_transition.c checks the two agree). */
@@ -184,7 +194,8 @@ static const ArgandSceneField effect_fields[] = {
     "satellite-type star-map-type prism-stitch gravity-loom scanline-type elastic-type keystep curtain-type " \
     "glyph-fall ash-type instant-ink velvet-dissolve skyfall-type static-resolve departure-board weft-left " \
     "weft-right rising-ink falling-ink ticker-type iris-type constellation-type prism-weave ink-tide " \
-    "comet-stitch orbital-type folded-type zipper-type"
+    "comet-stitch orbital-type folded-type zipper-type gather burst tumble orbit-in trade-places comet spread " \
+    "line-jitter spotlights rings rain-in storm swarm row-shuffle print-head fall-and-return"
 /* ArgandTextTransitionOptions; an absent member is the transition's stock. */
 static const ArgandSceneField transition_fields[] = {
     FLD("seed", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, "2030", NULL),
@@ -205,20 +216,23 @@ static const ArgandSceneField transition_fields[] = {
     FLD("scrambleHz", ARGAND_SCENE_NUMBER, B, 0, 120, NULL, NULL, NULL),
     FLD("hueSpread", ARGAND_SCENE_NUMBER, B, -360, 360, NULL, NULL, "Degrees of hue across the run."),
     FLD("trailLength", ARGAND_SCENE_INTEGER, B, 0, 8, NULL, NULL, "Echo trails of the transitions that draw them."),
-    FLD("easing", ARGAND_SCENE_CHOICE, 0, 0, 0, "smooth linear ease-in ease-out smoother sine step cubic back bounce", NULL, NULL),
+    FLD("easing", ARGAND_SCENE_CHOICE, 0, 0, 0, "smooth linear ease-in ease-out smoother sine step cubic back bounce spring", NULL, NULL),
     FLD("alphabet", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, "Glyphs scrambles and flipboards cycle through; absent: space, A-Z, 0-9."),
     FLD("reverseOrder", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, NULL),
     FLD("randomOrder", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Clusters start in a seeded shuffle."),
     FLD("local", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Hold every cluster settled and visible."),
+    FLD("inkOverSpans", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Paint the ink over the colors of spans too; absent, a span keeps the colors it names."),
     OBJ("screen", size_fields, "The frame source-paint wraps and clips by; absent does neither."),
 };
 static const ArgandSceneField text_effect_fields[] = {
     FLD("text", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, NULL),
     OBJ("layout", text_layout_fields, NULL),
     OBJ("position", point_fields, "Node-local origin of the layout."),
-    FLD("foreground", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, "Base paint color."),
+    FLD("foreground", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, INK("text"), "Base paint color."),
     FLD("background", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL),
-    LST("spans", span_fields, 0, 4096, "Per-range colors; the last matching span wins."),
+    LST("spans", span_fields, 0, 4096, "Per-range colors, links and letters; the last matching span wins."),
+    LINK_FIELD,
+    LETTERS_FIELDS,
     FLD("gamut", ARGAND_SCENE_CHOICE, 0, 0, 0, "clip reduce-chroma reject", NULL, NULL),
     OBJ("effect", effect_fields, NULL),
     {.name = "transition", .type = ARGAND_SCENE_CHOICE, .flags = ARGAND_SCENE_NULLABLE, .minimum = 0, .maximum = 0, .choices = TEXT_TRANSITIONS,
@@ -287,15 +301,17 @@ static ArgandResult transition_effect(ArgandSceneContext *c, const ArgandSceneAr
     o.reverse_order = argand_scene_bool(argand_scene_member(t, "reverseOrder"));
     o.random_order = argand_scene_bool(argand_scene_member(t, "randomOrder"));
     o.local = argand_scene_bool(argand_scene_member(t, "local"));
+    o.keep_spans = !argand_scene_bool(argand_scene_member(t, "inkOverSpans"));
     o.model = (ArgandTextTransitionModel)argand_scene_choice(argand_scene_member(t, "model"));
     o.position = point_of(argand_scene_get(a, "position"));
     o.width = (uint32_t)argand_scene_integer(argand_scene_member(argand_scene_member(layout, "columns"), "max"));
     o.screen = cells_of(screen);
     o.start_us = (ArgandTimeUs)argand_scene_integer(argand_scene_get(a, "startUs"));
-    o.ink = argand_scene_color(argand_scene_get(a, "foreground"));
     ArgandTextTransitionInfo info;
     if (argand_text_transition_info(argand_scene_choice(argand_scene_get(a, "transition")), &info))
         return argand_scene_context_fail(c, "transition", "Unknown transition");
+    /* Letters on a path keep the colors of their spans. */
+    if (!info.path) o.ink = argand_scene_color(argand_scene_get(a, "foreground"));
     const char *name = info.name;
     const uint32_t seed = (uint32_t)argand_scene_integer(argand_scene_member(t, "seed"));
     size_t bytes;
@@ -330,6 +346,9 @@ static ArgandResult op_text_effect(ArgandSceneContext *c, const ArgandSceneArgs 
         const ArgandSceneArg s = argand_scene_item(spans, i);
         span[i] = (ArgandTextPaintSpan){.source = {(size_t)argand_scene_integer(argand_scene_member(s, "begin")), (size_t)argand_scene_integer(argand_scene_member(s, "end"))},
                                         .style = {.color = {.foreground = argand_scene_color(argand_scene_member(s, "foreground")), .background = argand_scene_color(argand_scene_member(s, "background"))}, .owner = 0, .foreground = NULL, .background = NULL}};
+        span[i].style.letters = scene_letters_in(s);
+        checked = scene_link_of(c, "spans", argand_scene_member(s, "link"), &span[i].style.link);
+        if (checked) { free(span); free(letters); return checked; }
     }
     for (size_t i = 0; i < glyph_count; i++)
         letters[i] = given ? argand_scene_text(argand_scene_item(alphabet, i)) : (ArgandByteView){STOCK_ALPHABET + i, 1};
@@ -346,6 +365,9 @@ static ArgandResult op_text_effect(ArgandSceneContext *c, const ArgandSceneArgs 
     if (!argand_scene_present(argand_scene_member(layout, "width"))) o.layout.width = (ArgandWidthPolicy){.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO};
     o.position = point_of(argand_scene_get(a, "position"));
     o.paint.base.color = (ArgandCellStyle){.foreground = argand_scene_color(argand_scene_get(a, "foreground")), .background = argand_scene_color(argand_scene_get(a, "background"))};
+    o.paint.base.letters = scene_letters_of(a);
+    checked = scene_link_of(c, "link", argand_scene_get(a, "link"), &o.paint.base.link);
+    if (checked) { free(span); free(letters); return checked; }
     o.paint.spans = span_count ? span : NULL;
     o.paint.count = span_count;
     o.paint.gamut = (ArgandGamutPolicy)argand_scene_choice(argand_scene_get(a, "gamut"));
@@ -383,6 +405,13 @@ static ArgandResult op_text_effect(ArgandSceneContext *c, const ArgandSceneArgs 
         const ArgandSceneArg text_mix = argand_scene_member(effect, "mix");
         e->mix = (ArgandMixRules){.rounding = text_roundings[argand_scene_choice(argand_scene_member(text_mix, "rounding"))],
                                   .flatten = text_flattens[argand_scene_choice(argand_scene_member(text_mix, "flatten"))]};
+        e->order_from = scene_text_point_of(argand_scene_member(effect, "orderFrom"));
+        e->order_reverse = argand_scene_bool(argand_scene_member(effect, "orderReverse"));
+        e->order_span_us = (ArgandTimeUs)argand_scene_integer(argand_scene_member(effect, "orderSpanUs"));
+        e->path = scene_text_path_of(c, argand_scene_member(effect, "path"), &r);
+        e->light = scene_text_light_of(argand_scene_member(effect, "light"));
+        e->sparks = scene_text_sparks_of(c, argand_scene_member(effect, "sparks"), &r);
+        e->extras = scene_text_extras_of(c, argand_scene_member(effect, "extras"), &e->extra_count, &r);
     }
     o.start_us = (ArgandTimeUs)argand_scene_integer(argand_scene_get(a, "startUs"));
     o.done_us = (ArgandTimeUs)argand_scene_integer(argand_scene_get(a, "doneUs"));
@@ -391,7 +420,7 @@ static ArgandResult op_text_effect(ArgandSceneContext *c, const ArgandSceneArgs 
     const ArgandNodeId node = argand_scene_context_node(c);
     ArgandNodeId out = node;
     if (!r) r = node.tree ? argand_text_effect_view_set(argand_scene_context_tree(c), node, &o) :
-                place(c, argand_text_effect_view_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
+                scene_place(c, argand_text_effect_view_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
     free(span);
     free(letters);
     return r;
@@ -418,7 +447,7 @@ static ArgandResult op_mix_text(ArgandSceneContext *c, const ArgandSceneArgs *a,
     const ArgandNodeId node = argand_scene_context_node(c);
     if (node.tree) return argand_mix_text_set(argand_scene_context_tree(c), node, &o);
     ArgandNodeId out;
-    return place(c, argand_mix_text_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
+    return scene_place(c, argand_mix_text_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
 }
 
 static const ArgandSceneField mix_frame_fields[] = {
@@ -440,7 +469,7 @@ static ArgandResult op_mix_frame(ArgandSceneContext *c, const ArgandSceneArgs *a
     const ArgandNodeId node = argand_scene_context_node(c);
     if (node.tree) return argand_mix_frame_set(argand_scene_context_tree(c), node, &o);
     ArgandNodeId out;
-    return place(c, argand_mix_frame_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
+    return scene_place(c, argand_mix_frame_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
 }
 
 /* ---- shade ---- */
@@ -728,7 +757,7 @@ static ArgandResult op_shade(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
     const ArgandNodeId node = argand_scene_context_node(c);
     if (node.tree) return argand_shade_view_set(argand_scene_context_tree(c), node, &o);
     ArgandNodeId out;
-    return place(c, argand_shade_view_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
+    return scene_place(c, argand_shade_view_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
 }
 
 /* ---- keys ---- */
@@ -750,6 +779,11 @@ uint32_t scene_key_of(ArgandByteView k)
     if (k.count == 4) return ((b[0] & 7u) << 18) | ((b[1] & 63u) << 12) | ((b[2] & 63u) << 6) | (b[3] & 63u);
     return 0;
 }
+const char *scene_key_name(uint32_t key)
+{
+    return key >= ARGAND_KEY_ESCAPE && key - ARGAND_KEY_ESCAPE < sizeof key_names / sizeof *key_names ? key_names[key - ARGAND_KEY_ESCAPE] : NULL;
+}
+
 static uint32_t key_of(ArgandSceneArg arg) { return scene_key_of(argand_scene_text(arg)); }
 
 static uint32_t modifiers_of(ArgandSceneArg list)
@@ -958,7 +992,7 @@ static ArgandResult op_status_area(ArgandSceneContext *c, const ArgandSceneArgs 
     ArgandTree *tree = argand_scene_context_tree(c);
     ArgandNodeId node = argand_scene_context_node(c);
     r = node.tree ? argand_status_area_set(tree, node, &o) :
-                 place(c, argand_status_area_mount(tree, argand_scene_context_parent(c), mount_of(c, a, true), &o, &node), &node);
+                 scene_place(c, argand_status_area_mount(tree, argand_scene_context_parent(c), mount_of(c, a, true), &o, &node), &node);
     Posted *posted;
     if (!r) r = argand_scene_context_memory(c, sizeof *posted, posted_release, (void **)&posted);
     if (r) return r;
@@ -1275,6 +1309,7 @@ static ArgandResult prompt_stars_of(ArgandSceneContext *c, ArgandSceneArg o, con
 static const ArgandSceneField prompt_fields[] = {
     FLD("text", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, "Initial document, used when the element is created."),
     FLD("lines", ARGAND_SCENE_CHOICE, 0, 0, 0, "multiline single-line", NULL, NULL), FLD("readOnly", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, NULL),
+    FLD("private", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "The text is never copied or cut to the clipboard. Used when the element is created. A saved scene still holds the text."),
     LST("keys", scene_binding_fields, 0, 4096, "Editor key bindings. Absent selects the conventional map (argand_editor_stock_keys); an empty list enables none."),
     FLD("flow", ARGAND_SCENE_CHOICE, 0, 0, 0, "marquee grow grow-words", NULL, NULL), FLD("unit", ARGAND_SCENE_CHOICE, 0, 0, 0, "cluster scalar", NULL, NULL),
     FLD("bareMarks", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "Under the scalar unit, store a lone combining mark without its dotted circle."),
@@ -1329,6 +1364,11 @@ static void prompt_release(void *memory)
     if (p->scene) scene_instances_drop(p->scene, &p->modal_instances);
     argand_editor_destroy(p->editor);
     free(p->modes); free(p->bindings); free(p->modal_json); free(p->draft_json);
+}
+
+const ArgandEditor *scene_prompt_editor_of(const Element *e)
+{
+    return e->memory && e->memory->release == prompt_release ? ((PromptMemory *)e->memory->data)->editor : NULL;
 }
 
 static uint32_t register_of(ArgandSceneArg arg)
@@ -1494,6 +1534,7 @@ static ArgandResult op_prompt(ArgandSceneContext *c, const ArgandSceneArgs *a, v
             return argand_scene_context_fail(c, "text", "Editor rejected its document");
         if (argand_editor_set_undo_limit(p->editor, ARGAND_SCENE_UNDO_RECORDS))
             return argand_scene_context_fail(c, "text", "Editor could not keep an undo history");
+        if ((r = argand_editor_set_private(p->editor, argand_scene_bool(argand_scene_get(a, "private"))))) return r;
         /* A look shows the text before the caret: open with it all shown. */
         if (look) {
             const ArgandCaret end = {.offset = text.count, .affinity = ARGAND_CARET_LEADING};
@@ -1581,9 +1622,9 @@ static ArgandResult op_prompt(ArgandSceneContext *c, const ArgandSceneArgs *a, v
     if (look) {
         const LookRow row = {&o, argand_scene_present(argand_scene_get(a, "caret")), argand_scene_present(argand_scene_get(a, "effects"))};
         const ArgandPromptSurfaceOptions so = {.material = material, .editor = p->editor, .keys = o.keys, .row = look_row, .row_user = (void *)&row};
-        r = node.tree ? argand_prompt_surface_set(tree, node, &so) : place(c, argand_prompt_surface_mount(tree, argand_scene_context_parent(c), mount_of(c, a, false), &so, &node), &node);
+        r = node.tree ? argand_prompt_surface_set(tree, node, &so) : scene_place(c, argand_prompt_surface_mount(tree, argand_scene_context_parent(c), mount_of(c, a, false), &so, &node), &node);
     } else
-        r = node.tree ? argand_prompt_set(tree, node, &o) : place(c, argand_prompt_mount(tree, argand_scene_context_parent(c), mount_of(c, a, true), &o, &node), &node);
+        r = node.tree ? argand_prompt_set(tree, node, &o) : scene_place(c, argand_prompt_mount(tree, argand_scene_context_parent(c), mount_of(c, a, true), &o, &node), &node);
     if (!r) p->look = look;
     char *draft_json = r ? NULL : json_text(argand_scene_get(a, "draft"));
     if (!r && draft_json && !same_text(draft_json, p->draft_json)) {
@@ -1701,7 +1742,7 @@ static ArgandResult op_modal_stack(ArgandSceneContext *c, const ArgandSceneArgs 
         return argand_scene_bool(argand_scene_get(a, "settle")) ? argand_modal_settle(tree, node) : ARGAND_RESULT_OK;
     }
     const ArgandResult r = argand_modal_stack_mount(tree, argand_scene_context_parent(c), mount_of(c, a, false), &node);
-    return place(c, r ? r : argand_modal_stack_set_max_layers(tree, node, most), &node);
+    return scene_place(c, r ? r : argand_modal_stack_set_max_layers(tree, node, most), &node);
 }
 
 static const ArgandSceneField modal_layer_fields[] = {
@@ -1729,6 +1770,50 @@ static ArgandResult op_modal_layer(ArgandSceneContext *c, const ArgandSceneArgs 
         return argand_scene_context_fail(c, "parent", past);
     }
     return r ? argand_scene_context_fail(c, "parent", "A modal layer goes on a modal stack element") : argand_scene_context_bind(c, node);
+}
+
+static const ArgandSceneField popover_at_fields[] = {
+    FLD("x", ARGAND_SCENE_INTEGER, B, -2147483647.0, 2147483647.0, NULL, NULL, "Its column in the stack."),
+    FLD("y", ARGAND_SCENE_INTEGER, B, -2147483647.0, 2147483647.0, NULL, NULL, "Its row in the stack."),
+    FLD("columns", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Its width; zero with zero rows is a point."),
+    FLD("rows", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Its height; zero with zero columns is a point."),
+};
+
+static const ArgandSceneField popover_fields[] = {
+    FLD("anchor", ARGAND_SCENE_ELEMENT, ARGAND_SCENE_NULLABLE, 0, 0, NULL, NULL,
+        "The element it stands beside: one in the stack's content before it, or in a layer beneath; null for none."),
+    OBJ("at", popover_at_fields, "With no anchor: a stack-local rectangle, or a point, to stand beside."),
+    FLD("columns", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Its content's columns; absent or zero: the content's own."),
+    FLD("rows", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "Its content's rows; absent or zero: the content's own."),
+    FLD("side", ARGAND_SCENE_CHOICE, 0, 0, 0, "below above right left", "\"below\"", "The side wanted; another when it does not fit there."),
+    FLD("align", ARGAND_SCENE_CHOICE, 0, 0, 0, "start center end", "\"start\"", "Along that side: lined up with the anchor's start, middle or end."),
+    FLD("stay", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, "A press outside leaves it open; otherwise the press raises dismiss."),
+};
+
+/* A popover is pushed on its parent stack element, beside the element it names. */
+static ArgandResult op_popover(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    ArgandPopoverOptions o = {.at = cell_rect_of(argand_scene_get(a, "at")),
+                              .size = {(uint32_t)argand_scene_integer(argand_scene_get(a, "columns")),
+                                       (uint32_t)argand_scene_integer(argand_scene_get(a, "rows"))},
+                              .side = (ArgandPlaceSide)argand_scene_choice(argand_scene_get(a, "side")),
+                              .align = (ArgandAlign)argand_scene_choice(argand_scene_get(a, "align")),
+                              .stay = argand_scene_bool(argand_scene_get(a, "stay"))};
+    const uint32_t named = argand_json_field(c->element->args, 0, "anchor");
+    if (named != ARGAND_JSON_NONE && argand_json_token(c->element->args, named)->type == ARGAND_JSON_STRING) {
+        const Element *anchor = scene_element_at(c->model, c->element->args, named);
+        if (!anchor || !anchor->node.tree) return argand_scene_context_fail(c, "anchor", "The anchor is an element realized before the popover");
+        o.anchor = anchor->node;
+    }
+    ArgandTree *tree = argand_scene_context_tree(c);
+    ArgandNodeId node = argand_scene_context_node(c);
+    ArgandResult r = node.tree ? argand_popover_set(tree, node, &o) : argand_popover_push(tree, argand_scene_context_parent(c), &o, &node);
+    if (r == ARGAND_RESULT_INVALID_ARGUMENT && o.anchor.tree)
+        return argand_scene_context_fail(c, "anchor", "The anchor is in the stack, before the popover, and not in it");
+    if (r == ARGAND_RESULT_OUT_OF_RANGE) return argand_scene_context_fail(c, "parent", "The stack holds its most layers (its maxLayers)");
+    if (r) return argand_scene_context_fail(c, "parent", "A popover goes on a modal stack element");
+    return argand_scene_context_bind(c, node);
 }
 
 /* ---- window chrome ---- */
@@ -1772,7 +1857,7 @@ static ArgandResult op_window_chrome(ArgandSceneContext *c, const ArgandSceneArg
     const ArgandNodeId node = argand_scene_context_node(c);
     if (node.tree) return argand_window_chrome_set(argand_scene_context_tree(c), node, &o);
     ArgandNodeId out;
-    return place(c, argand_window_chrome_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, true), &o, &out), &out);
+    return scene_place(c, argand_window_chrome_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, true), &o, &out), &out);
 }
 
 /* ---- particles ---- */
@@ -1908,7 +1993,7 @@ static ArgandResult op_particle_view(ArgandSceneContext *c, const ArgandSceneArg
     const ArgandNodeId node = argand_scene_context_node(c);
     if (node.tree) return argand_particle_view_set(argand_scene_context_tree(c), node, &o);
     ArgandNodeId out;
-    return place(c, argand_particle_view_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
+    return scene_place(c, argand_particle_view_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
 }
 
 static ArgandResult op_particle_effect(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
@@ -1928,20 +2013,11 @@ static ArgandResult op_particle_effect(ArgandSceneContext *c, const ArgandSceneA
     const ArgandNodeId node = argand_scene_context_node(c);
     if (node.tree) return argand_particle_effect_set(argand_scene_context_tree(c), node, &o);
     ArgandNodeId out;
-    return place(c, argand_particle_effect_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
+    return scene_place(c, argand_particle_effect_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
 }
 
 /* ---- panel meshes ---- */
 
-/* The stock window transitions, in argand_window_transition_info order
- * (tests/consumer/window_transition.c checks the two agree). */
-#define WINDOW_TRANSITIONS \
-    "glass-dissolve elastic-pop lamp-genie scroll-up scroll-down rail-left rail-right rail-top rail-bottom " \
-    "center-aperture northwest-aperture northeast-aperture southwest-aperture southeast-aperture circular-iris " \
-    "shard-burst concertina portal-fold orbital-bloom venetian ribbon-unfurl silk-dissolve center-bloom " \
-    "northwest-bloom northeast-bloom southwest-bloom southeast-bloom circle-bloom reel-up reel-down pocket-left " \
-    "pocket-right pocket-top pocket-bottom spring-pop ribbon-genie fragment-scatter accordion-fold origami " \
-    "vortex-fold ribbon-unspool petal-bloom gravity-well"
 static const ArgandSceneField world_xyz[] = {
     FLD("x", ARGAND_SCENE_NUMBER, B, -1e9, 1e9, NULL, NULL, NULL), FLD("y", ARGAND_SCENE_NUMBER, B, -1e9, 1e9, NULL, NULL, NULL),
     FLD("z", ARGAND_SCENE_NUMBER, B, -1e9, 1e9, NULL, NULL, NULL),
@@ -1971,6 +2047,8 @@ static const ArgandSceneField window_transition_fields[] = {
     FLD("scatter", ARGAND_SCENE_NUMBER, B, 0, 500, NULL, NULL, "Absent: 32."),
     FLD("anchorX", ARGAND_SCENE_NUMBER, B, -10, 10, NULL, NULL, "Absent: 0.5."), FLD("anchorY", ARGAND_SCENE_NUMBER, B, -10, 10, NULL, NULL, "Absent: 1.15."),
     FLD("folds", ARGAND_SCENE_INTEGER, B, 0, 64, NULL, NULL, "Absent or zero: 6."), FLD("alpha", ARGAND_SCENE_NUMBER, B, 0, 1, NULL, NULL, "Absent: 0.8."),
+    FLD("settle", ARGAND_SCENE_NUMBER, B, 0, 1, NULL, NULL,
+        "The pockets and circle-bloom: how much of the way, at its end, the patches at the cut take to fill. Absent or zero: they fill with the last frame."),
     TUP("position", world_xyz, 0, 0, 0, "The window's centre in world units."),
     FLD("yaw", ARGAND_SCENE_NUMBER, B, -1e9, 1e9, NULL, NULL, "Degrees."), FLD("pitch", ARGAND_SCENE_NUMBER, B, -1e9, 1e9, NULL, NULL, NULL),
     FLD("roll", ARGAND_SCENE_NUMBER, B, -1e9, 1e9, NULL, NULL, NULL),
@@ -2024,6 +2102,7 @@ static ArgandResult transition_mesh(ArgandSceneContext *c, const ArgandSceneArgs
     o.width = argand_scene_number(argand_scene_member(t, "width"));
     o.height = argand_scene_number(argand_scene_member(t, "height"));
     o.folds = (uint32_t)argand_scene_integer(argand_scene_member(t, "folds"));
+    o.settle = argand_scene_number(argand_scene_member(t, "settle"));
     o.position = world_of(argand_scene_member(t, "position"));
     o.yaw = argand_scene_number(argand_scene_member(t, "yaw"));
     o.pitch = argand_scene_number(argand_scene_member(t, "pitch"));
@@ -2095,7 +2174,7 @@ static ArgandResult op_panel_mesh(ArgandSceneContext *c, const ArgandSceneArgs *
     const ArgandNodeId node = argand_scene_context_node(c);
     if (node.tree) return argand_mesh_view_set(argand_scene_context_tree(c), node, &o);
     ArgandNodeId out;
-    return place(c, argand_mesh_view_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
+    return scene_place(c, argand_mesh_view_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
 }
 
 #define EL(name_, help_, fields_, apply_, realizes_) \
@@ -2267,6 +2346,8 @@ ArgandResult scene_register_views(ArgandScene *scene)
            modal_stack_fields, op_modal_stack, "argand_modal_stack_mount argand_modal_settle"),
         EL("modal-layer", "A layer pushed on its parent modal stack, holding its content.", modal_layer_fields, op_modal_layer,
            "argand_modal_push argand_modal_layer_set"),
+        EL("popover", "A layer pushed on its parent modal stack beside the element it names, holding its content; it raises "
+           "dismiss on Escape and on a press outside it.", popover_fields, op_popover, "argand_popover_push argand_popover_set"),
         EL("window-chrome", "Title-bar controls.", window_chrome_fields, op_window_chrome, "argand_window_chrome_mount argand_window_chrome_set"),
         EL("particle-view", "An analytic particle emitter drawn with a glyph.", particle_view_fields, op_particle_view,
            "argand_particle_view_mount argand_particle_view_set"),

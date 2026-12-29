@@ -251,7 +251,19 @@ test('Gallery controls: a generated field, the scrub bar and paste', {skip: !chr
             const input = document.querySelector('.stage-input'); input.focus();
             input.dispatchEvent(new ClipboardEvent('paste', {clipboardData: dt, bubbles: true, cancelable: true})); })()`);
         assert.equal(await text(), was + ' pasted', 'the paste reached the prompt');
-        console.log(`# Gallery: scrubbed to ${t} ms equal to the native runner; /value edited through its generated control; paste delivered`);
+        // Copy and cut are the browser's events too, answered with what is selected and left alone when nothing is. The
+        // page's own ways to the clipboard are replaced: a browser without a window writes the computer's.
+        const copy = kind => page.evaluate(`(() => { navigator.clipboard.writeText = navigator.clipboard.write = async () => {}; document.execCommand = () => false;
+            const e = new ClipboardEvent('${kind}', {clipboardData: new DataTransfer(), bubbles: true, cancelable: true});
+            document.querySelector('.stage-input').dispatchEvent(e); return [e.defaultPrevented, e.clipboardData.getData('text/plain')]; })()`);
+        assert.deepEqual(await copy('copy'), [false, ''], 'nothing is selected');
+        await page.key('rawKeyDown', {key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2});
+        await page.key('keyUp', {key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65, modifiers: 2});
+        assert.deepEqual(await copy('copy'), [true, was + ' pasted'], 'the whole line is copied');
+        assert.equal(await text(), was + ' pasted', 'and stays');
+        assert.deepEqual(await copy('cut'), [true, was + ' pasted'], 'the whole line is cut');
+        assert.equal(await text(), '', 'and is gone');
+        console.log(`# Gallery: scrubbed to ${t} ms equal to the native runner; /value edited through its generated control; pasted, copied and cut`);
     } finally { await browser.close(); }
 });
 

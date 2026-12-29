@@ -31,6 +31,7 @@ static bool color_valid(ArgandColor color)
     case ARGAND_COLOR_CMYK:
         return argand_unit_interval(a) && argand_unit_interval(b) && argand_unit_interval(c) &&
                argand_unit_interval(color.channel[3]);
+    case ARGAND_COLOR_DEFAULT: break;
     }
     return false;
 }
@@ -159,7 +160,7 @@ static ArgandResult gamut_map_steps(Components lab, ArgandGamutPolicy gamut, uns
     Components c = lab_to_linear(lab);
     if (!finite_components(c)) return ARGAND_RESULT_OUT_OF_RANGE;
     if (gamut == ARGAND_GAMUT_REJECT && !in_gamut(c, gamut_epsilon)) return ARGAND_RESULT_OUT_OF_RANGE;
-    if (gamut == ARGAND_GAMUT_REDUCE_CHROMA && !in_gamut(c, 0.0)) {
+    if ((gamut == ARGAND_GAMUT_REDUCE_CHROMA || gamut == ARGAND_GAMUT_DEFAULT) && !in_gamut(c, 0.0)) {
         c = lab_to_linear((Components){lab.x, 0, 0});
         if (lab.x > 0.0 && lab.x < 1.0) {
             /* Valid sRGB chroma fits in this bracket. An enormous
@@ -375,7 +376,7 @@ ArgandResult argand_rgba_rotate_hue(ArgandRgba color, double degrees, ArgandColo
 {
     if (!out || !isfinite(degrees) || !argand_gamut_valid(gamut) ||
         (quantize != ARGAND_QUANTIZE_ENCODED && quantize != ARGAND_QUANTIZE_LINEAR) ||
-        (space != ARGAND_COLOR_HSL && space != ARGAND_COLOR_OKLCH)) return ARGAND_RESULT_INVALID_ARGUMENT;
+        (space != ARGAND_COLOR_HSL && space != ARGAND_COLOR_OKLCH && space != ARGAND_COLOR_DEFAULT)) return ARGAND_RESULT_INVALID_ARGUMENT;
     const double turn = fmod(degrees, 360.0);
     ArgandRgba result;
     if (space == ARGAND_COLOR_HSL) {
@@ -432,6 +433,7 @@ ArgandResult argand_color_mix(ArgandColor a, ArgandColor b, double progress,
 {
     if (!out || !argand_unit_interval(progress) || !argand_color_interpolation_valid(spec) ||
         !color_valid(a) || !color_valid(b)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    spec.space = argand_space_chosen(spec.space, spec.hue);
     if (progress == 0.0 || progress == 1.0)
         return argand_color_convert(progress == 0.0 ? a : b, spec.space, spec.gamut, out);
 

@@ -9,7 +9,9 @@ wait 300
 key p
 wait 200
 text night sky
+wait 100
 key tab
+key enter
 wait 400
 dump levels-placed.cells
 click-on @from=40 @to=70 + add

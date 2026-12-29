@@ -20,6 +20,21 @@ A dump is text (`x y scalar fg bg`), so a failing test can say which
 cells differ. Keep expected dumps small: a small screen that shows one
 behaviour is a better fixture than the whole application.
 
+A test can also say what matters instead of keeping every cell. It is a file
+beside the document, and it needs no terminal:
+
+```json
+{"scene": "threshold.json", "size": [60, 12], "steps": [
+  {"wait": 2500000}, {"see": "over 80"}, {"picture": "threshold-over"}]}
+```
+
+```sh
+build-scene/scene_json --test threshold.test.json
+```
+
+It can click an element by its id, type, and look at values, the focus and
+single cells ([Watch and test a screen](https://github.com/arf-io/argand/blob/main/docs/areas/scene-tests.md)).
+
 Test the refusals too. A document with a field out of range must fail,
 and the runner's message names the path. A feed that sends a bad
 command must leave the frame as it was: every transaction is all or

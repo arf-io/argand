@@ -1,10 +1,10 @@
 # size 200x60
 # args --sample form
-# The form sample, used in Argand Stage (Tab): checking the terms enables
+# The form sample, used in Argand Stage (F2): checking the terms enables
 # Send and changes the hint (follow feeds); Send shows the confirmation (a
 # rule showing a hidden part); OK hides it and shows the notification.
 wait 300
-key tab
+key f2
 wait 300
 dump interaction-0.cells
 click-on @from=60 I accept

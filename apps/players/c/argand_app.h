@@ -11,19 +11,24 @@
  *   { return argand_app_main(argc, argv, "Title", STEPS_JSON, LIVE_JSON, 96, 28, feed, NULL); }
  *
  * The document is drawn at its designed size, centred in the terminal.
- * Keys, text, paste, the pointer and the wheel go to the scene. Ctrl+Q
- * and Ctrl+C leave. LIVE_JSON (or NULL) is the screen's live data, run
- * by <argand/scene_feed.h> before the feed on every frame.
+ * Keys, text, paste, the pointer and the wheel go to the scene. Ctrl+C
+ * copies what is selected in it; with nothing selected it leaves, and so
+ * does Ctrl+Q. In a terminal that says it knows more than the least
+ * (ArgandPosixTerminalReport.extensions), a copy goes to its clipboard and
+ * the document's links can be opened; one that answers that it has pixels gets
+ * the document's pictures with them. LIVE_JSON (or NULL) is the screen's live
+ * data, run by <argand/scene_feed.h> before the feed on every frame.
  *
  * Headless, as every Argand Stage export in every language runs:
  *
  *   program --seconds S [--fps N] [--dump PATH]
  *
- * frame k is run at round(k * 1e6 / N) microseconds (N defaults to 30)
+ * frame k is run at round(k * 1e6 / N) microseconds (N defaults to 60)
  * while that is within S, the live data's clock showing midnight, 1 January
  * 1970, plus the scene's time, and the last frame is
  * written to PATH, one line per cell: x y scalar fg bg lead, colours
- * flattened over black. Argand Stage writes the same cells for the same
+ * flattened over black, and the marks of its letters where it has any
+ * (argand/frame.h). Argand Stage writes the same cells for the same
  * screen (argand-stage FILE --scene-dump PATH --scene-seconds S).
  *
  * ARGAND_APP_CHECK=SECONDS in the environment runs the program without a
@@ -54,6 +59,8 @@ int argand_app_run(const char *title, const char *steps, unsigned columns, unsig
 
 #ifdef ARGAND_APP_IMPLEMENTATION
 
+#include <argand/clipboard.h>
+#include <argand/focus.h>
 #include <argand/panel_transform.h>
 #include <argand/posix_host.h>
 #include <argand/scene_feed.h>
@@ -116,6 +123,19 @@ static ArgandResult argand_app_paint(const void *state, ArgandPaintContext *pain
     return argand_paint_project_panels(paint, &layer, 1);
 }
 
+/* An event for the scene, and what the scene copied for the host. */
+static bool argand_app_give(ArgandApp *app, ArgandEventContext *context, const ArgandEvent *event)
+{
+    ArgandDispatchResult result = {0};
+    const ArgandDispatchPolicy policy = {.traverse_focus = true, .clipboard = true};
+    if (argand_scene_dispatch(app->scene, event, (ArgandByteView){0}, &policy, &result) != ARGAND_RESULT_OK) return false;
+    if (result.copied) (void)argand_event_copy(context, argand_tree_copied(argand_scene_tree(app->scene)));
+    /* A hint that was pressed: its key comes as if it had been typed. */
+    ArgandKeyInput key;
+    if (argand_tree_take_pressed_key(argand_scene_tree(app->scene), &key, NULL)) (void)argand_event_press_key(context, &key);
+    return result.consumed;
+}
+
 static ArgandResult argand_app_event(void *state, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
 {
     ArgandApp *app = state;
@@ -123,7 +143,12 @@ static ArgandResult argand_app_event(void *state, ArgandEventContext *context, c
     ArgandEvent copy = *event;
     if (event->kind == ARGAND_EVENT_KEY) {
         const ArgandKeyInput pressed = event->data.key;
-        if ((pressed.modifiers & ARGAND_MOD_CONTROL) && (pressed.key == 'q' || pressed.key == 'c')) { app->quit = true; return ARGAND_RESULT_OK; }
+        if (pressed.state != ARGAND_KEY_RELEASE && (pressed.modifiers & ARGAND_MOD_CONTROL) && (pressed.key == 'q' || pressed.key == 'c')) {
+            const ArgandEvent selected = {.kind = ARGAND_EVENT_COPY, .at = event->at};
+            if (pressed.key == 'q' || !argand_app_give(app, context, &selected)) app->quit = true;
+            else reply->consume = true;
+            return ARGAND_RESULT_OK;
+        }
     } else if (event->kind == ARGAND_EVENT_POINTER_DOWN || event->kind == ARGAND_EVENT_POINTER_MOVE || event->kind == ARGAND_EVENT_POINTER_UP) {
         copy.data.pointer.position.x -= app->origin.x;
         copy.data.pointer.position.y -= app->origin.y;
@@ -133,9 +158,7 @@ static ArgandResult argand_app_event(void *state, ArgandEventContext *context, c
         copy.data.wheel.position.x -= app->origin.x;
         copy.data.wheel.position.y -= app->origin.y;
     }
-    ArgandDispatchResult result = {0};
-    const ArgandDispatchPolicy policy = {.traverse_focus = true};
-    const bool used = argand_scene_dispatch(app->scene, &copy, (ArgandByteView){0}, &policy, &result) == ARGAND_RESULT_OK && result.consumed;
+    const bool used = argand_app_give(app, context, &copy);
     /* A press focuses what it lands on, when that takes focus (a prompt, an editor). */
     if (event->kind == ARGAND_EVENT_POINTER_DOWN) {
         ArgandNodeId hit;
@@ -148,7 +171,10 @@ static ArgandResult argand_app_event(void *state, ArgandEventContext *context, c
     const uint32_t chord = ARGAND_MOD_ALT | ARGAND_MOD_CONTROL | ARGAND_MOD_SUPER | ARGAND_MOD_HYPER | ARGAND_MOD_META;
     const bool types = event->kind == ARGAND_EVENT_KEY && event->data.key.state != ARGAND_KEY_RELEASE && !(event->data.key.modifiers & chord) &&
                        event->data.key.key >= 0x20 && event->data.key.key != 0x7f && event->data.key.key < 0x110000;
-    reply->consume = used || !types;
+    /* A paste key that nothing used is the host's, which pastes. */
+    ArgandEventKind asks;
+    const bool pastes = event->kind == ARGAND_EVENT_KEY && argand_clipboard_key(&event->data.key, &asks) && asks == ARGAND_EVENT_PASTE;
+    reply->consume = used || !(types || pastes);
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
     return ARGAND_RESULT_OK;
 }
@@ -177,7 +203,8 @@ static bool argand_app_over(ArgandRgba below, ArgandRgba above, ArgandRgba *out)
     return argand_rgba_composite(below, above, NULL, out) == ARGAND_RESULT_OK;
 }
 
-/* The frame, one line per cell: x y scalar fg bg lead, over black. It is written to
+/* The frame, one line per cell: x y scalar fg bg lead, over black, and a seventh
+ * number for a cell whose letters are bold, slanted, underlined or struck. It is written to
  * PATH.tmp and renamed over PATH when complete, so a failure leaves no partial
  * file and keeps the dump that was there. */
 static bool argand_app_dump(const ArgandFrame *frame, const char *path)
@@ -207,8 +234,11 @@ static bool argand_app_dump(const ArgandFrame *frame, const char *path)
                 size_t offset = 0;
                 (void)argand_utf8_decode(cell.glyph, &offset, &scalar);
             }
-            fprintf(file, "%u %u %u %u %u %d\n", x, y, scalar, (unsigned)(fg.red << 16 | fg.green << 8 | fg.blue),
+            fprintf(file, "%u %u %u %u %u %d", x, y, scalar, (unsigned)(fg.red << 16 | fg.green << 8 | fg.blue),
                     (unsigned)(bg.red << 16 | bg.green << 8 | bg.blue), lead ? 1 : 0);
+            /* The marks of its letters, only where it has any. */
+            if (cell.letters) fprintf(file, " %u", (unsigned)cell.letters);
+            fputc('\n', file);
         }
     /* The data reaches the disk before the name does. */
     const bool written = fflush(file) == 0 && !ferror(file) && fsync(fileno(file)) == 0;
@@ -260,7 +290,7 @@ static int argand_app_check(ArgandApp *app, const char *title, double seconds)
         if (frame % 10 == 5) {
             const int k = frame / 10 % (int)(sizeof keys / sizeof keys[0]);
             ArgandEvent event = {.kind = ARGAND_EVENT_KEY, .at = now};
-            event.data.key = (ArgandKeyInput){keys[k], 0, ARGAND_KEY_PRESS};
+            event.data.key = (ArgandKeyInput){.key = keys[k]};
             const char text[2] = {(char)keys[k], 0};
             ArgandDispatchResult result;
             (void)argand_scene_dispatch(app->scene, &event, keys[k] < 0x80 ? (ArgandByteView){text, 1} : (ArgandByteView){0}, &policy, &result);
@@ -269,7 +299,7 @@ static int argand_app_check(ArgandApp *app, const char *title, double seconds)
             const ArgandCellPoint at = {(int32_t)((uint32_t)(frame * 7) % (app->design.columns ? app->design.columns : 1)),
                                         (int32_t)((uint32_t)(frame * 3) % (app->design.rows ? app->design.rows : 1))};
             ArgandEvent event = {.kind = ARGAND_EVENT_POINTER_DOWN, .at = now};
-            event.data.pointer = (ArgandPointerInput){1, at, ARGAND_BUTTON_PRIMARY, ARGAND_BUTTON_PRIMARY, true, 0};
+            event.data.pointer = (ArgandPointerInput){.id = 1, .position = at, .button = ARGAND_BUTTON_PRIMARY, .pressed = ARGAND_BUTTON_PRIMARY, .has_position = true};
             ArgandDispatchResult result;
             (void)argand_scene_dispatch(app->scene, &event, (ArgandByteView){0}, &policy, &result);
             event.kind = ARGAND_EVENT_POINTER_UP;
@@ -361,14 +391,18 @@ int argand_app_main(int argc, char **argv, const char *title, const char *steps,
         fprintf(stderr, "%s needs a terminal on stdin and stdout\n", title);
         goto done;
     }
+    terminal.capabilities.clipboard = terminal.capabilities.links = terminal.extensions;
+    /* Pictures: with its own pixels where the terminal says it can, else with characters. */
+    terminal.capabilities.pictures.way = terminal.extensions ? ARGAND_PICTURES_ASK : ARGAND_PICTURES_CHARACTERS;
     if (argand_tree_create(NULL, &tree) != ARGAND_RESULT_OK ||
         argand_tree_mount(tree, (ArgandNodeId){0}, &ops, &app, (ArgandMountOptions){true, true, true}, &stage) != ARGAND_RESULT_OK) goto done;
     ArgandRgba palette[ARGAND_XTERM256_COLORS];
     argand_xterm256_palette(palette, ARGAND_XTERM256_COLORS);
     const ArgandPosixHostOptions options = {
         .input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = terminal.capabilities,
-        .matte = {0, 0, 0, 255}, .palette = {palette, ARGAND_XTERM256_COLORS}, .output_timeout_ms = 250,
+        .matte = {0, 0, 0, 255}, .palette = {palette, ARGAND_XTERM256_COLORS}, .output_timeout_ms = 5000,
         .alternate_screen = true, .hide_cursor = true, .report_focus = true, .catch_signals = true,
+        .color_reason = terminal.color_reason, .ask_color = terminal.ask_color,
     };
     if (argand_posix_host_open(tree, 0, NULL, &options, &host) != ARGAND_RESULT_OK) goto done;
     /* At the end of a synchronized frame tmux paints its whole pane again: it gets the changes alone. */
@@ -376,11 +410,13 @@ int argand_app_main(int argc, char **argv, const char *title, const char *steps,
     (void)argand_posix_host_tune(host, &tuning);
     /* Placed and focused before any input is read: what is typed before the first picture reaches the screen. */
     if (argand_tree_publish(tree, app.design) == ARGAND_RESULT_OK) (void)argand_tree_set_focus(tree, stage);
-    const ArgandDispatchPolicy policy = {.traverse_focus = false};
+    const ArgandDispatchPolicy policy = {.clipboard = true};
     const ArgandTimeUs epoch = argand_app_clock();
     status = 0;
     while (!app.quit) {
         const ArgandTimeUs wall = argand_app_clock(), now = wall - epoch;
+        /* Pictures in the scene keep their shape by the cells of this terminal. */
+        (void)argand_tree_set_cell_pixels(argand_scene_tree(app.scene), argand_tree_cell_pixels(tree));
         if (!argand_app_frame(&app, now)) {
             status = 1;
             break;

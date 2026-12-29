@@ -122,6 +122,51 @@ func TestPieStartAndScatterMarkers(t *testing.T) {
 	expectRow(t, tree, 0, "", "⠺", "⠂")
 }
 
+func TestDigitsKeepTheirShapeInATallField(t *testing.T) {
+	tree, err := NewTree()
+	mustOK(t, err)
+	defer tree.Close()
+	number := DigitsOptions{Value: 62, Foreground: chartRed, Background: chartClear, Face: DigitsSegments, Stroke: 4,
+		Sampling: GlyphsBraille}
+	node, err := tree.MountDigits(Node{}, skinDisplay, number)
+	mustOK(t, err)
+	rows := func() (first, last int32) {
+		mustOK(t, tree.SetDigits(node, number))
+		mustOK(t, tree.Publish(Size{18, 24}))
+		first = -1
+		for y := int32(0); y < 24; y++ {
+			for x := int32(0); x < 18; x++ {
+				if publishedCell(t, tree, x, y).Glyph != "" {
+					if first < 0 {
+						first = y
+					}
+					last = y
+				}
+			}
+		}
+		return first, last
+	}
+	if first, last := rows(); last-first > 9 || first < 6 || last > 17 {
+		t.Fatalf("62 stands in rows %d to %d", first, last)
+	}
+	number.Fit = DigitsFitFill
+	if first, last := rows(); first != 0 || last != 23 {
+		t.Fatalf("filled, it stands in rows %d to %d", first, last)
+	}
+	number.Fit, number.Across, number.Down = DigitsFitKeep, DigitsPlaceStart, DigitsPlaceEnd
+	if first, last := rows(); first < 13 || last != 23 {
+		t.Fatalf("at the end, it stands in rows %d to %d", first, last)
+	}
+	for _, wrong := range []func(*DigitsOptions){func(o *DigitsOptions) { o.Fit = 3 }, func(o *DigitsOptions) { o.Across = 4 },
+		func(o *DigitsOptions) { o.Down = 4 }} {
+		bad := number
+		wrong(&bad)
+		if err := tree.SetDigits(node, bad); err != InvalidArgument {
+			t.Fatalf("no such choice = %v", err)
+		}
+	}
+}
+
 func TestSegmentDigitsWithGoInk(t *testing.T) {
 	tree, err := NewTree()
 	mustOK(t, err)

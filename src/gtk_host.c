@@ -8,6 +8,7 @@
  * closed and the host freed only at the end of a step or outside one, never
  * from inside a GTK callback or a handler of the window's own input. */
 #define _POSIX_C_SOURCE 200809L
+#include <argand/clipboard.h>
 #include <argand/damage.h>
 #include <argand/gtk_host.h>
 
@@ -15,6 +16,7 @@
 #include <argand/frame.h>
 #include <argand/text.h>
 
+#include "component_internal.h"
 #include "gtk_host_internal.h"
 #include "input_internal.h"
 
@@ -137,13 +139,10 @@ static bool enqueue(ArgandGtkHost *host, GtkQueued *item)
         drop_payload(host, item);
         return false;
     }
-    /* A run of pointer motion keeps only its newest position. */
+    /* A run of one pointer's motion keeps only its newest position. */
     if (item->event.kind == ARGAND_EVENT_POINTER_MOVE && host->queue_count) {
         GtkQueued *last = &host->queue[(host->queue_head + host->queue_count - 1) % host->queue_capacity];
-        if (last->event.kind == ARGAND_EVENT_POINTER_MOVE) {
-            last->event = item->event;
-            return true;
-        }
+        if (argand_host_moves_join(&last->event, &item->event)) return true;
     }
     const bool essential = ends_something(item);
     if (!essential && host->queue_count >= queue_limit(host)) {
@@ -191,6 +190,21 @@ static void enqueue_text(ArgandGtkHost *host, ArgandEventKind kind, const char *
     memcpy(item.payload, text, length);
     item.payload_length = length;
     enqueue(host, &item);
+}
+
+/* Where the key is. The number pad's keys share their names with others, and have no place. */
+static uint32_t place_of(guint sym, guint code, uint32_t key)
+{
+    if (sym >= GDK_KEY_KP_Space && sym <= GDK_KEY_KP_Equal) return 0;
+    if (key >= ARGAND_KEY_ESCAPE) return key;
+#if defined(__APPLE__)
+    return argand_key_place_mac(code);
+#elif defined(_WIN32)
+    (void)code;         /* It is what the key types here, not where it is. */
+    return 0;
+#else
+    return code >= 8 ? argand_key_place_scan(code - 8) : 0;
+#endif
 }
 
 static uint32_t modifiers_of(GdkModifierType state)
@@ -334,6 +348,7 @@ static gboolean on_key(ArgandGtkHost *host, guint sym, guint code, GdkModifierTy
         }
     }
     uint32_t modifiers = modifiers_of(state);
+    const uint32_t place = place_of(sym, code, key);
     char text[8] = {0};
     uint8_t length = 0;
     if (key < ARGAND_KEY_ESCAPE) {
@@ -350,7 +365,7 @@ static gboolean on_key(ArgandGtkHost *host, guint sym, guint code, GdkModifierTy
         if (!(modifiers & CONTROL_MODIFIERS) && !release) length = (uint8_t)g_unichar_to_utf8(original, text);
     }
     GtkQueued item = {.event = {.kind = ARGAND_EVENT_KEY}};
-    item.event.data.key = (ArgandKeyInput){key, modifiers, release ? ARGAND_KEY_RELEASE : ARGAND_KEY_PRESS};
+    item.event.data.key = (ArgandKeyInput){.key = key, .modifiers = modifiers, .state = release ? ARGAND_KEY_RELEASE : ARGAND_KEY_PRESS, .place = place};
     item.length = length;
     memcpy(item.text, text, length);
     if (tracked && !release && !held_find(host, code) && !held_room(host)) {
@@ -445,26 +460,49 @@ static uint32_t button_of(guint button)
     }
 }
 
-static void pointer_event(ArgandGtkHost *host, ArgandEventKind kind, double x, double y, uint32_t button, GdkModifierType state)
+static GtkSeen seen_with(GdkEvent *event, double x, double y, GdkModifierType state)
+{
+    GtkSeen seen = {.x = x, .y = y, .source = GDK_SOURCE_MOUSE, .state = state};
+    GdkDevice *device = event ? gdk_event_get_device(event) : NULL;
+    if (device) seen.source = gdk_device_get_source(device);
+    double *axes = NULL;
+    guint count = 0;        /* not gdk_event_get_axis: it reads the axes of an event that has none */
+    if (event && gdk_event_get_axes(event, &axes, &count)) seen.pressure = argand_host_point_axis(axes, count, GDK_AXIS_PRESSURE);
+    return seen;
+}
+
+/* What fingers ask to know of a pointer besides its cell: what it is, how hard it is pressed, how far it went. */
+static void tell_more(ArgandGtkHost *host, ArgandHostPoint *point, GtkSeen seen, ArgandPointerInput *pointer)
+{
+    pointer->kind = argand_host_point_kind(point, seen.source == GDK_SOURCE_TOUCHSCREEN, seen.source == GDK_SOURCE_PEN);
+    pointer->pressure = argand_host_point_pressure(pointer->kind, seen.pressure);
+    argand_host_point_went(point, seen.x, seen.y, host->cell_w, host->cell_h, pointer);
+}
+
+static void pointer_event(ArgandGtkHost *host, ArgandEventKind kind, uint32_t button, ArgandHostPoint *point, GtkSeen seen)
 {
     if (!host->open) return;
-    host->px = x;
-    host->py = y;
+    host->px = seen.x;
+    host->py = seen.y;
     host->pointer_seen = true;
     if (host->options.view_only) return;
     ArgandCellPoint at;
-    if (!cell_at(host, x, y, &at)) return;
-    GtkQueued item = {.event = {.kind = kind}};
+    if (!cell_at(host, seen.x, seen.y, &at)) {
+        argand_host_point_queued(&host->points, point, kind, false); /* pressed before the first picture: it was never down */
+        return;
+    }
+    GtkQueued item = {.event = {.kind = kind}, .finger = seen.touch};
     /* pressed is filled in when the event is delivered. */
     item.event.data.pointer = (ArgandPointerInput){.position = at, .button = button, .has_position = true,
-                                                   .modifiers = modifiers_of(state)};
-    enqueue(host, &item);
+                                                   .modifiers = modifiers_of(seen.state), .id = point->id};
+    if (host->options.fingers) tell_more(host, point, seen, &item.event.data.pointer);
+    argand_host_point_queued(&host->points, point, kind, enqueue(host, &item));
 }
 
-static void queue_cancel(ArgandGtkHost *host, ArgandCancelReason reason)
+/* finger: the one to cancel; zero: all that is held. */
+static void queue_cancel(ArgandGtkHost *host, ArgandPointerId finger, ArgandCancelReason reason)
 {
-    GtkQueued item = {.event = {.kind = ARGAND_EVENT_POINTER_CANCEL}, .cancel_focus = true};
-    item.event.data.reason = reason;
+    GtkQueued item = {.event = {.kind = ARGAND_EVENT_POINTER_CANCEL, .data.pointer_cancel = {finger, reason}}, .cancel_focus = true};
     enqueue(host, &item);
 }
 
@@ -489,6 +527,20 @@ static bool event_point(const ArgandGtkHost *host, GdkEvent *event, double *x, d
     *x = out.x;
     *y = out.y;
     return true;
+}
+
+bool argand_gtk_host_touch(ArgandGtkHost *host, const ArgandHostTouch *touch, GtkSeen seen)
+{
+    ArgandHostPoint *point = host->options.view_only ? NULL : argand_host_point_of(&host->points, touch);
+    if (!point) return false;
+    if (touch->kind != ARGAND_EVENT_POINTER_CANCEL) {
+        seen.touch = true;
+        pointer_event(host, touch->kind, touch->kind == ARGAND_EVENT_POINTER_MOVE ? 0 : ARGAND_BUTTON_PRIMARY, point, seen);
+        return true;
+    }
+    queue_cancel(host, touch->fingers ? point->id : 0, ARGAND_CANCEL_HOST);
+    argand_host_point_queued(&host->points, point, touch->kind, true);
+    return false;
 }
 
 /* The buttons and touches, from the raw events: a gesture sees a second button as the end of the first, and
@@ -518,17 +570,20 @@ static gboolean legacy_event(GtkEventControllerLegacy *c, GdkEvent *event, gpoin
                 return TRUE;
             }
         }
-        pointer_event(host, press ? ARGAND_EVENT_POINTER_DOWN : ARGAND_EVENT_POINTER_UP, x, y, button, state);
+        pointer_event(host, press ? ARGAND_EVENT_POINTER_DOWN : ARGAND_EVENT_POINTER_UP, button, &host->points.at[0], seen_with(event, x, y, state));
         return TRUE;
     }
-    case GDK_TOUCH_BEGIN: case GDK_TOUCH_UPDATE: case GDK_TOUCH_END:
-        if (!gdk_touch_event_get_emulating_pointer(event) || !event_point(host, event, &x, &y)) return FALSE;
-        pointer_event(host, type == GDK_TOUCH_BEGIN ? ARGAND_EVENT_POINTER_DOWN : type == GDK_TOUCH_END ? ARGAND_EVENT_POINTER_UP
-                                                                                                   : ARGAND_EVENT_POINTER_MOVE,
-                      x, y, type == GDK_TOUCH_UPDATE ? 0 : ARGAND_BUTTON_PRIMARY, state);
-        return TRUE;
-    case GDK_TOUCH_CANCEL: case GDK_GRAB_BROKEN:
-        if (!host->options.view_only) queue_cancel(host, ARGAND_CANCEL_HOST);
+    case GDK_TOUCH_BEGIN: case GDK_TOUCH_UPDATE: case GDK_TOUCH_END: case GDK_TOUCH_CANCEL: {
+        const bool cancel = type == GDK_TOUCH_CANCEL;
+        if (!cancel && !event_point(host, event, &x, &y)) return FALSE;
+        const ArgandHostTouch touch = {gdk_event_get_event_sequence(event),
+                                       cancel ? ARGAND_EVENT_POINTER_CANCEL : type == GDK_TOUCH_BEGIN ? ARGAND_EVENT_POINTER_DOWN
+                                       : type == GDK_TOUCH_END ? ARGAND_EVENT_POINTER_UP : ARGAND_EVENT_POINTER_MOVE,
+                                       host->options.fingers, cancel || gdk_touch_event_get_emulating_pointer(event)};
+        return argand_gtk_host_touch(host, &touch, cancel ? (GtkSeen){0} : seen_with(event, x, y, state));
+    }
+    case GDK_GRAB_BROKEN:
+        if (!host->options.view_only) queue_cancel(host, 0, ARGAND_CANCEL_HOST);
         return FALSE;
     default:
         return FALSE;
@@ -537,7 +592,10 @@ static gboolean legacy_event(GtkEventControllerLegacy *c, GdkEvent *event, gpoin
 
 static void pointer_moved(GtkEventControllerMotion *c, double x, double y, gpointer data)
 {
-    pointer_event(data, ARGAND_EVENT_POINTER_MOVE, x, y, 0, gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(c)));
+    ArgandGtkHost *host = data;
+    GtkEventController *controller = GTK_EVENT_CONTROLLER(c);
+    pointer_event(host, ARGAND_EVENT_POINTER_MOVE, 0, &host->points.at[0],
+                  seen_with(gtk_event_controller_get_current_event(controller), x, y, gtk_event_controller_get_current_event_state(controller)));
 }
 
 static void pointer_entered(GtkEventControllerMotion *c, double x, double y, gpointer data)
@@ -586,8 +644,8 @@ static gboolean scrolled(GtkEventControllerScroll *c, double dx, double dy, gpoi
     if (whole_x == 0 && whole_y == 0) return TRUE;
     if (fabs(whole_x) > INT32_MAX || fabs(whole_y) > INT32_MAX) return TRUE;
     GtkQueued item = {.event = {.kind = ARGAND_EVENT_WHEEL}};
-    item.event.data.wheel = (ArgandWheelInput){at, (int32_t)whole_x, (int32_t)whole_y,
-                                               modifiers_of(gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(c)))};
+    item.event.data.wheel = (ArgandWheelInput){.position = at, .dx = (int32_t)whole_x, .dy = (int32_t)whole_y,
+                                               .modifiers = modifiers_of(gtk_event_controller_get_current_event_state(GTK_EVENT_CONTROLLER(c)))};
     enqueue(host, &item);
     return TRUE;
 }
@@ -614,11 +672,11 @@ static void active_changed(GObject *window, GParamSpec *spec, gpointer data)
     if (active || host->options.view_only) return;
     /* The window losing focus ends its press, and lets go of the keys it holds (their release
      * goes to whatever has the focus now); the tree's own focus is the application's, as with the web host. */
-    queue_cancel(host, ARGAND_CANCEL_FOCUS_LOSS);
+    queue_cancel(host, 0, ARGAND_CANCEL_FOCUS_LOSS);
     while (host->held_count) {
         const uint32_t key = host->held[host->held_count - 1].key;
         GtkQueued item = {.event = {.kind = ARGAND_EVENT_KEY}};
-        item.event.data.key = (ArgandKeyInput){key, 0, ARGAND_KEY_RELEASE};
+        item.event.data.key = (ArgandKeyInput){.key = key, .state = ARGAND_KEY_RELEASE};
         /* A key is forgotten only once its release is in the queue. When the queue cannot grow the key stays
          * held, with those not reached yet, and the step's resync (which enqueue has asked for) releases them. */
         if (!enqueue(host, &item)) break;
@@ -769,6 +827,7 @@ static ArgandResult present_frame(ArgandGtkHost *host, const ArgandFrame *frame,
             if (argand_frame_cell(frame, (ArgandCellPoint){(int32_t)x, (int32_t)y}, &view) == ARGAND_RESULT_OK) {
                 next.lead = view.lead.x == (int32_t)x && view.lead.y == (int32_t)y;
                 next.columns = view.glyph_columns;
+                next.letters = (uint8_t)view.letters;
                 if (!next.lead && view.lead.y == (int32_t)y && view.lead.x >= 0 && view.lead.x < (int32_t)x) {
                     /* A wide glyph's other cell: the terminal paints it with the lead's colours. */
                     const GtkCell *lead = &host->scratch[(size_t)y * size.columns + (uint32_t)view.lead.x];
@@ -803,7 +862,7 @@ static ArgandResult present_frame(ArgandGtkHost *host, const ArgandFrame *frame,
     } else {
         for (size_t i = 0; i < count; ++i) {
             const GtkCell *a = &host->cells[i], *b = &host->scratch[i];
-            if (a->fg != b->fg || a->bg != b->bg || a->scalar != b->scalar || a->columns != b->columns ||
+            if (a->fg != b->fg || a->bg != b->bg || a->scalar != b->scalar || a->columns != b->columns || a->letters != b->letters ||
                 a->lead != b->lead || a->cluster != b->cluster || a->glyph_length != b->glyph_length ||
                 (a->glyph_length && memcmp(host->glyphs + a->glyph_offset, host->scratch_glyphs + b->glyph_offset, a->glyph_length))) {
                 ++changed;
@@ -839,50 +898,62 @@ static ArgandResult present_frame(ArgandGtkHost *host, const ArgandFrame *frame,
 
 /* ---- delivery -------------------------------------------------------- */
 
+static bool captured(const ArgandGtkHost *host, const ArgandHostPoint *point)
+{
+    return argand_tree_capture(host->tree, point->id).tree != NULL;
+}
+
 static void reconcile(ArgandGtkHost *host)
 {
-    if (host->had_capture && host->buttons && argand_tree_capture(host->tree, host->options.pointer_id).tree == NULL) {
-        host->buttons = 0;
-        host->had_capture = false;
-    }
+    for (size_t i = 0; i < ARGAND_HOST_POINTS; ++i)
+        if (host->points.at[i].had_capture) argand_host_point_lost(&host->points.at[i], captured(host, &host->points.at[i]));
 }
 
-static void cancel_pointer(ArgandGtkHost *host, ArgandCancelReason reason)
+static void cancel_point(ArgandGtkHost *host, ArgandHostPoint *point, ArgandCancelReason reason)
 {
-    if (!host->buttons && !host->had_capture) return;
-    host->buttons = 0;
-    host->had_capture = false;
-    const ArgandEvent cancel = {.kind = ARGAND_EVENT_POINTER_CANCEL, .at = host->time,
-                                .data.pointer_cancel = {host->options.pointer_id, reason}};
+    const ArgandEvent cancel = {.kind = ARGAND_EVENT_POINTER_CANCEL, .at = host->time, .data.pointer_cancel = {point->id, reason}};
     ArgandDispatchResult ignored;
-    (void)argand_tree_dispatch(host->tree, &cancel, (ArgandByteView){0}, NULL, &ignored);
+    if (argand_host_point_cancel(&host->points, point)) (void)argand_tree_dispatch(host->tree, &cancel, (ArgandByteView){0}, NULL, &ignored);
 }
 
-static void deliver(ArgandGtkHost *host, ArgandEvent *event, ArgandByteView text, const ArgandDispatchPolicy *policy, ArgandGtkStep *step)
+/* All that is held. A finger whose press still waits in the queue is not, and stays. */
+static void cancel_pointers(ArgandGtkHost *host, ArgandCancelReason reason)
+{
+    for (size_t i = 0; i < ARGAND_HOST_POINTS; ++i)
+        if (argand_host_point_held(&host->points.at[i])) cancel_point(host, &host->points.at[i], reason);
+}
+
+/* Copied text goes on the desktop's clipboard, up to a NUL. */
+static void share_copied(const ArgandGtkHost *host)
+{
+    const ArgandByteView text = argand_tree_copied(host->tree);
+    char *copy = text.count ? g_strndup(text.data, text.count) : NULL;
+    if (copy && host->area) gdk_clipboard_set_text(gdk_display_get_clipboard(gtk_widget_get_display(host->area)), copy);
+    g_free(copy);
+}
+
+static void deliver_one(ArgandGtkHost *host, ArgandEvent *event, ArgandByteView text, const ArgandDispatchPolicy *policy, ArgandGtkStep *step)
 {
     event->at = host->time;
     if (argand_event_validate(event) != ARGAND_RESULT_OK) {
         ++step->dropped_events;
         return;
     }
-    const bool pointer = event->kind >= ARGAND_EVENT_POINTER_DOWN && event->kind <= ARGAND_EVENT_POINTER_UP;
+    ArgandHostPoint *point = event->kind >= ARGAND_EVENT_POINTER_DOWN && event->kind <= ARGAND_EVENT_POINTER_UP
+                          ? argand_host_point_with(&host->points, event->data.pointer.id) : NULL;
     ArgandDispatchResult dispatch = {0};
     ArgandResult result = argand_tree_dispatch(host->tree, event, text, policy, &dispatch);
     if (result != ARGAND_RESULT_OK) {
         ++step->dropped_events;
-        if (pointer) {
-            host->had_capture = true;
-            cancel_pointer(host, ARGAND_CANCEL_HOST);
+        if (point) {
+            point->had_capture = true;
+            cancel_point(host, point, ARGAND_CANCEL_HOST);
         }
         return;
     }
     ++step->input_events;
-    if (pointer) {
-        host->buttons = event->data.pointer.pressed;
-        if (event->kind == ARGAND_EVENT_POINTER_DOWN)
-            host->had_capture = argand_tree_capture(host->tree, host->options.pointer_id).tree != NULL;
-        if (!host->buttons) host->had_capture = false;
-    }
+    if (dispatch.copied) share_copied(host);
+    if (point) argand_host_point_told(&host->points, point, event, captured(host, point));
     if (dispatch.reserved && host->options.reserved_key) {
         result = host->options.reserved_key(host->options.reserved_context, event, text);
         if (result != ARGAND_RESULT_OK) {
@@ -896,6 +967,14 @@ static void deliver(ArgandGtkHost *host, ArgandEvent *event, ArgandByteView text
     }
 }
 
+/* An event, and the key it pressed on the screen, as if it had been typed. */
+static void deliver(ArgandGtkHost *host, ArgandEvent *event, ArgandByteView text, const ArgandDispatchPolicy *policy, ArgandGtkStep *step)
+{
+    deliver_one(host, event, text, policy, step);
+    ArgandEvent key = {.kind = ARGAND_EVENT_KEY};
+    while (argand_tree_take_pressed_key(host->tree, &key.data.key, &text)) deliver_one(host, &key, text, policy, step);
+}
+
 static void deliver_queue(ArgandGtkHost *host, const ArgandDispatchPolicy *policy, ArgandGtkStep *step)
 {
     /* Events queued while a handler runs wait for the next step. */
@@ -905,26 +984,21 @@ static void deliver_queue(ArgandGtkHost *host, const ArgandDispatchPolicy *polic
         host->queue_head = (host->queue_head + 1) % host->queue_capacity;
         --host->queue_count;
         if (q.cancel_focus) {
-            cancel_pointer(host, q.event.data.reason);
+            const ArgandPointerCancel asked = q.event.data.pointer_cancel;
+            ArgandHostPoint *finger = argand_host_point_with(&host->points, asked.id);
+            if (!asked.id) cancel_pointers(host, asked.reason);
+            else if (finger) cancel_point(host, finger, asked.reason);
             continue;
         }
         ArgandEvent *event = &q.event;
         if (event->kind >= ARGAND_EVENT_POINTER_DOWN && event->kind <= ARGAND_EVENT_POINTER_UP) {
             reconcile(host);
             ArgandPointerInput *p = &event->data.pointer;
-            p->id = host->options.pointer_id;
-            /* The release of a press the tree no longer holds (it was
-             * cancelled, by the terminal's focus loss for one) is not
-             * delivered, nor is a second press of a button already held. */
-            if (event->kind == ARGAND_EVENT_POINTER_DOWN) {
-                if (host->buttons & p->button) continue;
-                p->pressed = host->buttons | p->button;
-            } else if (event->kind == ARGAND_EVENT_POINTER_UP) {
-                if (!(host->buttons & p->button)) continue;
-                p->pressed = host->buttons & ~p->button;
-            } else {
-                p->pressed = host->buttons;
-            }
+            ArgandHostPoint *point = argand_host_point_with(&host->points, p->id);
+            if (!point) continue;
+            const double finger = !q.finger ? 0 : host->options.finger_pixels ? host->options.finger_pixels : ARGAND_FINGER_PIXELS;
+            (void)argand_tree_set_finger_size(host->tree, argand_finger_cells(finger, host->cell_w, host->cell_h));
+            if (!argand_host_point_presses(&host->points, point, event->kind, p)) continue;
         }
         if (q.payload) event->data.text = (ArgandByteView){q.payload, q.payload_length};
         deliver(host, event, (ArgandByteView){q.text, q.length}, policy, step);
@@ -1025,12 +1099,13 @@ static ArgandResult close_window(ArgandGtkHost *host)
 {
     host->open = false;
     ArgandResult result = ARGAND_RESULT_OK;
-    cancel_pointer(host, ARGAND_CANCEL_HOST);
+    cancel_pointers(host, ARGAND_CANCEL_HOST);
     if (host->options.mode == ARGAND_HOST_MODE_DRIVE) {
         const ArgandEvent cancel = {.kind = ARGAND_EVENT_HOST_CANCEL, .at = host->time, .data.reason = ARGAND_CANCEL_HOST};
         ArgandDispatchResult ignored;
         result = argand_tree_dispatch(host->tree, &cancel, (ArgandByteView){0}, NULL, &ignored);
     }
+    if (host->options.key_release && !host->options.view_only) (void)argand_tree_set_key_releases(host->tree, false);
     if (host->im) {
         g_signal_handlers_disconnect_by_data(host->im, host);
         gtk_im_context_set_client_widget(host->im, NULL);
@@ -1152,6 +1227,7 @@ ArgandResult argand_gtk_host_open(ArgandTree *tree, ArgandTimeUs now, const Arga
     host->options.title = host->title;
     host->options.font_family = host->font_family;
     if (!host->options.pointer_id) host->options.pointer_id = DEFAULT_POINTER_ID;
+    argand_host_points_start(&host->points, host->options.pointer_id);
     host->tree = tree;
     host->time = now;
     if (!host->options.paste_limit) host->options.paste_limit = ARGAND_GTK_DEFAULT_PASTE_LIMIT;
@@ -1259,15 +1335,18 @@ ArgandResult argand_gtk_host_step(ArgandGtkHost *host, ArgandTimeUs now, const A
     }
     step.dropped_events += host->dropped_events;
     host->dropped_events = 0;
+    if (host->options.key_release && !host->options.view_only) (void)argand_tree_set_key_releases(host->tree, true);
     deliver_queue(host, policy, &step);
+    /* Copied by the program, outside a dispatch. */
+    if (drive && policy && policy->clipboard && argand_tree_take_copied(host->tree)) share_copied(host);
     if (host->resync) {
         /* An event that ends something could not be kept: let go of what is held rather than hold it for good.
          * This is after the queue is delivered: the press or key it would have ended may still be in the queue,
          * and letting go first would find nothing held, and then hold it for good. */
         host->resync = false;
-        cancel_pointer(host, ARGAND_CANCEL_HOST);
+        cancel_pointers(host, ARGAND_CANCEL_HOST);
         for (size_t i = 0; i < host->held_count; ++i) {
-            const ArgandEvent release = {.kind = ARGAND_EVENT_KEY, .at = host->time, .data.key = {host->held[i].key, 0, ARGAND_KEY_RELEASE}};
+            const ArgandEvent release = {.kind = ARGAND_EVENT_KEY, .at = host->time, .data.key = {.key = host->held[i].key, .state = ARGAND_KEY_RELEASE}};
             ArgandDispatchResult ignored;
             (void)argand_tree_dispatch(host->tree, &release, (ArgandByteView){0}, policy, &ignored);
         }

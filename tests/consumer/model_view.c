@@ -343,6 +343,10 @@ static void regressions(void)
     ArgandSpatialRasterSample sample = at(raster,5,5);
     CHECK(sample.object_id == 1 && abs(sample.color.red-128) <= 2 && abs(sample.color.blue-127) <= 2);
     argand_spatial_raster_destroy(raster);
+    /* A sample is one color: the mix of a cell's points is refused. */
+    const ArgandCompositeOptions by_points = {.method=ARGAND_COMPOSITE_METHOD_SUBCELL};
+    options.composite = &by_points;
+    CHECK(argand_spatial_rasterize(NULL,&options,tie,2,&raster) == ARGAND_RESULT_INVALID_ARGUMENT);
     options.composite = NULL;
 
     /* A transparent line or point still covers its samples, as a transparent triangle does. */
@@ -429,10 +433,11 @@ static void regressions(void)
     size_t live = 0;
     const ArgandAllocator counting = {.context=&live,.allocate=counting_allocate,.release=counting_release};
     enum { FACES = 9000 };
-    char *source = malloc(64+FACES*8);
+    const size_t room = 64+FACES*8;
+    char *source = malloc(room);
     CHECK(source);
-    size_t length = (size_t)sprintf(source,"v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\n");
-    for (int i = 0; i < FACES; ++i) length += (size_t)sprintf(source+length,"f 1 2 3\n");
+    size_t length = (size_t)snprintf(source,room,"v 0 0 0 1 0 0\nv 1 0 0 0 1 0\nv 0 1 0 0 0 1\n");
+    for (int i = 0; i < FACES; ++i) length += (size_t)snprintf(source+length,room-length,"f 1 2 3\n");
     OK(argand_spatial_mesh_decode_obj(NULL,(ArgandByteView){source,length},&mesh));
     free(source);
     OK(argand_tree_create(&counting,&tree));
@@ -446,6 +451,184 @@ static void regressions(void)
     argand_spatial_mesh_destroy(mesh);
 }
 
+/* Fingers on the orbit. */
+static bool nobody(ArgandNodeId node) { return !node.tree; }
+static bool same(ArgandNodeId a, ArgandNodeId b) { return a.tree == b.tree && a.slot == b.slot && a.generation == b.generation; }
+static ArgandTree *held;
+static ArgandNodeId globe;
+static const ArgandCellSize stage = {40,20};
+
+static void show(ArgandTimeUs now)
+{
+    OK(argand_tree_tick(held,now,ARGAND_MOTION_FULL));
+    OK(argand_tree_publish(held,stage));
+}
+static ArgandNodeId told(ArgandTimeUs now, ArgandEventKind kind, ArgandPointerId id, int32_t x, int32_t y, ArgandPointerKind what)
+{
+    const ArgandEvent event = {.kind=kind,.at=now,.data.pointer={.id=id,.position={x,y},.has_position=true,.kind=what,
+        .button=kind == ARGAND_EVENT_POINTER_MOVE ? 0 : ARGAND_BUTTON_PRIMARY,.pressed=kind == ARGAND_EVENT_POINTER_UP ? 0 : ARGAND_BUTTON_PRIMARY}};
+    ArgandDispatchResult result;
+    OK(argand_tree_dispatch(held,&event,(ArgandByteView){0},NULL,&result));
+    return argand_tree_capture(held,id);
+}
+static ArgandNodeId touched(ArgandTimeUs now, ArgandEventKind kind, ArgandPointerId id, int32_t x, int32_t y, ArgandPointerKind what)
+{
+    const ArgandNodeId captured = told(now,kind,id,x,y,what);
+    show(now);
+    return captured;
+}
+static ArgandModelOrbit orbit(void)
+{
+    ArgandModelOrbit now;
+    OK(argand_model_view_orbit(held,globe,&now));
+    return now;
+}
+static bool as_given(void) { const ArgandModelOrbit o = orbit(); return !o.azimuth && !o.elevation && o.zoom == 1; }
+/* The column in the middle of what is drawn, and how many cells are. */
+static double middle(unsigned *cells)
+{
+    double sum = 0;
+    unsigned count = 0;
+    for (int32_t y = 0; y < (int32_t)stage.rows; ++y)
+        for (int32_t x = 0; x < (int32_t)stage.columns; ++x) {
+            bool found;
+            ArgandSpatialCellHit hit;
+            OK(argand_model_view_hit(held,globe,(ArgandCellPoint){x,y},&found,&hit));
+            if (found) { sum += x; ++count; }
+        }
+    if (cells) *cells = count;
+    return count ? sum/count : -1;
+}
+
+static void by_hand(void)
+{
+    enum { DOWN = ARGAND_EVENT_POINTER_DOWN, MOVE = ARGAND_EVENT_POINTER_MOVE, UP = ARGAND_EVENT_POINTER_UP };
+    const ArgandPointerKind finger = ARGAND_POINTER_FINGER, mouse = ARGAND_POINTER_MOUSE;
+    const double pi = 3.14159265358979323846;
+    /* A small square on the front of a body whose other corner keeps the bounds about the origin. */
+    static const char front[] = "v -.2 -.2 1\nv .2 -.2 1\nv .2 .2 1\nv -.2 .2 1\nv 0 0 -1\nv 0 .01 -1\nv .01 0 -1\nf 1 2 3 4\nf 5 6 7\n";
+    ArgandSpatialMesh *mesh;
+    OK(argand_spatial_mesh_decode_obj(NULL,BYTES(front),&mesh));
+    OK(argand_tree_create(NULL,&held));
+    ArgandModelViewOptions options = argand_model_view_options(mesh);
+    options.azimuth = options.elevation = 0;
+    OK(argand_model_view_mount(held,(ArgandNodeId){0},(ArgandMountOptions){.enabled=true,.hit_testable=true},&options,&globe));
+    show(1);
+
+    /* Zero hears nothing. */
+    CHECK(nobody(touched(2,DOWN,1,10,10,finger)));
+    touched(3,MOVE,1,20,10,finger);
+    touched(4,UP,1,20,10,finger);
+    CHECK(as_given());
+
+    options.gestures = 15;
+    OK(argand_model_view_set(held,globe,&options));
+    show(5);
+    unsigned still, near;
+    const double from = middle(&still);
+    CHECK(still && fabs(from-19.5) < 1.5);
+    /* A quarter of the width is an eighth of a turn, and what is in front goes with the finger. */
+    CHECK(same(touched(10,DOWN,1,10,10,finger),globe));
+    touched(11,MOVE,1,14,10,finger);
+    CHECK(fabs(orbit().azimuth+pi/10) < 1e-9 && middle(NULL) > from+1);
+    touched(12,MOVE,1,20,10,finger);
+    CHECK(fabs(orbit().azimuth+pi/4) < 1e-9 && !orbit().elevation);
+    touched(13,MOVE,1,20,15,finger);
+    CHECK(fabs(orbit().elevation-pi/4) < 1e-9);
+    touched(14,UP,1,20,15,finger);
+    /* Never over a pole, however far the finger goes, and straight back from it. */
+    touched(15,DOWN,1,20,0,finger);
+    touched(15,MOVE,1,20,19,finger);
+    CHECK(fabs(orbit().elevation-pi/2) < 1e-9);
+    touched(16,MOVE,1,20,14,finger);
+    CHECK(fabs(orbit().elevation-pi/4) < 1e-9);
+    touched(16,MOVE,1,20,0,finger);
+    touched(16,UP,1,20,0,finger);
+    touched(17,DOWN,1,20,19,finger);
+    touched(17,MOVE,1,20,0,finger);
+    CHECK(fabs(orbit().elevation+pi/2) < 1e-9);
+    touched(17,UP,1,20,0,finger);
+    const ArgandModelOrbit left = orbit();
+    options.light.ambient = .5;
+    OK(argand_model_view_set(held,globe,&options));                 /* other options leave it */
+    CHECK(orbit().azimuth == left.azimuth && orbit().elevation == left.elevation);
+    show(18);
+
+    /* A long press puts it back, in a program that does nothing else. */
+    told(1000000,DOWN,1,10,10,finger);                              /* and no update runs before its time */
+    CHECK(argand_tree_next_update(held).scheduled && argand_tree_next_update(held).at == 1500000);
+    show(1499999);
+    CHECK(argand_tree_next_update(held).scheduled && argand_tree_next_update(held).at == 1500000);
+    CHECK(!as_given());
+    show(1500000);
+    CHECK(as_given());
+    touched(1500001,UP,1,10,10,finger);
+
+    /* Two fingers twice as far apart are twice as near; the range ends at eight. */
+    touched(2000000,DOWN,1,18,10,finger);
+    touched(2000001,DOWN,2,22,10,finger);
+    touched(2000002,MOVE,2,26,10,finger);
+    CHECK(fabs(orbit().zoom-2) < 1e-9);
+    middle(&near);
+    CHECK(near > still*2);
+    touched(2000003,MOVE,1,0,10,finger);
+    touched(2000004,MOVE,2,39,10,finger);
+    CHECK(orbit().zoom == 8);
+    touched(2000005,UP,1,0,10,finger);
+    touched(2000006,UP,2,39,10,finger);
+
+    /* Turned about by two: a quarter clockwise is a quarter turn. */
+    OK(argand_model_view_set_orbit(held,globe,&(ArgandModelOrbit){.zoom=1}));
+    touched(3000000,DOWN,1,20,10,finger);
+    touched(3000001,DOWN,2,30,10,finger);
+    touched(3000002,MOVE,2,20,15,finger);
+    const double pushed = -5*pi/40;                                 /* The middle went 5 columns left, too. */
+    CHECK(fabs(orbit().azimuth-(-pushed-pi/2)) < 1e-9);
+    touched(3000003,UP,1,20,10,finger);
+    touched(3000004,UP,2,20,15,finger);
+
+    /* The mouse only when it is asked for, and each gesture alone. */
+    OK(argand_model_view_set_orbit(held,globe,&(ArgandModelOrbit){.zoom=1}));
+    touched(4000000,DOWN,3,10,10,mouse);
+    touched(4000001,MOVE,3,20,10,mouse);
+    CHECK(!as_given());
+    options.gestures = ARGAND_MODEL_GESTURE_TURN;                   /* changed while the button is down */
+    OK(argand_model_view_set(held,globe,&options));
+    touched(4000002,UP,3,20,10,mouse);
+    OK(argand_model_view_set_orbit(held,globe,&(ArgandModelOrbit){.zoom=1}));
+    CHECK(nobody(touched(4000003,DOWN,3,10,10,mouse)));
+    touched(4000004,UP,3,20,10,mouse);
+    CHECK(as_given());
+    options.gestures = ARGAND_MODEL_GESTURE_ZOOM;
+    OK(argand_model_view_set(held,globe,&options));
+    touched(4000005,DOWN,1,10,10,finger);
+    touched(4000006,MOVE,1,20,10,finger);
+    CHECK(as_given());
+    /* Taken away in the middle: the finger is forgotten, and the next one starts anew. */
+    options.gestures = 0;
+    OK(argand_model_view_set(held,globe,&options));
+    touched(4000007,MOVE,1,25,10,finger);
+    options.gestures = ARGAND_MODEL_GESTURE_TURN;
+    OK(argand_model_view_set(held,globe,&options));
+    touched(4000008,UP,1,30,10,finger);
+    CHECK(as_given());
+
+    options.custom_camera = true;                                   /* the program's own camera is its own */
+    options.camera = (ArgandSpatialCamera){.position={0,0,5},.right={1,0,0},.up={0,1,0},.backward={0,0,1}};
+    options.projection = (ArgandSpatialProjection){.kind=ARGAND_SPATIAL_PERSPECTIVE,.half_width=1,.half_height=1,.near_depth=1,.far_depth=100};
+    OK(argand_model_view_set(held,globe,&options));
+    CHECK(nobody(touched(5000000,DOWN,1,10,10,finger)));
+    touched(5000001,UP,1,20,10,finger);
+
+    const ArgandModelOrbit wrong[] = {{0},{.zoom=9},{.zoom=.1},{.zoom=1,.azimuth=NAN},{.zoom=1,.elevation=INFINITY},{.zoom=NAN}};
+    for (size_t i = 0; i < sizeof wrong/sizeof wrong[0]; ++i) CHECK(argand_model_view_set_orbit(held,globe,&wrong[i]) == ARGAND_RESULT_INVALID_ARGUMENT);
+    CHECK(argand_model_view_orbit(held,globe,NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
+    options.gestures = 16;
+    CHECK(argand_model_view_set(held,globe,&options) == ARGAND_RESULT_INVALID_ARGUMENT);
+    argand_tree_destroy(held);
+    argand_spatial_mesh_destroy(mesh);
+}
+
 int main(void)
 {
     regressions();
@@ -454,5 +637,6 @@ int main(void)
     lines_and_points();
     light_and_shader();
     mounted_view();
+    by_hand();
     return 0;
 }

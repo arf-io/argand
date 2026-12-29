@@ -17,6 +17,9 @@ class Easing(IntEnum):
     SINE = lib.ARGAND_SINE
     STEP_START = lib.ARGAND_STEP_START
     STEP_END = lib.ARGAND_STEP_END
+    CUBIC_IN_OUT = lib.ARGAND_CUBIC_IN_OUT
+    BOUNCE_OUT = lib.ARGAND_BOUNCE_OUT
+    SPRING = lib.ARGAND_SPRING
 
 
 class Repeat(IntEnum):

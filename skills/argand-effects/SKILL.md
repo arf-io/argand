@@ -36,7 +36,7 @@ for o in json.load(open("help.json"))["operations"]: walk(o["op"], o["fields"])
 ```
 
 That prints every effect field with its count and names (at this commit:
-`text-effect transition 36`, `panel-mesh meshes.transition 43`,
+`text-effect transition 52`, `panel-mesh meshes.transition 43`,
 `layer-view paints.weather 28`, `backdrop layers.field.sky 7`, and so on).
 Then, for what a name does and what it takes:
 

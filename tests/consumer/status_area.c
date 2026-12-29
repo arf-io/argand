@@ -1,3 +1,4 @@
+#include <argand/focus.h>
 #include <argand/notification.h>
 
 #include <math.h>
@@ -155,6 +156,66 @@ static void actions(void)
     argand_tree_destroy(f.tree);
 }
 
+static bool key(Fixture *f, uint32_t which)
+{
+    const ArgandDispatchPolicy policy = {.traverse_focus = true};
+    const ArgandEvent press = {.kind = ARGAND_EVENT_KEY, .at = f->now, .data.key = {.key = which, .state = ARGAND_KEY_PRESS}};
+    ArgandDispatchResult out;
+    CHECK(argand_tree_dispatch(f->tree,&press,(ArgandByteView){0},&policy,&out) == ARGAND_RESULT_OK);
+    publish(f);
+    return out.consumed;
+}
+
+static bool on_button(const Fixture *f, int32_t x, int32_t y, int32_t columns)
+{
+    ArgandFocusStop stop;
+    return argand_tree_focus_stop(f->tree,NULL,&stop) && stop.bounds.origin.x == x && stop.bounds.origin.y == y && stop.bounds.size.columns == (uint32_t)columns;
+}
+
+static uint64_t chosen(Fixture *f)
+{
+    ArgandEventIntentView intent;
+    ArgandStatusEvent event;
+    if (!argand_tree_peek_event_intent(f->tree,&intent)) return 0;
+    CHECK(argand_status_event_decode(intent,&event) == ARGAND_RESULT_OK);
+    argand_tree_pop_intent(f->tree);
+    return event.action;
+}
+
+/* Tab goes over the buttons of the messages, and Enter does what a press does. An area with none is walked past. */
+static void by_key(void)
+{
+    ArgandStatusAreaOptions o = {.text = {.color=ink,.alpha=1}, .action = {.fill={.color={39,67,61,255},.alpha=.78},.border={.color=ink,.alpha=.9},.label={.color=ink,.alpha=1}},
+                                 .action_used = {.fill={.color={23,38,43,255},.alpha=.78},.border={.color=ink,.alpha=.4},.label={.color=ink,.alpha=.45}}};
+    Fixture f = fixture(&o);
+    key(&f,ARGAND_KEY_TAB);
+    CHECK(!argand_tree_focus(f.tree).tree);
+    ArgandStatusMessage m = text("Only words",ARGAND_STATUS_POP,0);
+    uint64_t words, id;
+    CHECK(argand_status_post(f.tree,f.area,&m,&words) == ARGAND_RESULT_OK);
+    publish(&f);
+    key(&f,ARGAND_KEY_TAB);
+    CHECK(!argand_tree_focus(f.tree).tree);
+    CHECK(argand_status_dismiss(f.tree,f.area,words) == ARGAND_RESULT_OK);
+    static const ArgandStatusAction buttons[] = {{.id=4,.label={"Go",2},.value=2.5,.dismiss=false},{.id=5,.label={"Stop",4},.value=-1,.dismiss=true}};
+    m = text("Pick one",ARGAND_STATUS_POP,0);
+    m.actions = buttons;
+    m.action_count = 2;
+    CHECK(argand_status_post(f.tree,f.area,&m,&id) == ARGAND_RESULT_OK);
+    publish(&f);
+    CHECK(key(&f,ARGAND_KEY_TAB) && on_button(&f,0,1,6) && !chosen(&f));
+    CHECK(key(&f,ARGAND_KEY_TAB) && on_button(&f,7,1,8));
+    CHECK(key(&f,ARGAND_KEY_TAB) && on_button(&f,0,1,6));
+    CHECK(key(&f,ARGAND_KEY_ENTER) && chosen(&f) == 4);
+    /* One that was pressed is none any more. */
+    CHECK(key(&f,ARGAND_KEY_TAB) && on_button(&f,7,1,8) && key(&f,ARGAND_KEY_TAB) && on_button(&f,7,1,8));
+    CHECK(key(&f,ARGAND_KEY_ENTER) && chosen(&f) == 5);
+    ArgandFocusStop stop;
+    CHECK(!argand_tree_focus_stop(f.tree,NULL,&stop));
+    argand_tree_destroy(f.tree);
+    puts("by key: the buttons of a message are reached and pressed, and an area without any is walked past");
+}
+
 /* A wait sequence longer than a glyph pattern, mixed over the cell. */
 static void wait_sequence(void)
 {
@@ -294,6 +355,7 @@ int main(void)
     limits();
     motion();
     actions();
+    by_key();
     wait_sequence();
     long_life();
     puts("status_area consumer: ok");

@@ -1,9 +1,11 @@
 #include <argand/canvas.h>
 #include <argand/cell_fit.h>
 #include <argand/color.h>
+#include <argand/component.h>
 #include <argand/frame.h>
 #include <argand/text.h>
 #include <argand/mix.h>
+#include <argand/present.h>
 #include <argand/shade.h>
 
 #include <math.h>
@@ -37,6 +39,10 @@ static uint32_t scalar_of(const ArgandSampledCell *cell)
 static bool inked(uint32_t scalar, double x, double y)
 {
     if (scalar == ' ') return false;
+    if (scalar >= 0x2800 && scalar <= 0x28ff) {     /* Dots 1 to 8, each taken as all of its eighth. */
+        static const unsigned char dot[8] = {0, 3, 1, 4, 2, 5, 6, 7};
+        return (scalar - 0x2800) >> dot[(unsigned)(y * 4) * 2 + (x >= .5)] & 1;
+    }
     const unsigned right = x >= .5, quarter = (unsigned)(y * 4) * 2 + right;
     if (scalar == 0x2580) return y < .5;
     if (scalar >= 0x2581 && scalar <= 0x2588) return y >= 1 - (scalar - 0x2580) / 8.0;
@@ -461,8 +467,587 @@ static void shares(void)
     CHECK(argand_mix_rules_valid(&shapes) && !argand_mix_rules_valid(&unknown));
 }
 
-int main(void)
+/* ---- a terminal of fewer colors ---- */
+
+typedef struct Lab { double v[3]; } Lab;
+
+static Lab lab_of(ArgandRgba c)
 {
+    ArgandColor out;
+    CHECK(argand_color_convert(argand_color_from_rgba(c), ARGAND_COLOR_OKLAB, ARGAND_GAMUT_CLIP, &out) == ARGAND_RESULT_OK);
+    return (Lab){{out.channel[0], out.channel[1], out.channel[2]}};
+}
+
+static double between(Lab a, Lab b)
+{
+    return sqrt((a.v[0] - b.v[0]) * (a.v[0] - b.v[0]) + (a.v[1] - b.v[1]) * (a.v[1] - b.v[1]) + (a.v[2] - b.v[2]) * (a.v[2] - b.v[2]));
+}
+
+/* What a cell shows on the whole. */
+static Lab shown(const ArgandSampledCell *cell)
+{
+    const Lab ink = lab_of(cell->style.foreground), paper = lab_of(cell->style.background);
+    const uint32_t scalar = scalar_of(cell);
+    static const char ramp[] = " .:-=+*#%@";
+    double cover = 0;
+    if (scalar >= 0x2591 && scalar <= 0x2593) cover = (scalar - 0x2590) / 4.0;
+    else if (scalar < 0x80) cover = (double)(strchr(ramp, (int)scalar) - ramp) / 9;
+    else for (unsigned i = 0; i < 32; ++i) cover += inked(scalar, (i % 4 + .5) / 4 + 1e-6, (i / 4 + .5) / 8 + 1e-6) / 32.0;
+    Lab out;
+    for (int k = 0; k < 3; ++k) out.v[k] = paper.v[k] + (ink.v[k] - paper.v[k]) * cover;
+    return out;
+}
+
+enum { WIDE = 64, HIGH = 8 };
+typedef enum Way { LEVEL, UPRIGHT, SLANTED } Way;
+
+static double place_on(Way way, double x, double y)
+{
+    return way == LEVEL ? x / WIDE : way == UPRIGHT ? y / HIGH : (x + 2 * y) / (WIDE + 2 * HIGH);
+}
+
+static void sweep_cell(ArgandRgba from, ArgandRgba to, Way way, unsigned x, unsigned y, ArgandRgba samples[32])
+{
+    for (unsigned i = 0; i < 32; ++i) {
+        ArgandColor color;
+        CHECK(argand_color_mix(argand_color_from_rgba(from), argand_color_from_rgba(to), place_on(way, x + (i % 4 + .5) / 4, y + (i / 4 + .5) / 8),
+                               (ArgandColorInterpolation){.space = ARGAND_COLOR_OKLAB, .gamut = ARGAND_GAMUT_REDUCE_CHROMA}, &color) == ARGAND_RESULT_OK);
+        CHECK(argand_color_to_rgba(color, ARGAND_GAMUT_REDUCE_CHROMA, &samples[i]) == ARGAND_RESULT_OK);
+    }
+}
+
+typedef struct Quality { double worst, mean; unsigned bands; } Quality;
+
+/* How far the mean of each 4 x 4 cells is from the sweep's, and how many bands there are: columns next to each other whose
+ * mean stands still while the sweep goes on by more than a tenth of the way from black to white. (Every dither has more
+ * steps than one color for each cell has, and smaller ones: steps by themselves are no bands.) */
+static const double band = .1;
+static Quality quality(Lab got[HIGH][WIDE], Lab want[HIGH][WIDE])
+{
+    Quality q = {0};
+    for (unsigned by = 0; by < HIGH; by += 4)
+        for (unsigned bx = 0; bx < WIDE; bx += 4) {
+            Lab a = {{0}}, b = {{0}};
+            for (unsigned i = 0; i < 16; ++i)
+                for (int k = 0; k < 3; ++k) {
+                    a.v[k] += got[by + i / 4][bx + i % 4].v[k] / 16;
+                    b.v[k] += want[by + i / 4][bx + i % 4].v[k] / 16;
+                }
+            const double d = between(a, b);
+            q.worst = fmax(q.worst, d);
+            q.mean += d / (WIDE * HIGH / 16.0);
+        }
+    Lab first = {{0}}, begun = {{0}}, last = {{0}};
+    for (unsigned x = 0; x <= WIDE; ++x) {
+        Lab column = {{0}}, asked = {{0}};
+        if (x < WIDE) for (unsigned y = 0; y < HIGH; ++y) for (int k = 0; k < 3; ++k) { column.v[k] += got[y][x].v[k] / HIGH; asked.v[k] += want[y][x].v[k] / HIGH; }
+        if (!x || x == WIDE || between(first, column) > .005) {
+            q.bands += x && between(begun, last) > band;
+            first = column;
+            begun = asked;
+        }
+        last = asked;
+    }
+    return q;
+}
+
+static bool of_palette(ArgandRgba c, ArgandPaletteView p)
+{
+    for (size_t i = 0; i < p.count; ++i) if (same(p.colors[i], c)) return true;
+    return false;
+}
+
+static ArgandCellFitOptions fewer(ArgandPaletteView palette, uint32_t glyphs, unsigned x, unsigned y)
+{
+    return (ArgandCellFitOptions){.glyphs = glyphs, .terminal = {.depth = ARGAND_DEPTH_PALETTE, .palette = palette}, .cell = {(int32_t)x, (int32_t)y}};
+}
+
+static void sweeps(ArgandPaletteView palette, const char *name, uint32_t glyphs, double most_worst, double most_mean)
+{
+    static const ArgandRgba ends[][2] = {
+        {{0, 0, 0, 255}, {255, 255, 255, 255}}, {{20, 24, 72, 255}, {250, 190, 90, 255}}, {{0, 95, 135, 255}, {215, 95, 175, 255}},
+        {{205, 0, 0, 255}, {229, 229, 229, 255}}, {{8, 40, 30, 255}, {90, 220, 160, 255}},
+    };
+    Quality all = {0}, plain = {0};
+    double means = 0, plain_means = 0;
+    for (size_t e = 0; e < sizeof ends / sizeof *ends; ++e)
+        for (Way way = LEVEL; way <= SLANTED; ++way) {
+            static Lab got[HIGH][WIDE], want[HIGH][WIDE], near[HIGH][WIDE];
+            for (unsigned y = 0; y < HIGH; ++y)
+                for (unsigned x = 0; x < WIDE; ++x) {
+                    ArgandRgba samples[32], middle;
+                    sweep_cell(ends[e][0], ends[e][1], way, x, y, samples);
+                    const ArgandCellFitOptions o = fewer(palette, glyphs, x, y);
+                    ArgandSampledCell cell;
+                    CHECK(argand_cell_fit_for(samples, (ArgandCellSize){4, 8}, &o, &cell) == ARGAND_RESULT_OK && !cell.owner);
+                    CHECK(of_palette(cell.style.foreground, palette) && of_palette(cell.style.background, palette));
+                    got[y][x] = shown(&cell);
+                    Lab sum = {{0}};
+                    for (unsigned i = 0; i < 32; ++i) { const Lab l = lab_of(samples[i]); for (int k = 0; k < 3; ++k) sum.v[k] += l.v[k] / 32; }
+                    want[y][x] = sum;
+                    /* What the presenter does with the cell's color by itself. */
+                    size_t index;
+                    CHECK(argand_color_to_rgba((ArgandColor){.space = ARGAND_COLOR_OKLAB, .channel = {sum.v[0], sum.v[1], sum.v[2]}, .alpha = 1}, ARGAND_GAMUT_CLIP, &middle) == ARGAND_RESULT_OK);
+                    CHECK(argand_palette_nearest(palette, argand_color_from_rgba(middle), ARGAND_GAMUT_CLIP, &index) == ARGAND_RESULT_OK);
+                    near[y][x] = lab_of(palette.colors[index]);
+                }
+            const Quality a = quality(got, want), b = quality(near, want);
+            all.worst = fmax(all.worst, a.worst);
+            plain.worst = fmax(plain.worst, b.worst);
+            means += a.mean / 15;
+            plain_means += b.mean / 15;
+            if (way == LEVEL) { all.bands += a.bands; plain.bands += b.bands; }
+        }
+    printf("%s sets %u: worst %.4f mean %.4f bands %u; nearest color: worst %.4f mean %.4f bands %u\n", name, glyphs, all.worst, means, all.bands, plain.worst, plain_means, plain.bands);
+    CHECK(all.worst <= most_worst && means <= most_mean);
+    CHECK(all.worst < plain.worst && means < plain_means && all.bands < plain.bands);
+}
+
+/* A shape in two colors of the palette is that shape in those colors. */
+static void palette_identity(ArgandPaletteView palette)
+{
+    const ArgandRgba a = palette.colors[4], b = palette.colors[11];
+    static const struct { uint32_t rows, set; } grids[] = {{2, QUADRANTS}, {3, SEXTANTS}, {4, OCTANTS}};
+    for (size_t g = 0; g < 3; ++g)
+        for (unsigned mask = 0; mask < 1u << grids[g].rows * 2; ++mask) {
+            ArgandRgba samples[8];
+            for (unsigned i = 0; i < grids[g].rows * 2; ++i) samples[i] = mask >> i & 1 ? a : b;
+            const ArgandCellFitOptions o = fewer((ArgandPaletteView){(ArgandRgba[]){a, b, b}, 3}, grids[g].set, 0, 0);
+            ArgandSampledCell cell;
+            CHECK(argand_cell_fit_for(samples, (ArgandCellSize){2, grids[g].rows}, &o, &cell) == ARGAND_RESULT_OK);
+            CHECK(error_of(&cell, samples, (ArgandCellSize){2, grids[g].rows}) < 1e-6);
+        }
+}
+
+static uint32_t seeded(uint32_t *seed) { *seed ^= *seed << 13; *seed ^= *seed >> 17; return *seed ^= *seed << 5; }
+
+static void random_cell(uint32_t *seed, ArgandRgba samples[32])
+{
+    ArgandRgba two[2];
+    for (int k = 0; k < 2; ++k) { const uint32_t v = seeded(seed); two[k] = (ArgandRgba){(uint8_t)v, (uint8_t)(v >> 8), (uint8_t)(v >> 16), v >> 24 < 200 ? 255 : (uint8_t)(v >> 24)}; }
+    const uint32_t split = seeded(seed), kind = seeded(seed) % 4;
+    const int slope = (int)(seeded(seed) % 9) - 4, level = (int)(seeded(seed) % 24);
+    for (int i = 0; i < 32; ++i) {
+        const bool on = kind == 0 ? split >> i & 1 : kind == 1 ? i / 4 * 3 + i % 4 * slope > level : kind == 2 ? i % 4 * 6 > level : true;
+        samples[i] = two[on];
+        if (kind == 3) samples[i].red = (uint8_t)(samples[i].red / 2 + i * 3);
+    }
+}
+
+/* Whether a character belongs to the sets, the half blocks among them. */
+static bool allowed(uint32_t scalar, uint32_t glyphs)
+{
+    if (scalar == ' ' || scalar == 0x2588 || scalar == 0x2580 || scalar == 0x2584 || scalar == 0x258c || scalar == 0x2590) return true;
+    if (scalar >= 0x2591 && scalar <= 0x2593) return glyphs & ARGAND_GLYPH_SET_SHADES;
+    if (scalar >= 0x2596 && scalar <= 0x259f) return glyphs & (QUADRANTS | OCTANTS);
+    if (scalar >= 0x2581 && scalar <= 0x258f) return glyphs & (EIGHTHS | WEDGES) || (glyphs & OCTANTS && (scalar == 0x2582 || scalar == 0x2586));
+    if (scalar >= 0x2800 && scalar <= 0x28ff) return glyphs & ARGAND_GLYPH_SET_BRAILLE;
+    if (scalar >= 0x1fb00 && scalar <= 0x1fb3b) return glyphs & SEXTANTS;
+    if (scalar >= 0x1fb3c && scalar <= 0x1fb6f) return glyphs & WEDGES;
+    return glyphs & OCTANTS;
+}
+
+/* Every combination of sets, in every kind of terminal, stays among the characters it may use. */
+static void glyph_sets(ArgandPaletteView palette)
+{
+    static const uint32_t bit[] = {QUADRANTS, SEXTANTS, OCTANTS, EIGHTHS, WEDGES, ARGAND_GLYPH_SET_SHADES, ARGAND_GLYPH_SET_BRAILLE, ARGAND_GLYPH_SET_HALF_BLOCKS};
+    uint32_t seed = 2463534242u;
+    for (uint32_t pick = 1; pick < 256; ++pick)
+        for (unsigned kind = 0; kind < 24; ++kind) {
+            uint32_t glyphs = 0;
+            for (unsigned k = 0; k < 8; ++k) if (pick >> k & 1) glyphs |= bit[k];
+            ArgandCellFitOptions o = fewer(palette, glyphs, pick % 5, kind);
+            o.terminal.depth = (ArgandColorDepth)(kind % 3);
+            const bool wide = kind / 3 & 1, lacks = kind / 6 & 1, ascii = kind / 12 & 1;
+            o.terminal.width.ambiguous = wide ? ARGAND_WIDTH_TWO : ARGAND_WIDTH_ONE;
+            o.terminal.lacks = lacks ? ARGAND_GLYPH_SET_BRAILLE | ARGAND_GLYPH_SET_HALF_BLOCKS : 0;
+            o.terminal.ascii = ascii;
+            /* SHADES alone is a way of its own, of many sets. */
+            const uint32_t sets = glyphs == ARGAND_GLYPH_SET_SHADES ? glyphs | OCTANTS | EIGHTHS | WEDGES | ARGAND_GLYPH_SET_BRAILLE : glyphs;
+            for (unsigned n = 0; n < 12; ++n) {
+                ArgandRgba samples[32];
+                random_cell(&seed, samples);
+                ArgandSampledCell cell;
+                CHECK(argand_cell_fit_for(samples, (ArgandCellSize){4, 8}, &o, &cell) == ARGAND_RESULT_OK);
+                const uint32_t scalar = scalar_of(&cell);
+                const bool block = scalar >= 0x2580 && scalar <= 0x259f;
+                if (ascii) CHECK(scalar < 0x80 && (o.terminal.depth != ARGAND_DEPTH_TRUECOLOR || scalar == ' '));
+                else if (scalar == '@') CHECK(wide && o.terminal.depth == ARGAND_DEPTH_MONO);
+                else CHECK(allowed(scalar, sets));
+                CHECK(!wide || !block);
+                CHECK(!lacks || (scalar != 0x2580 && scalar != 0x2584 && (scalar < 0x2800 || scalar > 0x28ff)));
+                if (o.terminal.depth == ARGAND_DEPTH_PALETTE) CHECK(of_palette(cell.style.foreground, palette) && of_palette(cell.style.background, palette));
+                if (o.terminal.depth == ARGAND_DEPTH_MONO && scalar != ' ')
+                    CHECK(same(cell.style.foreground, (ArgandRgba){255, 255, 255, 255}) && same(cell.style.background, (ArgandRgba){0, 0, 0, 255}));
+            }
+        }
+}
+
+/* Black to white without a color: more and more of the cell is filled. */
+static void without_colors(void)
+{
+    static const uint32_t sets[] = {0, ARGAND_GLYPH_SET_BRAILLE, EIGHTHS, OCTANTS, ARGAND_GLYPH_SET_GLOW};
+    for (unsigned way = 0; way < 6; ++way) {
+        /* How far a cell may be off is where nothing and the first of the ramp are equally good by the design's weights: for a
+         * shade of a quarter m2 = 5/4 (1/4 - m)2, for an eighth in its place the same with a quarter of its structure, for a
+         * letter of a ninth as for a shade. */
+        const double most = way == 0 ? .1320 : way < 5 ? .1748 : .0587;
+        double before = -1;
+        for (unsigned level = 0; level <= 32; ++level) {
+            ArgandRgba samples[32];
+            ArgandColor grey = {.space = ARGAND_COLOR_OKLAB, .channel = {level / 32.0, 0, 0}, .alpha = 1};
+            CHECK(argand_color_to_rgba(grey, ARGAND_GAMUT_CLIP, &samples[0]) == ARGAND_RESULT_OK);
+            for (unsigned i = 1; i < 32; ++i) samples[i] = samples[0];
+            const ArgandCellFitOptions o = {.glyphs = way < 5 ? sets[way] : 0, .terminal = {.depth = ARGAND_DEPTH_MONO, .ascii = way == 5}};
+            ArgandSampledCell cell;
+            CHECK(argand_cell_fit_for(samples, (ArgandCellSize){4, 8}, &o, &cell) == ARGAND_RESULT_OK);
+            const double light = scalar_of(&cell) == 0x2588 ? 1 : shown(&cell).v[0];
+            CHECK(light >= before - 1e-9 && fabs(light - level / 32.0) <= most);
+            CHECK(level || (scalar_of(&cell) == ' '));
+            CHECK(level < 32 || scalar_of(&cell) == (way == 5 ? '@' : 0x2588));
+            before = light;
+        }
+    }
+    /* A color is only its light. */
+    ArgandRgba samples[32];
+    for (unsigned i = 0; i < 32; ++i) samples[i] = i / 4 < 4 ? (ArgandRgba){255, 240, 0, 255} : (ArgandRgba){0, 0, 90, 255};
+    const ArgandCellFitOptions o = {.terminal = {.depth = ARGAND_DEPTH_MONO}};
+    ArgandSampledCell cell;
+    CHECK(argand_cell_fit_for(samples, (ArgandCellSize){4, 8}, &o, &cell) == ARGAND_RESULT_OK && scalar_of(&cell) == 0x2580);
+    for (unsigned i = 0; i < 32; ++i) samples[i] = i / 4 >= 4 ? (ArgandRgba){255, 240, 0, 255} : (ArgandRgba){0, 0, 90, 255};
+    CHECK(argand_cell_fit_for(samples, (ArgandCellSize){4, 8}, &o, &cell) == ARGAND_RESULT_OK && scalar_of(&cell) == 0x2584);
+}
+
+/* The middle between two colors in dots is a chessboard that goes on from cell to cell, also where the one color is the
+ * nearer in one cell and the other in the next. */
+static void chessboard(void)
+{
+    const ArgandRgba two[2] = {{0, 0, 0, 255}, {255, 255, 255, 255}}, other[2] = {two[1], two[0]};
+    for (unsigned way = 0; way < 4; ++way) {
+        ArgandRgba grey, samples[32];
+        CHECK(argand_color_to_rgba((ArgandColor){.space = ARGAND_COLOR_OKLAB, .channel = {way & 1 ? .485 : .515}, .alpha = 1}, ARGAND_GAMUT_CLIP, &grey) == ARGAND_RESULT_OK);
+        for (unsigned i = 0; i < 32; ++i) samples[i] = grey;
+        for (unsigned y = 0; y < 3; ++y)
+            for (unsigned x = 0; x < 3; ++x) {
+                const ArgandCellFitOptions o = fewer((ArgandPaletteView){way & 2 ? other : two, 2}, ARGAND_GLYPH_SET_BRAILLE, x, y);
+                ArgandSampledCell cell;
+                CHECK(argand_cell_fit_for(samples, (ArgandCellSize){4, 8}, &o, &cell) == ARGAND_RESULT_OK);
+                const bool white = same(cell.style.foreground, two[1]);
+                for (unsigned k = 0; k < 8; ++k)
+                    CHECK((inked(scalar_of(&cell), (k % 2 + .5) / 2, (k / 2 + .5) / 4) == white) == ((k % 2 + k / 2) % 2 == 0));
+            }
+    }
+}
+
+static void fewer_refusals(ArgandPaletteView palette)
+{
+    ArgandRgba samples[32], many[257];
+    uint32_t seed = 7;
+    ArgandSampledCell cell = {.glyph = "k", .glyph_size = 1}, first, second;
+    const ArgandCellSize grid = {4, 8};
+    for (unsigned n = 0; n < 400; ++n) {
+        random_cell(&seed, samples);
+        CHECK(argand_cell_fit(samples, grid, 0, &first) == ARGAND_RESULT_OK && argand_cell_fit_for(samples, grid, NULL, &second) == ARGAND_RESULT_OK);
+        CHECK(!memcmp(&first, &second, sizeof first));
+        const ArgandCellFitOptions zero = {0}, named = {.glyphs = OCTANTS | ARGAND_GLYPH_SET_SHADES | ARGAND_GLYPH_SET_BRAILLE};
+        CHECK(argand_cell_fit_for(samples, grid, &zero, &second) == ARGAND_RESULT_OK && !memcmp(&first, &second, sizeof first));
+        CHECK(argand_cell_fit(samples, grid, OCTANTS, &first) == ARGAND_RESULT_OK && argand_cell_fit_for(samples, grid, &named, &second) == ARGAND_RESULT_OK);
+        CHECK(!memcmp(&first, &second, sizeof first));
+    }
+#define REFUSED(want, ...) do { const ArgandCellFitOptions o = {__VA_ARGS__}; CHECK(argand_cell_fit_for(samples, grid, &o, &cell) == (want) && cell.glyph_size == 1 && cell.glyph[0] == 'k'); } while (0)
+    REFUSED(ARGAND_RESULT_INVALID_ARGUMENT, .glyphs = 2048);
+    REFUSED(ARGAND_RESULT_INVALID_ARGUMENT, .glyphs = ARGAND_GLYPH_SET_GLOW | QUADRANTS);
+    REFUSED(ARGAND_RESULT_INVALID_ARGUMENT, .terminal.depth = (ArgandColorDepth)3);
+    REFUSED(ARGAND_RESULT_INVALID_ARGUMENT, .terminal.width.ambiguous = (ArgandWidthChoice)3);
+    REFUSED(ARGAND_RESULT_INVALID_ARGUMENT, .terminal.lacks = QUADRANTS);
+    REFUSED(ARGAND_RESULT_INVALID_ARGUMENT, .terminal = {.depth = ARGAND_DEPTH_PALETTE, .palette = {NULL, 2}});
+    for (unsigned i = 0; i < 257; ++i) many[i] = (ArgandRgba){(uint8_t)i, 0, 0, i == 9 ? 254 : 255};
+    REFUSED(ARGAND_RESULT_INVALID_ARGUMENT, .terminal = {.depth = ARGAND_DEPTH_PALETTE, .palette = {many, 256}});
+    REFUSED(ARGAND_RESULT_OUT_OF_RANGE, .terminal = {.depth = ARGAND_DEPTH_PALETTE, .palette = {many, 257}});
+#undef REFUSED
+    ArgandCellFitOptions o = fewer(palette, 0, 0, 0);
+    CHECK(argand_cell_fit_for(NULL, grid, &o, &cell) == ARGAND_RESULT_INVALID_ARGUMENT && argand_cell_fit_for(samples, (ArgandCellSize){3, 3}, &o, &cell) == ARGAND_RESULT_INVALID_ARGUMENT &&
+          argand_cell_fit_for(samples, grid, &o, NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
+    /* No palette is the xterm palette. */
+    ArgandRgba stock[ARGAND_XTERM256_COLORS];
+    CHECK(argand_xterm256_palette(stock, ARGAND_XTERM256_COLORS) == ARGAND_RESULT_OK);
+    for (unsigned n = 0; n < 100; ++n) {
+        random_cell(&seed, samples);
+        ArgandCellFitOptions a = fewer((ArgandPaletteView){0}, 0, n, n / 3), b = fewer((ArgandPaletteView){stock, ARGAND_XTERM256_COLORS}, 0, n, n / 3);
+        CHECK(argand_cell_fit_for(samples, grid, &a, &first) == ARGAND_RESULT_OK && argand_cell_fit_for(samples, grid, &b, &second) == ARGAND_RESULT_OK && !memcmp(&first, &second, sizeof first));
+    }
+    /* Clear stays clear; half clear lies on the matte. */
+    memset(samples, 0, sizeof samples);
+    CHECK(argand_cell_fit_for(samples, grid, &o, &cell) == ARGAND_RESULT_OK && scalar_of(&cell) == ' ' && !cell.style.background.alpha);
+    const ArgandRgba pair[2] = {palette.colors[1], palette.colors[4]};
+    for (unsigned i = 0; i < 16; ++i) samples[i] = pair[0];
+    o.terminal.palette = (ArgandPaletteView){pair, 2};
+    o.terminal.matte = pair[1];
+    CHECK(argand_cell_fit_for(samples, grid, &o, &cell) == ARGAND_RESULT_OK && scalar_of(&cell) == 0x2580);
+    CHECK(same(cell.style.foreground, pair[0]) && same(cell.style.background, pair[1]));
+}
+
+/* A tree knows what the terminal shows, and paints once more when that changes. */
+static void told(ArgandPaletteView palette)
+{
+    ArgandTree *tree;
+    ArgandTerminalColors has;
+    const ArgandCellSize size = {4, 2};
+    CHECK(argand_tree_create(NULL, &tree) == ARGAND_RESULT_OK && argand_tree_terminal_colors(tree, &has) == ARGAND_RESULT_OK);
+    CHECK(has.depth == ARGAND_DEPTH_TRUECOLOR && !has.palette.count && !has.palette.colors && !has.ascii && !has.width.ambiguous && !has.lacks);
+    CHECK(argand_tree_publish(tree, size) == ARGAND_RESULT_OK);
+    ArgandRgba twice[3] = {palette.colors[4], palette.colors[11], palette.colors[4]};
+    ArgandTerminalColors shows = {.depth = ARGAND_DEPTH_PALETTE, .palette = {twice, 3}, .matte = {1, 2, 3, 0}, .ascii = true, .width = {ARGAND_WIDTH_TWO, ARGAND_WIDTH_ONE},
+                                  .lacks = ARGAND_GLYPH_SET_BRAILLE};
+    CHECK(argand_tree_set_terminal_colors(tree, &shows) == ARGAND_RESULT_OK);
+    twice[0] = palette.colors[2];                   /* The tree has its own. */
+    CHECK(argand_tree_terminal_colors(tree, &has) == ARGAND_RESULT_OK && has.depth == ARGAND_DEPTH_PALETTE && has.palette.count == 2 &&
+          same(has.palette.colors[0], palette.colors[4]) && same(has.palette.colors[1], palette.colors[11]) && same(has.matte, shows.matte) && has.ascii &&
+          has.width.ambiguous == ARGAND_WIDTH_TWO && has.width.emoji == ARGAND_WIDTH_ONE && has.lacks == ARGAND_GLYPH_SET_BRAILLE);
+    ArgandDamageView damage;
+    CHECK(argand_tree_publish(tree, size) == ARGAND_RESULT_OK && argand_tree_damage(tree, &damage) == ARGAND_RESULT_OK && damage.reason == ARGAND_DAMAGE_GLYPHS);
+    /* The same again is no change, and neither is one that is refused. */
+    CHECK(argand_tree_set_terminal_colors(tree, &has) == ARGAND_RESULT_OK && argand_tree_publish(tree, size) == ARGAND_RESULT_OK &&
+          argand_tree_damage(tree, &damage) == ARGAND_RESULT_OK && damage.reason != ARGAND_DAMAGE_GLYPHS);
+    shows.lacks = QUADRANTS;
+    CHECK(argand_tree_set_terminal_colors(tree, &shows) == ARGAND_RESULT_INVALID_ARGUMENT && argand_tree_terminal_colors(tree, &has) == ARGAND_RESULT_OK && has.ascii);
+    CHECK(argand_tree_set_terminal_colors(tree, NULL) == ARGAND_RESULT_OK && argand_tree_terminal_colors(tree, &has) == ARGAND_RESULT_OK && has.depth == ARGAND_DEPTH_TRUECOLOR && !has.ascii);
+    CHECK(argand_tree_set_terminal_colors(NULL, NULL) == ARGAND_RESULT_INVALID_ARGUMENT && argand_tree_terminal_colors(tree, NULL) == ARGAND_RESULT_INVALID_ARGUMENT);
+    argand_tree_destroy(tree);
+}
+
+static int fewer_colors(void)
+{
+    ArgandRgba stock[ARGAND_XTERM256_COLORS];
+    CHECK(argand_xterm256_palette(stock, ARGAND_XTERM256_COLORS) == ARGAND_RESULT_OK);
+    const ArgandPaletteView ansi16 = {stock, 16}, xterm = {stock, ARGAND_XTERM256_COLORS};
+    static const uint32_t sets[] = {0, ARGAND_GLYPH_SET_BRAILLE, EIGHTHS, OCTANTS, ARGAND_GLYPH_SET_SHAPES};
+    for (size_t i = 0; i < sizeof sets / sizeof *sets; ++i) {
+        /* The recorded figures. */
+        sweeps(ansi16, "ansi16", sets[i], i ? .2338 : .2074, i ? .0603 : .0561);
+        if (i < 2) sweeps(xterm, "xterm256", sets[i], .0683, i ? .0132 : .0122);
+    }
+    palette_identity(ansi16);
+    glyph_sets(ansi16);
+    without_colors();
+    chessboard();
+    fewer_refusals(ansi16);
+    told(ansi16);
+    puts("cell fit for fewer colors: ok");
+    return 0;
+}
+
+/* ---- The space a fit works in ---- */
+
+enum { SPACES = 4 };
+static const ArgandColorSpace spaces[SPACES] = {ARGAND_COLOR_OKLAB, ARGAND_COLOR_OKLCH, ARGAND_COLOR_LINEAR_SRGB, ARGAND_COLOR_SRGB};
+static const double light_of[3] = {.2126, .7152, .0722};
+
+static ArgandCellFitOptions in_space(ArgandColorSpace space, uint32_t glyphs)
+{
+    return (ArgandCellFitOptions){.glyphs = glyphs, .set = ARGAND_CELL_FIT_SET_SPACE, .space = space};
+}
+
+static ArgandColor as(ArgandRgba c, ArgandColorSpace space)
+{
+    ArgandColor out;
+    CHECK(argand_color_convert(argand_color_from_rgba(c), space, ARGAND_GAMUT_CLIP, &out) == ARGAND_RESULT_OK);
+    return out;
+}
+
+/* How far a cell is from its samples as a space measures it, by the picture of the cell. OKLCH is measured on OKLab's axes. */
+static double error_in(const ArgandSampledCell *cell, const ArgandRgba *samples, ArgandCellSize grid, ArgandColorSpace space)
+{
+    const bool lab = space == ARGAND_COLOR_OKLAB || space == ARGAND_COLOR_OKLCH;
+    const uint32_t scalar = scalar_of(cell);
+    double sum = 0;
+    for (uint32_t i = 0; i < grid.columns * grid.rows; ++i) {
+        const double x = (i % grid.columns + .5) / grid.columns + 1e-6, y = (i / grid.columns + .5) / grid.rows + 1e-6;
+        const ArgandColor p = as(inked(scalar, x, y) ? cell->style.foreground : cell->style.background, lab ? ARGAND_COLOR_OKLAB : space),
+                          q = as(samples[i], lab ? ARGAND_COLOR_OKLAB : space);
+        for (int k = 0; k < 3; ++k) sum += (lab ? 1 : light_of[k]) * pow(p.channel[k] - q.channel[k], 2);
+    }
+    return sum;
+}
+
+/* Each space's fit is as good in its own measure as those of the others are in it. */
+static void best_in_its_own(void)
+{
+    enum { CELLS = 6000 };
+    static const uint32_t sets[] = {0, QUADRANTS, ARGAND_GLYPH_SET_FINEST | OCTANTS};
+    const ArgandCellSize grid = {4, 8};
+    /* Two bytes off by a half, and samples that are taken as one color. */
+    const double small = 32 * pow(1 / 256., 2);
+    for (size_t g = 0; g < sizeof sets / sizeof *sets; ++g) {
+        unsigned worse[SPACES] = {0}, other = 0;
+        double total[SPACES][SPACES] = {{0}};       /* The measure, then the fit. */
+        uint32_t seed = 11 + (uint32_t)g;
+        for (unsigned n = 0; n < CELLS; ++n) {
+            ArgandRgba samples[32];
+            ArgandSampledCell cell[SPACES], stock;
+            random_cell(&seed, samples);
+            for (unsigned i = 0; i < 32; ++i) samples[i].alpha = 255;
+            for (int f = 0; f < SPACES; ++f) {
+                const ArgandCellFitOptions o = in_space(spaces[f], sets[g]);
+                CHECK(argand_cell_fit_for(samples, grid, &o, &cell[f]) == ARGAND_RESULT_OK && !cell[f].owner && allowed(scalar_of(&cell[f]), sets[g] ? sets[g] : ARGAND_GLYPH_SET_FINEST));
+            }
+            /* OKLab is what is taken where nothing is said, and the space without its bit; OKLCH has the same axes. */
+            const ArgandCellFitOptions unsaid = {.glyphs = sets[g]}, said = {.glyphs = sets[g], .space = ARGAND_COLOR_LINEAR_SRGB};
+            CHECK(argand_cell_fit_for(samples, grid, &unsaid, &stock) == ARGAND_RESULT_OK && !memcmp(&stock, &cell[0], sizeof stock) && !memcmp(&stock, &cell[1], sizeof stock));
+            CHECK(argand_cell_fit_for(samples, grid, &said, &stock) == ARGAND_RESULT_OK && !memcmp(&stock, &cell[2], sizeof stock));
+            other += memcmp(&cell[3], &cell[0], sizeof stock) != 0;
+            for (int m = 0; m < SPACES; ++m) {
+                double error[SPACES], least = 1e9;
+                for (int f = 0; f < SPACES; ++f) total[m][f] += error[f] = error_in(&cell[f], samples, grid, spaces[m]);
+                for (int f = 0; f < SPACES; ++f) if (f != m) least = fmin(least, error[f]);
+                worse[m] += error[m] > least * 1.15 + small;
+            }
+        }
+        for (int m = 0; m < SPACES; ++m)
+            printf("sets %2u measured in %-11s fitted in oklab %.3f linear-srgb %.3f srgb %.3f; its own is worse than another in %u of %u cells\n", sets[g],
+                   argand_color_space_name(spaces[m]), total[m][0], total[m][2], total[m][3], worse[m], CELLS);
+        for (int m = 0; m < SPACES; ++m) CHECK(worse[m] <= CELLS / 100);
+        CHECK(other > CELLS / 4);
+        CHECK(total[2][2] < total[2][0] && total[2][2] < total[2][3] && total[3][3] < total[3][0] && total[3][3] < total[3][2] && total[0][0] < total[0][2] && total[0][0] < total[0][3]);
+    }
+}
+
+/* A shape in two colors is that shape in those colors in every space, the two only a few steps apart in blue as well. */
+static void every_space_identity(ArgandPaletteView palette)
+{
+    static const struct { uint32_t rows, set; } grids[] = {{2, QUADRANTS}, {3, SEXTANTS}, {4, OCTANTS}};
+    static const ArgandRgba pairs[][2] = {{{20, 24, 48, 255}, {250, 190, 90, 255}}, {{90, 90, 200, 255}, {90, 90, 206, 255}}, {{0, 0, 0, 255}, {0, 0, 255, 255}},
+                                          {{200, 40, 40, 255}, {40, 104, 40, 255}}, {{255, 255, 255, 255}, {252, 255, 255, 255}}, {{12, 200, 90, 255}, {0, 0, 0, 0}}};
+    for (int f = 0; f < SPACES; ++f)
+        for (size_t p = 0; p < sizeof pairs / sizeof *pairs; ++p)
+            /* White and a white of three bytes less red are one color to the fit in OKLab, as they always were. */
+            for (size_t g = f < 2 && p == 4 ? 3 : 0; g < 3; ++g)
+                for (unsigned mask = 1; mask + 1 < 1u << grids[g].rows * 2; ++mask) {
+                    ArgandRgba samples[8];
+                    const ArgandCellSize grid = {2, grids[g].rows};
+                    for (unsigned i = 0; i < grids[g].rows * 2; ++i) samples[i] = pairs[p][mask >> i & 1];
+                    ArgandCellFitOptions o = in_space(spaces[f], grids[g].set);
+                    ArgandSampledCell cell;
+                    CHECK(argand_cell_fit_for(samples, grid, &o, &cell) == ARGAND_RESULT_OK && scalar_of(&cell) != ' ');
+                    for (unsigned i = 0; i < grids[g].rows * 2; ++i)
+                        CHECK(same(inked(scalar_of(&cell), (i % 2 + .5) / 2, (i / 2 + .5) / grids[g].rows) ? cell.style.foreground : cell.style.background, samples[i]));
+                    if (p) continue;
+                    for (unsigned i = 0; i < grids[g].rows * 2; ++i) samples[i] = palette.colors[mask >> i & 1 ? 4 : 11];
+                    /* The fit tries the four entries nearest to the mean, so these two are all there are. */
+                    o.terminal = (ArgandTerminalColors){.depth = ARGAND_DEPTH_PALETTE, .palette = {(ArgandRgba[]){palette.colors[4], palette.colors[11]}, 2}};
+                    CHECK(argand_cell_fit_for(samples, grid, &o, &cell) == ARGAND_RESULT_OK && error_of(&cell, samples, grid) < 1e-6);
+                }
+}
+
+/* Without colors a cell is filled by its light, and each space has its own: a grey of 128 is half in sRGB, near a fifth in
+ * linear light and three fifths in OKLab. A color counts by the light it carries. */
+static void light_in_every_space(void)
+{
+    static const struct { ArgandRgba color; double filled[SPACES]; } wanted[] = {
+        {{128, 128, 128, 255}, {.6, .6, .216, .502}}, {{0, 255, 0, 255}, {.866, .866, .7152, .7152}}, {{0, 0, 255, 255}, {.452, .452, .0722, .0722}},
+        {{255, 255, 255, 255}, {1, 1, 1, 1}}, {{0, 0, 0, 255}, {0, 0, 0, 0}},
+    };
+    for (size_t w = 0; w < sizeof wanted / sizeof *wanted; ++w)
+        for (int f = 0; f < SPACES; ++f) {
+            ArgandRgba samples[32];
+            for (unsigned i = 0; i < 32; ++i) samples[i] = wanted[w].color;
+            ArgandCellFitOptions o = in_space(spaces[f], ARGAND_GLYPH_SET_BRAILLE);
+            o.terminal.depth = ARGAND_DEPTH_MONO;
+            ArgandSampledCell cell;
+            CHECK(argand_cell_fit_for(samples, (ArgandCellSize){4, 8}, &o, &cell) == ARGAND_RESULT_OK);
+            double filled = 0;
+            for (unsigned i = 0; i < 8; ++i) filled += inked(scalar_of(&cell), (i % 2 + .5) / 2, (i / 2 + .5) / 4) / 8.;
+            CHECK(same(cell.style.foreground, (ArgandRgba){255, 255, 255, 255}) || !filled);
+            /* The figure of dots in without_colors: nothing and a full cell win a little beyond the middle. */
+            CHECK(fabs(filled - wanted[w].filled[f]) <= .1748);
+        }
+}
+
+/* The mean of two strong colors in OKLab may lie outside sRGB. */
+static void outside_srgb(void)
+{
+    ArgandRgba samples[8];
+    const ArgandRgba blue = {0, 0, 255, 255}, green = {0, 255, 0, 255};
+    for (unsigned i = 0; i < 8; ++i) samples[i] = (i % 2 + i / 2) % 2 ? blue : green;
+    const ArgandCellSize grid = {2, 4};
+    ArgandSampledCell stock, cell;
+    ArgandCellFitOptions o = {.glyphs = QUADRANTS};
+    CHECK(argand_cell_fit(samples, grid, QUADRANTS, &stock) == ARGAND_RESULT_OK && argand_cell_fit_for(samples, grid, &o, &cell) == ARGAND_RESULT_OK && !memcmp(&stock, &cell, sizeof cell));
+    /* The colors of the cell are the mean of all here, or of the points under its ink: find that mean again. */
+    o.gamut = ARGAND_GAMUT_REDUCE_CHROMA;
+    CHECK(argand_cell_fit_for(samples, grid, &o, &cell) == ARGAND_RESULT_OK && memcmp(&stock, &cell, sizeof cell));
+    const ArgandColor a = as(blue, ARGAND_COLOR_OKLAB), b = as(green, ARGAND_COLOR_OKLAB), got = as(cell.style.background, ARGAND_COLOR_OKLCH), was = as(stock.style.background, ARGAND_COLOR_OKLCH);
+    ArgandColor mean = {.space = ARGAND_COLOR_OKLAB, .channel = {(a.channel[0] + b.channel[0]) / 2, (a.channel[1] + b.channel[1]) / 2, (a.channel[2] + b.channel[2]) / 2}, .alpha = 1}, polar;
+    CHECK(argand_color_convert(mean, ARGAND_COLOR_OKLCH, ARGAND_GAMUT_CLIP, &polar) == ARGAND_RESULT_OK);
+    CHECK(scalar_of(&cell) == ' ' && fabs(got.channel[0] - polar.channel[0]) < .004 && fabs(got.channel[2] - polar.channel[2]) < 2 && got.channel[1] < polar.channel[1]);
+    CHECK(fabs(was.channel[0] - polar.channel[0]) > .004 || fabs(was.channel[2] - polar.channel[2]) > 2);
+    cell = (ArgandSampledCell){.glyph = "k", .glyph_size = 1};
+    o.gamut = ARGAND_GAMUT_REJECT;
+    CHECK(argand_cell_fit_for(samples, grid, &o, &cell) == ARGAND_RESULT_OUT_OF_RANGE && cell.glyph[0] == 'k');
+    /* In linear light and in sRGB a mean is never outside; nor are two colors that are kept. */
+    for (int f = 2; f < SPACES; ++f) {
+        ArgandCellFitOptions in = in_space(spaces[f], QUADRANTS);
+        CHECK(argand_cell_fit_for(samples, grid, &in, &stock) == ARGAND_RESULT_OK);
+        in.gamut = ARGAND_GAMUT_REJECT;
+        CHECK(argand_cell_fit_for(samples, grid, &in, &cell) == ARGAND_RESULT_OK && !memcmp(&stock, &cell, sizeof cell));
+        const double part = spaces[f] == ARGAND_COLOR_SRGB ? 128 : 188;
+        CHECK(!cell.style.background.red && fabs(cell.style.background.green - part) <= 1 && fabs(cell.style.background.blue - part) <= 1);
+    }
+    for (unsigned i = 0; i < 8; ++i) samples[i] = i < 4 ? blue : green;
+    /* The octants are the parts of this grid, so nothing is blended. */
+    o.glyphs = OCTANTS;
+    for (int gamut = ARGAND_GAMUT_CLIP; gamut <= ARGAND_GAMUT_REJECT; ++gamut) {
+        o.gamut = (ArgandGamutPolicy)gamut;
+        CHECK(argand_cell_fit_for(samples, grid, &o, &cell) == ARGAND_RESULT_OK);
+        for (unsigned i = 0; i < 8; ++i)
+            CHECK(same(inked(scalar_of(&cell), (i % 2 + .5) / 2, (i / 2 + .5) / 4) ? cell.style.foreground : cell.style.background, samples[i]));
+    }
+}
+
+static int in_spaces(void)
+{
+    ArgandRgba stock[ARGAND_XTERM256_COLORS], samples[32];
+    CHECK(argand_xterm256_palette(stock, ARGAND_XTERM256_COLORS) == ARGAND_RESULT_OK);
+    const ArgandPaletteView ansi16 = {stock, 16};
+    best_in_its_own();
+    every_space_identity(ansi16);
+    light_in_every_space();
+    outside_srgb();
+    /* What has a way of its own keeps it, and clear stays clear. */
+    uint32_t seed = 5;
+    static const uint32_t own[] = {ARGAND_GLYPH_SET_SHAPES, ARGAND_GLYPH_SET_SHADES, ARGAND_GLYPH_SET_SHAPES_SEXTANTS, ARGAND_GLYPH_SET_GLOW};
+    ArgandSampledCell cell, first;
+    for (unsigned n = 0; n < 200; ++n) {
+        random_cell(&seed, samples);
+        const ArgandCellFitOptions o = in_space(spaces[n % SPACES], own[n / 4 % 4]);
+        CHECK(argand_cell_fit(samples, (ArgandCellSize){4, 8}, own[n / 4 % 4], &first) == ARGAND_RESULT_OK && argand_cell_fit_for(samples, (ArgandCellSize){4, 8}, &o, &cell) == ARGAND_RESULT_OK);
+        CHECK(!memcmp(&first, &cell, sizeof cell));
+    }
+    memset(samples, 0, sizeof samples);
+    for (int f = 0; f < SPACES; ++f) {
+        const ArgandCellFitOptions o = in_space(spaces[f], 0);
+        CHECK(argand_cell_fit_for(samples, (ArgandCellSize){4, 8}, &o, &cell) == ARGAND_RESULT_OK && scalar_of(&cell) == ' ' && !cell.style.background.alpha);
+    }
+    cell = (ArgandSampledCell){.glyph = "k", .glyph_size = 1};
+#define REFUSED(...) do { const ArgandCellFitOptions o = {__VA_ARGS__}; CHECK(argand_cell_fit_for(samples, (ArgandCellSize){4, 8}, &o, &cell) == ARGAND_RESULT_INVALID_ARGUMENT && cell.glyph[0] == 'k'); } while (0)
+    REFUSED(.space = ARGAND_COLOR_HSL);
+    REFUSED(.set = ARGAND_CELL_FIT_SET_SPACE, .space = ARGAND_COLOR_HSV);
+    REFUSED(.space = ARGAND_COLOR_CMYK);
+    REFUSED(.space = (ArgandColorSpace)(ARGAND_COLOR_DEFAULT + 1));
+    REFUSED(.space = (ArgandColorSpace)-1);
+    REFUSED(.set = 2);
+    REFUSED(.gamut = (ArgandGamutPolicy)9);
+    REFUSED(.gamut = (ArgandGamutPolicy)-1);
+    REFUSED(.space = ARGAND_COLOR_HSL, .terminal.depth = ARGAND_DEPTH_MONO);
+#undef REFUSED
+    puts("cell fit in every space: ok");
+    return 0;
+}
+
+int main(int count, char **words)
+{
+    if (count > 1 && !strcmp(words[1], "spaces")) return in_spaces();
+    if (count > 1 && !strcmp(words[1], "palette")) return fewer_colors();
     parts(2, QUADRANTS);
     parts(3, SEXTANTS);
     parts(4, OCTANTS);

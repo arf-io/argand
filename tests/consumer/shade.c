@@ -120,6 +120,43 @@ static ArgandResult tint(void *context, const ArgandShadeSample *sample, ArgandS
     return ARGAND_RESULT_OK;
 }
 
+/* Colors only the cells that have a glyph of their own. */
+static ArgandResult letters_only(void *context, const ArgandShadeSample *sample, ArgandShadeCell *out, bool *keep)
+{
+    (void)context;
+    *keep = sample->below.glyph.count != 0;
+    out->style.background = RGB(0x700000u);
+    return ARGAND_RESULT_OK;
+}
+
+static ArgandResult letters_only_kept(void *context, const ArgandShadeSample *sample, ArgandShadeCell *out, bool *keep)
+{
+    (void)context; (void)keep;
+    if (sample->below.glyph.count) out->style.background = RGB(0x700000u);
+    return ARGAND_RESULT_OK;
+}
+
+/* Both halves of a wide glyph are shaded once, each from the ground it had, and the second keeps what the first gave it where it is left alone. */
+static void wide_grounds(void)
+{
+    for (int kind = 0; kind < 4; ++kind) {
+        int calls = 0;
+        ArgandFrame *frame = letters();
+        ArgandSurfaceView root;
+        CHECK(argand_surface_root(frame,&root) == ARGAND_RESULT_OK);
+        CHECK(argand_surface_glyph(&root,(ArgandCellPoint){2,1},(ArgandByteView){"\xe6\xbc\xa2",3},2,(ArgandCellStyle){.foreground=RGB(0xffffffu),.background=RGB(0x204060u)},7) == ARGAND_RESULT_OK);
+        if (kind == 1) CHECK(argand_surface_shade(&root,(ArgandCellRect){{3,1},{1,1}},0,ARGAND_MOTION_FULL,tint,&calls,5) == ARGAND_RESULT_OK);   /* A ground of its own. */
+        CHECK(argand_surface_shade(&root,(ArgandCellRect){{0,1},{6,1}},0,ARGAND_MOTION_FULL,
+                                   kind < 2 ? tint : kind == 2 ? letters_only : letters_only_kept,&calls,5) == ARGAND_RESULT_OK);
+        CHECK(at(frame,2,1).glyph_columns == 2 && at(frame,3,1).lead.x == 2);
+        ArgandCellBackground first, second;
+        CHECK(argand_frame_background(frame,(ArgandCellPoint){2,1},&first) == ARGAND_RESULT_OK && argand_frame_background(frame,(ArgandCellPoint){3,1},&second) == ARGAND_RESULT_OK);
+        CHECK(same(first.color,kind < 2 ? RGB(0x205060u) : RGB(0x700000u)));
+        CHECK(same(second.color,kind == 0 ? RGB(0x205060u) : kind == 1 ? RGB(0x206060u) : RGB(0x700000u)));
+        argand_frame_destroy(frame);
+    }
+}
+
 static void panel_background(void)
 {
     int calls = 0;
@@ -188,6 +225,7 @@ int main(void)
     subcells();
     region();
     glyphs_and_atomicity();
+    wide_grounds();
     panel_background();
     puts("shade consumer ok");
     return 0;

@@ -5,7 +5,9 @@
 
 #include "controls_internal.h"
 #include "heap_internal.h"
+#include "links_internal.h"
 #include "text_effect_internal.h"
+#include "reading_internal.h"
 
 #include <math.h>
 #include <string.h>
@@ -30,10 +32,11 @@ static void cadence(ArgandUpdateInfo info, ArgandTimeUs every, ArgandUpdateReply
 }
 
 static ArgandResult mount_leaf(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount, const ArgandComponentOps *ops, void *state,
-                               void (*dispose)(void *), ArgandNodeId *out)
+                               void (*dispose)(void *), ReadingDescribe describe, ArgandNodeId *out)
 {
     const ArgandResult result = argand_tree_mount(tree, parent, ops, state, mount, out);
     if (result != ARGAND_RESULT_OK) dispose(state);
+    else argand_tree_describes(tree, *out, describe);
     return result;
 }
 
@@ -44,8 +47,10 @@ typedef struct TextView {
     ArgandTextEffectViewOptions options;
     char *text;
     ArgandTextPaintSpan *spans;
+    char *links;                /* The addresses of the text and its spans. */
     ArgandByteView *alphabet;
     char *alphabet_bytes;
+    void *way;                  /* What the effect's path, lights, sparks and extras borrow. */
     bool over_known;            /* When nothing in it moves any more is known: over after its start. */
     ArgandTimeUs over;
 } TextView;
@@ -54,8 +59,10 @@ static void text_release(TextView *v)
 {
     argand_heap_free(&v->allocator, v->text);
     argand_heap_free(&v->allocator, v->spans);
+    argand_heap_free(&v->allocator, v->links);
     argand_heap_free(&v->allocator, v->alphabet);
     argand_heap_free(&v->allocator, v->alphabet_bytes);
+    argand_heap_free(&v->allocator, v->way);
 }
 
 static void dispose_text(void *value)
@@ -66,26 +73,16 @@ static void dispose_text(void *value)
     argand_heap_free(&a, v);
 }
 
-/* How long after its start the last cluster settles, trails and all. */
+/* How long after its start nothing in it moves any more. */
 static ArgandResult text_over(const TextView *v, ArgandTimeUs *out)
 {
-    const ArgandAllocator *allocator = &v->allocator;
-    const ArgandTextTrails trails = v->options.effect.trails;
+    const ArgandAllocator *allocator = argand_allocator_arg(&v->allocator);
     ArgandTextLayout *layout;
-    ArgandResult r = argand_text_layout_create_borrowed(argand_allocator_arg(allocator), v->options.text, &v->options.layout, &layout);
+    ArgandResult r = argand_text_layout_create_borrowed(allocator, v->options.text, &v->options.layout, &layout);
     if (r) return r;
-    EffectWork work;
-    r = argand_text_effect_prepare(allocator, layout, &v->options.effect, &work);
-    ArgandTimeUs last = work.last_end;
-    argand_text_effect_release(allocator, &work);
+    r = argand_text_effect_measure(allocator, layout, &v->options.effect, out);
     argand_text_layout_destroy(layout);
-    if (r) return r;
-    if (last && trails.mode == ARGAND_TEXT_TRAIL_HISTORY && trails.count && trails.decay > 0) {
-        if (trails.spacing_us > (UINT64_MAX - last) / trails.count) return ARGAND_RESULT_OUT_OF_RANGE;
-        last += trails.count * trails.spacing_us;
-    }
-    *out = last;
-    return ARGAND_RESULT_OK;
+    return r;
 }
 
 /* Copy everything the options borrow except callbacks and contexts. */
@@ -94,18 +91,27 @@ static ArgandResult text_copy(const ArgandAllocator *allocator, const ArgandText
     if ((!o->text.data && o->text.count) || (o->paint.count && !o->paint.spans) ||
         (o->effect.glyphs.count && !o->effect.glyphs.alphabet)) return ARGAND_RESULT_INVALID_ARGUMENT;
     *v = (TextView){.allocator = *allocator, .options = *o};
+    const ArgandResult way = argand_text_path_copy_(allocator, &v->options.effect, &v->way);
+    if (way) return way;
     size_t bytes = 0;
     for (size_t i = 0; i < o->effect.glyphs.count; i++) {
-        if (!o->effect.glyphs.alphabet[i].data && o->effect.glyphs.alphabet[i].count) return ARGAND_RESULT_INVALID_ARGUMENT;
+        if (!o->effect.glyphs.alphabet[i].data && o->effect.glyphs.alphabet[i].count) { text_release(v); return ARGAND_RESULT_INVALID_ARGUMENT; }
         bytes += o->effect.glyphs.alphabet[i].count;
     }
+    size_t link_bytes = o->paint.base.link.count;
+    for (size_t i = 0; i <= o->paint.count; i++) {
+        const ArgandByteView link = i ? o->paint.spans[i - 1].style.link : o->paint.base.link;
+        if (link.count && !argand_link_valid(link)) { text_release(v); return ARGAND_RESULT_INVALID_ARGUMENT; }
+        if (i) link_bytes += link.count;
+    }
     v->text = argand_heap_alloc(allocator, o->text.count + 1);
+    if (link_bytes) v->links = argand_heap_alloc(allocator, link_bytes);
     if (o->paint.count) v->spans = argand_heap_alloc(allocator, o->paint.count * sizeof *v->spans);
     if (o->effect.glyphs.count) {
         v->alphabet = argand_heap_alloc(allocator, o->effect.glyphs.count * sizeof *v->alphabet);
         v->alphabet_bytes = argand_heap_alloc(allocator, bytes + 1);
     }
-    if (!v->text || (o->paint.count && !v->spans) || (o->effect.glyphs.count && (!v->alphabet || !v->alphabet_bytes))) {
+    if (!v->text || (link_bytes && !v->links) || (o->paint.count && !v->spans) || (o->effect.glyphs.count && (!v->alphabet || !v->alphabet_bytes))) {
         text_release(v);
         return ARGAND_RESULT_ALLOCATION_FAILED;
     }
@@ -113,6 +119,14 @@ static ArgandResult text_copy(const ArgandAllocator *allocator, const ArgandText
     v->options.text = (ArgandByteView){v->text, o->text.count};
     if (o->paint.count) memcpy(v->spans, o->paint.spans, o->paint.count * sizeof *v->spans);
     v->options.paint.spans = v->spans;
+    char *to = v->links;
+    for (size_t i = 0; link_bytes && i <= o->paint.count; i++) {
+        ArgandByteView *link = i ? &v->spans[i - 1].style.link : &v->options.paint.base.link;
+        if (!link->count) continue;
+        memcpy(to, link->data, link->count);
+        link->data = to;
+        to += link->count;
+    }
     size_t at = 0;
     for (size_t i = 0; i < o->effect.glyphs.count; i++) {
         const ArgandByteView g = o->effect.glyphs.alphabet[i];
@@ -128,7 +142,8 @@ static ArgandResult text_copy(const ArgandAllocator *allocator, const ArgandText
      * prepared is refused when it is drawn. */
     const ArgandTextEffect *e = &v->options.effect;
     const bool endless = e->transform && e->transform_all &&
-                         !(e->transform == argand_text_transition_transform && e->schedule_hook == argand_text_transition_schedule);
+                         !(e->transform == argand_text_transition_transform &&
+                           (!e->schedule_hook || e->schedule_hook == argand_text_transition_schedule));
     const ArgandResult r = text_over(v, &v->over);
     if (r == ARGAND_RESULT_ALLOCATION_FAILED) text_release(v);
     v->over_known = r == ARGAND_RESULT_OK && !endless;
@@ -175,6 +190,15 @@ static ArgandResult paint_text(const void *value, ArgandPaintContext *paint, Arg
 
 static const ArgandComponentOps text_ops = {.measure = measure_text, .layout = argand_control_leaf, .update = update_text, .paint = paint_text, .event = NULL, .dispose = dispose_text};
 
+/* What it says when nothing moves in it any more. */
+static ArgandResult describe_text(const void *value, ReadingContext *context, ArgandCellSize assigned)
+{
+    (void)assigned;
+    const TextView *v = value;
+    const ArgandByteView link = v->options.paint.base.link;
+    return argand_reading_say(context, &(ReadingPart){.role = link.count ? ARGAND_ROLE_LINK : ARGAND_ROLE_TEXT, .name = v->options.text, .value = link});
+}
+
 ArgandResult argand_text_effect_view_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount,
                                            const ArgandTextEffectViewOptions *options, ArgandNodeId *out)
 {
@@ -186,7 +210,7 @@ ArgandResult argand_text_effect_view_mount(ArgandTree *tree, ArgandNodeId parent
     r = v ? text_copy(&tree->allocator, options, v) : ARGAND_RESULT_ALLOCATION_FAILED;
     tree->busy = false;
     if (r) { argand_heap_free(&tree->allocator, v); return r; }
-    return mount_leaf(tree, parent, mount, &text_ops, v, dispose_text, out);
+    return mount_leaf(tree, parent, mount, &text_ops, v, dispose_text, describe_text, out);
 }
 
 ArgandResult argand_text_effect_view_ends_(const ArgandTree *tree, ArgandNodeId node, ArgandTimeUs *out)
@@ -266,7 +290,7 @@ ArgandResult argand_shade_view_mount(ArgandTree *tree, ArgandNodeId parent, Arga
     tree->busy = false;
     if (!v) return ARGAND_RESULT_ALLOCATION_FAILED;
     *v = (ShadeView){tree->allocator, *options};
-    return mount_leaf(tree, parent, mount, &shade_ops, v, dispose_shade, out);
+    return mount_leaf(tree, parent, mount, &shade_ops, v, dispose_shade, argand_reading_drawing, out);
 }
 
 ArgandResult argand_shade_view_set(ArgandTree *tree, ArgandNodeId node, const ArgandShadeViewOptions *options)
@@ -345,7 +369,7 @@ ArgandResult argand_mesh_view_mount(ArgandTree *tree, ArgandNodeId parent, Argan
     r = v ? mesh_copy(&tree->allocator, options, v) : ARGAND_RESULT_ALLOCATION_FAILED;
     tree->busy = false;
     if (r) { argand_heap_free(&tree->allocator, v); return r; }
-    return mount_leaf(tree, parent, mount, &mesh_ops, v, dispose_mesh, out);
+    return mount_leaf(tree, parent, mount, &mesh_ops, v, dispose_mesh, argand_reading_drawing, out);
 }
 
 ArgandResult argand_mesh_view_set(ArgandTree *tree, ArgandNodeId node, const ArgandMeshViewOptions *options)

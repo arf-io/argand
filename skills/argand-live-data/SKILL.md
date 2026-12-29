@@ -102,6 +102,10 @@ what to assert.
   `ArgandSceneOptions.triggers` and `.values` for a screen with many.
 - A value is at most 4095 bytes of JSON and a `text` command 512 bytes.
   Tables go to elements, not into values.
+- Text that arrives in pieces, such as a model's answer, goes to a `markdown`
+  element: send all of the text so far with `open` set, and without it when the
+  last piece is there. Only what is new is read. Do not cut it into lines
+  or strip its marks yourself.
 - Made-up data must say that it is made up, on the screen.
 - A feed that formats text every frame for a value that did not change
   is wasted work that also defeats "send what changed". Compare, then

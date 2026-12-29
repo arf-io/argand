@@ -318,7 +318,7 @@ static bool geometric(cairo_t *cr, const GtkCell *cell, double x, double y, doub
 
 /* ---- painting -------------------------------------------------------- */
 
-/* A cache key: the glyph's bytes, with the allocator that made it so the table can free it. */
+/* A cache key: how bold and slanted it is, then the glyph's bytes, with the allocator that made it so the table can free it. */
 typedef struct LayoutKey {
     ArgandAllocator allocator;
     size_t bytes;
@@ -334,19 +334,20 @@ static void key_free(gpointer key)
     argand_release(&allocator, k, k->bytes, 16);
 }
 
-static LayoutKey *key_make(ArgandGtkHost *g, const char *glyph, size_t length)
+static LayoutKey *key_make(ArgandGtkHost *g, uint8_t letters, const char *glyph, size_t length)
 {
-    const size_t bytes = sizeof(LayoutKey) + length + 1;
+    const size_t bytes = sizeof(LayoutKey) + length + 2;
     LayoutKey *key = argand_allocate(&g->allocator, bytes, 16);
     if (!key) return NULL;
     key->allocator = g->allocator;
     key->bytes = bytes;
-    memcpy(key->text, glyph, length);
-    key->text[length] = 0;
+    key->text[0] = (char)('0' + (letters & (ARGAND_LETTERS_BOLD | ARGAND_LETTERS_ITALIC)));
+    memcpy(key->text + 1, glyph, length);
+    key->text[length + 1] = 0;
     return key;
 }
 
-/* A layout per distinct glyph at the current pixel size and device scale, so a frame that repeats its glyphs is
+/* A layout per distinct glyph and weight at the current pixel size and device scale, so a frame that repeats its glyphs is
  * shaped once. The cache starts again when it is full, or when the size or the scale changes (a window moved to
  * another monitor). NULL when memory for a key ran out. */
 static PangoLayout *layout_for(ArgandGtkHost *g, cairo_t *cr, const GtkCell *cell, double px)
@@ -362,7 +363,7 @@ static PangoLayout *layout_for(ArgandGtkHost *g, cairo_t *cr, const GtkCell *cel
         g->layout_device_scale = device;
     }
     const char *glyph = g->glyphs + cell->glyph_offset;
-    LayoutKey *key = key_make(g, glyph, cell->glyph_length);
+    LayoutKey *key = key_make(g, cell->letters, glyph, cell->glyph_length);
     if (!key) return NULL;
     PangoLayout *layout = g_hash_table_lookup(g->layouts, key);
     if (layout) {
@@ -372,6 +373,8 @@ static PangoLayout *layout_for(ArgandGtkHost *g, cairo_t *cr, const GtkCell *cel
     layout = pango_cairo_create_layout(cr);
     PangoFontDescription *font = pango_font_description_from_string(g->font_family);
     pango_font_description_set_absolute_size(font, units);
+    if (cell->letters & ARGAND_LETTERS_BOLD) pango_font_description_set_weight(font, PANGO_WEIGHT_BOLD);
+    if (cell->letters & ARGAND_LETTERS_ITALIC) pango_font_description_set_style(font, PANGO_STYLE_ITALIC);
     pango_layout_set_font_description(layout, font);
     pango_font_description_free(font);
     pango_layout_set_text(layout, glyph, (int)cell->glyph_length);
@@ -412,6 +415,16 @@ static void band_span(const ArgandGtkHost *g, int height, uint32_t row, int *top
     if (*bottom < *top) *bottom = *top;
 }
 
+/* The lines of underlined and struck letters, through all of the glyph's cells (gallery/web/glyphs.mjs has the same). */
+static void lines(cairo_t *cr, const GtkCell *cell, double x, double y, double w, double h)
+{
+    const double thick = max2(1, round(h / 16));
+    if (!(cell->letters & (ARGAND_LETTERS_UNDERLINE | ARGAND_LETTERS_STRIKE))) return;
+    source(cr, cell->fg);
+    if (cell->letters & ARGAND_LETTERS_UNDERLINE) fill(cr, x, y + round(h * 0.86), w, thick);
+    if (cell->letters & ARGAND_LETTERS_STRIKE) fill(cr, x, y + round(h * 0.52), w, thick);
+}
+
 /* One band: the matte, then the row's backgrounds, then its glyphs. */
 static void render_band(ArgandGtkHost *g, cairo_t *cr, int width, int top, int bottom, int64_t row)
 {
@@ -438,13 +451,15 @@ static void render_band(ArgandGtkHost *g, cairo_t *cr, int width, int top, int b
     }
     for (uint32_t x = 0; x < g->columns; ++x) {
         const GtkCell *cell = &g->cells[y * g->columns + x];
-        if (!cell->glyph_length || !cell->lead || (cell->glyph_length == 1 && g->glyphs[cell->glyph_offset] == ' ')) continue;
+        if (!cell->glyph_length || !cell->lead) continue;
+        const bool space = cell->glyph_length == 1 && g->glyphs[cell->glyph_offset] == ' ';
         const uint32_t columns = cell->columns ? cell->columns : 1;
         const double left = edge(g->origin_x, cw, x), right = edge(g->origin_x, cw, x + columns);
         const double ctop = edge(g->origin_y, ch, y), cbottom = edge(g->origin_y, ch, y + 1);
         source(cr, cell->fg);
         cairo_set_antialias(cr, CAIRO_ANTIALIAS_NONE);
-        if (geometric(cr, cell, left, ctop, right - left, cbottom - ctop)) continue;
+        lines(cr, cell, left, ctop, right - left, cbottom - ctop);
+        if (space || geometric(cr, cell, left, ctop, right - left, cbottom - ctop)) continue;
         cairo_set_antialias(cr, CAIRO_ANTIALIAS_DEFAULT);
         PangoLayout *layout = layout_for(g, cr, cell, font_px * scale);
         if (!layout) {

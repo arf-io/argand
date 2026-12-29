@@ -73,7 +73,7 @@ dump name-using.cells
 key f2
 key l ctrl
 wait 400
-key tab
+key right
 key down
 key down
 key down

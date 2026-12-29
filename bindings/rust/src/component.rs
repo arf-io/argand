@@ -1,4 +1,4 @@
-use crate::{bytes, raw, status, NativeError, Point, Rect, Size};
+use crate::{bytes, raw, status, Letters, NativeError, Point, Rect, Size};
 use std::any::Any;
 use std::cell::RefCell;
 use std::ffi::c_void;
@@ -163,6 +163,20 @@ impl Paint<'_> {
         status(unsafe { raw::argand_paint_glyph(self.native, point, bytes(glyph), columns, style) })
     }
 
+    /// What is written from here on leads to an address, until the next call;
+    /// an empty one ends it. Printable ASCII without spaces. It ends with
+    /// this paint.
+    pub fn link(&mut self, address: &str) -> Result<(), NativeError> {
+        status(unsafe { raw::argand_paint_link(self.native, bytes(address)) })
+    }
+
+    /// What is written from here on has these letters, however it is written,
+    /// until the next call; [`Letters::PLAIN`] is plain again. It ends with
+    /// this paint.
+    pub fn letters(&mut self, letters: Letters) -> Result<(), NativeError> {
+        status(unsafe { raw::argand_paint_letters(self.native, letters.0) })
+    }
+
     pub fn fill(&mut self, bounds: Rect, color: raw::ArgandRgba) -> Result<(), NativeError> {
         status(unsafe { raw::argand_paint_fill(self.native, bounds, color) })
     }
@@ -199,6 +213,14 @@ impl Event<'_> {
         unsafe { raw::argand_event_phase(self.context) }
     }
 
+    pub(crate) fn native(&self) -> *const raw::ArgandEvent {
+        self.native
+    }
+
+    pub(crate) fn context(&self) -> *const raw::ArgandEventContext {
+        self.context
+    }
+
     pub fn key(&self) -> Option<raw::ArgandKeyInput> {
         match self.kind() {
             raw::ARGAND_EVENT_KEY => Some(unsafe { self.native.data.key }),
@@ -211,6 +233,13 @@ impl Event<'_> {
             raw::ARGAND_EVENT_POINTER_DOWN
             | raw::ARGAND_EVENT_POINTER_MOVE
             | raw::ARGAND_EVENT_POINTER_UP => Some(unsafe { self.native.data.pointer }),
+            _ => None,
+        }
+    }
+
+    pub fn wheel(&self) -> Option<raw::ArgandWheelInput> {
+        match self.kind() {
+            raw::ARGAND_EVENT_WHEEL => Some(unsafe { self.native.data.wheel }),
             _ => None,
         }
     }
@@ -244,6 +273,17 @@ impl Event<'_> {
             count: payload.len(),
         };
         status(unsafe { raw::argand_event_emit(self.context, kind, bytes) })
+    }
+
+    /// Press a key in the tree this component is in, as when a hint was
+    /// pressed in a tree of its own ([`Tree::take_pressed_key`](crate::Tree)).
+    pub fn press_key(&mut self, key: &raw::ArgandKeyInput) -> Result<(), NativeError> {
+        status(unsafe { raw::argand_event_press_key(self.context, key) })
+    }
+
+    /// Answer a copy or cut event with the text; consume the event too.
+    pub fn copy(&mut self, text: &str) -> Result<(), NativeError> {
+        status(unsafe { raw::argand_event_copy(self.context, bytes(text)) })
     }
 }
 

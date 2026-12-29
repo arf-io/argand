@@ -6,7 +6,8 @@ from argand import CallError, NativeError
 from argand.blend import Composite
 from argand.canvas import (Canvas, CanvasCoverage, CanvasFragment, CanvasInk, CanvasPixel, CanvasRender, CellRule,
                              DepthCompare, DepthRule, LineRule, SampleAverage, SampleOptions, GlyphStyle,
-                             CellGlyphs, cell_fit, cell_sample, parse_glyph_style)
+                             CellGlyphs, cell_fit, cell_sample, cell_shape,
+                             parse_glyph_style)
 from argand.mix import MixRounding
 from argand.raw import lib
 
@@ -32,6 +33,18 @@ class CellFitTests(unittest.TestCase):
         for grid, glyphs in (((2, 5), 0), ((2, 4), 512), ((2, 4), 65), ((0, 0), 0)):
             with self.assertRaises(NativeError) as refused:
                 cell_fit([RED] * (grid[0] * grid[1]), grid, glyphs)
+            self.assertEqual(refused.exception.code, lib.ARGAND_RESULT_INVALID_ARGUMENT)
+
+
+class CellShapeTests(unittest.TestCase):
+    def test_a_shape_is_pixels(self):
+        self.assertEqual(cell_shape("\u2584", 6, 12), bytes(36) + b"\xff" * 36)
+        self.assertIsNone(cell_shape("A", 6, 12))
+
+    def test_refusals(self):
+        for width, height in ((0, 12), (6, 0), (1025, 12)):
+            with self.assertRaises(NativeError) as refused:
+                cell_shape("\u2584", width, height)
             self.assertEqual(refused.exception.code, lib.ARGAND_RESULT_INVALID_ARGUMENT)
 
 

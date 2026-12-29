@@ -5,7 +5,8 @@ The [package graph](package-dependencies.json) holds the same as data.
 Several modules can share one library. The portable core is
 `Argand::argand`.
 `Argand::gpu` is a separate target that draws shaders on a graphics processor. It links the
-core, and finds EGL and OpenGL ES while a program runs, so neither is needed to build or to start.
+core, and finds OpenGL while a program runs (EGL and OpenGL ES, or the OpenGL of macOS), so nothing
+of it is needed to build or to start.
 Set `ARGAND_BUILD_GPU=OFF` to omit its library, header and CMake component.
 `Argand::posix_host` is a separate target on POSIX terminal platforms.
 `Argand::web_host` is a separate POSIX target that serves a tree to browsers on a

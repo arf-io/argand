@@ -78,8 +78,8 @@ skill; the reference named says which, and more. Check whether a later
 commit has fixed them.
 
 - **A cleared deadline cannot be re-armed.** Once `update` returns no
-  deadline the node is never updated again; neither an event nor
-  `argand_tree_invalidate` wakes it. A component that must start moving on
+  deadline the node is not updated again until full motion comes back after
+  reduced motion; neither an event nor `argand_tree_invalidate` wakes it. A component that must start moving on
   input keeps a slow deadline at rest. (protocol.md)
 - **A scene ticks the tree once per advance.** Derive what you draw from
   the start time of a change and `now`; a component that steps per tick
@@ -120,7 +120,7 @@ commit has fixed them.
 | [scene-vocabulary.md](references/scene-vocabulary.md) | making a component usable from a scene document, or from a binding's scene |
 | [properties-and-state.md](references/properties-and-state.md) | exposing state to bindings, styles, snapshots and scene fields |
 | [giving-it-back.md](references/giving-it-back.md) | deciding where a component lives, and the ordered steps and checks for the SDK |
-| [ideas.md](references/ideas.md) | looking for something worth building: tables, heat maps, tree maps and others, with what exists now |
+| [ideas.md](references/ideas.md) | looking for something worth building: heat maps, tree maps, timelines and others, with what exists now |
 | [examples/README.md](examples/README.md) | building and running the examples |
 
 ## Components from the other languages

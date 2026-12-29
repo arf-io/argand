@@ -69,6 +69,20 @@ export function enumSlot(arena: RawArena, type: string, value: number): number {
   return address;
 }
 
+/** A member that holds a double. */
+export function setRealField(arena: RawArena, address: number, type: string, field: string, value: number): void {
+  arena.setFloat64(address + arena.api.field(type, field).offset, value);
+}
+
+export function realField(arena: RawArena, address: number, type: string, field: string): number {
+  return arena.float64(address + arena.api.field(type, field).offset);
+}
+
+/** A member that holds a text; it lives as long as the arena. */
+export function setTextField(arena: RawArena, address: number, type: string, field: string, value: Utf8): void {
+  copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, field).offset, arena.byteView(value));
+}
+
 export function floatSlot(arena: RawArena, value: number): number {
   const address = arena.value("double");
   arena.setFloat64(address, value);
@@ -208,26 +222,65 @@ export function paintColorSlot(arena: RawArena, color: PaintColor): number {
   return address;
 }
 
+/** What points; `unknown` is a host that cannot tell: a terminal sends fingers as it sends the mouse. */
+export const PointerDevice = Object.freeze({ unknown: 0, mouse: 1, finger: 2, pen: 3 } as const);
+
+/** What a host may know of a pointer beside where it is. */
+export interface PointerDeviceInput {
+  /** A PointerDevice. */
+  readonly device?: number;
+  /** How hard it is pressed, from 0 to 1. */
+  readonly pressure?: number;
+  /** How far it went since its last event, in cells and parts of one. */
+  readonly way?: Point;
+}
+
+/** A field that is left out where it says nothing. */
+export function nonzero<Name extends string>(name: Name, value: number): { readonly [key in Name]?: number } {
+  return (value ? { [name]: value } : {}) as { readonly [key in Name]?: number };
+}
+
+export function writePointerDevice(arena: RawArena, address: number, input: PointerDeviceInput): void {
+  const type = "ArgandPointerInput";
+  setNativeField(arena, address, type, "kind", toU32(input.device ?? 0));
+  for (const [name, value] of Object.entries({ pressure: input.pressure, dx: input.way?.x, dy: input.way?.y }))
+    arena.setFloat32(address + arena.api.field(type, name).offset, value ?? 0);
+}
+
+export function readPointerDevice(arena: RawArena, address: number): PointerDeviceInput {
+  const type = "ArgandPointerInput", at = (name: string) => arena.float32(address + arena.api.field(type, name).offset);
+  const way = { x: at("dx"), y: at("dy") };
+  return { ...nonzero("device", nativeField(arena, address, type, "kind")), ...nonzero("pressure", at("pressure")),
+    ...way.x || way.y ? { way } : {} };
+}
+
 /** A normalized key, text, paste or pointer event, as hosts deliver it to scenes, prompts and modal editors. */
 export type HostEvent =
-  | { readonly kind: "key"; readonly code: number; readonly modifiers?: number; readonly state?: number; readonly text?: Utf8 }
+  | { readonly kind: "key"; readonly code: number; readonly modifiers?: number; readonly state?: number; readonly text?: Utf8;
+      readonly place?: number }
   | { readonly kind: "text" | "paste"; readonly text: Utf8 }
   | { readonly kind: "pointerDown" | "pointerMove" | "pointerUp"; readonly pointer: bigint; readonly at?: Point;
-      readonly button?: number; readonly pressed?: number; readonly modifiers?: number }
-  | { readonly kind: "wheel"; readonly at: Point; readonly dx: number; readonly dy: number; readonly modifiers?: number };
+      readonly button?: number; readonly pressed?: number; readonly modifiers?: number } & PointerDeviceInput
+  | { readonly kind: "wheel"; readonly at: Point; readonly dx: number; readonly dy: number; readonly modifiers?: number;
+      /** dx and dy are cells to scroll by, as a finger went, and not notches of a wheel. */ readonly cells?: boolean }
+  /** What a menu asks of the focus. Consumed when something was selected, or could be. */
+  | { readonly kind: "copy" | "cut" | "selectAll" };
 
 /** Write an ArgandEvent at address; returns the key's associated text. */
 export function writeEvent(arena: RawArena, event: number, at: bigint, input: HostEvent): Utf8 {
   const type = "ArgandEvent";
-  const kinds = { key: 0, text: 1, paste: 2, pointerDown: 3, pointerMove: 4, pointerUp: 5, wheel: 6 } as const;
+  const kinds = { key: 0, text: 1, paste: 2, pointerDown: 3, pointerMove: 4, pointerUp: 5, wheel: 6,
+    copy: 12, cut: 13, selectAll: 14 } as const;
   if (!Object.hasOwn(kinds, input.kind)) throw arena.error(1);
   setNativeField(arena, event, type, "kind", kinds[input.kind]);
   setNativeField(arena, event, type, "at", toU64(at));
+  if (input.kind === "copy" || input.kind === "cut" || input.kind === "selectAll") return "";
   if (input.kind === "key") {
     const key = event + arena.api.field(type, "data.key").offset;
     setNativeField(arena, key, "ArgandKeyInput", "key", toU32(input.code));
     setNativeField(arena, key, "ArgandKeyInput", "modifiers", toU32(input.modifiers ?? 0));
     setNativeField(arena, key, "ArgandKeyInput", "state", toU32(input.state ?? 0));
+    setNativeField(arena, key, "ArgandKeyInput", "place", toU32(input.place ?? 0));
     return input.text ?? "";
   }
   if (input.kind === "wheel") {
@@ -236,6 +289,7 @@ export function writeEvent(arena: RawArena, event: number, at: bigint, input: Ho
     setNativeField(arena, wheel, wheelType, "dx", toI32(input.dx) >>> 0);
     setNativeField(arena, wheel, wheelType, "dy", toI32(input.dy) >>> 0);
     setNativeField(arena, wheel, wheelType, "modifiers", toU32(input.modifiers ?? 0));
+    setNativeField(arena, wheel, wheelType, "cells", input.cells ? 1 : 0);
     return "";
   }
   if ("pointer" in input) {
@@ -248,6 +302,7 @@ export function writeEvent(arena: RawArena, event: number, at: bigint, input: Ho
       setNativeField(arena, pointer, pointerType, "has_position", 1);
       writeCellPoint(arena, pointer + arena.api.field(pointerType, "position").offset, input.at);
     }
+    writePointerDevice(arena, pointer, input);
     return "";
   }
   arena.write(event + arena.api.field(type, "data.text").offset,
@@ -262,3 +317,15 @@ export function writeTint(arena: RawArena, address: number, tint: Tint | undefin
   arena.setFloat64(address + arena.api.field("ArgandTint", "alpha").offset, tint.alpha);
 }
 
+
+/** An index, or nothing: C has UINT32_MAX for that. */
+export const noIndex = 0xffffffff;
+
+export function indexOr(value: number): number | undefined {
+  return value === noIndex ? undefined : value;
+}
+
+export function toIndex(value: number | undefined): number {
+  if (value === noIndex) throw new RangeError("The greatest number stands for no index");
+  return value === undefined ? noIndex : toU32(value);
+}

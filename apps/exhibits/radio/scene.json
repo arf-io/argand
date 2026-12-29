@@ -29,6 +29,6 @@
  {"op": "shade", "id": "pane", "parent": "dock", "hitTestable": false, "glass": {"color": "#19120f", "alpha": 0.86}},
  {"op": "panel", "id": "list-panel", "parent": "dock", "framed": true, "glyphs": {"style": "rounded"}, "border": {"foreground": "#3a2a21"}, "title": {"text": " TONIGHT ", "style": {"foreground": "#92725b"}}, "padding": {"left": 1, "top": 1, "right": 1, "bottom": 1}},
  {"op": "choice", "id": "tracks", "parent": "list-panel", "kind": "list", "focusable": true, "selected": 0, "entries": [{"label": "Harbour Lights"}, {"label": "Slow Orbit"}, {"label": "Copper Rain"}, {"label": "Night Ferry"}, {"label": "Lantern Field"}, {"label": "Salt and Static"}, {"label": "Low Tide Choir"}, {"label": "Last Train North"}], "style": {"normal": {"foreground": "#92725b", "background": "#00000000"}, "focused": {"foreground": "#d6baa4", "background": "#00000000"}, "engaged": {"foreground": "#110c0a", "background": "#d99a5b"}, "marks": {"listOff": "  ", "listOn": "▸ "}}},
- {"op": "label", "id": "hint", "parent": "page", "foreground": "#92725b", "text": "space play / pause   ← → track   + - or wheel volume   tab and enter the buttons   click a track"},
+ {"op": "label", "id": "hint", "keys": true, "wrap": "group", "ellipsis": true, "parent": "page", "foreground": "#92725b", "text": "space play / pause   ← → track   + - or wheel volume   tab and enter the buttons   click a track"},
  {"op": "focus", "id": "tracks"}
 ]}

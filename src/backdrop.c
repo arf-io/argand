@@ -4,7 +4,7 @@
 #include "camera_rig_internal.h"
 #include "allocator.h"
 
-#include <argand/backdrop.h>
+#include "backdrop_internal.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -534,6 +534,7 @@ typedef struct StarRun {
     ArgandLayerRaster *raster;
     ArgandLayerTag tag;
     Picture *picture;              /* In place of both. */
+    const SeenLights *mirror;      /* In place of all three: every star about the camera, by its direction. */
     ArgandStarMark *marks;         /* The looks' storage, capacity marks. */
     size_t capacity;
 } StarRun;
@@ -571,12 +572,29 @@ static ArgandResult add_dot(const StarRun *run, int64_t x, int64_t y, double dep
     return argand_layer_raster_fragment(run->raster, &fragment);
 }
 
+/* What a mirror sees of a star: one light, as bright as the brightest of its marks, whether or not it is in the view. */
+static ArgandResult mirror_star(const StarRun *run, const ArgandStar *star, ArgandVec3 d, double distance)
+{
+    const ArgandStarfield *l = run->layer;
+    if (!(distance > 0) || !isfinite(distance)) return ARGAND_RESULT_OK;
+    ArgandStarLook look;
+    const ArgandResult r = l->look ? l->look(l->user, run->view, star, distance, distance, &look, run->marks, run->capacity) :
+                                     stock_look(l, star, distance, &look, run->marks);
+    if (r != ARGAND_RESULT_OK || look.mark_count > run->capacity) return ARGAND_RESULT_CALLBACK_FAILED;
+    twinkle_look(l, run->view, star, &look, run->marks);
+    double alpha = 0;
+    for (size_t i = 0; i < look.mark_count; ++i) if (run->marks[i].when != ARGAND_STAR_MARK_WITH_TRAIL) alpha = fmax(alpha, unit_alpha(run->marks[i].alpha));
+    alpha *= look.color.alpha / 255.0;
+    return alpha > 0 ? run->mirror->light(run->mirror->user, v_scale(d, 1 / distance), look.color, alpha) : ARGAND_RESULT_OK;
+}
+
 static ArgandResult draw_star(const StarRun *run, const ArgandStar *star)
 {
     const ArgandStarfield *l = run->layer;
     const ArgandBackdropView *v = run->view;
     const ArgandVec3 d = v_sub(star->position, v->camera.position);
     const double distance = sqrt(v_dot(d, d));
+    if (run->mirror) return mirror_star(run, star, d, distance);
     bool visible;
     double x, y, depth;
     ArgandResult r = project(run, &v->camera, star->position, &visible, &x, &y, &depth);
@@ -860,7 +878,7 @@ static ArgandResult paint_picture(Picture *p, const ArgandBackdropLayer *layers,
         const ArgandBackdropLayer *l = &layers[i];
         ArgandResult r = ARGAND_RESULT_OK;
         if (l->kind == ARGAND_BACKDROP_LAYER_STARS) {
-            const StarRun run = {.layer = &l->stars, .view = view, .cells = NULL, .raster = NULL, .tag = {0}, .picture = p};
+            const StarRun run = {.layer = &l->stars, .view = view, .cells = NULL, .raster = NULL, .tag = {0}, .picture = p, .mirror = NULL};
             r = run_stars(&run);
         } else for (uint32_t y = 0; y < p->rows * SQUARES && r == ARGAND_RESULT_OK; ++y)
             for (uint32_t x = 0; x < p->columns && r == ARGAND_RESULT_OK; ++x)
@@ -929,26 +947,51 @@ static ArgandResult render_picture(const ArgandBackdropLayer *layers, size_t cou
     return result;
 }
 
+/* What a view leaves open, and where its flight has brought it. */
+static ArgandResult resolve(ArgandBackdropView *view, ArgandCellSize size)
+{
+    if (!view->size.columns && !view->size.rows) view->size = size;
+    if (!view->fov_degrees) view->fov_degrees = 60;
+    if (!view->near_depth && !view->far_depth) {
+        view->near_depth = .1;
+        view->far_depth = 1000;
+    }
+    if (view->flight) {
+        const ArgandTimeUs elapsed = view->time > view->flight_start_us ? view->time - view->flight_start_us : 0;
+        const ArgandTimeUs before = elapsed > view->exposure_us ? elapsed - view->exposure_us : 0;
+        if (argand_flight_pose(view->flight, elapsed, view->math, &view->camera) != ARGAND_RESULT_OK ||
+            argand_flight_pose(view->flight, before, view->math, &view->previous) != ARGAND_RESULT_OK)
+            return ARGAND_RESULT_INVALID_ARGUMENT;
+        view->has_previous = view->exposure_us > 0;
+    }
+    return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_backdrop_lights(const ArgandBackdropLayer *layers, size_t count, const ArgandBackdropView *given, SeenLights *lights)
+{
+    ArgandBackdropView view = *given;
+    if (resolve(&view, lights->size) != ARGAND_RESULT_OK || !view_valid(&view)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    ArgandVec3 forward;
+    argand_camera_basis(&view.camera, view.math, &lights->right, &lights->up, &forward);
+    lights->backward = v_scale(forward, -1);
+    lights->ground = view.background;
+    for (size_t i = 0; i < count; ++i) {
+        if (layers[i].kind != ARGAND_BACKDROP_LAYER_STARS) continue;
+        if (!stars_valid(&layers[i].stars)) return ARGAND_RESULT_INVALID_ARGUMENT;
+        const StarRun run = {.layer = &layers[i].stars, .view = &view, .cells = NULL, .raster = NULL, .tag = {0}, .picture = NULL, .mirror = lights};
+        const ArgandResult r = run_stars(&run);
+        if (r != ARGAND_RESULT_OK) return r;
+    }
+    return ARGAND_RESULT_OK;
+}
+
 static ArgandResult render(const ArgandBackdropLayer *layers, size_t count, const ArgandBackdropView *given,
                            const ArgandCanvas *scene, ArgandCanvasRender encode, ArgandFrame *frame)
 {
     if ((!layers && count) || !given || (!frame && !given->target)) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandCellSize size = frame ? argand_frame_size(frame) : given->size;
     ArgandBackdropView resolved = *given;
-    if (!resolved.size.columns && !resolved.size.rows) resolved.size = size;
-    if (!resolved.fov_degrees) resolved.fov_degrees = 60;
-    if (!resolved.near_depth && !resolved.far_depth) {
-        resolved.near_depth = .1;
-        resolved.far_depth = 1000;
-    }
-    if (resolved.flight) {
-        const ArgandTimeUs elapsed = resolved.time > resolved.flight_start_us ? resolved.time - resolved.flight_start_us : 0;
-        const ArgandTimeUs before = elapsed > resolved.exposure_us ? elapsed - resolved.exposure_us : 0;
-        if (argand_flight_pose(resolved.flight, elapsed, resolved.math, &resolved.camera) != ARGAND_RESULT_OK ||
-            argand_flight_pose(resolved.flight, before, resolved.math, &resolved.previous) != ARGAND_RESULT_OK)
-            return ARGAND_RESULT_INVALID_ARGUMENT;
-        resolved.has_previous = resolved.exposure_us > 0;
-    }
+    if (resolve(&resolved, size) != ARGAND_RESULT_OK) return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandBackdropView *view = &resolved;
     if (!view_valid(view) || size.columns != view->size.columns || size.rows != view->size.rows)
         return ARGAND_RESULT_INVALID_ARGUMENT;
@@ -1022,7 +1065,7 @@ static ArgandResult render(const ArgandBackdropLayer *layers, size_t count, cons
             ArgandLayerTag tag = l->stars.tag;
             if (!tag.owner && target && view->star_tag.owner) tag = view->star_tag;
             if (!tag.owner) tag = (ArgandLayerTag){.owner = (uint32_t)i + 1, .role = ARGAND_LAYER_DETAIL, .priority = 2, .sampling = ARGAND_GLYPHS_BRAILLE};
-            const StarRun run = {.layer = &l->stars, .view = view, .cells = cells, .raster = s.raster, .tag = tag, .picture = NULL};
+            const StarRun run = {.layer = &l->stars, .view = view, .cells = cells, .raster = s.raster, .tag = tag, .picture = NULL, .mirror = NULL};
             result = run_stars(&run);
             break;
         }

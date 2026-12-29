@@ -18,8 +18,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'tests', 'consumer'))
+import pictures_terminal  # noqa: E402
 STUDIO, ENV, PREFIX = None, None, None
 PLAY = None             # argand-play, for the documentation's programs (--play)
 SANITIZED = False       # Argand Stage under test is built with the sanitizers (--sanitized)
@@ -585,7 +588,7 @@ def check_published(work, out):
     they open as the one list of glyph styles names them, and a name neither list has is refused."""
     expect('opened' in out and '47 pieces' in out, out)
     print('  ' + out.strip())
-    fixture = os.path.join(HERE, 'fixtures', 'published-every-kind.nocturne.json')  # earlier
+    fixture = os.path.join(HERE, 'fixtures', 'published-every-kind.argand.json')
     with open(fixture) as f:
         text = f.read()
     expect('"layout": "upper-lower"' in text, 'the fixture no longer names a glyph style as the earlier Argand Stage did')
@@ -605,7 +608,7 @@ def check_packs(work, out):
     expect(' 0 failed' in out, out[-4000:])
     # Every pack of the SDK is there, however many it has.
     folder = os.path.join(HERE, '..', '..', '..', 'packs')
-    shipped = [name for name in os.listdir(folder) if name.endswith('.json') and '"argand.pack.v1"' in open(os.path.join(folder, name)).read(400)]
+    shipped = [name for name in os.listdir(folder) if name.endswith('.json') and re.search(r'"argand\.pack\.v[12]"', open(os.path.join(folder, name)).read(400))]
     found = re.search(r'components in (\d+) packs', out)
     expect(found and int(found.group(1)) == len(shipped), f'Argand Stage has {found and found.group(1)} packs, the SDK {len(shipped)}: {sorted(shipped)}')
     print('  ' + out.strip().split('\n')[-1])
@@ -654,7 +657,8 @@ def check_pictures(work, out):
     kinds = shot('kinds')
     for words in ('picture (image)', '3D shape (mesh)', 'TheDraw lettering (tdf-text)', 'cell art (art)'):
         expect(words in kinds, f'the kinds of resource do not list "{words}":\n{kinds}')
-    expect('Coloured pixels, columns by rows.' in shot('made') and 'A Model wears it' in re.sub(r'\s+', ' ', shot('made')),
+    made = ' '.join(' '.join(no_sky(line[:45]) for line in shot('made').split('\n')).split())
+    expect('or coloured pixels, columns by rows.' in made and 'A Picture shows it' in made and 'A Model wears it' in made,
            f'a new picture does not say what it is and where it is used:\n{shot("made")}')
     says('wider', 'Now 3 by 2: 2 pixels added, each like the one at the edge beside it.')
     says('shorter', 'Now 3 by 1: 3 pixels cut. Undo brings them back.')
@@ -715,6 +719,13 @@ def check_shelf_components(work, out):
     board = screen(cells(os.path.join(work, 'shelf-1.cells')))
     expect('Smooth gauge' in board and 'My gauge, of your own' in board and 'My second gauge, of your own' in board,
            f'Progress bar\'s board does not show its looks and the person\'s own made from them:\n{board}')
+    # A word that no starter says of itself is looked up in the list of components; a word of nothing stays one.
+    for name in ('photo', 'pictures'):
+        found = screen(cells(os.path.join(work, f'shelf-{name}.cells')))
+        expect(all(label in found for label in ('Moving picture', 'Pixel art')) and 'Nothing by that name' not in found,
+               f'"{name}" does not find the pictures on the shelf:\n{found}')
+    nothing = screen(cells(os.path.join(work, 'shelf-nothing.cells')))
+    expect('Nothing by that name.' in nothing, f'a word of nothing found something:\n{nothing}')
     doc = project(work)
     placed = [e for e in doc['elements'] if e.get('placed', {}).get('component') == 'my-gauge']
     expect(len(placed) == 1 and placed[0]['placed'].get('pack') == 'my-components',
@@ -1114,8 +1125,9 @@ def copying(work, source):
     data = bytearray()
 
     def read(seconds, wanted=None):
+        # Until it is there, bytes or a pattern. A copy can come in two reads, so a pattern names its end too.
         end = time.monotonic() + seconds
-        while time.monotonic() < end and not (wanted and wanted in data):
+        while time.monotonic() < end and not (wanted and (wanted in data if isinstance(wanted, bytes) else wanted.search(data))):
             if select.select([master], [], [], 0.1)[0]:
                 try:
                     data.extend(os.read(master, 65536))
@@ -1157,8 +1169,9 @@ def copying(work, source):
         expect(copied('Pasted words') not in data, 'Ctrl+X left the text it cut')
         send(b'\x1b[<0;27;28M\x1b[<0;27;28m')
         del data[:]
-        send(b'\x03', 20, b'\x1b]52;c;')
-        found = re.search(rb'\x1b\]52;c;([A-Za-z0-9+/=]+)\x07', bytes(data))
+        whole = re.compile(rb'\x1b\]52;c;([A-Za-z0-9+/=]+)\x07')
+        send(b'\x03', 20, whole)
+        found = whole.search(data)
         colour = base64.b64decode(found.group(1)).decode() if found else None
         expect(colour and re.fullmatch(r'oklch [0-9. ]+', colour), f'Ctrl+C on the colour copied {colour!r}')
         expect(process.poll() is None, 'Ctrl+C left Argand Stage when there was something to copy')
@@ -1270,7 +1283,7 @@ def picker_hex(grid):
 
 
 def prepare_colors_idle(work):
-    ENV['AK_SCRIPT_TRACE'] = '1'
+    ENV['ARGAND_KIT_SCRIPT_TRACE'] = '1'
 
 
 def check_colors_idle(work, out):
@@ -1823,7 +1836,8 @@ def prepare_named_numbers(work):
 
 
 def check_named_numbers(work, out):
-    """The numbers of a shader by name are typed on one row, as "level 0.5, tint 1 0.25 0.2"."""
+    """The numbers of a shader by name are typed on one row, as "level 0.5, tint 1 0.25 0.2". What is written down is the
+    same on every computer, so no graphics processor draws the shader, which is white, where one is."""
     def row(name):
         lines = [no_sky(line[:46]) for line in screen(cells(os.path.join(work, f'named_numbers-{name}.cells'))).split('\n')]
         at = next((i for i, line in enumerate(lines) if re.match(r'\s*values\s', line)), None)
@@ -1837,6 +1851,10 @@ def check_named_numbers(work, out):
     expect('level 0.75, steps 3' in row('kept'), f'after what was refused it shows {row("kept")!r}')
     values = project(work, 'named_numbers.argand.json')['elements'][0]['fields']['shader']['values']
     expect(values == {'level': 0.75, 'steps': 3, 'tint': [1, 0, 0.5]}, f'the saved screen holds {values}')
+    studio(work, ['named_numbers.argand.json', '--scene-dump', 'shader.cells', '--scene-seconds', '0.5'], 'the shader, written down')
+    for name in ('shader.cells', 'named_numbers-open.cells'):
+        white = sum(background == 0xffffff for _, _, background in cells(os.path.join(work, name)).values())
+        expect(white < 40, f'{name}: the graphics processor drew {white} cells')
 
 
 def prepare_unsaved(work):
@@ -2125,7 +2143,7 @@ def check_screen_name(work, out):
     rows = [line.split()[0] for line in opened if re.match(r' {2,4}[a-z]+ {3,}\S', line)]
     expect(rows[0] == 'name' and 'Untitled' in next(line for line in opened if re.match(' {2,4}name ', line)) and 'type to filter' not in '\n'.join(opened),
            f'Argand Stage does not open on the screen\'s own tab with its name first: {rows}')
-    expect(re.match(r'\W*BUILD +DETAILS +PLACED\W*$', opened[4]) and re.match(r'\W*Untitled\W+the screen\W*$', opened[6]), f'the tab does not say what its details are of: {opened[4:7]}')
+    expect(re.match(r'\W*BUILD +DETAILS +PLACED +SCREENS +WHEN\W*$', opened[4]) and re.match(r'\W*Untitled\W+the screen\W*$', opened[6]), f'the tab does not say what its details are of: {opened[4:7]}')
     expect(typed('editing') == 'Untitled', f'a click on the name does not edit it: {typed("editing")}')
     row = shot('editing')
     expect(row[(21, 2)][2] != row[(40, 2)][2], 'the old name is not selected')
@@ -2527,9 +2545,11 @@ ESCAPES = [
     [('a piece', [CARD]), ROW, ('the code view', ['key c']), ('the help', ['key ?'])],
     [('a piece', [CARD]), ('all options', ['key o']), ('a value typed in all options', ['click-on @to=18 ambiguous', 'wait 600', 'key 2', 'text 2'])],
     [('a piece', [CARD]), ROW, ('all options', ['key o']), ('a picker', ['click-on @to=20 wrap', 'wait 300', 'text wo'])],
-    [('a piece', [PLAIN, 'wait 300', 'wheel 10 14 5']), (('a picker', 'a row of the desk'), ['click-on @to=14 material'])],
-    [('a piece', [PLAIN]), ('using the screen', ['key tab']), ('the code view', ['click-on @top=1 code']), ('the name', ['click-on @top=1 States', 'text Other'])],
-    [('a piece', [PLAIN]), ('using the screen', ['key tab']), ('the help', ['click-on @top=1 ?'])],
+    [('a piece', [PLAIN, 'wait 300', 'wheel 10 14 9']), (('a picker', 'a row of the desk'), ['click-on @to=14 material'])],
+    # A row that is cut off at the lower edge of the desk: the desk scrolls to show it whole, and back.
+    [('a piece', [PLAIN, 'wait 300', 'wheel 10 14 8']), (('a picker', 'a row of the desk'), ['click-on @to=14 material'])],
+    [('a piece', [PLAIN]), ('using the screen', ['key f2']), ('the code view', ['click-on @top=1 code']), ('the name', ['click-on @top=1 States', 'text Other'])],
+    [('a piece', [PLAIN]), ('using the screen', ['key f2']), ('the help', ['click-on @top=1 ?'])],
     [('a piece', [SLIDING]), ('a key on the timeline', ['click 66 32']), ('the length', ['click-on 10 s']), ('the length typed', ['key 7'])],
     [('a resource', ['click-on @to=14 tint']), ('a row of the desk', ['key down', 'key down'])],
     [(('a value typed on the desk', 'a file asked for', 'a row of the desk'), ['click-on + new resource', 'wait 300', 'text outline-font', 'key enter'])],
@@ -2550,6 +2570,21 @@ ESCAPES_UNSAVED = [
      ('the save sheet', ['key enter', 'wait 300', 'text Other'])],
     [('a piece', [LABEL]), ('all options', ['key o']), ('a question', ['key q ctrl']), ('the save sheet', ['key enter'])],
     [('a piece', [LABEL]), ('the code view', ['key c']), ('the help', ['key ?']), ('the save sheet', ['key s ctrl'])],
+]
+
+# And in a project of several screens (DESK), whose tab of the bar is open: the map lies over all of it.
+MAP, MOVE = ('the map of the moves', ['key s']), ('a move', ['key enter'])
+DATA = ('the data of the project', ['key d', 'wait 400'])
+ESCAPES_SCREENS = [
+    [MAP, MOVE, ('the look of a move', ['click-on Both, again and again'])],
+    [MAP, MOVE, ('a control of the screens', ['click-on 0.42 s', 'key 2', 'text 2'])],
+    [MAP, MOVE, ('a control of the screens', ['click-on circular-iris', 'wait 300', 'text wipe'])],
+    [MAP, ('the help', ['key ?'])],
+    # A control in the bar has the keys, and what is typed into it lies over that.
+    [(('a control of the screens', 'a line of the screens'), ['click-on @n=3 @to=40 Overview', 'text Other'])],
+    [DATA, ('a control of the screens', ['click-on @dx=17 Highest', 'text 7'])],
+    [DATA, ('the cases side by side', ['click-on All cases side by side', 'wait 600'])],
+    [DATA, ('the help', ['key ?'])],
 ]
 
 
@@ -2583,7 +2618,7 @@ def check_escape(work, out):
         script = os.path.join(work, what + '.script')
         with open(script, 'w') as f:
             f.write('\n'.join(lines) + '\n')
-        run = subprocess.run([STUDIO, '--size', '120x36'] + args + ['--script', script], cwd=work, env=dict(ENV, AK_SCRIPT_TRACE='1'),
+        run = subprocess.run([STUDIO, '--size', '120x36'] + args + ['--script', script], cwd=work, env=dict(ENV, ARGAND_KIT_SCRIPT_TRACE='1'),
                              capture_output=True, text=True, timeout=patient(600))
         expect(run.returncode == 0, f'{what}: Argand Stage exited with {run.returncode}:\n{run.stderr[-3000:]}')
         return [line for line in run.stderr.split('\n') if line.startswith(('states: ', 'in:', 'escape: '))]
@@ -2643,6 +2678,8 @@ def check_escape(work, out):
     # Changed before the first tower: a press on a key of the timeline changes its easing, and the top bar is to say the same before and after.
     known, left = climb('towers', ESCAPES, [os.path.join(HERE, 'states.json')], still + [PLAIN, 'key right', 'key left', 'click 112 24', 'wait 300', 'wheel 10 14 8', 'wait 300'])
     left += climb('unsaved', ESCAPES_UNSAVED, [], ['wait 300', 'key /', 'text Label', 'key enter', 'wait 300', 'click 60 8'] + still)[1]
+    # What is said of a file outside the library goes by itself after some seconds: the towers begin when it is gone.
+    left += climb('screens', ESCAPES_SCREENS, [desk_made(work)], ['wait 9000', 'click-on SCREENS'] + still)[1]
 
     # Drags: what was dragged goes back, at once, and the button coming up afterwards does nothing.
     def drags(what, dragged, args, start):
@@ -2672,6 +2709,92 @@ def check_escape(work, out):
     held = screen(cells(os.path.join(work, 'escape-held.cells')))
     expect('A L L   O P T I O N S' not in held and ' label1 ' in held, 'Escape held down left more than one thing')
     print(f'  {len(left)} presses in {len(ESCAPES) + len(ESCAPES_UNSAVED)} towers and {len(DRAGS) + 1} drags, each left one thing')
+
+
+def check_keyboard(work, out):
+    """Tab and its mark are set on the command line, and in the menu while Argand Stage runs: each choice is what the menu
+    then says, what the screen then shows, and what is kept in the person's own folder. The last ones are kept."""
+    def told(name):
+        with open(os.path.join(work, name + '.stop')) as f:
+            return [line.split() for line in f if line.startswith('stop ')]
+
+    def row(name, label):
+        grid = cells(os.path.join(work, f'menu-{name}.cells'))
+        lines = [text(grid, y) for y in range(3, size(grid)[1])]
+        found = [line for line in lines if label in line]
+        expect(len(found) == 1, f'{name}: {len(found)} rows say "{label}"')
+        return found[0]
+
+    def gold(name):
+        """How many cells of what Tab is on have the mark's colour behind them, and how many there are."""
+        (stop,) = told(name)
+        x, y, w, h = map(int, stop[4:8])
+        grid = cells(os.path.join(work, name + '.cells'))
+        return [grid[at, line][2] for line in range(y, y + h) for at in range(x, x + w)]
+
+    expect(not told('off'), 'tab is off, and Tab came to something')
+    expect('it does what it did in each place before' in row('off', 'tab key'), row('off', 'tab key'))
+    expect('goes to everything that can be clicked' in row('on', 'tab key'), row('on', 'tab key'))
+    for name, says in (('off', 'has a thick frame'), ('fill', 'is filled'), ('none', 'is not shown'), ('calm', 'has a thin frame'), ('strong', 'has a thick frame')):
+        expect(says in row(name, 'tab mark'), f'{name}: ' + row(name, 'tab mark'))
+    for name in ('on', 'fill', 'none', 'calm'):
+        expect(len(told(name)) == 1, f'{name}: Tab came to nothing')
+    for name, says, value in (('off', 'how large a named key is for a finger', '44'), ('finger-64', 'for a finger', '64'),
+                              ('finger-88', 'for a finger', '88'), ('finger-1', 'is as large as it is drawn', 'as drawn'),
+                              ('finger-44', 'for a finger', '44')):
+        found = row(name, 'finger ')
+        expect(says in found and value in found, f'{name}: {found}')
+    expect(len(set(gold('fill'))) == 1 and gold('fill')[0] not in gold('none'), 'the filled mark is not the one colour all over')
+    # What Tab comes to first is one row: filled in every way, and the calm one in the palette's colour, not in the amber.
+    expect(len(set(gold('calm'))) == 1 and gold('calm')[0] not in gold('none') + gold('fill'), 'the calm mark is not in the colour of the palette')
+    kept = [os.path.join(folder, 'keyboard') for folder, _, files in os.walk(work) if 'keyboard' in files]
+    expect(len(kept) == 1, f'the settings are kept in {kept}')
+    with open(kept[0]) as f:
+        lines = f.read().splitlines()
+    expect('tab = on' in lines and 'focus-mark = strong' in lines and 'finger = 64' in lines, f'kept: {lines}')
+    return 'tab off and on, the mark strong, filled, none and calm, and a finger of 44, 64, 88 and as drawn'
+
+
+def check_tab_lists(work, out):
+    """The packs, the samples and the library show something of the chosen row beside their list. Tab goes over the rows
+    and leaves the chosen one chosen, and Right or Up goes on from the row Tab is on."""
+    def shot(name):
+        return cells(os.path.join(work, name + '.cells'))
+
+    def on(name):
+        with open(os.path.join(work, name + '.stop')) as f:
+            (stop,) = [line.split() for line in f if line.startswith('stop ')]
+        x, y, w = int(stop[4]), int(stop[5]), int(stop[6])
+        expect(int(stop[1]) == 301 and int(stop[2]) in (0, 1), f'{name}: Tab is not on a row above the chosen one: {stop}')
+        return ''.join(chr(shot(name)[at, y][0]) for at in range(x, x + w)).strip(), int(stop[2])
+
+    def told(name, what):
+        found = re.findall(what, screen(shot(name)))
+        expect(len(found) == 1, f'{name}: {found}')
+        return found[0]
+
+    facts = r'(\S+ / \S+) \u00b7 \d+\u00d7\d+ cells'
+    before, tab, right = (told('packs-' + name, facts) for name in ('before', 'tab', 'right'))
+    row, _ = on('packs-tab')
+    expect(tab == before, f'Tab chose another pack: {before}, then {tab}')
+    expect(right != before, f'Right with Tab on {row} left {before} chosen')
+    titled = [line for line in screen(shot('packs-right')).splitlines() if row in line[44:]]      # beside the list
+    expect(titled, f'Right with Tab on {row} shows {right}')
+
+    slug = r'--sample (\S+)'
+    before, tab, up = (told('samples-' + name, slug) for name in ('before', 'tab', 'up'))
+    row, data = on('samples-tab')
+    expect(tab == before, f'Tab chose another sample: {before}, then {tab}')
+    with open(os.path.join(work, 'samples-tab.stop')) as f:
+        at = [int(line.split()[5]) for line in f if line.startswith('stop ')][0]
+    step = 2 if not ''.join(chr(shot('samples-tab')[x, at + 1][0]) for x in range(5, 26)).strip() else 1
+    above = ''.join(chr(shot('samples-tab')[x, at - step * min(data, 1)][0]) for x in range(5, 26)).strip()
+    letters = lambda s: ''.join(c for c in s.lower() if c.isalnum())
+    expect(letters(up)[:4] == letters(above)[:4], f'Up with Tab on {row} chose {up}, not {above}')
+
+    rows = [sum('delete' in text(shot('library-' + name), y)[:80] for y in range(5, 45)) for name in ('before', 'tab')]
+    expect(rows == [1, 2], f'rows of the library that say delete, before Tab and with it: {rows}')
+    return f'Tab leaves the choice, the next key takes its row: {row}, then {above}'
 
 
 def check_menu(work, out):
@@ -2961,6 +3084,88 @@ def check_models(work, out):
             expect(a.read() == b.read(), 'the exported C program does not draw Argand Stage\'s frame of the models')
 
 
+# ---- pictures from PNG, JPEG and GIF files ---------------------------------
+
+def png_file(width, height, pixel, says=None):
+    """A PNG of the pixels a function gives; `says` is another size for its header."""
+    import struct, zlib
+    chunk = lambda kind, data: struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    rows = b''.join(b'\0' + b''.join(bytes(pixel(x, y)) for x in range(width)) for y in range(height))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', *(says or (width, height)), 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+
+
+def prepare_photos(work):
+    """The Postcard's photograph, the shelf's GIF, a tall piece of pixel art, and the ways a file can be bad."""
+    apps = os.path.dirname(os.path.dirname(HERE))
+    with open(os.path.join(apps, 'exhibits', 'postcard', 'scene.json'), encoding='utf-8') as f:
+        photo = base64.b64decode(next(s for s in json.load(f)['steps'] if s['id'] == 'harbour')['base64'])
+    with open(os.path.join(apps, 'studio', 'starters.json'), encoding='utf-8') as f:
+        film = base64.b64decode(next(s for s in json.load(f) if s['label'] == 'Moving picture')['parts'][0]['base64'])
+    art = png_file(8, 16, lambda x, y: (255, 0, 0, 255) if y < 8 else (0, 0, 255, 255))
+    for name, data in (('harbour.jpg', photo), ('film.GIF', film), ('my art.png', art), ('half.jpeg', photo[:len(photo) // 2]), ('words.jpg', b'Dear terminal'),
+                       ('empty.gif', b''), ('vast.png', png_file(1, 1, lambda x, y: (0, 0, 0, 0), (60000, 60000))), ('huge.png', art + bytes(7 << 20))):
+        with open(os.path.join(work, name), 'wb') as f:
+            f.write(data)
+
+
+PHOTO_REFUSALS = [('words.jpg', 'words.jpg: This is not a PNG, JPEG or GIF file.'), ('empty.gif', 'empty.gif is empty'), ('vast.png', 'The picture is 60000 by 60000 pixels; at most'),
+                  ('huge.png', 'files up to 6 MiB'), ('missing.png', 'Cannot read missing.png')]
+
+
+def script_photos(source):
+    lines = ['# size 170x50', '# A dropped photograph becomes a Picture in its shape; the next file goes into the one that is selected, by a drop or',
+             '# by its desk row; with nothing selected it becomes a second one. Then every bad file, and an image of the screen\'s own.',
+             'wait 200', 'paste harbour.jpg', 'wait 400', 'dump photo-placed.cells', 'paste film.GIF', 'wait 400', 'dump photo-film.cells',
+             'click-on from an image file', 'wait 100', 'text half.jpeg', 'key enter', 'wait 400', 'dump photo-half.cells', 'paste harbour.jpg', 'wait 300', 'key escape', 'key escape', 'wait 200',
+             "paste 'my art.png'", 'wait 400', 'dump photo-art.cells']
+    for name, _ in PHOTO_REFUSALS:
+        lines += [f'paste {name}', 'wait 150', f'dump photo-refused-{name}.cells']
+    lines += ['key escape', 'key escape', 'wait 200', 'click-on DETAILS', 'wait 200', 'click-on + new resource', 'wait 300', 'text image', 'key enter', 'wait 300', 'dump photo-resource.cells',
+              'paste film.GIF', 'wait 400', 'dump photo-own.cells']
+    return '\n'.join(lines + FIRST_SAVE + ['wait 100']) + '\n'
+
+
+def check_photos(work, out):
+    grid = lambda name: cells(os.path.join(work, f'photo-{name}.cells'))
+    status = lambda name: text(grid(name), size(grid(name))[1] - 1)
+    for name, says in (('placed', 'harbour.jpg: 480 by 300 pixels'), ('film', 'film.GIF: 8 frames of 96 by 60 pixels'), ('art', 'my art.png: 8 by 16 pixels'),
+                       ('half', 'half.jpeg: 480 by 300 pixels'), ('own', 'film.GIF: 8 frames of 96 by 60 pixels')):
+        expect(says in status(name), f'{name}: the status says "{status(name).strip()}", not "{says}"')
+    expect('part of the picture is missing' in status('half'), f'half a file is taken without a word: {status("half")}')
+    for name, says in PHOTO_REFUSALS:
+        line = status(f'refused-{name}')
+        expect(says in line, f'{name}: the status says "{line.strip()}", not "{says}"')
+    # The stage shows it: warm sky over a dark sea, and the art red above blue.
+    colours = lambda name: [c for (x, y), (_, *both) in grid(name).items() if x >= 50 and 8 <= y < 40 for c in both]
+    count = lambda name, wanted: sum(c in wanted for c in colours(name))
+    expect(len(set(colours('placed'))) > 200, f'the photograph shows {len(set(colours("placed")))} colours')
+    expect(count('art', (0xff0000,)) > 200 and count('art', (0x0000ff,)) > 200, f'the art is not on the stage: {count("art", (0xff0000,))} red, {count("art", (0x0000ff,))} blue')
+    doc = project(work)
+    pictures = [e for e in doc['elements'] if e['op'] == 'image-view']
+    expect(len(pictures) == 2, f'{len(pictures)} pictures were saved')
+    for picture, name, height in zip(pictures, ('harbour.jpg', 'my art.png'), (10, 28)):
+        image = next((p for p in picture.get('parts', []) if p.get('id') == picture['fields']['image']), None)
+        with open(os.path.join(work, name), 'rb') as f:
+            expect(image and base64.b64decode(image.get('base64', '')) == f.read(), f'{picture["id"]}: the saved image is not {name}: {image and list(image)}')
+        expect(picture['height'] == height and 'fit' not in picture['fields'], f'{picture["id"]} is {picture["width"]}x{picture["height"]} with {picture["fields"]}')
+    own = [c for c in doc['commands'] if c['op'] == 'image']
+    with open(os.path.join(work, 'film.GIF'), 'rb') as f:
+        expect(len(own) == 1 and base64.b64decode(own[0].get('base64', '')) == f.read() and not {'size', 'pixels'} & set(own[0]), f'the screen\'s own image is not the file: {[list(o) for o in own]}')
+    saved, target = os.path.join(library(work), 'untitled.argand.json'), os.path.join(work, 'export')
+    step([STUDIO, saved, '--export', target], work, ENV, 'export')
+    for main in ('scene.json', 'rust/src/main.rs', 'go/main.go', 'python/main.py', 'typescript/main.ts'):
+        with open(os.path.join(target, main), encoding='utf-8') as f:
+            expect(f.read().count('base64') >= 3, f'{main} does not hold the three images')
+    if PREFIX:
+        drawn, got = os.path.join(work, 'photos-studio.cells'), os.path.join(work, 'photos-c.cells')
+        step([STUDIO, saved, '--scene-dump', drawn, '--scene-seconds', '1.5'], work, ENV, 'Argand Stage frame')
+        command, _ = build_c(None, target, dict(ENV))
+        step(command + ['--seconds', '1.5', '--dump', got], target, ENV, 'the C program')
+        with open(drawn) as a, open(got) as b:
+            expect(a.read() == b.read(), 'the exported C program does not draw Argand Stage\'s frame of the pictures')
+    print('  a photograph, a film and pixel art from their files; half a file says so, five bad ones say why; the exports carry them')
+
+
 # ---- TheDraw fonts by their path in the tdfiglet collection --------------------
 
 class Mirror:
@@ -3123,10 +3328,17 @@ def dump_cells(path):
     return lines, sum(1 for line in lines if line.split()[2] != '32')
 
 
+def link(there, here):
+    """A program that is built again finds the link of the first time."""
+    if not os.path.islink(here):
+        os.symlink(there, here)
+
+
 def build_c(root, target, env):
     build = os.path.join(target, 'c', 'build')
     step(['cmake', '-S', os.path.join(target, 'c'), '-B', build, f'-DCMAKE_PREFIX_PATH={PREFIX}'], None, env, 'cmake configure')
-    step(['cmake', '--build', build], None, env, 'cmake build')
+    # A test changes main.c and builds again: make 3.81, which macOS has, sees no change within one second.
+    step(['cmake', '--build', build, '--clean-first'], None, env, 'cmake build')
     name = next(f for f in os.listdir(build) if os.access(os.path.join(build, f), os.X_OK) and os.path.isfile(os.path.join(build, f)))
     return [os.path.join(build, name)], None
 
@@ -3134,7 +3346,7 @@ def build_c(root, target, env):
 def build_rust(root, target, env):
     cargo = tool('cargo')
     crate = os.path.join(target, 'rust')
-    os.symlink(os.path.join(root, 'bindings', 'rust'), os.path.join(crate, 'argand-0.3.0'))
+    link(os.path.join(root, 'bindings', 'rust'), os.path.join(crate, 'argand-0.6.0'))
     # The binding's own lock, so an offline build finds every dependency already fetched.
     shutil.copy(os.path.join(root, 'bindings', 'rust', 'Cargo.lock'), os.path.join(crate, 'Cargo.lock'))
     cache = os.environ.get('ARGAND_STUDIO_TEST_CARGO_TARGET') or os.path.join(os.path.dirname(STUDIO), 'export-cargo')
@@ -3210,9 +3422,30 @@ def build_typescript(root, target, env):
         if 'createFeeds' not in f.read():
             raise Skipped('the TypeScript binding was built before Scene.createFeeds: rebuild it')
     scope = os.path.join(target, 'typescript', 'node_modules', '@arf-io')
-    os.makedirs(scope)
-    os.symlink(binding, os.path.join(scope, 'argand'))
-    return [node, os.path.join(target, 'typescript', 'main.ts')], None
+    os.makedirs(scope, exist_ok=True)
+    link(binding, os.path.join(scope, 'argand'))
+    place = os.path.join(target, 'typescript')
+    if subprocess.run([node, '-e', 'process.exit(process.features.typescript ? 0 : 1)'], env=ENV).returncode == 0:
+        return [node, os.path.join(place, 'main.ts')], None
+    # A Node before 22.18 does not read types: they are taken out with the binding's own compiler, and nothing else is changed.
+    if not os.path.exists(os.path.join(binding, 'node_modules', 'typescript', 'package.json')):
+        raise Skipped('this Node reads no TypeScript and the binding has no compiler (npm ci in bindings/typescript)')
+    made = os.path.join(place, 'made')
+    os.makedirs(made, exist_ok=True)
+    step([node, '-e', TYPES_OUT, binding, place, made], place, ENV, 'the types out of the program')
+    return [node, os.path.join(made, 'main.js')], None
+
+
+TYPES_OUT = """
+const { readdirSync, readFileSync, writeFileSync } = require('node:fs');
+const [binding, from, to] = process.argv.slice(1);
+const ts = require(`${binding}/node_modules/typescript`);
+writeFileSync(`${to}/package.json`, '{"type": "module"}');
+for (const name of readdirSync(from).filter(n => n.endsWith('.ts'))) {
+  const compilerOptions = { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, rewriteRelativeImportExtensions: true, verbatimModuleSyntax: true };
+  writeFileSync(`${to}/${name.slice(0, -3)}.js`, ts.transpileModule(readFileSync(`${from}/${name}`, 'utf8'), { compilerOptions, fileName: name }).outputText);
+}
+"""
 
 
 BUILDERS = {'c': build_c, 'rust': build_rust, 'go': build_go, 'python': build_python, 'typescript': build_typescript}
@@ -3359,14 +3592,18 @@ def page_language(work, source, language):
 # to itself types nothing in the first.
 TYPING = {
     'schema': 'argand.project.v2', 'name': 'Typing', 'viewport': {'columns': 44, 'rows': 7}, 'background': '#101820',
-    'story': 0, 'seconds': 4, 'note': '', 'sources': [], 'commands': [],
+    'story': 0, 'seconds': 4, 'note': '', 'sources': [],
+    'commands': [{'op': 'image', 'id': 'seal', 'base64': base64.b64encode(pictures_terminal.small_png()).decode()}],
     'elements': [
+        {'id': 'seal1', 'op': 'image-view', 'x': 30, 'y': 2, 'width': 4, 'height': 2, 'fields': {'image': 'seal'}},
         {'id': 'plain', 'op': 'prompt', 'x': 2, 'y': 1, 'width': 40, 'height': 1,
          'fields': {'focusable': True, 'hitTestable': True, 'textInk': {'color': '#e8e0d0', 'alpha': 1}}},
         {'id': 'modes', 'op': 'prompt', 'x': 2, 'y': 4, 'width': 40, 'height': 1,
          'fields': {'focusable': True, 'hitTestable': True, 'textInk': {'color': '#e8e0d0', 'alpha': 1},
                     'modal': {'modes': [{'label': '', 'inserts': True, 'bindings': [
                         {'key': 'backspace', 'action': 'command', 'value': 'delete-backward'}]}]}}},
+        {'id': 'more', 'op': 'label', 'x': 2, 'y': 6, 'width': 40, 'height': 1,
+         'fields': {'text': 'more', 'foreground': '#8ab4f8', 'link': 'https://example.org/more'}},
     ],
 }
 TYPED = (('zq jx', 1), ('wvk \u00e9y', 4))    # the words, and the row of the field each goes into
@@ -3412,8 +3649,10 @@ def terminal_rows(data, columns, rows):
     while at < len(text_out):
         c = text_out[at]
         if c == '\x1b':
-            found = re.compile(r'\x1b\[([0-9;?]*)([A-Za-z])|\x1b[\]P_^].*?(?:\x1b\\|\x07)|\x1b[=>78]', re.S).match(text_out, at)
+            found = re.compile(r'\x1b\[([0-9;?>]*)([A-Za-z])|\x1b[\]P_^].*?(?:\x1b\\|\x07)|\x1b[=>78]', re.S).match(text_out, at)
             if not found:
+                expect(re.compile(r'\x1b(\[[0-9;?>]*|[\]P_^].*)?', re.S).fullmatch(text_out, at), 'the program wrote '
+                       f'{text_out[at:at + 12]!r}, which this test does not read')
                 break                                    # cut off in the middle of a sequence
             at = found.end()
             numbers, final = found.group(1) or '', found.group(2)
@@ -3422,21 +3661,45 @@ def terminal_rows(data, columns, rows):
                 y, x = int(row or 1) - 1, int(column or 1) - 1
             elif final == 'J':
                 shown = [[' '] * columns for _ in range(rows)]
-            elif final in ('A', 'B', 'C', 'D', 'G', 'K', 'X', 'b', 'd'):
+            elif final == 'C':
+                x += int(numbers or 1)
+            elif final in ('A', 'B', 'D', 'G', 'K', 'X', 'b', 'd'):
                 raise Failure(f'the presenter wrote ESC [ {numbers}{final}, which this test does not read')
             continue
         at += 1
-        if c >= ' ':
+        if c in '\r\n':
+            x, y = (0, y) if c == '\r' else (x, y + 1)
+        elif c >= ' ' and not unicodedata.combining(c):          # those say which part of a picture a cell is
             if 0 <= y < rows and 0 <= x < columns:
                 shown[y][x] = c
             x += 1
     return [''.join(row) for row in shown]
 
 
+def copies(master, process, data, until, name):
+    """In the second field, all of it selected: Ctrl+C gives it to the terminal, once, and does not leave. In the first,
+    the paste key brings it back, and Ctrl+C with nothing selected leaves."""
+    (first, row), (second, _) = TYPED
+    kept = b'\x1b]52;c;' + base64.b64encode(second.encode()) + b'\x07'
+    os.write(master, b'\x01')
+    os.write(master, b'\x03')
+    until(lambda shown: b'\x1b]52;' in data, 20, 'Ctrl+C with a selection copied nothing')
+    # A press goes from field to field: in one with editing modes the tab key types.
+    os.write(master, f'\x1b[<0;30;{row + 1}M\x1b[<0;30;{row + 1}m'.encode())
+    os.write(master, b'\x16')
+    shown = until(lambda shown: len(shown[row].strip()) > len(first), 20, 'the paste key brought nothing back')
+    expect(shown[row].strip() == first + second, f'{name}: pasted, and the field shows "{shown[row].strip()}"')
+    expect(data.count(b'\x1b]52;') == 1 and kept in data, f'{name}: the terminal was not given "{second}" once')
+    os.write(master, b'\x03')
+    # What it still draws is read: a program whose terminal is full waits for it.
+    until(lambda shown: process.poll() is not None, 20, 'Ctrl+C with nothing selected did not leave')
+    expect(process.returncode == 0, f'{name}: it left with status {process.returncode}')
+
+
 def type_into(command, cwd, env, name, early=False):
-    """Run a program in a terminal of its screen's size, type into both fields, and read what it shows. Early: type
-    into the first while the program is held before its first picture, and as in tmux, where no frame may be marked as
-    synchronized: at the end of one that is, tmux paints its whole pane again."""
+    """Run a program in a terminal of its screen's size, type into both fields, copy, paste and leave, and read what it
+    shows. Early: type into the first while the program is held before its first picture, and as in tmux, where no frame may
+    be marked as synchronized: at the end of one that is, tmux paints its whole pane again."""
     import fcntl
     import pty
     import select
@@ -3455,6 +3718,7 @@ def type_into(command, cwd, env, name, early=False):
     process = subprocess.Popen(command, cwd=cwd, env=env, stdin=slave, stdout=slave, stderr=subprocess.PIPE, start_new_session=True)
     os.close(slave)
     data = bytearray()
+    kitty = pictures_terminal.Kitty()
 
     def until(ready, seconds, why):
         end = time.monotonic() + patient(seconds)
@@ -3464,6 +3728,9 @@ def type_into(command, cwd, env, name, early=False):
                     data.extend(os.read(master, 65536))
                 except OSError:
                     pass
+                answer = kitty.answer(bytes(data))
+                if answer:
+                    os.write(master, answer)
             shown = terminal_rows(bytes(data), columns, rows)
             if ready(shown):
                 return shown
@@ -3496,6 +3763,13 @@ def type_into(command, cwd, env, name, early=False):
             expect(shown[row].strip() == words, f'{name}: typed "{words}", and the field shows "{shown[row].strip()}"')
         why = 'its frames are marked as synchronized in tmux' if early else 'its frames are not marked as synchronized'
         expect((b'\x1b[?2026h' in data) == (not early), f'{name}: {why}')
+        expect(re.search(rb'\x1b\]8;id=[0-9a-f]+;https://example\.org/more\x1b\\[^\x1b]*(\x1b\[[0-9;]*m)*more', bytes(data)),
+               f'{name}: the terminal is not told where the link leads')
+        if not early:
+            until(lambda shown: pictures_terminal.HOLDER.encode() in data, 20, 'its picture never got its pixels')
+            copies(master, process, data, until, name)
+            wrong = pictures_terminal.Kitty.verdict(bytes(data))
+            expect(not wrong, f'{name}: {wrong}')
     finally:
         if process.poll() is None:
             os.killpg(process.pid, signal.SIGTERM)
@@ -3513,7 +3787,7 @@ def typed_once(work, source):
     project = typing_project(work)
     script = os.path.join(work, 'typed.script')
     with open(script, 'w') as f:
-        f.write('wait 400\nkey tab\nwait 300\n')
+        f.write('wait 400\nkey f2\nwait 300\n')
         for k, (words, _) in enumerate(TYPED):
             f.write(f'key tab\nwait 200\ntext {words}\nwait 400\ndump typed-{k}.cells\n')
     studio(work, [project, '--size', '170x50', '--script', script], 'typing in Argand Stage')
@@ -4668,7 +4942,7 @@ def library_names(work, source):
 
 def import_scale(work, source):
     """Argand Stage's own reading is about linear, and keeps every part or refuses: a literal of 1,500 labels in one
-    stack imports in under 3 s with all 1,500 as parts, and so do 1,500 buttons with the focus given to one; 2,000, more than the scene takes in one transaction, are
+    stack imports in under 3 s with all 1,500 as parts, and so do 1,500 buttons with the focus given to one; 4,200, more elements than the scene holds, are
     refused with the scene's reason rather than opened without them. Elements nested deeper than the stage draws
     are refused at once with the line, and as deep as it draws, imported. Every limit is ten times as long with the
     sanitizers, which slow every access, as the SDK's own import limits are. The time is the processor's, which another
@@ -4699,7 +4973,7 @@ def import_scale(work, source):
                                              for k in range(depth)]
     cases = [(literal('stack1500.py', stack(1500)), 1500, 3.0, None),
              (literal('focus1500.py', buttons(1500)), 1500, 3.0, None),
-             (literal('stack2000.py', stack(2000)), None, 2.0, 'the scene refuses the screen it makes: $: JSON depth/token capacity'),
+             (literal('stack4200.py', stack(4200)), None, 6.0, 'Element capacity reached'),
              (literal('chain500.py', chain(500)), None, 2.0, 'chain500.py: line 1: elements nested more than 125 deep'),
              (literal('chain125.py', chain(125)), 125, 5.0, None),
              (literal('chain126.py', chain(126)), None, 2.0, 'chain126.py: line 1: elements nested more than 125 deep')]
@@ -4880,7 +5154,7 @@ def submission(work, source):
     status, said = check('names-a-feed', dict(good, feed='tidewatch'), fed)
     expect(status == 0 and said.get('feed_left_out') == 'tidewatch' and tree(fed) == files, f"an exhibit's feed was run or published: {status} {said}")
     # A screen with every kind of piece on it.
-    with open(os.path.join(source, 'fixtures', 'published-every-kind.nocturne.json'), 'rb') as f:  # earlier
+    with open(os.path.join(source, 'fixtures', 'published-every-kind.argand.json'), 'rb') as f:
         status, said = check('every-kind', f.read(), os.path.join(work, 'every'))
     expect(status == 0 and said['pieces'] == 47, f'the screen of every kind was not taken: {said}')
 
@@ -4924,7 +5198,531 @@ def submission(work, source):
     print(f'  3 screens taken, {len(refused)} refused, the published project gives itself again byte for byte')
 
 
-DIRECT = {'import_roundtrip': import_roundtrip, 'import_sources': import_sources, 'import_terminal': import_terminal,
+def project_screens(work, source):
+    """A project of several screens: what is kept, undone and refused (check_screens.c), and that a file of one screen is
+    read and written as it was before there were several."""
+    run = studio(work, ['--check-screens'], 'screens')
+    expect('\n0 failed' in run.stdout and 'FAILED' not in run.stdout, f'the checks of the screens:\n{run.stdout}')
+    print(f'  {run.stdout.count(chr(10) + "ok ") + run.stdout.startswith("ok ")} checks of screens, moves, undo and refusals')
+    # The file that an Argand Stage before 3.0 published, and the samples: the same version, the same content, and at rest.
+    files = {'published': open(os.path.join(source, 'fixtures', 'published-every-kind.argand.json')).read()}
+    with open(os.path.join(source, '..', 'samples.json')) as f:
+        for sample in json.load(f):
+            sample.pop('sample', None)
+            files[sample['name']] = json.dumps(sample)
+    for name, text in files.items():
+        first, second = (os.path.join(work, f'{name}-{k}.argand.json'.replace(' ', '-')) for k in (1, 2))
+        with open(first, 'w') as f:
+            f.write(text)
+        once = studio(work, ['--check-saved', first], name).stdout
+        # A name that the SDK gave up is saved as the one it has now, as in any project.
+        saved, before = json.loads(once), json.loads(text.replace('"upper-lower"', '"half-block"'))
+        expect(saved['schema'] == 'argand.project.v2', f'{name} is saved as {saved["schema"]}')
+        for member in ('name', 'viewport', 'background', 'story', 'seconds', 'note'):
+            expect(saved.get(member) == before.get(member), f'{name}: {member} was {before.get(member)} and is {saved.get(member)}')
+        expect(not {'needs', 'screens', 'opens', 'shared', 'moves', 'connections', 'mock'} & set(saved), f'{name} has members of a newer file: {list(saved)}')
+        expect([(e['id'], e['op'], e['x'], e['y'], e['width'], e['height'], e.get('fields')) for e in saved['elements']] ==
+               [(e['id'], e['op'], e['x'], e['y'], e['width'], e['height'], e.get('fields')) for e in before['elements']], f'{name}: its pieces are not as they were')
+        with open(second, 'w') as f:
+            f.write(once)
+        expect(studio(work, ['--check-saved', second], name).stdout == once, f'{name}: saved again it is another file')
+    print(f'  {len(files)} files of one screen are saved as files of one screen, with what they had')
+
+
+# ---- the first project of several screens (ARGAND-3-PROJECTS.md, 15.3) -----
+
+HARBOUR = {'schema': 'argand.project.v2', 'name': 'Harbour desk', 'viewport': {'columns': 40, 'rows': 12}, 'background': '#101820', 'timeUs': 0, 'seed': 2030,
+           'story': 0, 'seconds': 4.0, 'secondsChosen': True, 'timeline': [], 'commands': [], 'elements': [
+               {'id': 'title', 'op': 'label', 'name': 'title', 'x': 1, 'y': 1, 'width': 20, 'height': 1, 'fields': {'text': 'HARBOUR'}, 'activation': []},
+               {'id': 'boats-button', 'op': 'button', 'name': 'boats-button', 'x': 1, 'y': 8, 'width': 12, 'height': 1, 'fields': {'label': 'Boats'}, 'activation': []}]}
+
+
+def first_steps(wide):
+    """The steps of section 15.3 that need no live data: three screens, two moves, a value given and taken, all by hand."""
+    # On a wide window the map has the panel of the move beside it, where the words of a control stand once more.
+    at_once = 'click-on @from=20 @top=24 at once' if wide else 'click-on at once'
+    return [
+        'wait 200',
+        # 1: a second screen, named Boats.
+        'click-on SCREENS', 'wait 200', 'click-on New screen', 'wait 300', 'dump one.cells', 'click-on @n=3 Screen 2', 'wait 200', 'text Boats', 'key enter', 'wait 200',
+        # 2: a list on it, and back on the first the button opens it. The move is on the map at once.
+        'click-on BUILD', 'wait 200', 'key /', 'text Choice list', 'key enter', 'wait 300',
+        'key <', 'wait 200', 'key n', 'wait 100', 'click-on WHEN', 'wait 300', 'click-on Go to a screen', 'wait 300', 'key enter', 'wait 300', 'dump two.cells',
+        'key s', 'wait 500', 'dump map.cells',
+        # 3: the move, its transitions tried with the arrow keys while the small picture runs, and how long it takes.
+        'key enter', 'wait 500', at_once, 'wait 300', 'key down', 'wait 200', 'key down', 'wait 200', 'key down', 'wait 450', 'key enter', 'wait 1100', 'dump tried.cells',
+        'key right', 'wait 200', 'dump moving-a.cells', 'wait 150', 'dump moving-b.cells', 'key right', 'wait 1100', 'dump three.cells', 'key escape', 'wait 300', 'key escape', 'wait 300',
+        # 4: the choice is shared from here, moves on, and a text on the third screen takes it.
+        'click-on SCREENS', 'wait 300', 'key >', 'wait 400', 'key n', 'wait 300', 'click-on WHEN', 'wait 300', 'click-on nothing', 'wait 300', 'key enter', 'wait 400',
+        'click-on @to=36 Choice of', 'wait 200', 'text Chosen boat', 'key enter', 'wait 200', 'dump shared.cells',
+        'click-on SCREENS', 'wait 300', 'click-on New screen', 'wait 400', 'click-on BUILD', 'wait 300', 'key /', 'wait 200', 'text Text', 'wait 300', 'key enter', 'wait 600',
+        'click-on WHEN', 'wait 300', 'click-on @top=17 @to=36 its own', 'wait 300', 'key down', 'wait 100', 'key enter', 'wait 300', 'dump taken.cells',
+        'key <', 'wait 200', 'key n', 'wait 200', 'click-on WHEN', 'wait 200', 'click-on Go to a screen', 'wait 300', 'click-on Screen 3', 'wait 300',
+        'click-on SCREENS', 'wait 200', 'click-on 1 Screen 1', 'wait 400',
+        # 5: the screens are used, as a person will, and edited again.
+        'key f2', 'wait 400', 'dump use-1.cells', 'key tab', 'wait 100', 'key enter', 'wait 200', 'dump use-move.cells', 'wait 700', 'dump use-2.cells',
+        'key tab', 'wait 100', 'key down', 'wait 700', 'dump use-3.cells', 'key escape', 'wait 700', 'dump use-4.cells', 'key escape', 'wait 900', 'dump use-5.cells',
+        'key f2', 'wait 400', 'dump edit.cells', 'key s ctrl', 'wait 500', 'key enter', 'wait 500', 'dump saved.cells']
+
+
+def first_run(work, source):
+    """A project of several screens made from one of one screen, by hand and at two sizes: what each step shows, and what is saved."""
+    made = []
+    for size_, wide in (('80x24', False), ('160x48', True)):
+        place = os.path.join(work, size_)
+        os.makedirs(place)
+        with open(os.path.join(place, 'desk.argand.json'), 'w') as f:
+            json.dump(HARBOUR, f)
+        with open(os.path.join(place, 'first.script'), 'w') as f:
+            f.write('\n'.join(first_steps(wide)) + '\n')
+        studio(place, ['--size', size_, '--script', 'first.script', 'desk.argand.json'], f'the first project at {size_}')
+        at = lambda name: screen(cells(os.path.join(place, name + '.cells')))
+        def shows(name, *words):
+            seen = at(name)
+            for word in words:
+                expect(word in seen, f'{size_}, {name}: "{word}" is not on the screen:\n{seen}')
+        shows('one', 'Screen 1', 'Screen 2')
+        shows('map', 'Boats')
+        shows('shared', 'Chosen boat')
+        expect(at('moving-a') != at('moving-b'), f'{size_}: the small picture of the move stands still while a transition is tried')
+        looks = [re.search(r'Transition +(\S+)', at(name)) for name in ('tried', 'three')]
+        expect(all(looks) and looks[0][1] != looks[1][1], f'{size_}: the arrow keys try no other transition:\n{at("three")}')
+        # Used: the title, then the list, then what was chosen of it, and Escape goes back the way it came.
+        shows('use-1', 'HARBOUR')
+        expect(at('use-move') not in (at('use-1'), at('use-2')), f'{size_}: nothing moves between two screens')
+        shows('use-2', 'Velvet', 'Tidal', 'Copper', 'Pearl')
+        expect('HARBOUR' not in at('use-2'), f'{size_}: the first screen is still there:\n{at("use-2")}')
+        chosen = project(place, 'desk.argand.json')
+        expect('Velvet' not in at('use-3') and 'Copper' in at('use-3'), f'{size_}: the third screen does not show what was chosen:\n{at("use-3")}')
+        shows('use-4', 'Velvet', 'Pearl')
+        shows('use-5', 'HARBOUR')
+        # Two ways back were gone with Escape, and the screens are still in use: F2 comes back to the design.
+        expect(' using ' in at('use-5') and ' design ' in at('edit'), f'{size_}: Escape or F2 left the screens at the wrong time:\n{at("use-5")}\n{at("edit")}')
+        # A new part is put in the middle of what the window shows of the screen, which is not the same at both sizes.
+        for s in chosen['screens'][1:]:
+            for part in s['elements']:
+                expect(part.pop('x') + part['width'] <= 40 and part.pop('y') + part['height'] <= 12, f'{size_}: a new part is not on its screen: {part}')
+        made.append(chosen)
+    doc = made[0]
+    expect(doc['schema'] == 'argand.project.v3' and doc['needs'] == ['screens'], f'saved as {doc["schema"]}, {doc.get("needs")}')
+    expect([s['name'] for s in doc['screens']] == ['Screen 1', 'Boats', 'Screen 3'] and doc['opens'] == doc['screens'][0]['id'], f'the screens: {[s["name"] for s in doc["screens"]]}')
+    moves = [(m['from'], m['to'], [s['kind'] for s in m['starts']], m['back']['starts']) for m in doc['moves']]
+    one, two, three = (s['id'] for s in doc['screens'])
+    back = [{'kind': 'key', 'key': 'escape'}]
+    expect(moves == [(one, two, ['used'], back), (two, three, ['used'], back)], f'the moves: {moves}')
+    expect(doc['moves'][0]['transition'] == {'name': looks[1][1], 'durationUs': 400000}, f'the first move, {looks[1][1]} on the panel: {doc["moves"][0]}')
+    shared = doc['shared']
+    expect(len(shared) == 1 and shared[0]['name'] == 'Chosen boat' and shared[0]['by'] == 'screens' and shared[0]['from']['screen'] == two, f'the shared data: {shared}')
+    words = doc['screens'][2]['elements'][0]['fields']['text']
+    expect(words == {'expression': {'path': '/shared/' + shared[0]['id']}}, f'the text of the third screen: {words}')
+    expect(made[0] == made[1], f'the two sizes made two projects:\n{json.dumps(made[0])}\n{json.dumps(made[1])}')
+    print('  one screen became three, with two moves and a choice shared, at 80x24 and 160x48: the same file, and used it does what it says')
+
+
+# ---- a project of several screens as a program (ARGAND-3-PROJECTS.md, 13) ------
+
+# Three screens, moves by a key, a part, a time and an event, a field of the program, one of the screens and one worked
+# out, a warning that comes and goes by itself, live data, and a quotation mark, a brace and a backslash in its words.
+with open(os.path.join(HERE, 'fixtures', 'desk.argand.json')) as f:
+    DESK = json.load(f)
+# What happens when, and the frames that are written: before, halfway through three moves and a warning, and after.
+DESK_EVENTS = [
+    'at 300 dump first.cells', 'at 500 set wind 41.5', 'at 650 dump warning-comes.cells', 'at 1100 dump warning.cells', 'at 1200 key b', 'at 1400 dump in-the-move.cells',
+    'at 1900 dump boats.cells', 'at 2000 click 5 3', 'at 2250 dump to-the-order.cells', 'at 2700 dump order.cells', 'at 4350 dump by-itself.cells', 'at 5000 set wind 9',
+    'at 5100 dump warning-goes.cells', 'at 5600 dump last.cells']
+DESK_SHOWS = {'first': ['HARBOUR \\ "desk" {0}', '12.0', 'Boats'], 'warning': ['41.5', 'STORM'], 'boats': ['Wren', 'Skua'], 'order': ['Tern'], 'last': ['HARBOUR', '9.0']}
+
+
+def desk_made(work):
+    path = os.path.join(work, 'desk.argand.json')
+    with open(path, 'w') as f:
+        json.dump(DESK, f)
+    with open(os.path.join(work, 'day.events'), 'w') as f:
+        f.write('\n'.join(DESK_EVENTS) + '\n')
+    return path
+
+
+def desk_frames(folder):
+    """What a run left: the frames that the events file asks for, by name."""
+    frames = {}
+    for line in DESK_EVENTS:
+        if ' dump ' in line:
+            name = line.split()[-1]
+            path = os.path.join(folder, name)
+            expect(os.path.exists(path), f'no {name} was written')
+            with open(path) as f:
+                frames[name.split('.')[0]] = f.read()
+    return frames
+
+
+def desk_wanted(work, desk):
+    """Argand Stage's own frames of the day in the events file, looked at before a program is held to them."""
+    folder = os.path.join(work, 'stage')
+    os.makedirs(folder)
+    studio(folder, [desk, '--events', os.path.join(work, 'day.events')], 'the project with its events')
+    wanted = desk_frames(folder)
+    seen = {name: dump_rows(frame.splitlines()) for name, frame in wanted.items()}
+    for name, words in DESK_SHOWS.items():
+        for word in words:
+            expect(word in seen[name], f'Argand Stage, {name}: "{word}" is not there:\n{seen[name]}')
+    expect('STORM' not in seen['first'] and 'STORM' not in seen['last'], f'the warning is there without a storm:\n{seen["last"]}')
+    for name, before, after in (('warning-comes', 'first', 'warning'), ('in-the-move', 'warning', 'boats'), ('to-the-order', 'boats', 'order'), ('by-itself', 'order', 'last'), ('warning-goes', 'warning', 'last')):
+        expect(wanted[name] not in (wanted[before], wanted[after]), f'Argand Stage, {name}: the frame is not halfway')
+    return wanted
+
+
+def frames_same(got, wanted, what):
+    for name in wanted:
+        if got[name] != wanted[name]:
+            diff = [(a, b) for a, b in zip(wanted[name].splitlines(), got[name].splitlines()) if a != b]
+            raise Failure(f'{what}, {name}: {len(diff)} cells are not Argand Stage\'s; first: {diff[0] if diff else "another number of cells"}')
+
+
+WHEN_STEPS = [
+    'wait 300', 'dump outlined.cells', 'key h', 'wait 200', 'dump left-out.cells', 'key h', 'wait 100',
+    # The title is there while the wind lies between two numbers, and comes with a transition.
+    'click 94 11', 'click-on WHEN', 'click-on always', 'wait 100', 'text when', 'key enter', 'wait 200', 'click-on Add a line', 'wait 200',
+    'click-on @top=11 is above', 'wait 100', 'text is below', 'key enter', 'wait 200', 'click-on @top=11 \u2501', 'wait 100', 'text 55', 'key enter', 'wait 200',
+    'click-on @top=17 at once', 'wait 100', 'text circular-iris', 'key enter', 'wait 300', 'dump lines.cells',
+    'click-on @to=36 all of them', 'wait 100', 'key down', 'key enter', 'wait 200', 'dump any.cells', 'key z ctrl', 'wait 200', 'dump all.cells',
+    # A second screen is held beside the first, and let go of.
+    'click-on @from=88 +', 'wait 300', 'dump beside.cells', 'click-on put away', 'wait 300', 'dump alone.cells',
+    'key s ctrl', 'wait 400', 'key enter', 'wait 300', 'dump saved.cells']
+
+
+def screens_when(work, source):
+    """When a part shows, by the controls: what the panel says, what is saved, and what the project then does as the wind turns."""
+    desk = desk_made(work)
+    with open(os.path.join(work, 'when.script'), 'w') as f:
+        f.write('\n'.join(WHEN_STEPS) + '\n')
+    studio(work, ['--size', '160x40', '--script', 'when.script', desk], 'when a part shows')
+    at = lambda name: screen(cells(os.path.join(work, name + '.cells')))
+    def shows(name, *words):
+        for word in words:
+            expect(word in at(name), f'{name}: "{word}" is not on the screen:\n{at(name)}')
+    shows('outlined', 'warning (hidden')
+    expect('(hidden' not in at('left-out'), f'a hidden part is still outlined:\n{at("left-out")}')
+    shows('lines', 'is above', 'is below', '30', '55', 'all of them', 'circular-iris', 'Now: hidden. Wind is 12.')
+    shows('any', 'any of them', 'Now: shown.')
+    shows('all', 'all of them', 'Now: hidden.')
+    expect(at('beside').count('Wren') == 1 and 'Wren' not in at('alone'), f'the second screen does not stand beside the first, or does not go:\n{at("beside")}\n{at("alone")}')
+    with open(desk) as f:
+        fields = json.load(f)['screens'][0]['elements'][0]['fields']
+    wind = {'path': '/shared/wind'}
+    expect(fields.get('shownWhen') == {'expression': {'and': [{'greaterThan': [wind, 30]}, {'lessThan': [wind, 55]}]}} and
+           fields.get('enter') == {'transition': 'circular-iris', 'durationUs': 400000}, f'saved: {fields}')
+    # The project does it: hidden at 12, on its way at 40, there, and at once away at 56.
+    with open(os.path.join(work, 'turns.events'), 'w') as f:
+        f.write('at 100 dump at-12.cells\nat 200 set wind 40\nat 400 dump coming.cells\nat 900 dump at-40.cells\nat 1000 set wind 56\nat 1100 dump at-56.cells\n')
+    folder = os.path.join(work, 'turns')
+    os.makedirs(folder)
+    studio(folder, [desk, '--events', os.path.join(work, 'turns.events')], 'the wind turns')
+    row = {}
+    for name in ('at-12', 'coming', 'at-40', 'at-56'):
+        with open(os.path.join(folder, name + '.cells')) as f:
+            row[name] = dump_rows(f.read().splitlines()).splitlines()[0]
+    expect('HARBOUR' in row['at-40'] and 'HARBOUR' not in row['at-12'] + row['at-56'], f'the title does not follow the wind: {row}')
+    expect(row['coming'].strip() and row['coming'] not in (row['at-12'], row['at-40']), f'the title does not come with its transition: {row}')
+    print('  a condition of two lines, made and undone by hand, does in the project what the panel says')
+
+
+# What a person writes into on_event: when the boats are there the wind goes down and an order comes in, and from the order it
+# goes back at once. It holds set, raise and go, and what an event brings with it.
+HOOK = {
+    'c': ('c/main.c', '    (void)app; (void)event; (void)user;\n',
+          '    (void)user;\n    if (strcmp(event->name, "/project/moved")) return;\n'
+          '    if (strstr(event->payload, "\\"to\\":\\"boats\\"") && (argand_app_set(app, "wind", "7") || argand_app_raise(app, "/app/order-in", 1, NULL))) abort();\n'
+          '    if (strstr(event->payload, "\\"to\\":\\"order\\"") && argand_app_go(app, "overview")) abort();\n'),
+    'rust': ('rust/src/main.rs', '    let _ = (app, event);\n',
+             '    if event.name == "/project/moved" && event.payload.contains("\\"to\\":\\"boats\\"") {\n        app.set("wind", 7)?;\n        app.raise("/app/order-in", 1.0, None)?;\n'
+             '    } else if event.name == "/project/moved" && event.payload.contains("\\"to\\":\\"order\\"") {\n        app.go("overview")?;\n    }\n'),
+    'go': ('go/main.go', 'func onEvent(app *App, event Event) {}\n',
+           'func onEvent(app *App, event Event) {\n\tvar err error\n\tswitch event.Name + event.Payload {\n\tcase `/project/moved{"from":"overview","to":"boats"}`:\n'
+           '\t\tif err = app.Set("wind", 7); err == nil {\n\t\t\terr = app.Raise("/app/order-in", 1, nil)\n\t\t}\n'
+           '\tcase `/project/moved{"from":"boats","to":"order"}`:\n\t\terr = app.Go("overview")\n\t}\n\tif err != nil {\n\t\tpanic(err)\n\t}\n}\n'),
+    'python': ('python/main.py', 'def on_event(app, event):\n    pass\n',
+               'def on_event(app, event):\n    if event.name == "/project/moved" and event.payload["to"] == "boats":\n        app.set("wind", 7)\n        app.raise_event("/app/order-in", 1)\n'
+               '    elif event.name == "/project/moved" and event.payload["to"] == "order":\n        app.go("overview")\n'),
+    'typescript': ('typescript/main.ts', '  void app;\n  void event;\n',
+                   '  if (event.name !== "/project/moved") return;\n  const { to } = event.payload as { to: string };\n'
+                   '  if (to === "boats") {\n    app.set("wind", 7);\n    app.raise("/app/order-in", 1);\n  } else if (to === "order") app.go("overview");\n'),
+}
+HOOK_EVENTS = ['at 100 key b', 'at 1900 dump back.cells']
+
+
+def several_language(work, source, language):
+    """A project of several screens as a program, with its runtime beside it and as one file: with the same events file
+    it writes the frames that Argand Stage writes, in the middle of a move and of a part that comes too."""
+    root = os.path.abspath(os.path.join(source, '..', '..', '..'))
+    expect(PREFIX, 'run.py needs --prefix (the installed SDK) for the export tests')
+    desk = desk_made(work)
+    wanted = desk_wanted(work, desk)
+    target = os.path.join(work, 'export')
+    studio(work, [desk, '--export', target], 'export')
+    command, env = BUILDERS[language](root, target, dict(ENV))
+    env = env or ENV
+    events = os.path.join(work, 'day.events')
+
+    def run(folder, *args, code=0):
+        os.makedirs(folder, exist_ok=True)
+        done = subprocess.run(command + list(args), cwd=folder, env=env, capture_output=True, text=True, timeout=patient(900))
+        expect(done.returncode == code, f'the {language} program with {" ".join(args)}: {done.returncode}, not {code}\n{done.stdout[-2000:]}{done.stderr[-2000:]}')
+        return done
+    ran = os.path.join(work, 'ran')
+    run(ran, '--events', events)
+    frames_same(desk_frames(ran), wanted, f'the {language} program')
+    # Its own length and frame rate, and a last frame, as a program of one screen has them.
+    run(ran, '--events', events, '--seconds', '1.4', '--fps', '30', '--dump', 'end.cells')
+    studio(work, [desk, '--events', events, '--scene-seconds', '1.4', '--scene-fps', '30', '--scene-dump', 'end.cells'], 'the first 1.4 s')
+    with open(os.path.join(work, 'end.cells')) as a, open(os.path.join(ran, 'end.cells')) as b:
+        expect(a.read() == b.read(), f'the {language} program: its last frame at 1.4 s is not Argand Stage\'s')
+    # A line that cannot be read, and a file that is not there, are refused before anything is played.
+    with open(os.path.join(work, 'wrong.events'), 'w') as f:
+        f.write('at 100 key b\nat 200 fly away\n')
+    said = run(os.path.join(work, 'refused'), '--events', os.path.join(work, 'wrong.events'), '--dump', 'no.cells', code=1).stderr
+    expect('2' in said and 'fly' in said, f'the {language} program does not say which line it refuses: {said}')
+    run(os.path.join(work, 'refused'), '--events', 'nowhere.events', '--dump', 'no.cells', code=1)
+    run(os.path.join(work, 'refused'), '--fps', '0', '--dump', 'no.cells', code=2)
+    expect(not os.path.exists(os.path.join(work, 'refused', 'no.cells')), f'the {language} program wrote a frame of a run it refused')
+    # What its own work does: from the same key it comes back by itself, a second before the project alone would, with another wind.
+    file, empty, written = HOOK[language]
+    with open(os.path.join(target, *file.split('/'))) as f:
+        text = f.read()
+    expect(text.count(empty) == 1, f'{file} has no empty place for the work of the program')
+    with open(os.path.join(target, *file.split('/')), 'w') as f:
+        f.write(text.replace(empty, written))
+    command, env = BUILDERS[language](root, target, dict(ENV))
+    env = env or ENV
+    with open(os.path.join(work, 'hook.events'), 'w') as f:
+        f.write('\n'.join(HOOK_EVENTS) + '\n')
+    run(os.path.join(work, 'hook'), '--events', os.path.join(work, 'hook.events'))
+    with open(os.path.join(work, 'hook', 'back.cells')) as f:
+        back = dump_rows(f.read().splitlines())
+    expect('HARBOUR' in back and '7.0' in back, f'the {language} program: set, raise and go in on_event did not do their work:\n{back}')
+    # Values that are made up: the same as Argand Stage's, with a word in the end; and refused where there is nothing to make up.
+    said = run(os.path.join(work, 'refused'), '--mock', '--dump', 'no.cells', code=2).stderr
+    expect('nothing to make up' in said, f'the {language} program does not say why it shows no mock data: {said}')
+    made, target = mock_made(work), os.path.join(work, 'mock-export')
+    asked = (['--seed', '7'], ['--case', 'huge'], ['--case', 'missing', '--seed', '3'])
+    frames = [mock_wanted(work, made, *args) for args in asked]
+    studio(work, [made, '--export', target], 'export')
+    command, env = BUILDERS[language](root, target, dict(ENV))
+    env = env or ENV
+    for args, want in zip(asked, frames):
+        folder = os.path.join(work, 'ran-' + '-'.join(args))
+        said = run(folder, *args, '--events', os.path.join(work, 'mock.events')).stderr
+        frames_same(mock_frames(folder), want, f'the {language} program with {" ".join(args)}')
+        expect(MOCK_WORDS in said, f'the {language} program does not say that it was mock data: {said}')
+    expect(MOCK_WORDS not in run(os.path.join(work, 'live'), '--seconds', '0.1', '--dump', 'live.cells').stderr, f'the {language} program calls its own values mock data')
+    for args in (['--seed', '0'], ['--seed', '4294967296'], ['--seed', 'x'], ['--case', 'none']):
+        run(os.path.join(work, 'refused'), *args, '--dump', 'no.cells', code=2)
+    expect(not os.path.exists(os.path.join(work, 'refused', 'no.cells')), f'the {language} program wrote a frame of a run it refused')
+    print(f'  the {language} program writes {len(wanted)} frames as Argand Stage does, 5 of them halfway, and its own work sets, raises and goes; {4 * len(asked)} more with mock data')
+
+
+# ---- values that are made up (ARGAND-3-PROJECTS.md, 11) ------
+
+CASES = ['everyday', 'empty', 'one', 'long', 'wide', 'missing', 'late', 'huge', 'below-zero', 'error', 'burst']
+MOCK_WORDS = 'that was mock data'
+
+
+def plain_part(ident, op, x, y, width, height, fields, **more):
+    return dict({'id': ident, 'op': op, 'name': ident, 'x': x, 'y': y, 'width': width, 'height': height, 'fields': fields, 'activation': []}, **more)
+
+
+def shared_words(field):
+    return {'expression': {'path': '/shared/' + field}}
+
+
+def mock_made(work, name='made', on=None):
+    """The desk, where the wind and a new note of the program say how they are made up."""
+    desk = json.loads(json.dumps(DESK))
+    desk['shared'][0]['mock'] = {'how': 'waves', 'wild': 0.9}
+    desk['shared'].append({'id': 'note', 'name': 'Note', 'kind': 'text', 'longest': 60, 'first': 'none', 'by': 'program', 'mock': {'how': 'wanders'}})
+    desk['screens'][0]['elements'].append(plain_part('note', 'label', 1, 7, 20, 1, {'text': shared_words('note')}))
+    if on is not None:
+        desk['mock'] = on
+    path = os.path.join(work, name + '.argand.json')
+    with open(path, 'w') as f:
+        json.dump(desk, f)
+    return path
+
+
+MOCK_EVENTS = ['at 100 dump mock-a.cells', 'at 200 set wind 41.5', 'at 2300 dump mock-b.cells', 'at 2400 key b', 'at 2600 dump mock-c.cells', 'at 4000 dump mock-d.cells']
+
+
+def mock_frames(folder):
+    out = {}
+    for name in 'abcd':
+        with open(os.path.join(folder, f'mock-{name}.cells')) as f:
+            out[name] = f.read()
+    return out
+
+
+def mock_wanted(work, path, *args):
+    """Argand Stage's own frames with mock data."""
+    folder = os.path.join(work, 'mock-' + '-'.join(args).replace('--', ''))
+    os.makedirs(folder)
+    events = os.path.join(work, 'mock.events')
+    with open(events, 'w') as f:
+        f.write('\n'.join(MOCK_EVENTS) + '\n')
+    studio(folder, [path, *args, '--events', events], ' '.join(args))
+    return mock_frames(folder)
+
+
+DATA_STEPS = [
+    'wait 300', 'key d', 'wait 300', 'dump sheet.cells', 'key x', 'wait 200', 'dump nothing.cells',
+    # In a small window the last lines are below the edge.
+    'wheel 70 18 6', 'wait 200', 'click-on not made up', 'wait 200', 'text in waves', 'key enter', 'wait 300', 'dump how.cells', 'key x', 'wait 400', 'dump on.cells',
+    'key escape', 'wait 400', 'dump stage.cells', 'wait 1500', 'dump stage-later.cells', 'click-on MOCK DATA', 'wait 300', 'dump again.cells',
+    'click-on 2030', 'wait 100', 'key a ctrl', 'text 0', 'key enter', 'wait 200', 'dump seed-0.cells',
+    'key t', 'wait 200', 'key t', 'wait 200', 'dump one.cells', 'click-on All cases side by side', 'wait 1200', 'dump all.cells', 'key escape', 'wait 300', 'dump back.cells',
+    'key escape', 'wait 300', 'key e ctrl', 'wait 400', 'dump asked.cells', 'key escape', 'wait 300', 'dump not.cells',
+    'key e ctrl', 'wait 300', 'key l', 'wait 1500', 'dump out.cells', 'key e ctrl', 'wait 300', 'key i', 'wait 300', 'dump beside.cells', 'key enter', 'wait 1500', 'dump in.cells',
+    'key s ctrl', 'wait 400', 'key enter', 'wait 400', 'key d', 'wait 300', 'key x', 'wait 300', 'key escape', 'wait 300', 'dump off.cells']
+
+
+def mock_data(work, source):
+    """The sheet with the data of a project, by hand at three sizes; the switch and its words; the question at the export with
+    its three answers; and the same on the command line, with what is refused."""
+    for size_ in ('160x48', '120x36', '80x24'):
+        place = os.path.join(work, size_)
+        os.makedirs(place)
+        desk = desk_made(place)
+        with open(os.path.join(place, 'data.script'), 'w') as f:
+            f.write('\n'.join(DATA_STEPS) + '\n')
+        studio(place, ['--size', size_, '--script', 'data.script', desk], f'the data at {size_}')
+        at = lambda name: screen(cells(os.path.join(place, name + '.cells')))
+
+        def shows(name, *words):
+            for word in words:
+                expect(word in at(name), f'{size_}, {name}: "{word}" is not on the screen:\n{at(name)}')
+        shows('sheet', 'mock data', 'Wind', 'Chosen boat', 'Storm', '2030', 'Made up by the screens themselves: tide on Overview (walk)')
+        expect('MOCK DATA' not in at('sheet') + at('nothing') and 'Nothing here is made up yet' in at('nothing'), f'{size_}: the switch turns where nothing is made up:\n{at("nothing")}')
+        shows('how', 'in waves')
+        # The notice takes two lines in a small window, and the sheet lies over all but the last one: both are to be read.
+        shows('on', 'Mock data is on', 'before 3.0', 'cannot open.')
+        for name in ('on', 'stage', 'stage-later', 'again', 'one', 'all', 'back'):
+            shows(name, 'MOCK DATA')
+        expect(at('stage') != at('stage-later'), f'{size_}: the wind stands still')
+        shows('seed-0', 'whole number from 1')
+        shows('back', 'All cases side by side')
+        shows('asked', 'W I T H   M O C K   D A T A', 'Wind', 'leave it out', 'include it', 'do not export')
+        shows('not', 'Nothing was exported')
+        shows('beside', 'E X P O R T', 'is already there')
+        expect('MOCK DATA' not in at('off'), f'{size_}: the bar still says mock data:\n{at("off")}')
+        with open(desk) as f:
+            saved = json.load(f)
+        expect(saved['mock'].get('on') is True and saved['mock'].get('case') == 'one' and saved['shared'][0]['mock'] == {'how': 'waves'}, f'{size_}: saved: {saved.get("mock")}, {saved["shared"][0]}')
+        kept = []
+        for folder in ('desk-export', 'desk-export-2'):
+            with open(os.path.join(place, folder, 'python', 'main.py')) as f:
+                kept.append(f.read())
+        expect('MOCK DATA' not in kept[0] and 'MOCK DATA' in kept[1] and 'Wind' in kept[1].split('import sys')[0], f'{size_}: the programs do not say what is made up:\n{kept[1][:900]}')
+    print('  the data of a project at three sizes: the switch, its words, a seed, the cases, and the export with it and without')
+    # The command line: the same values each time, others for another seed, every case drawn, and what is refused.
+    made = mock_made(work)
+    first = mock_wanted(work, made, '--mock')
+    expect(first == mock_wanted(work, made, '--seed', '2030'), 'the seed that everybody has is not 2030')
+    other = mock_wanted(work, made, '--seed', '7')
+    expect(first['a'] != other['a'] and first['a'] != first['b'], 'another seed or another time shows the same values')
+    rows = dump_rows(first['b'].splitlines())
+    expect('41.5' not in rows, f'what the program sets comes through the mock data:\n{rows}')
+    drawn = {case: mock_wanted(work, made, '--case', case) for case in CASES}
+    expect(drawn['everyday'] == first and len({json.dumps(d) for d in drawn.values()}) >= 8, 'the cases look alike')
+    for name, args, words in (
+            ('desk', ['--mock'], 'nothing to make up'), ('made', ['--case', 'none'], 'everyday'), ('made', ['--seed', '0'], '4294967295'), ('made', ['--seed', '4294967296'], '4294967295'),
+            ('made', ['--seed', 'x'], '4294967295'), ('made', ['--case'], '')):
+        path = desk_made(work) if name == 'desk' else made
+        said = studio(work, [path, *args, '--events', os.path.join(work, 'mock.events')] if len(args) > 1 or name == 'desk' else [path, *args], ' '.join(args), expect_ok=False)
+        expect(said.returncode and words in said.stderr, f'{args} on {name} is not refused with a reason: {said.returncode} {said.stderr}')
+    # An export writes it only where it was asked for, and says which.
+    for args, on in (([], False), (['--mock'], True), (['--case', 'huge'], True)):
+        out = os.path.join(work, 'out-' + str(len(args)) + str(on))
+        said = studio(work, [mock_made(work, 'kept', {'on': True}), *args, '--export', out], 'export').stdout
+        with open(os.path.join(out, 'project.json')) as f:
+            expect(json.load(f)['mock']['on'] is on, f'export {args}: mock data is not {on}')
+        expect(('start with mock data' if on else 'without the mock data') in said, f'export {args} does not say it: {said}')
+        shutil.rmtree(out)
+    print(f'  on the command line: {len(CASES)} cases, two seeds, the same each time, and six refusals')
+
+
+def several_screens(work, source):
+    """What Argand Stage writes of a project of several screens: the same bytes each time, and a program of it, or its
+    document changed by hand, opens again."""
+    desk = desk_made(work)
+    wanted = desk_wanted(work, desk)
+    print(f'  {len(wanted)} frames of a day at the harbour')
+    out = os.path.join(work, 'export')
+    studio(work, [desk, '--export', out], 'export')
+    with open(desk) as f:
+        made = json.load(f)
+    before = json.loads(studio(work, ['--check-saved', desk], 'saved').stdout)
+    programs = {'c/main.c': 'c', 'rust/src/main.rs': 'rust', 'go/main.go': 'go', 'python/main.py': 'python', 'typescript/main.ts': 'typescript'}
+    programs.update({f'single/{f}': f.rsplit('.', 1)[1] for f in os.listdir(os.path.join(out, 'single'))})
+    expect(len(programs) == 10, f'the programs: {list(programs)}')
+    for file, language in programs.items():
+        path = os.path.join(out, *file.split('/'))
+        saved = os.path.join(work, 'again.argand.json')
+        if os.path.exists(saved):
+            os.unlink(saved)
+        studio(work, ['--import', path, '--export', os.path.join(work, 'again')], f'{file}: opened again')
+        with open(os.path.join(work, 'again', 'project.json')) as f:
+            again = json.load(f)
+        expect([s['id'] for s in again['screens']] == [s['id'] for s in made['screens']] and again['moves'] == before['moves'] and again['shared'] == before['shared'],
+               f'{file} opens as another project: {json.dumps(again)[:900]}')
+        shutil.rmtree(os.path.join(work, 'again'))
+        with open(path) as f:
+            text = f.read()
+        # Its document changed by hand: the project opens as it was made, and the report says that the change is not in it.
+        changed = os.path.join(work, 'changed.' + path.rsplit('.', 1)[1])
+        expect(text.count('Skua') >= 1, f'{file} does not hold the names of the boats')
+        with open(changed, 'w') as f:
+            f.write(text.replace('Skua', 'Coot'))
+        said = studio(work, ['--import', changed, '--export', os.path.join(work, 'again')], f'{file}, changed')
+        expect('changed' in said.stdout, f'{file}: nothing says that the document was changed:\n{said.stdout}')
+        shutil.rmtree(os.path.join(work, 'again'))
+        # Without the project it carries, it is refused with the way that works.
+        bare = os.path.join(work, 'bare.' + path.rsplit('.', 1)[1])
+        with open(bare, 'w') as f:
+            f.write(text.replace('argand-project-base64', 'something-else'))
+        said = studio(work, ['--import', bare, '--export', os.path.join(work, 'none')], f'{file}, without its project', expect_ok=False)
+        expect(said.returncode and 'project.json' in said.stdout + said.stderr, f'{file} without its project: {said.returncode} {said.stdout}{said.stderr}')
+    print(f'  {len(programs)} programs open again as the project, say so when their document was changed, and are refused without the project')
+
+
+def move_by_mouse(work, source):
+    """The map of the moves stands with what is in the chosen move beside it. A press on something in the move gives it the
+    keys: what is typed then is about the move, and not about the list of moves above it."""
+    desk = desk_made(work)
+    with open(os.path.join(work, 'move.script'), 'w') as f:
+        f.write('\n'.join(['wait 300', 'click-on SCREENS', 'wait 200', 'key s', 'wait 500', 'click-on @dx=16 Transition', 'wait 200', 'dump list.cells', 'text scroll-up', 'wait 100', 'key enter',
+                           'wait 300', 'dump chosen.cells', 'key s ctrl', 'wait 400', 'key enter', 'wait 300']) + '\n')
+    studio(work, ['--size', '170x50', '--script', 'move.script', desk], 'the look of a move, by mouse and keys')
+    with open(desk) as f:
+        moves = json.load(f)['moves']
+    expect([m['transition']['name'] for m in moves] == ['scroll-up', 'lamp-genie', 'scroll-up'],
+           f'typing did not choose the look of the move: {[m["transition"] for m in moves]}\n{screen(cells(os.path.join(work, "chosen.cells")))}')
+    print('  a press on the look of a move and a word: the move comes with that look')
+
+
+def readme_rate(work, source):
+    """The README of an export says how many frames a second the programs beside it play, and that Argand Stage writes the
+    same file with the command it gives: the rate is the programs' own, and the command names it."""
+    out = os.path.join(work, 'export')
+    studio(work, ['--sample', 'operations', '--export', out], 'export')
+    with open(os.path.join(out, 'README.md')) as f:
+        readme = f.read()
+    said = re.search(r'\((\d+) by default\)', readme)
+    expect(said, 'the README does not say how many frames a second are usual')
+    for file in ('c/argand_app.h', 'rust/src/argand_app.rs', 'go/argand_app.go', 'python/argand_app.py', 'typescript/argand_app.ts'):
+        with open(os.path.join(out, *file.split('/'))) as f:
+            rates = {int(float(n)) for n in re.findall(r'(?:fps = |fps(?:, mut dump)?\) = \(None, |"fps", |"--fps", type=float, default=)([1-9][0-9.]*)', f.read())}
+        expect(rates == {int(said[1])}, f'{file} plays {rates} frames a second, and the README says {said[1]}')
+    expect(f'--scene-fps {said[1]}' in readme, 'the command for Argand Stage in the README leaves the rate out, and its own is another')
+
+
+DIRECT = {'readme_rate': readme_rate, 'move_by_mouse': move_by_mouse, 'project_screens': project_screens, 'first_run': first_run, 'screens_when': screens_when, 'several_screens': several_screens, 'mock_data': mock_data, 'import_roundtrip': import_roundtrip, 'import_sources': import_sources, 'import_terminal': import_terminal,
           'import_sharing': import_sharing, 'export_hostile': export_hostile, 'import_carried': import_carried,
           'project_checks': project_checks, 'library_names': library_names,
           'import_scale': import_scale, 'project_members': project_members, 'import_saves': import_saves, 'screen_bounds': screen_bounds, 'export_names': export_names, 'python_runtime': python_runtime, 'typed_once': typed_once, 'copying': copying, 'project_ops': project_ops,
@@ -5058,11 +5856,11 @@ def main():
         if not a.keep and not a.work:
             shutil.rmtree(work, ignore_errors=True)
         return 0
-    if a.test.startswith(('export_', 'single_', 'page_')):
+    if a.test.startswith(('export_', 'single_', 'page_', 'several_')):
         language = a.test.split('_', 1)[1]
         try:
             expect(language in BUILDERS, f'no language {language}')
-            {'export': export_language, 'single': single_language, 'page': page_language}[a.test.split('_')[0]](work, source, language)
+            {'export': export_language, 'single': single_language, 'page': page_language, 'several': several_language}[a.test.split('_')[0]](work, source, language)
         except Skipped as skipped:
             print(f'{a.test}: SKIPPED, not passed: {skipped}')
             return SKIP
@@ -5077,7 +5875,7 @@ def main():
     if a.test in ('starters', 'fields', 'readable', 'packs', 'looks'):
         command = [studio, {'starters': '--starters', 'fields': '--check-fields', 'readable': '--check-layout', 'packs': '--check-packs', 'looks': '--check-looks'}[a.test]]
     elif a.test == 'published':
-        command = [studio, '--check-open', os.path.join(source, 'fixtures', 'published-every-kind.nocturne.json')]  # earlier
+        command = [studio, '--check-open', os.path.join(source, 'fixtures', 'published-every-kind.argand.json')]
     elif a.test == 'choices':
         # Fonts for the lettering resources: the TheDraw font of the scene examples, and the outline font of the Go tests.
         root = os.path.join(source, '..', '..', '..')

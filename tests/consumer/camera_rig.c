@@ -293,7 +293,7 @@ static int flight(void)
     OK(argand_flight_pose(&around, 5000000, NULL, &pose));
     around.easing = ARGAND_CUBIC_IN_OUT;
     OK(argand_flight_pose(&around, 5000000, NULL, &pose));
-    around.easing = (ArgandEasing)(ARGAND_BOUNCE_OUT + 1);
+    around.easing = (ArgandEasing)(ARGAND_SPRING + 1);
     CHECK(argand_flight_pose(&around, 5000000, NULL, &pose) == ARGAND_RESULT_INVALID_ARGUMENT);
     around.easing = ARGAND_SMOOTH;
 

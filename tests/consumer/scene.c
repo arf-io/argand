@@ -313,12 +313,115 @@ static void limits_by_name(void)
     puts("limits by name: a notification, a status area and a modal stack say which setting a list passed");
 }
 
+static void press(ArgandScene *scene, uint32_t which)
+{
+    ArgandDispatchResult routed;
+    const ArgandEvent event = {.kind = ARGAND_EVENT_KEY,.data.key = {.key = which,.state = ARGAND_KEY_PRESS}};
+    CHECK(argand_scene_dispatch(scene,&event,(ArgandByteView){0},NULL,&routed) == ARGAND_RESULT_OK);
+}
+
+/* What a person chose or scrolled to goes with its row: a document that sends fewer of them is taken. What the document
+ * itself names has to be there. */
+static void fewer_rows(void)
+{
+    static const char one[] = "{\"op\":\"table\",\"id\":\"t\",\"rows\":[{\"cells\":[\"zebra\"]}]}";
+    ArgandScene *scene = fresh();
+    ok(scene,"[{\"op\":\"table\",\"id\":\"t\",\"columns\":[{\"title\":\"a\"}],\"rows\":["
+             "{\"cells\":[\"1\"]},{\"cells\":[\"2\"]},{\"cells\":[\"3\"]},{\"cells\":[\"4\"]},{\"cells\":[\"5\"]},{\"cells\":[\"6\"]},"
+             "{\"cells\":[\"7\"]},{\"cells\":[\"8\"]},{\"cells\":[\"9\"]},{\"cells\":[\"10\"]},{\"cells\":[\"11\"]},{\"cells\":[\"last\"]}]},"
+             "{\"op\":\"focus\",\"id\":\"t\"}]");
+    CHECK(row_has(scene,1,"1"));
+    press(scene,ARGAND_KEY_END);
+    CHECK(row_has(scene,7,"last"));
+    ok(scene,one);
+    CHECK(row_has(scene,1,"zebra"));
+    refused_with(scene,"{\"op\":\"table\",\"id\":\"t\",\"selected\":1}","rejected");
+    refused_with(scene,"{\"op\":\"table\",\"id\":\"t\",\"offset\":2}","rejected");
+    ok(scene,"{\"op\":\"table\",\"id\":\"t\",\"selected\":1,\"rows\":[{\"cells\":[\"a\"]},{\"cells\":[\"b\"]}]}");
+    refused_with(scene,one,"rejected");
+    argand_scene_destroy(scene);
+
+    scene = fresh();
+    ok(scene,"[{\"op\":\"choice\",\"id\":\"c\",\"entries\":[{\"label\":\"tea\"},{\"label\":\"soup\"},{\"label\":\"cake\"}]},{\"op\":\"focus\",\"id\":\"c\"}]");
+    CHECK(row_has(scene,2,"cake"));
+    press(scene,ARGAND_KEY_END);
+    ok(scene,"{\"op\":\"choice\",\"id\":\"c\",\"entries\":[{\"label\":\"tea\"},{\"label\":\"soup\"}]}");
+    CHECK(row_has(scene,1,"soup") && !row_has(scene,2,"cake"));
+    press(scene,ARGAND_KEY_END);
+    ok(scene,"{\"op\":\"choice\",\"id\":\"c\",\"entries\":[{\"label\":\"tea\"},{\"label\":\"soup\",\"disabled\":true}]}");
+    refused_with(scene,"{\"op\":\"choice\",\"id\":\"c\",\"selected\":2}","rejected");
+    argand_scene_destroy(scene);
+    puts("fewer rows: a choice or a place that a person made goes with its row, one the document names is refused");
+}
+
+/* A material is a field that every element has, and a resource like the others: what is drawn with it is drawn with the
+ * new one, and it stays while something uses it. */
+static void material_in_use(void)
+{
+    ArgandScene *scene = fresh();
+    ok(scene,"[{\"op\":\"material\",\"id\":\"m\",\"stock\":\"pattern-plasma\"},{\"op\":\"choice\",\"id\":\"c\",\"selected\":0,\"material\":\"m\","
+             "\"entries\":[{\"label\":\"tea\"},{\"label\":\"soup\"},{\"label\":\"cake\"}]},{\"op\":\"focus\",\"id\":\"c\"}]");
+    free(observe(scene));
+    press(scene,ARGAND_KEY_END);
+    char *before = observe(scene);
+    CHECK(strstr(before,"\"c\":{\"selected\":2"));
+    refused_with(scene,"{\"op\":\"remove-resource\",\"id\":\"m\"}","Elements use it");
+    ok(scene,"{\"op\":\"material\",\"id\":\"m\",\"stock\":\"pattern-plasma\",\"origin\":{\"x\":9,\"y\":3}}");
+    char *after = observe(scene);
+    const char *was = strstr(before,"\"styleRules\""), *is = strstr(after,"\"styleRules\"");
+    CHECK(was && is && strcmp(was,is));      /* From there on: what a person did, and the cells. */
+    /* The document says where the choice began; the one a person made stays when it is drawn anew. */
+    CHECK(strstr(after,"\"c\":{\"selected\":2"));
+    free(before);
+    free(after);
+    ok(scene,"[{\"op\":\"remove\",\"id\":\"c\"},{\"op\":\"remove-resource\",\"id\":\"m\"}]");
+    argand_scene_destroy(scene);
+    puts("material in use: it is not removed, and a new one of its name is drawn with and leaves a choice alone");
+}
+
+/* A host may sleep until the scene says it has something to do. */
+static void next_update(void)
+{
+    CHECK(!argand_scene_next_update(NULL).scheduled);
+    ArgandScene *scene;
+    CHECK(argand_scene_create(NULL,&(ArgandSceneOptions){0},&scene) == ARGAND_RESULT_OK);
+    CHECK(argand_scene_register_stock(scene) == ARGAND_RESULT_OK);
+    const ArgandFrame *frame;
+    ok(scene,"[{\"op\":\"define\",\"path\":\"/n\",\"value\":1},{\"op\":\"box\",\"id\":\"page\",\"kind\":\"stack\"},"
+             "{\"op\":\"label\",\"id\":\"a\",\"parent\":\"page\",\"text\":\"still\"}]");
+    CHECK(argand_scene_advance(scene,1000,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
+    CHECK(argand_scene_render(scene,(ArgandCellSize){20,3},&frame) == ARGAND_RESULT_OK);
+    CHECK(!argand_scene_next_update(scene).scheduled);
+    ok(scene,"[{\"op\":\"schedule\",\"id\":1,\"atUs\":900000,\"command\":{\"op\":\"set\",\"path\":\"/n\",\"value\":3}},"
+             "{\"op\":\"schedule\",\"id\":2,\"atUs\":500000,\"command\":{\"op\":\"set\",\"path\":\"/n\",\"value\":2}}]");
+    ArgandDeadline next = argand_scene_next_update(scene);
+    CHECK(next.scheduled && next.at == 500000);
+    CHECK(argand_scene_advance(scene,next.at,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
+    next = argand_scene_next_update(scene);
+    CHECK(next.scheduled && next.at == 900000);
+    CHECK(argand_scene_advance(scene,next.at,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
+    CHECK(!argand_scene_next_update(scene).scheduled);
+    /* What moves by itself is due when it comes, and after that at the next frame. */
+    ok(scene,"{\"op\":\"shade\",\"id\":\"sky\",\"parent\":\"page\",\"background\":\"aurora\"}");
+    CHECK(argand_scene_render(scene,(ArgandCellSize){20,3},&frame) == ARGAND_RESULT_OK);
+    next = argand_scene_next_update(scene);
+    CHECK(next.scheduled && next.at == 900000);
+    CHECK(argand_scene_advance(scene,next.at,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
+    CHECK(argand_scene_render(scene,(ArgandCellSize){20,3},&frame) == ARGAND_RESULT_OK);
+    next = argand_scene_next_update(scene);
+    CHECK(next.scheduled && next.at == 900000 + ARGAND_FRAME_US);
+    argand_scene_destroy(scene);
+}
+
 int main(void)
 {
     panel_fill();
+    next_update();
     plot_edges();
     second_root();
     limits_by_name();
+    fewer_rows();
+    material_in_use();
     ArgandScene *scene = fresh();
     ok(scene,build);
     CHECK(row_has(scene,0,"name=lamp"));
@@ -544,7 +647,7 @@ int main(void)
         if (none && live) {
             const size_t before = (size_t)(none - now.data) + 11;
             memcpy(old,now.data,before);
-            const size_t count = before + (size_t)sprintf(old + before,"18446744073709551616%.*s",(int)(now.count - before - 2),none + 13);
+            const size_t count = before + (size_t)snprintf(old + before,now.count + 32 - before,"18446744073709551616%.*s",(int)(now.count - before - 2),none + 13);
             CHECK(argand_scene_restore(copy,(ArgandByteView){old,count}) == ARGAND_RESULT_OK && any_row(copy,"three"));
         }
         free(old);

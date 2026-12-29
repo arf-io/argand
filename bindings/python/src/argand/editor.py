@@ -14,7 +14,7 @@ from .raw import ffi, lib
 
 
 class TextMove(IntEnum):
-    """Where a caret goes. An editor takes PREVIOUS_CLUSTER to DOCUMENT_END; a modal editor takes them all."""
+    """Where a caret goes. An editor takes PREVIOUS_CLUSTER to DOCUMENT_END, WORD_NEXT and WORD_PREVIOUS; a modal editor takes them all."""
 
     PREVIOUS_CLUSTER = lib.ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER
     NEXT_CLUSTER = lib.ARGAND_TEXT_MOVE_NEXT_CLUSTER
@@ -42,6 +42,8 @@ class EditorAction(IntEnum):
     HISTORY_NEWER = lib.ARGAND_EDITOR_ACTION_HISTORY_NEWER
     REGISTER_COPY = lib.ARGAND_EDITOR_ACTION_REGISTER_COPY
     REGISTER_PASTE = lib.ARGAND_EDITOR_ACTION_REGISTER_PASTE
+    DELETE_WORD_PREVIOUS = lib.ARGAND_EDITOR_ACTION_DELETE_WORD_PREVIOUS
+    DELETE_WORD_NEXT = lib.ARGAND_EDITOR_ACTION_DELETE_WORD_NEXT
 
 
 @dataclass(frozen=True)
@@ -162,6 +164,15 @@ class Editor:
         """(undo count, redo count)."""
         state = lib.argand_editor_undo_state(self._handle())
         return int(state.undo_count), int(state.redo_count)
+
+    @property
+    def private(self):
+        """Whether the document keeps its text from being copied or cut, as a password's."""
+        return bool(lib.argand_editor_private(self._handle()))
+
+    @private.setter
+    def private(self, value):
+        check(lib.argand_editor_set_private(self._handle(), bool(value)))
 
     def undo(self):
         changed = ffi.new("bool *")

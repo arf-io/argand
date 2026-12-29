@@ -1,5 +1,6 @@
-/* An Argand Stage project: pieces placed on a canvas of cells, saved as
- * `argand.project.v2` JSON and compiled to a scene document. */
+/* An Argand Stage project: one screen or several, each of pieces placed on a canvas of cells, compiled to a scene
+ * document. Saved as `argand.project.v2` JSON while it uses nothing that needs more, and else as `argand.project.v3`
+ * (docs/PROJECTS.md). */
 #ifndef ARGAND_STUDIO_PROJECT_H
 #define ARGAND_STUDIO_PROJECT_H
 
@@ -22,6 +23,11 @@ enum { SOURCES_MAX = 4096, PIECE_FEEDS = 256, PIECE_RULES = 32, PIECE_HIDDEN = 2
  * so 32 rules in all the pieces together, and 256 resources, the screen's own commands and the pieces' resource parts
  * together. A project past either is refused when it loads, not left for the stage to refuse. */
 enum { PROJECT_RULES_MAX = 32, PROJECT_RESOURCES_MAX = 256, PROJECT_COMMANDS_MAX = PROJECT_RESOURCES_MAX };
+/* A project of several screens: what the player takes (<argand/scene_project.h>), and what the Studio asks of a file. */
+enum { PROJECT_SCREENS = 24, PROJECT_SHARED = 256, PROJECT_MOVES = 128, PROJECT_STARTS = 8, PROJECT_CONNECTIONS = 16,
+       PROJECT_SCREEN_RULES = 128, PROJECT_FILE_MAX = 16 << 20 };
+/* What undo keeps of the texts of its steps, each counted once. */
+enum { PROJECT_UNDO_BYTES = 64 << 20 };
 /* The most members one object of a project file may have, as the import's literals. */
 enum { PROJECT_OBJECT_MEMBERS = 4096 };
 
@@ -55,6 +61,20 @@ typedef struct Piece {
     char *placed;
 } Piece;
 
+/* A text that several hold: what is on a screen that is not in view, and in every step of undo that did not change it. */
+typedef struct Kept { int holders; size_t bytes; char text[]; } Kept;
+Kept *kept_new(const char *text);
+Kept *kept_hold(Kept *kept);
+void kept_drop(Kept *kept);
+
+/* One of several screens. A person sees the name; the id is made from the first name and stays. */
+typedef struct Screen {
+    char id[48], name[64];
+    bool anew;          /* on return it starts from the beginning, not as it was left */
+    Kept *body;         /* what is on it, as a file has it: of the screen in view only as it was when it came into view */
+} Screen;
+
+/* The members up to the pieces are of the screen in view, but for name, columns, rows, share and share_date. */
 typedef struct Project {
     char name[64];
     int columns, rows, story;
@@ -77,6 +97,11 @@ typedef struct Project {
                          * played over the timeline as the Gallery's player plays them; or NULL */
     Piece pieces[PROJECT_PIECES];
     int count;
+    /* The screens, or none: a project of the one screen that is here, as every project was before 3.0. */
+    Screen screens[PROJECT_SCREENS];
+    int screen_count, screen_at, opens;
+    /* Of the whole project, as the file has them: lists of objects, and an object; or NULL. */
+    char *shared, *moves, *connections, *mock;
 } Project;
 
 void project_init(Project *project, const char *name, int columns, int rows, int story);
@@ -164,11 +189,70 @@ char *piece_steps(const Piece *piece);
 /* Only the slot, for a cheap update while a piece is dragged. */
 char *piece_slot(const Piece *piece);
 
-typedef struct History { char *states[PROJECT_UNDO]; int count, at; } History;
+/* ---- several screens (screens.c) ---- */
+
+/* Make the project one of several screens, with the one it has as the first; false without memory. */
+bool project_widen(Project *project);
+/* Whether the file has to be of the third version, because it holds what the second cannot say. */
+bool project_is_wide(const Project *project);
+int project_screen_find(const Project *project, const char *id);
+/* Put a screen on the stage: the members of Project above are then its own. */
+bool project_screen_show(Project *project, int index);
+/* A new screen after the one in view, empty or a copy of it, and on the stage. False when there are 24. */
+bool project_screen_add(Project *project, const char *name, bool copied);
+/* Take a screen away with the moves from and to it; not the only one. */
+bool project_screen_remove(Project *project, int index);
+/* Move it up (-1) or down (+1) the list; returns its new place. */
+int project_screen_reorder(Project *project, int index, int direction);
+/* A screen of its own, to read: what is on it, without the others. */
+bool project_screen_read(const Project *project, int index, Project *out);
+/* What is on the screen, as a file of the third version has it, without its id and name; malloc'd. */
+char *project_screen_body(const Project *project);
+/* The screens of another project after the ones that are here; how many came. */
+int project_screens_bring(Project *project, const Project *other);
+/* What the moves and the shared data say of a piece of the screen in view follows its new name. now NULL: the piece is gone,
+ * and with it each way it started a move and what it gave to a field. How many places it was. */
+int project_piece_renamed(Project *project, const char *was, const char *now);
+
+/* The lists of a project are texts: an entry is added, or the one at a place replaced or taken away (NULL). */
+int project_list_count(const char *list);
+char *project_list_at(const char *list, int at);
+int project_list_find(const char *list, const char *id);
+bool project_list_put(char **list, int at, const char *entry);
+/* An id made from a name, that no entry of the list has ("Chosen boat": chosen-boat). */
+void project_list_id(const char *list, const char *name, const char *otherwise, char *out, size_t capacity);
+
+/* Why the lists of the project cannot be so, or true: every member known, every name one that is there. */
+bool project_lists_check(const Project *project, char *why, size_t capacity);
+/* The shared fields for the one scene of the stage, as a list of commands: each with the value it starts as. */
+char *project_shared_defines(const Project *project);
+/* The whole project as the player takes it (argand.screens.v1). */
+char *project_screens_document(const Project *project);
+/* Its data alone, the same way: every screen is there and empty. For checking the lists, and for the data on the stage. */
+char *project_data_document(const Project *project);
+
+/* Undo. A step holds one text for each screen and one for the rest, shared with the other steps where they are the
+ * same; at is the screen that was in view. */
+typedef struct HistoryStep { Kept *rest; Kept *screens[PROJECT_SCREENS]; char at[48]; } HistoryStep;
+typedef struct History { HistoryStep steps[PROJECT_UNDO]; int count, at; } History;
 /* Record the project as it stands (after an edit). */
 void history_push(History *history, const Project *project);
+/* The screen on which something changes comes into view with it. */
 bool history_undo(History *history, Project *project);
 bool history_redo(History *history, Project *project);
 void history_clear(History *history);
+/* The project file of the step it is at, or of an earlier one (back: how many); malloc'd, NULL where there is none. */
+char *history_text(const History *history, int back);
+/* Go back to the last step with this text and forget what came after it; false when none has it. */
+bool history_drop_to(History *history, const char *text);
+/* How many bytes the steps keep. */
+size_t history_bytes(const History *history);
+
+/* For screens.c: one screen's file of the second version, with as many rules as may be on it. */
+bool project_load_one(Project *project, const char *json, int rules, char *error, size_t capacity);
+bool project_load_wide(Project *project, const ArgandJson *json, char *error, size_t capacity);
+char *project_save_wide(const Project *project);
+/* Let go of what is on the screen in view, and leave the rest. */
+void project_view_clear(Project *project);
 
 #endif

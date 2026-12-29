@@ -4,7 +4,13 @@
  * project as a live scene), the material desk, the timeline and the code
  * sheet. Everything on the stage is the SDK's own output; Argand Stage only
  * edits the document it is compiled from. */
+#include "connections.h"
+#include "flow.h"
 #include "studio.h"
+
+#include <argand/clipboard.h>
+#include <argand/picture.h>
+#include <argand/picture_view.h>
 
 #include <errno.h>
 #include <math.h>
@@ -12,13 +18,16 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
 #include <unistd.h>
 #endif
 
-enum { HIT_SHELF = 1, HIT_LAYER, HIT_STAGE, HIT_HANDLE, HIT_MODE, HIT_LANG, HIT_SHEET, HIT_DESK, HIT_SHELF_AREA, HIT_BUTTON,
+enum { HIT_SHELF = 1, HIT_LAYER, HIT_STAGE, HIT_HANDLE, HIT_MOCKING, HIT_MODE, HIT_LANG, HIT_SHEET, HIT_DESK, HIT_SHELF_AREA, HIT_BUTTON,
        HIT_SHELF_GROUP, HIT_SHELF_FILTER, HIT_BAR_TAB, HIT_SHELF_PACK, HIT_NAME, HIT_LOOK, HIT_OTHER_LOOKS, HIT_LOOK_AREA, HIT_SHELF_ITEM, HIT_PLACED, HIT_SHELF_COMPONENT, HIT_PLACED_AREA };
-enum { HIT_LAYERS_ALL = 60, HIT_LAYERS_AREA, HIT_PIECE_NAME };  /* the pieces under the bar: their heading, the list, the name */
+enum { HIT_LAYERS_ALL = 60, HIT_LAYERS_AREA, HIT_PIECE_NAME, HIT_HELP };  /* the pieces under the bar: their heading, the list, the name */
+/* The order in which Tab goes: the top bar, the left bar with its rows and the pieces under them, the stage, the code, the
+ * examples that lie over the stage, and the timeline. */
+enum { SECTION_BAR = 1, SECTION_STAGE = 30000, SECTION_LOOKS = 40000, SECTION_CODE = 50000, SECTION_TIME = 60000 };
 enum { AREA_STAGE, AREA_DESK, AREA_TIME, AREA_CODE };
 
 int timeline_hit_time(void);
@@ -29,11 +38,13 @@ void key_move(Studio *studio, int lane, int key, double seconds);
 void key_ease(Studio *studio, int lane, int key);
 
 static int area;
+void studio_desk_area(void) { area = AREA_DESK; }
+bool studio_desk_has_keys(void) { return area == AREA_DESK; }
 
 static void look_step(Studio *studio, int by);
 static void look_place(Studio *studio, int tile);
 static bool component_place(Studio *studio, int component, int tile);
-static void look_follow(Studio *studio, const AkHit *hit);
+static void look_follow(Studio *studio, const ArgandKitHit *hit);
 
 /* ---- geometry -------------------------------------------------------- */
 
@@ -81,14 +92,14 @@ void studio_show_desk(Studio *studio)
         studio->bar_back = studio->bar_shelf;
         studio->screen_scroll = studio->desk.scroll;
     }
-    studio->bar_shelf = studio->bar_placed = false;
+    studio->bar_shelf = studio->bar_placed = studio->bar_screens = false;
 }
 
 void studio_deeper(Studio *studio)
 {
     const int most = (int)(sizeof studio->under / sizeof studio->under[0]);
     if (studio->under_count == most) memmove(&studio->under[0], &studio->under[1], (size_t)--studio->under_count * sizeof studio->under[0]);
-    struct Under under = {.part = studio->part, .focus = studio->desk.focus, .scroll = studio->desk.scroll, .shelf = studio->bar_shelf};
+    struct Under under = {.part = studio->part, .focus = studio->desk.focus, .scroll = studio->desk.scroll, .rest = studio->desk.rest, .shelf = studio->bar_shelf};
     if (studio->selected >= 0 && studio->selected < studio->project.count)
         snprintf(under.piece, sizeof under.piece, "%s", studio->project.pieces[studio->selected].id);
     if (studio->resource >= 0 && studio->resource < studio->project.command_count)
@@ -98,7 +109,7 @@ void studio_deeper(Studio *studio)
 
 void studio_back(Studio *studio)
 {
-    struct Under under = {.part = -1, .focus = -1, .scroll = studio->screen_scroll, .shelf = studio->bar_back};
+    struct Under under = {.part = -1, .focus = -1, .scroll = studio->screen_scroll, .rest = studio->screen_scroll, .shelf = studio->bar_back};
     if (studio->under_count) under = studio->under[--studio->under_count];
     studio->selected = under.piece[0] ? project_find(&studio->project, under.piece) : -1;
     studio->resource = under.resource[0] ? project_command_find(&studio->project, under.resource) : -1;
@@ -106,6 +117,7 @@ void studio_back(Studio *studio)
     studio->desk.focus = under.focus;
     if (under.focus >= 0) area = AREA_DESK;
     studio->desk.scroll = under.scroll;
+    studio->desk.rest = under.rest;
     studio->bar_shelf = under.shelf;
     studio->pending_op[0] = 0;
     studio->editing = false;
@@ -121,7 +133,7 @@ void studio_show_screen(Studio *studio)
     studio->desk.focus = -1;
     studio->desk.scroll = 0;
     studio->drag = DRAG_NONE;
-    studio->bar_shelf = studio->bar_back = studio->bar_placed = false;
+    studio->bar_shelf = studio->bar_back = studio->bar_placed = studio->bar_screens = studio->bar_when = false;
     studio->under_count = studio->screen_scroll = 0;
 }
 
@@ -154,6 +166,7 @@ void studio_deselect(Studio *studio) { select_piece(studio, -1); }
 void studio_row_leave(Studio *studio)
 {
     studio->desk.focus = -1;
+    studio->desk.scroll = studio->desk.rest;        /* a row cut off at the edge was brought into view */
     area = AREA_STAGE;         /* the arrows move the piece again */
 }
 
@@ -161,6 +174,7 @@ void studio_select(Studio *studio, int index) { select_piece(studio, index); }
 
 void studio_desk_focus(Studio *studio, int row)
 {
+    studio->bar_when = false;       /* a row of the desk is what gets the keys, so the desk is what shows */
     studio->desk.focus = row;
     area = AREA_DESK;
 }
@@ -269,7 +283,7 @@ void studio_placed(Studio *studio, int before, int scroll, bool shelf)
     studio->editing = false;
     studio->desk.focus = -1;
     studio->desk.scroll = 0;
-    studio->bar_shelf = studio->bar_placed = false;
+    studio->bar_shelf = studio->bar_placed = studio->bar_screens = false;
 }
 
 /* Place a starter at the centre of what the stage shows, selected. */
@@ -294,17 +308,63 @@ static void place(Studio *studio, int starter_index)
 
 /* ---- a model from a file --------------------------------------------- */
 
-bool looks_like_obj_path(const char *text, size_t length)
+/* Whether a line is a path that ends in this, in small or large letters. */
+static bool path_ends(const char *text, size_t length, const char *end)
 {
-    char path[1024];
+    char path[1024], full[1024];
     const char *newline = length ? memchr(text, '\n', length) : NULL;
     if (!length || length >= sizeof path || (newline && newline != text + length - 1)) return false;
     memcpy(path, text, length);
     path[length] = 0;
-    char full[1024];
     file_path_clean(path, full, sizeof full);
-    const size_t n = strlen(full);
-    return n > 4 && full[n - 4] == '.' && (full[n - 3] | 0x20) == 'o' && (full[n - 2] | 0x20) == 'b' && (full[n - 1] | 0x20) == 'j';
+    const size_t n = strlen(full), m = strlen(end);
+    bool same = n > m;
+    for (size_t i = 0; same && i < m; ++i) same = (full[n - m + i] >= 'A' && full[n - m + i] <= 'Z' ? full[n - m + i] + 32 : full[n - m + i]) == end[i];
+    return same;
+}
+
+bool looks_like_obj_path(const char *text, size_t length) { return path_ends(text, length, ".obj"); }
+
+bool looks_like_picture_path(const char *text, size_t length)
+{
+    return path_ends(text, length, ".png") || path_ends(text, length, ".jpg") || path_ends(text, length, ".jpeg") || path_ends(text, length, ".gif");
+}
+
+/* A resource read from a file takes the place of the one a piece names, wherever that is: one of its parts, or one of the
+ * screen's own. A piece that names none yet gets it as a part. */
+static void put_resource(Studio *studio, Piece *piece, const char *id, const char *resource)
+{
+    bool placed = false;
+    for (int k = 0; k < piece->part_count && !placed; ++k) {
+        char part[64];
+        command_op_id(piece->parts[k], NULL, 0, part, sizeof part);
+        if (strcmp(part, id)) continue;
+        free(piece->parts[k]);
+        piece->parts[k] = sj_dup(resource);
+        placed = true;
+    }
+    const int command = placed ? -1 : project_command_find(&studio->project, id);
+    if (command >= 0) placed = project_command_put(&studio->project, command, resource);
+    if (placed) return;
+    char *parts = piece_parts_json(piece);
+    SjBuffer list = {0};
+    sj_puts(&list, "[");
+    if (parts && strcmp(parts, "[]")) { sj_put(&list, parts + 1, strlen(parts) - 2); sj_puts(&list, ","); }
+    sj_puts(&list, resource);
+    sj_puts(&list, "]");
+    char *joined = sj_take(&list);
+    if (joined) piece_set_parts(piece, joined);
+    free(joined);
+    free(parts);
+}
+
+/* The first starter of an op, placed. False when it was not. */
+static bool place_op(Studio *studio, const char *op)
+{
+    const int count = studio->project.count;
+    for (int k = 0; k < starter_count(); ++k)
+        if (!strcmp(starter_at(k)->op, op)) { place(studio, k); break; }
+    return studio->project.count > count;
 }
 
 typedef struct ModelLoad { int piece; const char *base64; bool colored; } ModelLoad;
@@ -327,29 +387,7 @@ static void apply_model(Studio *studio, void *context)
     sj_puts(&out, "}");
     char *mesh = sj_take(&out);
     if (!mesh) return;
-    bool placed = false;
-    for (int k = 0; k < piece->part_count && !placed; ++k) {
-        char part[64];
-        command_op_id(piece->parts[k], NULL, 0, part, sizeof part);
-        if (strcmp(part, id)) continue;
-        free(piece->parts[k]);
-        piece->parts[k] = sj_dup(mesh);
-        placed = true;
-    }
-    const int command = placed ? -1 : project_command_find(&studio->project, id);
-    if (command >= 0) placed = project_command_put(&studio->project, command, mesh);
-    if (!placed) {
-        /* A Model with no mesh of its own yet: the file becomes its part. */
-        char *parts = piece_parts_json(piece);
-        SjBuffer list = {0};
-        sj_puts(&list, "[");
-        if (parts && strcmp(parts, "[]")) { sj_put(&list, parts + 1, strlen(parts) - 2); sj_puts(&list, ","); }
-        sj_puts(&list, mesh);
-        sj_puts(&list, "]");
-        char *joined = sj_take(&list);
-        if (joined) piece_set_parts(piece, joined);
-        free(joined); free(parts);
-    }
+    put_resource(studio, piece, id, mesh);
     char *quoted = sj_quote(id);
     char *fields = quoted ? sj_set(piece->fields, "mesh", quoted) : NULL;
     char *fitted = fields ? sj_set(fields, "distance", "0") : NULL;
@@ -408,12 +446,7 @@ bool model_load_obj(Studio *studio, const char *path)
     const int was_selected = studio->selected;
     if (!selected) project_copy(&before, &studio->project);
     if (!selected) {
-        int starter = -1;
-        for (int k = 0; k < starter_count() && starter < 0; ++k)
-            if (!strcmp(starter_at(k)->op, "model-view")) starter = k;
-        const int count = studio->project.count;
-        if (starter >= 0) place(studio, starter);
-        if (studio->project.count == count) { free(base64); project_clear(&before); return false; }
+        if (!place_op(studio, "model-view")) { free(base64); project_clear(&before); return false; }
     }
     studio->part = -1;
     ModelLoad load = {studio->selected, base64, colored};
@@ -439,9 +472,111 @@ bool model_load_obj(Studio *studio, const char *path)
     return ok;
 }
 
+/* ---- a picture from a file ------------------------------------------- */
+
+typedef struct PictureLoad { int piece; const char *base64; uint32_t width, height; bool placed; } PictureLoad;
+
+/* The Picture's image becomes the file. One placed for it is as high as the picture's shape asks for, and shows all of it. */
+static void apply_picture(Studio *studio, void *context)
+{
+    const PictureLoad *load = context;
+    Piece *piece = &studio->project.pieces[load->piece];
+    char id[64] = "";
+    char *named = sj_get(piece->fields, "image");
+    if (!named || !sj_string(named, id, sizeof id) || !id[0]) snprintf(id, sizeof id, "%.50s-picture", piece->id);
+    free(named);
+    SjBuffer out = {0};
+    sj_puts(&out, "{\"op\":\"image\",\"id\":");
+    sj_put_string(&out, id);
+    sj_puts(&out, ",\"base64\":");
+    sj_put_string(&out, load->base64);
+    sj_puts(&out, "}");
+    char *image = sj_take(&out);
+    if (!image) return;
+    put_resource(studio, piece, id, image);
+    free(image);
+    char *quoted = sj_quote(id), *fields = quoted ? sj_set(piece->fields, "image", quoted) : NULL;
+    if (fields && load->placed) {
+        static const char *const starters[] = {"fit", "alignX", "alignY", "nearest"};
+        for (size_t i = 0; fields && i < sizeof starters / sizeof *starters; ++i) {
+            char *plain = sj_set(fields, starters[i], NULL);
+            free(fields);
+            fields = plain;
+        }
+        const int middle = piece->y + piece->h / 2;
+        const ArgandCellSize whole = argand_picture_cells(load->width, load->height, (ArgandCellSize){0}, (uint32_t)piece->w);
+        piece->h = whole.rows < (uint32_t)studio->project.rows ? (int)whole.rows : studio->project.rows;
+        piece->y = (int)argand_kit_clamp(middle - piece->h / 2, 0, studio->project.rows - piece->h);
+    }
+    if (fields) piece_set_fields(piece, fields);
+    free(quoted);
+    free(fields);
+}
+
+bool picture_load(Studio *studio, const char *path)
+{
+    char why[600], full[1024];
+    size_t count = 0;
+    unsigned char *data = file_bytes(path, why, sizeof why, &count, full, sizeof full);
+    if (!data) { studio_status(studio, true, "%s", why); return false; }
+    const char *name = strrchr(full, '/') ? strrchr(full, '/') + 1 : full;
+    /* Read here first: the file's own fault says more than the scene's refusal of the command it would be in. */
+    ArgandPicture *picture = NULL;
+    ArgandPictureReport report;
+    if (argand_picture_decode((ArgandByteView){(const char *)data, count}, NULL, NULL, &picture, &report) != ARGAND_RESULT_OK) {
+        free(data);
+        studio_status(studio, true, "%s: %s", name, report.reason);
+        return false;
+    }
+    const ArgandPictureInfo info = argand_picture_info(picture);
+    argand_picture_release(picture);
+    char *base64 = base64_of(data, count);
+    free(data);
+    if (!base64) { studio_status(studio, true, "Out of memory."); return false; }
+    char *const held = studio->resource >= 0 && studio->resource < studio->project.command_count ? studio->project.commands[studio->resource] : NULL;
+    char op[32] = "", in[64] = "";
+    if (held) command_op_id(held, op, sizeof op, in, sizeof in);
+    bool ok;
+    if (!strcmp(op, "image")) {
+        /* The desk shows one of the screen's own images: it is that one's file. */
+        Row row = {.kind = ROW_VALUE, .resource = true, .value_kind = FIELD_STRING, .path = "base64", .label = "base64"};
+        char *quoted = sj_quote(base64);
+        ok = quoted && form_set(studio, &row, quoted);
+        free(quoted);
+    } else {
+        /* Into the selected Picture, or a new one from the shelf, which goes again if the file is refused. */
+        const bool selected = studio->selected >= 0 && studio->selected < studio->project.count &&
+                              !strcmp(studio->project.pieces[studio->selected].op, "image-view");
+        Project before = {0};
+        const int was_selected = studio->selected;
+        if (!selected) {
+            project_copy(&before, &studio->project);
+            if (!place_op(studio, "image-view")) { free(base64); project_clear(&before); return false; }
+        }
+        studio->part = -1;
+        PictureLoad load = {studio->selected, base64, info.width, info.height, !selected};
+        ok = stage_try(studio, apply_picture, &load, name);
+        if (!ok && !selected) {
+            project_clear(&studio->project);
+            studio->project = before;
+            studio->selected = was_selected;
+            stage_rebuild(studio);
+            history_push(&studio->history, &studio->project);
+        } else if (!selected) project_clear(&before);
+        if (ok) snprintf(in, sizeof in, "%s", studio->project.pieces[studio->selected].id);
+    }
+    free(base64);
+    if (!ok) return false;
+    char frames[40] = "";
+    if (info.frames > 1) snprintf(frames, sizeof frames, "%u frames of ", (unsigned)info.frames);
+    studio_status(studio, false, "%s: %s%u by %u pixels, %zu KiB, in %s.%s%s", name, frames, (unsigned)info.width, (unsigned)info.height, (count + 1023) / 1024, in,
+                  report.reason[0] ? " " : "", report.reason);
+    return true;
+}
+
 static void apply_remove(Studio *studio, void *context)
 {
-    (void)context;
+    int *const uses = context;
     /* Its resources leave with it: commands whose id begins "<id>-". */
     const Piece *piece = &studio->project.pieces[studio->selected];
     char prefix[64];
@@ -452,6 +587,7 @@ static void apply_remove(Studio *studio, void *context)
         free(name);
         if (!strncmp(id, prefix, strlen(prefix))) project_command_put(&studio->project, k, NULL);
     }
+    *uses = project_piece_renamed(&studio->project, piece->id, NULL);
     project_remove(&studio->project, studio->selected);
     studio->selected = -1;
 }
@@ -460,8 +596,12 @@ static void remove_piece(Studio *studio)
 {
     char name[sizeof studio->project.pieces[0].id];
     const int was = studio->selected;
+    int uses = 0;
     snprintf(name, sizeof name, "%s", studio->project.pieces[was].id);
-    if (stage_try(studio, apply_remove, NULL, "remove")) studio_status(studio, false, "%s is removed. Ctrl+Z brings it back.", name);
+    if (stage_try(studio, apply_remove, &uses, "remove")) {
+        if (uses) studio_status(studio, false, "%s is removed, with the %d way%s it started a move or gave data. Ctrl+Z brings it all back.", name, uses, uses == 1 ? "" : "s");
+        else studio_status(studio, false, "%s is removed. Ctrl+Z brings it back.", name);
+    }
     else studio->selected = was;
 }
 
@@ -539,9 +679,12 @@ void studio_undo(Studio *studio, bool redo)
     snprintf(share, sizeof share, "%s", studio->project.share);
     snprintf(share_date, sizeof share_date, "%s", studio->project.share_date);
     /* Undo leaves the state it is at, redo reaches the next: a component changed from the desk goes with it. */
-    const char *leaving = !redo && studio->history.at > 0 ? studio->history.states[studio->history.at - 1] : NULL;
+    char *state = redo ? NULL : history_text(&studio->history, 0), viewed[48] = "";
+    if (studio->project.screen_count) snprintf(viewed, sizeof viewed, "%s", studio->project.screens[studio->project.screen_at].id);
     const bool ok = redo ? history_redo(&studio->history, &studio->project) : history_undo(&studio->history, &studio->project);
-    if (ok) packs_history(studio, redo ? studio->history.states[studio->history.at - 1] : leaving, redo);
+    if (ok && redo) state = history_text(&studio->history, 0);
+    if (ok) packs_history(studio, state, redo);
+    free(state);
     snprintf(studio->project.share, sizeof studio->project.share, "%s", share);
     snprintf(studio->project.share_date, sizeof studio->project.share_date, "%s", share_date);
     if (!ok) { studio_status(studio, false, redo ? "Nothing to redo." : "Nothing to undo."); return; }
@@ -549,6 +692,7 @@ void studio_undo(Studio *studio, bool redo)
     studio->rebuild = true;
     studio->unsaved = studio->edited = true;
     studio->code_stale = true;
+    several_undone(studio, viewed);
     studio_status(studio, false, redo ? "Redone." : "Undone.");
 }
 
@@ -599,12 +743,13 @@ bool studio_open(Studio *studio, const char *path)
     studio_save_forget(studio);
     history_clear(&studio->history);
     history_push(&studio->history, &studio->project);
+    several_forget(studio);
     studio_show_screen(studio);
     studio->rebuild = true;
     studio->follow_due = true;
     studio->code_stale = true;
     studio->unsaved = studio->edited = false;
-    ak_story_set(studio->project.story, studio->now);
+    argand_kit_story_set(studio->project.story, studio->now);
     timeline_settle(studio);
     return true;
 }
@@ -745,6 +890,7 @@ static void opened_as_new(Studio *studio, const char *slug)
     studio_save_forget(studio);
     history_clear(&studio->history);
     history_push(&studio->history, &studio->project);
+    several_forget(studio);
     studio_show_screen(studio);
     studio->rebuild = true;
     studio->follow_due = true;
@@ -754,16 +900,16 @@ static void opened_as_new(Studio *studio, const char *slug)
     studio->playhead = studio->play_from = 0.0;
     studio->play_from_wall = studio->now;
     timeline_settle(studio);
-    ak_story_set(studio->project.story, studio->now);
+    argand_kit_story_set(studio->project.story, studio->now);
     studio_opened(studio);
-    studio_status(studio, false, "%s is open as a new screen; the sample itself stays as it is. Tab uses it; Escape or F2 comes back.", studio->project.name);
+    studio_status(studio, false, "%s is open as a new screen; the sample itself stays as it is. F2 uses it; Escape or F2 comes back.", studio->project.name);
 }
 
 void studio_export_to(Studio *studio, const char *directory)
 {
     char message[1400];
-    codegen_export(&studio->project, directory, message, sizeof message);
-#ifdef AK_WEB_PAGE
+    codegen_export_as(&studio->project, studio->export_mock, directory, message, sizeof message);
+#ifdef ARGAND_KIT_WEB_PAGE
     /* The page hands the directory over as one zip of its name (site/src/js/downloads.mjs). */
     char made[720];
     const int n = snprintf(made, sizeof made, "exported to %s", directory);
@@ -786,18 +932,26 @@ void studio_export_beside(const char *directory, char *out, size_t capacity)
 
 static void export_project(Studio *studio)
 {
+    /* What no connection brings has only mock data: whether the programs show it is for who exports them. */
+    if (flow_mocking(studio) && mock_alone(&studio->project, NULL, 0)) { studio_ask(studio, LEAVE_MOCK, ""); return; }
+    studio_export_go(studio, false);
+}
+
+void studio_export_go(Studio *studio, bool mock)
+{
+    studio->export_mock = mock;
     char directory[1000], base[600];
     snprintf(base, sizeof base, "%s", studio->file_given ? studio->file : studio->project.name);
     if (!studio->file_given)
         for (char *p = base; *p; ++p) *p = (char)((*p >= 'A' && *p <= 'Z') ? *p - 'A' + 'a' : strchr(" /\\:*?\"<>|", *p) ? '-' : *p);
     /* A file's own ending goes: design.argand.json and design.json both export to design-export. */
-    static const char *const endings[] = {".argand.json", ".nocturne.json", ".json"};  /* earlier */
+    static const char *const endings[] = {".argand.json", ".json"};
     for (size_t i = 0; i < sizeof endings / sizeof endings[0]; ++i) {
         const size_t n = strlen(base), e = strlen(endings[i]);
         if (n > e && !strcmp(base + n - e, endings[i])) { base[n - e] = 0; break; }
     }
     snprintf(directory, sizeof directory, "%s-export", base);
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
     /* Where it goes is said whole: the folder Argand Stage was started in is nowhere on the screen. */
     char from[400];
     if (directory[0] != '/' && getcwd(from, sizeof from)) snprintf(directory, sizeof directory, "%s/%.500s-export", strcmp(from, "/") ? from : "", base);
@@ -813,7 +967,11 @@ void studio_use_screen(Studio *studio, bool use)
 {
     studio->interact = use;
     studio->escape_taken = false;
-    studio_status(studio, false, use ? "Using the screen: keys, Tab and the pointer go to it. Escape or F2 comes back to the design." : "Back to the design. Tab uses the screen again.");
+    /* A project of several screens is used with its moves; one screen is what the stage plays already. */
+    const bool all = several_use(studio, use);
+    if (use && !all && studio->project.screen_count > 1) return;      /* why it cannot is said */
+    studio_status(studio, false, all ? "Using the screens: keys, Tab and the pointer go to them. Escape or F2 comes back to the design."
+                                 : use ? "Using the screen: keys, Tab and the pointer go to it. Escape or F2 comes back to the design." : "Back to the design. F2 uses the screen again.");
 }
 
 static void set_playing(Studio *studio, bool playing)
@@ -827,42 +985,56 @@ void studio_hold_still(Studio *studio) { if (studio->playing) set_playing(studio
 
 static void seek(Studio *studio, double seconds)
 {
-    studio->playhead = ak_clamp(seconds, 0.0, studio->project.seconds);
+    studio->playhead = argand_kit_clamp(seconds, 0.0, studio->project.seconds);
     studio->play_from = studio->playhead;
     studio->play_from_wall = studio->now;
 }
 
 /* ---- painting -------------------------------------------------------- */
 
-static int button(Studio *studio, const AkInk *ink, int x, int y, const char *label, int id, int data, bool on)
+static int button(Studio *studio, const ArgandKitInk *ink, int x, int y, const char *label, int id, int data, bool on)
 {
-    const AkStory *s = ak_now();
-    const int n = ak_measure(label, 0) + 2;
-    ak_fill(ink, x, y, n, 1, on ? ak_alpha(s->c, 0.92) : ak_alpha(s->raised, 0.9));
-    ak_text(ink, x + 1, y, label, on ? s->ink : s->text);
-    ak_hits_add(&studio->hits, ink, x, y, n, 1, id, data);
+    const ArgandKitStory *s = argand_kit_now();
+    const int n = argand_kit_measure(label, 0) + 2;
+    argand_kit_fill(ink, x, y, n, 1, on ? argand_kit_alpha(s->c, 0.92) : argand_kit_alpha(s->raised, 0.9));
+    argand_kit_text(ink, x + 1, y, label, on ? s->ink : s->text);
+    argand_kit_hits_add(&studio->hits, ink, x, y, n, 1, id, data);
     return n + 1;
 }
 
-/* Whether a text holds what the shelf's filter says, ignoring case. */
-static bool shelf_names(const Studio *studio, const char *text)
+bool studio_text_has(const char *text, const char *wanted)
 {
-    const char *f = studio->shelf_filter;
     for (const char *p = text ? text : ""; *p; ++p) {
         size_t k = 0;
-        while (f[k] && p[k] && (p[k] | 0x20) == (f[k] | 0x20)) ++k;
-        if (!f[k]) return true;
+        while (wanted[k] && p[k] && (p[k] | 0x20) == (wanted[k] | 0x20)) ++k;
+        if (!wanted[k]) return true;
     }
     return false;
 }
 
-/* Whether a starter answers the shelf's filter: its label, op, group or hint, ignoring case. */
-static bool shelf_matches(const Studio *studio, const Starter *starter)
+/* Whether a text holds what the shelf's filter says. */
+static bool shelf_names(const Studio *studio, const char *text) { return studio_text_has(text, studio->shelf_filter); }
+
+static bool shelf_says(const Studio *studio, const Starter *starter)
 {
-    if (!studio->shelf_filter[0]) return true;
     const char *fields[4] = {starter->label, starter->op, starter->group, starter->hint};
     for (int f = 0; f < 4; ++f) if (shelf_names(studio, fields[f])) return true;
     return false;
+}
+
+/* Whether a starter answers the shelf's filter: its label, op, group or hint. Where no starter does, the words the
+ * list of components has for each are asked: "photo" and "film" are pictures. */
+static bool shelf_matches(const Studio *studio, const Starter *starter)
+{
+    static char asked[sizeof studio->shelf_filter];
+    static bool by_words;
+    if (!studio->shelf_filter[0]) return true;
+    if (strcmp(asked, studio->shelf_filter)) {
+        snprintf(asked, sizeof asked, "%s", studio->shelf_filter);
+        by_words = true;
+        for (int i = 0; by_words && i < starter_count(); ++i) by_words = !shelf_says(studio, starter_at(i));
+    }
+    return by_words ? catalog_answers(starter->label, studio->shelf_filter) : shelf_says(studio, starter);
 }
 
 static bool shelf_shows(const Studio *studio, const Starter *starter, int group_index)
@@ -908,9 +1080,9 @@ static bool shelf_heading(const Studio *studio, const char *title, int bit, int 
     return !(studio->shelf_folded >> bit & 1u);
 }
 
-static void paint_catalog(Studio *studio, const AkInk *ink, int x, int w, int list_y, int list_h)
+static void paint_catalog(Studio *studio, const ArgandKitInk *ink, int x, int w, int list_y, int list_h)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
     shelf_row_count = 0;
     for (int g = 0; g < catalog_group_count(); ++g) {
@@ -953,17 +1125,17 @@ static void paint_catalog(Studio *studio, const AkInk *ink, int x, int w, int li
     for (int r = 0; r < shelf_row_count; ++r, ++row) {
         const ShelfRow *one = &shelf_rows[r];
         if (r > 0 && one->kind == LINE_HEADING) ++row;
-        if (row < list_y || row >= list_y + list_h) continue;
+        if (!argand_kit_hits_row(&studio->hits, ROWS_SHELF, &studio->shelf_scroll, row, list_y, list_h)) continue;
         if (one->kind == LINE_HEADING) {
             const bool folded = studio->shelf_folded >> one->data & 1u;
-            ak_glyph(ink, x + 2, row, folded ? "\xe2\x96\xb8" : "\xe2\x96\xbe", s->faint, none);
+            argand_kit_glyph(ink, x + 2, row, folded ? "\xe2\x96\xb8" : "\xe2\x96\xbe", s->faint, none);
             char upper[48];
             size_t k = 0;
             for (; one->label[k] && k + 1 < sizeof upper; ++k) upper[k] = (char)(one->label[k] >= 'a' && one->label[k] <= 'z' ? one->label[k] - 32 : one->label[k]);
             upper[k] = 0;
-            ak_spaced(ink, x + 4, row, upper, s->faint);
-            if (folded) ak_textf(ink, x + w - 4, row, s->faint, "%d", one->count);
-            ak_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF_GROUP, one->data);
+            argand_kit_spaced(ink, x + 4, row, upper, s->faint);
+            if (folded) argand_kit_textf(ink, x + w - 4, row, s->faint, "%d", one->count);
+            argand_kit_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF_GROUP, one->data);
             continue;
         }
         const BoardKind kind = one->kind == LINE_COMPONENT ? BOARD_COMPONENT : one->kind == LINE_ITEM ? BOARD_PACK : BOARD_GROUP;
@@ -974,41 +1146,41 @@ static void paint_catalog(Studio *studio, const AkInk *ink, int x, int w, int li
             index = first ? (int)(first - pack_item(0)) : -1;
         }
         const bool on = studio->look_open && studio->look_kind == kind && studio->look_index == index;
-        if (on) ak_fill(ink, x + 1, row, w - 2, 1, ak_alpha(s->c, 0.9));
+        if (on) argand_kit_fill(ink, x + 1, row, w - 2, 1, argand_kit_alpha(s->c, 0.9));
         /* A component wears the mark of its first look where that is one of the shelf's; a pack, a pack's. */
         const char *mark = "\xe2\x96\xa6";
         if (one->kind == LINE_COMPONENT) {
             CatalogLook first;
             if (catalog_looks(one->data, &first, 1) >= 1 && first.starter >= 0) mark = starter_at(first.starter)->mark;
         } else if (one->kind == LINE_ITEM) mark = "\xe2\x97\x86";
-        const AkType marked = {.fg = on ? s->ink : s->c, .max = 3};
-        ak_type(ink, x + 2, row, mark, &marked);
-        const AkType label = {.fg = on ? s->ink : s->text, .max = w - 12};
-        ak_type(ink, x + 6, row, one->label, &label);
-        if (one->kind != LINE_ITEM && one->count > 1) ak_textf(ink, x + w - 5, row, on ? s->ink : s->faint, "%3d", one->count);
-        ak_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1,
-                    one->kind == LINE_COMPONENT ? HIT_SHELF_COMPONENT : one->kind == LINE_ITEM ? HIT_SHELF_ITEM : HIT_SHELF_PACK, one->data);
+        const ArgandKitType marked = {.fg = on ? s->ink : s->c, .max = 3};
+        argand_kit_type(ink, x + 2, row, mark, &marked);
+        const ArgandKitType label = {.fg = on ? s->ink : s->text, .max = w - 12};
+        argand_kit_type(ink, x + 6, row, one->label, &label);
+        if (one->kind != LINE_ITEM && one->count > 1) argand_kit_textf(ink, x + w - 5, row, on ? s->ink : s->faint, "%3d", one->count);
+        argand_kit_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1,
+                            one->kind == LINE_COMPONENT ? HIT_SHELF_COMPONENT : one->kind == LINE_ITEM ? HIT_SHELF_ITEM : HIT_SHELF_PACK, one->data);
     }
 }
 
-static void paint_shelf(Studio *studio, const AkInk *ink, int x, int y, int w, int h)
+static void paint_shelf(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
-    ak_hits_add(&studio->hits, ink, x, y + 2, w, h - 2, HIT_SHELF_AREA, 0);   /* below the tabs */
+    argand_kit_hits_area(&studio->hits, ink, x, y + 2, w, h - 2, HIT_SHELF_AREA, 0);  /* below the tabs */
     /* The filter line. */
     const bool filtering = studio->shelf_filter[0] != 0;
-    if (studio->shelf_typing || filtering) ak_fill(ink, x + 1, y + 2, w - 2, 1, ak_alpha(studio->shelf_typing ? s->ink : s->raised, 0.9));
-    ak_glyph(ink, x + 2, y + 2, "/", studio->shelf_typing ? s->c : s->faint, none);
+    if (studio->shelf_typing || filtering) argand_kit_fill(ink, x + 1, y + 2, w - 2, 1, argand_kit_alpha(studio->shelf_typing ? s->ink : s->raised, 0.9));
+    argand_kit_glyph(ink, x + 2, y + 2, "/", studio->shelf_typing ? s->c : s->faint, none);
     if (filtering || studio->shelf_typing) {
-        const AkType typed = {.fg = s->bright, .max = w - 6};
-        const int n = ak_type(ink, x + 4, y + 2, studio->shelf_filter, &typed);
-        if (studio->shelf_typing && ((int)(ink->t * 2.0)) % 2 == 0) ak_glyph(ink, x + 4 + n, y + 2, "\xe2\x96\x8f", s->c, none);
+        const ArgandKitType typed = {.fg = s->bright, .max = w - 6};
+        const int n = argand_kit_type(ink, x + 4, y + 2, studio->shelf_filter, &typed);
+        if (studio->shelf_typing && ((int)(ink->t * 2.0)) % 2 == 0) argand_kit_glyph(ink, x + 4 + n, y + 2, "\xe2\x96\x8f", s->c, none);
     } else {
-        const AkType hint = {.fg = s->faint, .max = w - 6};
-        ak_type(ink, x + 4, y + 2, "type to filter", &hint);
+        const ArgandKitType hint = {.fg = s->faint, .max = w - 6};
+        argand_kit_type(ink, x + 4, y + 2, "type to filter", &hint);
     }
-    ak_hits_add(&studio->hits, ink, x + 1, y + 2, w - 2, 1, HIT_SHELF_FILTER, 0);
+    argand_kit_hits_add(&studio->hits, ink, x + 1, y + 2, w - 2, 1, HIT_SHELF_FILTER, 0);
     const int list_y = y + 4, list_h = h - 4;
     if (!filtering) { paint_catalog(studio, ink, x, w, list_y, list_h); return; }
     /* Keep the scroll within the list. */
@@ -1040,30 +1212,30 @@ static void paint_shelf(Studio *studio, const AkInk *ink, int x, int y, int w, i
             if (!matches) continue;
             if (shown) ++row;
             const bool folded = !filtering && (studio->shelf_folded >> group_index & 1u);
-            if (row >= list_y && row < list_y + list_h) {
-                ak_glyph(ink, x + 2, row, folded ? "\xe2\x96\xb8" : "\xe2\x96\xbe", s->faint, none);
-                ak_spaced(ink, x + 4, row, group, s->faint);
-                if (folded) ak_textf(ink, x + w - 4, row, s->faint, "%d", matches);
-                ak_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF_GROUP, group_index);
+            if (argand_kit_hits_row(&studio->hits, ROWS_SHELF, &studio->shelf_scroll, row, list_y, list_h)) {
+                argand_kit_glyph(ink, x + 2, row, folded ? "\xe2\x96\xb8" : "\xe2\x96\xbe", s->faint, none);
+                argand_kit_spaced(ink, x + 4, row, group, s->faint);
+                if (folded) argand_kit_textf(ink, x + w - 4, row, s->faint, "%d", matches);
+                argand_kit_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF_GROUP, group_index);
             }
             ++row;
             ++shown;
         }
         if (!shelf_shows(studio, starter, group_index)) continue;
-        if (row >= list_y && row < list_y + list_h) {
+        if (argand_kit_hits_row(&studio->hits, ROWS_SHELF, &studio->shelf_scroll, row, list_y, list_h)) {
             const bool on = studio->look_open && studio->look_kind == BOARD_STARTER && studio->look_index == i;
-            if (on) ak_fill(ink, x + 1, row, w - 2, 1, ak_alpha(s->c, 0.9));
-            const AkType mark = {.fg = on ? s->ink : s->c, .max = 3};
-            ak_type(ink, x + 2, row, starter->mark, &mark);
-            const AkType label = {.fg = on ? s->ink : s->text, .max = w - 8};
-            ak_type(ink, x + 6, row, starter->label, &label);
-            ak_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF, i);
+            if (on) argand_kit_fill(ink, x + 1, row, w - 2, 1, argand_kit_alpha(s->c, 0.9));
+            const ArgandKitType mark = {.fg = on ? s->ink : s->c, .max = 3};
+            argand_kit_type(ink, x + 2, row, starter->mark, &mark);
+            const ArgandKitType label = {.fg = on ? s->ink : s->text, .max = w - 8};
+            argand_kit_type(ink, x + 6, row, starter->label, &label);
+            argand_kit_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF, i);
         }
         ++row;
     }
     if (!filtering || pack_matches) {
         if (shown) ++row;
-        if (row >= list_y && row < list_y + list_h) ak_spaced(ink, x + 4, row, "PACKS", s->faint);
+        if (row >= list_y && row < list_y + list_h) argand_kit_spaced(ink, x + 4, row, "PACKS", s->faint);
         ++row;
         for (int g = 0; g < (filtering ? 1 : pack_group_count()); ++g) {
             int components = 0;
@@ -1072,12 +1244,12 @@ static void paint_shelf(Studio *studio, const AkInk *ink, int x, int y, int w, i
             if (filtering) snprintf(label, sizeof label, "%d ready component%s", pack_matches, pack_matches == 1 ? "" : "s");
             else if (first) snprintf(label, sizeof label, "%s", first->pack_title);
             else continue;
-            if (row >= list_y && row < list_y + list_h) {
-                ak_glyph(ink, x + 2, row, "\xe2\x96\xa6", s->c, none);
-                const AkType name = {.fg = s->text, .max = w - 12};
-                ak_type(ink, x + 6, row, label, &name);
-                if (!filtering) ak_textf(ink, x + w - 5, row, s->faint, "%3d", components);
-                ak_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF_PACK, filtering ? -1 : g);
+            if (argand_kit_hits_row(&studio->hits, ROWS_SHELF, &studio->shelf_scroll, row, list_y, list_h)) {
+                argand_kit_glyph(ink, x + 2, row, "\xe2\x96\xa6", s->c, none);
+                const ArgandKitType name = {.fg = s->text, .max = w - 12};
+                argand_kit_type(ink, x + 6, row, label, &name);
+                if (!filtering) argand_kit_textf(ink, x + w - 5, row, s->faint, "%3d", components);
+                argand_kit_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF_PACK, filtering ? -1 : g);
             }
             ++row;
             ++shown;
@@ -1086,62 +1258,76 @@ static void paint_shelf(Studio *studio, const AkInk *ink, int x, int y, int w, i
         for (int i = 0; filtering && i < pack_item_count(); ++i) {
             const PackItem *item = pack_item(i);
             if (!shelf_names(studio, item->title)) continue;
-            if (row >= list_y && row < list_y + list_h) {
+            if (argand_kit_hits_row(&studio->hits, ROWS_SHELF, &studio->shelf_scroll, row, list_y, list_h)) {
                 const bool on = studio->look_open && studio->look_kind == BOARD_PACK && studio->look_index == i;
-                if (on) ak_fill(ink, x + 1, row, w - 2, 1, ak_alpha(s->c, 0.9));
-                const AkType name = {.fg = on ? s->ink : s->text, .max = w - 10};
-                ak_type(ink, x + 8, row, item->title, &name);
-                ak_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF_ITEM, i);
+                if (on) argand_kit_fill(ink, x + 1, row, w - 2, 1, argand_kit_alpha(s->c, 0.9));
+                const ArgandKitType name = {.fg = on ? s->ink : s->text, .max = w - 10};
+                argand_kit_type(ink, x + 8, row, item->title, &name);
+                argand_kit_hits_add(&studio->hits, ink, x + 1, row, w - 2, 1, HIT_SHELF_ITEM, i);
             }
             ++row;
         }
     }
     if (filtering && !shown) {
-        const AkType quiet = {.fg = s->faint, .max = w - 4};
-        ak_type(ink, x + 2, list_y, "Nothing by that name.", &quiet);
+        const ArgandKitType quiet = {.fg = s->faint, .max = w - 4};
+        argand_kit_type(ink, x + 2, list_y, "Nothing by that name.", &quiet);
     }
 }
 
 /* The bar: tabs (the shelf, and the screen or the selection), then the shelf or the configurator, and under either the
  * pieces of the screen, so that choosing one does not put the others out of sight. */
-static void paint_bar(Studio *studio, const AkInk *ink, int x, int y, int w, int h)
+static void paint_bar(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h)
 {
-    const AkStory *s = ak_now();
-    ak_glass(ink, x, y, w, h, s->deep, 0.80);
-    const bool shelf = studio->bar_shelf || studio->shelf_typing, placed = !shelf && studio->bar_placed;
-    if (!placed) {          /* the list at the foot is the same one, in short */
+    const ArgandKitStory *s = argand_kit_now();
+    argand_kit_glass(ink, x, y, w, h, s->deep, 0.80);
+    const bool shelf = studio->bar_shelf || studio->shelf_typing, placed = !shelf && studio->bar_placed, screens = !shelf && !placed && studio->bar_screens, when = !shelf && !placed && !screens && studio->bar_when;
+    if (!placed && !screens && !when) { /* the list at the foot is the same one, in short */
+        argand_kit_hits_section(&studio->hits, ROWS_PIECES);
         pieces_paint(studio, ink, x, y, w, h, HIT_LAYER, HIT_LAYERS_ALL, HIT_LAYERS_AREA);
         h -= pieces_height(studio, h);
     }
+    argand_kit_hits_section(&studio->hits, SECTION_BAR);
     /* What a person does with each: put components on the screen, and change what is chosen. The words never change; what
      * the details are of is the first line inside. */
-    char count[24];
-    snprintf(count, sizeof count, studio->project.count ? "PLACED %d" : "PLACED", studio->project.count);
-    const char *tabs[3] = {"BUILD", "DETAILS", count};
-    int tx = x + 1;
-    for (int i = 0; i < 3; ++i) {
-        char tab[96];
-        snprintf(tab, sizeof tab, " %s ", tabs[i]);
-        const bool on = i == (shelf ? 0 : placed ? 2 : 1);
-        const int room = x + w - 1 - tx, n = ak_measure(tab, 0) < room ? ak_measure(tab, 0) : room;
+    char tabs[5][32];
+    /* One line of them: without the room round the words, and then without the numbers, where the bar is narrow. */
+    int taken = 0, room = 1;
+    for (int way = 0; way < 3; ++way) {
+        const char *const names[5] = {"BUILD", "DETAILS", "PLACED", "SCREENS", "WHEN"};
+        const int numbers[5] = {0, 0, studio->project.count, studio->project.screen_count > 1 ? studio->project.screen_count : 0, 0};
+        room = way == 0;
+        taken = 4;
+        for (int i = 0; i < 5; ++i) {
+            if (numbers[i] && way < 2) snprintf(tabs[i], sizeof tabs[i], "%*s%s %d%*s", room, "", names[i], numbers[i], room, "");
+            else snprintf(tabs[i], sizeof tabs[i], "%*s%s%*s", room, "", names[i], room, "");
+            taken += argand_kit_measure(tabs[i], 0);
+        }
+        if (taken <= w - 2) break;
+    }
+    for (int i = 0, tx = x + 2 - room; i < 5; ++i) {
+        const bool on = i == (shelf ? 0 : placed ? 2 : screens ? 3 : when ? 4 : 1);
+        const int left = x + w - 1 - tx, n = argand_kit_measure(tabs[i], 0) < left ? argand_kit_measure(tabs[i], 0) : left;
         if (n < 3) break;
-        ak_fill(ink, tx, y + 1, n, 1, on ? ak_alpha(s->c, 0.92) : ak_alpha(s->raised, 0.9));
-        const AkType words = {.fg = on ? s->ink : s->text, .max = n};
-        ak_type(ink, tx, y + 1, tab, &words);
-        ak_hits_add(&studio->hits, ink, tx, y + 1, n, 1, HIT_BAR_TAB, i);
+        argand_kit_fill(ink, tx, y + 1, n, 1, on ? argand_kit_alpha(s->c, 0.92) : argand_kit_alpha(s->raised, 0.9));
+        const ArgandKitType words = {.fg = on ? s->ink : s->text, .max = n};
+        argand_kit_type(ink, tx, y + 1, tabs[i], &words);
+        argand_kit_hits_add(&studio->hits, ink, tx, y + 1, n, 1, HIT_BAR_TAB, i);
         tx += n + 1;
     }
     if (shelf) { paint_shelf(studio, ink, x, y, w, h); return; }
+    if (screens) { several_tab_paint(studio, ink, x, y + 3, w, h - 3); return; }
+    if (when) { several_when_paint(studio, ink, x, y + 3, w, h - 3); return; }
     if (placed) { pieces_tab_paint(studio, ink, x, y + 3, w, h - 3, HIT_PLACED, HIT_PLACED_AREA); return; }
-    ak_hits_add(&studio->hits, ink, x, y + 2, w, h - 2, HIT_DESK, 0);
+    argand_kit_hits_area(&studio->hits, ink, x, y + 2, w, h - 2, HIT_DESK, 0);
     desk_paint(studio, ink, x, y + 3, w, h - 3);
     /* The heading of a piece's details is its name, typed over where it stands. */
     if (studio->selected >= 0 && studio->selected < studio->project.count && studio->part < 0) {
         const char *offer = "rename";
         if (studio->pieces.naming) (void)piece_name_paint(studio, ink, x + 2, y + 3, w - 4, s->bright);
-        else if (w >= 4 + ak_measure(studio->project.pieces[studio->selected].id, 0) + 2 + ak_measure(studio->project.pieces[studio->selected].op, 0) + 2 + 6)
-            ak_text(ink, x + w - 2 - ak_measure(offer, 0), y + 3, offer, s->c);
-        ak_hits_add(&studio->hits, ink, x + 1, y + 3, w - 2, 1, HIT_PIECE_NAME, 0);
+        else if (w >= 4 + argand_kit_measure(studio->project.pieces[studio->selected].id, 0) + 2 + argand_kit_measure(studio->project.pieces[studio->selected].op, 0) + 2 + 6)
+            argand_kit_text(ink, x + w - 2 - argand_kit_measure(offer, 0), y + 3, offer, s->c);
+        argand_kit_hits_section(&studio->hits, SECTION_BAR);          /* above the rows that were drawn before it */
+        argand_kit_hits_add(&studio->hits, ink, x + 1, y + 3, w - 2, 1, HIT_PIECE_NAME, 0);
     }
 }
 
@@ -1155,14 +1341,14 @@ static ArgandRgba parse_color(const char *text, ArgandRgba fallback)
 /* The design is drawn at one cell per cell. When it is larger than the stage
  * the stage shows part of it, from (pan_x, pan_y), with scroll bars on the
  * canvas edges and the visible ranges written under it. */
-static void paint_stage(Studio *studio, const AkInk *ink, int x, int y, int w, int h)
+static void paint_stage(Studio *studio, const ArgandKitInk *ink, int x, int y, int w, int h)
 {
-    const AkStory *s = ak_now();
+    const ArgandKitStory *s = argand_kit_now();
     const ArgandRgba none = {0, 0, 0, 0};
     const Project *project = &studio->project;
     studio->stage_x = x; studio->stage_y = y; studio->stage_w = w; studio->stage_h = h;
-    const AkInk clip = ak_sub(ink, x, y, w, h);
-    ak_hits_add(&studio->hits, &clip, 0, 0, w, h, HIT_STAGE, 0);
+    const ArgandKitInk clip = argand_kit_sub(ink, x, y, w, h);
+    argand_kit_hits_area(&studio->hits, &clip, 0, 0, w, h, HIT_STAGE, 0);
 
     /* Room for the canvas: rulers above and to the left, a line of ranges below. */
     const int room_w = w - 6 > 4 ? w - 6 : 4, room_h = h - 4 > 2 ? h - 4 : 2;
@@ -1180,64 +1366,67 @@ static void paint_stage(Studio *studio, const AkInk *ink, int x, int y, int w, i
     const bool wide = project->columns > vc, tall = project->rows > vr;
 
     /* The mat the canvas rests on, with rulers in design cells. */
-    ak_glass(&clip, lx - 4, ly - 2, vc + 7, vr + 4, s->deep, 0.55);
+    argand_kit_glass(&clip, lx - 4, ly - 2, vc + 7, vr + 4, s->deep, 0.55);
     for (int i = (studio->pan_x / 10 + 1) * 10; i < studio->pan_x + vc; i += 10)
-        if (i - studio->pan_x + 1 + ak_measure("0000", 0) <= vc) ak_textf(&clip, ox + i + 1, ly - 2, s->faint, "%d", i);
+        if (i - studio->pan_x + 1 + argand_kit_measure("0000", 0) <= vc) argand_kit_textf(&clip, ox + i + 1, ly - 2, s->faint, "%d", i);
     for (int j = studio->pan_y; j < studio->pan_y + vr; ++j)
-        if (j % 5 == 0) ak_textf(&clip, lx - 4, oy + j, s->faint, "%3d", j);
-    const AkFrame edge = {.line = s->line};
-    ak_frame(&clip, lx - 1, ly - 1, vc + 2, vr + 2, &edge);
+        if (j % 5 == 0) argand_kit_textf(&clip, lx - 4, oy + j, s->faint, "%3d", j);
+    const ArgandKitFrame edge = {.line = s->line};
+    argand_kit_frame(&clip, lx - 1, ly - 1, vc + 2, vr + 2, &edge);
     for (int i = studio->pan_x + (studio->pan_x & 1); i <= studio->pan_x + vc; i += 2)
-        ak_glyph(&clip, ox + i, ly - 1, i % 10 == 0 ? "\xe2\x94\xac" : "\xe2\x94\x80", i % 10 == 0 ? s->dim : s->line, none);
+        argand_kit_glyph(&clip, ox + i, ly - 1, i % 10 == 0 ? "\xe2\x94\xac" : "\xe2\x94\x80", i % 10 == 0 ? s->dim : s->line, none);
 
-    const AkInk view = ak_sub(&clip, lx, ly, vc, vr);
-    ak_clear(&view, 0, 0, vc, vr, parse_color(project->background, s->ink));
-    if (studio->frame) ak_blit(&view, -studio->pan_x, -studio->pan_y, project->columns, project->rows, studio->frame, 1.0);
+    const ArgandKitInk view = argand_kit_sub(&clip, lx, ly, vc, vr);
+    argand_kit_clear(&view, 0, 0, vc, vr, parse_color(project->background, s->ink));
+    if (studio->frame) argand_kit_blit(&view, -studio->pan_x, -studio->pan_y, project->columns, project->rows, studio->frame, 1.0);
 
     /* Scroll bars on the canvas edges, when there is more than the view. */
     if (wide) {
         const int len = vc * vc / project->columns > 1 ? vc * vc / project->columns : 1;
         const int at = (int)((double)studio->pan_x / (double)(project->columns - vc) * (vc - len) + 0.5);
         for (int i = 0; i < vc; ++i)
-            ak_glyph(&clip, lx + i, ly + vr, i >= at && i < at + len ? "\xe2\x94\x81" : "\xe2\x94\x80", i >= at && i < at + len ? s->c : s->line, none);
+            argand_kit_glyph(&clip, lx + i, ly + vr, i >= at && i < at + len ? "\xe2\x94\x81" : "\xe2\x94\x80", i >= at && i < at + len ? s->c : s->line, none);
     }
     if (tall) {
         const int len = vr * vr / project->rows > 1 ? vr * vr / project->rows : 1;
         const int at = (int)((double)studio->pan_y / (double)(project->rows - vr) * (vr - len) + 0.5);
         for (int j = 0; j < vr; ++j)
-            ak_glyph(&clip, lx + vc, ly + j, j >= at && j < at + len ? "\xe2\x94\x83" : "\xe2\x94\x82", j >= at && j < at + len ? s->c : s->line, none);
+            argand_kit_glyph(&clip, lx + vc, ly + j, j >= at && j < at + len ? "\xe2\x94\x83" : "\xe2\x94\x82", j >= at && j < at + len ? s->c : s->line, none);
     }
-    if (wide || tall) {
+    const int named = studio->interact ? 0 : several_names(studio, &clip, lx - 1, ly + vr + 1, w - lx);
+    if ((wide || tall) && w - lx - named > 40) {
         char shown[160];
         snprintf(shown, sizeof shown, "showing columns %d\xe2\x80\x93%d of %d, rows %d\xe2\x80\x93%d of %d \xc2\xb7 wheel, shift+wheel or right-drag to pan",
                  studio->pan_x, studio->pan_x + vc - 1, project->columns, studio->pan_y, studio->pan_y + vr - 1, project->rows);
-        const AkType quiet = {.fg = s->dim, .max = w - lx};
-        ak_type(&clip, lx - 1, ly + vr + 1, shown, &quiet);
+        const ArgandKitType quiet = {.fg = s->dim, .max = w - lx - (named ? named + 2 : 0)};
+        argand_kit_type(&clip, lx - 1 + (named ? named + 2 : 0), ly + vr + 1, shown, &quiet);
     }
 
-    if (studio->interact) {
-        const AkFrame live = {.line = s->c, .line_to = s->b, .sheen = ak_alpha(s->bright, 0.9), .sheen_at = ink->t * 0.12};
-        ak_frame(&clip, lx - 1, ly - 1, vc + 2, vr + 2, &live);
+    if (studio->interact || several_peeks(studio)) {
+        const ArgandKitFrame live = {.line = s->c, .line_to = s->b, .sheen = argand_kit_alpha(s->bright, 0.9), .sheen_at = ink->t * 0.12};
+        argand_kit_frame(&clip, lx - 1, ly - 1, vc + 2, vr + 2, &live);
         return;
     }
 
     /* Marks over the design: clipped to the view and the cell round it (frames sit outside a piece). */
-    const AkInk marks = ak_sub(&clip, lx - 1, ly - 2, vc + 2, vr + 3);
+    const ArgandKitInk marks = argand_kit_sub(&clip, lx - 1, ly - 2, vc + 2, vr + 3);
     const int mx = ox - (lx - 1), my = oy - (ly - 2);       /* design (0, 0) in marks */
+
+    several_hidden(studio, &marks, mx, my);
 
     /* Guides appear while an edge is being pulled onto something. */
     if (studio->drag == DRAG_MOVE || studio->drag == DRAG_RESIZE) {
         if (studio->guide_x_on)
-            for (int j = 0; j < project->rows; ++j) ak_glyph(&marks, mx + studio->guide_x - (studio->guide_x == project->columns), my + j, "\xe2\x94\x8a", ak_alpha(s->b, 0.9), none);
+            for (int j = 0; j < project->rows; ++j) argand_kit_glyph(&marks, mx + studio->guide_x - (studio->guide_x == project->columns), my + j, "\xe2\x94\x8a", argand_kit_alpha(s->b, 0.9), none);
         if (studio->guide_y_on)
-            for (int i = 0; i < project->columns; ++i) ak_glyph(&marks, mx + i, my + studio->guide_y - (studio->guide_y == project->rows), "\xe2\x94\x84", ak_alpha(s->b, 0.9), none);
+            for (int i = 0; i < project->columns; ++i) argand_kit_glyph(&marks, mx + i, my + studio->guide_y - (studio->guide_y == project->rows), "\xe2\x94\x84", argand_kit_alpha(s->b, 0.9), none);
     }
 
     if (studio->hover >= 0 && studio->hover != studio->selected && studio->hover < project->count && studio->drag == DRAG_NONE) {
         int box[4];
         piece_box(studio, &project->pieces[studio->hover], box);
-        const AkFrame hover = {.line = ak_alpha(s->dim, 0.9)};
-        ak_frame(&marks, mx + box[0] - 1, my + box[1] - 1, box[2] + 2, box[3] + 2, &hover);
+        const ArgandKitFrame hover = {.line = argand_kit_alpha(s->dim, 0.9)};
+        argand_kit_frame(&marks, mx + box[0] - 1, my + box[1] - 1, box[2] + 2, box[3] + 2, &hover);
     }
 
     if (studio->selected >= 0 && studio->selected < project->count) {
@@ -1247,12 +1436,12 @@ static void paint_stage(Studio *studio, const AkInk *ink, int x, int y, int w, i
         const double target[4] = {mx + at[0] - 1, my + at[1] - 1, at[2] + 2, at[3] + 2};
         int box[4];
         for (int k = 0; k < 4; ++k) {
-            if (studio->drag == DRAG_MOVE || studio->drag == DRAG_RESIZE || studio->drag == DRAG_PAN) ak_spring_set(&studio->sel[k], target[k], 0.06, ink->now);
-            else ak_spring_to(&studio->sel[k], target[k], ink->now);
-            box[k] = (int)floor(ak_spring_at(&studio->sel[k], ink->now) + 0.5);
+            if (studio->drag == DRAG_MOVE || studio->drag == DRAG_RESIZE || studio->drag == DRAG_PAN) argand_kit_spring_set(&studio->sel[k], target[k], 0.06, ink->now);
+            else argand_kit_spring_to(&studio->sel[k], target[k], ink->now);
+            box[k] = (int)floor(argand_kit_spring_at(&studio->sel[k], ink->now) + 0.5);
         }
-        const AkFrame chosen = {.line = s->c, .line_to = s->b, .sheen = ak_alpha(s->bright, 0.95), .sheen_at = ink->t * 0.25, .sheen_width = 0.16};
-        ak_frame(&marks, box[0], box[1], box[2], box[3], &chosen);
+        const ArgandKitFrame chosen = {.line = s->c, .line_to = s->b, .sheen = argand_kit_alpha(s->bright, 0.95), .sheen_at = ink->t * 0.25, .sheen_width = 0.16};
+        argand_kit_frame(&marks, box[0], box[1], box[2], box[3], &chosen);
         /* Eight handles: corners and edge midpoints. They are drawn where the
          * frame is gliding, and hit where it is going, so a press never lands
          * on a handle that is still on its way. */
@@ -1266,7 +1455,7 @@ static void paint_stage(Studio *studio, const AkInk *ink, int x, int y, int w, i
                 if (i == 1 && j == 1) continue;
                 const int from = j == 1 && i == 2 ? tx[i] : tx[i] > 0 ? tx[i] - 1 : 0, to = j == 1 && i == 0 ? tx[i] : tx[i] < vc + 1 ? tx[i] + 1 : vc + 1;
                 const bool shown = tx[i] >= 0 && tx[i] < vc + 2 && ty[j] >= 0 && ty[j] < vr + 3 && (i != 1 || tb[2] >= 7) && (j != 1 || tb[3] >= 4);
-                if (shown) ak_hits_add(&studio->hits, &marks, from, ty[j], to - from + 1, 1, HIT_HANDLE, k);
+                if (shown) argand_kit_hits_area(&studio->hits, &marks, from, ty[j], to - from + 1, 1, HIT_HANDLE, k);
                 ++k;
             }
         int handle = 0;
@@ -1274,16 +1463,16 @@ static void paint_stage(Studio *studio, const AkInk *ink, int x, int y, int w, i
             for (int i = 0; i < 3; ++i) {
                 if (i == 1 && j == 1) continue;
                 if ((i == 1 && tb[2] < 7) || (j == 1 && tb[3] < 4)) { ++handle; continue; }
-                ak_glyph(&marks, hx[i], hy[j], "\xe2\x97\x86", s->bright, none);
+                argand_kit_glyph(&marks, hx[i], hy[j], "\xe2\x97\x86", s->bright, none);
                 const bool shown = tx[i] >= 0 && tx[i] < vc + 2 && ty[j] >= 0 && ty[j] < vr + 3;
-                if (shown) ak_hits_add(&studio->hits, &marks, tx[i], ty[j], 1, 1, HIT_HANDLE, handle);
+                if (shown) argand_kit_hits_area(&studio->hits, &marks, tx[i], ty[j], 1, 1, HIT_HANDLE, handle);
                 ++handle;
             }
         char tag[96];
         snprintf(tag, sizeof tag, " %s  %d\xc3\x97%d  at %d,%d ", piece->id, at[2], at[3], at[0], at[1]);
         const int tag_y = box[1] > 0 ? box[1] - 1 : box[1] + box[3];
-        ak_fill(&marks, box[0] + 1, tag_y, ak_measure(tag, 0), 1, ak_alpha(s->c, 0.94));
-        ak_text(&marks, box[0] + 1, tag_y, tag, s->ink);
+        argand_kit_fill(&marks, box[0] + 1, tag_y, argand_kit_measure(tag, 0), 1, argand_kit_alpha(s->c, 0.94));
+        argand_kit_text(&marks, box[0] + 1, tag_y, tag, s->ink);
     }
 }
 
@@ -1297,7 +1486,7 @@ static size_t code_fit(const char *p, size_t n, int width)
         while (k + step < n && ((unsigned char)p[k + step] & 0xc0) == 0x80) ++step;
         char letter[8] = "";
         if (step < sizeof letter) memcpy(letter, p + k, step);
-        const int cells = step == 1 ? 1 : ak_measure(letter, 0);
+        const int cells = step == 1 ? 1 : argand_kit_measure(letter, 0);
         if (k && used + cells > width) break;
         used += cells;
         k += step;
@@ -1328,27 +1517,27 @@ static int code_last_page(const char *code, int width, int room)
     return first < lines ? first : lines > 0 ? lines - 1 : 0;
 }
 
-static void paint_sheet(Studio *studio, const AkInk *ink, int w, int h, double open)
+static void paint_sheet(Studio *studio, const ArgandKitInk *ink, int w, int h, double open)
 {
-    const AkStory *s = ak_now();
-    const int sw = w * 11 / 20, sx = w - (int)(sw * ak_smooth(open) + 0.5), sy = 3, sh = h - 5;
+    const ArgandKitStory *s = argand_kit_now();
+    const int sw = w * 11 / 20, sx = w - (int)(sw * argand_kit_smooth(open) + 0.5), sy = 3, sh = h - 5;
     if (sx >= w) return;
-    ak_glass(ink, sx, sy, sw, sh, s->deep, 0.95);
-    ak_hits_add(&studio->hits, ink, sx, sy, sw, sh, HIT_SHEET, 0);
-    const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.5), .sheen = ak_alpha(s->bright, 0.7), .sheen_at = ink->t * 0.05};
-    ak_frame(ink, sx, sy, sw + 1, sh, &frame);
+    argand_kit_glass(ink, sx, sy, sw, sh, s->deep, 0.95);
+    argand_kit_hits_area(&studio->hits, ink, sx, sy, sw, sh, HIT_SHEET, 0);
+    const ArgandKitFrame frame = {.line = s->line, .line_to = argand_kit_mix(s->line, s->c, 0.5), .sheen = argand_kit_alpha(s->bright, 0.7), .sheen_at = ink->t * 0.05};
+    argand_kit_frame(ink, sx, sy, sw + 1, sh, &frame);
     int x = sx + 3;
-    x += ak_spaced(ink, x, sy + 1, "CODE", s->dim) + 3;
+    x += argand_kit_spaced(ink, x, sy + 1, "CODE", s->dim) + 3;
     for (int i = 0; i < LANG_COUNT; ++i) x += button(studio, ink, x, sy + 1, language_labels[i], HIT_LANG, i, i == studio->language);
     if (studio->code_stale || !studio->code) {
         free(studio->code);
-        studio->code = codegen(&studio->project, studio->language);
+        studio->code = codegen_shown(&studio->project, studio->language);
         studio->code_stale = false;
         studio->code_width = 0;         /* measured again below */
     }
     if (!studio->code) {
-        const AkType quiet = {.fg = s->dim, .max = sw - 8};
-        ak_type(ink, sx + 4, sy + 4, "The program could not be written: the screen does not compile.", &quiet);
+        const ArgandKitType quiet = {.fg = s->dim, .max = sw - 8};
+        argand_kit_type(ink, sx + 4, sy + 4, "The program could not be written: the screen does not compile.", &quiet);
         return;
     }
     /* A line longer than the view goes on in the next row, without a number. */
@@ -1365,19 +1554,21 @@ static void paint_sheet(Studio *studio, const AkInk *ink, int w, int h, double o
         const char *end = strchr(p, '\n');
         const size_t n = end ? (size_t)(end - p) : strlen(p);
         if (number >= studio->code_scroll) {
-            ak_textf(ink, sx + 2, row, s->faint, "%4d", number + 1);
+            argand_kit_textf(ink, sx + 2, row, s->faint, "%4d", number + 1);
             size_t at = 0;
             do {
                 const size_t take = code_fit(p + at, n - at, width);
-                ak_code(ink, sx + 8, row++, p + at, take, width);
+                argand_kit_code(ink, sx + 8, row++, p + at, take, width);
                 at += take;
             } while (at < n && row < sy + 3 + room);
         }
         ++number;
         p += n + (end ? 1 : 0);
     }
-    const AkType hint = {.fg = s->text, .max = sw - 6};
-    ak_type(ink, sx + 3, sy + sh - 2, "esc closes \xc2\xb7 \xe2\x86\x90 \xe2\x86\x92 language \xc2\xb7 \xe2\x86\x91 \xe2\x86\x93 pages move", &hint);
+    static const char keys[] = "esc closes \xc2\xb7 \xe2\x86\x90 \xe2\x86\x92 language \xc2\xb7 \xe2\x86\x91 \xe2\x86\x93 pages move";
+    const ArgandKitType hint = {.fg = s->text, .max = sw - 6};
+    argand_kit_type(ink, sx + 3, sy + sh - 2, keys, &hint);
+    argand_kit_key_hints(&studio->hits, ink, sx + 3, sy + sh - 2, keys);
 }
 
 /* What the help says: what a person does, and what it does. The descriptions are plain ASCII: they are wrapped by
@@ -1413,7 +1604,14 @@ static const char *const help_lines[][2] = {
     {"l  or  Layers", "all the pieces on a sheet, the front one first"},
     {"ctrl+d  delete", "duplicate; remove the selected piece"},
     {"escape", "leave one thing: what is typed, dragged or open, then what is selected"},
-    {"tab  f2", "use the screen (keys, tab, pointer go to it); escape or f2 comes back"},
+    {"tab  shift+tab", "go through all that can be clicked; enter clicks it (menu: off)"},
+    {"f2", "use the screen (keys, tab, pointer go to it); escape or f2 comes back"},
+    {"screens", "the screens of the project: a new one, a copy, one from another project; < and > go to the one before and after"},
+    {"s", "the map of the moves between the screens: enter opens one, n makes one, p plays it"},
+    {"d", "the data the screens share: where it comes from, and mock data, which makes it up"},
+    {"when", "when the chosen part shows, how it comes and goes, where using it leads, and the data it shares"},
+    {"=  on a row", "take the value from the shared data, or from a part of another screen; delete puts back its own"},
+    {"h", "outline the parts that are hidden now, or leave them out"},
     {"c", "the code sheet: the program this screen is"},
     {"ctrl+s  ctrl+e", "save to the library; export applications"},
     {"ctrl+z  ctrl+y", "undo; redo"},
@@ -1437,7 +1635,7 @@ static int help_piece(const char *text, int width, const char **next)
         int n = 1;
         while (n < 7 && ((unsigned char)text[end + n] & 0xc0) == 0x80) ++n;
         memcpy(one, text + end, (size_t)n);
-        const int wide = ak_measure(one, 0);
+        const int wide = argand_kit_measure(one, 0);
         if (text[end] == ' ') space = end;
         if (cells + wide > width && end > 0) break;
         cells += wide;
@@ -1454,51 +1652,58 @@ static int help_piece(const char *text, int width, const char **next)
 /* The help: every entry whole, its description wrapped inside the box, on a ground nothing shows through. In a
  * window too short for all of it the arrows, the page keys and the wheel move through it, and its last row says how
  * much is left. */
-static void paint_help(Studio *studio, const AkInk *ink, int w, int h)
+/* The lines that all of the help takes, in so many columns. */
+static int help_height(int text_w, bool stacked)
 {
-    const AkStory *s = ak_now();
+    int total = stacked ? HELP_LINES : 0;
+    for (int i = 0; i < HELP_LINES; ++i) for (const char *p = help_lines[i][1]; *p; ++total) (void)help_piece(p, text_w, &p);
+    return total;
+}
+
+static void paint_help(Studio *studio, const ArgandKitInk *ink, int w, int h)
+{
+    const ArgandKitStory *s = argand_kit_now();
     /* The keys take a column as wide as the longest of them (21 cells). A box too narrow for that column and a
        readable one beside it puts each key on a row of its own, with what it does under it. */
-    const int bw = w - 4 < 96 ? w - 4 : 96;
+    int bw = w - 4 < 96 ? w - 4 : 96;
     const bool stacked = bw < 48;
-    const int second = stacked ? 5 : bw >= 70 ? 28 : 26, text_w = bw - second - 3;
-    int total = 0;
-    for (int i = 0; i < HELP_LINES; ++i) {
-        if (stacked) ++total;
-        for (const char *p = help_lines[i][1]; *p; ++total) (void)help_piece(p, text_w, &p);
-    }
+    const int second = stacked ? 5 : bw >= 70 ? 28 : 26;
+    int text_w = bw - second - 3, total = help_height(text_w, stacked);
+    /* Wider, up to twice as wide a line, where that shows all of it at once: its lines are long, and a window often is. */
+    for (int wider = bw + 4; bw >= 96 && wider <= w - 4 && wider <= 160 && total + 6 > h; wider += 4)
+        if (help_height(wider - second - 3, false) + 6 <= h) { bw = wider; text_w = bw - second - 3; total = help_height(text_w, false); }
     /* The title and a row under it above the lines; a row, the last row's words and the frame below them. */
     const int bh = total + 6 < h ? total + 6 : h, bx = (w - bw) / 2, by = (h - bh) / 2, rows = bh - 6 > 1 ? bh - 6 : 1;
     const int beyond = total > rows ? total - rows : 0;
     if (studio->help_scroll > beyond) studio->help_scroll = beyond;
     if (studio->help_scroll < 0) studio->help_scroll = 0;
     studio->help_beyond = beyond;
-    ak_clear(ink, bx, by, bw, bh, s->deep);
-    const AkFrame frame = {.line = s->line, .line_to = ak_mix(s->line, s->b, 0.6), .sheen = ak_alpha(s->bright, 0.8), .sheen_at = ink->t * 0.06};
-    ak_frame(ink, bx, by, bw, bh, &frame);
+    argand_kit_clear(ink, bx, by, bw, bh, s->deep);
+    const ArgandKitFrame frame = {.line = s->line, .line_to = argand_kit_mix(s->line, s->b, 0.6), .sheen = argand_kit_alpha(s->bright, 0.8), .sheen_at = ink->t * 0.06};
+    argand_kit_frame(ink, bx, by, bw, bh, &frame);
     /* Spaced, the title is 43 cells: a box that cannot hold that has it plain. */
-    if (bw >= 50) ak_spaced(ink, bx + 3, by + 1, "HOW ARGAND STAGE WORKS", s->bright);
-    else ak_text(ink, bx + 3, by + 1, "HOW ARGAND STAGE WORKS", s->bright);
+    if (bw >= 50) argand_kit_spaced(ink, bx + 3, by + 1, "HOW ARGAND STAGE WORKS", s->bright);
+    else argand_kit_text(ink, bx + 3, by + 1, "HOW ARGAND STAGE WORKS", s->bright);
     int line = 0;
     for (int i = 0; i < HELP_LINES; ++i) {
         bool first = !stacked;
         if (stacked) {
             const int row = line++ - studio->help_scroll;
-            const AkType key = {.fg = s->c, .max = bw - 6};
-            if (row >= 0 && row < rows) ak_type(ink, bx + 3, by + 3 + row, help_lines[i][0], &key);
+            const ArgandKitType key = {.fg = s->c, .max = bw - 6};
+            if (row >= 0 && row < rows) argand_kit_type(ink, bx + 3, by + 3 + row, help_lines[i][0], &key);
         }
         for (const char *p = help_lines[i][1]; *p; ++line, first = false) {
             const char *next;
             const int n = help_piece(p, text_w, &next);
             const int row = line - studio->help_scroll;
             if (row >= 0 && row < rows) {
-                char piece[160];
+                char piece[400];
                 snprintf(piece, sizeof piece, "%.*s", n, p);
                 if (first) {
-                    const AkType key = {.fg = s->c, .max = second - 4};
-                    ak_type(ink, bx + 3, by + 3 + row, help_lines[i][0], &key);
+                    const ArgandKitType key = {.fg = s->c, .max = second - 4};
+                    argand_kit_type(ink, bx + 3, by + 3 + row, help_lines[i][0], &key);
                 }
-                ak_text(ink, bx + second, by + 3 + row, piece, s->text);
+                argand_kit_text(ink, bx + second, by + 3 + row, piece, s->text);
             }
             p = next;
         }
@@ -1510,56 +1715,60 @@ static void paint_help(Studio *studio, const AkInk *ink, int w, int h)
     if (!beyond) snprintf(last, sizeof last, "any key or a click closes this");
     else if (left > 0) snprintf(last, sizeof last, narrow ? "%d more below: arrows move" : "%d more below: arrows, page down, wheel \xc2\xb7 other keys close", left);
     else snprintf(last, sizeof last, narrow ? "the end: arrows go back" : "the end: arrows, page up, wheel \xc2\xb7 other keys close");
-    const AkType quiet = {.fg = s->dim, .max = bw - 6};
-    ak_type(ink, bx + 3, by + bh - 2, last, &quiet);
+    const ArgandKitType quiet = {.fg = s->dim, .max = bw - 6};
+    argand_kit_type(ink, bx + 3, by + bh - 2, last, &quiet);
+    /* It lies over everything, and a click anywhere closes it: its last row is where a key can click. */
+    argand_kit_hits_alone(&studio->hits, ink);
+    argand_kit_hits_add(&studio->hits, ink, bx + 1, by + bh - 2, bw - 2, 1, HIT_HELP, 0);
 }
 
 /* The screen's name from column x of the top bar, and whether it is saved: beside it, or on the row under it where the
  * bar is too narrow. Those words stand on a ground of their own, so that the sky behind the bar never takes their
  * contrast. A press on the name edits it where it stands; one on the words saves, which is what "not saved" asks for. */
-static void paint_name(Studio *studio, const AkInk *ink, const AkInk *bar, int x)
+static void paint_name(Studio *studio, const ArgandKitInk *ink, const ArgandKitInk *bar, int x)
 {
-    const AkStory *s = ak_now();
-    const int room = ak_w(bar) - x;
+    const ArgandKitStory *s = argand_kit_now();
+    const int room = argand_kit_w(bar) - x;
     if (studio->naming) {
         /* Over the words beside it, or on the row under it where the bar is too narrow to type in. */
         const bool here = room >= 24;
-        const int most = here ? room + 1 : ak_w(ink) - x - 1, field = most < 46 ? most : 46, y = here ? 1 : 2;
+        const int most = here ? room + 1 : argand_kit_w(ink) - x - 1, field = most < 46 ? most : 46, y = here ? 1 : 2;
         if (!here) {
-            const AkType old = {.fg = s->bright, .max = room};
-            ak_type(bar, x, 1, studio->project.name, &old);
+            const ArgandKitType old = {.fg = s->bright, .max = room};
+            argand_kit_type(bar, x, 1, studio->project.name, &old);
         }
         name_edit_paint(ink, x - 1, y, field, &studio->name, true);
-        ak_hits_add(&studio->hits, ink, x - 1, y, field, 1, HIT_NAME, 0);
+        argand_kit_hits_add(&studio->hits, ink, x - 1, y, field, 1, HIT_NAME, 0);
         return;
     }
     const int dot = studio->unsaved ? 2 : 0;
     /* Just opened, it stands on the accent for a moment: this is the screen that is open now. */
-    const AkType title = {.fg = studio->opened_lit ? s->ink : s->bright, .max = room - dot};
-    const int named = ak_measure(studio->project.name, 0);
-    if (studio->opened_lit) ak_fill(ink, x - 1, 1, (named < title.max ? named : title.max) + 2, 1, s->c);
-    const int n = ak_type(bar, x, 1, studio->project.name, &title);
-    ak_hits_add(&studio->hits, bar, x, 1, n > 8 ? n : 8, 1, HIT_NAME, 0);
-    if (dot) ak_text(bar, x + n + 1, 1, "\xe2\x97\x8f", s->d);
+    const ArgandKitType title = {.fg = studio->opened_lit ? s->ink : s->bright, .max = room - dot};
+    const int named = argand_kit_measure(studio->project.name, 0);
+    if (studio->opened_lit) argand_kit_fill(ink, x - 1, 1, (named < title.max ? named : title.max) + 2, 1, s->c);
+    const int n = argand_kit_type(bar, x, 1, studio->project.name, &title);
+    argand_kit_hits_add(&studio->hits, bar, x, 1, n > 8 ? n : 8, 1, HIT_NAME, 0);
+    if (dot) argand_kit_text(bar, x + n + 1, 1, "\xe2\x97\x8f", s->d);
     char word[40], about[80];
     ArgandRgba tone;
     studio_word(studio, word, sizeof word, &tone);
-    const int wide = ak_measure(word, 0) + 2, after = x + n + dot + 1;
-    const bool beside = after + wide <= ak_w(bar);
+    const int wide = argand_kit_measure(word, 0) + 2, after = x + n + dot + 1;
+    const bool beside = after + wide <= argand_kit_w(bar);
     const int wx = beside ? after : x - 1, wy = beside ? 1 : 2;
-    ak_clear(ink, wx, wy, wide, 1, s->raised);
-    ak_text(ink, wx + 1, wy, word, tone);
-    ak_hits_add(&studio->hits, ink, wx, wy, wide, 1, HIT_BUTTON, BUTTON_SAVE);
+    argand_kit_clear(ink, wx, wy, wide, 1, s->raised);
+    argand_kit_text(ink, wx + 1, wy, word, tone);
+    argand_kit_hits_add(&studio->hits, ink, wx, wy, wide, 1, HIT_BUTTON, BUTTON_SAVE);
     const int ax = (beside ? after + wide : after) + 2;
     snprintf(about, sizeof about, "%d\xc3\x97%d  \xc2\xb7  %s", studio->project.columns, studio->project.rows, s->name);
-    if (ax + ak_measure(about, 0) <= ak_w(bar)) ak_text(bar, ax, 1, about, s->dim);
+    if (ax + argand_kit_measure(about, 0) <= argand_kit_w(bar)) argand_kit_text(bar, ax, 1, about, s->dim);
 }
 
 /* What can be done next with what is selected or being done, the most useful first. Returns how many. What Escape does
  * is not here: its own list says it (escape.c), and it always has its place at the end. */
 static int next_steps(const Studio *studio, const char *out[8])
 {
-    int n = 0;
+    int n = several_steps(studio, out);
+    if (n) return n;
     if (studio->naming || studio->pieces.naming) { out[n++] = "enter keeps the name"; return n; }
     if (studio->editing) { out[n++] = "enter keeps what you typed"; return n; }
     if (studio->length_focus) { out[n++] = "type the length in seconds"; out[n++] = "up and down step it"; out[n++] = "enter keeps it"; return n; }
@@ -1597,7 +1806,7 @@ static int next_steps(const Studio *studio, const char *out[8])
         return n;
     }
     if (chosen) {
-        out[n++] = "drag it or use the arrows";
+        out[n++] = "\xe2\x86\x90 \xe2\x86\x91 \xe2\x86\x93 \xe2\x86\x92 move it, or drag";
         out[n++] = "shift+arrows resize";
         out[n++] = "k keys where it is";
         out[n++] = "enter: its details";
@@ -1609,22 +1818,49 @@ static int next_steps(const Studio *studio, const char *out[8])
     if (studio->bar_shelf) { out[n++] = "click a component to place it"; out[n++] = "/ finds one"; }
     else out[n++] = "/ finds a component to place";
     if (studio->project.count) { out[n++] = "click a piece to select it"; out[n++] = "l lists them"; }
+    if (studio->project.screen_count > 1) { out[n++] = "< > other screen"; out[n++] = "s map"; out[n++] = "d data"; out[n++] = "f2 use them"; }
     out[n++] = "space plays";
     return n;
+}
+
+/* The whole time that values are made up it says so, outside the screen; a press opens the data they are of. */
+static void paint_mocking(Studio *studio, const ArgandKitInk *ink, int right, int y)
+{
+    const ArgandKitStory *s = argand_kit_now();
+    static const char words[] = " MOCK DATA ";
+    const int wide = argand_kit_measure(words, 0), x = right - wide;
+    argand_kit_clear(ink, x, y, wide, 1, s->raised);
+    argand_kit_text(ink, x, y, words, s->bad);
+    argand_kit_hits_add(&studio->hits, ink, x, y, wide, 1, HIT_MOCKING, 0);
+}
+
+/* What the scene refused, or what just happened, on the line at the bottom and as many above it as it takes. */
+static bool notice_paint(const Studio *studio, const ArgandKitInk *ink)
+{
+    const ArgandKitStory *s = argand_kit_now();
+    if (studio->scene_error[0]) {
+        char refused[sizeof studio->scene_error + 24];
+        snprintf(refused, sizeof refused, "the scene refused: %s", studio->scene_error);
+        status_lines(ink, refused, s->bad);
+        return true;
+    }
+    if (!status_fresh(studio, ink->now)) return false;
+    status_lines(ink, studio->status, studio->status_bad ? s->bad : s->text);
+    return true;
 }
 
 static ArgandResult studio_paint(const void *state, ArgandPaintContext *paint, ArgandCellSize assigned)
 {
     Studio *studio = (Studio *)state;
-    const AkStory *s = ak_now();
-    AkInk ink = ak_ink(paint, assigned);
-    const int w = ak_w(&ink), h = ak_h(&ink);
-    ak_hits_clear(&studio->hits);
+    const ArgandKitStory *s = argand_kit_now();
+    ArgandKitInk ink = argand_kit_ink(paint, assigned);
+    const int w = argand_kit_w(&ink), h = argand_kit_h(&ink);
+    argand_kit_hits_clear(&studio->hits);
     form_build(studio, &studio->desk);
     lanes_build(studio);
 
     if (studio->pointer_in)
-        ak_glow(&ink, ak_spring_at(&studio->light_x, ink.now), ak_spring_at(&studio->light_y, ink.now), 26.0, ak_mix(s->b, s->bright, 0.3), 0.14);
+        argand_kit_glow(&ink, argand_kit_spring_at(&studio->light_x, ink.now), argand_kit_spring_at(&studio->light_y, ink.now), 26.0, argand_kit_mix(s->b, s->bright, 0.3), 0.14);
 
     /* Top bar: the buttons on the right first, so the title gives way to them. */
     int rx = w - 3;
@@ -1638,30 +1874,31 @@ static ArgandResult studio_paint(const void *state, ArgandPaintContext *paint, A
         const int i = order[k];
         if ((i == BUTTON_SAMPLES || i == BUTTON_LIBRARY || i == BUTTON_PACKS) && w < 108) continue;
         if (i == BUTTON_IMPORT && menu) continue;
-        rx -= ak_measure(labels[i], 0) + 3;
+        rx -= argand_kit_measure(labels[i], 0) + 3;
         button(studio, &ink, rx, 1, labels[i], HIT_BUTTON, i, (i == BUTTON_CODE && studio->sheet_open) || (i == BUTTON_SAVE && studio->save_lit));
     }
     if (menu) {
-        rx -= ak_measure("menu", 0) + 3;
+        rx -= argand_kit_measure("menu", 0) + 3;
         button(studio, &ink, rx, 1, "menu", HIT_BUTTON, BUTTON_MENU, false);
     }
     rx -= w >= 110 ? 12 : 9;
     button(studio, &ink, rx, 1, studio->interact ? "using" : "design", HIT_MODE, 0, studio->interact);
     {
-        const AkInk bar = ak_sub(&ink, 0, 0, rx - 3, 3);
-        const AkType mark = {.fg = s->c, .fg_to = s->b, .gradient = true, .spacing = 1};
+        const ArgandKitInk bar = argand_kit_sub(&ink, 0, 0, rx - 3, 3);
+        const ArgandKitType mark = {.fg = s->c, .fg_to = s->b, .gradient = true, .spacing = 1};
         /* A name too long to stand beside the product's takes its place: it is the screen the person is working on. */
-        const int mark_w = ak_measure("ARGAND", 1), name_w = ak_measure(studio->project.name, 0) + 2;
-        const bool alone = 3 + mark_w + (w >= 128 ? 22 : 3) + name_w > ak_w(&bar);
-        int x = alone ? 3 : 3 + ak_type(&bar, 3, 1, "ARGAND", &mark);
+        const int mark_w = argand_kit_measure("ARGAND", 1), name_w = argand_kit_measure(studio->project.name, 0) + 2;
+        const bool alone = 3 + mark_w + (w >= 128 ? 22 : 3) + name_w > argand_kit_w(&bar);
+        int x = alone ? 3 : 3 + argand_kit_type(&bar, 3, 1, "ARGAND", &mark);
         if (alone) (void)0;
         else if (w >= 128) {
-            x += ak_text(&bar, x + 2, 1, "/", s->faint) + 4;
-            const AkType sub = {.fg = s->text, .spacing = 1};
-            x += ak_type(&bar, x, 1, "STAGE", &sub) + 4;
+            x += argand_kit_text(&bar, x + 2, 1, "/", s->faint) + 4;
+            const ArgandKitType sub = {.fg = s->text, .spacing = 1};
+            x += argand_kit_type(&bar, x, 1, "STAGE", &sub) + 4;
         } else x += 3;
         paint_name(studio, &ink, &bar, x);
     }
+    if (flow_mocking(studio)) paint_mocking(studio, &ink, w - 3, 2);
 
     /* Panels. The stage takes what the shelf and the desk leave, at any window from 80 by 24. */
     /* One bar on the left: the shelf, or the configurator of what is selected. */
@@ -1671,46 +1908,68 @@ static ArgandResult studio_paint(const void *state, ArgandPaintContext *paint, A
     const int top = 3, bottom = h - 2, mid_x = 1 + studio->shelf_w + 1, mid_w = w - mid_x - 1;
     paint_bar(studio, &ink, 1, top, studio->shelf_w, bottom - top);
     const int tl_y = bottom - studio->timeline_h;
-    paint_stage(studio, &ink, mid_x, top, mid_w, tl_y - top - 1);
+    argand_kit_hits_section(&studio->hits, SECTION_STAGE);
+    const int beside_w = several_beside_width(studio, mid_w);
+    paint_stage(studio, &ink, mid_x, top, mid_w - beside_w, tl_y - top - 1);
+    if (beside_w) several_beside_paint(studio, &ink, mid_x + mid_w - beside_w, top, beside_w, tl_y - top - 1);
     studio->timeline_x = mid_x; studio->timeline_y = tl_y; studio->timeline_w = mid_w;
+    argand_kit_hits_section(&studio->hits, SECTION_TIME);
     timeline_paint(studio, &ink, mid_x, tl_y, mid_w, studio->timeline_h);
 
     /* The line at the bottom: what just happened, or what can happen. */
-    const bool fresh = status_fresh(studio, ink.now);
-    if (studio->scene_error[0]) {
-        char refused[sizeof studio->scene_error + 24];
-        snprintf(refused, sizeof refused, "the scene refused: %s", studio->scene_error);
-        status_lines(&ink, refused, s->bad);
-    } else if (fresh) status_lines(&ink, studio->status, studio->status_bad ? s->bad : s->text);
-    else if (studio->interact) status_lines(&ink, "Using the screen: keys, Tab and the pointer go to it. Escape or F2 comes back to the design.", s->text);
-    else {
+    const bool noticed = notice_paint(studio, &ink);
+    if (!noticed && studio->interact) status_lines(&ink, "Using the screen: keys, Tab and the pointer go to it. Escape or F2 comes back to the design.", s->text);
+    else if (!noticed) {
         /* As many of the next steps as there is room for, whole, and where to find the rest. */
         const char *steps[8], *const leaves = studio_escape_says(studio);
-        const bool typing = studio->naming || studio->pieces.naming || studio->editing || studio->length_focus || studio->shelf_typing;     /* a ? is typed then */
-        const int count = next_steps(studio, steps), end = w - 3 - ak_measure("? help", 0), room = leaves ? end - ak_measure(leaves, 0) - 3 : end;
+        const bool typing = studio->naming || studio->pieces.naming || studio->editing || studio->length_focus || studio->shelf_typing || several_typing(studio);     /* a ? is typed then */
+        const int count = next_steps(studio, steps), end = w - 3 - argand_kit_measure("? help", 0), room = leaves ? end - argand_kit_measure(leaves, 0) - 3 : end;
         int x = 3;
-        for (int i = 0; i < count && x + (i ? 3 : 0) + ak_measure(steps[i], 0) + 3 <= room; ++i) {
-            if (i) x += ak_text(&ink, x, h - 1, " \xc2\xb7 ", s->dim);
-            x += ak_text(&ink, x, h - 1, steps[i], s->dim);
+        argand_kit_hits_section(&studio->hits, SECTION_KEYS);
+        for (int i = 0; i < count && x + (i ? 3 : 0) + argand_kit_measure(steps[i], 0) + 3 <= room; ++i) {
+            if (i) x += argand_kit_text(&ink, x, h - 1, " \xc2\xb7 ", s->dim);
+            argand_kit_key_hints(&studio->hits, &ink, x, h - 1, steps[i]);
+            x += argand_kit_text(&ink, x, h - 1, steps[i], s->dim);
         }
         if (leaves) {
-            if (x > 3) x += ak_text(&ink, x, h - 1, " \xc2\xb7 ", s->dim);
-            x += ak_text(&ink, x, h - 1, leaves, s->dim);
+            if (x > 3) x += argand_kit_text(&ink, x, h - 1, " \xc2\xb7 ", s->dim);
+            argand_kit_key_hints(&studio->hits, &ink, x, h - 1, leaves);
+            x += argand_kit_text(&ink, x, h - 1, leaves, s->dim);
         }
-        if (!typing) ak_text(&ink, x, h - 1, " \xc2\xb7 ? help", s->dim);
+        if (!typing) {
+            argand_kit_text(&ink, x, h - 1, " \xc2\xb7 ? help", s->dim);
+            argand_kit_key_hints(&studio->hits, &ink, x + 3, h - 1, "? help");
+        }
     }
 
     /* The examples of what the pointer is on in the shelf, over the stage and the timeline. */
     if (studio->look_open && board_on()) {
         const int lx = mid_x, ly = top, lw = mid_w, lh = bottom - top;
-        ak_clear(&ink, lx, ly, lw, lh, s->deep);
-        const AkFrame edge = {.line = s->line, .line_to = ak_mix(s->line, s->c, 0.6)};
-        ak_frame(&ink, lx, ly, lw, lh, &edge);
-        ak_hits_add(&studio->hits, &ink, lx, ly, lw, lh, HIT_LOOK_AREA, 0);
+        argand_kit_clear(&ink, lx, ly, lw, lh, s->deep);
+        const ArgandKitFrame edge = {.line = s->line, .line_to = argand_kit_mix(s->line, s->c, 0.6)};
+        argand_kit_frame(&ink, lx, ly, lw, lh, &edge);
+        argand_kit_hits_section(&studio->hits, SECTION_LOOKS);
+        argand_kit_hits_area(&studio->hits, &ink, lx, ly, lw, lh, HIT_LOOK_AREA, 0);
         board_paint(&ink, lx + 2, ly + 1, lw - 4, lh - 2, &studio->hits, HIT_LOOK, HIT_OTHER_LOOKS);
     }
 
-    const double sheet = ak_spring_at(&studio->sheet, ink.now);
+    /* The map and a move: over the stage where there is room, else over everything but the line at the bottom. */
+    if (several_over(studio)) {
+        if (w >= 160) several_over_paint(studio, &ink, mid_x, top, mid_w, bottom - top);
+        else {
+            /* The lists behind it are out of reach: else Tab scrolls them to rows that nobody sees. */
+            studio->hits.unseen_count = 0;
+            several_over_paint(studio, &ink, 0, 0, w, h - 1);
+            if (flow_mocking(studio) && !several_data_view(studio)) paint_mocking(studio, &ink, w - 3, 0);
+        }
+        /* A notice of several lines reaches up into what was just laid over it. */
+        notice_paint(studio, &ink);
+    }
+
+    several_list_hits(studio, &ink);
+
+    const double sheet = argand_kit_spring_at(&studio->sheet, ink.now);
+    argand_kit_hits_section(&studio->hits, SECTION_CODE);
     if (sheet > 0.01) paint_sheet(studio, &ink, w, h, sheet);
     if (studio->help_open) paint_help(studio, &ink, w, h);
     return ARGAND_RESULT_OK;
@@ -1721,7 +1980,9 @@ static ArgandResult studio_paint(const void *state, ArgandPaintContext *paint, A
 /* True when the screen consumed the event. */
 static bool forward(Studio *studio, const ArgandEvent *event, const ArgandCellPoint *at)
 {
-    if (!studio->scene) return false;
+    const bool all = several_using(studio);
+    ArgandScene *const scene = all ? several_scene(studio) : studio->scene;
+    if (!scene) return false;
     ArgandEvent copy = *event;
     if (at) {
         const ArgandCellPoint local = {at->x - studio->canvas_x, at->y - studio->canvas_y};
@@ -1730,18 +1991,30 @@ static bool forward(Studio *studio, const ArgandEvent *event, const ArgandCellPo
             copy.data.pointer.position = local;
     }
     ArgandDispatchResult result = {0};
+    if (all) several_finger(studio, argand_kit_app_finger());
+    else (void)argand_tree_set_finger_size(argand_scene_tree(scene), argand_kit_app_finger());
     /* Tab moves between the screen's fields while it is being used. */
-    const ArgandDispatchPolicy policy = {.traverse_focus = event->kind == ARGAND_EVENT_KEY && event->data.key.key == ARGAND_KEY_TAB};
-    const ArgandResult took = argand_scene_dispatch(studio->scene, &copy, (ArgandByteView){0}, &policy, &result);
+    const ArgandDispatchPolicy policy = {.traverse_focus = argand_kit_key_tabs(event) || !argand_kit_keyboard().tab_off, .clipboard = true};
+    const ArgandResult took = all ? several_dispatch(studio, &copy, (ArgandByteView){0}, &policy, &result) : argand_scene_dispatch(scene, &copy, (ArgandByteView){0}, &policy, &result);
     const bool used = took == ARGAND_RESULT_OK && result.consumed;
+    if (took == ARGAND_RESULT_OK && result.copied) {
+        const ArgandByteView copied = argand_tree_copied(argand_scene_tree(scene));
+        const bool put = argand_kit_app_copy(copied.data, copied.count);
+        studio_status(studio, !put, put ? "Copied what is selected in the screen." : "Copying is not possible in this window.");
+    }
     /* A rule it set off may ask what the screen cannot do: nothing of it happened, and the press would have no answer. */
-    if (took != ARGAND_RESULT_OK && argand_scene_error(studio->scene)[0]) stage_tell(studio, argand_scene_error(studio->scene), studio->scene_seconds, studio->scene_seconds, false);
+    if (took != ARGAND_RESULT_OK && argand_scene_error(scene)[0]) stage_tell(studio, argand_scene_error(scene), studio->scene_seconds, studio->scene_seconds, false);
     /* A press focuses what it lands on, when that takes focus (a prompt, an editor). */
     if (event->kind == ARGAND_EVENT_POINTER_DOWN && at) {
         ArgandNodeId hit;
-        if (argand_tree_hit(argand_scene_tree(studio->scene), copy.data.pointer.position, &hit) == ARGAND_RESULT_OK && hit.tree)
-            (void)argand_tree_set_focus(argand_scene_tree(studio->scene), hit);
+        if (argand_tree_hit(argand_scene_tree(scene), copy.data.pointer.position, &hit) == ARGAND_RESULT_OK && hit.tree)
+            (void)argand_tree_set_focus(argand_scene_tree(scene), hit);
     }
+    /* The key of a hint that was pressed is the screen's, as the press was. */
+    ArgandEvent key = {.kind = ARGAND_EVENT_KEY, .at = event->at};
+    ArgandByteView text;
+    while (all ? several_pressed_key(studio, &key.data.key, &text) : argand_tree_take_pressed_key(argand_scene_tree(scene), &key.data.key, &text))
+        (void)(all ? several_dispatch(studio, &key, text, &policy, &result) : argand_scene_dispatch(scene, &key, text, &policy, &result));
     return used;
 }
 
@@ -1818,7 +2091,7 @@ static void place_says(Studio *studio, const int was[4], const int box[4], bool 
  * is kept with the screen, so it is a change like any other. The colours on show follow the project (studio_frame). */
 void studio_take_story(Studio *studio, int story)
 {
-    const char *name = ak_story(story)->name;
+    const char *name = argand_kit_story(story)->name;
     if (story == studio->project.story) { studio_status(studio, false, "The colours are those of %s already.", name); return; }
     studio->project.story = story;
     commit(studio);
@@ -1885,11 +2158,30 @@ static bool code_key(Studio *studio, uint32_t code)
     return true;
 }
 
+/* Ctrl+C or Ctrl+X on the desk: the filter or the length being typed, the program of the code sheet, or the value of the
+ * row in focus. False when none of them is there. */
+static bool copy_chosen(Studio *studio, const ArgandEvent *event)
+{
+    if (studio->shelf_typing && studio->shelf_filter[0]) return field_key(studio, event, studio->shelf_filter);
+    if (studio->length_typing && studio->length_text[0]) return field_key(studio, event, studio->length_text);
+    if (studio->sheet_open && studio->code) { (void)studio_copy(studio, studio->code, "the program"); return true; }
+    return area == AREA_DESK && (event->data.key.key == 'c' ? form_copy(studio, &studio->desk) : form_cut(studio, &studio->desk));
+}
+
+static void step_screen(Studio *studio, int step)
+{
+    const int count = studio->project.screen_count, to = studio->project.screen_at + step;
+    if (to < 0 || to >= count) studio_status(studio, false, step < 0 ? "This is the first screen." : "This is the last screen.");
+    else (void)studio_go_screen(studio, to);
+}
+
 static void on_key(Studio *studio, const ArgandEvent *event)
 {
     const ArgandKeyInput in = event->data.key;
     uint32_t code = in.key;
     const bool control = (in.modifiers & ARGAND_MOD_CONTROL) != 0, shift = (in.modifiers & ARGAND_MOD_SHIFT) != 0;
+    /* A key that is waited for is taken, whichever it is: Escape goes back from more screens than any other. */
+    if (several_waits(studio)) { (void)several_key(studio, event); return; }
     if (code == ARGAND_KEY_ESCAPE) { studio_escape(studio, event); return; }
     /* The name being typed at the top has every key but the chords, which keep it first. */
     if (studio->naming) {
@@ -1899,14 +2191,16 @@ static void on_key(Studio *studio, const ArgandEvent *event)
     }
     if (control && (code == 'c' || code == 'x') && !studio->editing && !screen_has_keys(studio)) {
         /* What there is to copy or cut, else in a terminal Ctrl+C leaves, as everywhere. */
-        if (studio->shelf_typing && studio->shelf_filter[0]) { (void)field_key(studio, event, studio->shelf_filter); return; }
-        if (studio->length_typing && studio->length_text[0]) { (void)field_key(studio, event, studio->length_text); return; }
-        if (studio->sheet_open && studio->code) { (void)studio_copy(studio, studio->code, "the program"); return; }
-        if (area == AREA_DESK && (code == 'c' ? form_copy(studio, &studio->desk) : form_cut(studio, &studio->desk))) return;
-#ifdef AK_WEB_PAGE
+        if (copy_chosen(studio, event)) return;
+#ifdef ARGAND_KIT_WEB_PAGE
         code = 'x';     /* A page is not left with a key. */
 #endif
         if (code == 'x') { studio_status(studio, false, "Choose a value on the desk first: the key takes that one."); return; }
+    }
+    /* What is selected in the screen being used is copied; with nothing selected the key leaves. */
+    if (control && code == 'c' && screen_has_keys(studio)) {
+        const ArgandEvent copy = {.kind = ARGAND_EVENT_COPY, .at = event->at};
+        if ((studio->key_used = forward(studio, &copy, NULL))) return;
     }
     if (control && (code == 'q' || (code == 'c' && !studio->editing))) {
         (void)form_commit(studio, false);
@@ -1947,6 +2241,7 @@ static void on_key(Studio *studio, const ArgandEvent *event)
     }
     /* The code view has the keys from when it opens until a press beside it: none of them may change what it covers. */
     if (studio->sheet_open && area == AREA_CODE && !control && !studio->shelf_typing && code_key(studio, code)) return;
+    if (!studio->shelf_typing && !studio->length_focus && (several_key(studio, event) || several_awaits_text(studio, event))) return;
     if (timeline_key(studio, event)) return;
     if (studio->shelf_typing) {
         /* Typed characters arrive as text; these keys steer the filter. */
@@ -1997,8 +2292,18 @@ static void on_key(Studio *studio, const ArgandEvent *event)
     case ',': set_playing(studio, false); seek(studio, studio->playhead - 0.05); break;
     case '.': set_playing(studio, false); seek(studio, studio->playhead + 0.05); break;
     /* The same two steps while a number is in focus, where a point begins a number. */
-    case '<': set_playing(studio, false); seek(studio, studio->playhead - 0.05); break;
-    case '>': set_playing(studio, false); seek(studio, studio->playhead + 0.05); break;
+    /* Of several screens they show the one before and the one after. */
+    case '<': case '>':
+        if (studio->project.screen_count > 1) { step_screen(studio, code == '<' ? -1 : 1); break; }
+        set_playing(studio, false);
+        seek(studio, studio->playhead + (code == '<' ? -0.05 : 0.05));
+        break;
+    case 's': several_map_open(studio); break;
+    case 'd': several_data_open(studio); break;
+    case 'h':
+        studio->hidden_out = !studio->hidden_out;
+        studio_status(studio, false, studio->hidden_out ? "Hidden parts are left out." : "Hidden parts are outlined where they will be.");
+        break;
     case ARGAND_KEY_HOME: seek(studio, 0.0); studio->rebuild = true; break;
     case 'c': studio_function(studio, BUTTON_CODE); break;
     case '?': studio->help_open = true; studio->help_scroll = 0; break;
@@ -2053,7 +2358,7 @@ void studio_function(Studio *studio, int function)
         studio->sheet_open = !studio->sheet_open;
         studio->code_stale = true;
         area = studio->sheet_open ? AREA_CODE : AREA_STAGE;
-        ak_spring_to(&studio->sheet, studio->sheet_open ? 1.0 : 0.0, studio->now);
+        argand_kit_spring_to(&studio->sheet, studio->sheet_open ? 1.0 : 0.0, studio->now);
     }
 }
 
@@ -2067,7 +2372,7 @@ void studio_drag_start(Studio *studio, int drag)
     free(studio->drag_state);
     studio->drag_state = NULL;
     /* These change the screen at every step. */
-    if ((drag == DRAG_SCRUB || drag == DRAG_SLIDE || drag == DRAG_LENGTH || drag == DRAG_KEY) && studio->history.at > 0) studio->drag_state = strdup(studio->history.states[studio->history.at - 1]);
+    if ((drag == DRAG_SCRUB || drag == DRAG_SLIDE || drag == DRAG_LENGTH || drag == DRAG_KEY) && studio->history.at > 0) studio->drag_state = history_text(&studio->history, 0);
 }
 
 void studio_drag_cancel(Studio *studio)
@@ -2096,10 +2401,7 @@ void studio_drag_cancel(Studio *studio)
     if (studio->drag_state) {
         char error[64];
         History *history = &studio->history;
-        while (history->at > 0 && strcmp(history->states[history->at - 1], studio->drag_state)) {
-            free(history->states[--history->at]);
-            history->count = history->at;
-        }
+        (void)history_drop_to(history, studio->drag_state);
         (void)project_load(&studio->project, studio->drag_state, error, sizeof error);
         history_push(history, &studio->project);
         free(studio->drag_state);
@@ -2134,11 +2436,13 @@ static void drag_box(Studio *studio)
 static void on_down(Studio *studio, ArgandCellPoint at, uint32_t button, uint32_t modifiers)
 {
     const bool secondary = (button & ARGAND_BUTTON_SECONDARY) != 0;
-    const AkHit *hit = ak_hits_at(&studio->hits, at.x, at.y);
+    const ArgandKitHit *hit = argand_kit_hits_at(&studio->hits, at.x, at.y);
     if (studio->help_open) { studio->help_open = false; return; }
     /* A press anywhere else keeps the name being typed. One that cannot be a name is let go of, and the bottom line says why. */
     if (studio->naming && !(hit && hit->id == HIT_NAME) && !naming_keep(studio)) studio->naming = false;
     if (!hit) return;
+    if (several_press(studio, hit, at.x)) return;
+    several_elsewhere(studio);
     if (studio->editing && hit->id != form_hit()) (void)form_commit(studio, false);
     if (hit->id != HIT_PIECE_NAME) piece_naming_end(studio, true);
     if (hit->id != timeline_hit_loop() && hit->id != timeline_hit_length()) studio->length_focus = studio->length_typing = false;
@@ -2162,6 +2466,8 @@ static void on_down(Studio *studio, ArgandCellPoint at, uint32_t button, uint32_
     else if (hit->id == HIT_BAR_TAB) {
         studio->bar_shelf = hit->data == 0;
         studio->bar_placed = hit->data == 2;
+        studio->bar_screens = hit->data == 3;
+        studio->bar_when = hit->data == 4;
         if (studio->bar_shelf) studio->bar_back = true;       /* it is where the person went, so it is where they come back to */
         studio->shelf_typing = false;
     } else if (hit->id == HIT_NAME) naming_start(studio);
@@ -2175,6 +2481,7 @@ static void on_down(Studio *studio, ArgandCellPoint at, uint32_t button, uint32_
     else if (hit->id == HIT_LAYER) { select_piece(studio, hit->data); area = AREA_STAGE; }
     else if (hit->id == HIT_LAYERS_ALL) pieces_sheet_open(studio);
     else if (hit->id == HIT_PIECE_NAME) piece_naming_begin(studio);
+    else if (hit->id == HIT_MOCKING) several_data_open(studio);
     else if (hit->id == HIT_MODE) studio_use_screen(studio, !studio->interact);
     else if (hit->id == HIT_LANG) { studio->language = hit->data; studio->code_stale = true; studio->code_scroll = 0; area = AREA_CODE; }
     else if (hit->id == HIT_SHEET) area = AREA_CODE;
@@ -2249,6 +2556,7 @@ static void on_down(Studio *studio, ArgandCellPoint at, uint32_t button, uint32_
 
 static void on_move(Studio *studio, ArgandCellPoint at)
 {
+    if (several_drag(studio, at.x)) return;
     if (studio->drag == DRAG_PAN) {
         studio->pan_x = studio->pan_from_x - (at.x - studio->pan_grab_x);
         studio->pan_y = studio->pan_from_y - (at.y - studio->pan_grab_y);
@@ -2302,7 +2610,7 @@ static void on_move(Studio *studio, ArgandCellPoint at)
         seek(studio, floor(seconds * 20.0 + 0.5) / 20.0);
     } else {
         const int cx = at.x - studio->canvas_x, cy = at.y - studio->canvas_y;
-        const AkHit *hit = ak_hits_at(&studio->hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->hits, at.x, at.y);
         const bool on_view = at.x >= studio->view_x && at.x < studio->view_x + studio->view_cols &&
                              at.y >= studio->view_y && at.y < studio->view_y + studio->view_rows;
         look_follow(studio, hit);
@@ -2323,7 +2631,7 @@ static void look_at(Studio *studio, BoardKind kind, int index)
 void studio_look_close(Studio *studio) { look_at(studio, BOARD_NOTHING, -1); }
 
 /* The pointer, over the shelf or the examples it opened. */
-static void look_follow(Studio *studio, const AkHit *hit)
+static void look_follow(Studio *studio, const ArgandKitHit *hit)
 {
     if (hit && hit->id == HIT_SHELF) look_at(studio, BOARD_STARTER, hit->data);
     else if (hit && hit->id == HIT_SHELF_COMPONENT) look_at(studio, BOARD_COMPONENT, hit->data);
@@ -2378,6 +2686,7 @@ static void look_place(Studio *studio, int tile)
 
 static void on_up(Studio *studio, ArgandCellPoint at)
 {
+    if (several_release(studio, at.x)) return;
     const Drag drag = studio->drag;
     studio->drag = DRAG_NONE;
     edits_release(studio);
@@ -2413,7 +2722,7 @@ static void on_up(Studio *studio, ArgandCellPoint at)
 }
 
 /* Pasted text. A file dragged onto the terminal, or dropped on the page, arrives as its path. A row of the desk that asks
- * for a file and is in use has it first; then what opens by itself does: a model, a font, a program, a design. Any other
+ * for a file and is in use has it first; then what opens by itself does: a model, a picture, a font, a program, a design. Any other
  * file goes to a row that asks for one, and is never taken without a word. The rest is text for what is being typed. */
 static void paste(Studio *studio, const char *data, size_t count)
 {
@@ -2424,10 +2733,11 @@ static void paste(Studio *studio, const char *data, size_t count)
     struct stat held;
     const bool typing = studio->editing || studio->shelf_typing, file = full[0] && strchr(full, '/') && stat(full, &held) == 0 && S_ISREG(held.st_mode);
     if (file && form_take_file(studio, full, true)) return;
-    const bool model = looks_like_obj_path(data, count), font = line[0] && looks_like_tdf_path(data, count);
+    const bool model = looks_like_obj_path(data, count), picture = looks_like_picture_path(data, count), font = line[0] && looks_like_tdf_path(data, count);
     const bool source = looks_like_source_path(data, count) && !(typing && studio_design_path(full));
-    if (model || font || source) studio->editing = studio->shelf_typing = false;
+    if (model || picture || font || source) studio->editing = studio->shelf_typing = false;
     if (model) model_load_obj(studio, line);
+    else if (picture) picture_load(studio, line);
     else if (font) {
         /* A TheDraw font, dragged or pasted back by the page's fetch: into the selected font, or a new one. */
         char op[32] = "";
@@ -2445,8 +2755,34 @@ static void paste(Studio *studio, const char *data, size_t count)
     else if (!file) studio_status(studio, false, "Choose a value on the desk first, or press / to filter the shelf: a paste goes into it.");
     else {
         const char *slash = strrchr(full, '/');
-        studio_status(studio, true, "%.100s was not used. Programs, designs (.json), models (.obj) and fonts (.tdf) open by themselves; for another file, choose a row that asks for one first.", slash + 1);
+        studio_status(studio, true, "%.100s was not used. Programs, designs (.json), models (.obj), pictures (.png, .jpg, .gif) and fonts (.tdf) open by themselves; for another file, choose a row that asks for one first.", slash + 1);
     }
+}
+
+/* Tab where something is typed, or the screen is used: that is ended or asked first, and true when the focus goes on from
+ * there. What is typed is kept, as with Enter; what cannot be kept stays, with why at the bottom. */
+static bool tab_goes_on(Studio *studio, const ArgandEvent *event)
+{
+    if (studio->help_open) return true;
+    if (studio->naming) return naming_keep(studio);
+    if (studio->pieces.naming) piece_naming_end(studio, true);
+    else if (studio->editing) return form_commit(studio, true);
+    else if (studio->length_focus) { timeline_keep(studio); studio->length_focus = false; }
+    else if (studio->shelf_typing) {
+        studio->shelf_typing = false;
+        studio->bar_shelf = studio->bar_back = true;        /* what the filter found stays in view, to go on to */
+    } else if (screen_has_keys(studio)) return !forward(studio, event, NULL);
+    else return several_tab(studio, event);
+    return true;
+}
+
+/* A row of the desk that Tab goes to stays where it is brought, whatever row is in focus. */
+static bool studio_reveal(void *state, const ArgandFocusReveal *reveal, int32_t *section)
+{
+    Studio *studio = state;
+    if (!argand_kit_hits_reveal(&studio->hits, reveal, section)) return false;
+    if (!reveal->asking) form_loosen(&studio->desk);
+    return true;
 }
 
 static ArgandResult studio_event(void *state, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
@@ -2454,21 +2790,27 @@ static ArgandResult studio_event(void *state, ArgandEventContext *context, const
     Studio *studio = state;
     if (argand_event_phase(context) != ARGAND_EVENT_TARGET) return ARGAND_RESULT_OK;
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
+    if (!screen_has_keys(studio) && argand_kit_key_pastes(event)) return ARGAND_RESULT_OK;      /* left to the host, which pastes */
+    if (argand_kit_event_asks(event)) {
+        reply->consume = studio->naming || studio->pieces.naming || (screen_has_keys(studio) ? forward(studio, event, NULL)
+                         : studio->editing || studio->shelf_typing || studio->length_typing || several_writes(studio));
+        return ARGAND_RESULT_OK;
+    }
     reply->consume = true;
     ArgandCellPoint at = {0, 0};
     const bool positioned = argand_event_local_position(context, &at);
     if (positioned && (event->kind == ARGAND_EVENT_POINTER_MOVE || event->kind == ARGAND_EVENT_POINTER_DOWN)) {
         if (!studio->pointer_in) {
-            ak_spring_set(&studio->light_x, at.x + 0.5, 0.09, studio->now);
-            ak_spring_set(&studio->light_y, at.y + 0.5, 0.09, studio->now);
+            argand_kit_spring_set(&studio->light_x, at.x + 0.5, 0.09, studio->now);
+            argand_kit_spring_set(&studio->light_y, at.y + 0.5, 0.09, studio->now);
         }
         studio->pointer_in = true;
         studio->pointer_x = at.x;
         studio->pointer_y = at.y;
-        ak_spring_to(&studio->light_x, at.x + 0.5, studio->now);
-        ak_spring_to(&studio->light_y, at.y + 0.5, studio->now);
+        argand_kit_spring_to(&studio->light_x, at.x + 0.5, studio->now);
+        argand_kit_spring_to(&studio->light_y, at.y + 0.5, studio->now);
         const double w = studio->size.columns ? (double)studio->size.columns : 1.0, h = studio->size.rows ? (double)studio->size.rows : 1.0;
-        ak_sky_turn(studio->sky, (at.x / w - 0.5) * 6.0, (at.y / h - 0.5) * -3.0, studio->now);
+        argand_kit_sky_turn(studio->sky, (at.x / w - 0.5) * 6.0, (at.y / h - 0.5) * -3.0, studio->now);
     }
     const bool on_canvas = positioned && at.x >= studio->view_x && at.x < studio->view_x + studio->view_cols &&
                            at.y >= studio->view_y && at.y < studio->view_y + studio->view_rows;
@@ -2476,23 +2818,41 @@ static ArgandResult studio_event(void *state, ArgandEventContext *context, const
     case ARGAND_EVENT_KEY:
     {
         /* The "/" that opens the filter is not typed into it. */
+        if (argand_kit_key_tabs(event) && !argand_kit_keyboard().tab_off && event->data.key.state != ARGAND_KEY_RELEASE) {
+            reply->consume = !tab_goes_on(studio, event);
+            break;
+        }
         const bool was_typing = studio->shelf_typing, was_naming = studio->naming, was_piece = studio->pieces.naming;
+        if (event->data.key.state != ARGAND_KEY_RELEASE && !studio->editing && !studio->shelf_typing) several_follow(studio, true);
+        const bool awaited = several_awaits_text(studio, event);
         studio->key_used = false;
         if (event->data.key.state != ARGAND_KEY_RELEASE) on_key(studio, event);
         /* The character arrives as text, and only for a key left unconsumed:
          * the screen being tried out may have used the key itself. */
-        if (was_naming) { if (studio->naming && ak_key_types(event)) reply->consume = false; }
-        else if (was_piece) { if (studio->pieces.naming && ak_key_types(event)) reply->consume = false; }
-        else if (((screen_has_keys(studio) && !studio->key_used) || studio->editing || (studio->shelf_typing && was_typing)) && ak_key_types(event)) reply->consume = false;
+        if (was_naming) { if (studio->naming && argand_kit_key_types(event)) reply->consume = false; }
+        else if (was_piece) { if (studio->pieces.naming && argand_kit_key_types(event)) reply->consume = false; }
+        else if (((screen_has_keys(studio) && !studio->key_used) || studio->editing || (studio->shelf_typing && was_typing)) && argand_kit_key_types(event)) reply->consume = false;
+        else if (awaited && several_awaits_text(studio, event)) reply->consume = false;
+        if (screen_has_keys(studio) && !studio->key_used && argand_kit_key_pastes(event)) reply->consume = false;
     }
         break;
+    case ARGAND_EVENT_COPY: case ARGAND_EVENT_CUT: case ARGAND_EVENT_SELECT_ALL: {
+        const ArgandEvent chord = copying_key(event);
+        if (studio->naming) reply->consume = name_edit_key(&studio->name, &chord);
+        else if (studio->pieces.naming) reply->consume = false;
+        else reply->consume = screen_has_keys(studio) ? forward(studio, event, NULL)
+                              : studio->editing ? form_key(studio, studio->edit_form ? studio->edit_form : &studio->desk, &chord)
+                              : event->kind != ARGAND_EVENT_SELECT_ALL && copy_chosen(studio, &chord);
+        break;
+    }
     case ARGAND_EVENT_TEXT:
         if (studio->naming) name_edit_text(&studio->name, event->data.text.data, event->data.text.count);
         else if (studio->pieces.naming) piece_naming_text(studio, event->data.text.data, event->data.text.count);
         else if (screen_has_keys(studio)) forward(studio, event, NULL);
         else if (studio->shelf_typing) {
             field_take(studio->shelf_filter, sizeof studio->shelf_filter, event->data.text.data, event->data.text.count);
-        } else if (studio->editing) {
+        } else if (several_text(studio, event->data.text.data, event->data.text.count)) break;
+        else if (studio->editing) {
             form_text(studio, event->data.text.data, event->data.text.count);
         }
         break;
@@ -2529,7 +2889,7 @@ static ArgandResult studio_event(void *state, ArgandEventContext *context, const
         break;
     case ARGAND_EVENT_WHEEL: {
         if (!positioned) break;
-        const AkHit *hit = ak_hits_at(&studio->hits, at.x, at.y);
+        const ArgandKitHit *hit = argand_kit_hits_at(&studio->hits, at.x, at.y);
         const int dy = event->data.wheel.dy;
         if (studio->help_open) {
             studio->help_scroll += dy * 2;
@@ -2538,6 +2898,7 @@ static ArgandResult studio_event(void *state, ArgandEventContext *context, const
             break;
         }
         if (hit && (hit->id == HIT_LOOK || hit->id == HIT_LOOK_AREA)) board_scroll(dy);
+        else if (hit && several_wheel(studio, hit, dy)) break;
         else if (studio->interact && on_canvas) forward(studio, event, &at);
         else if (hit && hit->id == HIT_SHEET) { studio->code_scroll += dy * 3; area = AREA_CODE; }
         else if (hit && hit->id == form_hit()) form_wheel(studio, &studio->desk, (hit->data >> 8) & 0xffff, dy);
@@ -2592,12 +2953,13 @@ bool studio_mount(Studio *studio, ArgandNodeId parent)
     studio->key_lane = studio->key_index = -1;
     studio->playing = true;
     studio->language = LANG_C;
-    for (int k = 0; k < 4; ++k) ak_spring_set(&studio->sel[k], 0.0, 0.06, 0);
-    ak_spring_set(&studio->sheet, 0.0, 0.10, 0);
+    for (int k = 0; k < 4; ++k) argand_kit_spring_set(&studio->sel[k], 0.0, 0.06, 0);
+    argand_kit_spring_set(&studio->sheet, 0.0, 0.10, 0);
     /* Argand Stage is the base of a modal stack; the options sheet and the pickers go on top. */
     ArgandNodeId base;
-    if (!layers_mount(studio, parent, &base)) return false;
-    return argand_tree_mount(studio->tree, base, &studio_ops, studio, (ArgandMountOptions){true, true, true}, &studio->node) == ARGAND_RESULT_OK;
+    if (!several_new(studio) || !layers_mount(studio, parent, &base)) return false;
+    return argand_tree_mount(studio->tree, base, &studio_ops, studio, (ArgandMountOptions){true, true, true}, &studio->node) == ARGAND_RESULT_OK &&
+           argand_tree_set_focus_reveal(studio->tree, studio->node, studio_reveal, studio) == ARGAND_RESULT_OK;
 }
 
 void studio_frame(Studio *studio, ArgandTimeUs now, ArgandCellSize size)
@@ -2606,10 +2968,11 @@ void studio_frame(Studio *studio, ArgandTimeUs now, ArgandCellSize size)
     studio->size = size;
     if (studio->save_lit && now - studio->saved_at > 1500000) studio->save_lit = false;
     if (studio->opened_lit && now - studio->opened_at > 2500000) studio->opened_lit = false;
-    ak_story_set(studio->project.story, now);      /* the open screen's, however it changed: a key, undo, another screen */
-    ak_story_tick(now);
-    ak_sky_update(studio->sky, now);
+    argand_kit_story_set(studio->project.story, now);  /* the open screen's, however it changed: a key, undo, another screen */
+    argand_kit_story_tick(now);
+    argand_kit_sky_update(studio->sky, now);
     stage_update(studio, now);
+    several_frame(studio);
     /* The examples of a row come when the pointer has rested on it, and go with the shelf. */
     if (studio->look_kind != BOARD_NOTHING && !(studio->bar_shelf || studio->shelf_typing)) studio_look_close(studio);
     if (studio->look_kind != BOARD_NOTHING && now - studio->look_since >= 220000) {
@@ -2618,6 +2981,8 @@ void studio_frame(Studio *studio, ArgandTimeUs now, ArgandCellSize size)
     }
     if (!studio->look_open && !studio->want_packs && !studio->want_samples && !studio->packs_node.tree && !studio->samples_node.tree) board_close();
     layers_frame(studio);
+    /* The screen being used has Tab first, and what it has no field for goes on to Argand Stage. */
+    (void)argand_tree_set_tab(studio->tree, studio->node, screen_has_keys(studio) ? ARGAND_TAB_INNER : ARGAND_TAB_AUTOMATIC);
     studio_states_trace(studio);
     if (!argand_tree_focus(studio->tree).tree) (void)argand_tree_set_focus(studio->tree, studio->node);
     (void)argand_tree_invalidate(studio->tree, studio->node, ARGAND_INVALIDATE_PAINT);

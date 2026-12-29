@@ -139,6 +139,21 @@ report in `DispatchError`. The host can read and pop copied intents.
 `writeTerminalRows` streams the visible glyphs of a published frame to
 a line-oriented host. Use individual frame cells for style-aware output.
 
+`sdk.createAnsiDiff()` writes frames to a terminal and remembers what it
+shows: only the cells that changed are sent. A picture from
+`sdk.decodePicture(file)`, mounted with `tree.mountPicture`, arrives there with
+its own pixels when `decoder.askPictures` finds out that the terminal has them.
+On a page, `frame.picture(at)` says which part of a picture a cell is, and
+`picture.draw(place)` gives the RGBA bytes for an `ImageData`.
+
+```ts
+const terminal = sdk.createAnsiDiff();
+decoder.askPictures(now, write);                    // once, in raw mode
+// ... in the loop, after reading input:
+pictures = decoder.picturesAnswered(now, write, pictures).pictures;
+terminal.present(tree.frame, { capabilities: { ...capabilities, pictures } }, write);
+```
+
 Mount lists, radio groups and selects with `tree.mountChoice`. The tree
 copies the entries and labels. Omit `selected` for no selection and call
 `tree.setChoice(node)` to clear it. Decode a queued stock-control intent
@@ -392,6 +407,11 @@ message)`, and realize an element with `context.label` or
 `context.native`. `registerCallback` names a paint hook or digits ink
 that documents refer to. Op `check`, `collect`, `save` and `load` are
 available only through `sdk.raw`.
+
+`sdk.createSceneProject` plays a program of several screens from one
+document (`docs/PROJECTS.md`): `set`, `raise`, `go`, `deliver` and
+`fault` hand things over, `advance` and `render` make the frame, and
+`nextEvent` says what happened.
 
 `scene.setShaderPainter` has the scene's shaders and 3D models drawn by a
 graphics processor and shown in characters. In a browser:

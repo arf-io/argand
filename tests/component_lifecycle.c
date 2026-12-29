@@ -247,6 +247,7 @@ static void partial_tick_keeps_monotonic_watermark(void)
     mount(tree, ID_EMPTY, &p, enabled);
     mount(tree, p.id, &c, enabled);
     CHECK(argand_tree_next_update(tree).scheduled && argand_tree_next_update(tree).at == 0);
+    CHECK(argand_tree_time(tree) == 0 && argand_tree_time(NULL) == 0);
     CHECK(argand_tree_tick(tree, 10000, ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
     CHECK(!p.elapsed && !c.elapsed);
     CHECK(argand_tree_publish(tree, SIZE(1,1)) == ARGAND_RESULT_OK);
@@ -258,6 +259,7 @@ static void partial_tick_keeps_monotonic_watermark(void)
     CHECK(log.count == 4 && log.values[2] == 1 && log.values[3] == 2);
     CHECK(argand_tree_tick(tree, 19000, ARGAND_MOTION_FULL) == ARGAND_RESULT_OUT_OF_RANGE);
     CHECK(p.updates == 2 && c.updates == 2 && argand_tree_next_update(tree).at == 20000);
+    CHECK(argand_tree_time(tree) == 20000);    /* what was refused moved nothing */
     c.fail_update = false;
     c.next = 40000;
     CHECK(argand_tree_tick(tree, 20000, ARGAND_MOTION_REDUCED) == ARGAND_RESULT_OK);
@@ -272,6 +274,11 @@ static void partial_tick_keeps_monotonic_watermark(void)
     CHECK(argand_tree_remove(tree, p.id) == ARGAND_RESULT_STALE_REFERENCE);
     CHECK(argand_tree_tick(tree, 100000, ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
     CHECK(p.updates == 2 && c.updates == 3 && recycled.updates == 1);
+    /* Without full motion it is left alone once it asks for nothing; full motion asks it again, once. */
+    CHECK(argand_tree_tick(tree, 110000, ARGAND_MOTION_REDUCED) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_tick(tree, 120000, ARGAND_MOTION_REDUCED) == ARGAND_RESULT_OK && recycled.updates == 1);
+    CHECK(argand_tree_tick(tree, 130000, ARGAND_MOTION_FULL) == ARGAND_RESULT_OK && recycled.updates == 2 && recycled.elapsed == 30000);
+    CHECK(argand_tree_tick(tree, 140000, ARGAND_MOTION_FULL) == ARGAND_RESULT_OK && recycled.updates == 2);
     argand_tree_destroy(tree);
     CHECK(recycled.disposals == 1);
 }

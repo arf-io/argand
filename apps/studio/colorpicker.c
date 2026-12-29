@@ -16,11 +16,11 @@
 static bool dress(Studio *studio, const ArgandColor *color)
 {
     ColorSheet *c = &studio->colors;
-    const ArgandPagePalette page = ak_story_page();
+    const ArgandPagePalette page = argand_kit_story_page();
     char take[160], bad[256], cannot[96];
     snprintf(take, sizeof take, "Click one for %s.", c->row.label);
     snprintf(bad, sizeof bad, c->hex_only ? "%s takes a colour as #rrggbb." : "%s takes #rrggbb or #rrggbbaa, or a space and its channels: oklch 0.7 0.12 250, hsl 200 0.5 0.6 0.8.", c->row.label);
-    snprintf(cannot, sizeof cannot, "is a list of colours, not a story a screen can have. The first %d are.", AK_STORY_COUNT);
+    snprintf(cannot, sizeof cannot, "is a list of colours, not a story a screen can have. The first %d are.", ARGAND_KIT_STORY_COUNT);
     const char *words[ARGAND_COLOR_WORDS] = {
         [ARGAND_COLOR_WORD_TITLE] = "COLOUR", [ARGAND_COLOR_WORD_SOLID] = "always 1 here: #rrggbb",
         [ARGAND_COLOR_WORD_FEWER] = "this terminal shows fewer colours\nfewer colours here", [ARGAND_COLOR_WORD_NEIGHBORS] = "neighbours\nnear",
@@ -35,7 +35,7 @@ static bool dress(Studio *studio, const ArgandColor *color)
         .page = &page, .palette_sets = ARGAND_COLOR_PICKER_PAGES | ARGAND_COLOR_PICKER_SHIPPED,
         .give = true, .given = (size_t)studio->project.story + 1, .give_sets = ARGAND_COLOR_PICKER_PAGES,
         .gamut = c->gamut == ARGAND_GAMUT_REDUCE_CHROMA ? ARGAND_GAMUT_REDUCE_CHROMA : ARGAND_GAMUT_CLIP,
-        .dialog = true, .opaque = c->hex_only, .few_colors = !ak_app_truecolor(), .title = c->row.label, .words = words};
+        .dialog = true, .opaque = c->hex_only, .few_colors = !argand_kit_app_truecolor(), .title = c->row.label, .words = words};
     return (c->picker ? argand_color_picker_configure(c->picker, &options) : argand_color_picker_create(NULL, &options, *color, &c->picker)) == ARGAND_RESULT_OK;
 }
 
@@ -97,7 +97,7 @@ ArgandResult colors_paint(const void *state, ArgandPaintContext *paint, ArgandCe
     const int bw = w >= 160 ? 96 : w >= 80 ? 78 : w - 2, bh = h >= 48 ? 33 : h >= 32 ? 28 : h > 24 ? 24 : h - 1;
     const int bx = w >= 110 ? 1 : (w - bw) / 2, by = h >= 32 ? 2 : h > 24 ? (h - bh) / 2 : 0;
     if (!c->picker || bw < 1 || bh < 1) return ARGAND_RESULT_OK;
-    const ArgandPagePalette page = ak_story_page();
+    const ArgandPagePalette page = argand_kit_story_page();
     const ArgandResult result = argand_color_picker_set_page(c->picker, &page);
     return result != ARGAND_RESULT_OK ? result : argand_color_picker_paint(c->picker, paint, (ArgandCellRect){{bx, by}, {(uint32_t)bw, (uint32_t)bh}}, true);
 }
@@ -150,6 +150,11 @@ ArgandResult colors_event(void *state, ArgandEventContext *context, const Argand
     ColorSheet *c = &studio->colors;
     if (argand_event_phase(context) != ARGAND_EVENT_TARGET || !c->picker) return ARGAND_RESULT_OK;
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
+    if (argand_kit_key_pastes(event)) return ARGAND_RESULT_OK;     /* left to the host, which pastes */
+    if (argand_kit_event_asks(event)) { reply->consume = argand_color_picker_typing(c->picker, NULL); return ARGAND_RESULT_OK; }
+    if (event->kind == ARGAND_EVENT_SELECT_ALL) return ARGAND_RESULT_OK;
+    const ArgandEvent chord = argand_kit_event_copies(event) ? copying_key(event) : *event;
+    event = &chord;
     reply->consume = true;
     if (event->kind == ARGAND_EVENT_KEY && event->data.key.state != ARGAND_KEY_RELEASE && own_key(studio, &event->data.key)) return ARGAND_RESULT_OK;
     ArgandCellPoint at = {0, 0};

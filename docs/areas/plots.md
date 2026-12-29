@@ -28,6 +28,14 @@ Contract: [plot and numeric components](../CONTRACTS.md#plot-and-numeric-compone
   `ARGAND_PLOT_SCATTER`, `ARGAND_PLOT_LINE`, `ARGAND_PLOT_EDGES`. Digits take
   `ARGAND_DIGITS_SEGMENTS`, `ARGAND_DIGITS_STROKES`, `ARGAND_DIGITS_BLOCKS` or
   `ARGAND_DIGITS_CELLS` (a face of any size given as data).
+- **A number in a field of any size.** Digits keep their proportions. Segments
+  take the largest size that fits both ways and stand in the middle; the other
+  faces keep their `scale`, or a smaller one where that does not fit, and turn
+  to half blocks below five rows. A field too small for any shape gets plain
+  text, and a number longer than its field ends with an ellipsis, so that 1234 is
+  never taken for 12. `fit` is `KEEP` for all of this, `GROW` to let the other
+  faces grow too, or `FILL` for the old way: stretched over the whole box and
+  cut off at its edge. `across` and `down` say where the digits stand.
 - **Sampling.** Cell, half block, braille, hybrid, quadrant, sextant,
   octant, wedge or finest (the closest character of several sets, by
   [`<argand/cell_fit.h>`](../../include/argand/cell_fit.h)), with the averaging
@@ -45,6 +53,17 @@ Contract: [plot and numeric components](../CONTRACTS.md#plot-and-numeric-compone
   angle, visible sweep, rim inset, hole ratio, radius, centre and a `turn`
   callback for the angle of each sample; sample-centre mapping and the line
   rule for scatter, lines and edges.
+
+In a scene document a plot needs only its values:
+
+```json
+{"op": "plot", "id": "flow", "kind": "line", "data": [{"y": 1}, {"y": 3}, {"y": 2}]}
+```
+
+Points of a line or a scatter that name no `x` stand where they are in the list.
+Give every point an `x` or none of them: a mix is refused. An axis that `domain`
+says nothing of is fitted to the data, unless `autoX` or `autoY` is `false`. In C
+a plot takes its options as they are.
 
 ## The example
 

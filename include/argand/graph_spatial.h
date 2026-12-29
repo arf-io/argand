@@ -196,11 +196,30 @@ typedef struct ArgandGraphSceneNode {
 
 /* opacity scales coverage in (0,1], zero selecting 1; selected_opacity is
  * used when either end is selected and zero selects opacity. A nonzero
- * tip draws a dot that fraction of the way from source to target. */
+ * tip draws a dot that fraction of the way from source to target. The
+ * members after it are as if they were not there while they are zero.
+ *   width        how many samples the line is across, 0 to 32; up to 1 it is
+ *                one. A cell has two columns and four rows of them.
+ *   label        lies on the middle of the edge, or a third of the way from
+ *                either end where a card or another label is, and nowhere when
+ *                there is no such place. The wider edge has the first choice.
+ *                Borrowed, as the edges are. A hit on it is one on its edge.
+ *   label_color  alpha zero is the color of the edge. The opacities are the
+ *                line's: a label is as opaque as its own color.
+ *   pulse_us     a light goes from source to target in this time, over and
+ *                over. Reduced motion shows none.
+ *   pulse_phase  0 to 1, how far it is at time zero.
+ *   pulse_color  alpha zero is white. */
 typedef struct ArgandGraphSceneEdge {
     ArgandGraphSpatialEdge edge;
     ArgandRgba color;
     double opacity, selected_opacity, tip;
+    double width;
+    ArgandByteView label;
+    ArgandRgba label_color;
+    ArgandTimeUs pulse_us;
+    double pulse_phase;
+    ArgandRgba pulse_color;
 } ArgandGraphSceneEdge;
 
 /* What a card callback knows about the frame. sample is the node's
@@ -303,7 +322,7 @@ ArgandResult argand_graph_scene_select(ArgandTree *tree, ArgandNodeId node, uint
 ArgandResult argand_graph_scene_selection(const ArgandTree *tree, ArgandNodeId node, uint64_t *selected);
 /* The topmost card or overlay under a component-local cell of the last
  * painted frame (a linked overlay row hits as its node), else the edge
- * owning the cell. A primary pointer press on a node or linked row selects
+ * owning the cell or named in it. A primary pointer press on a node or linked row selects
  * it and emits ARGAND_INTENT_GRAPH_SCENE_SELECTION with the node ID in field 1. */
 ArgandResult argand_graph_scene_hit(const ArgandTree *tree, ArgandNodeId node, ArgandCellPoint cell, ArgandGraphSceneHit *out);
 /* The node a ARGAND_INTENT_GRAPH_SCENE_SELECTION intent selected. */

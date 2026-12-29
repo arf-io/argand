@@ -22,16 +22,18 @@ import (
 type EditorAction uint32
 
 const (
-	EditorMoveCaret      EditorAction = C.ARGAND_EDITOR_ACTION_MOVE
-	EditorDeletePrevious EditorAction = C.ARGAND_EDITOR_ACTION_DELETE_PREVIOUS
-	EditorDeleteNext     EditorAction = C.ARGAND_EDITOR_ACTION_DELETE_NEXT
-	EditorNewline        EditorAction = C.ARGAND_EDITOR_ACTION_NEWLINE
-	EditorUndo           EditorAction = C.ARGAND_EDITOR_ACTION_UNDO
-	EditorRedo           EditorAction = C.ARGAND_EDITOR_ACTION_REDO
-	EditorHistoryOlder   EditorAction = C.ARGAND_EDITOR_ACTION_HISTORY_OLDER
-	EditorHistoryNewer   EditorAction = C.ARGAND_EDITOR_ACTION_HISTORY_NEWER
-	EditorRegisterCopy   EditorAction = C.ARGAND_EDITOR_ACTION_REGISTER_COPY
-	EditorRegisterPaste  EditorAction = C.ARGAND_EDITOR_ACTION_REGISTER_PASTE
+	EditorMoveCaret          EditorAction = C.ARGAND_EDITOR_ACTION_MOVE
+	EditorDeletePrevious     EditorAction = C.ARGAND_EDITOR_ACTION_DELETE_PREVIOUS
+	EditorDeleteNext         EditorAction = C.ARGAND_EDITOR_ACTION_DELETE_NEXT
+	EditorNewline            EditorAction = C.ARGAND_EDITOR_ACTION_NEWLINE
+	EditorUndo               EditorAction = C.ARGAND_EDITOR_ACTION_UNDO
+	EditorRedo               EditorAction = C.ARGAND_EDITOR_ACTION_REDO
+	EditorHistoryOlder       EditorAction = C.ARGAND_EDITOR_ACTION_HISTORY_OLDER
+	EditorHistoryNewer       EditorAction = C.ARGAND_EDITOR_ACTION_HISTORY_NEWER
+	EditorRegisterCopy       EditorAction = C.ARGAND_EDITOR_ACTION_REGISTER_COPY
+	EditorRegisterPaste      EditorAction = C.ARGAND_EDITOR_ACTION_REGISTER_PASTE
+	EditorDeleteWordPrevious EditorAction = C.ARGAND_EDITOR_ACTION_DELETE_WORD_PREVIOUS
+	EditorDeleteWordNext     EditorAction = C.ARGAND_EDITOR_ACTION_DELETE_WORD_NEXT
 )
 
 type EditorBinding struct {
@@ -81,7 +83,7 @@ func (editor *Editor) HandleKey(key KeyInput, keymap *EditorKeyMap) (bool, error
 		}
 	}
 	var handled C.bool
-	native := C.ArgandKeyInput{key: C.uint32_t(key.Code), modifiers: C.uint32_t(key.Modifiers), state: C.ArgandKeyState(key.State)}
+	native := C.ArgandKeyInput{key: C.uint32_t(key.Code), modifiers: C.uint32_t(key.Modifiers), state: C.ArgandKeyState(key.State), place: C.uint32_t(key.Place)}
 	err = check(C.go_editor_key(state.native, native, unsafe.SliceData(entries), C.size_t(len(entries)), registers, &handled))
 	return bool(handled), err
 }

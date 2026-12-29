@@ -71,14 +71,14 @@ static ArgandResult stock_shade(const ArgandMeshFragment *fragment, ArgandShadeC
 /* A wide glyph spans two cells that were each drawn, or will be, with their
  * own background: writing the glyph keeps the second cell's. */
 static ArgandResult write_cell(const MeshTarget *target, ArgandCellPoint local, const ArgandShadeCell *cell,
-                               ArgandOwnerToken owner)
+                               FrameCarry carried, ArgandOwnerToken owner)
 {
     const ArgandCellPoint at = {target->origin.x+local.x,target->origin.y+local.y};
     const int64_t limit = target->origin.x+right(target->clip);
     const bool wide = cell->glyph.count && cell->columns == 2 && (int64_t)at.x+1 < limit;
     FrameCell *second = wide ? &target->stage->cells[argand_frame_index(target->stage,at)+1] : NULL;
     const ArgandCellBackground background = wide ? second->background : (ArgandCellBackground){0};
-    const ArgandResult result = argand_shade_write(target->stage,at,limit,cell,owner);
+    const ArgandResult result = argand_shade_write(target->stage,at,limit,cell,carried,owner);
     if (result == ARGAND_RESULT_OK && wide) second->background = background;
     return result;
 }
@@ -91,6 +91,16 @@ static ArgandShadeCell cell_at(const ArgandFrame *frame, ArgandCellPoint at)
     ArgandShadeCell cell = argand_shade_cell_at(frame,index);
     if (frame->cells[index].continuation) cell.columns = 2;
     return cell;
+}
+
+/* What the drawn glyph carries: the source's leads and looks as it does there, the one that was here as it did. */
+static ArgandResult carried_by(const MeshTarget *target, const ArgandFrame *source, ArgandCellPoint from, ArgandCellPoint at,
+                               const ArgandShadeCell *drawn, const ArgandShadeCell *is, const ArgandShadeCell *was, FrameCarry *out)
+{
+    if (argand_shade_same_glyph(drawn,is))
+        return argand_frame_take(target->stage,source,argand_frame_carried(&source->cells[argand_frame_index(source,from)]),out);
+    *out = argand_shade_same_glyph(drawn,was) ? argand_frame_carried(&target->stage->cells[argand_frame_index(target->stage,at)]) : argand_frame_pen(target->stage);
+    return ARGAND_RESULT_OK;
 }
 
 static void without_glyph(ArgandShadeCell *cell)
@@ -194,7 +204,9 @@ static ArgandResult fragment(const MeshTarget *target, const ArgandPanelMesh *me
         if (result != ARGAND_RESULT_OK) return result;
     }
     if (!keep) return ARGAND_RESULT_OK;
-    result = write_cell(target,local,&out,target->forced ? target->forced_owner : mesh->owner);
+    FrameCarry carried;
+    result = carried_by(target,mesh->source,from,at,&out,&f.source,&f.destination,&carried);
+    if (result == ARGAND_RESULT_OK) result = write_cell(target,local,&out,carried,target->forced ? target->forced_owner : mesh->owner);
     if (result != ARGAND_RESULT_OK) return result;
     if (stored) *stored = b->z;
     return ARGAND_RESULT_OK;
@@ -396,7 +408,9 @@ static ArgandResult splat_cell(const MeshTarget *target, const ArgandPanelSplat 
         if (result != ARGAND_RESULT_OK) return result;
     }
     if (!keep) return ARGAND_RESULT_OK;
-    result = write_cell(target,local,&out,target->forced ? target->forced_owner : s->owner);
+    FrameCarry carried;
+    result = carried_by(target,s->source,from,at,&out,&f.source,&f.destination,&carried);
+    if (result == ARGAND_RESULT_OK) result = write_cell(target,local,&out,carried,target->forced ? target->forced_owner : s->owner);
     if (result == ARGAND_RESULT_OK && target->depth && pass == ARGAND_SPLAT_BACKGROUND)
         target->depth->values[(size_t)y*target->bounds.columns+(size_t)x] = point->depth;
     return result;

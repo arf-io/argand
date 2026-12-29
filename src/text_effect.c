@@ -30,7 +30,7 @@ static bool bytes_equal(ArgandByteView a, ArgandByteView b)
     return a.count == b.count && (!a.count || (a.data && b.data && !memcmp(a.data,b.data,a.count)));
 }
 
-static ArgandResult renderable(ArgandByteView glyph, ArgandWidthPolicy width, uint8_t *columns)
+ArgandResult argand_text_effect_glyph_(ArgandByteView glyph, ArgandWidthPolicy width, uint8_t *columns)
 {
     ArgandGlyphMetrics metrics;
     const ArgandResult result = argand_glyph_measure(glyph,width,&metrics);
@@ -129,6 +129,7 @@ static ArgandResult schedule_entry(EffectWork *work, EffectEntry *entry)
     if (result != ARGAND_RESULT_OK) return result;
     if (!isfinite(slot.start_us) || !isfinite(slot.duration_us) || slot.start_us < 0 ||
         slot.duration_us < 0) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (effect->path.count && entry->blank) slot.duration_us = 0;
     const double end = slot.start_us + slot.duration_us;
     if (!(end < 18446744073709551616.0)) return ARGAND_RESULT_OUT_OF_RANGE;
     entry->hooked = true;
@@ -141,119 +142,6 @@ static ArgandResult schedule_entry(EffectWork *work, EffectEntry *entry)
         if (entry->start+entry->duration > work->last_end) work->last_end = entry->start+entry->duration;
     }
     return ARGAND_RESULT_OK;
-}
-
-static ArgandResult prepare_entries(const ArgandAllocator *allocator, const ArgandTextLayout *layout,
-                                    const ArgandTextEffect *effect, EffectWork *work)
-{
-    const size_t count = argand_text_layout_cluster_count(layout);
-    if (!count) return ARGAND_RESULT_OK;
-    if (count > SIZE_MAX / sizeof(EffectEntry)) return ARGAND_RESULT_OUT_OF_RANGE;
-    EffectEntry *entries = argand_allocate(allocator,count*sizeof(*entries),ARGAND_ALIGNMENT(EffectEntry));
-    if (!entries) return ARGAND_RESULT_ALLOCATION_FAILED;
-    work->entries = entries;
-    work->count = count;
-    const ArgandByteView source = argand_text_layout_source(layout);
-    for (size_t i = 0; i < count; ++i) {
-        ArgandClusterView cluster;
-        const ArgandResult result = argand_text_layout_cluster(layout,i,&cluster);
-        if (result != ARGAND_RESULT_OK) return result;
-        entries[i] = (EffectEntry){.visual=i,.cluster=cluster,
-            .identity=cluster.id ? cluster.id : UINT64_MAX-(uint64_t)i,
-            .tab=cluster.source.end-cluster.source.begin == 1 && source.data[cluster.source.begin] == '\t'};
-    }
-    qsort(entries,count,sizeof(*entries),compare_logical);
-    for (size_t i = 0; i < count; ++i) entries[i].logical = i;
-    qsort(entries,count,sizeof(*entries),compare_visual);
-    work->first_start = UINT64_MAX;
-    for (size_t first = 0; first < count;) {
-        size_t end = first + 1;
-        while (end < count && entries[end].cluster.position.y == entries[first].cluster.position.y) ++end;
-        const int32_t left = entries[first].cluster.position.x;
-        const ArgandClusterView last = entries[end-1].cluster;
-        const int32_t right = last.position.x + (int32_t)last.columns;
-        for (size_t i = first; i < end; ++i) {
-            EffectEntry *entry = &entries[i];
-            entry->line_begin = left;
-            entry->line_end = right;
-            switch (effect->order) {
-                case ARGAND_TEXT_EFFECT_LOGICAL: entry->rank = entry->logical; break;
-                case ARGAND_TEXT_EFFECT_REVERSE_LOGICAL: entry->rank = count-1-entry->logical; break;
-                case ARGAND_TEXT_EFFECT_VISUAL: entry->rank = i; break;
-                case ARGAND_TEXT_EFFECT_REVERSE_VISUAL: entry->rank = count-1-i; break;
-            }
-            ArgandTrackSlot slot;
-            const ArgandResult result = argand_track_schedule(&effect->schedule,(uint64_t)entry->rank,
-                                                       entry->identity,effect->duration_us,&slot);
-            if (result != ARGAND_RESULT_OK) return result;
-            if (slot.delay_us > UINT64_MAX-effect->delay_us) return ARGAND_RESULT_OUT_OF_RANGE;
-            entry->start = effect->delay_us + slot.delay_us;
-            entry->duration = slot.span_us;
-            if (entry->duration > UINT64_MAX-entry->start) return ARGAND_RESULT_OUT_OF_RANGE;
-            if (effect->schedule_hook) {
-                const ArgandResult hooked = schedule_entry(work,entry);
-                if (hooked != ARGAND_RESULT_OK) return hooked;
-            } else if (entry->duration) {
-                if (entry->start < work->first_start) work->first_start = entry->start;
-                if (entry->start+entry->duration > work->last_end) work->last_end = entry->start+entry->duration;
-            }
-        }
-        first = end;
-    }
-    return ARGAND_RESULT_OK;
-}
-
-ArgandResult argand_text_effect_prepare(const ArgandAllocator *allocator, const ArgandTextLayout *layout,
-                                        const ArgandTextEffect *effect, EffectWork *work)
-{
-    *work = (EffectWork){.effect=effect,.width=argand_text_layout_width_policy(layout)};
-    const ArgandTextGlyphEffect glyphs = effect->glyphs;
-    if (effect->order < ARGAND_TEXT_EFFECT_LOGICAL || effect->order > ARGAND_TEXT_EFFECT_REVERSE_VISUAL ||
-        effect->visibility < ARGAND_TEXT_REVEAL || effect->visibility > ARGAND_TEXT_VISIBLE ||
-        effect->opacity_easing < ARGAND_LINEAR || effect->opacity_easing > ARGAND_BOUNCE_OUT ||
-        glyphs.kind < ARGAND_TEXT_ORIGINAL_GLYPHS || glyphs.kind > ARGAND_TEXT_FLIPBOARD ||
-        !unit(effect->trails.decay) || effect->trails.mode < ARGAND_TEXT_TRAIL_HISTORY ||
-        effect->trails.mode > ARGAND_TEXT_TRAIL_ECHO_RISING ||
-        (effect->trails.mode == ARGAND_TEXT_TRAIL_HISTORY && effect->trails.count && !effect->trails.spacing_us) ||
-        (effect->trails.mode != ARGAND_TEXT_TRAIL_HISTORY && effect->trails.spacing_us) ||
-        effect->hue < ARGAND_TEXT_HUE_HSL || effect->hue > ARGAND_TEXT_HUE_OKLAB ||
-        effect->quantize < ARGAND_QUANTIZE_ENCODED || effect->quantize > ARGAND_QUANTIZE_LINEAR ||
-        effect->ink < ARGAND_TEXT_INK_OVER || effect->ink > ARGAND_TEXT_INK_FLATTEN ||
-        effect->rounding < ARGAND_TEXT_ROUND_NEAREST || effect->rounding > ARGAND_TEXT_ROUND_FLOOR || !argand_mix_rules_valid(&effect->mix))
-        return ARGAND_RESULT_INVALID_ARGUMENT;
-    if (glyphs.kind != ARGAND_TEXT_ORIGINAL_GLYPHS) {
-        if (!glyphs.alphabet || !glyphs.count || !glyphs.interval_us) return ARGAND_RESULT_INVALID_ARGUMENT;
-        if (glyphs.count > SIZE_MAX / sizeof(EffectGlyph)) return ARGAND_RESULT_OUT_OF_RANGE;
-        EffectGlyph *alphabet = argand_allocate(allocator,glyphs.count*sizeof(*alphabet),ARGAND_ALIGNMENT(EffectGlyph));
-        if (!alphabet) return ARGAND_RESULT_ALLOCATION_FAILED;
-        work->glyphs = alphabet;
-        work->glyph_count = glyphs.count;
-        for (size_t i = 0; i < glyphs.count; ++i) {
-            uint8_t columns;
-            const ArgandResult result = renderable(glyphs.alphabet[i],work->width,&columns);
-            if (result != ARGAND_RESULT_OK) return result;
-            alphabet[i] = (EffectGlyph){glyphs.alphabet[i],columns};
-            ++work->widths[columns];
-        }
-    }
-    return prepare_entries(allocator,layout,effect,work);
-}
-
-void argand_text_effect_release(const ArgandAllocator *allocator, EffectWork *work)
-{
-    argand_release(allocator,work->glyphs,work->glyph_count*sizeof(EffectGlyph),ARGAND_ALIGNMENT(EffectGlyph));
-    argand_release(allocator,work->entries,work->count*sizeof(EffectEntry),ARGAND_ALIGNMENT(EffectEntry));
-}
-
-static size_t alphabet_index(const EffectWork *work, unsigned columns, ArgandByteView original)
-{
-    size_t index = 0;
-    for (size_t i = 0; i < work->glyph_count; ++i) {
-        if (work->glyphs[i].columns != columns) continue;
-        if (bytes_equal(original,work->glyphs[i].glyph)) return index;
-        ++index;
-    }
-    return index;
 }
 
 typedef struct FractionProduct { uint64_t whole, remainder; } FractionProduct;
@@ -285,6 +173,157 @@ static FractionProduct scale_fraction(uint64_t numerator, uint64_t factor, uint6
         }
     }
     return product;
+}
+
+/* span * part / whole, for a part of at most the whole. */
+static ArgandTimeUs scale_time(ArgandTimeUs span, uint64_t part, uint64_t whole)
+{
+    return part >= whole ? span : scale_fraction(part,span,whole).whole;
+}
+
+/* What stands for space: it does not travel. */
+static bool is_blank(ArgandByteView text)
+{
+    static const struct { const char *bytes; size_t count; } blanks[] = {{" ",1},{"\t",1},{"\n",1},{"\r",1},{"\xc2\xa0",2},{"\xe3\x80\x80",3}};
+    for (size_t i = 0; i < sizeof blanks / sizeof *blanks; ++i)
+        if (bytes_equal(text,(ArgandByteView){blanks[i].bytes,blanks[i].count})) return true;
+    return !text.count;
+}
+
+static ArgandResult prepare_entries(const ArgandAllocator *allocator, const ArgandTextLayout *layout,
+                                    const ArgandTextEffect *effect, EffectWork *work)
+{
+    const size_t count = argand_text_layout_cluster_count(layout);
+    if (!count) return ARGAND_RESULT_OK;
+    if (count > SIZE_MAX / sizeof(EffectEntry)) return ARGAND_RESULT_OUT_OF_RANGE;
+    EffectEntry *entries = argand_allocate(allocator,count*sizeof(*entries),ARGAND_ALIGNMENT(EffectEntry));
+    if (!entries) return ARGAND_RESULT_ALLOCATION_FAILED;
+    work->entries = entries;
+    work->count = count;
+    const ArgandByteView source = argand_text_layout_source(layout);
+    for (size_t i = 0; i < count; ++i) {
+        ArgandClusterView cluster;
+        const ArgandResult result = argand_text_layout_cluster(layout,i,&cluster);
+        if (result != ARGAND_RESULT_OK) return result;
+        entries[i] = (EffectEntry){.visual=i,.cluster=cluster,
+            .identity=cluster.id ? cluster.id : UINT64_MAX-(uint64_t)i,
+            .tab=cluster.source.end-cluster.source.begin == 1 && source.data[cluster.source.begin] == '\t',
+            .blank=work->playing && is_blank(cluster.source.end > cluster.source.begin
+                ? (ArgandByteView){source.data+cluster.source.begin,cluster.source.end-cluster.source.begin} : cluster.glyph)};
+    }
+    qsort(entries,count,sizeof(*entries),compare_logical);
+    for (size_t i = 0; i < count; ++i) entries[i].logical = i;
+    qsort(entries,count,sizeof(*entries),compare_visual);
+    ArgandResult result = argand_text_path_ranks_(allocator,work);
+    if (result == ARGAND_RESULT_OK && effect->path.count) result = argand_text_path_travellers_(allocator,work);
+    if (result != ARGAND_RESULT_OK) return result;
+    const uint64_t batch_size = effect->schedule.batch_size ? effect->schedule.batch_size : 1, last_batch = work->last_rank/batch_size;
+    ArgandTrackSchedule schedule = effect->schedule;
+    if (effect->order_span_us) schedule.stagger_us = 0;
+    work->first_start = UINT64_MAX;
+    for (size_t first = 0; first < count;) {
+        size_t end = first + 1;
+        while (end < count && entries[end].cluster.position.y == entries[first].cluster.position.y) ++end;
+        const int32_t left = entries[first].cluster.position.x;
+        const ArgandClusterView last = entries[end-1].cluster;
+        const int32_t right = last.position.x + (int32_t)last.columns;
+        for (size_t i = first; i < end; ++i) {
+            EffectEntry *entry = &entries[i];
+            entry->line_begin = left;
+            entry->line_end = right;
+            ArgandTrackSlot slot;
+            ArgandTimeUs span = effect->duration_us;
+            if (effect->path.count && !entry->blank) {
+                result = argand_text_path_natural_(work,entry);
+                if (result != ARGAND_RESULT_OK) return result;
+                if (!span) span = (ArgandTimeUs)ceil(entry->natural);
+            }
+            result = argand_track_schedule(&schedule,(uint64_t)entry->rank,entry->identity,span,&slot);
+            if (result != ARGAND_RESULT_OK) return result;
+            if (effect->order_span_us && last_batch) {
+                const ArgandTimeUs at = scale_time(effect->order_span_us,(uint64_t)entry->rank/batch_size,last_batch);
+                if (at > UINT64_MAX-slot.delay_us) return ARGAND_RESULT_OUT_OF_RANGE;
+                slot.delay_us += at;
+            }
+            if (slot.delay_us > UINT64_MAX-effect->delay_us) return ARGAND_RESULT_OUT_OF_RANGE;
+            entry->start = effect->delay_us + slot.delay_us;
+            entry->duration = effect->path.count && entry->blank ? 0 : slot.span_us;
+            if (entry->duration > UINT64_MAX-entry->start) return ARGAND_RESULT_OUT_OF_RANGE;
+            if (effect->schedule_hook) {
+                const ArgandResult hooked = schedule_entry(work,entry);
+                if (hooked != ARGAND_RESULT_OK) return hooked;
+            } else if (entry->duration) {
+                if (entry->start < work->first_start) work->first_start = entry->start;
+                if (entry->start+entry->duration > work->last_end) work->last_end = entry->start+entry->duration;
+            }
+        }
+        first = end;
+    }
+    return argand_text_path_finish_(allocator,work);
+}
+
+ArgandResult argand_text_effect_prepare(const ArgandAllocator *allocator, const ArgandTextLayout *layout,
+                                        const ArgandTextEffect *effect, EffectWork *work)
+{
+    *work = (EffectWork){.effect=effect,.width=argand_text_layout_width_policy(layout)};
+    work->playing = effect->path.count || effect->light.count || effect->light.flash_every_us || effect->sparks.count ||
+        effect->extra_count;
+    if (work->playing && effect->visibility == ARGAND_TEXT_HIDE) {
+        work->mirrored = true;
+        work->forward = *effect;
+        work->forward.visibility = ARGAND_TEXT_REVEAL;
+        effect = work->effect = &work->forward;
+    }
+    const ArgandTextGlyphEffect glyphs = effect->glyphs;
+    if (effect->order < ARGAND_TEXT_EFFECT_LOGICAL || effect->order > ARGAND_TEXT_EFFECT_SPREAD ||
+        effect->visibility < ARGAND_TEXT_REVEAL || effect->visibility > ARGAND_TEXT_VISIBLE ||
+        !argand_easing_valid(effect->opacity_easing) ||
+        glyphs.kind < ARGAND_TEXT_ORIGINAL_GLYPHS || glyphs.kind > ARGAND_TEXT_FLIPBOARD ||
+        !unit(effect->trails.decay) || effect->trails.mode < ARGAND_TEXT_TRAIL_HISTORY ||
+        effect->trails.mode > ARGAND_TEXT_TRAIL_ECHO_RISING ||
+        (effect->trails.mode == ARGAND_TEXT_TRAIL_HISTORY && effect->trails.count && !effect->trails.spacing_us) ||
+        (effect->trails.mode != ARGAND_TEXT_TRAIL_HISTORY && effect->trails.spacing_us) ||
+        effect->hue < ARGAND_TEXT_HUE_HSL || effect->hue > ARGAND_TEXT_HUE_OKLAB ||
+        effect->quantize < ARGAND_QUANTIZE_ENCODED || effect->quantize > ARGAND_QUANTIZE_LINEAR ||
+        effect->ink < ARGAND_TEXT_INK_OVER || effect->ink > ARGAND_TEXT_INK_FLATTEN ||
+        effect->rounding < ARGAND_TEXT_ROUND_NEAREST || effect->rounding > ARGAND_TEXT_ROUND_FLOOR || !argand_mix_rules_valid(&effect->mix) ||
+        !argand_text_path_valid_(effect)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandResult known = argand_text_path_glyphs_(effect,work->width);
+    if (known != ARGAND_RESULT_OK) return known;
+    if (glyphs.kind != ARGAND_TEXT_ORIGINAL_GLYPHS) {
+        if (!glyphs.alphabet || !glyphs.count || !glyphs.interval_us) return ARGAND_RESULT_INVALID_ARGUMENT;
+        if (glyphs.count > SIZE_MAX / sizeof(EffectGlyph)) return ARGAND_RESULT_OUT_OF_RANGE;
+        EffectGlyph *alphabet = argand_allocate(allocator,glyphs.count*sizeof(*alphabet),ARGAND_ALIGNMENT(EffectGlyph));
+        if (!alphabet) return ARGAND_RESULT_ALLOCATION_FAILED;
+        work->glyphs = alphabet;
+        work->glyph_count = glyphs.count;
+        for (size_t i = 0; i < glyphs.count; ++i) {
+            uint8_t columns;
+            const ArgandResult result = argand_text_effect_glyph_(glyphs.alphabet[i],work->width,&columns);
+            if (result != ARGAND_RESULT_OK) return result;
+            alphabet[i] = (EffectGlyph){glyphs.alphabet[i],columns};
+            ++work->widths[columns];
+        }
+    }
+    return prepare_entries(allocator,layout,effect,work);
+}
+
+void argand_text_effect_release(const ArgandAllocator *allocator, EffectWork *work)
+{
+    argand_text_path_release_(allocator,work);
+    argand_release(allocator,work->glyphs,work->glyph_count*sizeof(EffectGlyph),ARGAND_ALIGNMENT(EffectGlyph));
+    argand_release(allocator,work->entries,work->count*sizeof(EffectEntry),ARGAND_ALIGNMENT(EffectEntry));
+}
+
+static size_t alphabet_index(const EffectWork *work, unsigned columns, ArgandByteView original)
+{
+    size_t index = 0;
+    for (size_t i = 0; i < work->glyph_count; ++i) {
+        if (work->glyphs[i].columns != columns) continue;
+        if (bytes_equal(original,work->glyphs[i].glyph)) return index;
+        ++index;
+    }
+    return index;
 }
 
 static size_t rotation_steps(ArgandTimeUs tick, ArgandTimeUs duration, uint32_t rotations,
@@ -390,10 +429,16 @@ static ArgandResult checked_pose(const EffectWork *work, const EffectEntry *entr
     if (!pose_valid(pose)) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (!bytes_equal(pose->glyph,entry->cluster.glyph)) {
         uint8_t columns;
-        if (entry->tab || renderable(pose->glyph,work->width,&columns) != ARGAND_RESULT_OK ||
+        if (entry->tab || argand_text_effect_glyph_(pose->glyph,work->width,&columns) != ARGAND_RESULT_OK ||
             columns != entry->cluster.columns) return ARGAND_RESULT_INVALID_ARGUMENT;
     }
     return ARGAND_RESULT_OK;
+}
+
+static ArgandResult path_pose(const EffectWork *work, const EffectEntry *entry, EffectClock clock, ArgandTextPose *pose)
+{
+    return argand_text_path_pose_(work,entry,clock.age,entry->hooked ? entry->exact_span : (double)entry->duration,
+                                  clock.phase == ARGAND_RUNNING,pose);
 }
 
 ArgandResult argand_text_effect_sample(const EffectWork *work, const EffectEntry *entry,
@@ -406,20 +451,31 @@ ArgandResult argand_text_effect_sample(const EffectWork *work, const EffectEntry
         pose->opacity = 0;
         return ARGAND_RESULT_OK;
     }
-    const bool hide = effect->visibility == ARGAND_TEXT_HIDE;
-    if (effect->visibility != ARGAND_TEXT_VISIBLE) {
+    const bool hide = effect->visibility == ARGAND_TEXT_HIDE, running = clock.phase == ARGAND_RUNNING;
+    const bool travels = effect->path.count && !entry->blank;
+    if (effect->path.count && effect->path.shown) {
+        /* It is there all the time. */
+    } else if (travels && running && effect->visibility == ARGAND_TEXT_REVEAL) {
+        const double fade = effect->path.fade;
+        if (fade > 0 && argand_ease_share(effect->opacity_easing,clock.progress < fade ? clock.progress/fade : 1,&pose->opacity) != ARGAND_OK)
+            return ARGAND_RESULT_INVALID_ARGUMENT;
+    } else if (effect->visibility != ARGAND_TEXT_VISIBLE) {
         double alpha;
-        if (argand_ease(effect->opacity_easing,clock.progress,&alpha) != ARGAND_OK)
+        if (argand_ease_share(effect->opacity_easing,clock.progress,&alpha) != ARGAND_OK)
             return ARGAND_RESULT_INVALID_ARGUMENT;
         pose->opacity = hide ? 1-alpha : alpha;
     }
-    const bool running = clock.phase == ARGAND_RUNNING;
-    if (!running && !(effect->transform_all && effect->transform)) return ARGAND_RESULT_OK;
-    const ArgandTextEffectSample sample = clock_sample(work,entry,elapsed,clock,history,motion);
-    ArgandResult result = entry->tab || !running ? ARGAND_RESULT_OK : substitute(work,&sample,pose);
-    if (result == ARGAND_RESULT_OK && effect->transform) result = effect->transform(effect->context,&sample,pose);
-    if (result != ARGAND_RESULT_OK) return result;
-    return checked_pose(work,entry,pose);
+    ArgandResult result = ARGAND_RESULT_OK;
+    if (running || (effect->transform_all && effect->transform)) {
+        const ArgandTextEffectSample sample = clock_sample(work,entry,elapsed,clock,history,motion);
+        if (!entry->tab && running) result = substitute(work,&sample,pose);
+        if (result == ARGAND_RESULT_OK && travels && clock.phase != ARGAND_FINISHED) result = path_pose(work,entry,clock,pose);
+        if (result == ARGAND_RESULT_OK && effect->transform) result = effect->transform(effect->context,&sample,pose);
+        if (result == ARGAND_RESULT_OK) result = checked_pose(work,entry,pose);
+    } else if (travels && clock.phase == ARGAND_DELAYED && pose->opacity > 0) result = path_pose(work,entry,clock,pose);
+    if (result != ARGAND_RESULT_OK || motion == ARGAND_MOTION_REDUCED || pose->opacity <= 0) return result;
+    const ArgandPoint home = pose->placed ? (ArgandPoint){0} : (ArgandPoint){entry->cluster.position.x,entry->cluster.position.y};
+    return argand_text_path_light_(work,elapsed,(ArgandPoint){home.x+pose->offset.x,home.y+pose->offset.y},pose);
 }
 
 ArgandResult argand_text_effect_echo(const EffectWork *work, const EffectEntry *entry, ArgandTimeUs elapsed,
@@ -441,9 +497,22 @@ ArgandResult argand_text_effect_echo(const EffectWork *work, const EffectEntry *
     return checked_pose(work,entry,pose);
 }
 
+ArgandResult argand_text_effect_measure(const ArgandAllocator *provided, const ArgandTextLayout *layout,
+                                        const ArgandTextEffect *effect, ArgandTimeUs *out)
+{
+    ArgandAllocator allocator;
+    if (!layout || !effect || !out || !argand_allocator_get(provided,&allocator)) return ARGAND_RESULT_INVALID_ARGUMENT;
+    EffectWork work;
+    const ArgandResult result = argand_text_effect_prepare(&allocator,layout,effect,&work);
+    if (result == ARGAND_RESULT_OK) *out = work.length;
+    argand_text_effect_release(&allocator,&work);
+    return result;
+}
+
 ArgandResult argand_text_effect_color(const ArgandTextEffect *effect, ArgandCellStyle *color, const ArgandTextPose *pose,
                                       double opacity)
 {
+    color->foreground = argand_text_path_tint_(color->foreground,pose->tint);
     if (pose->hue_degrees && color->foreground.alpha) {
         const bool oklab = effect->hue == ARGAND_TEXT_HUE_OKLAB;
         const ArgandResult result = argand_rgba_rotate_hue(color->foreground,pose->hue_degrees,

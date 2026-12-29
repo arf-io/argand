@@ -83,6 +83,12 @@ const char *argand_scene_error(const ArgandScene *scene);
  * and argand_scene_error says "schedule <id>: why" until the next call. */
 ArgandResult argand_scene_advance(ArgandScene *scene, ArgandTimeUs now, ArgandMotionPolicy motion);
 ArgandTimeUs argand_scene_time(const ArgandScene *scene);
+/* When the scene has to be advanced and rendered next, for a host that
+ * sleeps in between: the soonest of the tree's own deadline
+ * (argand_tree_next_update), the next scheduled command, and the next frame
+ * while what was painted last read the time. Not scheduled: nothing changes
+ * until a command or an input comes. */
+ArgandDeadline argand_scene_next_update(const ArgandScene *scene);
 /* Publish the tree at size. The frame borrows from the tree. When nothing was
  * invalidated since the last render, at the same size and motion, the last
  * frame is returned as it is, without painting it again, unless the scene's
@@ -148,7 +154,8 @@ typedef struct ArgandSceneField {
     uint32_t flags;
     double minimum, maximum;
     const char *choices;
-    const char *fallback;         /* JSON text used when the field is absent. */
+    const char *fallback;         /* JSON text used when the field is absent. A color of an element can name a role of
+                                   * the scene's palette, "\"$text\"" (docs/SCENE.md). */
     const char *help;
     const struct ArgandSceneField *fields;
     size_t field_count;
@@ -273,9 +280,22 @@ typedef struct ArgandSceneCallback {
     ArgandResult (*make)(void *user, const ArgandSceneArgs *element, const ArgandJson *params, uint32_t token, void **instance);
     void (*release)(void *user, void *instance);
 } ArgandSceneCallback;
+/* The function of a FUNCTION callback with the signature "row-source", which a rows resource names: the application's rows
+ * (<argand/rows.h>). They stay its own, and have to last as long as a scene names them. */
+typedef struct ArgandRowSource *(*ArgandSceneRowSource)(void *user);
+/* The same with the signature "terminal", which a terminal-view names: the application's terminal (<argand/terminal.h>). */
+typedef struct ArgandTerminal *(*ArgandSceneTerminal)(void *user);
 ArgandResult argand_scene_register_callback(ArgandScene *scene, const ArgandSceneCallback *callback);
 ArgandResult argand_scene_unregister_callback(ArgandScene *scene, const char *name);
 const ArgandSceneCallback *argand_scene_find_callback(const ArgandScene *scene, const char *name);
+
+/* What the last picture does not show although the document says it: a list of {"id", "op", "why", "bounds"}, with why
+ * "no-room" for a part that got no cell, and "nothing-drawn" for one of which no cell shows anything, because its color
+ * is transparent, say. bounds is [column, row, columns, rows]. Only stock parts that are there to be seen are told of,
+ * and none that has a reason to be out of sight: it is empty, on its way, scrolled away, folded up, or lies under
+ * another. Render first: before a picture the list is empty. The writer is reset first. WRONG_PHASE inside a
+ * transaction. */
+ArgandResult argand_scene_blank(ArgandScene *scene, ArgandJsonWriter *out);
 
 /* ---- op context ---- */
 
@@ -411,6 +431,7 @@ ArgandResult argand_scene_make_component(ArgandScene *scene, ArgandByteView requ
  * "unread" with its line:
  *   {"language", "commands": [{"line", "command", "computed" (true when parts were set aside)}],
  *    "feeds": [{"line", "entries"}], "packs": [{"line", "pack"}],
+ *    "screens": [{"line", "document"}] (documents of several screens, whole; only when there is one),
  *    "size": [columns, rows] (from a scene document, when there is one),
  *    "project": {"line", "text"} (an Argand Stage project carried in comments),
  *    "unread": [{"line", "what"}], "assumed": [{"line", "what"}],

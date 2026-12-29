@@ -1,7 +1,7 @@
 #ifndef ARGAND_GALLERY_EXHIBIT_H
 #define ARGAND_GALLERY_EXHIBIT_H
 
-#include "ak.h"
+#include "kit.h"
 
 #include <argand/color_map.h>
 #include <argand/scene.h>
@@ -53,6 +53,7 @@ struct Exhibit {
                                                    writing keeps it covered. Zero where no hall hangs it. */
     bool visited;                               /* somebody has stepped into it in a hall and is there */
     bool away;                                  /* another thread advances it (side.h); still is its last picture meanwhile */
+    bool pictures;                              /* it has shown one, and those are for one thread (argand/picture.h): it is not given away */
     bool still_fresh;                           /* still shows what frame does */
     ArgandFrame *still;
     char *words;                                /* room for a command */
@@ -72,7 +73,9 @@ void exhibit_advance(Exhibit *exhibit, ArgandTimeUs now, ArgandCellSize size);
 const ArgandFrame *exhibit_shown(const Exhibit *exhibit);
 /* A copy of its frame that outlives the next advance; NULL without one. The caller destroys it. */
 ArgandFrame *exhibit_picture(const Exhibit *exhibit);
-bool exhibit_dispatch(Exhibit *exhibit, const ArgandEvent *event);
+/* An event for the exhibit a component shows: true when it was used. Ctrl+C copies what is selected in the exhibit; with
+ * nothing selected, and with Ctrl+Q, the program ends. */
+bool exhibit_dispatch(Exhibit *exhibit, ArgandEventContext *context, const ArgandEvent *event);
 /* Show the exhibit in other colours and characters. Every colour of the story it was made in becomes the same role of
  * the palette, and what lies between two of them follows both (argand_color_map_story); NULL is as it was made. Nothing in
  * the exhibit changes or knows. False, with everything as it was, without memory for it. */

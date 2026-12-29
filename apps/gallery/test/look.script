@@ -1,9 +1,12 @@
 # exhibit signal
 # size 120x36
+# args --tab off
 # F4 opens the sheet over the room: colours with the arrows and by a letter,
 # another way to draw on the left, and Escape puts both back. Then a colour
 # of one's own: Tab to the sixteen, Home for the ground, Enter for the colour
 # picker, # and six digits. Enter keeps it, and F4 closes the sheet with it.
+# With Tab off it goes from one part of the sheet to the next, as here; how it
+# goes over everything in the sheet is what gallery_tab_looks is for.
 wait 1800
 dump look-0.cells
 key f4

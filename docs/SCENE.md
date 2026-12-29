@@ -17,7 +17,21 @@ The value layer (`define`, `set`, `bind`, `remove-value`, `trigger`,
 `ack-intent`) is described below. The component vocabulary is
 the SDK's own: one element op per stock component, with fields that mirror
 the component's options record, and resource ops for the objects elements
-share (art, fonts, palettes, paints, materials, frames, meshes, images).
+share (art, fonts, palettes, paints, materials, frames, meshes, images, rows).
+
+For a scrollable, sortable collection, see the [table op](areas/tables.md).
+It accepts literal rows, a page of an indexed collection, a named row
+callback, or a `rows` resource that `rows-write` adds to. `lane-view` shows
+[when things went on](areas/lanes.md), and `diff-view` shows
+[what became of a text](areas/differences.md). `terminal-view` is
+[the screen of a program](areas/terminal.md), and `terminal-write` gives it the
+program's bytes. `pins` holds a `model-view` or a `graph-scene` and
+[labels tied to its points](areas/spatial.md#labels-in-space). Text that leads to an address takes a `link`
+([links and copying](areas/links-and-copy.md)), and `bold`, `italic`,
+`underline` and `strike` say how [its letters](areas/letters.md) look. A photograph, a GIF or pixel
+art is an `image` that an `image-view` shows ([pictures](areas/pictures.md)).
+A program with more than one screen is a [project](PROJECTS.md): several scenes in
+one document, with the data they share and the ways between them.
 
 ## Using a scene
 
@@ -32,6 +46,7 @@ argand_scene_advance(scene, now_us, ARGAND_MOTION_FULL);
 argand_scene_render(scene, (ArgandCellSize){80, 24}, &frame);
 argand_scene_dispatch(scene, &event, key_text, NULL, &routed);
 argand_scene_info(scene, writer);  argand_scene_help(scene, writer);
+argand_scene_blank(scene, writer);                             /* what the last picture does not show although the document says it */
 argand_scene_snapshot(scene, writer);  argand_scene_restore(scene, bytes);
 ```
 
@@ -50,8 +65,11 @@ Common fields:
 mounts at the tree root, which holds one element), `role`, `enabled`,
 `focusable`, `hitTestable`, `ownColors` (the element and what is in it keep
 their colours when the scene is shown through a colour map, as a swatch
-must), `paintHook` (a registered paint hook) and `material` (a material
-resource, exclusive with `paintHook`).
+must), `paintHook` (a registered paint hook), `material` (a material
+resource, exclusive with `paintHook`), `tip` (a tip shown beside the
+element by the nearest `tooltip` element it is inside; refused with none) and
+`says` (what the element is called when [the screen is read](areas/reading.md);
+nothing is drawn differently).
 `{"op":"remove","id":...}` removes an element and its descendants.
 `{"op":"focus","id":...}` moves focus to an element at the next render:
 to its node, or, when that node takes no focus, to the first node inside
@@ -69,6 +87,16 @@ it leaves both to the host (`argand_tree_set_glyph_style`,
 `argand_tree_set_color_map`), and what the host sets after a look stays until
 the next one that differs. `reset` ends it, and a snapshot holds it.
 
+`gradient-fill` and `gradient-text` run one colour into another over a box or
+along the letters of a text. `stops` are positions from 0 to 1 with a colour
+each, `target` says whether the ground, the characters or the inside of the
+cells takes them ([Gradients](areas/gradients.md)).
+
+`glass-panel` is a panel of glass over what lies beneath it: `tint` colours it,
+`frost` blurs what is behind it, `refraction` displaces it. `composite`, here and in
+a material or a gradient, takes a `method`: `channels` mixes colour with colour,
+`subcell` mixes the shapes inside the cells ([Glass](areas/gradients.md#glass)).
+
 A later command for an existing element updates the node through the
 component's setter: node, focus and pressed state are kept. A node is
 mounted again only when the component kind changes (or, for `content`, the
@@ -76,8 +104,18 @@ content's shape). Property-backed fields the command leaves unchanged keep
 the value input gave them.
 
 Absent fields read as the zero value of the C record, exactly as a
-zero-initialized options struct. Colors in particular are transparent when
-absent. Colors are `"#rrggbb"`, `"#rrggbbaa"`, `0xRRGGBB` as a number, or
+zero-initialized options struct. A part that would be drawn in nothing then has
+an ink all the same: a `label` or a `text-effect` that names no `foreground` is
+drawn in the `text` of the scene's palette, `digits` and a `cursor` in `bright`,
+a `rule` in `faint`, a panel's frame in `line`, a `plot` in `b`, a `progress`
+bar in `c` on `raised`; `wait`, `scrollbar` and `graph` have theirs. The scene's
+palette is the one its `look` names as `made`, and velvet without one, as for a
+component that is placed. Only the ink is filled in: a background that is absent
+is transparent, and so is a color written as `"#00000000"`. A part that a
+material, a paint hook or an ink formula draws gets nothing. `argand_scene_info`
+shows the ink among an element's resolved fields, and the vocabulary names it as
+the field's `ink`. This is the scene's doing: an options struct of zeros in C
+stays transparent. Colors are `"#rrggbb"`, `"#rrggbbaa"`, `0xRRGGBB` as a number, or
 `{"space":"oklch","channels":[l,c,h],"alpha":1,"gamut":"clip"}`.
 
 **Any element field, at any depth, may be `{"expression": E}`**, where E is a
@@ -108,8 +146,11 @@ without a callback and plays the same in every binding:
   `atUs` (absent is zero). A key's `easing` shapes the segment that starts
   at it (the easing names of every other field: `linear`, `ease-in`,
   `ease-out`, `ease-in-out`, `smooth`, `smoother`, `sine`, `step-start`,
-  `step-end`, `cubic-in-out`, `bounce-out`). Before the first key the track
-  holds its value. `repeat` is `once` (hold the last value), `loop` or
+  `step-end`, `cubic-in-out`, `bounce-out`, `spring`). A `spring` passes the
+  next key by a tenth of the way, comes back and rests on it; a field with a
+  least or a greatest value is held there meanwhile, and the channel of a
+  color stays between the track's keys. Before the first key the track holds
+  its value. `repeat` is `once` (hold the last value), `loop` or
   `ping-pong`. `startUs` is the scene time the keys count from, so a
   command sent at scene time T with `startUs: T` starts a motion now.
 - **`wave`** oscillates between `min` (default 0) and `max` (default 1)
@@ -132,7 +173,7 @@ expressions, so restored scenes keep moving
 
 Data and art are kept apart. Glyph ramps, patterns, border sets, marks,
 colors, averaging rules and chart options are fields, and so are the SDK's
-stock effects: a `text-effect` names one of its 36 transitions with
+stock effects: a `text-effect` names one of its 52 transitions with
 `transition` and its parameters with `transitionOptions`, and a
 `panel-mesh` item names one of its 43 window transitions the same way, a
 `shade` names one of its 15 window backgrounds or draws its glass, a
@@ -216,7 +257,8 @@ schedules, events, elements or resources, and a fresh tree.
 Values are numbers (within +-1e12), booleans, strings or JSON (4095 bytes,
 128 tokens, 8 levels). A formula that reads the clock (`{"time":"us"}`), or
 a value such a formula wrote, may go past 1e12: its result may be as large
-as the clock, 2^53 - 1. A value can be bound to an element field
+as the clock, 2^53 - 1. `{"text": number, "decimals": 1}` in an
+expression makes a text of a number. A value can be bound to an element field
 (`"binding":{"element":id,"field":name}`): each write sets that field, and a
 write the field rejects fails the transaction.
 
@@ -296,6 +338,150 @@ Each of these other paths runs one tick right away:
 only while the scene has no such element: a rule that shows a part wraps the
 part's commands in one, and showing a part that is shown changes nothing.
 
+## Events
+
+A rule with an `event` runs once for every event of that name. Parts send
+`/element/<id>/activated` and the like, a host sends `/app/<name>` with
+`emit-intent`. Three more come from the scene, and only when something in the
+document asks for them, so an older document gets none of them.
+
+What a rule's commands work out may read the event that set it off, so an event
+can be kept, or passed on with more in it:
+
+`{"op":"trigger","id":1,"event":"/app/in","whenExpression":true,"commands":[{"op":"set","path":"/boat","expression":{"intentPath":"/name"}},{"op":"emit-intent","event":"/out/seen","expression":{"object":{"boat":{"intentPath":"/name"}}}}]}`
+
+`emit-intent` has a `payload`, sent as it is written, or an `expression`, worked
+out as it is sent; never both. An event that does not have what the rule reads is
+refused.
+
+### Keys
+
+`{"op":"trigger","id":1,"event":"/key/ctrl+s","whenExpression":true,"commands":[...]}`
+
+| Key | Written |
+|---|---|
+| One that types | The character: `/key/b`, `/key/B`, `/key/?`, `/key/+`. What is held to type it is left out |
+| The slash, the space bar | `/key/slash`, `/key/space` |
+| One that types nothing | Its name as in the `key` command: `/key/f3`, `/key/page-up`, `/key/shift+tab` |
+| Held with another | `ctrl+`, `alt+`, `shift+`, `super+`, `hyper+`, `meta+` before it, in this order, and a letter small: `/key/ctrl+shift+s` |
+
+There is one way to write each key. Another way (`/key/shift+b`) is refused,
+and the error says the right one.
+
+- **The part with the focus has the first say.** A key that it takes is no
+  event, so a "b" typed into a prompt stays there. A rule with
+  `"whileTyping": true` gets the key also then. Only a function key, or one held
+  with ctrl, alt, super, hyper or meta, can have that.
+- **A press counts**, a repeat or a release does not.
+- **The program goes before the scene.** A key in
+  `ArgandDispatchPolicy.reserved` reaches no rule. A key that a rule took is
+  `consumed` in `ArgandDispatchResult`.
+- **Text can come after its key.** A host may send a key with its text, or the
+  key first and then a `text` event if nobody took the key, or only the text.
+  Each is one press. A key that types, sent without its text while a part has
+  the focus, waits for the text.
+
+### Clicks
+
+`/element/<id>/clicked` is a press and a release of the primary button on the
+same part, where no control took it. It goes to the nearest part outward that
+has a rule for it, so a click on a label counts for its panel. The payload is
+the cell in the part: `{"column":3,"row":0}`.
+
+A part with such a rule can be focused and pointed at, unless the document says
+`focusable` or `hitTestable` itself. A click gives it the focus, and Enter or
+Space on it is the same event, with the cell in its middle.
+
+### The words of a control
+
+A list says which row by its number. A rule that asks for the words gets them:
+
+`{"op":"trigger","id":1,"event":"/element/boats/choice-changed","whenExpression":true,"target":"/chosen","expression":{"intentPath":"/text"}}`
+
+| Event | `/text` |
+|---|---|
+| `choice-changed`, `tab-selected`, `crumb-chosen`, `menu-chosen` | the entry, the name, the step or the item |
+| `activated`, `item-changed`, `checkbox-changed` | the label |
+| `row-selected` | the first cell of the row on display; `/cells/2` is its third |
+| `editor-changed`, `editor-submitted` | the text; nothing of a `private` one |
+
+Words longer than a value can hold are cut after a whole letter. Without such a
+rule the events carry what they always did.
+
+### Timers
+
+| Command | Fields |
+|---|---|
+| `timer` | `id`, `afterUs`, and `restart`: `once` (the default) rings one time; `every`, again and again; `input`, when there was no key, text or pointer for that long |
+| `stop-timer` | `id` |
+
+A timer rings as `/timer/<id>`. The same command starts it again, also from a
+rule, which `schedule` cannot do. There can be as many timers as schedules
+(`ArgandSceneOptions.schedules`). A snapshot holds how much of the time is left.
+
+## Showing and hiding
+
+A part can be away without being removed. It keeps what was typed, scrolled and
+chosen in it, and its own time goes on, so a clock that comes back shows the
+right time. While it is away it is not painted, not clicked, not reached by Tab,
+and it asks for no frames. What is in it goes with it.
+
+| Field, on every element | Meaning |
+|---|---|
+| `shownWhen` | `true`, `false` or an expression that gives one of them: `{"expression": {"greaterThan": [{"path": "/wind"}, 30]}}`. Another answer is refused |
+| `shownAfterUs` | How long a new answer has to hold before the part follows it. It keeps a banner from flickering while the wind goes 29, 31, 29 |
+| `hiddenSpace` | `keep` (the default) leaves the place empty. `close` moves the others together, in a `box` that is a row, a column or a stack |
+| `enter` | The transition the part comes by. Without it, it is there at once |
+| `leave` | The transition it goes by, or `"reversed"`: the way it came, backwards. Without it, it is gone at once |
+
+| Command | Fields |
+|---|---|
+| `hide` | `id` |
+| `show` | `id`, and `fromStart`: `true` makes the part anew, so what was typed in it is gone and its motion begins now |
+
+A part with both is there only when the condition and the commands allow it. In
+a rule's commands, one that is gone changes nothing.
+
+If the focused part goes, the focus moves to the next one in Tab order, or else
+the one before, or else none. It does not jump back when the part returns. A
+press that is held on the part is let go. `argand_scene_info` says `"shown"` for
+a part that has a condition or is away.
+
+### Coming and going
+
+```json
+{"op": "panel", "id": "alarm", "parent": "all", "fill": "#802020",
+ "shownWhen": {"expression": {"greaterThan": [{"path": "/wind"}, 30]}},
+ "enter": {"transition": "scroll-down", "durationUs": 400000}, "leave": "reversed"}
+```
+
+| Member of `enter` and `leave` | Meaning |
+|---|---|
+| `transition` | One of the 43 stock window transitions. It has to be there |
+| `durationUs` | 50000 to 5000000 microseconds; 400000 when it is not said |
+| `seed`, `geometry`, `shape`, `overshoot`, `bend`, `scatter`, `anchorX`, `anchorY`, `folds` | As in the `transitionOptions` of a `panel-mesh` |
+
+They are said once, not by expressions. Any element can have them, with
+everything in it.
+
+- A part that is there when it is made does not move. `show` with `fromStart`
+  brings it in again, even if it was there.
+- Told to go while it still comes, it turns round and goes back from where it
+  is, by the same transition.
+- One that goes takes no more input: focus moves on and a held press is let go.
+  One that comes takes input at its place at once.
+- With `hiddenSpace` `close` the place opens before the part comes and closes
+  after it is gone.
+- What the part does not paint is what lies beneath it, on the way too. What the
+  transition draws outside the part stays within its parent.
+- `circle-bloom` and the four `pocket-` ones cut the part at an edge or by a
+  circle, and they cut whole patches of it. The patches at the cut fill little
+  by little over about the last tenth of the time, and are whole before the end.
+  With a window they fill with the last frame, unless `settle` in its
+  `transitionOptions` says over how much of the way.
+- With reduced motion it comes and goes at once. A snapshot keeps a part that is
+  on its way.
+
 ## Live data
 
 `<argand/scene_feed.h>` writes live values into a scene from a list
@@ -355,7 +541,11 @@ A literal that reads as JSON is one of these:
 - a scene document: an object with `steps`, whose `size` is reported;
 - live data: an array whose entries all have `field` and `source`
   ([Live data](#live-data));
-- a component pack: an object with `"format": "argand.pack.v1"`.
+- a component pack: an object with `"format": "argand.pack.v1"`;
+- a document of several screens ([PROJECTS.md](PROJECTS.md)): an object with
+  `"schema": "argand.screens.v1"`. It is listed whole under `screens`, with its
+  line, and only when all of it is written out in the program. A program
+  without one has no such list.
 
 A part put together at run time is set aside. That includes a `printf`,
 `fmt.Sprintf`, `format!`, `%` or `.format` placeholder, a variable joined
@@ -737,6 +927,8 @@ What an op can use from its context:
 | Hover and pressed selectors follow the pointer; editor text survives a snapshot; host intents are delivered | `scene_layer.c` |
 | Every public mount function has an op; help lists every op and field | `tests/consumer/scene_vocabulary.c` |
 | The scene documents in `examples/scene-json/scenes` render the same cells as the C examples they describe | `tools/scenes/check_documents.py` (52 documents) |
+| A hidden part keeps its state, is not painted, hit or focused and asks for no frames; it comes and goes at the same step however the time is cut | `tests/consumer/scene_shown.c` |
+| A part comes and goes by every stock transition: it begins with nothing, ends on its own cells and draws nothing outside its parent; turned round it goes back from where it is | `tests/consumer/scene_moves.c` |
 | A text-effect's `transition` field paints the frames `argand_text_transition_create` does, for every option | `tests/consumer/text_transition.c` |
 | A panel-mesh item's `transition` field draws the frames `argand_window_transition_mesh` does, for every option | `tests/consumer/window_transition.c` |
 | A shade's `background` and `glass` and a backdrop's `windowBackground` draw the frames the C calls do | `tests/consumer/window_background.c` |
@@ -748,6 +940,8 @@ What an op can use from its context:
 | A simulation-view keeps its running state through a failed transaction, lands scheduled changes at their time, and resumes from a snapshot exactly | `tests/consumer/simulation_view.c` |
 | Packs register, place in a palette, roll back, keep their rules apart, merge into a target, survive reset and restore and stay out of snapshots | `tests/consumer/scene_pack.c`, `scene_pack_shipped.c` |
 | A program's scene commands are read without running it: every literal form of five languages, the lines of commands and of what could not be read, Argand Stage's exports to their scene document, and each refusal | `tests/consumer/scene_import.c` |
+| Timers ring once, every time or without input, and go on from a snapshot; a key is one event however the host tells it, after the focused part; a click goes to the nearest part with a rule, and Enter and Space do the same | `tests/consumer/scene_events.c` |
+| A `rows` resource written a few rows at a time draws only the cells that differ, survives a snapshot, and refuses what does not fit | `tests/consumer/scene_rows.c` |
 | Op override, unregister and op composition | `scene.c` |
 | A snapshot taken mid-run and restored into a fresh scene continues identically; a failed restore changes nothing; restore seeks back | `scene.c` |
 | Element expressions re-evaluate on values, time and element state; bindings write element fields | `scene.c` |

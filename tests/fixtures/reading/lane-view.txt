@@ -1,0 +1,14 @@
+group
+  list "Baker", 1 of 4
+    list item "dough" = "0:00 – 35:00 (35:00)", 1 of 3
+    list item "oven" = "40:00 – 1:30:00 (50:00)", selected, 2 of 3
+    list item "bell" = "1:45:00", 3 of 3
+  list "Postman", 2 of 4
+    list item "the long round" = "50:00 – 2:10:00 (1:20:00)", 1 of 2
+    list item "a dog" = "2:20:00", 2 of 2
+  list "Owl", 3 of 4
+    list item "mice" = "5:00 – 25:00 (20:00)", 1 of 3
+    list item "again" = "33:20 – 45:00 (11:40)", 2 of 3
+    list item "asleep" = "1:23:20 –", 3 of 3
+  list "Moon", 4 of 4
+    list item "up" = "0:00 – 1:10:00 (1:10:00)", 1 of 1

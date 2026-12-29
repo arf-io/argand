@@ -2,6 +2,7 @@
 
 #include "expression_internal.h"
 #include "heap_internal.h"
+#include "json_internal.h"
 
 #include <stdio.h>
 
@@ -351,7 +352,7 @@ ArgandResult argand_payload_resolve(const ArgandJson *p, uint32_t root, const ch
 /* Node kinds. Numeric: 0 literal, 1 path, 2 intentField, 3..17 operators,
  * 18 intentPath, 19 host. Data: 0 literal token, 1 path, 2 intentPath,
  * 3 concat, 4 and, 5 or, 6 not, 7 equal, 8 if, 9 array, 10 object,
- * 11 path with pointer, 12..15 comparisons, 20 host, and numeric nodes
+ * 11 path with pointer, 12..15 comparisons, 16 text, 20 host, and numeric nodes
  * spliced at 100 + their numeric kind. */
 enum { K_NUMERIC_HOST = 19, K_DATA_HOST = 20, K_SPLICE = 100 };
 
@@ -370,7 +371,7 @@ struct ArgandExpression {
     ArgandJson *source;
     int count;
     bool intent, host;
-    unsigned reads;                /* ARGAND_EXPRESSION_CLOCK and _MOTION, as its host marked it. */
+    unsigned reads;                /* ARGAND_EXPRESSION_ bits, as its host marked it. */
     ArgandExpressionSample sample;
     Node nodes[ARGAND_EXPRESSION_NODES];
 };
@@ -404,8 +405,8 @@ static bool unit_pair(int ref)
 
 static const char *const numeric_names[15] = {"add", "subtract", "multiply", "divide", "min", "max", "negate", "abs",
                                               "clamp", "floor", "ceil", "round", "lerp", "remap", "convert"};
-static const char *const data_names[12] = {"concat", "and", "or", "not", "equal", "if", "array", "object",
-                                           "lessThan", "lessOrEqual", "greaterThan", "greaterOrEqual"};
+static const char *const data_names[13] = {"concat", "and", "or", "not", "equal", "if", "array", "object",
+                                           "lessThan", "lessOrEqual", "greaterThan", "greaterOrEqual", "text"};
 
 static uint32_t field(const ArgandJson *j, uint32_t at, const char *name)
 {
@@ -635,7 +636,7 @@ static int compile_data(Compiler *c, uint32_t at, int depth)
         return index;
     }
     int op = -1;
-    for (int k = 0; k < 12; k++) if (field(j, at, data_names[k]) != ARGAND_JSON_NONE) { op = k; break; }
+    for (int k = 0; k < 13; k++) if (field(j, at, data_names[k]) != ARGAND_JSON_NONE) { op = k; break; }
     if (op < 0) {
         Node numeric[ARGAND_EXPRESSION_NODES];
         int count = 0;
@@ -658,7 +659,7 @@ static int compile_data(Compiler *c, uint32_t at, int depth)
         f->intent |= intent;
         return index;
     }
-    if (!allowed(j, at, data_names[op])) return -1;
+    if (!allowed(j, at, op == 12 ? "text decimals" : data_names[op])) return -1;
     n->kind = op >= 8 ? op + 4 : op + 3;
     arg = field(j, at, data_names[op]);
     uint32_t children[ARGAND_EXPRESSION_CHILDREN];
@@ -670,6 +671,17 @@ static int compile_data(Compiler *c, uint32_t at, int depth)
         uint32_t key = arg + 1;
         for (int k = 0; k < count; k++) { children[k] = key + 1; key = argand_json_token(j, key + 1)->next; }
     } else if (op == 3) children[count++] = arg;
+    else if (op == 12) {
+        /* ref is the count of decimals, -1 for the shortest form. */
+        const uint32_t decimals = field(j, at, "decimals");
+        if (decimals != ARGAND_JSON_NONE) {
+            const ArgandJsonToken *places = argand_json_token(j, decimals);
+            if (places->type != ARGAND_JSON_NUMBER || !(places->number >= 0 && places->number <= 9) ||
+                places->number != (double)(int)places->number) return -1;
+            n->ref = (int)places->number;
+        }
+        children[count++] = arg;
+    }
     else if (op == 5) {
         if (type_of(j, arg) != ARGAND_JSON_OBJECT || !allowed(j, arg, "condition then else")) return -1;
         children[count++] = field(j, arg, "condition");
@@ -748,7 +760,8 @@ void argand_expression_mark(ArgandExpression *e, unsigned reads, ArgandExpressio
     e->reads |= reads;
     e->sample = sample;
 }
-bool argand_expression_moves(const ArgandExpression *e) { return e && e->reads; }
+bool argand_expression_moves(const ArgandExpression *e) { return e && (e->reads & ~(unsigned)ARGAND_EXPRESSION_LIVE); }
+bool argand_expression_live(const ArgandExpression *e) { return e && (e->reads & ARGAND_EXPRESSION_LIVE); }
 
 /* A clock is read, or a value that holds one (only a clock's formula writes
  * a value beyond 1e12). */
@@ -966,6 +979,26 @@ static void append_result(Text *t, Result v)
     else t->ok = false;
 }
 
+/* A number with a fixed count of decimals, halves away from zero. No printf:
+ * its point follows the program's locale. A zero has no sign. */
+static void append_fixed(Text *t, double number, int decimals)
+{
+    uint64_t scale = 1;
+    for (int i = 0; i < decimals; i++) scale *= 10;
+    const double size = number < 0 ? -number : number;
+    uint64_t whole = (uint64_t)size;
+    uint64_t part = (uint64_t)((size - (double)whole) * (double)scale + .5);
+    const bool zero = !whole && !part;
+    if (part >= scale) { part -= scale; whole++; }
+    char digits[40];
+    int at = (int)sizeof digits;
+    for (int i = 0; i < decimals; i++) { digits[--at] = (char)('0' + part % 10); part /= 10; }
+    if (decimals) digits[--at] = '.';
+    do { digits[--at] = (char)('0' + whole % 10); whole /= 10; } while (whole);
+    if (number < 0 && !zero) digits[--at] = '-';
+    append(t, digits + at, sizeof digits - (size_t)at);
+}
+
 static bool built(Eval *e, const Text *text, Result *out)
 {
     if (!text->ok || e->arena_count > ARGAND_EXPRESSION_NODES) return false;
@@ -1076,6 +1109,20 @@ static bool data_eval(Eval *e, int at, Result *out)
             const ArgandByteView span = argand_json_span(args[k].source, args[k].token);
             if (text.length + (span.count - 2) + 1 > ARGAND_DATA_PAYLOAD_BYTES) return false;
             append(&text, span.data + 1, span.count - 2);
+        }
+        append(&text, "\"", 1);
+        return built(e, &text, out);
+    }
+    if (n->kind == 16) {
+        if (args[0].type != ARGAND_JSON_NUMBER || !within(args[0].number, EXACT_LIMIT)) return false;
+        Text text = {{0}, 0, true};
+        append(&text, "\"", 1);
+        if (n->ref >= 0) append_fixed(&text, args[0].number, n->ref);
+        else {
+            char number[ARGAND_NUMBER_BYTES];
+            size_t length = 0;
+            if (argand_json_number_short(args[0].number, number, &length)) return false;
+            append(&text, number, length);
         }
         append(&text, "\"", 1);
         return built(e, &text, out);

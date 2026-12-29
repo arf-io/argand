@@ -12,9 +12,10 @@ be snapshotted and restored in another process. The full reference is
 
 | Header | What it gives you |
 |---|---|
-| [`<argand/scene.h>`](../../include/argand/scene.h) | `argand_scene_create`, `argand_scene_command` (one object or an array, as one transaction), `argand_scene_advance`, `argand_scene_render`, `argand_scene_dispatch`, `argand_scene_info`, `argand_scene_help`, `argand_scene_snapshot`, `argand_scene_restore`; `argand_scene_register_stock` and `argand_scene_register` for your own ops |
+| [`<argand/scene.h>`](../../include/argand/scene.h) | `argand_scene_create`, `argand_scene_command` (one object or an array, as one transaction), `argand_scene_advance`, `argand_scene_next_update` (when that is needed next, for a host that sleeps in between), `argand_scene_render`, `argand_scene_dispatch`, `argand_scene_info`, `argand_scene_help`, `argand_scene_blank` (parts that nobody sees), `argand_scene_snapshot`, `argand_scene_restore`; `argand_scene_register_stock` and `argand_scene_register` for your own ops |
 | [`<argand/scene_spatial.h>`](../../include/argand/scene_spatial.h), [`<argand/scene_graph.h>`](../../include/argand/scene_graph.h), [`<argand/scene_simulation.h>`](../../include/argand/scene_simulation.h) | Model views, 3D graphs, backdrops and layer views; the graph view; the simulation view |
 | [`<argand/scene_feed.h>`](../../include/argand/scene_feed.h) | Live data described as data: `argand_scene_feeds_create` reads a list of sources (walk, series, bars, clock, counter, cycle, log, messages, follow), each naming the element and option it writes, and `argand_scene_feeds_run` sends what is due before each advance. The library reads no clock: the clock source shows the time the options give plus the scene's time |
+| [`<argand/scene_project.h>`](../../include/argand/scene_project.h) | A program of several screens from one document: `argand_scene_project_create`, `argand_scene_project_advance`, `argand_scene_project_render`, the values, events and answers a program hands over, and `argand_scene_project_next_event` for what happened. [Projects](../PROJECTS.md) is the guide |
 | [`<argand/json.h>`](../../include/argand/json.h) | A strict, bounded JSON reader and writer with exact number conversion, used on its own or by the scene |
 | [`<argand/expression.h>`](../../include/argand/expression.h) | `ArgandStore`, the numeric and data expression languages, and Schmitt-trigger conditions |
 
@@ -62,6 +63,10 @@ a snapshot and resume across processes:
 cmp resumed.tsv straight.tsv && echo identical
 ```
 
+While you write a document, `scene_json --watch FILE` shows it in the terminal
+and takes it again with each save, and `scene_json --test FILE` presses, types
+and looks without one: [Watch and test a screen](scene-tests.md).
+
 ## Tests
 
 | Test | What it checks |
@@ -72,6 +77,7 @@ cmp resumed.tsv straight.tsv && echo identical
 | `scene_layer` ([`tests/consumer/scene_layer.c`](../../tests/consumer/scene_layer.c)) | Setters, tuples, resources, reset, chunked advance, pointer states, editor snapshots and keys, host intents, callback instances, focus rollback, reading authored fields |
 | `scene_motion`, `scene_mix_choices` | Keyframe tracks and waves moving element fields on the scene clock; every mix and flatten name rendered and checked against the rule it names |
 | `scene_feed` ([`tests/consumer/scene_feed.c`](../../tests/consumer/scene_feed.c)) | Every live-data source, `follow` reading a checkbox, the clock in a given zone, restarting when time goes back, refused lists, and the three stock formulas |
+| `scene_project` ([`tests/consumer/scene_project.c`](../../tests/consumer/scene_project.c)) | Several screens: refused documents, shared data, events and rules, every kind of move, what is kept, sources and their mistakes, tables, a hundred thousand events nobody fetches, and memory that runs out |
 | `scene_long_run` ([`tests/consumer/scene_long_run.c`](../../tests/consumer/scene_long_run.c)) | A dashboard with waves, a track, a feed and rules drawing the same cells on day 1, 400 and 3650 as on its first; saving and restoring there; the last scene time and what is refused after it; formulas that read the clock; a jump in chunks; a feed after a pause |
 | `scene_vocabulary` ([`tests/consumer/scene_vocabulary.c`](../../tests/consumer/scene_vocabulary.c)) | Every public mount function has an op, and help lists every op and field |
 | [`tools/scenes/check_documents.py`](../../tools/scenes/check_documents.py) | The 38 widget documents against `widget_sheet` and the 52 scene documents against their C examples, cell by cell |

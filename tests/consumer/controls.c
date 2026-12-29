@@ -371,6 +371,36 @@ static void editor_view(void)
     CHECK(argand_editor_view_offset(tree,view,&offset) == ARGAND_RESULT_OK && !offset.rows && !offset.columns);
     argand_tree_destroy(tree);
     argand_editor_destroy(editor);
+
+    /* A word fills its row, and a space is typed behind it: the space hangs over the edge, and the caret is seen on the
+     * last cell. The next letter begins the next row, with the caret behind it. */
+    CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
+    CHECK(argand_editor_create(NULL,bytes("one two"),NULL,&editor) == ARGAND_RESULT_OK);
+    const ArgandEditorViewOptions words = {.editor=editor,.wrap=ARGAND_WRAP_WORD,.show_caret=true,.follow_caret=true};
+    CHECK(argand_editor_view_mount(tree,(ArgandNodeId){0},interactive,&words,&view) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_publish(tree,(ArgandCellSize){7,3}) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_set_focus(tree,view) == ARGAND_RESULT_OK);
+    const ArgandRgba shown = argand_control_style_default().engaged.background;
+    const struct { const char *typed; ArgandCellPoint caret; } steps[] = {{"",{6,0}},{" ",{6,0}},{" ",{6,0}},{"x",{1,1}}};
+    for (size_t i = 0; i < sizeof steps / sizeof *steps; ++i) {
+        const size_t end = argand_text_bytes(argand_editor_text(editor)).count;
+        CHECK(argand_editor_set_selection(editor,(ArgandEditorSelection){{.offset=end},{.offset=end}}) == ARGAND_RESULT_OK);
+        if (*steps[i].typed) CHECK(argand_editor_replace_selection(editor,bytes(steps[i].typed)) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_invalidate(tree,view,ARGAND_INVALIDATE_LAYOUT) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_publish(tree,(ArgandCellSize){7,3}) == ARGAND_RESULT_OK);
+        unsigned carets = 0;
+        for (int32_t y = 0; y < 3; ++y)
+            for (int32_t x = 0; x < 7; ++x) {
+                ArgandCellView cell;
+                CHECK(argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){x,y},&cell) == ARGAND_RESULT_OK);
+                if (memcmp(&cell.style.background,&shown,sizeof shown)) continue;
+                ++carets;
+                CHECK(x == steps[i].caret.x && y == steps[i].caret.y);
+            }
+        CHECK(carets == 1);
+    }
+    argand_tree_destroy(tree);
+    argand_editor_destroy(editor);
     puts("editor and reader: framed layout, bidi pointer, associated text, caret scroll, undo and submit");
 }
 
@@ -448,6 +478,35 @@ static void refused_button_release(void)
     puts("button refusal: primary release clears capture with another button held");
 }
 
+/* What is selected is coloured, wherever it lies in the text, and nothing else is. */
+static void editor_selected(void)
+{
+    static const struct { size_t anchor, active; const char *shown; } cases[] = {
+        {0,2,"##....|......"}, {2,0,"##....|......"}, {3,5,"...##.|......"}, {5,4,"....#.|......"},
+        {4,9,"....##|##...."}, {12,8,"......|.####."}, {6,6,"......|......"}};
+    ArgandTree *tree;
+    ArgandEditor *editor;
+    ArgandNodeId view;
+    CHECK(argand_editor_create(NULL,bytes("abcdef\nghijk"),NULL,&editor) == ARGAND_RESULT_OK);
+    CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
+    const ArgandEditorViewOptions options = {.editor=editor};
+    CHECK(argand_editor_view_mount(tree,root,interactive,&options,&view) == ARGAND_RESULT_OK);
+    const ArgandRgba engaged = argand_control_style_default().engaged.background;
+    for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
+        CHECK(argand_editor_set_selection(editor,(ArgandEditorSelection){{.offset=cases[i].anchor},{.offset=cases[i].active}}) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_invalidate(tree,view,ARGAND_INVALIDATE_PAINT) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_publish(tree,(ArgandCellSize){6,2}) == ARGAND_RESULT_OK);
+        for (int32_t at = 0; at < 13; ++at) {
+            if (at == 6) continue;
+            ArgandCellView cell;
+            CHECK(argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){at % 7,at / 7},&cell) == ARGAND_RESULT_OK);
+            CHECK(!memcmp(&cell.style.background,&engaged,sizeof engaged) == (cases[i].shown[at] == '#'));
+        }
+    }
+    argand_tree_destroy(tree);
+    argand_editor_destroy(editor);
+}
+
 static void editor_transactions(void)
 {
     static const ArgandComponentOps sentinel = {.measure=sentinel_measure,.layout=sentinel_layout,.update=NULL,.paint=sentinel_paint,.event=NULL,.dispose=NULL};
@@ -513,6 +572,7 @@ int main(void)
     choice_controls();
     indicators();
     editor_view();
+    editor_selected();
     refused_button_release();
     editor_transactions();
     return EXIT_SUCCESS;

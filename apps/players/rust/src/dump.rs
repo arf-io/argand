@@ -1,11 +1,12 @@
-//! The frame dump the players compare: `ak_dump_frame` of apps/kit/ak_app.c.
+//! The frame dump the players compare: `argand_kit_dump_frame` of apps/kit/kit_app.c.
 //! One line per cell, `x y scalar fg bg lead`, in decimal, with the colours
-//! flattened over an opaque matte.
+//! flattened over an opaque matte, and a seventh number for a cell whose
+//! letters are bold, italic, underlined or struck.
 use argand::{raw, Point, Rgba};
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
 
-/// `ak_flatten`: `above` composited over `below` in linear light.
+/// `argand_kit_flatten`: `above` composited over `below` in linear light.
 fn over(below: Rgba, above: Rgba) -> io::Result<Rgba> {
     // Linear-light source-over, as the terminal presenter flattens a cell.
     let mut color = below;
@@ -87,13 +88,18 @@ unsafe fn write_cells(out: &mut impl Write, frame: *const raw::ArgandFrame, matt
                     scalar = u32::from(first);
                 }
             }
-            writeln!(
+            write!(
                 out,
                 "{x} {y} {scalar} {} {} {}",
                 packed(fg),
                 packed(bg),
                 u8::from(lead)
             )?;
+            // The marks of its letters, only where it has any.
+            if cell.letters != 0 {
+                write!(out, " {}", cell.letters)?;
+            }
+            writeln!(out)?;
         }
     }
     Ok(())

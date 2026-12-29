@@ -98,10 +98,9 @@ ticks, and was never updated again (`argand_tree_next_update` stayed
 unscheduled). Until there is a public way to wake a node, a component that
 must start moving on input keeps a slow deadline at rest (the level
 example uses 100 ms) and pays one cheap callback per period. Under reduced
-motion it needs none, because an event can set the end state directly;
-the cost is that a gauge which has settled under reduced motion is never
-updated again, so if the host returns to full motion its changes snap
-instead of easing.
+motion it needs none, because an event can set the end state directly, and
+the tick that brings full motion back updates every component without a
+deadline once.
 This is a gap to report or fix in the SDK, not a design to copy forever.
 
 ## Input: routing, focus, capture
@@ -121,6 +120,12 @@ This is a gap to report or fix in the SDK, not a design to copy forever.
 - `argand_event_local_position` gives the pointer in node-local cells.
 - The reply arrives zero-initialized (`src/component_input.c`), so set only
   what you need.
+- A component with something to copy answers `ARGAND_EVENT_COPY` with
+  `argand_event_copy(context, text)` and consumes it, and `ARGAND_EVENT_CUT`
+  the same way before it removes the text. With nothing selected it leaves
+  both alone: then Ctrl+C can still end the program. One that shows a second
+  tree passes the event on with the same policy and copies that tree's text.
+  `argand_paint_link` makes the glyphs after it lead somewhere.
 
 ## Intents: telling the application something happened
 

@@ -1,0 +1,8 @@
+text field "Find a command"
+  list item "File › New" = "Ctrl+N", highlighted, 1 of 7
+  list item "File › Open" = "Ctrl+O", 2 of 7
+  list item "File › Save" = "Ctrl+S", 3 of 7
+  list item "View › Wrap", checked, 4 of 7
+  list item "View › Zoom in", 5 of 7
+  list item "View › Zoom out", 6 of 7
+  list item "Help", 7 of 7

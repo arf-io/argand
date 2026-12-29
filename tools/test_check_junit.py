@@ -48,6 +48,16 @@ class Junit(unittest.TestCase):
         self.assertEqual(done.returncode, 1)
         self.assertIn('failed', done.stdout)
 
+    def test_annotate_names_what_failed_and_its_last_words(self):
+        cases = [('good', 'run', '<system-out>fine</system-out>'), ('skips', 'notrun', '<skipped/>'),
+                 ('bad', 'fail', '<failure/><system-out>' + 'x' * 5000 + 'line 1\n50% off</system-out>'), ('silent', 'fail', '')]
+        done = self.run_tool(cases, '--annotate', 'never/written.xml')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        bad, silent = done.stdout.splitlines()
+        self.assertTrue(bad.startswith('::error title=bad::x') and bad.endswith('line 1%0A50%25 off'), bad[-60:])
+        self.assertLess(len(bad), 3100)
+        self.assertEqual(silent, '::error title=silent::it printed nothing')
+
     def test_a_file_with_no_test_cases_fails(self):
         done = self.run_tool([])
         self.assertEqual(done.returncode, 1)

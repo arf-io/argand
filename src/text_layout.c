@@ -94,7 +94,7 @@ bool argand_text_layout_options_valid(const ArgandTextLayoutOptions *options)
            width_choice(options->width.emoji) && extent_valid(options->bounds.columns) &&
            extent_valid(options->bounds.rows) &&
            (options->wrap == ARGAND_WRAP_NONE || options->wrap == ARGAND_WRAP_WORD ||
-            options->wrap == ARGAND_WRAP_CLUSTER) &&
+            options->wrap == ARGAND_WRAP_CLUSTER || options->wrap == ARGAND_WRAP_GROUP) &&
            (options->align == ARGAND_ALIGN_START || options->align == ARGAND_ALIGN_CENTER ||
             options->align == ARGAND_ALIGN_END) &&
            (options->base_direction == ARGAND_DIRECTION_AUTO || options->base_direction == ARGAND_DIRECTION_LTR ||
@@ -233,6 +233,11 @@ static uint32_t item_width(const LayoutItem *item, uint32_t tab, uint32_t x)
     return item->presentation == ARGAND_GLYPH_TAB ? tab - x % tab : item->intrinsic;
 }
 
+static bool is_space(const ArgandTextLayout *layout, const LayoutItem *item)
+{
+    return layout->source.data[item->source.begin] == ' ' && item->source.end - item->source.begin == 1;
+}
+
 /* Plan one row. Recompute tab advances when a soft wrap changes the origin. */
 static ArgandResult plan_row(ArgandTextLayout *layout, const ArgandTextLayoutOptions *options,
                              size_t start, LayoutRow *row, size_t *next, bool *more)
@@ -245,15 +250,32 @@ static ArgandResult plan_row(ArgandTextLayout *layout, const ArgandTextLayoutOpt
     else if (count && !layout->items[count - 1].ends_paragraph)
         base = layout->items[count - 1].base;
     *row = (LayoutRow){.start = start, .end = start, .newline = SIZE_MAX, .base = base};
-    size_t i = start, break_at = start;
-    uint32_t break_width = 0;
+    const bool groups = options->wrap == ARGAND_WRAP_GROUP, words = groups || options->wrap == ARGAND_WRAP_WORD;
+    size_t i = start, break_at = start, group_at = start;
+    uint32_t break_width = 0, group_width = 0;
     while (i < count && layout->items[i].presentation != ARGAND_GLYPH_LINE_BREAK) {
         LayoutItem *item = &layout->items[i];
         uint32_t width = item_width(item, options->tab_stop, row->columns);
         if (!row->clipped && width > max - row->columns) {
             if (!options->bounds.columns.bounded) return ARGAND_RESULT_OUT_OF_RANGE;
+            if (wrap && i != start && words && is_space(layout, item)) {
+                /* The space behind a word hangs over the edge, or the word would go along to the next row. */
+                item->columns = 0;
+                row->end = ++i;
+                break_at = row->end;
+                break_width = row->columns;
+                if (groups && is_space(layout, item - 1)) {
+                    group_at = break_at;
+                    group_width = break_width;
+                }
+                continue;
+            }
             if (wrap && i != start) {
-                if (options->wrap == ARGAND_WRAP_WORD && break_at != start) {
+                if (group_at != start) {
+                    break_at = group_at;
+                    break_width = group_width;
+                }
+                if (words && break_at != start) {
                     i = break_at;
                     row->end = break_at;
                     row->columns = break_width;
@@ -275,6 +297,10 @@ static ArgandResult plan_row(ArgandTextLayout *layout, const ArgandTextLayoutOpt
             if (item->break_after) {
                 break_at = row->end;
                 break_width = row->columns;
+            }
+            if (groups && i > start && is_space(layout, item) && is_space(layout, item - 1)) {
+                group_at = row->end;
+                group_width = row->columns;
             }
         }
         ++i;
@@ -612,7 +638,7 @@ static ArgandResult create_layout(const ArgandAllocator *allocator, ArgandByteVi
     }
     LayoutScratch scratch = {0};
     ArgandResult result = initialize_items(layout, original, options->width);
-    if (result == ARGAND_RESULT_OK && options->wrap == ARGAND_WRAP_WORD)
+    if (result == ARGAND_RESULT_OK && (options->wrap == ARGAND_WRAP_WORD || options->wrap == ARGAND_WRAP_GROUP))
         result = initialize_breaks(layout);
     if (result == ARGAND_RESULT_OK) result = initialize_bidi(layout, options->base_direction, &scratch);
     if (result == ARGAND_RESULT_OK) result = plan_rows(layout, options);

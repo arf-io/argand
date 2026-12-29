@@ -25,7 +25,8 @@ the skill the task needs.
    skies are values and names the caller passes in. Stock components draw
    nothing house-styled.
 5. **Zero is stock.** An options record of zeroes is the standard
-   behaviour. An absent colour is transparent.
+   behaviour. In C an absent colour is transparent; in a scene document a
+   label, a plot, a bar or a frame without one takes a role of the palette.
 6. **The SDK refuses; it does not guess.** An unknown name or a value out
    of range is an error that says where and why.
 

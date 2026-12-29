@@ -26,7 +26,7 @@ typedef struct App {
     int hover_x, hover_y;
     uint32_t last_key;
     char marker;
-    bool fail_after_input, fades;
+    bool fail_after_input, fades, links;
 } App;
 
 static ArgandResult after_resize(void *value, ArgandCellSize size)
@@ -74,6 +74,7 @@ static ArgandResult paint(const void *value, ArgandPaintContext *context, Argand
     const App *app = value;
     if (!assigned.columns || !assigned.rows) return ARGAND_RESULT_OK;
     const ArgandCellStyle style = {.foreground = {app->fades && app->updates > 1 ? 126 : 125, 220, 80, 255}, .background = {15, 10, 8, 255}};
+    if (app->links) CHECK(argand_paint_link(context, (ArgandByteView){"https://example.org/", 20}) == ARGAND_RESULT_OK);
     return argand_paint_glyph(context, (ArgandCellPoint){0, 0}, (ArgandByteView){&app->marker, 1}, 1, style);
 }
 
@@ -211,7 +212,9 @@ int main(int argc, char **argv)
     const bool fail_after_input = argc == 3 && strcmp(argv[2], "after-input-failure") == 0;
     const bool fail_after_resize = argc == 3 && strcmp(argv[2], "after-resize-failure") == 0;
     const bool fades = argc == 3 && strcmp(argv[2], "fades") == 0;   /* the second update moves one color by one level */
-    CHECK(argc == 2 || alias_input || alias_output || fail_after_input || fail_after_resize || fades);
+    const bool links = argc == 3 && strcmp(argv[2], "links") == 0;
+    const bool unsaid = argc == 3 && strcmp(argv[2], "links-off") == 0;   /* the application links, the terminal has none */
+    CHECK(argc == 2 || alias_input || alias_output || fail_after_input || fail_after_resize || fades || links || unsaid);
     FILE *commands = fdopen(atoi(argv[1]), "r");
     CHECK(commands);
     struct sigaction prior = {0};
@@ -219,7 +222,7 @@ int main(int argc, char **argv)
     sigemptyset(&prior.sa_mask);
     CHECK(sigaction(SIGTERM, &prior, NULL) == 0);
 
-    App app = {.fail_after_input = fail_after_input, .fades = fades};
+    App app = {.fail_after_input = fail_after_input, .fades = fades, .links = links || unsaid};
     CHECK(argand_tree_create(NULL, &app.tree) == ARGAND_RESULT_OK);
     const ArgandComponentOps ops = {.measure = measure, .layout = layout, .update = update, .paint = paint, .event = event, .dispose = NULL};
     CHECK(argand_tree_mount(app.tree, (ArgandNodeId){0}, &ops, &app, (ArgandMountOptions){.enabled = true, .focusable = true, .hit_testable = true},
@@ -234,6 +237,7 @@ int main(int argc, char **argv)
         .reserved_key = reserved_key, .reserved_context = &app,
         .after_input = after_input, .input_context = &app,
     };
+    options.capabilities.links = links;
     ArgandPosixHost *host = NULL;
     const int master = posix_openpt(O_RDWR | O_NOCTTY);
     CHECK(master >= 0 && grantpt(master) == 0 && unlockpt(master) == 0);
@@ -245,6 +249,13 @@ int main(int argc, char **argv)
     unsupported.input_fd = unsupported.output_fd = master;
     CHECK(argand_posix_host_open(app.tree, 1, NULL, &unsupported, &host) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY);
     CHECK(!host);
+    /* Indexed colour with no palette is the xterm palette, so the options are accepted and the same terminal check
+     * refuses; a palette with a count and no entries is refused before it. */
+    ArgandPosixHostOptions indexed = unsupported;
+    indexed.capabilities.color = ARGAND_COLOR_INDEXED;
+    CHECK(argand_posix_host_open(app.tree, 1, NULL, &indexed, &host) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY && !host);
+    indexed.palette = (ArgandPaletteView){.colors = NULL, .count = 2};
+    CHECK(argand_posix_host_open(app.tree, 1, NULL, &indexed, &host) == ARGAND_RESULT_INVALID_ARGUMENT && !host);
     unsupported.input_fd = STDIN_FILENO;
     unsupported.output_fd = other_tty;
     CHECK(argand_posix_host_open(app.tree, 1, NULL, &unsupported, &host) == ARGAND_RESULT_UNSUPPORTED_CAPABILITY);
@@ -261,6 +272,10 @@ int main(int argc, char **argv)
     const int output_flags = fcntl(options.output_fd, F_GETFL);
     CHECK(argand_posix_host_open(app.tree, 1, NULL, &options, &host) == ARGAND_RESULT_OK);
     app.host = host;
+    /* The tree knows what the terminal shows: true color here, and dots and halves that the capabilities do not name. */
+    ArgandTerminalColors shows;
+    CHECK(argand_tree_terminal_colors(app.tree, &shows) == ARGAND_RESULT_OK && shows.depth == ARGAND_DEPTH_TRUECOLOR && !shows.ascii &&
+          shows.width.ambiguous == ARGAND_WIDTH_ONE && shows.lacks == (ARGAND_GLYPH_SET_HALF_BLOCKS | ARGAND_GLYPH_SET_BRAILLE));
     if (fail_after_resize) {
         CHECK(argand_posix_host_set_after_resize(NULL, after_resize, &app) == ARGAND_RESULT_INVALID_ARGUMENT);
         CHECK(argand_posix_host_set_after_resize(host, after_resize, &app) == ARGAND_RESULT_OK);
@@ -300,12 +315,12 @@ int main(int argc, char **argv)
             break;
         }
         if (line[0] == 't') {
-            /* t PRESENT UNSYNCHRONIZED HOVER TOLERANCE */
-            int present, unsynchronized, hover, tolerance;
-            CHECK(sscanf(line, "t %d %d %d %d", &present, &unsynchronized, &hover, &tolerance) == 4);
+            /* t PRESENT UNSYNCHRONIZED HOVER TOLERANCE KEEP_UP */
+            int present, unsynchronized, hover, tolerance, keep_up;
+            CHECK(sscanf(line, "t %d %d %d %d %d", &present, &unsynchronized, &hover, &tolerance, &keep_up) == 5);
             const ArgandPosixHostTuning tune = {.present = (ArgandPosixPresentMode)present,
                                                 .unsynchronized = unsynchronized != 0, .hover = hover != 0,
-                                                .color_tolerance = (uint8_t)tolerance};
+                                                .color_tolerance = (uint8_t)tolerance, .keep_up = keep_up != 0};
             report(&app, host, argand_posix_host_tune(host, &tune), (ArgandPosixStep){0});
             continue;
         }

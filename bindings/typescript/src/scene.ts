@@ -1,10 +1,15 @@
-import type { CallbackFailure, Cell, Color, Frame, Motion, Paint, Point, Size, Style, Utf8 } from "./index.js";
+import type { CallbackFailure, Cell, Color, Frame, LinkRun, Motion, OffscreenFrame, Paint, PicturePlace, Point, Size, Style, Utf8 } from "./index.js";
 import type { RawAPI, RawArena, RawCallbackFrame, RawCallbacks } from "./raw.js";
 import { digitsInkRecord, type DigitsInk } from "./charts.js";
 import { paintHookRecord, readByteView, Registration, type HookHost, type HookPhase, type PaintHook } from "./hooks.js";
 import { shaderPainterRecord, type ShaderPainter } from "./painter.js";
 import { glyphStyles, type GlyphStyle } from "./palettes.js";
+import { setTreeTerminalColors, treeTerminalColors, type TerminalColors } from "./gradients.js";
+import { copyFrame, readPicture, setTreeCellPixels, treeCellPixels } from "./pictures.js";
 import { cString } from "./skin.js";
+import { readLinks, readTruth } from "./clipboard.js";
+import { setFingerSize, takePressedKey } from "./focus.js";
+import { readTree, type Reading, type ReadingOptions } from "./reading.js";
 import { enumSlot, writeEvent, type HostEvent } from "./native.js";
 import { nativeCellPoint, nativeField, nativeSize, pointerSlot, readCellStyle, readRGBA, setNativeField, toU32,
   toU64, writeCellStyle, writeNativeSize } from "./native.js";
@@ -154,6 +159,14 @@ export interface SceneOptions {
   readonly stock?: boolean;
 }
 
+/** A part that a scene has and its last picture does not show. bounds is [column, row, columns, rows]. */
+export interface SceneBlank {
+  readonly id: string;
+  readonly op: string;
+  readonly why: "no-room" | "nothing-drawn";
+  readonly bounds: readonly [number, number, number, number];
+}
+
 export interface Scene {
   /** One command object or an array of them, as one transaction. */
   command(json: string | object): void;
@@ -161,13 +174,30 @@ export interface Scene {
   readonly error: string;
   advance(nowUs: bigint, motion?: Motion): void;
   readonly time: bigint;
+  /** When the scene has to be advanced and rendered next; undefined: not until a command or an input comes. */
+  readonly nextUpdate: bigint | undefined;
   /** Publish the scene's tree. The frame expires at the next scene call that changes it. */
   render(size: Size): Frame;
   /** Route a key, text, paste, pointer or wheel event, turn the intents it raised into scene events and run one value
    * tick. traverseFocus lets Tab and Shift+Tab move focus when nothing consumes them. */
-  dispatch(at: bigint, input: SceneInput, policy?: SceneDispatchPolicy): { readonly consumed: boolean; readonly textDelivered: boolean };
+  dispatch(at: bigint, input: SceneInput, policy?: SceneDispatchPolicy):
+    { readonly consumed: boolean; readonly textDelivered: boolean; readonly copied: boolean };
+  /** The text last copied or cut in the scene, "" before the first. */
+  readonly copied: string;
+  /** Copy text for the program itself, as a Copy button does. The next dispatch reports it as copied. */
+  copy(value: Utf8): void;
+  /** Whether a paste would go into something now. */
+  takesText(): boolean;
+  /** Tree.takePressedKey for a scene: the key that a press of a hint has made, to be given to dispatch. */
+  takePressedKey(): ScenePressedKey | undefined;
+  /** Tree.setFingerSize for a scene. */
+  setFingerSize(cells: Size): void;
+  /** Tell what the last render shows, in the order a person reads it. An element is named with "says". */
+  read(options?: ReadingOptions): Reading;
   info(): unknown;
   help(): unknown;
+  /** The parts that the scene has and its last picture does not show. Render first. */
+  blank(): readonly SceneBlank[];
   snapshot(): string;
   restore(snapshot: string): void;
   /** Read a component pack (docs/PACKS.md, argand.pack.v1) and keep it; the place op makes its components. */
@@ -196,6 +226,12 @@ export interface Scene {
   /** What every picture of the scene is drawn with: "shapes" has its models drawn by the painter, and "asDrawn" leaves
    * each its own sampling. A restore keeps it. */
   glyphStyle: GlyphStyle;
+  /** The pixels of a cell where the scene is shown, so that pictures keep their shape. Zero by zero, as it begins, is
+   * unknown and counts as eight by sixteen. */
+  cellPixels: Size;
+  /** What the terminal shows, as a tree's terminalColors. */
+  get terminalColors(): Required<TerminalColors>;
+  set terminalColors(colors: TerminalColors);
   /** Draw the scene's shaders and 3D models with this, or with undefined: then a shader shows what its element names
    * beside it, and the SDK draws a model itself. A restore keeps it. With one in place, a source that it refuses fails
    * the command that brings it, with the compiler's words. */
@@ -226,8 +262,19 @@ export interface SceneFeeds {
 
 export type SceneInput = HostEvent;
 
+/** The key that a hint pressed, as an input for the scene's dispatch. */
+export interface ScenePressedKey {
+  readonly kind: "key";
+  readonly code: number;
+  readonly modifiers: number;
+  readonly state: number;
+  readonly text: string;
+}
+
 export interface SceneDispatchPolicy {
   readonly traverseFocus?: boolean;
+  /** The copy, cut and select-all keys work where no component uses them. */
+  readonly clipboard?: boolean;
 }
 
 export interface SceneRuntime {
@@ -238,6 +285,9 @@ export interface SceneRuntime {
   callError(native: Error | null, failures: readonly CallbackFailure[]): Error;
   isolate<T>(call: () => T): T;
   paint(context: number, borrow: () => void, host: HookHost): Paint;
+  /** Let a frame stand wherever a frame is taken. Frames of one owner share what claim holds. */
+  frame(frame: Frame, owner: object, publication: object, claim: () => { readonly handle: number; readonly release: () => void }): void;
+  ownFrame(address: number): OffscreenFrame;
   /** The bridge trampoline for an op member: 0 apply, 1 check, 2 collect, 3 save, 4 load. */
   sceneTrampoline(kind: number): number;
   /** The size of the bridge's trampoline table. */
@@ -378,8 +428,22 @@ class SceneFrame implements Frame {
       return { owner: arena.unsigned(out + offset, size), glyph: readByteView(arena, out + arena.api.field(type, "glyph").offset),
         lead: nativeCellPoint(arena, out + arena.api.field(type, "lead").offset),
         columns: nativeField(arena, out, type, "glyph_columns"),
-        style: readCellStyle(arena, out + arena.api.field(type, "style").offset) } satisfies Cell;
+        style: readCellStyle(arena, out + arena.api.field(type, "style").offset),
+        link: readByteView(arena, out + arena.api.field(type, "link").offset),
+        letters: nativeField(arena, out, type, "letters") } satisfies Cell;
     });
+  }
+
+  links(): readonly LinkRun[] {
+    return this.use((arena, frame) => readLinks(arena, pointerSlot(arena, frame)));
+  }
+
+  picture(at: Point): PicturePlace | undefined {
+    return this.use((arena, frame) => readPicture(this.runtime.raw, arena, pointerSlot(arena, frame), at, code => this.runtime.failure(code)));
+  }
+
+  copy(): OffscreenFrame {
+    return this.use((arena, frame) => copyFrame(arena, pointerSlot(arena, frame), address => this.runtime.ownFrame(address)));
   }
 }
 
@@ -472,7 +536,7 @@ export function createScene(runtime: SceneRuntime, options: SceneOptions = {}): 
       } finally {
         arena.call("argand_json_writer_destroy", writer);
       }
-    }, name === "argand_scene_info" || name === "argand_scene_snapshot");
+    }, name === "argand_scene_info" || name === "argand_scene_snapshot" || name === "argand_scene_blank");
   }
 
   function contextFor(frame: RawCallbackFrame, context: number, live: () => void): SceneContext {
@@ -719,6 +783,13 @@ export function createScene(runtime: SceneRuntime, options: SceneOptions = {}): 
     get time() {
       return use((arena, scene) => arena.unsigned(arena.call("argand_scene_time", scene), 8), false);
     },
+    get nextUpdate() {
+      return use((arena, scene) => {
+        const next = arena.call("argand_scene_next_update", scene), type = "ArgandDeadline";
+        return nativeField(arena, next, type, "scheduled")
+          ? arena.unsigned(next + arena.api.field(type, "at").offset, 8) : undefined;
+      }, false);
+    },
     render(size) {
       return use((arena, scene) => {
         const cells = arena.value("ArgandCellSize"), out = arena.value("pointer");
@@ -731,11 +802,20 @@ export function createScene(runtime: SceneRuntime, options: SceneOptions = {}): 
         }
         frameAddress = arena.pointer(out);
         const issued = publication;
-        return new SceneFrame(runtime, call => {
+        const ready = () => {
           if (!handle || issued !== publication) throw runtime.failure(5);
           if (busy) throw runtime.failure(6);
+        };
+        const frame = new SceneFrame(runtime, call => {
+          ready();
           return raw.withArena(local => call(local, frameAddress));
         });
+        runtime.frame(frame, ops, frame, () => {
+          ready();
+          busy = true;
+          return { handle: frameAddress, release: () => { busy = false; } };
+        });
+        return frame;
       });
     },
     dispatch(at, input, policy) {
@@ -744,18 +824,40 @@ export function createScene(runtime: SceneRuntime, options: SceneOptions = {}): 
         const text = writeEvent(arena, event, at, input);
         const out = arena.value("ArgandDispatchResult");
         let native = 0;
-        if (policy?.traverseFocus) {
+        if (policy?.traverseFocus || policy?.clipboard) {
           native = arena.value("ArgandDispatchPolicy");
-          setNativeField(arena, native, "ArgandDispatchPolicy", "traverse_focus", 1);
+          setNativeField(arena, native, "ArgandDispatchPolicy", "traverse_focus", policy.traverseFocus ? 1 : 0);
+          setNativeField(arena, native, "ArgandDispatchPolicy", "clipboard", policy.clipboard ? 1 : 0);
         }
         arena.result("argand_scene_dispatch", scene, pointerSlot(arena, event), arena.byteView(text), pointerSlot(arena, native),
           pointerSlot(arena, out));
         return { consumed: nativeField(arena, out, "ArgandDispatchResult", "consumed") !== 0,
-          textDelivered: nativeField(arena, out, "ArgandDispatchResult", "text_delivered") !== 0 };
+          textDelivered: nativeField(arena, out, "ArgandDispatchResult", "text_delivered") !== 0,
+          copied: nativeField(arena, out, "ArgandDispatchResult", "copied") !== 0 };
       }, true, true);
+    },
+    get copied() {
+      return use((arena, scene) => readByteView(arena, arena.call("argand_tree_copied", arena.call("argand_scene_tree", scene))), false);
+    },
+    copy(value) {
+      use((arena, scene) => arena.result("argand_tree_copy", arena.call("argand_scene_tree", scene), arena.byteView(value)), false);
+    },
+    takePressedKey() {
+      const pressed = use((arena, scene) => takePressedKey(arena, arena.call("argand_scene_tree", scene)), false);
+      return pressed && { kind: "key", ...pressed.key, text: pressed.text };
+    },
+    setFingerSize(cells) {
+      use((arena, scene) => setFingerSize(arena, arena.call("argand_scene_tree", scene), cells), false);
+    },
+    takesText() {
+      return use((arena, scene) => readTruth(arena, arena.call("argand_tree_takes_text", arena.call("argand_scene_tree", scene))), false);
+    },
+    read(options = {}) {
+      return use((arena, scene) => readTree(arena, arena.call("argand_scene_tree", scene), options), false);
     },
     info: () => writer("argand_scene_info", text => JSON.parse(text)),
     help: () => writer("argand_scene_help", text => JSON.parse(text)),
+    blank: () => writer("argand_scene_blank", text => JSON.parse(text) as readonly SceneBlank[]),
     snapshot: () => writer("argand_scene_snapshot", text => text),
     restore(snapshot) {
       use((arena, scene) => arena.result("argand_scene_restore", scene, arena.byteView(snapshot)), true, true);
@@ -887,6 +989,18 @@ export function createScene(runtime: SceneRuntime, options: SceneOptions = {}): 
     unregisterCallback(name) {
       use(arena => arena.result("argand_scene_unregister_callback", pointerSlot(arena, handle), cString(arena, name)), false);
       release(callbacks, name);
+    },
+    get cellPixels() {
+      return use((arena, scene) => treeCellPixels(arena, arena.call("argand_scene_tree", scene)), false);
+    },
+    set cellPixels(cell) {
+      use((arena, scene) => setTreeCellPixels(arena, arena.call("argand_scene_tree", scene), cell));
+    },
+    get terminalColors(): Required<TerminalColors> {
+      return use((arena, scene) => treeTerminalColors(arena, arena.call("argand_scene_tree", scene)), false);
+    },
+    set terminalColors(colors: TerminalColors) {
+      use((arena, scene) => setTreeTerminalColors(arena, arena.call("argand_scene_tree", scene), colors));
     },
     get glyphStyle() {
       return use((arena, scene) => glyphStyles[Number(arena.unsigned(

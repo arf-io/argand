@@ -1,0 +1,21 @@
+# exhibit postcard
+wait 6000
+dump postcard-photo.cells
+key space
+wait 7000
+dump postcard-film.cells
+wait 400
+dump postcard-turned.cells
+key right
+wait 7000
+dump postcard-stamp.cells
+key space
+wait 500
+key left
+wait 7000
+dump postcard-back.cells
+key x
+wait 200
+click 40 12
+wait 7000
+dump postcard-clicked.cells

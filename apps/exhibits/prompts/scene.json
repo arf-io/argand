@@ -32,7 +32,7 @@
   "text": "type here "},
  {"op": "label", "id": "code", "parent": "main", "foreground": "#ff8b3d", "wrap": "word",
   "text": "{\"op\": \"prompt\", \"look\": \"black-creme\"}    argand_prompt_material_stock(\"black-creme\", &m)"},
- {"op": "label", "id": "hint", "parent": "page", "foreground": "#9d6d90",
+ {"op": "label", "id": "hint", "keys": true, "wrap": "group", "ellipsis": true, "parent": "page", "foreground": "#9d6d90",
   "text": "↑ ↓ choose   pgup pgdn change while typing   tab list / prompt   click a name or the prompt"},
  {"op": "focus", "id": "stage"}
 ]}

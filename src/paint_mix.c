@@ -4,6 +4,7 @@
 #include "cell_fit_internal.h"
 #include "controls_internal.h"
 #include "surface_internal.h"
+#include "reading_internal.h"
 
 #include <math.h>
 #include <string.h>
@@ -49,7 +50,7 @@ static ArgandResult restyle(ArgandPaintContext *paint, ArgandCellPoint local, co
     char copy[64];
     if (cell->glyph_columns != 1 || cell->glyph.count > sizeof(copy)) return ARGAND_RESULT_OK;
     memcpy(copy,cell->glyph.data,cell->glyph.count);
-    return argand_surface_glyph(paint->surface,local,(ArgandByteView){copy,cell->glyph.count},1,style,cell->owner);
+    return argand_paint_glyph_again(paint,local,cell,(ArgandByteView){copy,cell->glyph.count},style,cell->owner);
 }
 
 ArgandResult argand_paint_mix_fill(ArgandPaintContext *paint, ArgandCellRect bounds, ArgandRgba color, double alpha,
@@ -270,6 +271,13 @@ static ArgandResult adopt_layer(Layer *l, LayerKind kind, const void *options)
     return ARGAND_RESULT_OK;
 }
 
+static ArgandResult describe_text(const void *value, ReadingContext *context, ArgandCellSize assigned)
+{
+    (void)assigned;
+    const Layer *l = value;
+    return argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_TEXT,.name={l->bytes,l->count}});
+}
+
 static ArgandResult mount_layer(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount, LayerKind kind, const void *options,
                                 ArgandNodeId *out)
 {
@@ -283,6 +291,7 @@ static ArgandResult mount_layer(ArgandTree *tree, ArgandNodeId parent, ArgandMou
     r = adopt_layer(l,kind,options);
     if (r == ARGAND_RESULT_OK) r = argand_tree_mount(tree,parent,&layer_ops,l,mount,out);
     if (r != ARGAND_RESULT_OK) dispose_layer(l);
+    else argand_tree_describes(tree,*out,kind == TEXT_LAYER ? describe_text : argand_reading_holder);
     return r;
 }
 

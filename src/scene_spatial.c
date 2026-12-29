@@ -9,6 +9,7 @@
 #include "model_view_internal.h"
 #include "shader_internal.h"
 #include "scene_backdrop.h"
+#include "scene_image.h"
 #include "spatial_mesh_internal.h"
 #include "weather_internal.h"
 #include "window_background_internal.h"
@@ -21,6 +22,7 @@
 #include <argand/graph_spatial.h>
 #include <argand/layer_view.h>
 #include <argand/model_view.h>
+#include <argand/pins.h>
 #include <argand/text.h>
 
 #include <stdlib.h>
@@ -45,7 +47,7 @@
 #define ID 9007199254740991.0
 enum { B = ARGAND_SCENE_BOUNDED, R = ARGAND_SCENE_REQUIRED, L = ARGAND_SCENE_LIST };
 
-#define EASINGS "linear ease-in ease-out ease-in-out smooth smoother sine step-start step-end cubic-in-out bounce-out"
+#define EASINGS "linear ease-in ease-out ease-in-out smooth smoother sine step-start step-end cubic-in-out bounce-out spring"
 #define AVERAGES "linear srgb srgb-floor oklab oklch hsl last"
 #define SAMPLINGS ARGAND_SAMPLING_NAMES
 
@@ -265,7 +267,7 @@ static ArgandResult points_of(ArgandSceneContext *c, ArgandSceneArg list, Argand
     return r;
 }
 
-/* ---- resources: mesh and image ---- */
+/* ---- resources: mesh ---- */
 
 static const ArgandSceneField vertex_fields[] = { VEC3("position", NULL), {.name = "uv", .type = ARGAND_SCENE_TUPLE, .flags = 0, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, .help = NULL, .fields = uv_items, .field_count = 2, .min_items = 0, .max_items = 0, .property = 0} };
 static const ArgandSceneField index_items[] = { INT("a", 0, 4294967295.0, NULL), INT("b", 0, 4294967295.0, NULL), INT("c", 0, 4294967295.0, NULL) };
@@ -340,26 +342,6 @@ static ArgandResult op_mesh(ArgandSceneContext *c, const ArgandSceneArgs *a, voi
     return argand_scene_context_provide(c, mesh, mesh_destroy);
 }
 
-typedef struct Image { ArgandImageView view; ArgandRgba pixels[]; } Image;
-static const ArgandSceneField image_fields[] = {
-    OBJ("size", size_fields, NULL),
-    {.name = "pixels", .type = ARGAND_SCENE_COLOR, .flags = L | R, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, .help = "Row-major, columns times rows.", .fields = NULL, .field_count = 0, .min_items = 1, .max_items = 16777216, .property = 0},
-};
-
-static ArgandResult op_image(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
-{
-    (void)user;
-    const ArgandCellSize size = cells_of(argand_scene_get(a, "size"));
-    const ArgandSceneArg px = argand_scene_get(a, "pixels");
-    const size_t n = argand_scene_items(px);
-    if ((uint64_t)size.columns * size.rows != n) return argand_scene_context_fail(c, "pixels", "Pixel count must be columns times rows");
-    Image *image = malloc(sizeof *image + n * sizeof *image->pixels);
-    if (!image) return ARGAND_RESULT_ALLOCATION_FAILED;
-    for (size_t i = 0; i < n; i++) image->pixels[i] = argand_scene_color(argand_scene_item(px, i));
-    image->view = (ArgandImageView){.pixels = image->pixels, .size = size, .stride = size.columns, .count = n};
-    return argand_scene_context_provide(c, image, free);
-}
-
 /* ---- graph scene ---- */
 
 static const ArgandSceneField row_fields[] = {
@@ -404,7 +386,10 @@ static const ArgandSceneField gnode_fields[] = {
 };
 static const ArgandSceneField gedge_fields[] = {
     INT("source", 1, ID, NULL), INT("target", 1, ID, NULL), NUM("weight", NULL), COLOR("color", NULL),
-    NUM("opacity", NULL), NUM("selectedOpacity", NULL), NUM("tip", NULL),
+    NUM("opacity", NULL), NUM("selectedOpacity", NULL), NUM("tip", NULL), NUM("width", "In samples: a cell has two across and four down."),
+    FLD("label", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, NULL), COLOR("labelColor", "Absent, the edge's color."),
+    INT("pulseUs", 0, 86400000000.0, "The time a light takes from source to target; zero or absent: none."), NUM("pulsePhase", NULL),
+    COLOR("pulseColor", "Absent, white."),
 };
 static const ArgandSceneField packed_fields[] = {
     INT("seed", 0, 4294967295.0, NULL), INT("iterations", 0, 800, NULL), INT("sweeps", 0, 24, NULL), NUM("nodeGap", NULL),
@@ -547,7 +532,9 @@ static ArgandResult op_graph_scene(ArgandSceneContext *c, const ArgandSceneArgs 
     for (size_t i = 0; !r && i < ne; i++) {
         const ArgandSceneArg d = argand_scene_item(edges, i);
         edge[i] = (ArgandGraphSceneEdge){.edge = {.source = (uint64_t)integer(d, "source"), .target = (uint64_t)integer(d, "target"), .weight = num(d, "weight")},
-                                         .color = color(d, "color"), .opacity = num(d, "opacity"), .selected_opacity = num(d, "selectedOpacity"), .tip = num(d, "tip")};
+                                         .color = color(d, "color"), .opacity = num(d, "opacity"), .selected_opacity = num(d, "selectedOpacity"), .tip = num(d, "tip"),
+                                         .width = num(d, "width"), .label = kept_text(c, argand_scene_member(d, "label")), .label_color = color(d, "labelColor"),
+                                         .pulse_us = (ArgandTimeUs)integer(d, "pulseUs"), .pulse_phase = num(d, "pulsePhase"), .pulse_color = color(d, "pulseColor")};
     }
     for (size_t i = 0; !r && i < no; i++) r = card_of(c, argand_scene_item(overlays, i), &overlay[i]);
     if (r) return r;
@@ -804,6 +791,11 @@ static const ArgandSceneField texture_sampling_fields[] = {
     CHOICE("filter", "nearest bilinear", NULL), CHOICE("horizontal", "pad repeat reflect", NULL),
     CHOICE("vertical", "pad repeat reflect", NULL),
 };
+static const ArgandSceneField mirror_fields[] = {
+    FLD("strength", ARGAND_SCENE_NUMBER, B, 0, 1, NULL, NULL, "How much of the surface is mirror, 0 to 1; zero: none of it."),
+    FLD("of", ARGAND_SCENE_ELEMENT, ARGAND_SCENE_NULLABLE, 0, 0, NULL, NULL,
+        "The backdrop it reflects, one realized before the model; null: the nearest one beneath the model."),
+};
 static const ArgandSceneField model_fields[] = {
     RES("mesh", "mesh", R, NULL), OBJ("preferred", size_fields, NULL), OBJ("transform", transform_fields, NULL),
     COLOR("tint", "Zero alpha selects opaque white."), COLOR("background", NULL), COLOR("wire", NULL),
@@ -830,6 +822,7 @@ static const ArgandSceneField model_fields[] = {
     INT("layers", 0, 16, NULL), OBJ("composite", composite_fields, NULL),
     CBK("shade", "spatial-shade", 0, "Replaces each fragment's color."),
     FLD("clock", ARGAND_SCENE_NUMBER, 0, 0, 0, NULL, NULL, "Any value; an expression of time realizes the element at every settle."),
+    OBJ("mirror", mirror_fields, "A surface that reflects the stars of the backdrop the model stands in, in the model's colors, and the light as a glint."),
 };
 
 /* A flight as the model view's camera. */
@@ -856,6 +849,21 @@ static ArgandResult model_flight(ArgandSceneContext *c, const ArgandSceneArgs *a
     return flight_plan(c, fl, *out);
 }
 
+static ArgandResult mirror_of(ArgandSceneContext *c, ArgandSceneArg from, ArgandModelMirror *out)
+{
+    out->strength = argand_scene_number(argand_scene_member(from, "strength"));
+    const ArgandSceneArg of = argand_scene_member(from, "of");
+    if (!argand_scene_present(of)) return ARGAND_RESULT_OK;
+    const ArgandByteView name = argand_scene_text(of);
+    char *id;
+    const ArgandResult r = argand_scene_context_keep(c, name.count + 1, (void **)&id);
+    if (r) return r;
+    memcpy(id, name.data, name.count);
+    id[name.count] = 0;
+    return argand_scene_context_lookup(c, id, &out->backdrop) == ARGAND_RESULT_OK ? ARGAND_RESULT_OK :
+        argand_scene_context_fail(c, "mirror", "The backdrop a model reflects is an element realized before the model");
+}
+
 static ArgandResult op_model_view(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
 {
     (void)user;
@@ -874,7 +882,7 @@ static ArgandResult op_model_view(ArgandSceneContext *c, const ArgandSceneArgs *
     o.wire = argand_scene_color(argand_scene_get(a, "wire"));
     if (argand_scene_present(argand_scene_get(a, "texture"))) {
         if ((r = argand_scene_context_resource(c, argand_scene_get(a, "texture"), &object, NULL))) return r;
-        o.texture = &((const Image *)object)->view;
+        o.texture = &((const SceneImage *)object)->view;
     }
     const ArgandSceneArg ts = argand_scene_get(a, "textureSampling");
     o.texture_sampling = (ArgandImageSampling){.filter = (ArgandImageFilter)choice(ts, "filter"), .horizontal = (ArgandPaintAddress)choice(ts, "horizontal"),
@@ -909,6 +917,7 @@ static ArgandResult op_model_view(ArgandSceneContext *c, const ArgandSceneArgs *
     }
     o.shade = (ArgandResult (*)(void *, const ArgandSpatialFragment *, ArgandRgba *))function_of(c, argand_scene_get(a, "shade"), &o.shade_user);
     o.painter = argand_scene_painter_(argand_scene_context_scene(c));
+    if ((r = mirror_of(c, argand_scene_get(a, "mirror"), &o.mirror))) return r;
     ArgandTree *tree = argand_scene_context_tree(c);
     const ArgandNodeId node = argand_scene_context_node(c);
     if (node.tree) {
@@ -1685,6 +1694,47 @@ static ArgandResult op_layer_view(ArgandSceneContext *c, const ArgandSceneArgs *
     return r ? r : argand_scene_context_bind(c, out);
 }
 
+/* ---- pins ---- */
+
+static const ArgandSceneField pins_fields[] = {
+    INT("gap", 0, 65535, NULL), BOOL("crowd", NULL),
+};
+static const ArgandSceneField pin_fields[] = {
+    VEC3("point", "In the space of a model's vertices; in the world of a graph scene, or from the middle of the node."),
+    INT("node", 0, ID, "A node of the graph scene."), BOOL("world", NULL), INT("rank", -2147483647.0, 2147483647.0, NULL),
+    BOOL("through", NULL), BOOL("over", NULL),
+    CHOICE("side", "below above right left", "The side wanted; another when that one is taken or has no room."),
+    CHOICE("align", "start center end", "Along that side."),
+};
+
+static ArgandResult op_pins(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandPinsOptions o = {.gap = (uint32_t)argand_scene_integer(argand_scene_get(a, "gap")), .crowd = argand_scene_bool(argand_scene_get(a, "crowd"))};
+    const ArgandNodeId node = argand_scene_context_node(c);
+    if (node.tree) return argand_pins_set(argand_scene_context_tree(c), node, &o);
+    ArgandNodeId out;
+    const ArgandResult r = argand_pins_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), argand_scene_context_mount(c), &o, &out);
+    return r ? r : argand_scene_context_bind(c, out);
+}
+
+static ArgandResult op_pin(ArgandSceneContext *c, const ArgandSceneArgs *a, void *user)
+{
+    (void)user;
+    const ArgandPin pin = {.point = vec3_of(argand_scene_get(a, "point")), .node = (uint64_t)argand_scene_integer(argand_scene_get(a, "node")),
+                           .world = argand_scene_bool(argand_scene_get(a, "world")), .rank = (int32_t)argand_scene_integer(argand_scene_get(a, "rank")),
+                           .through = argand_scene_bool(argand_scene_get(a, "through")), .over = argand_scene_bool(argand_scene_get(a, "over")),
+                           .side = (ArgandPlaceSide)argand_scene_choice(argand_scene_get(a, "side")),
+                           .align = (ArgandAlign)argand_scene_choice(argand_scene_get(a, "align"))};
+    const ArgandNodeId node = argand_scene_context_node(c);
+    if (node.tree) return argand_pin_set(argand_scene_context_tree(c), node, &pin);
+    ArgandNodeId out;
+    const ArgandResult r = argand_pin_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), argand_scene_context_mount(c), &pin, &out);
+    if (r == ARGAND_RESULT_INVALID_ARGUMENT || r == ARGAND_RESULT_STALE_REFERENCE)
+        return argand_scene_context_fail(c, "parent", "A pin goes on a pins element");
+    return r ? r : argand_scene_context_bind(c, out);
+}
+
 #define OP(name_, kind_, help_, fields_, apply_, realizes_) {.name = name_, .help = help_, .kind = kind_, .fields = fields_, .field_count = COUNT(fields_), .check = NULL, .apply = apply_, .user = NULL, .flags = 0, .realizes = realizes_, .save = NULL, .load = NULL, .collect = NULL}
 
 ArgandResult argand_scene_register_spatial(ArgandScene *scene)
@@ -1692,11 +1742,14 @@ ArgandResult argand_scene_register_spatial(ArgandScene *scene)
     const ArgandSceneOp ops[] = {
         OP("mesh", ARGAND_SCENE_OP_RESOURCE, "A triangle mesh from OBJ text, base64 OBJ, or vertex and face lists with colors.",
            mesh_fields, op_mesh, "argand_spatial_mesh_decode_obj_with argand_spatial_mesh_create"),
-        OP("image", ARGAND_SCENE_OP_RESOURCE, "An RGBA image, for textures.", image_fields, op_image, NULL),
         OP("model-view", ARGAND_SCENE_OP_ELEMENT, "A view of one mesh with extra lines and points, from an orbit, a fixed camera or a flight.", model_fields, op_model_view,
            "argand_model_view_mount argand_model_view_set"),
         OP("graph-scene", ARGAND_SCENE_OP_ELEMENT, "A graph laid out and drawn in world space with cards.", graph_scene_fields,
            op_graph_scene, "argand_graph_scene_mount argand_graph_scene_set"),
+        OP("pins", ARGAND_SCENE_OP_ELEMENT, "Labels and other small parts tied to points of the model view or graph scene that lies under them.", pins_fields,
+           op_pins, "argand_pins_mount argand_pins_set"),
+        OP("pin", ARGAND_SCENE_OP_ELEMENT, "One point of a pins element's view, and what stands beside it.", pin_fields,
+           op_pin, "argand_pin_mount argand_pin_set"),
         OP("backdrop", ARGAND_SCENE_OP_ELEMENT, "Backdrop layers (fields, starfields, cells, stock skies, a stock window background, a stock stage background) under a camera from a pose, flight or rig.",
            backdrop_fields, op_backdrop, "argand_backdrop_mount argand_backdrop_set argand_flight_pose argand_camera_rig_compose argand_window_background_warp argand_sky_layers argand_stage_layers"),
         OP("layer-view", ARGAND_SCENE_OP_ELEMENT, "A layer raster drawn by formulas, stock weathers, surface fields and backdrop layers, "
@@ -1707,5 +1760,6 @@ ArgandResult argand_scene_register_spatial(ArgandScene *scene)
         const ArgandResult r = argand_scene_register(scene, &ops[i]);
         if (r) return r;
     }
-    return ARGAND_RESULT_OK;
+    /* The stock vocabulary has it already; this is for a scene without that one. */
+    return scene && !argand_scene_find_op(scene, "image") ? scene_register_image(scene) : ARGAND_RESULT_OK;
 }

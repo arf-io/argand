@@ -1,7 +1,7 @@
 #include "project.h"
 
 #include "examples.h"
-#include "ak.h"
+#include "kit.h"
 #include "sj.h"
 #include "vocab.h"
 
@@ -26,7 +26,7 @@ void project_init(Project *project, const char *name, int columns, int rows, int
     project->story = story;
     project->seconds = 60.0;
     project->seconds_chosen = false;
-    hex_color(ak_story(story)->ink, project->background);
+    hex_color(argand_kit_story(story)->ink, project->background);
 }
 
 static void free_parts(Piece *piece)
@@ -60,7 +60,7 @@ bool project_size_valid(double columns, double rows, char *why, size_t capacity)
     return false;
 }
 
-void project_clear(Project *project)
+void project_view_clear(Project *project)
 {
     for (int i = 0; i < project->count; ++i) {
         free(project->pieces[i].fields);
@@ -74,9 +74,23 @@ void project_clear(Project *project)
     free(project->note);
     free(project->sources);
     free(project->script);
+    project->commands = NULL;
+    project->note = project->sources = project->script = NULL;
+    project->command_count = project->count = 0;
+}
+
+void project_clear(Project *project)
+{
+    project_view_clear(project);
+    for (int k = 0; k < project->screen_count; ++k) kept_drop(project->screens[k].body);
+    free(project->shared);
+    free(project->moves);
+    free(project->connections);
+    free(project->mock);
     memset(project, 0, sizeof *project);
 }
 
+/* The screen's own commands. */
 bool project_command_put(Project *project, int at, const char *command)
 {
     if (at < 0 || at > project->command_count) return false;
@@ -156,6 +170,11 @@ bool project_copy(Project *to, const Project *from)
         to->pieces[i].data = from->pieces[i].data ? sj_dup(from->pieces[i].data) : NULL;
         to->pieces[i].placed = from->pieces[i].placed ? sj_dup(from->pieces[i].placed) : NULL;
     }
+    for (int k = 0; k < from->screen_count; ++k) (void)kept_hold(to->screens[k].body);
+    to->shared = from->shared ? sj_dup(from->shared) : NULL;
+    to->moves = from->moves ? sj_dup(from->moves) : NULL;
+    to->connections = from->connections ? sj_dup(from->connections) : NULL;
+    to->mock = from->mock ? sj_dup(from->mock) : NULL;
     return true;
 }
 
@@ -1026,61 +1045,75 @@ char *project_document(const Project *project)
 
 /* ---- the project file ------------------------------------------------ */
 
-char *project_save(const Project *project)
+/* What is on the screen, from its background on; gallery: with the answer about the Gallery, which a file of the second
+ * version has in the middle of it. */
+static void body(SjBuffer *out, const Project *project, bool gallery)
 {
-    SjBuffer out = {0};
-    sj_puts(&out, "{\"schema\":\"argand.project.v2\",\"name\":");
-    sj_put_string(&out, project->name);
     char *commands = project_commands_json(project);
-    sj_printf(&out, ",\"viewport\":{\"columns\":%d,\"rows\":%d},\"background\":", project->columns, project->rows);
-    put_text(&out, project->background, "");
-    sj_printf(&out, ",\"timeUs\":0,\"seed\":2030,"
-                    "\"story\":%d,\"seconds\":%.3f,\"secondsChosen\":%s,\"commands\":%s,\"elements\":[",
+    sj_puts(out, "\"background\":");
+    put_text(out, project->background, "");
+    sj_printf(out, ",\"timeUs\":0,\"seed\":2030,"
+                   "\"story\":%d,\"seconds\":%.3f,\"secondsChosen\":%s,\"commands\":%s",
               project->story, project->seconds,
               project->seconds_chosen ? "true" : "false", commands ? commands : "[]");
     free(commands);
-    if (project->note || project->share[0] || project->feed[0] || project->sources || project->glyphs[0] || project->colors[0] ||
-        project->script) {
-        /* Before the elements, where a reader of the file meets them. */
-        out.count -= strlen(",\"elements\":[");
-        out.text[out.count] = 0;
-        if (project->note) { sj_puts(&out, ",\"note\":"); sj_put_string(&out, project->note); }
-        if (project->share[0]) {
-            sj_puts(&out, ",\"gallery\":{\"share\":");
-            put_text(&out, project->share, "");
-            sj_puts(&out, ",\"answered\":");
-            put_text(&out, project->share_date, "");
-            sj_puts(&out, "}");
-        }
-        if (project->glyphs[0]) { sj_puts(&out, ",\"glyphs\":"); put_text(&out, project->glyphs, ""); }
-        if (project->colors[0]) { sj_puts(&out, ",\"colors\":"); put_text(&out, project->colors, ""); }
-        if (project->feed[0]) { sj_puts(&out, ",\"feed\":"); put_text(&out, project->feed, ""); }
-        if (project->sources) sj_printf(&out, ",\"sources\":%s", project->sources);
-        if (project->script) sj_printf(&out, ",\"script\":%s", project->script);
-        sj_puts(&out, ",\"elements\":[");
+    /* Before the elements, where a reader of the file meets them. */
+    if (project->note) { sj_puts(out, ",\"note\":"); sj_put_string(out, project->note); }
+    if (gallery && project->share[0]) {
+        sj_puts(out, ",\"gallery\":{\"share\":");
+        put_text(out, project->share, "");
+        sj_puts(out, ",\"answered\":");
+        put_text(out, project->share_date, "");
+        sj_puts(out, "}");
     }
+    if (project->glyphs[0]) { sj_puts(out, ",\"glyphs\":"); put_text(out, project->glyphs, ""); }
+    if (project->colors[0]) { sj_puts(out, ",\"colors\":"); put_text(out, project->colors, ""); }
+    if (project->feed[0]) { sj_puts(out, ",\"feed\":"); put_text(out, project->feed, ""); }
+    if (project->sources) sj_printf(out, ",\"sources\":%s", project->sources);
+    if (project->script) sj_printf(out, ",\"script\":%s", project->script);
+    sj_puts(out, ",\"elements\":[");
     for (int i = 0; i < project->count; ++i) {
         const Piece *piece = &project->pieces[i];
-        sj_puts(&out, i ? ",{\"id\":" : "{\"id\":");
-        put_text(&out, piece->id, "");
-        sj_puts(&out, ",\"op\":");
-        put_text(&out, piece->op, "");
+        sj_puts(out, i ? ",{\"id\":" : "{\"id\":");
+        put_text(out, piece->id, "");
+        sj_puts(out, ",\"op\":");
+        put_text(out, piece->op, "");
         /* What it was placed as. Where that is not known it is the id, as Studios before 3.0 always wrote. */
-        sj_puts(&out, ",\"name\":");
-        sj_put_string(&out, piece->called[0] ? piece->called : piece->id);
-        sj_printf(&out, ",\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d,\"fields\":%s,\"activation\":[]",
+        sj_puts(out, ",\"name\":");
+        sj_put_string(out, piece->called[0] ? piece->called : piece->id);
+        sj_printf(out, ",\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d,\"fields\":%s,\"activation\":[]",
                   piece->x, piece->y, piece->w, piece->h, piece->fields ? piece->fields : "{}");
-        if (piece->motion) sj_printf(&out, ",\"motion\":%s", piece->motion);
+        if (piece->motion) sj_printf(out, ",\"motion\":%s", piece->motion);
         if (piece->part_count) {
             char *parts = piece_parts_json(piece);
-            sj_printf(&out, ",\"parts\":%s", parts ? parts : "[]");
+            sj_printf(out, ",\"parts\":%s", parts ? parts : "[]");
             free(parts);
         }
-        if (piece->data) sj_printf(&out, ",\"data\":%s", piece->data);
-        if (piece->placed) sj_printf(&out, ",\"placed\":%s", piece->placed);
-        sj_puts(&out, "}");
+        if (piece->data) sj_printf(out, ",\"data\":%s", piece->data);
+        if (piece->placed) sj_printf(out, ",\"placed\":%s", piece->placed);
+        sj_puts(out, "}");
     }
-    sj_puts(&out, "],\"timeline\":[]}");
+    sj_puts(out, "],\"timeline\":[]");
+}
+
+char *project_screen_body(const Project *project)
+{
+    SjBuffer out = {0};
+    sj_puts(&out, "{");
+    body(&out, project, false);
+    sj_puts(&out, "}");
+    return sj_take(&out);
+}
+
+char *project_save(const Project *project)
+{
+    if (project_is_wide(project)) return project_save_wide(project);
+    SjBuffer out = {0};
+    sj_puts(&out, "{\"schema\":\"argand.project.v2\",\"name\":");
+    sj_put_string(&out, project->name);
+    sj_printf(&out, ",\"viewport\":{\"columns\":%d,\"rows\":%d},", project->columns, project->rows);
+    body(&out, project, true);
+    sj_puts(&out, "}");
     return sj_take(&out);
 }
 
@@ -1174,10 +1207,10 @@ bool project_screen_value(const char *command)
 /* What the scene and Argand Stage hold: pieces are elements of the vocabulary, their parts elements or resources,
  * the screen's own commands anything but elements; the colour story is one of Argand Stage's; a Gallery feed is
  * one this Argand Stage has. */
-static bool project_meaning(const Project *project, char *why, size_t capacity)
+static bool project_meaning(const Project *project, int most_rules, char *why, size_t capacity)
 {
     if (!vocab_count()) { snprintf(why, capacity, "the scene's vocabulary is not loaded"); return false; }
-    if (project->story < 0 || project->story >= AK_STORY_COUNT) { snprintf(why, capacity, "its colour story is out of range"); return false; }
+    if (project->story < 0 || project->story >= ARGAND_KIT_STORY_COUNT) { snprintf(why, capacity, "its colour story is out of range"); return false; }
     if (!project_glyphs_valid(project->glyphs)) { snprintf(why, capacity, "it is drawn with %s, which is no glyph style of the SDK", project->glyphs); return false; }
     if (!project_colors_valid(project->colors)) { snprintf(why, capacity, "it is shown in %s, which is no palette of the SDK", project->colors); return false; }
     if (project->feed[0] && example_find(project->feed) < 0) { snprintf(why, capacity, "it names a Gallery feed, %s, that this Argand Stage does not have", project->feed); return false; }
@@ -1198,8 +1231,8 @@ static bool project_meaning(const Project *project, char *why, size_t capacity)
             if (known && known->resource) ++resources;
         }
     }
-    if (rules > PROJECT_RULES_MAX) {
-        snprintf(why, capacity, "it has %d rules in all; the scene holds %d", rules, PROJECT_RULES_MAX);
+    if (rules > most_rules) {
+        snprintf(why, capacity, "it has %d rules in all; the scene holds %d", rules, most_rules);
         return false;
     }
     if (resources > PROJECT_RESOURCES_MAX) {
@@ -1571,7 +1604,7 @@ static bool placed_ok(const ArgandJson *j, uint32_t at)
 static bool project_schema(const ArgandJson *j)
 {
     const uint32_t at = argand_json_field(j, 0, "schema");
-    return argand_json_string_equal(j, at, "argand.project.v2") || argand_json_string_equal(j, at, "nocturne.project.v2");  /* earlier */
+    return argand_json_string_equal(j, at, "argand.project.v2");
 }
 
 /* Every member Argand Stage reads, from one parse: scalars decoded, and what it copies into what it builds (the
@@ -1594,7 +1627,7 @@ static bool load_members(const ArgandJson *j, Project *loaded, char *error, size
     if (!project_size_valid(columns, rows, error, capacity)) return false;
     loaded->columns = (int)columns;
     loaded->rows = (int)rows;
-    if (!int_member(j, 0, "story", &loaded->story, 0, AK_STORY_COUNT - 1, "its colour story", error, capacity)) return false;
+    if (!int_member(j, 0, "story", &loaded->story, 0, ARGAND_KIT_STORY_COUNT - 1, "its colour story", error, capacity)) return false;
     text_member_at(j, 0, "background", loaded->background, sizeof loaded->background);
     text_member_at(j, 0, "glyphs", loaded->glyphs, sizeof loaded->glyphs);
     text_member_at(j, 0, "colors", loaded->colors, sizeof loaded->colors);
@@ -1829,7 +1862,7 @@ static void earlier_glyph_names(Project *p)
     }
 }
 
-bool project_load(Project *project, const char *json, char *error, size_t capacity)
+static bool load(Project *project, const char *json, int rules, bool one, char *error, size_t capacity)
 {
     ArgandJson *j = NULL;
     ArgandJsonError problem = {0};
@@ -1843,6 +1876,11 @@ bool project_load(Project *project, const char *json, char *error, size_t capaci
             argand_json_destroy(j);
             return false;
         }
+    if (!one && argand_json_token(j, 0)->type == ARGAND_JSON_OBJECT && argand_json_string_equal(j, argand_json_field(j, 0, "schema"), "argand.project.v3")) {
+        const bool read = project_load_wide(project, j, error, capacity);
+        argand_json_destroy(j);
+        return read;
+    }
     Project loaded;
     project_init(&loaded, "untitled", 96, 28, 0);
     const bool read = load_members(j, &loaded, error, capacity);
@@ -1852,7 +1890,7 @@ bool project_load(Project *project, const char *json, char *error, size_t capaci
         return false;
     }
     earlier_glyph_names(&loaded);
-    if (!project_check(&loaded, error, capacity) || !project_meaning(&loaded, error, capacity)) {
+    if (!project_check(&loaded, error, capacity) || !project_meaning(&loaded, rules, error, capacity)) {
         project_clear(&loaded);
         return false;
     }
@@ -1861,43 +1899,5 @@ bool project_load(Project *project, const char *json, char *error, size_t capaci
     return true;
 }
 
-/* ---- history --------------------------------------------------------- */
-
-void history_clear(History *history)
-{
-    for (int i = 0; i < history->count; ++i) free(history->states[i]);
-    memset(history, 0, sizeof *history);
-}
-
-void history_push(History *history, const Project *project)
-{
-    char *state = project_save(project);
-    if (!state) return;
-    if (history->count && history->at > 0 && !strcmp(history->states[history->at - 1], state)) { free(state); return; }
-    /* A new edit drops what could have been redone. */
-    for (int i = history->at; i < history->count; ++i) free(history->states[i]);
-    history->count = history->at;
-    if (history->count == PROJECT_UNDO) {
-        free(history->states[0]);
-        memmove(&history->states[0], &history->states[1], (PROJECT_UNDO - 1) * sizeof(char *));
-        --history->count;
-    }
-    history->states[history->count++] = state;
-    history->at = history->count;
-}
-
-bool history_undo(History *history, Project *project)
-{
-    char error[64];
-    if (history->at < 2) return false;
-    --history->at;
-    return project_load(project, history->states[history->at - 1], error, sizeof error);
-}
-
-bool history_redo(History *history, Project *project)
-{
-    char error[64];
-    if (history->at >= history->count) return false;
-    ++history->at;
-    return project_load(project, history->states[history->at - 1], error, sizeof error);
-}
+bool project_load(Project *project, const char *json, char *error, size_t capacity) { return load(project, json, PROJECT_RULES_MAX, false, error, capacity); }
+bool project_load_one(Project *project, const char *json, int rules, char *error, size_t capacity) { return load(project, json, rules, true, error, capacity); }

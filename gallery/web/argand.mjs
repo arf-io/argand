@@ -83,7 +83,11 @@ export class Frame {
     tsv(style = 'raw') {
         const d = this.dump(style), lines = [];
         for (let y = 0, i = 0; y < this.rows; y++)
-            for (let x = 0; x < this.columns; x++, i += 3) lines.push(`${x}\t${y}\t${d[i]}\t${d[i + 1]}\t${d[i + 2]}`);
+            for (let x = 0; x < this.columns; x++, i += 3) {
+                const flags = this.cells[i / 3 * 4 + 3], letters = style === 'lead' && (flags & 2) ? 0 : flags >>> 24 & 15;
+                // How its letters look, only where they are not plain, after whether its glyph begins here.
+                lines.push(`${x}\t${y}\t${d[i]}\t${d[i + 1]}\t${d[i + 2]}${letters ? `\t${flags & 2 ? 0 : 1}\t${letters}` : ''}`);
+            }
         return lines.join('\n') + '\n';
     }
     text(x, y) {
@@ -157,6 +161,16 @@ export class Scene {
     }
     glyph(x, y) { return this.textResult(this.x.gw_glyph(this.handle, x, y)); }
     get consumed() { return !!this.x.gw_consumed(this.handle); }
+    // The text the last input copied or cut ('' for none); copy, cut and select all ('copy', 'cut', 'all') for what has the
+    // focus; whether a paste would go into something; and the frame's links where they have changed since they were last
+    // asked for, else null (links.mjs).
+    get copied() { return this.textResult(this.x.gw_copied(this.handle)); }
+    clipboard(kind) { return this.result(this.x.gw_clipboard(this.handle, ['copy', 'cut', 'all'].indexOf(kind))); }
+    get takesText() { return !!this.x.gw_takes_text(this.handle); }
+    links() {
+        const at = this.x.gw_links(this.handle);
+        return at ? this.bytes(at, this.x.gw_length(this.handle)).slice() : null;
+    }
     key(key, modifiers = 0, state = 0) { return this.result(this.x.gw_key(this.handle, key, modifiers, state)); }
     text(text, {paste = false} = {}) {
         return this.result(this.withText(text, (at, n) => this.x.gw_text(this.handle, at, n, paste ? 1 : 0)));

@@ -1,0 +1,18 @@
+{"size": [44, 12], "steps": [
+ {"op": "define", "path": "/saved", "value": 0},
+ {"op": "panel", "id": "screen", "fill": "#061118"},
+ {"op": "box", "id": "page", "parent": "screen", "kind": "column", "gap": 1, "padding": {"left": 2, "top": 1, "right": 2, "bottom": 1}, "item": {"growColumns": true}},
+ {"op": "label", "id": "title", "parent": "page", "text": "Lighthouse", "foreground": "#e6f6f5"},
+ {"op": "box", "id": "keeper", "parent": "page", "kind": "row", "gap": 2, "items": [{"columns": {"min": 6, "max": 6, "bounded": true}}, {"growColumns": true}]},
+ {"op": "label", "id": "keeper-label", "parent": "keeper", "text": "keeper", "foreground": "#5a8491"},
+ {"op": "editor", "id": "name", "parent": "keeper", "lines": "single-line",
+  "style": {"normal": {"foreground": "#a7cbd2", "background": "#0b1a23"}, "focused": {"foreground": "#e6f6f5", "background": "#12303d"}}},
+ {"op": "checkbox", "id": "horn", "parent": "page", "label": "sound the horn in fog",
+  "style": {"normal": {"foreground": "#a7cbd2"}, "focused": {"foreground": "#e6f6f5", "background": "#0f232e"}, "engaged": {"foreground": "#59b8b0"}}},
+ {"op": "box", "id": "foot", "parent": "page", "kind": "row", "gap": 3, "items": [{"columns": {"min": 6, "max": 6, "bounded": true}}, {"growColumns": true}]},
+ {"op": "button", "id": "save", "parent": "foot", "label": "Save",
+  "style": {"normal": {"foreground": "#a7cbd2"}, "focused": {"foreground": "#e6f6f5", "background": "#0f232e"}, "engaged": {"foreground": "#061118", "background": "#59b8b0"}}},
+ {"op": "label", "id": "status", "parent": "foot", "text": "nothing saved yet", "foreground": "#5a8491"},
+ {"op": "trigger", "id": 1, "event": "/element/save/activated", "source": "/saved", "threshold": -1, "target": "/saved", "action": "increment", "value": 1,
+  "commands": [{"op": "label", "id": "status", "text": "saved, and the lamp is lit", "foreground": "#86d6ae"}]}
+]}

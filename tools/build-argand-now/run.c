@@ -51,9 +51,19 @@ static void start(Run *run)
         fflush(run->log);
     }
     if (pipe(ends)) { note(run, "build-argand-now: no pipe to read the step from"); finish(run, false); return; }
+    /* What is forked has this program's handlers until it is the step. A signal that came in between was caught by them and
+     * lost, and run_stop waited until the step was over. So signals wait until the handlers are forgotten. */
+    static const int ending[] = {SIGTERM, SIGINT, SIGHUP, SIGQUIT};
+    sigset_t held, before;
+    (void)sigemptyset(&held);
+    for (size_t i = 0; i < sizeof ending / sizeof *ending; ++i) (void)sigaddset(&held, ending[i]);
+    (void)sigprocmask(SIG_BLOCK, &held, &before);
     const pid_t child = fork();
+    if (child) (void)sigprocmask(SIG_SETMASK, &before, NULL);
     if (child < 0) { close(ends[0]); close(ends[1]); note(run, "build-argand-now: the step cannot be started"); finish(run, false); return; }
     if (!child) {
+        for (size_t i = 0; i < sizeof ending / sizeof *ending; ++i) (void)signal(ending[i], SIG_DFL);
+        (void)sigprocmask(SIG_SETMASK, &before, NULL);
         if (run->apart) (void)setpgid(0, 0);
         const int nothing = open("/dev/null", O_RDONLY);
         if (nothing >= 0) (void)dup2(nothing, STDIN_FILENO);

@@ -1,0 +1,9 @@
+group
+  text "/* Ducks are counted twice, for luck. */"
+  text "static int ducks(const Pond *pond)"
+  text "{"
+  text "    int seen = 0;"
+  text "    for (int i = 0; i < pond->reeds; ++i)"
+  text "        seen += look(pond, i, \"quack\");"
+  text "    return seen * 2;"
+  text "}"

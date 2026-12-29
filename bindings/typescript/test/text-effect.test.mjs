@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { CallError, loadArgand, TextGlyphEffectKind, TextVisibility } from "../dist/index.js";
+import { CallError, Easing, loadArgand, TextEffectOrder, TextGlyphEffectKind, TextVisibility } from "../dist/index.js";
 
 const wasm = await readFile(new URL("../dist/argand.wasm", import.meta.url));
 const invalid = { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" };
@@ -131,6 +131,37 @@ test("paints effects in mounted clips and rejects reentrant drawing through the 
     assert.throws(() => escaped.paintTextEffect(point(), layout, { base }, {}), stale);
   } finally {
     tree.close();
+    layout.close();
+  }
+});
+
+// The effect and the rows of languages() in tests/consumer/text_path.c.
+test("lets letters leave their place and come home", async () => {
+  const sdk = await loadArgand(wasm);
+  const layout = sdk.layoutText("ab");
+  const frame = sdk.createOffscreenFrame(bounds(8));
+  const surface = frame.surface();
+  const row = (effect, elapsedUs) => {
+    for (let x = 0; x < 8; x++) surface.glyph(point(x), " ", 1, ink);
+    surface.paintTextEffect(point(), layout, { base, elapsedUs }, effect);
+    return Array.from({ length: 8 }, (_, x) => frame.cell(point(x)).glyph).join("");
+  };
+  const effect = {
+    path: { start: { offset: point(4) }, shown: true,
+      legs: [{ durationUs: 100n, glyphs: ["x"], colors: [[255, 0, 0, 255]] }, { durationUs: 100n }] },
+    sparks: { count: 1, every: 2, lifeUs: 100n, speed: .001, glyphs: ["^"] },
+    extras: [{ glyphs: ["|"], writes: true, offset: point(6) }],
+  };
+  try {
+    assert.deepEqual([50n, 150n, 250n, 300n].map(at => row(effect, at)), ["    xx |", "  ab   |", "^b      ", "ab      "]);
+    assert.equal(row({ order: TextEffectOrder.random, orderReverse: true, orderSpanUs: 100n, orderFrom: point(-1),
+      path: { start: { across: "box", share: point(5) }, legs: [{ durationUs: 10n, way: "curved", easing: Easing.spring }], group: "word" },
+      light: { count: 1, rest: 1, color: [9, 9, 9, 0], openUs: 5n } }, 400n), "ab      ");
+    for (const wrong of [{ path: { legs: [{ dim: 2 }] } }, { light: { count: 17 } }, { sparks: { count: 1, glyphs: ["界"] } },
+      { extras: [{ glyphs: [] }] }])
+      assert.throws(() => row(wrong, 0n), invalid);
+  } finally {
+    frame.close();
     layout.close();
   }
 });

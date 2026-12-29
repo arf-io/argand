@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <argand/scene_feed.h>
 #include <argand/scene_graph.h>
+#include <argand/scene_project.h>
 #include <argand/scene_simulation.h>
 #include <argand/scene_spatial.h>
 
@@ -147,9 +148,31 @@ static void keep_proven(Project *project, SjBuffer *report, int line)
         shown(project->note, value, sizeof value);
         say(report, "line %d: the carried project's note, %zu bytes, %s, taken", line, strlen(project->note), value);
     }
-    say(report, "line %d: the carried project's colour story, %s, taken", line, ak_story(project->story)->name);
+    say(report, "line %d: the carried project's colour story, %s, taken", line, argand_kit_story(project->story)->name);
     if (project->seconds_chosen) say(report, "line %d: the carried project's timeline length, %g s, taken", line, project->seconds);
     else say(report, "line %d: the carried project chose no timeline length; the screen's own is used", line);
+}
+
+/* The same of every screen of a project of several: what is not in its document is left out, screen by screen. */
+static bool keep_proven_wide(Project *project, SjBuffer *report, int line)
+{
+    const int view = project->screen_at;
+    bool ok = true;
+    for (int i = 0; ok && i < project->screen_count; ++i) {
+        ok = project_screen_show(project, i);
+        if (!ok) break;
+        const char *id = project->screens[i].id;
+        if (project->feed[0]) {
+            say(report, "line %d: screen `%s` names the Gallery feed `%s`, code that runs with a screen and is not in the document; left out", line, id, project->feed);
+            project->feed[0] = 0;
+        }
+        if (project->sources) {
+            say(report, "line %d: screen `%s` lists where its files came from, which is not in the document; left out", line, id);
+            free(project->sources);
+            project->sources = NULL;
+        }
+    }
+    return ok && (!project->screen_count || project_screen_show(project, view));
 }
 
 /* ---- commands into pieces ---- */
@@ -390,7 +413,7 @@ static bool look_taken(Project *project, const char *command)
     member_text(command, "colors", colors, sizeof colors);
     member_text(command, "made", made, sizeof made);
     if (!project_glyphs_valid(glyphs) || !project_colors_valid(colors)) return false;
-    if (made[0] && (argand_page_palette_find(made, &story) != ARGAND_RESULT_OK || story >= AK_STORY_COUNT)) return false;
+    if (made[0] && (argand_page_palette_find(made, &story) != ARGAND_RESULT_OK || story >= ARGAND_KIT_STORY_COUNT)) return false;
     if (made[0]) project->story = (int)story;
     snprintf(project->glyphs, sizeof project->glyphs, "%s", glyphs);
     snprintf(project->colors, sizeof project->colors, "%s", colors);
@@ -640,8 +663,13 @@ bool import_source(const char *name, const char *source, size_t length, Project 
     const int calls = calls_at != ARGAND_JSON_NONE ? (int)argand_json_token(j, calls_at)->number : 0;
     const uint32_t typed = ok ? argand_json_field(j, 0, "typed") : ARGAND_JSON_NONE;
     const int typed_count = typed != ARGAND_JSON_NONE ? (int)argand_json_token(j, typed)->count : 0;
+    /* A document of several screens: the program plays it, and it opens as the project the program carries. */
+    const uint32_t several = ok ? argand_json_field(j, 0, "screens") : ARGAND_JSON_NONE;
     if (ok && !command_count && argand_json_field(j, 0, "project") == ARGAND_JSON_NONE) {
-        if (typed_count) {
+        if (several != ARGAND_JSON_NONE) {
+            snprintf(why, capacity, "%s: it plays a project of several screens (line %d) and does not carry the project; open its project.json instead", base,
+                     (int)argand_json_token(j, argand_json_field(j, argand_json_first(j, several), "line"))->number);
+        } else if (typed_count) {
             /* Typed calls the scene stands for: named, not read. */
             const uint32_t first = argand_json_first(j, typed);
             char call[64] = "", op[32] = "";
@@ -671,7 +699,7 @@ bool import_source(const char *name, const char *source, size_t length, Project 
     for (int i = 0; i < 10; i += 2) if (!strcmp(language, language_names[i])) language_label = language_names[i + 1];
 
     Project project;
-    project_init(&project, "imported", 96, 28, AK_STORY_VELVET);
+    project_init(&project, "imported", 96, 28, ARGAND_KIT_STORY_VELVET);
     bool from_project = false;
     /* A project carried in the comments, when its scene is the file's. */
     const uint32_t carried = ok ? argand_json_field(j, 0, "project") : ARGAND_JSON_NONE;
@@ -682,7 +710,27 @@ bool import_source(const char *name, const char *source, size_t length, Project 
         size_t n = 0;
         const bool decoded = text && argand_json_string(j, text_at, text, span.count + 1, &n) == ARGAND_RESULT_OK;
         Project loaded = {0};
-        if (decoded && project_load(&loaded, text, error, sizeof error)) {
+        const bool read = decoded && project_load(&loaded, text, error, sizeof error);
+        if (read && project_is_wide(&loaded)) {
+            /* Its document holds less than the project does, so a changed one is not read back: it is said. */
+            char *theirs = project_screens_document(&loaded);
+            bool same = false;
+            for (uint32_t d = several == ARGAND_JSON_NONE ? several : argand_json_first(j, several); theirs && d != ARGAND_JSON_NONE && !same; d = argand_json_after(j, several, d)) {
+                char *document = span_text(j, argand_json_field(j, d, "document"));
+                same = document && same_json(theirs, document);
+                free(document);
+            }
+            free(theirs);
+            project_clear(&project);
+            project = loaded;
+            memset(&loaded, 0, sizeof loaded);
+            project.share[0] = project.share_date[0] = 0;
+            from_project = true;
+            say(&report, same ? "line %d: Argand Stage project this program carries matches its screens; opened as it was made" :
+                                "line %d: opened as the Argand Stage project this program was made from; its screens' document was changed since, and those changes are not in it",
+                (int)argand_json_token(j, line_at)->number);
+            if (!keep_proven_wide(&project, &report, (int)argand_json_token(j, line_at)->number)) { ok = false; snprintf(why, capacity, "Out of memory."); }
+        } else if (read) {
             char *their_steps = project_steps(&loaded), *earlier = project_steps_earlier(&loaded), *their_live = project_feeds(&loaded);
             const bool same = (same_json(their_steps, read_steps) || same_json(earlier, read_steps)) && same_json(their_live, read_live);
             free(their_steps); free(earlier); free(their_live);
@@ -881,9 +929,16 @@ bool import_source(const char *name, const char *source, size_t length, Project 
         snprintf(why, capacity, "%s: %s", base, size_why);
         ok = false;
     }
-    if (ok && !project.count) { snprintf(why, capacity, "%s: its scene commands make no element to show", base); ok = false; }
+    const bool wide = ok && project_is_wide(&project);
+    if (ok && !project.count && !wide) { snprintf(why, capacity, "%s: its scene commands make no element to show", base); ok = false; }
     char refused[300] = "";
-    if (ok && !stage_accepts(&project, 0.5, refused, sizeof refused)) {
+    if (wide) {
+        char *document = project_screens_document(&project);
+        ArgandSceneProject *player = document ? stage_player(document, refused, sizeof refused) : NULL;
+        if (!player) { ok = false; snprintf(why, capacity, "%s: the player refuses its screens: %s", base, document ? refused : "out of memory"); }
+        argand_scene_project_destroy(player);
+        free(document);
+    } else if (ok && !stage_accepts(&project, 0.5, refused, sizeof refused)) {
         snprintf(why, capacity, "%s: the scene refuses the screen it makes: %s", base, refused);
         ok = false;
     }
@@ -897,7 +952,8 @@ bool import_source(const char *name, const char *source, size_t length, Project 
         const int lists = (int)argand_json_token(j, feeds)->count;
         char live_text[48] = "";
         if (lists) snprintf(live_text, sizeof live_text, " and %d list%s of live data", lists, lists == 1 ? "" : "s");
-        say(&whole, "%s (%s): %d scene command%s%s read; %d piece%s.", base, language_label, command_count, command_count == 1 ? "" : "s", live_text,
+        if (wide) say(&whole, "%s (%s): a project of %d screen%s.", base, language_label, project.screen_count ? project.screen_count : 1, project.screen_count > 1 ? "s" : "");
+        else say(&whole, "%s (%s): %d scene command%s%s read; %d piece%s.", base, language_label, command_count, command_count == 1 ? "" : "s", live_text,
             pieces, pieces == 1 ? "" : "s");
         if (report.count) sj_put(&whole, report.text, report.count);
         for (uint32_t c = argand_json_first(j, u); c != ARGAND_JSON_NONE; c = argand_json_after(j, u, c)) {
@@ -1002,12 +1058,13 @@ bool studio_import(Studio *studio, const char *path)
     studio_save_forget(studio);
     history_clear(&studio->history);
     history_push(&studio->history, &studio->project);
+    several_forget(studio);
     studio_show_screen(studio);
     studio->rebuild = true;
     studio->code_stale = true;
     studio->unsaved = true;
     studio->edited = false;       /* nothing of the person's yet: the program can be read again */
-    ak_story_set(studio->project.story, studio->now);
+    argand_kit_story_set(studio->project.story, studio->now);
     timeline_settle(studio);
     /* The first line of the report on the status line; the rest stays in the import sheet. */
     char first[220];

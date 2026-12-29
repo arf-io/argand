@@ -485,3 +485,49 @@ fn a_capture_does_not_depend_on_what_another_tree_did_in_between() {
     };
     assert_eq!(size(&mut b, &nb), size(&mut twin, &nt));
 }
+
+#[test]
+fn more_bodies_and_rates_than_the_stock_ones_are_asked_for_in_the_limits() {
+    let mount = |bodies: u32, rates: u64, limits: raw::ArgandSimLimits| {
+        let mut scene = SimulationScene::default();
+        scene.options.limits = limits;
+        for id in 1..=bodies {
+            let mut body = SimBody::default();
+            body.id = id;
+            scene.bodies.push(body);
+        }
+        let mut flow = SimFlow::default();
+        flow.flow.id = 1;
+        flow.stages.push(raw::ArgandFlowStage::default());
+        for at in 0..rates {
+            let mut rate = argand::SimRate::default();
+            rate.at_us = at * 1000;
+            rate.rate = 1.;
+            flow.rates.push(rate);
+        }
+        scene.flows.push(flow);
+        let mut tree = Tree::new().unwrap();
+        let mounted = tree.mount_simulation_view(None, PLAIN, view(scene));
+        mounted
+            .map(|_| ())
+            .map_err(|error| error.native.unwrap().name())
+    };
+    let stock = raw::ArgandSimLimits::default();
+    let mut raised = stock;
+    raised.max_bodies = 65;
+    raised.max_rates = 129;
+    assert_eq!(mount(64, 128, stock), Ok(()));
+    for (bodies, rates, limits) in [
+        (65, 128, stock),
+        (64, 129, stock),
+        (66, 1, raised),
+        (1, 130, raised),
+    ] {
+        assert_eq!(
+            mount(bodies, rates, limits),
+            Err(Some("ARGAND_RESULT_OUT_OF_RANGE")),
+            "{bodies} bodies, {rates} rates"
+        );
+    }
+    assert_eq!(mount(65, 129, raised), Ok(()));
+}

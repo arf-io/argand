@@ -1,4 +1,4 @@
-/* Text Transitions: 36 named text transitions played through the public
+/* Text Transitions: 52 named text transitions played through the public
  * text-effect API.
  *
  *   text_transitions NAME [options] [--run SPEC]... [--dump PATH]

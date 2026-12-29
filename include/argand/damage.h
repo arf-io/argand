@@ -28,7 +28,7 @@ typedef enum ArgandDamageReason {
     ARGAND_DAMAGE_EXPLICIT,      /* Nothing was invalidated: the caller asked for the tree to be painted. */
     ARGAND_DAMAGE_POST_PROCESS,  /* A frame post-process is installed; it may rewrite any cell. */
     ARGAND_DAMAGE_MOTION,        /* The motion policy changed. */
-    ARGAND_DAMAGE_GLYPHS,        /* The glyph style changed. */
+    ARGAND_DAMAGE_GLYPHS,        /* The glyph style changed, or what the terminal shows. */
     ARGAND_DAMAGE_COLORS,        /* The color map changed. */
     ARGAND_DAMAGE_HOOK,          /* An invalidated node has a paint hook. */
     ARGAND_DAMAGE_OVERLAP,       /* A node painted later lies over an invalidated node, or reads the frame. */

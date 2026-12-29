@@ -7,7 +7,7 @@ Rasterizer callbacks (`shade`) report failures as `CallError`.
 """
 
 from dataclasses import dataclass, field
-from enum import IntEnum
+from enum import IntEnum, IntFlag
 from threading import RLock
 
 from ._base import check, counted, ensure_abi
@@ -40,6 +40,15 @@ class ModelDraw(IntEnum):
     WIRE = lib.ARGAND_MODEL_WIRE
     FACES_AND_WIRE = lib.ARGAND_MODEL_FACES_AND_WIRE
     POINTS = lib.ARGAND_MODEL_POINTS
+
+
+class ModelGesture(IntFlag):
+    """What a hand does with a model view's orbit."""
+
+    TURN = lib.ARGAND_MODEL_GESTURE_TURN
+    ZOOM = lib.ARGAND_MODEL_GESTURE_ZOOM
+    RETURN = lib.ARGAND_MODEL_GESTURE_RETURN
+    MOUSE = lib.ARGAND_MODEL_GESTURE_MOUSE
 
 
 @dataclass(frozen=True)
@@ -523,6 +532,16 @@ def rasterize(options, instances):
 
 
 @dataclass(frozen=True)
+class ModelMirror:
+    """A surface that shows the stars of the backdrop the model stands in. `strength` is 0 to 1, how much of the
+    surface is mirror; zero reflects nothing. `backdrop` is the node to reflect, wherever it is in the tree; None
+    takes the nearest one beneath the model. It follows the stars by itself as they twinkle, drift and turn."""
+
+    strength: float = 0.0
+    backdrop: object = None
+
+
+@dataclass(frozen=True)
 class ModelViewOptions:
     """A mounted view of one mesh with optional extra lines and points. A default record draws the mesh
     unlit, one color per cell, framed by an orbit camera that fits its bounds; `ModelViewOptions.recommended`
@@ -533,7 +552,9 @@ class ModelViewOptions:
     when `custom_camera` is set; otherwise `azimuth`, `elevation`, `distance` (zero fits the bounds),
     `field_of_view` (zero is 0.7) and `orthographic` frame the mesh. `turn_per_second` adds to the azimuth
     under full motion, repainting every `frame_us` (zero is 33 ms). `wire` colors the wire and point modes;
-    zero alpha selects the mesh's vertex colors, or the tint."""
+    zero alpha selects the mesh's vertex colors, or the tint. `gestures` adds `ModelGesture` flags together:
+    what a hand does with the orbit of a hit testable view; 0 hears nothing.
+    `mirror` reflects the stars behind the model."""
 
     mesh: Mesh | None = None
     preferred: tuple = (0, 0)
@@ -561,6 +582,8 @@ class ModelViewOptions:
     layers: int = 0
     composite: Composite | None = None
     shade: object = None
+    gestures: int = 0
+    mirror: ModelMirror = field(default_factory=ModelMirror)
 
     @classmethod
     def recommended(cls, mesh):
@@ -607,6 +630,9 @@ class ModelViewOptions:
             hooks = Hooks(owner, shade=self.shade)
             keep.append(hooks)
             native.shade, native.shade_user = lib.argand_py_fragment_shade, hooks.handle
+        native.gestures = self.gestures
+        native.mirror.strength = self.mirror.strength
+        native.mirror.backdrop = owner._id(self.mirror.backdrop)
         keep.append(native)
         return native
 
@@ -628,6 +654,19 @@ class ModelViewMixin:
         native = options._native(self, keep)
         self._update_stock(lib.argand_model_view_set, node, native)
         self.retain(node, "model_view", options.mesh, *keep)
+
+    def model_view_orbit(self, node):
+        """What hands have added to the options' orbit: (azimuth, elevation, zoom), in radians and times as near."""
+        with self._lock:
+            out = ffi.new("ArgandModelOrbit *")
+            check(lib.argand_model_view_orbit(self._handle(), self._id(node), out))
+            return (out.azimuth, out.elevation, out.zoom)
+
+    def set_model_view_orbit(self, node, azimuth=0.0, elevation=0.0, zoom=1.0):
+        """Put the orbit elsewhere; without numbers it is as the options have it."""
+        with self._lock:
+            check(lib.argand_model_view_set_orbit(self._handle(), self._id(node),
+                                                  ffi.new("ArgandModelOrbit *", (azimuth, elevation, zoom))))
 
     def model_view_hit(self, node, cell):
         """The mesh fragment under a component-local cell of the last painted frame, or None."""

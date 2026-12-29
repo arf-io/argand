@@ -59,7 +59,7 @@ static const struct { const char *op, *name, *what, *where; } kinds[] = {
     {"material", "material", "How a piece is inked: one of the stock ways by name, or a paint of your own with its movement.", "A piece wears it: choose it in the piece's material row, under All options."},
     {"frame", "cells", "A picture made of characters, each with its two colours.", "A Panel mesh shows it on its surface: choose it in the piece's source row."},
     {"mesh", "3D shape", "A shape made of triangles, from an .obj file or typed.", "A Model shows it: choose it in the piece's mesh row."},
-    {"image", "picture", "Coloured pixels, columns by rows.", "A Model wears it: choose it in the piece's texture row."},
+    {"image", "picture", "A PNG, JPEG or GIF file, or coloured pixels, columns by rows.", "A Picture shows it: choose it in the piece's image row. A Model wears it: its texture row."},
 };
 
 const char *resource_name(const char *op)
@@ -162,11 +162,13 @@ char *resource_seed(const Project *project, const char *op, const char *id, cons
         else sj_puts(&out, ",\"stock\":\"oklch-hue\"");
     } else if (!strcmp(op, "palette-set"))
         sj_puts(&out, ",\"json\":[{\"id\":\"night\",\"name\":\"Night\",\"colors\":[\"#0b1528\",\"#2d4a7a\",\"#6fa8dc\",\"#e3e1cb\"]}]");
-    else if (!strcmp(op, "image"))
+    else if (!strcmp(op, "image") && !base64)
         sj_puts(&out, ",\"size\":{\"columns\":2,\"rows\":2},\"pixels\":[\"#6fa8dc\",\"#e3e1cb\",\"#2d4a7a\",\"#b9a6ff\"]");
     else if (!strcmp(op, "art")) sj_puts(&out, ",\"ansi\":\"Argand\"");
     else if (!strcmp(op, "frame"))
         sj_puts(&out, ",\"size\":{\"columns\":2,\"rows\":1},\"cells\":[[9670,\"#e3e1cb\",\"#0b1528\"],[9671,\"#6fa8dc\",\"#0b1528\"]]");
+    /* Its first row says how many cells every row has: without one the scene refuses it. */
+    else if (!strcmp(op, "rows")) sj_puts(&out, ",\"rows\":[{\"cells\":[\"First\",\"1\"]},{\"cells\":[\"Second\",\"2\"]}]");
     else if (!strcmp(op, "mesh")) sj_puts(&out, ",\"obj\":\"v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3\\n\"");
     else if (!strcmp(op, "tdf-text") || !strcmp(op, "outline-text")) {
         const char *font = !strcmp(op, "tdf-text") ? "tdf-font" : "outline-font";
@@ -456,7 +458,7 @@ void file_path_clean(const char *path, char *full, size_t capacity)
 
 void file_unseen(const char *path, const char *reason, char *why, size_t capacity)
 {
-#ifdef AK_WEB_PAGE
+#ifdef ARGAND_KIT_WEB_PAGE
     (void)path; (void)reason;
     snprintf(why, capacity, "This page cannot see files on your machine. Drop the file on Argand Stage, or choose it with the button at the bottom right.");
 #else

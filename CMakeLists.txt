@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(Argand VERSION 0.3.0 LANGUAGES C)
+project(Argand VERSION 0.6.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
@@ -15,7 +15,7 @@ set(ARGAND_POSIX_AVAILABLE OFF)
 if(UNIX AND NOT CMAKE_SYSTEM_NAME MATCHES "^(Emscripten|WASI)$")
     set(ARGAND_POSIX_AVAILABLE ON)
 endif()
-# It finds OpenGL ES through EGL while a program runs, so building it needs neither; where the platform has none it opens none.
+# It finds OpenGL while a program runs (ES through EGL, or that of macOS), so building it needs none; where the platform has none it opens none.
 option(ARGAND_BUILD_GPU "Build the painter that draws shaders on the graphics processor" ON)
 option(ARGAND_BUILD_POSIX_HOST "Build the POSIX terminal adapter" ${ARGAND_POSIX_AVAILABLE})
 option(ARGAND_BUILD_WINDOWS_HOST "Build the Windows console adapter" ${WIN32})
@@ -58,6 +58,7 @@ add_library(argand STATIC
     src/editor_input.c
     src/frame.c
     src/color.c
+    src/color_apart.c
     src/color_effect.c
     src/color_map.c
     src/color_text.c
@@ -73,6 +74,7 @@ add_library(argand STATIC
     src/shade.c
     src/shader.c
     src/cell_fit.c
+    src/cell_shape.c
     src/cell_shapes.c
     src/cell_glow.c
     src/surface.c
@@ -81,10 +83,26 @@ add_library(argand STATIC
     src/sampling.c
     src/canvas.c
     src/content.c
+    src/picture.c
+    src/picture_cells.c
+    src/picture_draw.c
+    src/picture_gif.c
+    src/picture_inflate.c
+    src/picture_jpeg.c
+    src/picture_png.c
+    src/picture_view.c
+    src/frame_pictures.c
+    src/picture_write.c
+    src/present_direct.c
+    src/sixel.c
+    src/present_pictures.c
+    src/color_ask.c
+    src/picture_ask.c
     src/text_paint.c
     src/text_effect.c
-    src/text_transition.c
-    src/window_transition.c
+    src/text_path.c
+    src/text_transition.c src/text_transition_path.c
+    src/window_transition.c src/part_move.c
     src/window_background.c
     src/present.c
     src/present_diff.c
@@ -100,7 +118,16 @@ add_library(argand STATIC
     src/component_layout.c
     src/render_cpu.c
     src/component_input.c
+    src/component_focus.c
+    src/key_hints.c
+    src/reading.c
+    src/fingers.c
+    src/finger_wheel.c
+    src/key_hold.c
+    src/key_place.c
     src/component_intent.c
+    src/clipboard.c
+    src/links.c
     src/event.c
     src/event_rules.c
     src/input.c
@@ -109,6 +136,28 @@ add_library(argand STATIC
     src/viewport.c
     src/window.c
     src/modal.c
+    src/menu.c
+    src/tabs.c
+    src/slider.c
+    src/split.c
+    src/tooltip.c
+    src/accordion.c
+    src/flow.c
+    src/code.c
+    src/code_language.c
+    src/markdown.c
+    src/markdown_blocks.c
+    src/markdown_inline.c
+    src/breadcrumb.c
+    src/pages.c
+    src/toasts.c
+    src/palette_command.c
+    src/form.c
+    src/cell_blend.c
+    src/gradient_fill.c
+    src/gradient_view.c
+    src/glass.c
+    src/placement.c
     src/window_chrome.c
     src/notification.c
     src/panel_content.c
@@ -126,6 +175,18 @@ add_library(argand STATIC
     src/skin.c
     src/controls.c
     src/choices.c
+    src/row_rank.c
+    src/row_sorter.c
+    src/rows.c
+    src/diff.c
+    src/diff_view.c
+    src/lanes.c
+    src/terminal.c
+    src/terminal_keys.c
+    src/terminal_read.c
+    src/terminal_view.c
+    src/table.c
+    src/table_cells.c
     src/indicators.c
     src/editor_view.c
     src/paint_mix.c
@@ -142,14 +203,20 @@ add_library(argand STATIC
     src/json_number.c
     src/expression.c
     src/scene.c
+    src/scene_gradient.c
     src/scene_help_text.c
     src/scene_pack.c
     src/scene_import.c
+    src/scene_picture.c
+    src/scene_blank.c
     src/scene_feed.c
     src/scene_formulas.c
-    src/scene_values.c
+    src/scene_rows.c
+    src/scene_terminal.c
+    src/scene_values.c src/scene_events.c src/scene_shown.c src/scene_drive.c src/scene_words.c
+    src/scene_project.c src/scene_project_read.c src/scene_project_data.c src/scene_project_source.c src/scene_project_mock.c src/scene_project_script.c
     src/scene_stock.c
-    src/scene_views.c src/scene_shader.c src/scene_picker.c
+    src/scene_views.c src/scene_shader.c src/scene_text_path.c src/scene_picker.c
     src/scene_assets.c
     src/paint_view.c)
 add_library(Argand::argand ALIAS argand)
@@ -223,6 +290,11 @@ if(ARGAND_BUILD_POSIX_HOST)
                      $<TARGET_FILE:build-argand-now> "${CMAKE_CURRENT_SOURCE_DIR}")
             set_tests_properties(build_argand_now PROPERTIES TIMEOUT 600)
         endif()
+        add_executable(argand_build_stop tools/build-argand-now/test_stop.c tools/build-argand-now/run.c tools/build-argand-now/lines.c)
+        target_compile_definitions(argand_build_stop PRIVATE _XOPEN_SOURCE=700 _DARWIN_C_SOURCE)
+        target_link_libraries(argand_build_stop PRIVATE Argand::posix_host)
+        set_target_properties(argand_build_stop PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+        add_test(NAME build_stop COMMAND argand_build_stop)
     endif()
 endif()
 
@@ -238,7 +310,7 @@ if(ARGAND_BUILD_WEB_HOST)
     add_custom_command(OUTPUT "${argand_web_host_page}"
         COMMAND "${Python3_EXECUTABLE}" -I "${CMAKE_CURRENT_SOURCE_DIR}/tools/web_host_page.py"
                 --c "${argand_web_host_page}"
-        DEPENDS tools/web_host_page.py src/web_host_page.in.html gallery/web/glyph-geometry.mjs gallery/web/glyphs.mjs gallery/web/canvas.mjs
+        DEPENDS tools/web_host_page.py src/web_host_page.in.html gallery/web/glyph-geometry.mjs gallery/web/glyphs.mjs gallery/web/canvas.mjs gallery/web/clipboard.mjs gallery/web/keys.mjs gallery/web/links.mjs gallery/web/pointers.mjs
         COMMENT "Generating the web host page" VERBATIM)
     include(CheckSymbolExists)
     # glibc and macOS declare getentropy in sys/random.h, musl in unistd.h.
@@ -327,13 +399,13 @@ endif()
 if(ARGAND_BUILD_SPATIAL)
     add_library(argand_spatial STATIC src/spatial.c src/spatial_path.c src/spatial_exact.c
                 src/spatial_projection.c src/spatial_clip.c src/spatial_pick.c
-                src/spatial_mesh.c src/spatial_obj.c src/spatial_polygon.c src/spatial_raster.c src/model_view.c src/model_shapes.c src/model_painter.c
+                src/spatial_mesh.c src/spatial_obj.c src/spatial_polygon.c src/spatial_raster.c src/model_view.c src/model_shapes.c src/model_painter.c src/model_mirror.c
                 src/spatial_surface_pose.c src/spatial_contact.c
                 src/camera_rig.c src/camera_flight.c src/backdrop.c src/backdrop_view.c src/layer_raster.c src/spatial_ribbon.c
                 src/window_background_warp.c src/weather.c src/weather_kinetic.c src/weather_atelier.c
                 src/weather_observatory.c src/weather_studio.c src/weather_world.c src/weather_thermal.c
                 src/weather_volume.c src/weather_field.c src/weather_arc.c src/sky.c src/stage_background.c
-                src/graph_spatial_layout.c src/graph_spatial_view.c src/layer_view.c src/scene_spatial.c)
+                src/graph_spatial_layout.c src/graph_spatial_view.c src/pins.c src/layer_view.c src/scene_spatial.c)
     add_library(Argand::spatial ALIAS argand_spatial)
     target_link_libraries(argand_spatial PUBLIC Argand::argand)
     set_target_properties(argand_spatial PROPERTIES EXPORT_NAME spatial
@@ -346,16 +418,16 @@ if(ARGAND_BUILD_SPATIAL)
         target_compile_options(argand_spatial PRIVATE -frounding-math)
     endif()
     if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
-        # Camera poses, backdrop cells and weather must not depend on FMA contraction.
+        # Camera poses, backdrop cells, mirrors and weather must not depend on FMA contraction.
         set_property(SOURCE src/camera_rig.c src/camera_flight.c src/backdrop.c src/window_background_warp.c
                      src/weather.c src/weather_kinetic.c src/weather_atelier.c src/weather_observatory.c
                      src/weather_studio.c src/weather_world.c src/weather_thermal.c src/weather_volume.c
-                     src/weather_field.c src/weather_arc.c src/sky.c src/stage_background.c
+                     src/weather_field.c src/weather_arc.c src/sky.c src/stage_background.c src/model_mirror.c
                      APPEND PROPERTY COMPILE_OPTIONS -ffp-contract=off)
     endif()
     install(TARGETS argand_spatial EXPORT ArgandTargets ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
     install(FILES include/argand/spatial.h include/argand/spatial_mesh.h include/argand/spatial_surface.h
-            include/argand/model_view.h include/argand/camera_rig.h include/argand/backdrop.h
+            include/argand/model_view.h include/argand/pins.h include/argand/camera_rig.h include/argand/backdrop.h
             include/argand/layer_raster.h include/argand/spatial_ribbon.h include/argand/graph_spatial.h
             include/argand/layer_view.h include/argand/scene_spatial.h include/argand/window_background_warp.h
             include/argand/weather.h include/argand/sky.h include/argand/stage_background.h
@@ -421,6 +493,12 @@ if(BUILD_TESTING)
     add_executable(argand_component_color tests/consumer/component_color.c)
     target_link_libraries(argand_component_color PRIVATE Argand::argand)
     add_test(NAME component_color COMMAND argand_component_color)
+    add_executable(argand_reading tests/consumer/reading.c)
+    target_link_libraries(argand_reading PRIVATE Argand::argand)
+    add_test(NAME reading COMMAND argand_reading)
+    add_executable(argand_color_apart tests/consumer/color_apart.c)
+    target_link_libraries(argand_color_apart PRIVATE Argand::argand)
+    add_test(NAME color_apart COMMAND argand_color_apart)
     add_executable(argand_prompt_material tests/consumer/prompt_material.c)
     target_link_libraries(argand_prompt_material PRIVATE Argand::argand)
     add_test(NAME prompt_material COMMAND argand_prompt_material)
@@ -436,6 +514,24 @@ if(BUILD_TESTING)
     add_executable(argand_widget_look tests/consumer/widget_look.c)
     target_link_libraries(argand_widget_look PRIVATE Argand::argand)
     add_test(NAME widget_look COMMAND argand_widget_look)
+    add_executable(argand_clipboard tests/consumer/clipboard.c)
+    target_link_libraries(argand_clipboard PRIVATE Argand::argand)
+    add_test(NAME clipboard COMMAND argand_clipboard)
+    add_executable(argand_focus_stops tests/consumer/focus_stops.c)
+    target_link_libraries(argand_focus_stops PRIVATE Argand::argand)
+    add_test(NAME focus_stops COMMAND argand_focus_stops)
+    add_executable(argand_key_hints_test tests/consumer/key_hints.c)
+    target_link_libraries(argand_key_hints_test PRIVATE Argand::argand)
+    add_test(NAME key_hints COMMAND argand_key_hints_test)
+    add_executable(argand_key_stops tests/consumer/key_stops.c)
+    target_link_libraries(argand_key_stops PRIVATE Argand::argand)
+    add_test(NAME key_stops COMMAND argand_key_stops)
+    add_executable(argand_links tests/consumer/links.c)
+    target_link_libraries(argand_links PRIVATE Argand::argand)
+    add_test(NAME links COMMAND argand_links)
+    add_executable(argand_letters tests/consumer/letters.c)
+    target_link_libraries(argand_letters PRIVATE Argand::argand)
+    add_test(NAME letters COMMAND argand_letters)
     add_executable(argand_prompt_pointer tests/consumer/prompt_pointer.c)
     target_link_libraries(argand_prompt_pointer PRIVATE Argand::argand)
     add_test(NAME prompt_pointer COMMAND argand_prompt_pointer)
@@ -448,6 +544,76 @@ if(BUILD_TESTING)
     add_executable(argand_scene_color_picker tests/consumer/scene_color_picker.c)
     target_link_libraries(argand_scene_color_picker PRIVATE Argand::argand)
     add_test(NAME scene_color_picker COMMAND argand_scene_color_picker)
+    add_executable(argand_scene_menu tests/consumer/scene_menu.c)
+    target_link_libraries(argand_scene_menu PRIVATE Argand::argand)
+    add_test(NAME scene_menu COMMAND argand_scene_menu)
+    add_executable(argand_scene_tabs tests/consumer/scene_tabs.c)
+    target_link_libraries(argand_scene_tabs PRIVATE Argand::argand)
+    add_test(NAME scene_tabs COMMAND argand_scene_tabs)
+    add_executable(argand_scene_slider tests/consumer/scene_slider.c)
+    target_link_libraries(argand_scene_slider PRIVATE Argand::argand)
+    add_test(NAME scene_slider COMMAND argand_scene_slider)
+    add_executable(argand_scene_split tests/consumer/scene_split.c)
+    target_link_libraries(argand_scene_split PRIVATE Argand::argand)
+    add_test(NAME scene_split COMMAND argand_scene_split)
+    add_executable(argand_scene_tooltip tests/consumer/scene_tooltip.c)
+    target_link_libraries(argand_scene_tooltip PRIVATE Argand::argand)
+    add_test(NAME scene_tooltip COMMAND argand_scene_tooltip)
+    add_executable(argand_scene_blank tests/consumer/scene_blank.c)
+    target_link_libraries(argand_scene_blank PRIVATE Argand::argand)
+    add_test(NAME scene_blank COMMAND argand_scene_blank)
+    add_executable(argand_scene_ink tests/consumer/scene_ink.c)
+    target_link_libraries(argand_scene_ink PRIVATE Argand::argand)
+    add_test(NAME scene_ink COMMAND argand_scene_ink)
+    add_executable(argand_scene_plot_places tests/consumer/scene_plot_places.c)
+    target_link_libraries(argand_scene_plot_places PRIVATE Argand::argand)
+    add_test(NAME scene_plot_places COMMAND argand_scene_plot_places)
+    add_executable(argand_scene_popover tests/consumer/scene_popover.c)
+    target_link_libraries(argand_scene_popover PRIVATE Argand::argand)
+    add_test(NAME scene_popover COMMAND argand_scene_popover)
+    add_executable(argand_scene_accordion tests/consumer/scene_accordion.c)
+    target_link_libraries(argand_scene_accordion PRIVATE Argand::argand)
+    add_test(NAME scene_accordion COMMAND argand_scene_accordion)
+    add_executable(argand_scene_markdown tests/consumer/scene_markdown.c)
+    target_link_libraries(argand_scene_markdown PRIVATE Argand::argand)
+    add_test(NAME scene_markdown COMMAND argand_scene_markdown)
+    add_executable(argand_scene_many tests/consumer/scene_many.c)
+    target_link_libraries(argand_scene_many PRIVATE Argand::argand)
+    add_test(NAME scene_many COMMAND argand_scene_many)
+    add_executable(argand_scene_breadcrumb tests/consumer/scene_breadcrumb.c)
+    target_link_libraries(argand_scene_breadcrumb PRIVATE Argand::argand)
+    add_test(NAME scene_breadcrumb COMMAND argand_scene_breadcrumb)
+    add_executable(argand_scene_page_numbers tests/consumer/scene_page_numbers.c)
+    target_link_libraries(argand_scene_page_numbers PRIVATE Argand::argand)
+    add_test(NAME scene_page_numbers COMMAND argand_scene_page_numbers)
+    add_executable(argand_scene_toasts tests/consumer/scene_toasts.c)
+    target_link_libraries(argand_scene_toasts PRIVATE Argand::argand)
+    add_test(NAME scene_toasts COMMAND argand_scene_toasts)
+    add_executable(argand_scene_palette_command tests/consumer/scene_palette_command.c)
+    target_link_libraries(argand_scene_palette_command PRIVATE Argand::argand)
+    add_test(NAME scene_palette_command COMMAND argand_scene_palette_command)
+    add_executable(argand_scene_rows tests/consumer/scene_rows.c)
+    target_link_libraries(argand_scene_rows PRIVATE Argand::argand)
+    add_test(NAME scene_rows COMMAND argand_scene_rows)
+    add_executable(argand_scene_diff tests/consumer/scene_diff.c)
+    target_link_libraries(argand_scene_diff PRIVATE Argand::argand)
+    add_test(NAME scene_diff COMMAND argand_scene_diff)
+    add_executable(argand_scene_lanes tests/consumer/scene_lanes.c)
+    target_link_libraries(argand_scene_lanes PRIVATE Argand::argand)
+    add_test(NAME scene_lanes COMMAND argand_scene_lanes)
+    add_executable(argand_scene_collect tests/consumer/scene_collect.c)
+    target_link_libraries(argand_scene_collect PRIVATE Argand::argand)
+    add_test(NAME scene_collect COMMAND argand_scene_collect)
+    add_executable(argand_scene_terminal tests/consumer/scene_terminal.c)
+    target_link_libraries(argand_scene_terminal PRIVATE Argand::argand)
+    add_test(NAME scene_terminal COMMAND argand_scene_terminal)
+    add_executable(argand_scene_form tests/consumer/scene_form.c)
+    target_link_libraries(argand_scene_form PRIVATE Argand::argand)
+    add_test(NAME scene_form COMMAND argand_scene_form)
+    add_executable(argand_scene_gradients tests/consumer/scene_gradients.c)
+    target_link_libraries(argand_scene_gradients PRIVATE Argand::argand)
+    add_test(NAME scene_gradients COMMAND argand_scene_gradients)
+    add_test(NAME gradients_pack COMMAND argand_scene_gradients "${CMAKE_CURRENT_SOURCE_DIR}/packs/gradients.json")
     add_executable(argand_scene_pages tests/consumer/scene_pages.c)
     target_link_libraries(argand_scene_pages PRIVATE Argand::argand)
     add_test(NAME scene_pages COMMAND argand_scene_pages)
@@ -467,6 +633,40 @@ if(BUILD_TESTING)
     add_executable(argand_tdf tests/consumer/tdf.c)
     target_link_libraries(argand_tdf PRIVATE Argand::argand)
     add_test(NAME tdf COMMAND argand_tdf)
+    add_executable(argand_picture tests/consumer/picture.c)
+    target_link_libraries(argand_picture PRIVATE Argand::argand)
+    add_test(NAME picture COMMAND argand_picture)
+    add_test(NAME picture_fuzz COMMAND argand_picture --fuzz)
+    # Small files that ask for a lot of work are refused or cut short; one that is not shows as a test that does not end.
+    set_tests_properties(picture picture_fuzz PROPERTIES TIMEOUT 300)
+    add_executable(argand_picture_view tests/consumer/picture_view.c)
+    target_link_libraries(argand_picture_view PRIVATE Argand::argand)
+    add_test(NAME picture_view COMMAND argand_picture_view)
+    add_executable(argand_frame_pictures tests/frame_pictures.c)
+    target_link_libraries(argand_frame_pictures PRIVATE Argand::argand)
+    target_include_directories(argand_frame_pictures PRIVATE src)
+    add_test(NAME frame_pictures COMMAND argand_frame_pictures)
+    add_executable(argand_picture_write tests/picture_write.c)
+    target_link_libraries(argand_picture_write PRIVATE Argand::argand)
+    target_include_directories(argand_picture_write PRIVATE src)
+    add_test(NAME picture_write COMMAND argand_picture_write)
+    add_executable(argand_sixel tests/sixel.c)
+    target_link_libraries(argand_sixel PRIVATE Argand::argand)
+    target_include_directories(argand_sixel PRIVATE src)
+    add_test(NAME sixel COMMAND argand_sixel)
+    add_executable(argand_present_pictures tests/consumer/present_pictures.c)
+    target_link_libraries(argand_present_pictures PRIVATE Argand::argand)
+    add_test(NAME present_pictures COMMAND argand_present_pictures)
+    add_executable(argand_picture_ask tests/consumer/picture_ask.c)
+    target_link_libraries(argand_picture_ask PRIVATE Argand::argand)
+    add_test(NAME picture_ask COMMAND argand_picture_ask)
+    add_executable(argand_scene_picture tests/consumer/scene_picture.c)
+    target_link_libraries(argand_scene_picture PRIVATE Argand::argand)
+    if(ARGAND_BUILD_SPATIAL)
+        target_link_libraries(argand_scene_picture PRIVATE Argand::spatial)
+        target_compile_definitions(argand_scene_picture PRIVATE ARGAND_TEST_SPATIAL=1)
+    endif()
+    add_test(NAME scene_picture COMMAND argand_scene_picture)
     add_executable(argand_outline_font tests/consumer/outline_font.c)
     target_link_libraries(argand_outline_font PRIVATE Argand::argand)
     add_test(NAME outline_font COMMAND argand_outline_font)
@@ -541,6 +741,15 @@ if(BUILD_TESTING)
         add_executable(argand_model_view tests/consumer/model_view.c)
         target_link_libraries(argand_model_view PRIVATE Argand::spatial)
         add_test(NAME model_view COMMAND argand_model_view)
+        add_executable(argand_model_mirror tests/consumer/model_mirror.c)
+        target_link_libraries(argand_model_mirror PRIVATE Argand::spatial)
+        add_test(NAME model_mirror COMMAND argand_model_mirror)
+        add_executable(argand_pins tests/consumer/pins.c)
+        target_link_libraries(argand_pins PRIVATE Argand::spatial)
+        add_test(NAME pins COMMAND argand_pins)
+        add_executable(argand_scene_pins tests/consumer/scene_pins.c)
+        target_link_libraries(argand_scene_pins PRIVATE Argand::spatial)
+        add_test(NAME scene_pins COMMAND argand_scene_pins)
         add_executable(argand_model_shapes tests/consumer/model_shapes.c)
         target_link_libraries(argand_model_shapes PRIVATE Argand::spatial)
         add_test(NAME model_shapes COMMAND argand_model_shapes)
@@ -556,6 +765,9 @@ if(BUILD_TESTING)
         add_executable(argand_backdrop_contract tests/consumer/backdrop.c)
         target_link_libraries(argand_backdrop_contract PRIVATE Argand::spatial)
         add_test(NAME backdrop COMMAND argand_backdrop_contract)
+        add_executable(argand_own_names tests/consumer/own_names.c)
+        target_link_libraries(argand_own_names PRIVATE Argand::spatial)
+        add_test(NAME own_names COMMAND argand_own_names)
         add_executable(argand_window_background tests/consumer/window_background.c)
         target_link_libraries(argand_window_background PRIVATE Argand::spatial)
         add_test(NAME window_background COMMAND argand_window_background)
@@ -568,11 +780,31 @@ if(BUILD_TESTING)
             # docs/DESCRIPTIONS.md: every description of the product in one file, the same as the sources.
             add_test(NAME descriptions_current COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/descriptions.py" check)
             add_test(NAME descriptions_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_descriptions.py")
+            # The Swift package compiles every source of the library.
+            add_test(NAME swift_sources_current COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/swift_sources.py" --check)
             # One idea, one type: no two public records or lists say the same thing.
             add_test(NAME duplicate_types COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/duplicate_types.py" check)
             add_test(NAME duplicate_types_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_duplicate_types.py")
+            # A static library shares its names with the program: every name begins with argand_, or the program could take it.
+            if(CMAKE_NM AND NOT WIN32)
+                add_test(NAME inner_names_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_inner_names.py")
+                set(argand_name_libraries $<TARGET_FILE:argand>)
+                foreach(library argand_gpu argand_graph argand_spatial argand_simulation argand_posix_host argand_gtk_host argand_web_host argand_integer)
+                    if(TARGET ${library})
+                        list(APPEND argand_name_libraries $<TARGET_FILE:${library}>)
+                    endif()
+                endforeach()
+                add_test(NAME inner_names COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/inner_names.py" "${CMAKE_NM}" ${argand_name_libraries})
+            endif()
             add_test(NAME coverage_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_coverage.py")
             add_test(NAME release_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_release.py")
+            add_test(NAME name_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_name.py")
+            # No sprintf or vsprintf in a C source: with the address sanitizer one call stops a build on a Mac.
+            add_test(NAME unbounded_prints COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/unbounded_prints.py" check)
+            add_test(NAME unbounded_prints_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_unbounded_prints.py")
+            # The README's line for each language names a program that is there; CI's bindings job runs them.
+            add_test(NAME readme_lines COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/readme_lines.py" check)
+            add_test(NAME readme_lines_tool COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/test_readme_lines.py")
             # The agent skills: frontmatter, links and the index (skills/README.md). Their example
             # documents are rendered by the same script with --runner, once the scene runner is built.
             add_test(NAME skills_current COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/skills/check_skills.py")
@@ -613,6 +845,39 @@ if(BUILD_TESTING)
         target_link_libraries(argand_sky_motion PRIVATE Argand::spatial)
         add_test(NAME sky_motion COMMAND argand_sky_motion)
     endif()
+    if(TARGET Argand::spatial AND TARGET Argand::graph)
+        # The scene runner of examples/scene-json, without the examples' formulas.
+        set(scene_runner_directory "${CMAKE_CURRENT_SOURCE_DIR}/examples/scene-json")
+        add_library(argand_scene_runner STATIC EXCLUDE_FROM_ALL "${scene_runner_directory}/document.c" "${scene_runner_directory}/screen.c"
+                    "${scene_runner_directory}/check.c" "${scene_runner_directory}/carry.c")
+        target_include_directories(argand_scene_runner PUBLIC "${scene_runner_directory}")
+        target_link_libraries(argand_scene_runner PUBLIC Argand::spatial Argand::graph)
+        if(NOT MSVC)
+            target_compile_options(argand_scene_runner PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        endif()
+        set_target_properties(argand_scene_runner PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+        add_executable(argand_scene_document tests/consumer/scene_document.c)
+        target_link_libraries(argand_scene_document PRIVATE argand_scene_runner)
+        add_test(NAME scene_document COMMAND argand_scene_document)
+        add_executable(argand_scene_check tests/consumer/scene_check.c)
+        target_link_libraries(argand_scene_check PRIVATE argand_scene_runner)
+        add_test(NAME scene_check COMMAND argand_scene_check "${CMAKE_CURRENT_BINARY_DIR}")
+        file(GLOB scene_runner_documents CONFIGURE_DEPENDS "${scene_runner_directory}/widgets/*.json" "${CMAKE_CURRENT_SOURCE_DIR}/skills/argand-*/examples/*.json")
+        add_executable(argand_scene_carry tests/consumer/scene_carry.c)
+        target_link_libraries(argand_scene_carry PRIVATE argand_scene_runner)
+        add_test(NAME scene_carry COMMAND argand_scene_carry ${scene_runner_documents})
+        find_package(Python3 QUIET COMPONENTS Interpreter)
+        if(TARGET Argand::posix_host AND Python3_Interpreter_FOUND)
+            add_executable(argand_scene_json "${scene_runner_directory}/main.c" "${scene_runner_directory}/watch.c")
+            target_link_libraries(argand_scene_json PRIVATE argand_scene_runner Argand::posix_host)
+            target_compile_definitions(argand_scene_json PRIVATE RUNNER_TERMINAL _XOPEN_SOURCE=700 _DARWIN_C_SOURCE _DEFAULT_SOURCE)
+            target_compile_options(argand_scene_json PRIVATE -Wall -Wextra -Wpedantic -Werror)
+            set_target_properties(argand_scene_json PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+            add_test(NAME scene_sample COMMAND argand_scene_json --test "${scene_runner_directory}/tests/settings.test.json")
+            add_test(NAME scene_watch COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/scene_watch.py" $<TARGET_FILE:argand_scene_json>)
+            set_tests_properties(scene_watch PROPERTIES TIMEOUT 300)
+        endif()
+    endif()
     add_executable(argand_particles tests/consumer/particles.c)
     target_link_libraries(argand_particles PRIVATE Argand::argand)
     add_test(NAME particles COMMAND argand_particles)
@@ -644,6 +909,9 @@ if(BUILD_TESTING)
         add_executable(argand_graph_layout tests/consumer/graph_layout.c)
         target_link_libraries(argand_graph_layout PRIVATE Argand::graph)
         add_test(NAME graph_layout COMMAND argand_graph_layout)
+        add_executable(argand_graph_edges tests/consumer/graph_edges.c)
+        target_link_libraries(argand_graph_edges PRIVATE Argand::graph)
+        add_test(NAME graph_edges COMMAND argand_graph_edges)
         add_executable(argand_graph_view tests/consumer/graph_view.c)
         target_link_libraries(argand_graph_view PRIVATE Argand::graph)
         add_test(NAME graph_view COMMAND argand_graph_view)
@@ -660,6 +928,14 @@ if(BUILD_TESTING)
     add_executable(argand_plot_ground tests/consumer/plot_ground.c)
     target_link_libraries(argand_plot_ground PRIVATE Argand::argand)
     add_test(NAME plot_ground COMMAND argand_plot_ground)
+    add_executable(argand_digits_fit tests/consumer/digits_fit.c)
+    target_link_libraries(argand_digits_fit PRIVATE Argand::argand)
+    # Every pair of digits in every field takes minutes: the fields are dealt out to four tests, side by side.
+    add_test(NAME digits_fit COMMAND argand_digits_fit bay scene fixed)
+    add_test(NAME digits_fit_differs COMMAND argand_digits_fit differs)
+    foreach(share RANGE 3)
+        add_test(NAME digits_fit_pairs_${share} COMMAND argand_digits_fit pairs ${share}/4)
+    endforeach()
     add_executable(argand_state_update tests/consumer/state_update.c)
     target_link_libraries(argand_state_update PRIVATE Argand::argand)
     add_test(NAME state_update COMMAND argand_state_update)
@@ -690,6 +966,9 @@ if(BUILD_TESTING)
     add_executable(argand_text_effect_options tests/consumer/text_effect_options.c)
     target_link_libraries(argand_text_effect_options PRIVATE Argand::argand)
     add_test(NAME text_effect_options COMMAND argand_text_effect_options)
+    add_executable(argand_text_path tests/consumer/text_path.c)
+    target_link_libraries(argand_text_path PRIVATE Argand::argand)
+    add_test(NAME text_path COMMAND argand_text_path)
     add_executable(argand_prompt_look tests/consumer/prompt_look.c)
     target_link_libraries(argand_prompt_look PRIVATE Argand::argand)
     add_test(NAME prompt_look COMMAND argand_prompt_look)
@@ -792,6 +1071,12 @@ if(BUILD_TESTING)
     add_test(NAME render_bench_label COMMAND argand-bench label 50)
     set_tests_properties(render_bench_label PROPERTIES PASS_REGULAR_EXPRESSION
         "\"publishes\":50,.*\"leaves_measured\":50,")
+    # A plane of 12,000 cells, each fitted once a frame; nine in ten and more of them take a shape or a dither.
+    foreach(screen fit fit-palette)
+        add_test(NAME render_bench_${screen} COMMAND argand-bench ${screen} 1)
+        set_tests_properties(render_bench_${screen} PROPERTIES PASS_REGULAR_EXPRESSION
+            "\"screen\":\"${screen}\",\"frames\":1,.*\"cells_fitted\":12000,\"cells_with_a_shape\":1[0-2][0-9][0-9][0-9],")
+    endforeach()
     # A refused argument is answered with the usage text (a crash would not print it).
     add_test(NAME render_bench_bad_input COMMAND argand-bench quiet 0)
     add_test(NAME render_bench_bad_screen COMMAND argand-bench nowhere)
@@ -805,6 +1090,11 @@ if(BUILD_TESTING)
     if(UNIX AND Python3_Interpreter_FOUND)
         add_test(NAME frame_comparison_archive COMMAND "${Python3_EXECUTABLE}" -I
                  "${CMAKE_CURRENT_SOURCE_DIR}/tools/render/test_compare_frames.py")
+        add_test(NAME record_anonymous COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/tools/render/test_record.py")
+        # The picture tool (tools/render/cells2png.py): the marks of letters, and letters its font lacks. It needs
+        # Pillow, as the tool does, and is skipped where there is none.
+        add_test(NAME picture_tool COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/render/test_cells2png.py")
+        set_tests_properties(picture_tool PROPERTIES SKIP_RETURN_CODE 77)
     endif()
     add_executable(argand_tree_damage tests/tree_damage.c)
     target_link_libraries(argand_tree_damage PRIVATE Argand::argand)
@@ -854,6 +1144,34 @@ if(BUILD_TESTING)
     add_executable(argand_controls tests/consumer/controls.c)
     target_link_libraries(argand_controls PRIVATE Argand::argand)
     add_test(NAME controls COMMAND argand_controls)
+    add_executable(argand_table tests/consumer/table.c)
+    target_link_libraries(argand_table PRIVATE Argand::argand)
+    add_test(NAME table COMMAND argand_table)
+    add_executable(argand_table_columns tests/consumer/table_columns.c)
+    target_link_libraries(argand_table_columns PRIVATE Argand::argand)
+    add_test(NAME table_columns COMMAND argand_table_columns)
+    add_executable(argand_diff tests/consumer/diff.c)
+    target_link_libraries(argand_diff PRIVATE Argand::argand)
+    add_test(NAME diff COMMAND argand_diff)
+    add_executable(argand_diff_view tests/consumer/diff_view.c)
+    target_link_libraries(argand_diff_view PRIVATE Argand::argand)
+    add_test(NAME diff_view COMMAND argand_diff_view)
+    add_executable(argand_lanes tests/consumer/lanes.c)
+    target_link_libraries(argand_lanes PRIVATE Argand::argand)
+    add_test(NAME lanes COMMAND argand_lanes)
+    add_executable(argand_terminal tests/consumer/terminal.c)
+    target_link_libraries(argand_terminal PRIVATE Argand::argand)
+    add_test(NAME terminal COMMAND argand_terminal)
+    add_executable(argand_terminal_view tests/consumer/terminal_view.c)
+    target_link_libraries(argand_terminal_view PRIVATE Argand::argand)
+    add_test(NAME terminal_view COMMAND argand_terminal_view)
+    add_executable(argand_terminal_sessions tests/consumer/terminal_sessions.c)
+    target_link_libraries(argand_terminal_sessions PRIVATE Argand::argand)
+    add_test(NAME terminal_sessions COMMAND argand_terminal_sessions "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/terminal"
+        noise-1 noise-2 shell less vim nvim fzf panes)
+    add_executable(argand_rows tests/consumer/rows.c)
+    target_link_libraries(argand_rows PRIVATE Argand::argand)
+    add_test(NAME rows COMMAND argand_rows)
     add_executable(argand_json tests/consumer/json.c)
     target_link_libraries(argand_json PRIVATE Argand::argand)
     add_test(NAME json COMMAND argand_json)
@@ -881,9 +1199,27 @@ if(BUILD_TESTING)
     add_executable(argand_scene_feed tests/consumer/scene_feed.c)
     target_link_libraries(argand_scene_feed PRIVATE Argand::argand)
     add_test(NAME scene_feed COMMAND argand_scene_feed)
+    add_executable(argand_scene_events tests/consumer/scene_events.c)
+    target_link_libraries(argand_scene_events PRIVATE Argand::argand)
+    add_test(NAME scene_events COMMAND argand_scene_events)
+    add_executable(argand_scene_shown tests/consumer/scene_shown.c)
+    target_link_libraries(argand_scene_shown PRIVATE Argand::argand)
+    add_test(NAME scene_shown COMMAND argand_scene_shown)
+    add_executable(argand_scene_moves tests/consumer/scene_moves.c)
+    target_link_libraries(argand_scene_moves PRIVATE Argand::argand)
+    add_test(NAME scene_moves COMMAND argand_scene_moves)
+    add_executable(argand_scene_project tests/consumer/scene_project.c)
+    target_link_libraries(argand_scene_project PRIVATE Argand::argand)
+    add_test(NAME scene_project COMMAND argand_scene_project)
+    add_executable(argand_scene_project_mock tests/consumer/scene_project_mock.c)
+    target_link_libraries(argand_scene_project_mock PRIVATE Argand::argand)
+    add_test(NAME scene_project_mock COMMAND argand_scene_project_mock)
     add_executable(argand_scene_long_run tests/consumer/scene_long_run.c)
     target_link_libraries(argand_scene_long_run PRIVATE Argand::argand)
     add_test(NAME scene_long_run COMMAND argand_scene_long_run)
+    add_executable(argand_spring_easing tests/consumer/spring_easing.c)
+    target_link_libraries(argand_spring_easing PRIVATE Argand::argand)
+    add_test(NAME spring_easing COMMAND argand_spring_easing)
     add_executable(argand_scene_motion tests/consumer/scene_motion.c)
     target_link_libraries(argand_scene_motion PRIVATE Argand::argand)
     add_test(NAME scene_motion COMMAND argand_scene_motion)
@@ -929,9 +1265,34 @@ if(BUILD_TESTING)
     add_executable(argand_panel_mesh tests/consumer/panel_mesh.c)
     target_link_libraries(argand_panel_mesh PRIVATE Argand::argand)
     add_test(NAME panel_mesh COMMAND argand_panel_mesh)
+    add_executable(argand_cell_shape tests/consumer/cell_shape.c)
+    target_link_libraries(argand_cell_shape PRIVATE Argand::argand)
+    add_test(NAME cell_shape COMMAND argand_cell_shape)
     add_executable(argand_cell_fit tests/consumer/cell_fit.c)
     target_link_libraries(argand_cell_fit PRIVATE Argand::argand)
     add_test(NAME cell_fit COMMAND argand_cell_fit)
+    add_test(NAME cell_fit_palette COMMAND argand_cell_fit palette)
+    add_test(NAME cell_fit_spaces COMMAND argand_cell_fit spaces)
+    add_executable(argand_gradient_fill tests/consumer/gradient_fill.c)
+    target_link_libraries(argand_gradient_fill PRIVATE Argand::argand)
+    add_test(NAME gradient_targets COMMAND argand_gradient_fill)
+    add_test(NAME gradient_oklab_default COMMAND argand_gradient_fill oklab)
+    add_executable(argand_cell_blend tests/consumer/cell_blend.c)
+    target_link_libraries(argand_cell_blend PRIVATE Argand::argand)
+    add_test(NAME cell_blend COMMAND argand_cell_blend)
+    add_test(NAME subcell_blend_properties COMMAND argand_cell_blend properties)
+    add_executable(argand_cell_blend_surface tests/consumer/cell_blend_surface.c)
+    target_link_libraries(argand_cell_blend_surface PRIVATE Argand::argand)
+    add_test(NAME cell_blend_surface COMMAND argand_cell_blend_surface)
+    add_executable(argand_glass_panel tests/consumer/glass_panel.c)
+    target_link_libraries(argand_glass_panel PRIVATE Argand::argand)
+    add_test(NAME glass_panel COMMAND argand_glass_panel)
+    add_executable(argand_gradient_view tests/consumer/gradient_view.c)
+    target_link_libraries(argand_gradient_view PRIVATE Argand::argand)
+    add_test(NAME gradient_view COMMAND argand_gradient_view)
+    add_executable(argand_color_defaults tests/consumer/color_defaults.c)
+    target_link_libraries(argand_color_defaults PRIVATE Argand::argand)
+    add_test(NAME color_defaults COMMAND argand_color_defaults)
     add_executable(argand_color_map tests/consumer/color_map.c)
     target_link_libraries(argand_color_map PRIVATE Argand::argand)
     add_test(NAME color_map COMMAND argand_color_map)
@@ -941,6 +1302,68 @@ if(BUILD_TESTING)
     add_executable(argand_modal tests/consumer/modal.c)
     target_link_libraries(argand_modal PRIVATE Argand::argand)
     add_test(NAME modal COMMAND argand_modal)
+    add_executable(argand_placement tests/consumer/placement.c)
+    target_link_libraries(argand_placement PRIVATE Argand::argand)
+    add_test(NAME placement COMMAND argand_placement)
+    add_executable(argand_menu tests/consumer/menu.c)
+    target_link_libraries(argand_menu PRIVATE Argand::argand)
+    add_test(NAME menu COMMAND argand_menu)
+    add_executable(argand_tabs tests/consumer/tabs.c)
+    target_link_libraries(argand_tabs PRIVATE Argand::argand)
+    add_test(NAME tabs COMMAND argand_tabs)
+    add_executable(argand_slider tests/consumer/slider.c)
+    target_link_libraries(argand_slider PRIVATE Argand::argand)
+    add_test(NAME slider COMMAND argand_slider)
+    add_executable(argand_split tests/consumer/split.c)
+    target_link_libraries(argand_split PRIVATE Argand::argand)
+    add_test(NAME split COMMAND argand_split)
+    add_executable(argand_tooltip tests/consumer/tooltip.c)
+    target_link_libraries(argand_tooltip PRIVATE Argand::argand)
+    add_test(NAME tooltip COMMAND argand_tooltip)
+
+    add_executable(argand_keys_down tests/consumer/keys_down.c)
+    target_link_libraries(argand_keys_down PRIVATE Argand::argand)
+    add_test(NAME keys_down COMMAND argand_keys_down)
+    add_executable(argand_fingers tests/consumer/fingers.c)
+    target_link_libraries(argand_fingers PRIVATE Argand::argand)
+    add_test(NAME fingers COMMAND argand_fingers)
+    add_executable(argand_finger_wheel tests/consumer/finger_wheel.c)
+    target_link_libraries(argand_finger_wheel PRIVATE Argand::argand)
+    add_test(NAME finger_wheel COMMAND argand_finger_wheel)
+    add_executable(argand_key_place tests/key_place.c)
+    target_include_directories(argand_key_place PRIVATE src)
+    target_link_libraries(argand_key_place PRIVATE Argand::argand)
+    add_test(NAME key_place COMMAND argand_key_place)
+    add_executable(argand_popover tests/consumer/popover.c)
+    target_link_libraries(argand_popover PRIVATE Argand::argand)
+    add_test(NAME popover COMMAND argand_popover)
+    add_executable(argand_code_language tests/consumer/code_language.c)
+    target_link_libraries(argand_code_language PRIVATE Argand::argand)
+    add_test(NAME code_language COMMAND argand_code_language)
+    add_executable(argand_code tests/consumer/code.c)
+    target_link_libraries(argand_code PRIVATE Argand::argand)
+    add_test(NAME code COMMAND argand_code)
+    add_executable(argand_markdown tests/consumer/markdown.c)
+    target_link_libraries(argand_markdown PRIVATE Argand::argand)
+    add_test(NAME markdown COMMAND argand_markdown)
+    add_executable(argand_accordion tests/consumer/accordion.c)
+    target_link_libraries(argand_accordion PRIVATE Argand::argand)
+    add_test(NAME accordion COMMAND argand_accordion)
+    add_executable(argand_breadcrumb tests/consumer/breadcrumb.c)
+    target_link_libraries(argand_breadcrumb PRIVATE Argand::argand)
+    add_test(NAME breadcrumb COMMAND argand_breadcrumb)
+    add_executable(argand_pages tests/consumer/pages.c)
+    target_link_libraries(argand_pages PRIVATE Argand::argand)
+    add_test(NAME pages COMMAND argand_pages)
+    add_executable(argand_toasts tests/consumer/toasts.c)
+    target_link_libraries(argand_toasts PRIVATE Argand::argand)
+    add_test(NAME toasts COMMAND argand_toasts)
+    add_executable(argand_palette_command tests/consumer/palette_command.c)
+    target_link_libraries(argand_palette_command PRIVATE Argand::argand)
+    add_test(NAME palette_command COMMAND argand_palette_command)
+    add_executable(argand_form tests/consumer/form.c)
+    target_link_libraries(argand_form PRIVATE Argand::argand)
+    add_test(NAME form COMMAND argand_form)
     add_executable(argand_window_chrome tests/consumer/window_chrome.c)
     target_link_libraries(argand_window_chrome PRIVATE Argand::argand)
     add_test(NAME window_chrome COMMAND argand_window_chrome)
@@ -959,6 +1382,25 @@ if(BUILD_TESTING)
             target_link_libraries(argand_posix_probe PRIVATE Argand::posix_host)
             add_test(NAME posix_terminal COMMAND "${Python3_EXECUTABLE}"
                      "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/posix_host.py" $<TARGET_FILE:argand_posix_probe>)
+            add_executable(argand_keys_terminal tests/consumer/keys_terminal.c)
+            target_link_libraries(argand_keys_terminal PRIVATE Argand::posix_host)
+            add_test(NAME keys_terminal COMMAND argand_keys_terminal)
+            set_tests_properties(keys_terminal PROPERTIES TIMEOUT 120)
+            add_executable(argand_clipboard_terminal tests/consumer/clipboard_terminal.c)
+            target_link_libraries(argand_clipboard_terminal PRIVATE Argand::posix_host)
+            add_test(NAME clipboard_terminal COMMAND "${Python3_EXECUTABLE}"
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/clipboard_terminal.py" $<TARGET_FILE:argand_clipboard_terminal>)
+            set_tests_properties(clipboard_terminal PROPERTIES TIMEOUT 300)
+            add_executable(argand_pictures_terminal tests/consumer/pictures_terminal.c)
+            target_link_libraries(argand_pictures_terminal PRIVATE Argand::posix_host)
+            add_test(NAME pictures_terminal COMMAND "${Python3_EXECUTABLE}"
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/pictures_terminal.py" $<TARGET_FILE:argand_pictures_terminal>
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/picture_terminal.inc")
+            set_tests_properties(pictures_terminal PROPERTIES TIMEOUT 300)
+            add_test(NAME pictures_tmux COMMAND "${Python3_EXECUTABLE}" -B
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/pictures_tmux.py" $<TARGET_FILE:argand_pictures_terminal>
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/picture_terminal.inc")
+            set_tests_properties(pictures_tmux PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
             add_executable(argand_window_terminal tests/consumer/window_terminal.c)
             target_link_libraries(argand_window_terminal PRIVATE Argand::posix_host)
             add_test(NAME window_terminal COMMAND "${Python3_EXECUTABLE}"
@@ -972,6 +1414,22 @@ if(BUILD_TESTING)
                 target_link_libraries(argand_visual_terminal PRIVATE Argand::posix_host Argand::graph)
                 add_test(NAME visual_terminal COMMAND "${Python3_EXECUTABLE}"
                          "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/visual_terminal.py" $<TARGET_FILE:argand_visual_terminal>)
+            endif()
+            # A terminal at the far end of a connection: a server of the test's own, for nobody but it, with a key made for it.
+            add_executable(argand_over_ssh tests/consumer/over_ssh.c)
+            target_link_libraries(argand_over_ssh PRIVATE Argand::posix_host)
+            add_test(NAME over_ssh COMMAND "${Python3_EXECUTABLE}" -B
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/over_ssh.py" $<TARGET_FILE:argand_over_ssh>)
+            set_tests_properties(over_ssh PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+            # A terminal that is asked whether it shows every color, played by the test.
+            add_executable(argand_color_terminal tests/consumer/color_terminal.c)
+            target_link_libraries(argand_color_terminal PRIVATE Argand::posix_host)
+            add_test(NAME color_terminal COMMAND "${Python3_EXECUTABLE}" -B
+                     "${CMAKE_CURRENT_SOURCE_DIR}/tests/consumer/color_terminal.py" $<TARGET_FILE:argand_color_terminal>)
+            set_tests_properties(color_terminal PROPERTIES TIMEOUT 120)
+            # Both measure how late an answer or a picture is. On a small Mac that is busy with other tests they measured those.
+            if(APPLE)
+                set_tests_properties(over_ssh color_terminal PROPERTIES RUN_SERIAL TRUE)
             endif()
             add_executable(argand_terminal_profile tests/consumer/terminal_profile.c)
             target_link_libraries(argand_terminal_profile PRIVATE Argand::posix_host)
@@ -1045,7 +1503,7 @@ if(BUILD_TESTING)
         list(APPEND argand_vocabulary_skip graph.h scene_graph.h)
     endif()
     if(NOT TARGET argand_spatial)
-        list(APPEND argand_vocabulary_skip spatial.h spatial_mesh.h spatial_surface.h model_view.h camera_rig.h backdrop.h
+        list(APPEND argand_vocabulary_skip spatial.h spatial_mesh.h spatial_surface.h model_view.h pins.h camera_rig.h backdrop.h
              layer_raster.h spatial_ribbon.h graph_spatial.h layer_view.h scene_spatial.h window_background_warp.h
              weather.h sky.h stage_background.h)
     endif()
@@ -1064,6 +1522,18 @@ if(BUILD_TESTING)
     endforeach()
     add_test(NAME scene_vocabulary COMMAND argand_scene_vocabulary ${argand_vocabulary_headers}
              WORKING_DIRECTORY "${argand_header_directory}")
+
+    # What every stock component tells when the screen is read, against a file for each.
+    add_executable(argand_scene_reading tests/consumer/scene_reading.c)
+    target_link_libraries(argand_scene_reading PRIVATE Argand::argand)
+    foreach(library IN ITEMS graph spatial simulation)
+        if(TARGET argand_${library} AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/include/argand/scene_${library}.h)
+            target_link_libraries(argand_scene_reading PRIVATE Argand::${library})
+            string(TOUPPER ${library} upper)
+            target_compile_definitions(argand_scene_reading PRIVATE ARGAND_TEST_${upper})
+        endif()
+    endforeach()
+    add_test(NAME scene_reading COMMAND argand_scene_reading "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/reading")
 
     # Every public header in one C99 translation unit and one C++11
     # translation unit, warning-free, and no name declared by two headers.
@@ -1092,9 +1562,11 @@ if(BUILD_TESTING)
         add_test(NAME public_headers_cpp COMMAND argand_public_headers_cpp)
     endif()
     if(NOT MSVC)
-        target_compile_options(argand_public_headers_c PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        # A program gets them without the leniency of system headers (cmake/ArgandConfig.cmake.in), so what its own
+        # strict flags would refuse is refused here first.
+        target_compile_options(argand_public_headers_c PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wstrict-prototypes -Werror)
         if(TARGET argand_public_headers_cpp)
-            target_compile_options(argand_public_headers_cpp PRIVATE -Wall -Wextra -Wpedantic -Werror)
+            target_compile_options(argand_public_headers_cpp PRIVATE -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror)
         endif()
     endif()
     add_executable(argand_public_names tests/consumer/public_names.c)
@@ -1130,6 +1602,7 @@ install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
         PATTERN "spatial.h" EXCLUDE
         PATTERN "spatial_mesh.h" EXCLUDE
         PATTERN "model_view.h" EXCLUDE
+        PATTERN "pins.h" EXCLUDE
         PATTERN "graph_spatial.h" EXCLUDE
         PATTERN "spatial_surface.h" EXCLUDE
         PATTERN "camera_rig.h" EXCLUDE
@@ -1161,6 +1634,14 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/ArgandConfig.cmake
     ${CMAKE_CURRENT_BINARY_DIR}/ArgandConfigVersion.cmake
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Argand)
 install(FILES LICENSE NOTICE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/argand)
+# An installed package's headers win over those of an older Argand that the compiler finds by itself.
+if(BUILD_TESTING AND UNIX AND NOT CMAKE_CROSSCOMPILING AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.25)
+    add_test(NAME package_headers COMMAND ${CMAKE_COMMAND} -DBUILD=${CMAKE_BINARY_DIR} -DCONFIG=$<CONFIG>
+             -DC_COMPILER=${CMAKE_C_COMPILER} -DGENERATOR=${CMAKE_GENERATOR} -DWORK=${CMAKE_CURRENT_BINARY_DIR}/package-headers
+             "-DC_FLAGS=${CMAKE_C_FLAGS}" "-DLINKER_FLAGS=${CMAKE_EXE_LINKER_FLAGS}"
+             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/package_headers/run.cmake)
+endif()
+include(cmake/integer.cmake)
 # The component packs (docs/PACKS.md), for any host to register.
 install(DIRECTORY packs/ DESTINATION ${CMAKE_INSTALL_DATADIR}/argand/packs FILES_MATCHING PATTERN "*.json")
 # The named palettes (docs/areas/assets.md), for any host to decode.

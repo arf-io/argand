@@ -24,6 +24,7 @@ const (
 	WrapNone    WrapMode = C.ARGAND_WRAP_NONE
 	WrapWord    WrapMode = C.ARGAND_WRAP_WORD
 	WrapCluster WrapMode = C.ARGAND_WRAP_CLUSTER
+	WrapGroup   WrapMode = C.ARGAND_WRAP_GROUP
 )
 
 // EditorViewOptions composes an editor or read-only reader into a tree.

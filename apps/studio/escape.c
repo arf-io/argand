@@ -34,7 +34,7 @@ WINDOW(packs)
 WINDOW(samples)
 
 /* The desk is what the left bar shows; the shelf's filter takes its place while it is typed in. */
-static bool desk_shown(const Studio *studio) { return !studio->bar_shelf && !studio->bar_placed && !studio->shelf_typing; }
+static bool desk_shown(const Studio *studio) { return !studio->bar_shelf && !studio->bar_placed && !studio->bar_screens && !studio->bar_when && !studio->shelf_typing; }
 
 static bool drag_on(const Studio *studio) { return studio->drag != DRAG_NONE; }
 static void drag_leave(Studio *studio, const ArgandEvent *event) { (void)event; studio_drag_cancel(studio); }
@@ -90,24 +90,39 @@ static void filter_leave(Studio *studio, const ArgandEvent *event)
     studio->shelf_filter[0] = 0;
 }
 
+/* The controls of the screens and the moves (moves.c): what is open in one, the move that runs, the move, the map. */
+static void control_leave(Studio *studio, const ArgandEvent *event) { (void)event; several_control_leave(studio); }
+static void line_leave(Studio *studio, const ArgandEvent *event) { (void)event; several_line_leave(studio); }
+static void move_look_leave(Studio *studio, const ArgandEvent *event) { (void)event; several_look_leave(studio); }
+static void move_leave(Studio *studio, const ArgandEvent *event) { (void)event; several_move_leave(studio); }
+static void map_leave(Studio *studio, const ArgandEvent *event) { (void)event; several_map_leave(studio); }
+static void cases_leave(Studio *studio, const ArgandEvent *event) { (void)event; several_cases_leave(studio); }
+static void data_sheet_leave(Studio *studio, const ArgandEvent *event) { (void)event; several_data_leave(studio); }
+
 static bool code_on(const Studio *studio) { return studio->sheet_open; }
 static void code_leave(Studio *studio, const ArgandEvent *event)
 {
     (void)event;
     studio->sheet_open = false;
-    ak_spring_to(&studio->sheet, 0.0, studio->now);
+    argand_kit_spring_to(&studio->sheet, 0.0, studio->now);
 }
 
 /* The screen being used has the press first. One it answers has left something of its own; the next one, or one it does
- * not answer, leaves using it. A screen that answers every Escape keeps nobody. */
+ * not answer, leaves using it. A screen that answers every Escape keeps nobody. Between several screens Escape is the way
+ * back, and one that went to another screen is not counted, as often as there are ways back; F2 leaves at any time. */
 static bool using_on(const Studio *studio) { return studio->interact; }
 static void using_leave(Studio *studio, const ArgandEvent *event)
 {
-    const bool taken = studio->escape_taken;
+    const int screen = several_used_screen(studio);
+    const bool went = studio->escape_taken && screen != studio->escape_screen && ++studio->escape_ways < 32;
+    const bool taken = studio->escape_taken && !went;
+    if (!went) studio->escape_ways = 0;
     studio->escape_taken = false;
     if (!taken && studio_forward_key(studio, event)) {
         studio->escape_taken = true;
-        studio_status(studio, false, "The screen took that Escape. Press it again to come back to the design.");
+        studio->escape_screen = screen;
+        studio_status(studio, false, screen < 0 ? "The screen took that Escape. Press it again to come back to the design."
+                                                : "The screens took that Escape. F2 comes back to the design, and so does Escape where it leads to no other screen.");
         return;
     }
     studio_use_screen(studio, false);
@@ -154,6 +169,13 @@ static const struct { const char *name, *says; bool (*on)(const Studio *studio);
     {"the filter of the shelf", "escape clears it", filter_on, filter_leave},                   /* its text goes, the shelf is whole again */
     {"the code view", "escape closes the code", code_on, code_leave},
     {"using the screen", "escape or f2 comes back to the design", using_on, using_leave},
+    {"a control of the screens", "escape leaves it", several_control_on, control_leave},
+    {"a line of the screens", "escape leaves it", several_line_on, line_leave},
+    {"the look of a move", "escape stops it", several_look_on, move_look_leave},
+    {"a move", "escape goes back to the map", several_move_on, move_leave},
+    {"the map of the moves", "escape closes the map", several_map_on, map_leave},
+    {"the cases side by side", "escape goes back to the data", several_cases_on, cases_leave},
+    {"the data of the project", "escape closes the data", several_data_on, data_sheet_leave},
     {"the length", "escape lets it go", length_on, length_leave},
     {"a key on the timeline", "escape lets it go", key_on, key_leave},
     {"a file asked for", "escape asks for no file", file_on, file_leave},
@@ -165,13 +187,13 @@ static const struct { const char *name, *says; bool (*on)(const Studio *studio);
 enum { STATES = (int)(sizeof states / sizeof states[0]) };
 typedef char states_fit_in_a_word[STATES <= 64 ? 1 : -1];        /* studio_states_trace */
 
-/* With AK_SCRIPT_TRACE set, what a person is in is printed whenever it changes, innermost first, and what each Escape
+/* With ARGAND_KIT_SCRIPT_TRACE set, what a person is in is printed whenever it changes, innermost first, and what each Escape
  * left. The tests read it. */
 static bool traced(void)
 {
     static int on = -1;
     if (on < 0) {
-        on = getenv("AK_SCRIPT_TRACE") != NULL;
+        on = getenv("ARGAND_KIT_SCRIPT_TRACE") != NULL;
         for (int i = 0; on && i < STATES; ++i) fprintf(stderr, "%s%s%s", i ? " | " : "states: ", states[i].name, i + 1 < STATES ? "" : "\n");
     }
     return on != 0;

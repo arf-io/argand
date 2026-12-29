@@ -229,6 +229,45 @@ static void unchanged_scene_is_not_painted_again(void)
     argand_scene_destroy(scene);
     CHECK(heap.live == 0);
 
+    /* A scene that began anew, or from a snapshot, stands in another tree, and rests in it as in its first one. A node
+     * that the application puts there is painted every time there too. */
+    static const char *const label = "{\"op\":\"label\",\"id\":\"text\",\"text\":\"first\"}";
+    static const char *const begun[] = {"{\"op\":\"reset\"}", NULL, "{\"op\":\"nothing\"}"};
+    OK(argand_scene_create(&allocator, NULL, &scene));
+    OK(argand_scene_register_stock(scene));
+    OK(command(scene, label));
+    OK(argand_scene_render(scene, size, &frame));
+    for (unsigned i = 0; i < 3; ++i) {
+        ArgandJsonWriter *writer;
+        if (i == 0) OK(command(scene, begun[i]));
+        else if (i == 2) CHECK(command(scene, begun[i]) != ARGAND_RESULT_OK);
+        else {
+            OK(argand_json_writer_create(&allocator, 0, &writer));
+            OK(argand_scene_snapshot(scene, writer));
+            OK(argand_scene_restore(scene, argand_json_writer_view(writer)));
+            argand_json_writer_destroy(writer);
+            CHECK(argand_scene_restore(scene, (ArgandByteView){"{\"format\":0}", 12}) != ARGAND_RESULT_OK);
+        }
+        if (i == 0) {
+            OK(argand_scene_render(scene, size, &frame));
+            OK(argand_scene_render(scene, size, &again));
+            CHECK(again == frame);
+            OK(command(scene, label));
+        }
+        OK(argand_scene_render(scene, size, &frame));
+        CHECK(letter_at(frame, 0, 0) == 'f');
+        OK(argand_scene_render(scene, size, &again));
+        CHECK(again == frame);
+    }
+    OK(command(scene, "{\"op\":\"reset\"}"));
+    Box late = {.letter = "l", .fill = {9, 9, 9, 255}};
+    OK(argand_tree_mount(argand_scene_tree(scene), (ArgandNodeId){0}, &ops, &late, (ArgandMountOptions){.enabled = true}, &late.id));
+    OK(argand_scene_render(scene, size, &frame));
+    OK(argand_scene_render(scene, size, &again));
+    CHECK(again != frame);
+    argand_scene_destroy(scene);
+    CHECK(heap.live == 0);
+
     /* A paint that reads the time (a breathing caret) paints again at a later time, and keeps its frame while the
      * time stands. */
     OK(argand_scene_create(&allocator, NULL, &scene));

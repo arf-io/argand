@@ -100,8 +100,8 @@ def compact_prompt(paste='each', intensity=.65, w=80, h=24):
              'repaintUs': 16666, 'effects': {'enabled': True, 'paste': paste, 'intensity': intensity}},
             {'op': 'focus', 'id': 'prompt'}]
 
-TYPING = [(0, False, 'N'), (80000, False, 'o'), (160000, False, 'c'), (240000, False, 't'),
-          (400000, True, 'urne weather'), (700000, False, '!'), (900000, True, ' again')]
+TYPING = [(0, False, 'A'), (80000, False, 'r'), (160000, False, 'g'), (240000, False, 'a'),
+          (400000, True, 'nd weather'), (700000, False, '!'), (900000, True, ' again')]
 
 def prompt_typing():
     """prompt_catalog typing-embers T: the compact prompt typing on the scene clock."""

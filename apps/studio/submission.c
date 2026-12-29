@@ -144,7 +144,7 @@ static bool plays(Studio *studio, const char *preview, Verdict *verdict)
         if (preview && k % 8 == 0) {
             char path[1100];
             if ((size_t)snprintf(path, sizeof path, "%s/preview-%d.cells", preview, k / 4) >= sizeof path ||
-                !ak_dump_frame(studio->frame, (ArgandRgba){0, 0, 0, 255}, path)) return cannot(verdict, "A preview cannot be written in %s.", preview);
+                !argand_kit_dump_frame(studio->frame, (ArgandRgba){0, 0, 0, 255}, path)) return cannot(verdict, "A preview cannot be written in %s.", preview);
         }
     }
     if (!drawn) return refuse(verdict, "The screen is empty: nothing is drawn in its first four seconds.", NULL);
@@ -159,6 +159,8 @@ static bool checked(Studio *studio, const char *path, const char *preview, Verdi
     const bool loaded = project_load(project, text, error, sizeof error);
     free(text);
     if (!loaded) return refuse(verdict, "This is not a project Argand Stage can open: %s", error);
+    if (project_is_wide(project))
+        return refuse(verdict, "The Gallery takes projects of one screen for now: this one is saved in the format of several screens and shared data.", NULL);
     if (project->columns > SUBMISSION_COLUMNS || project->rows > SUBMISSION_ROWS) {
         char size[40];
         snprintf(size, sizeof size, "%d by %d", project->columns, project->rows);

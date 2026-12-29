@@ -28,7 +28,7 @@ static ArgandVec3 normal(ArgandVec3 v)
 }
 static ArgandVec3 at(const ArgandWeatherArc *a, int i) { return a->points[i].position; }
 
-static bool finite(double v) { return v >= -1e300 && v <= 1e300; }
+static bool bounded(double v) { return v >= -1e300 && v <= 1e300; }
 
 static bool arc_valid(const ArgandWeatherArc *a)
 {
@@ -37,7 +37,7 @@ static bool arc_valid(const ArgandWeatherArc *a)
         return false;
     for (uint32_t i = 0; i < a->count; ++i) {
         const ArgandVec3 p = a->points[i].position;
-        if (!finite(p.x) || !finite(p.y) || !finite(p.z)) return false;
+        if (!bounded(p.x) || !bounded(p.y) || !bounded(p.z)) return false;
         if (!i) continue;
         const int parent = a->points[i].parent;
         if (parent < 0 || parent >= (int)i) return false;

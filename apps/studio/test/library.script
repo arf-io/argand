@@ -25,7 +25,7 @@ key s ctrl
 wait 200
 key l ctrl
 wait 300
-key tab
+key right
 key down
 key down
 key down

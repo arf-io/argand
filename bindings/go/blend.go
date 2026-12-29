@@ -61,6 +61,17 @@ const (
 	CompositeLighter         CompositeOperator = C.ARGAND_COMPOSITE_LIGHTER
 )
 
+// CompositeMethod is what a color joins of a cell.
+type CompositeMethod uint32
+
+const (
+	// CompositeChannels joins the ground and the ink of a cell, each with a color.
+	CompositeChannels CompositeMethod = C.ARGAND_COMPOSITE_METHOD_CHANNELS
+	// CompositeSubcell joins the pictures inside the cells and draws the result with the characters of Glyphs. A single
+	// color, a canvas and a mesh have no picture: InvalidArgument.
+	CompositeSubcell CompositeMethod = C.ARGAND_COMPOSITE_METHOD_SUBCELL
+)
+
 // CompositeOptions maps directly to the native options. Its zero value uses
 // encoded sRGB. Start with DefaultCompositeOptions to customize the linear
 // sRGB defaults shared by nil options and TypeScript's omitted fields.
@@ -71,6 +82,8 @@ type CompositeOptions struct {
 	Gamut             GamutPolicy
 	Hue               HueInterpolation
 	Seed, SampleIndex uint64
+	Method            CompositeMethod
+	Glyphs            CellGlyphs // The characters of CompositeSubcell; zero with CompositeChannels.
 }
 
 // DefaultCompositeOptions returns the options used by a nil options pointer.
@@ -78,13 +91,19 @@ func DefaultCompositeOptions() CompositeOptions {
 	return CompositeOptions{Space: ColorLinearSRGB}
 }
 
+func (options CompositeOptions) record() C.ArgandCompositeOptions {
+	return C.ArgandCompositeOptions{blend: C.ArgandBlendMode(options.Blend), operation: C.ArgandCompositeOperator(options.Operation),
+		space: C.ArgandColorSpace(options.Space), gamut: C.ArgandGamutPolicy(options.Gamut), hue: C.ArgandHueInterpolation(options.Hue),
+		seed: C.uint64_t(options.Seed), sample_index: C.uint64_t(options.SampleIndex),
+		method: C.ArgandCompositeMethod(options.Method), glyphs: C.uint32_t(options.Glyphs)}
+}
+
 func (options *CompositeOptions) native() *C.ArgandCompositeOptions {
 	if options == nil {
 		return nil
 	}
-	return &C.ArgandCompositeOptions{blend: C.ArgandBlendMode(options.Blend), operation: C.ArgandCompositeOperator(options.Operation),
-		space: C.ArgandColorSpace(options.Space), gamut: C.ArgandGamutPolicy(options.Gamut), hue: C.ArgandHueInterpolation(options.Hue),
-		seed: C.uint64_t(options.Seed), sample_index: C.uint64_t(options.SampleIndex)}
+	record := options.record()
+	return &record
 }
 
 // ParseBlendMode resolves a canonical lowercase blend name.

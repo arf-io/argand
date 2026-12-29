@@ -48,7 +48,9 @@ for line in open(steps):
         lines.append(line)
 script = os.path.join(work, 'steps.txt')
 open(script, 'w').write('\n'.join(lines) + '\n')
-done = subprocess.run([program, *extra, '--size', size, '--script', script], cwd=work, capture_output=True, text=True, timeout=600)
+# A picture is for other people: no name of this machine, no journal and no log of it (ARGAND_KIT_ANONYMOUS).
+done = subprocess.run([program, *extra, '--size', size, '--script', script], cwd=work, capture_output=True, text=True, timeout=600,
+                      env=dict(os.environ, ARGAND_KIT_ANONYMOUS='1'))
 if done.returncode:
     sys.exit(f'record: the program exited {done.returncode}: {done.stderr[-400:]}{done.stdout[-400:]}')
 images = []

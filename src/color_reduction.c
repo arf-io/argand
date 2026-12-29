@@ -4,6 +4,7 @@
 #include <argand/palette.h>
 
 #include "controls_internal.h"
+#include "reading_internal.h"
 
 #include <string.h>
 
@@ -153,6 +154,7 @@ ArgandResult argand_color_reduction_mount(ArgandTree *tree, ArgandNodeId parent,
         return result;
     }
     state->tree = tree;
+    argand_tree_describes(tree, node, argand_reading_holder);
     result = argand_tree_set_post_process(tree, argand_color_reduction_frame, &state->reduction);
     if (result != ARGAND_RESULT_OK) {
         argand_tree_remove(tree, node);

@@ -7,18 +7,13 @@ In every language your program keeps the clock, and the input and output
 too. The rules they share are in [ABI.md](ABI.md) and
 [CONTRACTS.md](CONTRACTS.md).
 
-## Versions, and moving from version 1
+## Versions
 
 The CMake package, the Rust crate `argand`, the Python distribution `argand`
-and the npm package `@arf-io/argand` use version `0.3.0`. The names in code are
-the ones they had before: a Rust program says `use argand::...`, a Python
-program `import argand`. The packages were called `argand`, `argand` and
-`@arf-io/argand` before: change the name where a project lists what it
-depends on, and in TypeScript where it imports. Go applications
-require `github.com/arf-io/argand/bindings/go` at `v0.3.0`.
-Append `/v3` to the module portion of import paths, including the
-`cmd/argand-config` tool. Rebuild native consumers against an ABI 3 SDK
-prefix. Select matching complete or minimal profiles for the native SDK
+and the npm package `@arf-io/argand` use version `0.6.0`. Go applications
+require `github.com/arf-io/argand/bindings/go` at `v0.6.0`, and import it by
+that path. Rebuild native consumers against an ABI 3 SDK prefix. Select
+matching complete or minimal profiles for the native SDK
 and the binding under test. [ABI changes](ABI.md)
 
 ## Installed consumers
@@ -85,6 +80,8 @@ line-oriented demonstration.
 | Custom measure, layout, update, paint, event and dispose | `ArgandComponentOps` | `Component` trait | `Component` subclass | `Component` interface | `Component` callbacks |
 | Host-neutral terminal byte decoding and Escape deadlines | Public input decoder API | Installed declarations via `raw` | Installed declarations via `argand.raw` | Owned `InputDecoder` | `sdk.createInputDecoder` |
 | Caller time, focus, normalized input and byte intents | Public component and event APIs | Typed wrappers | Typed wrappers | Typed wrappers | Typed wrappers |
+| Links, and copy, cut and select all | Public frame, paint, surface and clipboard APIs | `Frame::links`, `link` on a paint, a surface and a frame, `mount_link`, `copied`, `Event::copy`, `clipboard_key` and `copy_to_terminal` | `Frame.links`, `link` on a paint and a surface, `Tree.mount_label(link=)`, `copied`, `copy`, `takes_text`, and `argand.clipboard` | `Frame.Links`, `Paint.Link`, `Surface.Link`, `Tree.MountLink`, `Copied`, `Copy`, `TakesText`, `Event.Copy`, `ClipboardKey` and `CopyToTerminal` | `frame.links()`, `paint.link`, `surface.link`, `tree.mountLabel` with a link, `copied`, `copy`, `takesText`, `sdk.clipboardKey` and `sdk.copyToTerminal` |
+| Bold, italic, underlined and struck letters | `ARGAND_LETTERS_` marks: `argand_frame_letters`, `argand_surface_letters`, `argand_paint_letters`, and members of labels, text styles, tables, Markdown, cells and terminals | `Letters`, `letters` on a paint, a surface and a frame, `Label` with `mount_label_with`, `Cell::letters`, `TableOptions::header_letters`, `MarkdownOptions::plain` | `Letters`, `letters` on a paint, a surface and a frame, `Tree.mount_label(letters=)`, `Cell.letters`, `TableOptions.header_letters`, `MarkdownOptions.plain` | `Letters`, `Paint.Letters`, `Surface.Letters`, `Label` with `MountLabelWith`, `TextPaintStyle.Letters`, `Cell.Letters`, `TableOptions.HeaderLetters`, `MarkdownOptions.Plain`, `TerminalCapabilities.Letters` | `Letters`, `letters` on a paint, a surface and a frame, `tree.mountLabel` with letters, `cell.letters`, `headerLetters`, `plain`, `capabilities.letters` |
 | Published node geometry | `argand_tree_geometry` | `Tree::geometry` | `Tree.geometry` | `Tree.Geometry` | `tree.geometry` |
 | Scalar tween | `argand_tween_sample` | `sample_tween` | `sample_tween` | `SampleTween` | `sdk.sampleTween` |
 | Scalar easing, keyframe tracks, playback clocks and retargetable springs | Public animation API | Installed declarations via `raw` | Installed declarations via `argand.raw` | `Ease`, `SampleKeyframes`, `Playback` and `Spring` | `sdk.ease`, `sdk.sampleKeyframes`, `Playback` and `Spring` |
@@ -101,6 +98,10 @@ line-oriented demonstration.
 | Style sheets, live tree ancestry and Unicode cluster selectors | Public style API | Installed declarations via `raw` | Installed declarations via `argand.raw` | Owned `StyleSheet`, `ResolveStyle`, `Tree.ApplyStyles` and `PaintStyledText` | Owned `StyleSheet`, `sdk.resolveStyle`, `tree.applyStyles` and `paintStyledText` |
 | Versioned binary state capture, import and atomic restoration | Public state API | Installed declarations via `raw` | Installed declarations via `argand.raw` | Owned `StateSnapshot`, `Tree.CaptureState`, `ImportStateSnapshot` and `Tree.RestoreState` | Owned `StateSnapshot`, `tree.captureState`, `sdk.importStateSnapshot` and `tree.restoreState` |
 | Spatial vectors, affine transforms, 3D paths, cameras, frustum clipping and picking | Public spatial geometry API | Installed declarations via `raw` | `argand.spatial.Transform`, `Camera` and `Projection`. Paths, clipping and picking via `argand.raw` | `Vec3`, `SpatialTransform`, `SpatialPath`, `SpatialCamera` and `SpatialProjection` | `sdk.spatial` with typed geometry and owned paths |
+| Pictures from PNG, JPEG and GIF files, still and moving | Public picture and picture view APIs | `Picture`, `Tree::mount_picture`, `picture` on a paint, a surface and a frame, `Frame::copy` and `set_cell_pixels` | `Picture`, `Tree.mount_picture`, `picture` on a paint, a surface and a frame, `Frame.copy` and `set_cell_pixels` | `DecodePicture`, `DecodePictureFrames`, `PictureFromPixels`, `Tree.MountPicture`, `Picture` on a paint, a surface and a frame, `Frame.Copy` and `SetCellPixels` | `sdk.decodePicture`, `decodePictureFrames`, `pictureFromPixels`, `tree.mountPicture`, `picture` on a paint, a surface and a frame, `frame.copy()` and `cellPixels` |
+| Gradients behind the text, on it and inside the cells, and what the terminal shows | Public gradient, gradient view, tree and cell fit APIs | `Gradient`, `GradientFill`, `GradientText`, `Surface::fill_gradient`, `Tree::mount_gradient_fill`, `mount_gradient_text`, `set_terminal_colors` and `fit_cell_for` | `Gradient`, `GradientFill`, `Surface.fill_gradient`, `Tree.mount_gradient_fill`, `mount_gradient_text`, `set_terminal_colors` and `cell_fit(terminal=)` | `Gradient`, `GradientFill`, `GradientText`, `Surface.FillGradient`, `Tree.MountGradientFill`, `MountGradientText`, `SetTerminalColors` and `FitCellFor` | `surface.fillGradient`, `tree.mountGradientFill`, `mountGradientText`, `terminalColors` and `sdk.fitCellFor` |
+| The pixels of lines, blocks, braille and the other characters that are geometry | Public cell shape API | `cell_shape` | `cell_shape` | `CellShape` | `sdk.cellShape` |
+| When a scene changes by itself, for a host that sleeps in between | Public scene API | `Scene::next_update` | `Scene.next_update` | `Scene.NextUpdate` | `scene.nextUpdate` |
 | Indexed meshes, counted OBJ, textured raster snapshots and mounted raster paint | Public spatial mesh API | Owned `SpatialMesh`, `rasterize` snapshots, `ModelView` and `Paint::paint_raster` | `argand.spatial.Mesh`, `rasterize`, `Raster` and `Raster.paint` | `SpatialMesh`, `SpatialRaster` and `Paint.PaintRaster` | `sdk.spatial.createMesh`, `decodeOBJ`, `rasterize` and `paint.paintRaster` |
 | Surface poses and swept point contact | Public spatial surface API | Installed declarations via `raw` | Installed declarations via `argand.raw` | `SpatialSurfaceMotion` and `SweepSpatialPoint` | `sdk.spatial.surfacePose`, `sampleSurface` and `sweepPoint` |
 | Serial flow, section thickness and seeded spray | Public simulation API | Installed declarations via `raw` | Installed declarations via `argand.raw` | `Flow`, `FlowSectionPoint`, `EmitSpray` and `SprayBatch` | `sdk.sampleFlow`, `flowSectionPoint`, `emitSpray` and `sampleSpray` |
@@ -108,6 +109,7 @@ line-oriented demonstration.
 | Hull immersion, buoyancy, body advance and drag exchange | Public simulation API | Installed declarations via `raw` | Installed declarations via `argand.raw` | `Hull`, `HullImmersion.Buoyancy`, `FloatingBody`, `ExchangeLinearDrag` and `ExchangeAngularDrag` | `sdk.createHull`, `hullBuoyancy`, `stepFloatingBody`, `floatingBodyTransform`, `exchangeLinearDrag` and `exchangeAngularDrag` |
 | Other data views | Public C headers | Installed declarations via `raw` | Installed declarations via `argand.raw` | C calls via `NativeAPI` | C calls via `sdk.raw` |
 | Native ANSI frame encoding and xterm palette | Public frame sink and presenter APIs | Installed declarations via `raw` | Installed declarations via `argand.raw` | `Frame.WriteANSI` and `Xterm256Palette` | `sdk.writeAnsi` and `sdk.xterm256Palette` |
+| Only the cells that changed, and pictures with their pixels, for a terminal loop of your own | Public presenter and picture ask APIs | Installed declarations via `raw`, with `Frame::as_ptr` | Installed declarations via `argand.raw` | `ANSIDiff`, `InputDecoder.AskPictures`, `PicturesAnswered`, and `SceneFrame.Frame` for a scene | `sdk.createAnsiDiff`, `decoder.askPictures` and `picturesAnswered` |
 | Layers, surfaces and terminal presentation | Public C headers | Installed declarations via `raw` | Installed declarations via `argand.raw` | C calls via `NativeAPI` | WASI surfaces, frame sinks, ANSI presentation and `writeTerminalRows` |
 | Optional graph, spatial, simulation and host adapters | Selected installed C targets | Cargo feature selection and installed raw declarations | Wheel selection, typed spatial, camera, backdrop, 3D graph layout and simulation view, installed declarations for the rest | Typed graph, spatial geometry, simulation and POSIX probe wrappers. Raw access to selected modules and native host adapters | Typed graph, spatial geometry and simulation wrappers. Raw access to linked WASI modules. The JavaScript host owns terminal I/O |
 | Glyph skins, ramps, patterns, borders and control marks |  | Typed `Glyph`, `GlyphRamp`, `GlyphPattern`, `BorderGlyphs`, `Mark` and `ControlStyle` constructors | `argand.skin`: `GlyphRamp`, `GlyphPattern`, `BorderGlyphs`, `ControlMarks` and `ControlStyle` |  | `sdk.glyph`, `glyphRamp`, `glyphPattern`, `borderGlyphs` and `defaultControlMarks`; ramps, patterns, strokes and marks on the stock control options |

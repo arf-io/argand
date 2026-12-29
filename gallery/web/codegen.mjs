@@ -124,9 +124,13 @@ static int dump(const ArgandFrame *frame, const char *path)
             ArgandCellView cell;
             ok = argand_frame_cell(frame, (ArgandCellPoint){x, y}, &cell) == ARGAND_RESULT_OK;
             const ArgandRgba f = cell.style.foreground, b = cell.style.background;
-            if (ok) fprintf(out, "%d\\t%d\\t%u\\t%u\\t%u\\n", x, y, cell.glyph.count ? decode(cell.glyph) : 32,
-                            ((unsigned)f.red << 16) | ((unsigned)f.green << 8) | f.blue,
-                            ((unsigned)b.red << 16) | ((unsigned)b.green << 8) | b.blue);
+            if (!ok) break;
+            fprintf(out, "%d\\t%d\\t%u\\t%u\\t%u", x, y, cell.glyph.count ? decode(cell.glyph) : 32,
+                    ((unsigned)f.red << 16) | ((unsigned)f.green << 8) | f.blue,
+                    ((unsigned)b.red << 16) | ((unsigned)b.green << 8) | b.blue);
+            /* How its letters look, only where they are not plain. */
+            if (cell.letters) fprintf(out, "\\t%d\\t%u", cell.lead.x == x, (unsigned)cell.letters);
+            fputc('\\n', out);
         }
     if (out && fclose(out)) ok = 0;
     return ok;
@@ -190,7 +194,7 @@ int main(int argc, char **argv)
 project(${name} LANGUAGES C)
 
 # Against an installed Argand SDK: -DCMAKE_PREFIX_PATH=<install prefix>
-find_package(Argand 0.3 CONFIG REQUIRED COMPONENTS spatial graph simulation)
+find_package(Argand 0.6 CONFIG REQUIRED COMPONENTS spatial graph simulation)
 add_executable(${name} main.c)
 target_link_libraries(${name} PRIVATE Argand::argand Argand::spatial Argand::graph Argand::simulation)
 set_target_properties(${name} PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)

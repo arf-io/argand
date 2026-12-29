@@ -1,9 +1,10 @@
 #include "vocab.h"
 
-#include "ak.h"
+#include "kit.h"
 #include "sj.h"
 #include "studio.h"
 
+#include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -195,6 +196,22 @@ static void palettes_editable(void)
     }
 }
 
+/* How an element goes is "reversed", which is enter backwards, or what enter is: the registry calls that json. Its row
+ * unfolds into the members of enter; the part's own tab says "reversed" in words. */
+static void leave_editable(const ArgandJson *json, uint32_t list)
+{
+    uint32_t enter = ARGAND_JSON_NONE;
+    if (list == ARGAND_JSON_NONE) return;
+    for (uint32_t at = argand_json_first(json, list); at != ARGAND_JSON_NONE; at = argand_json_after(json, list, at))
+        if (argand_json_string_equal(json, argand_json_field(json, at, "name"), "enter")) enter = at;
+    for (int i = 0; enter != ARGAND_JSON_NONE && i < common_count; ++i) {
+        Field *field = &common[i];
+        if (strcmp(field->name, "leave") || field->kind != FIELD_JSON) continue;
+        field->field_count = read_fields(json, argand_json_field(json, enter, "fields"), &field->fields);
+        if (field->field_count) field->kind = FIELD_OBJECT;
+    }
+}
+
 /* Values that are a closed set the screen holds rather than the registry:
  * the palette ids of a named palette set, the fonts of a TheDraw file, the
  * modes of a modal prompt. Their pickers list what is there. */
@@ -262,6 +279,7 @@ bool vocab_load(ArgandScene *scene)
             callback->parameters = flag_at(json, at, "parameters");
         }
         palettes_editable();
+        leave_editable(json, argand_json_field(json, 0, "commonElementFields"));
         named_sets();
     }
     argand_json_destroy(json);
@@ -390,7 +408,7 @@ const Starter *starter_at(int index) { load_starters(); return index >= 0 && ind
 char *starter_resolve(const char *text, int story, const char *id)
 {
     if (!text) return NULL;
-    const AkStory *s = ak_story(story);
+    const ArgandKitStory *s = argand_kit_story(story);
     const struct { const char *token; ArgandRgba color; } colors[] = {
         {"$ink", s->ink}, {"$deep", s->deep}, {"$raised", s->raised}, {"$line", s->line}, {"$faint", s->faint},
         {"$dim", s->dim}, {"$text", s->text}, {"$bright", s->bright}, {"$good", s->good}, {"$warn", s->warn}, {"$bad", s->bad},
@@ -417,6 +435,11 @@ char *starter_resolve(const char *text, int story, const char *id)
             if (!strncmp(p, colors[i].token, n)) {
                 sj_printf(&out, "#%02x%02x%02x", colors[i].color.red, colors[i].color.green, colors[i].color.blue);
                 p += n;
+                /* "$a/55" is the colour with that opacity, as in a pack. */
+                if (*p == '/' && isxdigit((unsigned char)p[1]) && isxdigit((unsigned char)p[2])) {
+                    sj_put(&out, p + 1, 2);
+                    p += 3;
+                }
                 replaced = true;
             }
         }

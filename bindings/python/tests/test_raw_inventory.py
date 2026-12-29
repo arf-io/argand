@@ -15,7 +15,7 @@ from argand.raw import ffi, lib
 
 HEADERS = {"gpu.h": "gpu", "posix_host.h": "posix_host", "web_host.h": "web_host", "gtk_host.h": "gtk_host", "windows_host.h": "windows_host", "graph.h": "graph",
            "scene_graph.h": "graph", "spatial.h": "spatial", "spatial_mesh.h": "spatial",
-           "spatial_surface.h": "spatial", "model_view.h": "spatial", "camera_rig.h": "spatial",
+           "spatial_surface.h": "spatial", "model_view.h": "spatial", "pins.h": "spatial", "camera_rig.h": "spatial",
            "backdrop.h": "spatial", "layer_raster.h": "spatial", "spatial_ribbon.h": "spatial",
            "graph_spatial.h": "spatial", "layer_view.h": "spatial", "scene_spatial.h": "spatial",
            "window_background_warp.h": "spatial", "weather.h": "spatial", "sky.h": "spatial",

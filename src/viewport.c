@@ -1,6 +1,8 @@
 #include <argand/viewport.h>
 
 #include "component_internal.h"
+#include "focus_internal.h"
+#include "reading_internal.h"
 
 typedef struct ViewportState {
     ArgandAllocator allocator;
@@ -133,6 +135,7 @@ ArgandResult argand_viewport_mount(ArgandTree *tree, ArgandNodeId parent, Argand
     *state = (ViewportState){tree->allocator, viewport};
     const ArgandResult result = argand_tree_mount(tree, parent, &viewport_ops, state, options, out);
     if (result != ARGAND_RESULT_OK) dispose_viewport(state);
+    else argand_tree_describes(tree, *out, argand_reading_holder);
     return result;
 }
 
@@ -180,4 +183,33 @@ ArgandResult argand_viewport_view(const ArgandTree *tree, ArgandNodeId node, Arg
     }
     *out = view;
     return ARGAND_RESULT_OK;
+}
+
+/* How far one axis has to scroll for [from, from + length) to be in [0, view): as little as does it, and to its beginning
+ * where it is longer than the view. */
+static int64_t scroll_for(int64_t from, int64_t length, int64_t view)
+{
+    if (from < 0 || length >= view) return from;
+    return from + length > view ? from + length - view : 0;
+}
+
+bool argand_viewport_bring(ArgandTree *tree, uint32_t slot, ArgandCellRect rect, bool move, ArgandCellPoint *by)
+{
+    *by = (ArgandCellPoint){0};
+    const ArgandNodeId node = argand_node_ref(tree, slot);
+    ArgandViewportView view;
+    if (tree->nodes[slot].ops.measure != measure_viewport || argand_viewport_view(tree, node, &view) != ARGAND_RESULT_OK || !view.placed || argand_node_null(view.child)) return false;
+    ViewportState *state = tree->nodes[slot].state;
+    const ArgandCellPoint origin = argand_tree_placement(tree, node)->surface.bounds.origin;
+    ArgandViewportOptions wish = state->options;
+    const int64_t x = view.effective.columns + scroll_for((int64_t)rect.origin.x - origin.x, rect.size.columns, view.viewport.columns);
+    const int64_t y = view.effective.rows + scroll_for((int64_t)rect.origin.y - origin.y, rect.size.rows, view.viewport.rows);
+    wish.requested = (ArgandCellSize){x > 0 ? (uint32_t)x : 0, y > 0 ? (uint32_t)y : 0};
+    const ArgandCellSize then = argand_scroll_resolve(wish, view.viewport, view.content);
+    *by = (ArgandCellPoint){(int32_t)((int64_t)view.effective.columns - then.columns), (int32_t)((int64_t)view.effective.rows - then.rows)};
+    if (move && (by->x || by->y)) {
+        state->options.requested = then;
+        argand_tree_dirty(tree, ARGAND_INVALIDATE_LAYOUT);
+    }
+    return true;
 }

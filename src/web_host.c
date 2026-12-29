@@ -4,6 +4,7 @@
 #define _XOPEN_SOURCE 700
 
 #include <argand/damage.h>
+#include <argand/fingers.h>
 #include <argand/web_host.h>
 
 #include <argand/json.h>
@@ -12,6 +13,7 @@
 #include "allocator.h"
 #include "input_internal.h"
 #include "present_internal.h"
+#include "component_internal.h"
 #include "web_host_internal.h"
 #include "web_host_platform.h"
 #include "web_host_crypto.c"   /* static outside the test build: nothing exported */
@@ -47,6 +49,7 @@ enum {
 #define URL_LIFETIME (600 * SECOND)      /* an unspent address expires 10 minutes after it was made */
 #define FRAME_BACKLOG ((size_t)1 << 20)
 #define CLIENT_CAP ((size_t)8 << 20)
+#define LARGE_MESSAGE ((size_t)2 << 20)   /* the most that a setting may let one message hold */
 #define HOST_CAP ((size_t)32 << 20)
 #define CONTROL_MODIFIERS (ARGAND_MOD_CONTROL | ARGAND_MOD_ALT | ARGAND_MOD_SUPER | ARGAND_MOD_HYPER | ARGAND_MOD_META)
 
@@ -59,19 +62,23 @@ ArgandWebHostTestHooks argand_web_host_test_hooks;
 typedef struct Buffer { size_t refs, size; } Buffer;
 ARGAND_DECLARE_ALIGNMENT(Buffer);
 
-typedef enum Kind { KIND_HTTP, KIND_SESSION, KIND_HELLO, KIND_FRAME, KIND_PING, KIND_PONG, KIND_CLOSE } Kind;
+typedef enum Kind { KIND_HTTP, KIND_SESSION, KIND_HELLO, KIND_FRAME, KIND_LINKS, KIND_COPY, KIND_PING, KIND_PONG, KIND_CLOSE } Kind;
 typedef struct Message { Buffer *buffer; Kind kind; } Message;
 
 /* One cell as browsers were last shown it. Zeroed before filling, so equal
  * cells compare equal byte for byte. */
 typedef struct Cell {
-    uint8_t length, columns, continuation, plain;
+    uint8_t length, columns, continuation, plain, letters;
     unsigned char fg[3], bg[3];
     unsigned char glyph[GLYPH_LIMIT];
 } Cell;
 /* Cells and styles are compared with memcmp, so neither may have padding. */
-typedef char cell_has_no_padding[sizeof(Cell) == 10 + GLYPH_LIMIT ? 1 : -1];
+typedef char cell_has_no_padding[sizeof(Cell) == 11 + GLYPH_LIMIT ? 1 : -1];
 typedef char style_has_no_padding[sizeof(ArgandCellStyle) == 2 * sizeof(ArgandRgba) && sizeof(ArgandRgba) == 4 ? 1 : -1];
+
+/* The links of one screen as browsers get them: an L message, of a count and that many runs. */
+enum { LINKS_HEADER = 3 };
+typedef struct Links { unsigned char *data; size_t count, capacity; } Links;
 
 typedef enum PendingPhase { PENDING_READING, PENDING_RESPONDING, PENDING_DRAINING } PendingPhase;
 
@@ -90,13 +97,18 @@ typedef struct Pending {
     size_t body_count;
 } Pending;
 
+/* The first point of a browser is its mouse, or all it has; with options.fingers each finger is another while it is down. */
+typedef struct Point { bool used, had_capture; int64_t finger; ArgandPointerId id; uint32_t buttons; } Point;
+enum { POINTS = 1 + ARGAND_FINGERS_LIMIT };
+
 typedef struct Client {
-    bool used, closing, stop_reading, had_capture;
+    bool used, closing, stop_reading;
     int fd;
     int session;               /* the session slot this connection holds, plus one; 0 for none */
     uint64_t order;
-    ArgandPointerId pointer;
-    uint32_t buttons;
+    Point points[POINTS];
+    ArgandKeyInput held[ARGAND_KEYS_DOWN_LIMIT];     /* with options.key_release: the keys this browser holds */
+    size_t held_count;
     /* receiving */
     unsigned char *raw;
     size_t raw_count;
@@ -114,6 +126,9 @@ typedef struct Client {
     Message queue[QUEUE_LIMIT];
     size_t count, sent, queued_bytes, unstarted_frame_bytes;
     bool needs_full, needs_hello, hello_follow;
+    bool copied;               /* the message being read copied something */
+    uint64_t links_version;    /* the links this browser has; 0 for none */
+    uint64_t heard;            /* when its last input came, in the order of all input */
     ArgandCellSize hello_size;
     /* timers */
     ArgandTimeUs progress_at, ping_at, closing_at;
@@ -166,6 +181,9 @@ struct ArgandWebHost {
     uint64_t previous_generation, built_generation;   /* the tree generations of the previous and the new grid; 0 unknown */
     unsigned char *scratch;
     size_t scratch_capacity;
+    Links links, new_links;    /* what browsers have or are to get, and room for the next */
+    uint64_t links_version;    /* goes up when they change */
+    uint64_t heard;            /* inputs so far */
     char *text;
     uint32_t sequence;
     size_t host_total;
@@ -436,6 +454,8 @@ ArgandResult argand_web_host_open(ArgandTree *tree, ArgandTimeUs now, const Arga
         return ARGAND_RESULT_INVALID_ARGUMENT;
     /* A browser's place among them is kept as an int. */
     if (o->max_clients >= INT_MAX || o->max_pending >= INT_MAX) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (o->link_bytes > UINT16_MAX || o->page_link_bytes > LARGE_MESSAGE || o->clipboard_bytes > LARGE_MESSAGE)
+        return ARGAND_RESULT_OUT_OF_RANGE;
     const char *title = o->title ? o->title : "";
     const size_t title_count = strlen(title);
     if (title_count > TITLE_LIMIT || argand_utf8_validate((ArgandByteView){title, title_count}, NULL) != ARGAND_RESULT_OK)
@@ -489,6 +509,9 @@ ArgandResult argand_web_host_open(ArgandTree *tree, ArgandTimeUs now, const Arga
     host->min_size = min_size;
     host->max_size = max_size;
     host->max_clients = o->max_clients ? o->max_clients : 8;
+    if (!o->link_bytes) host->options.link_bytes = ARGAND_LINK_TERMINAL_BYTES;
+    if (!o->page_link_bytes) host->options.page_link_bytes = ARGAND_WEB_HOST_LINK_BYTES;
+    if (!o->clipboard_bytes) host->options.clipboard_bytes = ARGAND_WEB_HOST_COPY_BYTES;
     if (!make_tables(host, o->max_pending ? o->max_pending : PENDING_LIMIT)) {
         release_tables(host);
         argand_release(&allocator, title_copy, title_count + 1, 1);
@@ -664,15 +687,59 @@ static bool push(Client *c, Buffer *buffer, Kind kind)
     return true;
 }
 
-static void cancel_pointer(ArgandWebHost *host, Client *c, ArgandCancelReason reason)
+static void cancel_point(ArgandWebHost *host, Point *point, ArgandCancelReason reason)
 {
-    if (!c->buttons && !c->had_capture) return;
-    c->buttons = 0;
-    c->had_capture = false;
+    const bool pressed = point->buttons || point->had_capture;
     const ArgandEvent cancel = {.kind = ARGAND_EVENT_POINTER_CANCEL, .at = host->time,
-                                .data.pointer_cancel = {c->pointer, reason}};
+                                .data.pointer_cancel = {point->id, reason}};
+    point->buttons = 0;
+    point->had_capture = false;
+    if (point->finger) point->used = false;
     ArgandDispatchResult ignored;
-    (void)argand_tree_dispatch(host->tree, &cancel, (ArgandByteView){0}, NULL, &ignored);
+    if (pressed) (void)argand_tree_dispatch(host->tree, &cancel, (ArgandByteView){0}, NULL, &ignored);
+}
+
+static void cancel_pointers(ArgandWebHost *host, Client *c, ArgandCancelReason reason)
+{
+    for (size_t i = 0; i < POINTS; ++i) if (c->points[i].used) cancel_point(host, &c->points[i], reason);
+}
+
+/* The point a finger is, from its press to its release; 0 is the first. */
+static Point *point_of(ArgandWebHost *host, Client *c, int64_t finger, bool down)
+{
+    Point *room = NULL;
+    for (size_t i = 0; i < POINTS; ++i) {
+        Point *point = &c->points[i];
+        if (point->used && point->finger == finger) return point;
+        if (!point->used && !room) room = point;
+    }
+    if (!down || !room) return NULL;
+    *room = (Point){.used = true, .finger = finger, .id = host->next_pointer++};
+    return room;
+}
+
+/* Tell the tree that the keys this browser holds are let go. */
+static void let_go_keys(ArgandWebHost *host, Client *c)
+{
+    for (size_t i = 0; i < c->held_count; ++i) {
+        ArgandEvent up = {.kind = ARGAND_EVENT_KEY, .at = host->time, .data.key = c->held[i]};
+        up.data.key.state = ARGAND_KEY_RELEASE;
+        ArgandDispatchResult ignored;
+        (void)argand_tree_dispatch(host->tree, &up, (ArgandByteView){0}, NULL, &ignored);
+    }
+    c->held_count = 0;
+}
+
+static void note_key(Client *c, const ArgandKeyInput *key)
+{
+    size_t i = 0;
+    while (i < c->held_count && (key->place && c->held[i].place ? c->held[i].place != key->place : c->held[i].key != key->key)) ++i;
+    if (key->state == ARGAND_KEY_RELEASE) {
+        if (i < c->held_count) c->held[i] = c->held[--c->held_count];
+    } else if (i < ARGAND_KEYS_DOWN_LIMIT) {
+        c->held[i] = *key;
+        if (i == c->held_count) ++c->held_count;
+    }
 }
 
 static void release_client(ArgandWebHost *host, Client *c)
@@ -690,7 +757,8 @@ static void release_client(ArgandWebHost *host, Client *c)
 static void drop_client(ArgandWebHost *host, Client *c, bool counted)
 {
     if (!c->used) return;
-    cancel_pointer(host, c, ARGAND_CANCEL_HOST);
+    let_go_keys(host, c);
+    cancel_pointers(host, c, ARGAND_CANCEL_HOST);
     release_client(host, c);
     if (counted && host->step) ++host->step->dropped_clients;
 }
@@ -725,7 +793,7 @@ static bool enqueue(ArgandWebHost *host, Client *c, Buffer *buffer, Kind kind)
 static void protocol_close(ArgandWebHost *host, Client *c, uint16_t code, bool echo_empty)
 {
     if (c->closing) return;
-    discard(host, c, 1u << KIND_HELLO | 1u << KIND_FRAME | 1u << KIND_PING | 1u << KIND_PONG);
+    discard(host, c, 1u << KIND_HELLO | 1u << KIND_FRAME | 1u << KIND_LINKS | 1u << KIND_COPY | 1u << KIND_PING | 1u << KIND_PONG);
     const unsigned char payload[2] = {(unsigned char)(code >> 8), (unsigned char)code};
     make_room(host, 4);
     if (!c->used) return;
@@ -1001,7 +1069,7 @@ static bool admit(ArgandWebHost *host, Pending *p, const Head *head, size_t head
     c->raw_count = p->count - head_length;
     memcpy(c->raw, p->head + head_length, c->raw_count);
     c->order = ++host->next_order;
-    c->pointer = host->next_pointer++;
+    c->points[0] = (Point){.used = true, .id = host->next_pointer++};
     c->needs_full = c->needs_hello = true;
     c->progress_at = c->ping_at = host->time;
     /* A small send buffer, so a client that stops reading is seen to stop. */
@@ -1383,7 +1451,7 @@ static void parse_frames(ArgandWebHost *host, Client *c)
 
 /* ---- events ---------------------------------------------------------- */
 
-typedef enum Outcome { EVENT_DONE, EVENT_DROP, EVENT_CLOSE } Outcome;
+typedef enum Outcome { EVENT_DONE, EVENT_DROP, EVENT_CLOSE, EVENT_ANSWER } Outcome;
 
 /* An integer member: 1 when present and valid, 0 when absent, -1 when invalid. */
 static int integer(const ArgandJson *json, const char *name, int64_t low, int64_t high, int64_t *out)
@@ -1438,34 +1506,39 @@ static size_t encode_utf8(uint32_t scalar, char *out)
     return 4;
 }
 
-static void reconcile(ArgandWebHost *host, Client *c)
+static void reconcile(ArgandWebHost *host, Point *point)
 {
-    if (c->had_capture && c->buttons && argand_tree_capture(host->tree, c->pointer).tree == NULL) {
-        c->buttons = 0;
-        c->had_capture = false;
+    if (point->had_capture && point->buttons && argand_tree_capture(host->tree, point->id).tree == NULL) {
+        point->buttons = 0;
+        point->had_capture = false;
     }
 }
 
-static void deliver(ArgandWebHost *host, Client *c, const ArgandEvent *event, ArgandByteView text, const ArgandDispatchPolicy *policy)
+static void deliver_one(ArgandWebHost *host, Client *c, const ArgandEvent *event, ArgandByteView text, const ArgandDispatchPolicy *policy)
 {
     ArgandWebStep *step = host->step;
     if (argand_event_validate(event) != ARGAND_RESULT_OK) { ++step->dropped_events; return; }
-    const bool pointer = event->kind >= ARGAND_EVENT_POINTER_DOWN && event->kind <= ARGAND_EVENT_POINTER_UP;
+    Point *point = NULL;
+    if (event->kind >= ARGAND_EVENT_POINTER_DOWN && event->kind <= ARGAND_EVENT_POINTER_UP)
+        for (size_t i = 0; i < POINTS; ++i) if (c->points[i].used && c->points[i].id == event->data.pointer.id) point = &c->points[i];
     ArgandDispatchResult dispatch = {0};
     ArgandResult result = argand_tree_dispatch(host->tree, event, text, policy, &dispatch);
     if (result != ARGAND_RESULT_OK) {
         ++step->dropped_events;
-        if (pointer) {
-            c->had_capture = true;
-            cancel_pointer(host, c, ARGAND_CANCEL_HOST);
+        if (point) {
+            point->had_capture = true;
+            cancel_point(host, point, ARGAND_CANCEL_HOST);
         }
         return;
     }
     ++step->input_events;
-    if (pointer) {
-        c->buttons = event->data.pointer.pressed;
-        if (event->kind == ARGAND_EVENT_POINTER_DOWN) c->had_capture = argand_tree_capture(host->tree, c->pointer).tree != NULL;
-        if (!c->buttons) c->had_capture = false;
+    c->heard = ++host->heard;
+    if (dispatch.copied) c->copied = true;
+    if (point) {
+        point->buttons = event->data.pointer.pressed;
+        if (event->kind == ARGAND_EVENT_POINTER_DOWN) point->had_capture = argand_tree_capture(host->tree, point->id).tree != NULL;
+        if (!point->buttons) point->had_capture = false;
+        if (!point->buttons && point->finger) point->used = false;
     }
     if (dispatch.reserved && host->options.reserved_key) {
         result = host->options.reserved_key(host->options.reserved_context, event, text);
@@ -1475,20 +1548,35 @@ static void deliver(ArgandWebHost *host, Client *c, const ArgandEvent *event, Ar
         result = host->options.after_input(host->options.input_context, &dispatch);
         if (result != ARGAND_RESULT_OK) ++step->dropped_events;
     }
+    /* Copied by one of these two. */
+    if (host->options.clipboard && argand_tree_take_copied(host->tree)) c->copied = true;
+}
+
+/* An event, and the key it pressed on the screen, as if it had been typed. */
+static void deliver(ArgandWebHost *host, Client *c, const ArgandEvent *event, ArgandByteView text, const ArgandDispatchPolicy *policy)
+{
+    deliver_one(host, c, event, text, policy);
+    ArgandEvent key = {.kind = ARGAND_EVENT_KEY, .at = event->at};
+    while (argand_tree_take_pressed_key(host->tree, &key.data.key, &text)) deliver_one(host, c, &key, text, policy);
+}
+
+static bool is_key(int64_t key)
+{
+    return key >= ARGAND_KEY_ESCAPE || (key <= 0x10ffff && argand_input_printable((uint32_t)key));
 }
 
 static Outcome key_message(ArgandWebHost *host, Client *c, const ArgandJson *json, const ArgandDispatchPolicy *policy)
 {
-    int64_t key = 0, mods = 0, state = 0;
+    int64_t key = 0, mods = 0, state = 0, place = 0;
     if (integer(json, "key", 0, ARGAND_KEY_F12, &key) != 1 || integer(json, "mods", 0, 255, &mods) < 0 ||
-        integer(json, "state", 0, 2, &state) < 0)
+        integer(json, "state", 0, 2, &state) < 0 || integer(json, "place", 0, ARGAND_KEY_F12, &place) < 0 || (place && !is_key(place)))
         return EVENT_DROP;
     size_t length;
     bool present;
     if (!string_member(host, json, "text", TEXT_LIMIT, &length, &present)) return EVENT_DROP;
     if (present && !printable_text(host->text, length)) return EVENT_DROP;
     const bool named = key >= ARGAND_KEY_ESCAPE;
-    if (!named && (key > 0x10ffff || !argand_input_printable((uint32_t)key))) return EVENT_DROP;
+    if (!is_key(key)) return EVENT_DROP;
     uint32_t scalar = (uint32_t)key, modifiers = (uint32_t)mods;
     char text[4];
     size_t text_count = 0;
@@ -1504,7 +1592,8 @@ static Outcome key_message(ArgandWebHost *host, Client *c, const ArgandJson *jso
     }
     if (host->options.view_only) return EVENT_DONE;
     const ArgandEvent event = {.kind = ARGAND_EVENT_KEY, .at = host->time,
-                               .data.key = {scalar, modifiers, (ArgandKeyState)state}};
+                               .data.key = {.key = scalar, .modifiers = modifiers, .state = (ArgandKeyState)state, .place = (uint32_t)place}};
+    if (host->options.key_release) note_key(c, &event.data.key);
     deliver(host, c, &event, (ArgandByteView){text, text_count}, policy);
     return EVENT_DONE;
 }
@@ -1526,23 +1615,46 @@ static Outcome text_message(ArgandWebHost *host, Client *c, const ArgandJson *js
 static Outcome pointer_message(ArgandWebHost *host, Client *c, const ArgandJson *json, ArgandEventKind kind,
                                const ArgandDispatchPolicy *policy)
 {
-    int64_t x = 0, y = 0, mods = 0, button = 0;
+    /* What only options.fingers takes, in thousandths where it is a part of one. */
+    int64_t finger = 0, device = 0, pressure = 0, dx = 0, dy = 0;
+    int64_t x = 0, y = 0, mods = 0, button = 0, wide = 0, high = 0;
     if (integer(json, "x", -65536, 65535, &x) != 1 || integer(json, "y", -65536, 65535, &y) != 1 ||
-        integer(json, "mods", 0, 255, &mods) < 0)
+        integer(json, "mods", 0, 255, &mods) < 0 || integer(json, "wide", 1, 65535, &wide) < 0 || integer(json, "high", 1, 65535, &high) < 0)
+        return EVENT_DROP;
+    if (host->options.fingers &&
+        (integer(json, "finger", 0, INT32_MAX, &finger) < 0 || integer(json, "device", 0, ARGAND_POINTER_PEN, &device) < 0 ||
+         integer(json, "pressure", 0, 1000, &pressure) < 0 || integer(json, "dx", -65536000, 65536000, &dx) < 0 ||
+         integer(json, "dy", -65536000, 65536000, &dy) < 0))
         return EVENT_DROP;
     if (kind != ARGAND_EVENT_POINTER_MOVE) {
         if (integer(json, "button", 1, ARGAND_BUTTON_11, &button) != 1 || (button & (button - 1))) return EVENT_DROP;
     }
     if (host->options.view_only) return EVENT_DONE;
-    reconcile(host, c);
-    uint32_t pressed = c->buttons;
+    Point *point = point_of(host, c, finger, kind == ARGAND_EVENT_POINTER_DOWN);
+    if (!point) return EVENT_DROP;
+    reconcile(host, point);
+    uint32_t pressed = point->buttons;
     if (kind == ARGAND_EVENT_POINTER_DOWN) pressed |= (uint32_t)button;
     if (kind == ARGAND_EVENT_POINTER_UP) pressed &= ~(uint32_t)button;
     ArgandEvent event = {.kind = kind, .at = host->time};
-    event.data.pointer = (ArgandPointerInput){.id = c->pointer, .position = {(int32_t)x, (int32_t)y},
+    event.data.pointer = (ArgandPointerInput){.id = point->id, .position = {(int32_t)x, (int32_t)y},
                                               .button = (uint32_t)button, .pressed = pressed, .has_position = true,
-                                              .modifiers = (uint32_t)mods};
+                                              .modifiers = (uint32_t)mods, .kind = (ArgandPointerKind)device,
+                                              .pressure = (float)pressure / 1000, .dx = (float)dx / 1000, .dy = (float)dy / 1000};
+    /* A finger says how large the page's cells are, in hundredths of a pixel; a mouse does not. */
+    const double pixels = host->options.finger_pixels ? host->options.finger_pixels : ARGAND_FINGER_PIXELS;
+    (void)argand_tree_set_finger_size(host->tree, argand_finger_cells(pixels, (double)wide / 100, (double)high / 100));
     deliver(host, c, &event, (ArgandByteView){0}, policy);
+    return EVENT_DONE;
+}
+
+/* The browser took a finger away, for a gesture of its own or because its screen lost it. */
+static Outcome gone_message(ArgandWebHost *host, Client *c, const ArgandJson *json)
+{
+    int64_t finger = 0;
+    if (integer(json, "finger", 0, INT32_MAX, &finger) != 1) return EVENT_DROP;
+    Point *point = host->options.fingers && !host->options.view_only ? point_of(host, c, finger, false) : NULL;
+    if (point) cancel_point(host, point, ARGAND_CANCEL_HOST);
     return EVENT_DONE;
 }
 
@@ -1555,9 +1667,50 @@ static Outcome wheel_message(ArgandWebHost *host, Client *c, const ArgandJson *j
         return EVENT_DROP;
     if (host->options.view_only) return EVENT_DONE;
     ArgandEvent event = {.kind = ARGAND_EVENT_WHEEL, .at = host->time};
-    event.data.wheel = (ArgandWheelInput){{(int32_t)x, (int32_t)y}, (int32_t)dx, (int32_t)dy, (uint32_t)mods};
+    event.data.wheel = (ArgandWheelInput){.position = {(int32_t)x, (int32_t)y}, .dx = (int32_t)dx, .dy = (int32_t)dy, .modifiers = (uint32_t)mods};
     deliver(host, c, &event, (ArgandByteView){0}, policy);
     return EVENT_DONE;
+}
+
+/* A browser's own copy, cut or select all. From a key it is that key, as a terminal would send it, so that the
+ * program can use it for something else; from a menu it is the event. */
+static Outcome clipboard_message(ArgandWebHost *host, Client *c, const ArgandJson *json, const ArgandDispatchPolicy *policy)
+{
+    static const struct { const char *name; ArgandEventKind kind; uint32_t key; } acts[] = {
+        {"copy", ARGAND_EVENT_COPY, 'c'}, {"cut", ARGAND_EVENT_CUT, 'x'}, {"all", ARGAND_EVENT_SELECT_ALL, 'a'}};
+    const uint32_t act = argand_json_field(json, 0, "act"), keyed = argand_json_field(json, 0, "keyed");
+    if (!host->options.clipboard || act == ARGAND_JSON_NONE || argand_json_token(json, act)->type != ARGAND_JSON_STRING) return EVENT_DROP;
+    size_t k = 0;
+    while (k < 3 && !argand_json_string_equal(json, act, acts[k].name)) ++k;
+    if (k == 3) return EVENT_DROP;
+    if (host->options.view_only) return EVENT_DONE;
+    ArgandEvent event = {.kind = acts[k].kind, .at = host->time};
+    if (keyed != ARGAND_JSON_NONE && argand_json_token(json, keyed)->type == ARGAND_JSON_TRUE) {
+        event.kind = ARGAND_EVENT_KEY;
+        event.data.key = (ArgandKeyInput){.key = acts[k].key, .modifiers = ARGAND_MOD_CONTROL};
+    }
+    deliver(host, c, &event, (ArgandByteView){0}, policy);
+    return EVENT_ANSWER;
+}
+
+/* What was copied, for the clipboard of the browser that did it: a C message. Empty where a copy found nothing. */
+static void send_copy(ArgandWebHost *host, Client *c)
+{
+    ArgandByteView text = c->copied ? argand_tree_copied(host->tree) : (ArgandByteView){0};
+    if (text.count > host->options.clipboard_bytes) {
+        host->step->copied = ARGAND_COPY_TOO_LONG;
+        text.count = 0;
+    } else if (text.count) host->step->copied = ARGAND_COPY_SENT;
+    make_room(host, text.count + 11);
+    if (!c->used) return;
+    unsigned char header[11];
+    const size_t start = frame_header(header, 2, text.count + 1);
+    Buffer *buffer = buffer_create(host, start + 1 + text.count);
+    if (!buffer) { ++host->step->dropped_events; return; }
+    memcpy(buffer_bytes(buffer), header, start);
+    buffer_bytes(buffer)[start] = 'C';
+    if (text.count) memcpy(buffer_bytes(buffer) + start + 1, text.data, text.count);
+    if (!enqueue(host, c, buffer, KIND_COPY)) buffer_drop_unused(host, buffer);
 }
 
 static Outcome client_message(ArgandWebHost *host, Client *c, const ArgandDispatchPolicy *policy)
@@ -1580,7 +1733,9 @@ static Outcome client_message(ArgandWebHost *host, Client *c, const ArgandDispat
         else if (argand_json_string_equal(json, type, "down")) outcome = pointer_message(host, c, json, ARGAND_EVENT_POINTER_DOWN, policy);
         else if (argand_json_string_equal(json, type, "move")) outcome = pointer_message(host, c, json, ARGAND_EVENT_POINTER_MOVE, policy);
         else if (argand_json_string_equal(json, type, "up")) outcome = pointer_message(host, c, json, ARGAND_EVENT_POINTER_UP, policy);
+        else if (argand_json_string_equal(json, type, "gone")) outcome = gone_message(host, c, json);
         else if (argand_json_string_equal(json, type, "wheel")) outcome = wheel_message(host, c, json, policy);
+        else if (argand_json_string_equal(json, type, "clipboard")) outcome = clipboard_message(host, c, json, policy);
         else if (argand_json_string_equal(json, type, "resize")) {
             int64_t columns = 0, rows = 0;
             outcome = EVENT_DONE;
@@ -1594,7 +1749,10 @@ static Outcome client_message(ArgandWebHost *host, Client *c, const ArgandDispat
             const uint32_t gained = argand_json_field(json, 0, "gained");
             const ArgandJsonType kind = gained == ARGAND_JSON_NONE ? ARGAND_JSON_NULL : argand_json_token(json, gained)->type;
             outcome = kind == ARGAND_JSON_TRUE || kind == ARGAND_JSON_FALSE ? EVENT_DONE : EVENT_DROP;
-            if (kind == ARGAND_JSON_FALSE) cancel_pointer(host, c, ARGAND_CANCEL_FOCUS_LOSS);
+            if (kind == ARGAND_JSON_FALSE) {
+                let_go_keys(host, c);
+                cancel_pointers(host, c, ARGAND_CANCEL_FOCUS_LOSS);
+            }
         }
     }
     argand_json_destroy(json);
@@ -1609,7 +1767,10 @@ static void read_client(ArgandWebHost *host, Client *c, const ArgandDispatchPoli
             if (events >= CLIENT_EVENTS || !*step_events) break;
             ++events;
             --*step_events;
+            c->copied = false;
             const Outcome outcome = client_message(host, c, policy);
+            if (!c->used) return;
+            if (outcome == EVENT_ANSWER || (host->options.clipboard && c->copied)) send_copy(host, c);
             if (!c->used) return;
             c->message_ready = false;
             c->message_count = 0;
@@ -1680,6 +1841,63 @@ static void resolve_glyph(const ArgandWebHost *host, const ArgandCellView *view,
     cell->plain = !(glyph_class & ARGAND_ANSI_GLYPH_BASED);
 }
 
+static void put16(unsigned char *at, uint32_t value)
+{
+    at[0] = (unsigned char)value;
+    at[1] = (unsigned char)(value >> 8);
+}
+
+/* Room for `more` bytes of links; false for want of memory. */
+static bool link_room(ArgandWebHost *host, Links *links, size_t more)
+{
+    if (links->count + more <= links->capacity) return true;
+    size_t wanted = links->capacity ? links->capacity : 256;
+    while (wanted < links->count + more) wanted *= 2;
+    unsigned char *grown = argand_allocate(&host->allocator, wanted, 1);
+    if (!grown) return false;
+    if (links->count) memcpy(grown, links->data, links->count);
+    argand_release(&host->allocator, links->data, links->capacity, 1);
+    links->data = grown;
+    links->capacity = wanted;
+    return true;
+}
+
+/* The links of a frame: for each run its column, row, columns and the address, after its length. A new list is a new
+ * version. What is longer than allowed, or does not fit, is left out. */
+static bool list_links(ArgandWebHost *host, const ArgandFrame *frame, ArgandCellSize size)
+{
+    Links *links = &host->new_links;
+    uint32_t runs = 0;
+    links->count = 0;
+    if (!link_room(host, links, LINKS_HEADER)) return false;
+    links->count = LINKS_HEADER;
+    for (ArgandLinkRun run = {0}; argand_frame_next_link(frame, &run);) {
+        const size_t bytes = 8 + run.address.count;
+        if ((uint32_t)run.at.y >= size.rows) break;
+        if ((uint32_t)run.at.x >= size.columns || run.address.count > host->options.link_bytes ||
+            links->count + bytes > host->options.page_link_bytes) continue;
+        if (!link_room(host, links, bytes)) return false;
+        unsigned char *at = links->data + links->count;
+        const uint32_t room = size.columns - (uint32_t)run.at.x;
+        put16(at, (uint32_t)run.at.x);
+        put16(at + 2, (uint32_t)run.at.y);
+        put16(at + 4, run.columns < room ? run.columns : room);
+        put16(at + 6, (uint32_t)run.address.count);
+        memcpy(at + 8, run.address.data, run.address.count);
+        links->count += bytes;
+        ++runs;
+    }
+    links->data[0] = 'L';
+    put16(links->data + 1, runs);
+    if (host->links.count ? links->count != host->links.count || memcmp(links->data, host->links.data, links->count) != 0 : runs) {
+        ++host->links_version;
+        const Links swap = host->links;
+        host->links = *links;
+        *links = swap;
+    }
+    return true;
+}
+
 static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, ArgandCellSize size, const ArgandDamageView *damage)
 {
     const size_t cells = (size_t)size.columns * size.rows;
@@ -1710,6 +1928,7 @@ static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, Ar
     }
     const bool keep = damage && reuse && host->previous_generation && damage->reason == ARGAND_DAMAGE_PARTIAL &&
                       damage->generation == host->previous_generation + 1;
+    if (host->options.links && !list_links(host, frame, size)) return ARGAND_RESULT_ALLOCATION_FAILED;
     /* Neighbouring cells mostly share a style; remember the last one's colours. */
     ArgandCellStyle cached_style;
     uint32_t cached_fg = 0, cached_bg = 0;
@@ -1750,9 +1969,11 @@ static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, Ar
             cell->fg[0] = (unsigned char)(fg >> 16); cell->fg[1] = (unsigned char)(fg >> 8); cell->fg[2] = (unsigned char)fg;
             cell->bg[0] = (unsigned char)(bg >> 16); cell->bg[1] = (unsigned char)(bg >> 8); cell->bg[2] = (unsigned char)bg;
             cell->columns = view.glyph_columns == 2 ? 2 : 1;
+            cell->letters = (uint8_t)view.letters;
             if (cell->columns == 2 && x + 1 >= size.columns) {
                 /* A wide glyph cut by the cropped right edge. */
                 cell->columns = 1;
+                cell->letters = 0;
                 cell->length = 1;
                 cell->glyph[0] = ' ';
                 continue;
@@ -1766,12 +1987,6 @@ static ArgandResult build_grid(ArgandWebHost *host, const ArgandFrame *frame, Ar
 static bool cell_changed(const ArgandWebHost *host, size_t i)
 {
     return memcmp(&host->grid[i], &host->previous[i], sizeof(Cell)) != 0;
-}
-
-static void put16(unsigned char *at, uint32_t value)
-{
-    at[0] = (unsigned char)value;
-    at[1] = (unsigned char)(value >> 8);
 }
 
 /* Encode an F message (full or against the previous grid) into scratch;
@@ -1804,7 +2019,7 @@ static size_t encode_frame(ArgandWebHost *host, ArgandCellSize size, bool full)
                 out[o++] = cell->length;
                 memcpy(out + o, cell->glyph, cell->length);
                 o += cell->length;
-                out[o++] = cell->columns;
+                out[o++] = (unsigned char)(cell->columns | cell->letters << 4);
                 memcpy(out + o, cell->fg, 3);
                 memcpy(out + o + 3, cell->bg, 3);
                 o += 6;
@@ -1865,7 +2080,10 @@ static Buffer *hello(ArgandWebHost *host, ArgandCellSize size, bool follow)
     payload[o++] = host->options.matte.red;
     payload[o++] = host->options.matte.green;
     payload[o++] = host->options.matte.blue;
-    payload[o++] = (unsigned char)((follow ? 1 : 0) | (host->options.view_only ? 2 : 0));
+    payload[o++] = (unsigned char)((follow ? 1 : 0) | (host->options.view_only ? 2 : 0) |
+                                   (host->options.clipboard && !host->options.view_only ? 4 : 0) |
+                                   (host->options.key_release && !host->options.view_only ? 8 : 0) |
+                                   (host->options.fingers && !host->options.view_only ? 16 : 0));
     put16(payload + o, (uint32_t)host->title_count);
     o += 2;
     memcpy(payload + o, host->title, host->title_count);
@@ -1880,10 +2098,36 @@ static void mark_all_full(ArgandWebHost *host)
         if (host->clients[i].used) host->clients[i].needs_full = true;
 }
 
+/* All links of the screen, to each browser that has others. A list still waiting is replaced. */
+static bool send_links(ArgandWebHost *host, bool *sent)
+{
+    Buffer *list = NULL;
+    for (size_t i = 0; i < host->client_count; ++i) {
+        Client *c = &host->clients[i];
+        if (!c->used || c->closing || c->links_version == host->links_version) continue;
+        discard(host, c, 1u << KIND_LINKS);
+        /* After a hello the page has none. */
+        if (c->links_version || host->links.count > LINKS_HEADER) {
+            if (!list) {
+                make_room(host, host->links.count + 10);
+                if (!c->used) continue;
+                list = frame_buffer(host, 2, host->links.data, host->links.count);
+                if (!list) return false;
+            }
+            if (!enqueue(host, c, list, KIND_LINKS)) continue;
+            *sent = true;
+        }
+        c->links_version = host->links_version;
+    }
+    buffer_drop_unused(host, list);
+    return true;
+}
+
 static ArgandResult broadcast(ArgandWebHost *host)
 {
     for (size_t i = 0; i < host->client_count; ++i)
-        if (host->clients[i].used) reconcile(host, &host->clients[i]);
+        if (host->clients[i].used)
+            for (size_t k = 0; k < POINTS; ++k) reconcile(host, &host->clients[i].points[k]);
     if (!client_count(host)) {
         host->previous_valid = false;
         return ARGAND_RESULT_OK;
@@ -1911,7 +2155,8 @@ static ArgandResult broadcast(ArgandWebHost *host)
         if (!c->needs_hello && c->hello_size.columns == size.columns && c->hello_size.rows == size.rows &&
             c->hello_follow == follow)
             continue;
-        discard(host, c, 1u << KIND_HELLO | 1u << KIND_FRAME);
+        discard(host, c, 1u << KIND_HELLO | 1u << KIND_FRAME | 1u << KIND_LINKS);
+        c->links_version = 0;
         if (!c->used) continue;
         if (!hellos[follow]) {
             /* Making the second hello can drop clients, and with them the
@@ -1983,6 +2228,10 @@ static ArgandResult broadcast(ArgandWebHost *host)
         }
     }
     buffer_drop_unused(host, whole);
+    if (host->options.links && !send_links(host, &sent)) {
+        mark_all_full(host);
+        return ARGAND_RESULT_ALLOCATION_FAILED;
+    }
     Cell *swap = host->previous;
     host->previous = host->grid;
     host->grid = swap;
@@ -2134,17 +2383,36 @@ ArgandResult argand_web_host_step(ArgandWebHost *host, ArgandTimeUs now, const A
     for (size_t i = 0; i < host->pending_count; ++i)
         if (host->pending[i].used) read_pending(host, &host->pending[i]);
 
+    if (host->options.key_release && !host->options.view_only) (void)argand_tree_set_key_releases(host->tree, true);
     const bool drive = host->options.mode == ARGAND_HOST_MODE_DRIVE;
     ArgandResult result = ARGAND_RESULT_OK;
     if (drive) result = argand_tree_tick(host->tree, now, host->options.motion);
     if (drive && result == ARGAND_RESULT_OK) result = drive_resize(host);
 
+    ArgandDispatchPolicy own = policy ? *policy : (ArgandDispatchPolicy){0};
+    if (host->options.clipboard) {
+        own.clipboard = true;
+        policy = &own;
+    }
     size_t step_events = STEP_EVENTS;
     const size_t start = host->rotate;
     host->rotate = (host->rotate + 1) % host->client_count;
     for (size_t k = 0; k < host->client_count; ++k) {
         Client *c = &host->clients[(start + k) % host->client_count];
         if (c->used) read_client(host, c, policy, &step_events);
+    }
+
+    /* Copied by the program, outside an input: for the browser somebody last used. */
+    if (drive && host->options.clipboard && argand_tree_take_copied(host->tree)) {
+        Client *last = NULL;
+        for (size_t i = 0; i < host->client_count; ++i) {
+            Client *c = &host->clients[i];
+            if (c->used && !c->closing && c->heard && (!last || c->heard > last->heard)) last = c;
+        }
+        if (last) {
+            last->copied = true;
+            send_copy(host, last);
+        }
     }
 
     if (drive && result == ARGAND_RESULT_OK && (argand_tree_pending(host->tree) != ARGAND_INVALIDATE_NONE || step.resized))
@@ -2237,7 +2505,8 @@ static ArgandResult close_host(ArgandWebHost *host)
     for (size_t i = 0; i < host->client_count; ++i) {
         Client *c = &host->clients[i];
         if (!c->used) continue;
-        cancel_pointer(host, c, ARGAND_CANCEL_HOST);
+        let_go_keys(host, c);
+        cancel_pointers(host, c, ARGAND_CANCEL_HOST);
         /* No close frame in the middle of a message or before an unsent 101. */
         if (!c->sent && !(c->count && c->queue[0].kind == KIND_HTTP)) {
             bool failed = false;
@@ -2280,6 +2549,8 @@ void argand_web_host_destroy(ArgandWebHost *host)
     argand_release(&allocator, host->grid, host->grid_capacity * sizeof(Cell), 1);
     argand_release(&allocator, host->previous, host->grid_capacity * sizeof(Cell), 1);
     argand_release(&allocator, host->scratch, host->scratch_capacity, 1);
+    argand_release(&allocator, host->links.data, host->links.capacity, 1);
+    argand_release(&allocator, host->new_links.data, host->new_links.capacity, 1);
     argand_release(&allocator, host->text, MESSAGE_LIMIT + 1, 1);
     argand_release(&allocator, host->title, host->title_count + 1, 1);
     memset(host->verifier, 0, sizeof host->verifier);

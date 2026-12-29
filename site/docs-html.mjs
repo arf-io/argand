@@ -47,6 +47,22 @@ export function decorateCode(html) {
     return out + wrapped.slice(from);
 }
 
+// ---- where it is served ---------------------------------------------------
+
+// A link to the site by its own full address (`site`), as the repository's Markdown writes it for readers elsewhere, is a
+// link within the site here: a copy of it under another name keeps its visitors. up: the way to the site's root.
+export function withinSite(href, site, up) {
+    if (href !== site.replace(/\/$/, '') && !href.startsWith(site)) return href;
+    return (up + href.slice(site.length)) || './';
+}
+
+// Cloudflare, which serves the site, writes every word like name@place.tld anew as a protected e-mail address, and
+// `go run module@v1.2.3` is one to it. Its own marks around such a word in code leave the word as it is.
+const ADDRESS_LIKE = /[^\s<>"'&;@]+@[^\s<>"'&;@]+\.[^\s<>"'&;@]+/g;
+export const guardAddresses = html => html.replace(/(<script\b[\s\S]*?<\/script>|<!--email_off-->[\s\S]*?<!--\/email_off-->)|(<code\b[^>]*>)([\s\S]*?)(<\/code>)/g,
+    (all, kept, open, body, close) => kept ? all : open + body.replace(/(<!--email_off-->[\s\S]*?<!--\/email_off-->|<[^>]*>)|([^<]+)/g,
+        (piece, tag, text) => tag ? piece : text.replace(ADDRESS_LIKE, '<!--email_off-->$&<!--/email_off-->')) + close);
+
 // ---- search index ---------------------------------------------------------
 
 const unescape = s => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');

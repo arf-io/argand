@@ -118,6 +118,9 @@ func TestCustomComponent(t *testing.T) {
 	node, err := tree.Mount(root, opts, meter)
 	mustOK(t, err)
 	mustOK(t, tree.Tick(1000, MotionFull))
+	if now, err := tree.Time(); must(t, now, err) != 1000 {
+		t.Fatalf("time = %d", now)
+	}
 	deadline, err := tree.NextUpdate()
 	if got := must(t, deadline, err); got != (Deadline{Scheduled: true, At: 1250}) {
 		t.Fatalf("deadline = %+v", got)

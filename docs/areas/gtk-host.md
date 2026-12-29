@@ -35,7 +35,8 @@ record gives the defaults.
 | `title` | empty | UTF-8. |
 | `mode` | DRIVE | MIRROR when another host publishes the tree. |
 | `close` | REPORT | The step reports a close request and the window stays; WINDOW closes it at the end of the step. |
-| `view_only`, `key_release` | input allowed, no releases | |
+| `view_only`, `key_release` | input allowed, no releases | With `key_release` the tree also knows [which keys are down](keys.md). |
+| `fingers` | the first finger is the pointer | Each [finger](fingers.md) is a pointer of its own, numbered on from `pointer_id`, and every pointer says what it is, how hard it is pressed and how far it went. |
 | `size` | 80x24 cells | The initial window; DRIVE then follows the window, at least 1x1. |
 | `cell_width`, `cell_height`, `font_size`, `font_family`, `scale` | 9x19 pixels, 14 pixel "Monospace", 1 | `scale` multiplies cell and font. |
 | `matte`, `motion` | black, full motion | As the terminal host's; the matte's alpha is ignored (the window is opaque). |
@@ -67,6 +68,16 @@ X server makes slow. GTK's `ngl` renderer under the same server gave 20
 frames per second at 200x56 as well. The probe reports the same numbers: `python3 -I tests/consumer/gtk_host.py PROBE speed --speed 5 -- --scene flow --size 200x56`.
 
 On the session's own display (Wayland or X, GTK's default renderer), for one window opened for the measurement and closed: `python3 -I tests/consumer/gtk_host.py PROBE speed --session --speed 5`. It prints the same `SPEED` line. The test suite never runs it. In an optimised build the speed test also asserts the host's own cost per frame (processor time of copying and painting, from the host's counters) stays under 16.7 ms, one frame at 60 a second, at 200x56.
+
+## Links and copying
+
+With `ArgandDispatchPolicy.clipboard` in the policy of a step, what the tree
+copies goes on the desktop's clipboard. The window draws linked text as the
+rest and opens nothing. `argand_frame_next_link` lists the links for a program
+that opens them itself. See [Links and copying](links-and-copy.md).
+
+A [picture](pictures.md) is drawn with characters here, as finely as its
+`sampling` says. The Windows console host does the same.
 
 ## Example
 

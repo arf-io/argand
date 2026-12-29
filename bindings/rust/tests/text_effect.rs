@@ -3,7 +3,9 @@
 mod common;
 
 use argand::raw;
-use argand::{CallbackPhase, NativeError, TextEffectView, Tree};
+use argand::{
+    CallbackPhase, NativeError, TextEffectView, TextExtra, TextLeg, TextPath, TextSparks, Tree,
+};
 use common::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -118,4 +120,93 @@ fn stock_pose_formulas_are_available_to_the_hook() {
     tree.tick(0, raw::ARGAND_MOTION_FULL).unwrap();
     publish(&mut tree, 6, 1);
     assert!(moved.get());
+}
+
+/// The effect and the rows of languages() in tests/consumer/text_path.c.
+#[test]
+fn letters_leave_their_place_and_come_home() {
+    let red = raw::ArgandRgba {
+        red: 255,
+        green: 0,
+        blue: 0,
+        alpha: 255,
+    };
+    let hundred = raw::ArgandTextLeg {
+        duration_us: 100,
+        ..Default::default()
+    };
+    let legs = [
+        TextLeg {
+            options: hundred,
+            glyphs: &["x"],
+            colors: &[red],
+            ..Default::default()
+        },
+        TextLeg {
+            options: hundred,
+            ..Default::default()
+        },
+    ];
+    let mut path = TextPath {
+        legs: &legs,
+        ..Default::default()
+    };
+    path.options.start.offset.x = 4.;
+    path.options.shown = true;
+    let mut bar = TextExtra {
+        glyphs: &["|"],
+        ..Default::default()
+    };
+    bar.options.writes = true;
+    bar.options.offset.x = 6.;
+    let extras = [bar];
+    let mut moving = view("ab", raw::ARGAND_TEXT_REVEAL);
+    moving.options.effect.duration_us = 0;
+    moving.options.preferred.columns = 8;
+    moving.path = path;
+    moving.sparks = TextSparks {
+        options: raw::ArgandTextSparks {
+            count: 1,
+            every: 2,
+            life_us: 100,
+            speed: 0.001,
+            ..Default::default()
+        },
+        glyphs: &["^"],
+        ..Default::default()
+    };
+    moving.extras = &extras;
+    let mut tree = Tree::new().unwrap();
+    let node = tree.mount_text_effect_view(None, DISPLAY, moving).unwrap();
+    for (at, cells) in [
+        (50, ["", "", "", "", "x", "x", "", "|"]),
+        (150, ["", "", "a", "b", "", "", "", "|"]),
+        (250, ["^", "b", "", "", "", "", "", ""]),
+        (300, ["a", "b", "", "", "", "", "", ""]),
+    ] {
+        tree.tick(at, raw::ARGAND_MOTION_FULL).unwrap();
+        publish(&mut tree, 8, 1);
+        row(&tree, 0, &cells);
+    }
+    assert_eq!(
+        tree.next_update(),
+        None,
+        "the view rests once the last spark is out"
+    );
+
+    // An extra without a character, a leg that fades by more than all.
+    let mut empty = view("ab", raw::ARGAND_TEXT_REVEAL);
+    let characterless = [TextExtra::default()];
+    empty.extras = &characterless;
+    assert!(tree.set_text_effect_view(&node, empty).is_err());
+    let faded = [TextLeg {
+        options: raw::ArgandTextLeg {
+            dim: 2.,
+            ..Default::default()
+        },
+        ..Default::default()
+    }];
+    let mut wrong = view("ab", raw::ARGAND_TEXT_REVEAL);
+    wrong.path.legs = &faded;
+    assert!(tree.set_text_effect_view(&node, wrong).is_err());
 }

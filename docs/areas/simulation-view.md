@@ -32,6 +32,16 @@ restored. In a scene document it is the `simulation-view` element.
   (`surface-foam`), a minute to many hours for a day passed over at once,
   also when the view is added to a scene that is a day old. An emitter by `rate` stops after a thousand million
   births.
+- **How many.** `ArgandSimLimits`, and `limits` in a scene, say the most of
+  everything, and zero is the stock value: 64 bodies, 128 rates of a flow, a
+  hull of 128 corners and 252 triangles. Want a whole regatta? Ask for it.
+  Balls are nearly free: 138 of them bobbing on a pool of 1,800 triangles took
+  us 3 milliseconds a step. The water is lifted once for everyone, and then
+  each ball looks for the triangle under it. A hull is measured exactly, to the last bit, and that has a price
+  for each one: with some twenty triangles of water under it, 4 milliseconds a
+  step for a box of 8 corners and 23 for a drum of 128. For 60 frames a second
+  keep hulls few and simple, make the water under them coarse, or lower
+  `steps_per_second`.
 - **Redefinition.** `argand_simulation_set` replaces the definition and keeps
   every element whose id is unchanged; `argand_simulation_set_at` schedules the
   change for a later time.

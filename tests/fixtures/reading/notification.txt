@@ -1,0 +1,3 @@
+alert "Saved" = "The screen is in your library."
+  button "Open"
+  button "OK"

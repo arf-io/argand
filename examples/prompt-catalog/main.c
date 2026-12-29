@@ -365,8 +365,8 @@ static ArgandResult key(Catalog *c, uint32_t code, uint32_t modifiers)
 /* Text and paste events on the scene clock, applied up to the sample time. */
 typedef struct Step { ArgandTimeUs at; bool paste; const char *text; } Step;
 static const Step typing[] = {
-    {0, false, "N"}, {80000, false, "o"}, {160000, false, "c"}, {240000, false, "t"},
-    {400000, true, "urne weather"}, {700000, false, "!"}, {900000, true, " again"},
+    {0, false, "A"}, {80000, false, "r"}, {160000, false, "g"}, {240000, false, "a"},
+    {400000, true, "nd weather"}, {700000, false, "!"}, {900000, true, " again"},
 };
 
 static ArgandResult type(Catalog *c, const Step *steps, size_t count, ArgandTimeUs until)

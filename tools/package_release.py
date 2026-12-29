@@ -19,12 +19,13 @@ GUIDES = (
     "ABI.md", "BINDINGS.md", "COMPATIBILITY.md", "COMPONENT-PROTOCOL.md", "COMPONENTS.md",
     "CONTRACTS.md", "CONTROL-REFERENCE.md", "CUSTOM-COMPONENT.md",
     "PACK-CONTENTS.md", "PACKAGE-DEPENDENCIES.md", "PACKS.md", "PANEL-RECIPES.md", "QUICKSTART.md",
-    "RELEASES.md", "TEXT-RECIPES.md", "WINDOWS-HOST.md", "component-contract.schema.json",
+    "OVER-SSH.md", "RELEASES.md", "TEXT-RECIPES.md", "WINDOWS-HOST.md", "component-contract.schema.json",
     "component-contracts.json", "package-dependencies.json",
 )
 EXAMPLES = ("field-log", "model-bench", "signal-c", "surface-lab")
 ADDITIONAL_REFERENCES = (
     "docs/SCENE.md",
+    "docs/PROJECTS.md",
     "bindings/rust/examples/widget_looks.rs",
 )
 EXTENSIONS = ("GRAPH", "SPATIAL", "SIMULATION", "GPU", "POSIX_HOST", "WEB_HOST", "WINDOWS_HOST")
@@ -74,6 +75,11 @@ def install_consumer_material(source, prefix):
     docs.mkdir(parents=True)
     for name in GUIDES:
         shutil.copyfile(source / "docs" / name, docs / name)
+    # Each component's page, as the catalog names it: a new component brings its own.
+    for component in json.loads((source / "docs/component-contracts.json").read_text(encoding="utf-8"))["components"]:
+        page = component["contract"].partition("#")[0]
+        (material / page).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / page, material / page)
     shutil.copytree(source / "docs/recipes", docs / "recipes")
     for name in EXAMPLES:
         shutil.copytree(source / "examples" / name, material / "examples" / name)

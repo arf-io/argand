@@ -76,7 +76,9 @@ ArgandResult argand_payload_resolve(const ArgandJson *json, uint32_t root, const
  * add subtract multiply divide min max negate abs clamp floor ceil round lerp
  * remap convert. DATA adds literals of any type, {"literal"}, typed paths
  * with "pointer", concat and or not equal if array object lessThan
- * lessOrEqual greaterThan greaterOrEqual, and numeric operators over data.
+ * lessOrEqual greaterThan greaterOrEqual, and numeric operators over data;
+ * {"text": number, "decimals": 0..9} is a number as text, the shortest form
+ * that reads back the same without "decimals", halves away from zero with it.
  * DATA sources are bounded like a payload, without the leaves the host takes:
  * those are the host's to bound. Every intermediate number must
  * stay within +-1e12; any failure fails the whole evaluation. Only "if"

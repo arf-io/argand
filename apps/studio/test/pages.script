@@ -1,9 +1,9 @@
 # size 200x60
 # args pages.argand.json
-# Three pages and a button for each, used in Argand Stage (Tab): a button shows
+# Three pages and a button for each, used in Argand Stage (F2): a button shows
 # its page and hides the other two, of which one is hidden already.
 wait 300
-key tab
+key f2
 wait 300
 dump pages-0.cells
 click-on @from=60 Two

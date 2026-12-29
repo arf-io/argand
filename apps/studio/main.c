@@ -16,9 +16,12 @@
  *   argand-stage FILE --export DIR      write the applications and leave
  *   argand-stage --import SOURCE        open a program in C, Rust, Go, Python or TypeScript as a project
  *                                          (with --export DIR: convert it without opening) */
+#include "connections.h"
+#include "flow.h"
 #include "studio.h"
 
 #include <argand/scene_graph.h>
+#include <argand/scene_project.h>
 #include <argand/scene_simulation.h>
 #include <argand/scene_spatial.h>
 
@@ -33,8 +36,8 @@ static void frame(void *user, ArgandTimeUs now, ArgandCellSize size)
 {
     /* The colours of a screen are kept whole, but a terminal that says it shows fewer is sent fewer: said once. */
     static bool told;
-    if (!told && !ak_app_truecolor())
-        studio_status(user, false, "This terminal says it does not show true colour, so fewer colours are drawn. If it does: --color truecolor.");
+    if (!told && !argand_kit_app_truecolor())
+        studio_status(user, false, "This terminal shows fewer colours, so fewer are drawn. If it does show them all: F8, or --color truecolor.");
     told = true;
     studio_frame(user, now, size);
 }
@@ -95,7 +98,7 @@ static int check_starters(Studio *studio)
     for (int i = 0; i < starter_count(); ++i) {
         const Starter *starter = starter_at(i);
         Project project;
-        project_init(&project, "check", 96, 28, i % AK_STORY_COUNT);
+        project_init(&project, "check", 96, 28, i % ARGAND_KIT_STORY_COUNT);
         Piece *piece = project_add(&project, starter->op, "{}", 2, 2, starter->w, starter->h);
         char *fields = starter_resolve(starter->fields, project.story, piece->id);
         piece_set_fields(piece, fields);
@@ -186,7 +189,7 @@ static char *frame_text(ArgandScene *scene, double seconds, int columns, int row
 {
     const ArgandFrame *frame;
     if (argand_scene_advance(scene, (ArgandTimeUs)(seconds * 1e6), ARGAND_MOTION_FULL) != ARGAND_RESULT_OK ||
-        ak_scene_render(scene, (ArgandCellSize){(uint32_t)columns, (uint32_t)rows}, &frame) != ARGAND_RESULT_OK) return NULL;
+        argand_kit_scene_render(scene, (ArgandCellSize){(uint32_t)columns, (uint32_t)rows}, &frame) != ARGAND_RESULT_OK) return NULL;
     SjBuffer out = {0};
     for (int y = 0; y < rows; ++y)
         for (int x = 0; x < columns; ++x) {
@@ -215,7 +218,7 @@ static int check_packs(Studio *studio)
         char problem[400] = "";
         int drawn_most = 0;
         for (int pass = 0; pass < 2 && ok; ++pass) {
-            const int story = pass ? (i + 3) % AK_STORY_COUNT : i % AK_STORY_COUNT;
+            const int story = pass ? (i + 3) % ARGAND_KIT_STORY_COUNT : i % ARGAND_KIT_STORY_COUNT;
             project_clear(&studio->project);
             project_init(&studio->project, "check", 120, 40, story);
             studio->selected = studio->resource = -1;
@@ -684,7 +687,7 @@ static bool joined_is(const Form *form, int row, char part, const char *want, in
         const Segment *segment = &form->segments[k];
         if (segment->row != row || segment->part != part) continue;
         used += (size_t)snprintf(got + used, sizeof got - used, "%s%s", used && !segment->glued ? " " : "", segment->text);
-        const int right = segment->x + ak_measure(segment->text, 0);
+        const int right = segment->x + argand_kit_measure(segment->text, 0);
         if (right > *widest) *widest = right;
         if (right > limit) return false;
     }
@@ -1020,19 +1023,84 @@ static int check_choices(Studio *studio, const char *tdf, const char *otf)
     return tally.refused ? 1 : 0;
 }
 
+/* The cells of a frame in a file, or why not. */
+static bool cells_to(const Studio *studio, const ArgandFrame *frame, const char *path)
+{
+    if (frame && argand_kit_dump_frame(frame, (ArgandRgba){0, 0, 0, 255}, path)) return true;
+    fprintf(stderr, "%s: cannot write %s\n", studio->project.name, path);
+    return false;
+}
+
+/* A project by the player that exported programs of several screens have in them, without a terminal: frame k at
+ * round(k * 1e6 / fps) microseconds, up to seconds or, when that is negative, to the last line of the file of events
+ * (docs/PROJECTS.md). A program exported from it, given the same --events, --seconds, --fps and --dump, writes the
+ * same cells. The file says what a webhook or an answer brought; nothing is listened to or asked. */
+static int play_project(const Studio *studio, const char *events, double seconds, double fps, const char *path)
+{
+    const char *name = studio->project.name;
+    char why[240] = "", *text = project_screens_document(&studio->project);
+    ArgandSceneProject *player = text ? stage_player(text, why, sizeof why) : NULL;
+    free(text);
+    if (!player) { fprintf(stderr, "%s: refused: %s\n", name, why[0] ? why : "out of memory"); return 1; }
+    bool ok = true;
+    if (events) {
+        size_t count = 0;
+        bool there;
+        char *lines = argand_kit_file_read(events, (size_t)16 << 20, &count, &there);
+        ok = lines != NULL;
+        if (!ok) fprintf(stderr, "%s: cannot read %s\n", name, events);
+        else if (argand_scene_project_script(player, (ArgandByteView){lines, count}) != ARGAND_RESULT_OK) {
+            fprintf(stderr, "%s: %s: %s\n", name, events, argand_scene_project_error(player));
+            ok = false;
+        }
+        free(lines);
+    }
+    const ArgandTimeUs end = (ArgandTimeUs)((seconds < 0.0 ? 0.0 : seconds) * 1e6 + 0.5);
+    const ArgandFrame *frame = NULL;
+    for (unsigned k = 0; ok; ++k) {
+        const ArgandTimeUs now = (ArgandTimeUs)((double)k * 1e6 / fps + 0.5);
+        if (seconds >= 0.0 && now > end) break;
+        if (argand_scene_project_advance(player, now, ARGAND_MOTION_FULL) != ARGAND_RESULT_OK ||
+            argand_scene_project_render(player, &frame, NULL) != ARGAND_RESULT_OK) {
+            fprintf(stderr, "%s: at %.3f s: %s\n", name, (double)now / 1e6, argand_scene_project_error(player));
+            ok = false;
+        }
+        while (ok) {
+            ArgandByteView wanted;
+            bool present = false;
+            if (argand_scene_project_script_dump(player, &wanted, &present) != ARGAND_RESULT_OK || !present) break;
+            char to[4200];
+            snprintf(to, sizeof to, "%.*s", (int)wanted.count, (const char *)wanted.data);
+            ok = cells_to(studio, frame, to);
+        }
+        ArgandSceneProjectEvent event;
+        for (bool present = true; ok && present;)
+            if (argand_scene_project_next_event(player, &event, &present) != ARGAND_RESULT_OK) break;
+        if (seconds < 0.0 && !argand_scene_project_script_left(player)) break;
+    }
+    if (ok && path) ok = cells_to(studio, frame, path);
+    argand_scene_project_destroy(player);
+    return ok ? 0 : 1;
+}
+
 /* The project as the stage plays it, without a terminal: frame k at
  * round(k * 1e6 / fps) microseconds, up to seconds, its live data run
  * before each advance with its clock at midnight, 1 January 1970, plus the
  * scene's time, and the last frame of the scene,
  * at the screen's size, written to path. An exported program given the
  * same --seconds, --fps and --dump writes the same cells.
- *   argand-stage (FILE | --sample NAME) --scene-dump PATH [--scene-seconds S] [--scene-fps N] */
-static int play_dump(Studio *studio, double seconds, double fps, const char *path)
+ * One of several screens, and any with a file of events, is played by the player above.
+ *   argand-stage (FILE | --sample NAME) (--scene-dump PATH | --events FILE) [--scene-seconds S] [--scene-fps N] */
+static int play_dump(Studio *studio, const char *events, double seconds, double fps, const char *path)
 {
-    if (!(seconds >= 0.0 && seconds <= 3600.0) || !(fps >= 1.0 && fps <= 1000.0)) {
+    const bool player = events || studio->project.screen_count > 1;
+    if (seconds < 0.0 && !events) seconds = 4.0;
+    if (fps == 0.0) fps = player ? 60.0 : 30.0;
+    if (!(seconds <= 3600.0) || !(fps >= 1.0 && fps <= 1000.0)) {
         fprintf(stderr, "argand-stage: --scene-seconds is 0 to 3600 and --scene-fps 1 to 1000\n");
         return 2;
     }
+    if (player) return play_project(studio, events, seconds, fps, path);
     stage_pin_clock(true);
     studio->playhead = 0.0;
     studio->scene_error[0] = 0;
@@ -1050,7 +1118,7 @@ static int play_dump(Studio *studio, double seconds, double fps, const char *pat
             return 1;
         }
     }
-    if (!ak_dump_frame(studio->frame, (ArgandRgba){0, 0, 0, 255}, path)) { fprintf(stderr, "cannot write %s\n", path); return 1; }
+    if (!argand_kit_dump_frame(studio->frame, (ArgandRgba){0, 0, 0, 255}, path)) { fprintf(stderr, "cannot write %s\n", path); return 1; }
     return 0;
 }
 
@@ -1068,9 +1136,17 @@ static const char usage[] =
     "  --library FOLDER        keep screens there instead of the usual library\n"
     "  --export FOLDER         write the programs of the screen there and leave; what is there is replaced\n"
     "  --scene-dump FILE       draw the screen without a window and write its cells\n"
-    "  --scene-seconds N       at this time, 4 if not given;  --scene-fps N  at this rate, 30 if not given\n"
+    "  --scene-seconds N       at this time, 4 if not given;  --scene-fps N  at this rate, 30 if not given,\n"
+    "                          60 for several screens or with --events, as in the programs\n"
+    "  --events FILE           with keys, clicks, values and answers at their times, and frames written where it asks\n"
+    "  --mock                  make up the data that connections would bring;  --seed N  other values, the same for the\n"
+    "                          same number;  --case NAME  an awkward case, such as empty, missing or late\n"
     "\n"
-    "  --size CxR              the size without a terminal;  --fps N  frames a second;  --color mono|indexed|truecolor\n"
+    "  --size CxR              the size without a terminal;  --fps N  frames a second\n"
+    "  --color auto|truecolor|256|16|none  the colours for the terminal; without it auto: all of them, unless the\n"
+    "                          terminal is known to show fewer;  F8 changes it while the Studio runs;  ARGAND_COLORS too\n"
+    "  --tab on|off            off: Tab does in each place what it did before;  --focus-mark calm|strong|fill|none\n"
+    "  --finger PIXELS         how large a key named on the screen is for a finger, 44 if not given;  1  as it is drawn\n"
     "  --reduced               less motion;  --help  this\n"
     "  --serve [HOST:PORT]     show it in a browser too;  --web-only [HOST:PORT]  in a browser alone\n"
     "  --tui  --gui            in the terminal, or in a window where the build has one\n"
@@ -1078,13 +1154,14 @@ static const char usage[] =
     "\n"
     "  --starters  --preview FOLDER  --check-packs  --check-looks  --check-examples  --check-fields  --check-ops\n"
     "  --check-layout  --check-choices  --check-dropped  --check-open FILE  --check-submission FILE\n"
+    "  --check-screens  --check-saved FILE  --check-document FILE\n"
     "  --check-gallery CATALOGUE\n"
     "                          for building and testing it\n";
 
-/* The options the kit takes itself (ak_run.c): 1 with a value, -1 where the value may be left out. */
+/* The options the kit takes itself (kit_run.c): 1 with a value, -1 where the value may be left out. */
 static const struct { const char *name; int value; } kit_options[] = {
-    {"--size", 1}, {"--script", 1}, {"--dump", 1}, {"--record", 1}, {"--fps", 1}, {"--seconds", 1}, {"--color", 1},
-    {"--serve", -1}, {"--web-only", -1}, {"--reduced", 0}, {"--tui", 0}, {"--gui", 0},
+    {"--size", 1}, {"--script", 1}, {"--dump", 1}, {"--record", 1}, {"--fps", 1}, {"--seconds", 1}, {"--color", 1}, {"--pictures", 1}, {"--behind", 1},
+    {"--serve", -1}, {"--web-only", -1}, {"--tab", 1}, {"--focus-mark", 1}, {"--finger", 1}, {"--reduced", 0}, {"--tui", 0}, {"--gui", 0},
 };
 
 /* How many arguments a kit option and its value are; 0 when it is none of them. */
@@ -1098,8 +1175,8 @@ static int kit_option(int argc, char **argv, int i)
 /* Why an argument was not taken, on stderr. */
 static int not_taken(const char *argument)
 {
-    static const char *const valued[] = {"--check-open", "--check-gallery", "--check-submission", "--preview", "--export", "--sample", "--import", "--library",
-                                         "--scene-dump", "--scene-seconds", "--scene-fps"};
+    static const char *const valued[] = {"--check-open", "--check-saved", "--check-document", "--check-gallery", "--check-submission", "--preview", "--export", "--sample", "--import", "--library",
+                                         "--scene-dump", "--scene-seconds", "--scene-fps", "--events", "--seed", "--case"};
     for (size_t k = 0; k < sizeof valued / sizeof valued[0]; ++k)
         if (!strcmp(argument, valued[k])) { fprintf(stderr, "argand-stage: %s needs a value; --help lists the options\n", argument); return 2; }
     if (argument[0] == '-') fprintf(stderr, "argand-stage: there is no option %s; --help lists them\n", argument);
@@ -1117,19 +1194,43 @@ static bool amount(const char *text, double least, double *out)
     return true;
 }
 
+static bool seeded(const char *text, unsigned *out)
+{
+    const size_t digits = strspn(text, "0123456789");
+    const unsigned long long seed = digits && !text[digits] && digits <= 10 ? strtoull(text, NULL, 10) : 0;
+    if (seed < 1 || seed > UINT32_MAX) { fprintf(stderr, "argand-stage: --seed is 1 to 4294967295, not %s\n", text); return false; }
+    *out = (unsigned)seed;
+    return true;
+}
+
+static bool cased(const char *name)
+{
+    int count;
+    (void)flow_case_at("", &count);
+    for (int i = 0; i < count; ++i) if (!strcmp(flow_case_name(i), name)) return true;
+    fprintf(stderr, "argand-stage: there is no case %s of mock data; there are", name);
+    for (int i = 0; i < count; ++i) fprintf(stderr, "%s %s", i ? "," : "", flow_case_name(i));
+    fprintf(stderr, "\n");
+    return false;
+}
+
 int main(int argc, char **argv)
 {
     static Studio studio;
     const char *file = NULL, *export_to = NULL, *sample = NULL, *library = NULL, *import = NULL;
-    bool starters = false, fields = false, layout = false, choices = false, packs = false, examples = false, looks = false, ops = false, dropped = false;
+    bool starters = false, fields = false, layout = false, choices = false, packs = false, examples = false, looks = false, ops = false, dropped = false, screens = false;
     const char *examples_export = NULL;
-    const char *tdf = NULL, *otf = NULL, *check_open = NULL, *play_to = NULL, *gallery = NULL;
-#ifndef AK_WEB_PAGE
+    const char *tdf = NULL, *otf = NULL, *check_open = NULL, *check_saved = NULL, *check_document = NULL, *play_to = NULL, *events = NULL, *gallery = NULL;
+#ifndef ARGAND_KIT_WEB_PAGE
     const char *submission = NULL, *preview = NULL;
 #endif
-    double play_seconds = 4.0, play_fps = 30.0;
+    double play_seconds = -1.0, play_fps = 0.0;   /* 0: the usual rate */
+    bool mock = false;
+    unsigned seed = 0;
+    const char *which = NULL;
     for (int i = 1; i < argc; ++i) {
         const int kit = kit_option(argc, argv, i);
+        if (!strcmp(argv[i], "--script") || !strcmp(argv[i], "--dump") || !strcmp(argv[i], "--record")) argand_kit_app_no_screen();
         if (kit) { i += kit - 1; continue; }
         if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { fputs(usage, stdout); return 0; }
         if (!strcmp(argv[i], "--starters")) starters = true;
@@ -1143,9 +1244,12 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--check-ops")) ops = true;
         else if (!strcmp(argv[i], "--check-layout")) layout = true;
         else if (!strcmp(argv[i], "--check-dropped")) dropped = true;
+        else if (!strcmp(argv[i], "--check-screens")) screens = true;
         else if (!strcmp(argv[i], "--check-open") && i + 1 < argc) check_open = argv[++i];
+        else if (!strcmp(argv[i], "--check-saved") && i + 1 < argc) check_saved = argv[++i];
+        else if (!strcmp(argv[i], "--check-document") && i + 1 < argc) check_document = argv[++i];
         else if (!strcmp(argv[i], "--check-gallery") && i + 1 < argc) gallery = argv[++i];
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
         else if (!strcmp(argv[i], "--check-submission") && i + 1 < argc) submission = argv[++i];
         else if (!strcmp(argv[i], "--preview") && i + 1 < argc) preview = argv[++i];
 #endif
@@ -1158,26 +1262,36 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--import") && i + 1 < argc) import = argv[++i];
         else if (!strcmp(argv[i], "--library") && i + 1 < argc) library = argv[++i];
         else if (!strcmp(argv[i], "--scene-dump") && i + 1 < argc) play_to = argv[++i];
+        else if (!strcmp(argv[i], "--events") && i + 1 < argc) events = argv[++i];
+        else if (!strcmp(argv[i], "--mock")) mock = true;
+        else if (!strcmp(argv[i], "--seed") && i + 1 < argc) { if (!seeded(argv[++i], &seed)) return 2; mock = true; }
+        else if (!strcmp(argv[i], "--case") && i + 1 < argc) { if (!cased(argv[++i])) return 2; which = argv[i]; mock = true; }
         else if (!strcmp(argv[i], "--scene-seconds") && i + 1 < argc) { if (!amount(argv[++i], 0.0, &play_seconds)) return 2; }
         else if (!strcmp(argv[i], "--scene-fps") && i + 1 < argc) { if (!amount(argv[++i], 1.0, &play_fps)) return 2; }
         else if (argv[i][0] != '-' && !file && strstr(argv[i], ".json")) file = argv[i];
         else return not_taken(argv[i]);
     }
+    if (starters || looks || packs || examples || fields || ops || layout || choices || dropped || screens || check_open || check_saved || check_document || gallery || export_to || play_to || events) argand_kit_app_no_screen();
+#ifndef ARGAND_KIT_WEB_PAGE
+    if (submission) argand_kit_app_no_screen();
+#endif
 
     /* The vocabulary comes from a scene with everything registered. */
     stage_rebuild(&studio);
-    project_init(&studio.project, "Untitled", 96, 28, AK_STORY_DESERT);
+    project_init(&studio.project, "Untitled", 96, 28, ARGAND_KIT_STORY_DESERT);
     stage_rebuild(&studio);
     if (!studio.scene || !vocab_load(studio.scene)) {
         fprintf(stderr, "argand-stage: the scene registry did not load\n");
         return 1;
     }
+    if (screens) return check_screens();
+    if (check_saved || check_document) return check_file(check_saved ? check_saved : check_document, !check_saved);
     if (starters) return check_starters(&studio);
     if (looks) return check_looks(&studio);
     if (packs) return check_packs(&studio);
     if (examples) return check_examples(&studio, examples_export);
     if (gallery) return check_gallery(&studio, gallery);
-#ifndef AK_WEB_PAGE
+#ifndef ARGAND_KIT_WEB_PAGE
     if (submission) return submission_check(&studio, submission, preview);
 #endif
     if (check_open) {
@@ -1258,35 +1372,45 @@ int main(int argc, char **argv)
     if (import) {
         if (!studio_import(&studio, import)) { fprintf(stderr, "argand-stage: %s\n", studio.status); return 1; }
         /* Converting or playing without a window: what was read goes to the output. */
-        if (export_to || play_to) fputs(studio.import_report ? studio.import_report : "", stdout);
+        if (export_to || play_to || events) fputs(studio.import_report ? studio.import_report : "", stdout);
+    }
+    if (mock) {
+        if (!mock_covers(&studio.project)) {
+            fprintf(stderr, "argand-stage: %s has nothing to make up: no shared data of it comes from a connection, and none that its program sets says how it moves\n", studio.project.name);
+            return 1;
+        }
+        if (!mock_say(&studio.project, true, seed, which)) return 1;
+        studio.rebuild = true;
     }
     if (export_to) {
-        char message[900];
-        const bool ok = codegen_export(&studio.project, export_to, message, sizeof message);
+        char message[1100];
+        /* A program that starts with mock data is asked for in so many words. */
+        const bool ok = codegen_export_as(&studio.project, mock, export_to, message, sizeof message);
         fprintf(ok ? stdout : stderr, "%s\n", message);
         return ok ? 0 : 1;
     }
-    if (play_to) return play_dump(&studio, play_seconds, play_fps, play_to);
+    if (play_to || events) return play_dump(&studio, events, play_seconds, play_fps, play_to);
     history_push(&studio.history, &studio.project);
-    ak_story_set(studio.project.story, 0);
+    argand_kit_story_set(studio.project.story, 0);
 
     if (argand_tree_create(NULL, &studio.tree) != ARGAND_RESULT_OK) return 1;
     ArgandNodeId shell;
-    if (ak_shell_mount(studio.tree, &shell) != ARGAND_RESULT_OK) return 1;
-    studio.sky = ak_sky_mount(studio.tree, shell, NULL);
+    if (argand_kit_shell_mount(studio.tree, &shell) != ARGAND_RESULT_OK) return 1;
+    studio.sky = argand_kit_sky_mount(studio.tree, shell, NULL);
     if (!studio.sky || !studio_mount(&studio, shell)) return 1;
-    ak_sky_energy(studio.sky, 0.55, 0);
+    argand_kit_sky_energy(studio.sky, 0.55, 0);
 
-    const AkAppOptions options = {.name = "Argand Stage", .tree = studio.tree, .matte = ak_now()->ink,
-                                  .frame = frame, .user = &studio, .size = {170, 50}};
-    const int status = ak_app_run(&options, &argc, argv);
-    if (studio.colors.paints && getenv("AK_SCRIPT_TRACE")) fprintf(stderr, "colour picker: %u paints\n", studio.colors.paints);
+    const ArgandKitAppOptions options = {.name = "Argand Stage", .tree = studio.tree, .matte = argand_kit_now()->ink,
+                                         .frame = frame, .user = &studio, .size = {170, 50}};
+    const int status = argand_kit_app_run(&options, &argc, argv);
+    if (studio.colors.paints && getenv("ARGAND_KIT_SCRIPT_TRACE")) fprintf(stderr, "colour picker: %u paints\n", studio.colors.paints);
     colors_free(&studio.colors);
     argand_tree_destroy(studio.tree);
-    ak_sky_free(studio.sky);
+    argand_kit_sky_free(studio.sky);
     if (studio.scene) argand_scene_destroy(studio.scene);
     project_clear(&studio.project);
     history_clear(&studio.history);
+    several_free(&studio);
     free(studio.drag_state);
     vocab_free();
     free(studio.code);

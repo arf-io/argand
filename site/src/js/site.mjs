@@ -5,6 +5,7 @@ import {Front} from './front.mjs';
 import {Console} from './console.mjs';
 import {tray} from './downloads.mjs';
 import {demo} from './demo.mjs';
+import {Letters, drawn} from './letters.mjs';
 
 // Before any stage starts, so that what starting says is heard too. The
 // Gallery's Logbook reads it; nothing of it is stored or sent.
@@ -13,15 +14,18 @@ const heard = new Console().listen(window);
 const here = new URL('.', import.meta.url);          // .../js/
 const root = new URL('..', here);                    // the site's root
 const VERSIONS = /*VERSIONS*/{};                     // filled by the build: a hash of each program's content
+const SIZES = /*SIZES*/{};                           // and how many bytes each is, unpacked
 const wasm = name => new URL(`wasm/${name}.wasm${VERSIONS[name] ? `?v=${VERSIONS[name]}` : ''}`, root).href;
 
 const number = (el, name, fallback) => (el.dataset[name] === undefined ? fallback : Number(el.dataset[name]));
 
 // A stage element:
 //   <div class="stage" data-app="gallery" data-args='["--exhibit","orrery"]'
-//        data-keys="focus|page|none" data-wheel="focus|always|never" data-tab
-//        data-cell="9" data-columns="170" data-rows="50" data-min-columns="132"
-//        data-demo="studio"><canvas></canvas><p class="poster">…</p></div>
+//        data-keys="focus|page|none" data-wheel="focus|always|never" data-tab="off"
+//        data-finger="44" data-cell="9" data-columns="170" data-rows="50" data-min-columns="132"
+//        data-letters="letters" data-demo="studio"><canvas></canvas><p class="poster">…</p></div>
+// data-tab="off" keeps Tab out of the application: it goes past it (host.mjs, Stage).
+// data-finger is how large a hint of a key is for a finger, in pixels; "1": as large as it is drawn.
 // It starts when it nears the viewport and runs while it is on screen.
 // A stage that only demonstrates (Argand Stage on the front page) takes no keys
 // and no wheel, and the page lays a link over it that opens the application
@@ -42,7 +46,7 @@ async function start(el) {
             else window.location.href = url.href;
         };
         if (el.dataset.app === 'front') {
-            el.stage = await Front.start(el, {front: wasm('front'), play: wasm('play'), studio: wasm('studio'), parts: new URL(`parts.json${VERSIONS.parts ? `?v=${VERSIONS.parts}` : ''}`, root).href}, {open, log: (fd, line) => console.debug(`[front] ${line}`)});
+            el.stage = await Front.start(el, {sizes: Object.fromEntries(Object.entries(SIZES).map(([name, bytes]) => [wasm(name), bytes])), front: wasm('front'), play: wasm('play'), studio: wasm('studio'), parts: new URL(`parts.json${VERSIONS.parts ? `?v=${VERSIONS.parts}` : ''}`, root).href}, {open, log: (fd, line) => console.debug(`[front] ${line}`)});
             el.dataset.state = 'running';
             return;
         }
@@ -61,16 +65,20 @@ async function start(el) {
             },
             open,
         });
+        // The control of that id is the size of the letters (letters.mjs).
+        const letters = el.dataset.letters ? new Letters(document.getElementById(el.dataset.letters), document.getElementById(`${el.dataset.letters}-hint`)) : null;
         const stage = new Stage(canvas, app, {
             cell: number(el, 'cell', 9),
             columns: number(el, 'columns', 0), rows: number(el, 'rows', 0),
             minColumns: number(el, 'minColumns', 40), minRows: number(el, 'minRows', 12),
-            keys: el.dataset.keys ?? 'focus', wheel: el.dataset.wheel ?? 'focus', tab: el.dataset.tab !== undefined,
+            keys: el.dataset.keys ?? 'focus', wheel: el.dataset.wheel ?? 'focus', tab: el.dataset.tab !== 'off', finger: number(el, 'finger', 44),
+            grid: letters?.grid,
             onquit: el.dataset.quit ? () => { window.location.href = new URL(el.dataset.quit, root).href; } : null,
         });
         el.stage = stage;
         if (el.dataset.app === 'studio') fonts = tdfiglet(app, files);
         el.dataset.state = 'running';
+        letters?.rule(stage, el);
         if (el.dataset.tray) tray(document.getElementById(el.dataset.tray), files, {back: () => canvas.focus({preventScroll: true})});
         if (el.dataset.models) models(el, app, files, document.getElementById(el.dataset.models));
         if (el.dataset.demo) demo(stage, el);
@@ -121,19 +129,6 @@ function tdfiglet(app, files) {
     };
 }
 
-// Resolves when the stage has drawn this many more frames.
-export function drawn(stage, frames) {
-    return new Promise(resolve => {
-        const before = stage.options.onframe;
-        stage.options.onframe = frame => {
-            before?.(frame);
-            if (--frames > 0) return;
-            stage.options.onframe = before;
-            resolve();
-        };
-    });
-}
-
 // Files of one's own: a file picked, or dropped on the stage, is written into
 // the application's files and its path pasted into Argand Stage, as a terminal
 // pastes the path of a file dragged onto it. A Wavefront OBJ file goes under
@@ -142,8 +137,9 @@ export function drawn(stage, frames) {
 // again; a screen saved to the library carries its model with it. A program
 // in C, Rust, Go, Python or TypeScript, or a design (.json), goes under
 // /imports and Argand Stage opens it as a project, reading it without running
-// it. Any other file goes under /files: the row of the desk that asks for one
-// takes it, or Argand Stage says that nothing does. Nothing leaves the browser.
+// it. Any other file goes under /files: a picture (PNG, JPEG or GIF) becomes a
+// Picture on the screen, the row of the desk that asks for a file takes one of
+// its kind, or Argand Stage says that nothing does. Nothing leaves the browser.
 const LAST = 'argand-studio-last-model';
 const PROGRAM = /\.(c|h|rs|go|py|ts|mts|tsx|json)$/i;
 // Argand Stage says how large a file may be; more than this is not read for it to say so.

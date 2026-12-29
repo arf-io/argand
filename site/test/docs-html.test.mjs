@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {renderMarkdown} from '../markdown.mjs';
-import {decorateCode, sections, searchIndex, textOf, languageLabel} from '../docs-html.mjs';
+import {decorateCode, guardAddresses, sections, searchIndex, textOf, languageLabel, withinSite} from '../docs-html.mjs';
 
 const doc = md => decorateCode(renderMarkdown(md).html);
 
@@ -53,4 +53,28 @@ test('the search index lists every page with its sections, whole', () => {
     assert.equal(page.s[1][2].length, 3999);
     assert.equal(sections(html, 100)[1][2].length, 100);
     assert.equal(languageLabel('PY'), 'Python');
+});
+
+test('a link to the site by its own full address is a link within the site, and no other link changes', () => {
+    const at = 'https://argand.dev/', to = (href, up = '../../') => withinSite(href, at, up);
+    assert.equal(to('https://argand.dev/'), '../../');
+    assert.equal(to('https://argand.dev'), '../../');
+    assert.equal(to('https://argand.dev/', ''), './');
+    assert.equal(to('https://argand.dev/docs/components/#tables'), '../../docs/components/#tables');
+    assert.equal(to('https://argand.dev/gallery/', '../'), '../gallery/');
+    for (const other of ['https://argand.development/', 'http://argand.dev.example/', 'https://github.com/arf-io/argand', '../../README.md', '#top', 'QUICKSTART.md', 'https://example.org/?to=https://argand.dev/'])
+        assert.equal(to(other), other);
+});
+
+test('a word like an e-mail address in code carries the marks that leave it as it is', () => {
+    const on = '<!--email_off-->', off = '<!--/email_off-->', marked = guardAddresses('<p><code>go run example.com/tool@v1.2.3</code></p>');
+    assert.equal(marked, `<p><code>go run ${on}example.com/tool@v1.2.3${off}</code></p>`);
+    assert.equal(guardAddresses(marked), marked, 'marked once');
+    assert.equal(textOf(marked), 'go run example.com/tool@v1.2.3', 'what is read and searched is the word alone');
+    assert.equal(guardAddresses('<pre><code class="language-sh"><span class="k">npm</span> i a@1.2.3 b@4.5\n</code></pre>'),
+        `<pre><code class="language-sh"><span class="k">npm</span> i ${on}a@1.2.3${off} ${on}b@4.5${off}\n</code></pre>`);
+    // Not a word like an address, not in code, in a tag, or in a script: all as it was.
+    for (const same of ['<code>@decorator</code>', '<code>a @ b.c</code>', '<code>user@host</code>', '<p>someone@example.org</p>', '<code><a href="x@y.z">x</a></code>',
+                        '<script>const s = "<code>a@b.c</code>";</script>', '<code></code>'])
+        assert.equal(guardAddresses(same), same);
 });

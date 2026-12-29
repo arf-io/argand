@@ -144,13 +144,19 @@ In a scene document, a `panel-mesh` item names one with `transition` in
 place of `formula` and gives its options in `transitionOptions`
 (`seed`, `geometry`, `phase`, `durationUs`, `repeatUs`, `visibility`,
 `shape`, `width`, `height`, `overshoot`, `bend`, `scatter`, `anchorX`,
-`anchorY`, `folds`, `alpha`, `position`, `yaw`, `pitch`, `roll`, and
+`anchorY`, `folds`, `alpha`, `settle`, `position`, `yaw`, `pitch`, `roll`, and
 `camera` with `position`, `yaw`, `pitch`, `roll`, `fov`, `near`, `far`,
 `projection`, `exact` and `screen`). The element's `clock` (microseconds)
 runs the transition over `durationUs` with smoothstep easing, entering or
 exiting by `phase`; `visibility` holds it still instead. The transition
 sizes its own grid, so the item's `columns`, `rows` and `seam` belong to
 `formula`; giving both `formula` and `transition` is refused.
+
+The pockets and `circle-bloom` cut the window by whole quads of the mesh, and
+the quads at the cut are half seen through until the last frame fills them.
+`settle` (0 to 1, zero is that) fills them little by little instead, over that
+much of the way at its end: with 0.06 and smoothstep easing it is about the last
+tenth of the time.
 
 ```json
 {"op": "panel-mesh", "id": "window", "clock": {"expression": {"time": "us"}},

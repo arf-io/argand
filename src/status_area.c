@@ -1,6 +1,8 @@
+#include <argand/focus.h>
 #include <argand/notification.h>
 
 #include "controls_internal.h"
+#include "reading_internal.h"
 
 #include <math.h>
 #include <string.h>
@@ -331,17 +333,26 @@ static ArgandResult paint_area(const void *value, ArgandPaintContext *paint, Arg
     return r;
 }
 
-static Message *find_action(Area *a, ArgandLocalPosition p, size_t *which, ArgandCellSize size)
+/* Where the messages that show lie, and after each one its actions, in the order they are painted. Without an action it is
+ * the message itself, which scrolling moves about. What visit answers ends the walk unless it is OK. */
+typedef ArgandResult (*AreaVisit)(void *user, const Message *message, const Action *action, ArgandCellRect rect);
+
+static ArgandResult walk_area(const Area *a, ArgandCellSize size, AreaVisit visit, void *user)
 {
     const ArgandStatusAreaOptions *o = &a->options;
     const int64_t pad = (int64_t)o->padding + (o->framed ? 1 : 0);
     const int64_t iw = (int64_t)size.columns - 2 * pad, ih = (int64_t)size.rows - 2 * pad;
+    if (iw < 1 || ih < 1) return ARGAND_RESULT_OK;
     int64_t order = 0;
     for (size_t k = 0; k < a->count; ++k) {
-        Message *m = &a->messages[k];
+        const Message *m = &a->messages[k];
         if (m->state != ARGAND_STATUS_SHOWN) continue;
         const int64_t row0 = o->layout == ARGAND_STATUS_DIRECT ? m->position.y : order;
-        const uint32_t lines = text_rows((ArgandByteView){m->text,m->bytes},(uint32_t)(iw > 0 ? iw : 1));
+        const uint32_t lines = text_rows((ArgandByteView){m->text,m->bytes},(uint32_t)iw);
+        if (row0 < ih && row0 + lines > 0) {
+            const ArgandResult result = visit(user,m,NULL,(ArgandCellRect){{(int32_t)pad,(int32_t)(pad + row0)},{(uint32_t)iw,lines}});
+            if (result != ARGAND_RESULT_OK) return result;
+        }
         int64_t action_row = row0 + lines, action_col = 0, action_height = 0;
         for (size_t b = 0; b < m->action_count; ++b) {
             const int64_t count = (int64_t)cluster_count((ArgandByteView){m->actions[b].label,m->actions[b].bytes});
@@ -350,14 +361,57 @@ static Message *find_action(Area *a, ArgandLocalPosition p, size_t *which, Argan
             const int64_t height = 2 + (count + width - 3) / (width - 2);
             if (action_col && action_col + width > iw) { action_row += action_height; action_col = 0; action_height = 0; }
             if (action_row + height > ih) continue;
-            const int64_t bx = pad + action_col, by = pad + action_row;
-            if (p.x >= bx && p.x < bx + width && p.y >= by && p.y < by + height) { *which = b; return m; }
+            const ArgandResult result = visit(user,m,&m->actions[b],(ArgandCellRect){{(int32_t)(pad + action_col),(int32_t)(pad + action_row)},
+                                                                                     {(uint32_t)width,(uint32_t)height}});
+            if (result != ARGAND_RESULT_OK) return result;
             action_col += width + 1;
             if (height > action_height) action_height = height;
         }
         order += (m->action_count ? action_row + action_height - row0 : (int64_t)lines) + o->margin;
     }
-    return NULL;
+    return ARGAND_RESULT_OK;
+}
+
+/* Tab goes over the buttons that can still be pressed. The area by itself does nothing, so it is no place for it. */
+typedef struct Buttons { ArgandPaintContext *paint; } Buttons;
+
+static ArgandResult button_stop(void *user, const Message *message, const Action *action, ArgandCellRect rect)
+{
+    if (!action || action->used) return ARGAND_RESULT_OK;
+    return argand_paint_stop(((Buttons *)user)->paint,&(ArgandFocusStop){.bounds=rect,.id=(int32_t)(message->id & INT32_MAX),
+                                                                         .data=(int32_t)(action - message->actions)});
+}
+
+static ArgandResult paint_with_stops(const void *value, ArgandPaintContext *paint, ArgandCellSize size)
+{
+    ArgandResult r = paint_area(value,paint,size);
+    if (r == ARGAND_RESULT_OK) r = argand_paint_stop(paint,&(ArgandFocusStop){.bounds={{0,0},size},.kind=ARGAND_STOP_COVER});
+    return r == ARGAND_RESULT_OK ? walk_area(value,size,button_stop,&(Buttons){paint}) : r;
+}
+
+typedef struct ActionAt { ArgandLocalPosition point; const Message *message; const Action *action; } ActionAt;
+
+static ArgandResult action_at(void *user, const Message *message, const Action *action, ArgandCellRect rect)
+{
+    ActionAt *at = user;
+    if (!action || at->action || at->point.x < rect.origin.x || at->point.x >= rect.origin.x + (int64_t)rect.size.columns ||
+        at->point.y < rect.origin.y || at->point.y >= rect.origin.y + (int64_t)rect.size.rows) return ARGAND_RESULT_OK;
+    at->message = message;
+    at->action = action;
+    return ARGAND_RESULT_OK;
+}
+
+static ArgandResult tell_message(void *user, const Message *message, const Action *action, ArgandCellRect rect)
+{
+    ReadingContext *context = user;
+    if (action) return argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_BUTTON,.name={action->label,action->bytes},.bounds=rect,
+                                                                 .state=action->used ? ARGAND_READING_DISABLED : 0});
+    return argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_STATUS,.name={message->text,message->bytes},.bounds=rect});
+}
+
+static ArgandResult describe_area(const void *value, ReadingContext *context, ArgandCellSize size)
+{
+    return walk_area(value,size,tell_message,context);
 }
 
 static ArgandResult event_area(void *value, ArgandEventContext *context, const ArgandEvent *event, ArgandEventReply *reply)
@@ -368,11 +422,12 @@ static ArgandResult event_area(void *value, ArgandEventContext *context, const A
     ArgandNodeGeometry geometry;
     if (!argand_component_local_position(context,&p) || argand_tree_geometry(a->node.tree,a->node,&geometry) != ARGAND_RESULT_OK)
         return ARGAND_RESULT_OK;
-    size_t which;
-    Message *m = find_action(a,p,&which,geometry.bounds.size);
-    if (!m) return ARGAND_RESULT_OK;
+    ActionAt at = {.point=p};
+    (void)walk_area(a,geometry.bounds.size,action_at,&at);
+    if (!at.action) return ARGAND_RESULT_OK;
     reply->consume = true;
-    Action *act = &m->actions[which];
+    Message *m = &a->messages[at.message - a->messages];
+    Action *act = &m->actions[at.action - m->actions];
     if (act->used) return ARGAND_RESULT_OK;
     const ArgandIntentField fields[] = {
         {.id=1,.value={.kind=ARGAND_VALUE_U64,.as.u64=m->id}},
@@ -400,7 +455,7 @@ static void dispose_area(void *value)
     argand_release(&allocator,a,sizeof(*a),ARGAND_ALIGNMENT(Area));
 }
 
-static const ArgandComponentOps area_ops = {.measure=measure_area,.layout=layout_area,.update=update_area,.paint=paint_area,.event=event_area,.dispose=dispose_area};
+static const ArgandComponentOps area_ops = {.measure=measure_area,.layout=layout_area,.update=update_area,.paint=paint_with_stops,.event=event_area,.dispose=dispose_area};
 
 static bool tint_ok(ArgandTint t) { return isfinite(t.alpha) && t.alpha >= 0 && t.alpha <= 1; }
 
@@ -433,8 +488,10 @@ ArgandResult argand_status_area_mount(ArgandTree *tree, ArgandNodeId parent, Arg
     a->next_id = 1;
     a->now = tree->watermark;
     r = argand_tree_mount(tree,parent,&area_ops,a,mount,&a->node);
-    if (r == ARGAND_RESULT_OK) *out = a->node;
-    else dispose_area(a);
+    if (r == ARGAND_RESULT_OK) {
+        argand_tree_describes(tree,a->node,describe_area);
+        *out = a->node;
+    } else dispose_area(a);
     return r;
 }
 

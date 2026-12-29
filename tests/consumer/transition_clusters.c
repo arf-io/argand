@@ -22,7 +22,7 @@ static int failures;
 #define FLAG "\xf0\x9f\x87\xaf\xf0\x9f\x87\xb5"
 #define THUMB "\xf0\x9f\x91\x8d\xf0\x9f\x8f\xbd"
 
-enum { COLUMNS = 24, ROWS = 8, SW = 80, SH = 30, KINDS = 64 };
+enum { COLUMNS = 24, ROWS = 8, SW = 80, SH = 30, KINDS = 128 };
 
 /* At most 24 columns each; blanks fill a shorter row. */
 static const char *const source_text[ROWS] = {
@@ -262,7 +262,8 @@ static void texts(const Set *beneath_set)
     Set source = {0}, allowed = *beneath_set;
     add_text(&source, WORDS);
     add_text(&allowed, WORDS);
-    static const char *const marks = "\xc2\xb7\xe2\x88\x99\xe2\xa0\x81\xe2\xa0\x88\xe2\x94\x80 ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    static const char *const marks = "\xc2\xb7\xe2\x88\x99\xe2\xa0\x81\xe2\xa0\x88\xe2\x94\x80 ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+        "*+-:'./|\xe2\x81\x98\xe2\x96\xae";
     Set with_marks = allowed;
     add_text(&with_marks, marks);
     size_t frames = 0, bad = 0, refused = 0, settled = 0, moving = 0;
@@ -295,8 +296,8 @@ static void texts(const Set *beneath_set)
             }
     CHECK(!bad && !refused);
     /* Hiding, two kinds show nothing from the start and two scramble every one-column letter: in four models each. */
-    CHECK(settled == 288 && moving == 272);
-    printf("text transitions: %zu of %zu frames hold a broken cluster, %zu are refused; %zu of 288 runs end whole or empty, %zu show every kind on the way\n",
+    CHECK(settled == 416 && moving == 400);
+    printf("text transitions: %zu of %zu frames hold a broken cluster, %zu are refused; %zu of 416 runs end whole or empty, %zu show every kind on the way\n",
            bad, frames, refused, settled, moving);
 }
 

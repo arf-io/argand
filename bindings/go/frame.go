@@ -13,7 +13,21 @@ type Frame struct {
 	tree      Tree
 	revision  uint64
 	offscreen *offscreenState
+	scene     SceneFrame
 }
+
+// Letters are how the letters of a glyph look, beside its two colors: any of
+// these together, and zero for plain. A terminal shows those it knows, a window
+// and a page draw them. A mark that is none of these is InvalidArgument.
+type Letters uint32
+
+const (
+	LettersBold      Letters = C.ARGAND_LETTERS_BOLD
+	LettersItalic    Letters = C.ARGAND_LETTERS_ITALIC
+	LettersUnderline Letters = C.ARGAND_LETTERS_UNDERLINE
+	LettersStrike    Letters = C.ARGAND_LETTERS_STRIKE
+	LettersAll       Letters = C.ARGAND_LETTERS_ALL
+)
 
 type Cell struct {
 	Glyph   string
@@ -21,6 +35,19 @@ type Cell struct {
 	Columns uint8
 	Owner   uint64
 	Style   Style
+	Link    string  // The address the glyph leads to, "" for none.
+	Letters Letters // How the glyph's letters look.
+}
+
+// cellFromNative copies a cell out of a frame.
+func cellFromNative(out C.ArgandCellView) (Cell, error) {
+	glyph, err := copyBytes(out.glyph)
+	if err != nil {
+		return Cell{}, err
+	}
+	link, err := copyBytes(out.link)
+	return Cell{Glyph: glyph, Lead: pointFromNative(out.lead), Columns: uint8(out.glyph_columns),
+		Owner: uint64(out.owner), Style: styleFromNative(out.style), Link: link, Letters: Letters(out.letters)}, err
 }
 
 func (tree *Tree) Frame() (Frame, error) {
@@ -42,6 +69,17 @@ func (frame Frame) borrow() (*C.ArgandFrame, func(), error) {
 			return nil, nil, err
 		}
 		return native, frame.offscreen.release, nil
+	}
+	if scene := frame.scene.scene; scene != nil {
+		if err := scene.acquire(); err != nil {
+			return nil, nil, err
+		}
+		native, err := frame.scene.current()
+		if err != nil {
+			scene.release()
+			return nil, nil, err
+		}
+		return native, scene.release, nil
 	}
 	state, err := frame.tree.acquire()
 	if err != nil {
@@ -86,12 +124,7 @@ func (frame Frame) Cell(at Point) (Cell, error) {
 	if err := check(C.argand_frame_cell(native, at.native(), &out)); err != nil {
 		return Cell{}, err
 	}
-	glyph, err := copyBytes(out.glyph)
-	if err != nil {
-		return Cell{}, err
-	}
-	return Cell{Glyph: glyph, Lead: pointFromNative(out.lead), Columns: uint8(out.glyph_columns),
-		Owner: uint64(out.owner), Style: styleFromNative(out.style)}, nil
+	return cellFromNative(out)
 }
 
 type CellBackground struct {
@@ -127,6 +160,15 @@ func (borrows *frameBorrows) hold(frame Frame) (*C.ArgandFrame, error) {
 			borrows.save(state, state.release)
 		}
 		return state.native, nil
+	}
+	if scene := frame.scene.scene; scene != nil {
+		if borrows.held[scene] == nil {
+			if err := scene.acquire(); err != nil {
+				return nil, err
+			}
+			borrows.save(scene, scene.release)
+		}
+		return frame.scene.current()
 	}
 	state := frame.tree.state
 	if state == nil {

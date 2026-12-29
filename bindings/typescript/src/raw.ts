@@ -274,6 +274,16 @@ export class RawArena {
     return new DataView(this.read(address, 8).buffer).getFloat64(0, true);
   }
 
+  setFloat32(address: number, value: number): void {
+    this.#live();
+    if (!this.owns(address, 4)) throw this.failure(2);
+    new DataView(this.native.memory.buffer).setFloat32(address, value, true);
+  }
+
+  float32(address: number): number {
+    return new DataView(this.read(address, 4).buffer).getFloat32(0, true);
+  }
+
   setPointer(address: number, target: number): void {
     if (!Number.isInteger(target) || target < 0 || target > 0xffffffff) throw this.failure(1);
     this.setUnsigned(address, pointerSize, BigInt(target));

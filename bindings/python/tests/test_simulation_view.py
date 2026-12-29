@@ -150,6 +150,13 @@ class SimulationViewTests(unittest.TestCase):
                 particle_capacity=9000, deposit_capacity=5000, limits={"max_particles": 9000, "max_deposits": 5000})))
             self.assertEqual(tree.simulation_deposits(node).capacity, (5000, 256))
             tree.remove(node)
+            bodies = tuple(SimBody(i + 1, 0) for i in range(65))
+            with self.assertRaises(NativeError) as past:
+                tree.mount_simulation_view(SimulationViewOptions(SimulationOptions(bodies=bodies)))
+            self.assertEqual(past.exception.code, lib.ARGAND_RESULT_OUT_OF_RANGE)
+            node = tree.mount_simulation_view(SimulationViewOptions(SimulationOptions(bodies=bodies, limits={"max_bodies": 65})))
+            publish(tree, 8, 4, now=100_000)
+            tree.remove(node)
 
     def test_escape_hatch_and_zero_record(self):
         seen = []

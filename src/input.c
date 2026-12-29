@@ -34,10 +34,41 @@ void argand_input_destroy(ArgandInputDecoder *decoder)
 
 bool argand_input_deadline(const ArgandInputDecoder *decoder, ArgandTimeUs *out)
 {
-    if (!decoder || !out || decoder->mode != ARGAND_INPUT_ESCAPE) return false;
-    *out = decoder->escape_due;
+    if (!decoder || !out) return false;
+    if (decoder->let_go.key) {
+        *out = decoder->last_time;
+        return true;
+    }
+    const bool escape = decoder->mode == ARGAND_INPUT_ESCAPE, waiting = decoder->attributes == ARGAND_TERMINAL_WAITING;
+    if (!escape && !waiting) return false;
+    *out = escape && (!waiting || decoder->escape_due < decoder->attributes_due) ? decoder->escape_due : decoder->attributes_due;
     return true;
 }
+
+ArgandResult argand_input_expect_attributes(ArgandInputDecoder *decoder, ArgandTimeUs until)
+{
+    if (!decoder) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (until < decoder->last_time) return ARGAND_RESULT_OUT_OF_RANGE;
+    decoder->attributes = ARGAND_TERMINAL_WAITING;
+    decoder->attributes_due = until;
+    decoder->attribute_bytes = 0;
+    return ARGAND_RESULT_OK;
+}
+
+ArgandTerminalAnswer argand_input_attribute(const ArgandInputDecoder *decoder, uint32_t attribute, bool *has)
+{
+    if (has) *has = decoder && decoder->attributes == ARGAND_TERMINAL_ANSWERED &&
+        argand_input_lists((ArgandByteView){decoder->attribute_list,decoder->attribute_bytes},attribute);
+    return decoder ? decoder->attributes : ARGAND_TERMINAL_UNASKED;
+}
+
+void argand_input_expect_keys(ArgandInputDecoder *decoder, bool asked)
+{
+    decoder->keys = asked ? ARGAND_INPUT_KEYS_ASKED : ARGAND_INPUT_KEYS_OFF;
+    decoder->let_go = (ArgandKeyInput){0};
+}
+
+uint32_t argand_input_status_reports(const ArgandInputDecoder *decoder) { return decoder ? decoder->status_reports : 0; }
 
 ArgandResult argand_input_expect_cursor_report(ArgandInputDecoder *decoder, bool expected)
 {
@@ -55,6 +86,7 @@ ArgandResult argand_input_cancel(ArgandInputDecoder *decoder, ArgandTimeUs now, 
     decoder->mode = ARGAND_INPUT_GROUND;
     decoder->cursor_report = false;
     decoder->pressed = 0;
+    decoder->let_go = (ArgandKeyInput){0};
     decoder->paste_count = decoder->paste_match = 0;
     *out = event;
     return ARGAND_RESULT_OK;
@@ -69,6 +101,7 @@ void argand_input_key(ArgandInputRead *out, ArgandTimeUs now, uint32_t key, uint
 void argand_input_scalar(ArgandInputDecoder *decoder, ArgandInputRead *out, ArgandTimeUs now, uint32_t scalar)
 {
     uint32_t mods = decoder->alt ? ARGAND_MOD_ALT : 0;
+    decoder->typed = true;
     if (argand_input_printable(scalar)) {
         uint32_t key = scalar;
         if (scalar >= 'A' && scalar <= 'Z') {
@@ -119,6 +152,7 @@ static void raw_byte(ArgandInputDecoder *decoder, unsigned char byte, bool alt,
 static void bare_escape(ArgandInputDecoder *decoder, ArgandInputRead *out)
 {
     decoder->mode = ARGAND_INPUT_GROUND;
+    decoder->typed = true;
     argand_input_key(out,decoder->escape_at,ARGAND_KEY_ESCAPE,0,ARGAND_KEY_PRESS);
 }
 
@@ -136,6 +170,11 @@ static void escape_byte(ArgandInputDecoder *decoder, unsigned char byte, ArgandT
         decoder->mode = ARGAND_INPUT_STRING;
         decoder->osc = byte == ']';
         decoder->string_escape = false;
+        /* The answers to questions of ours come in such strings, and some come late. */
+        const bool late = decoder->attributes == ARGAND_TERMINAL_SILENT && decoder->answers.round != ASK_DONE;
+        const bool pictures = (decoder->attributes == ARGAND_TERMINAL_WAITING || late) && decoder->answers.round != ASK_NOTHING;
+        decoder->answers.kind = pictures || (byte == 'P' && decoder->colors.asked) ? byte : 0;
+        decoder->answers.count = 0;
     } else raw_byte(decoder,byte,true,now,out);
 }
 
@@ -223,6 +262,13 @@ static ArgandResult paste_byte(ArgandInputDecoder *decoder, unsigned char byte, 
     return ARGAND_RESULT_OK;
 }
 
+/* One that is longer than any answer is none. */
+static void keep_answer(ArgandPictureAnswers *answers, unsigned char byte)
+{
+    if (answers->count == ARGAND_ANSWER_LIMIT) answers->kind = 0;
+    else answers->text[answers->count++] = (char)byte;
+}
+
 static ArgandResult step(ArgandInputDecoder *decoder, unsigned char byte, ArgandTimeUs now,
                          bool *take, ArgandInputRead *out)
 {
@@ -240,9 +286,17 @@ static ArgandResult step(ArgandInputDecoder *decoder, unsigned char byte, Argand
         case ARGAND_INPUT_CSI: case ARGAND_INPUT_SS3: sequence_byte(decoder,byte,now,take,out); break;
         case ARGAND_INPUT_STRING:
             if ((decoder->osc && byte == 0x07) || (decoder->string_escape && byte == '\\')) {
+                ArgandPictureAnswers *answers = &decoder->answers;
+                const ArgandByteView text = {answers->text,answers->count};
+                if (answers->kind == 'P') argand_color_answer(&decoder->colors,text);
+                if (answers->kind) argand_picture_answer(answers,answers->kind,text);
+                answers->kind = 0;
                 decoder->mode = ARGAND_INPUT_GROUND;
                 out->status = ARGAND_INPUT_DISCARDED;
-            } else decoder->string_escape = byte == ESC;
+            } else {
+                decoder->string_escape = byte == ESC;
+                if (byte != ESC && decoder->answers.kind) keep_answer(&decoder->answers,byte);
+            }
             break;
         case ARGAND_INPUT_PASTE: return paste_byte(decoder,byte,now,out);
     }
@@ -256,13 +310,20 @@ ArgandResult argand_input_read(ArgandInputDecoder *decoder, ArgandByteView bytes
     decoder->last_time = now;
     ArgandInputRead read = {0};
     ArgandResult result = ARGAND_RESULT_OK;
-    if (decoder->mode == ARGAND_INPUT_ESCAPE && now >= decoder->escape_due) bare_escape(decoder,&read);
+    decoder->typed = false;
+    if (decoder->let_go.key) {
+        argand_input_key(&read,now,decoder->let_go.key,decoder->let_go.modifiers,ARGAND_KEY_RELEASE);
+        decoder->let_go = (ArgandKeyInput){0};
+    } else if (decoder->mode == ARGAND_INPUT_ESCAPE && now >= decoder->escape_due) bare_escape(decoder,&read);
+    if (decoder->attributes == ARGAND_TERMINAL_WAITING && now >= decoder->attributes_due) decoder->attributes = ARGAND_TERMINAL_SILENT;
     while (read.status == ARGAND_INPUT_PENDING && read.consumed < bytes.count) {
         bool take = true;
         result = step(decoder,(unsigned char)bytes.data[read.consumed],now,&take,&read);
         if (result != ARGAND_RESULT_OK) break;
         if (take) ++read.consumed;
     }
+    if (decoder->typed && decoder->keys == ARGAND_INPUT_KEYS_COME && read.status == ARGAND_INPUT_READY)
+        decoder->let_go = read.event.data.key;
     *out = read;
     return result;
 }

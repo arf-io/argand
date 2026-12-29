@@ -20,7 +20,16 @@ typedef struct ArgandLabelStyle {
     ArgandCellStyle color;
 } ArgandLabelStyle;
 
-typedef struct ArgandLabelOptions { ArgandByteView text; ArgandLabelStyle style; } ArgandLabelOptions;
+typedef struct ArgandLabelOptions {
+    ArgandByteView text;
+    ArgandLabelStyle style;
+    ArgandByteView link;    /* The address the text leads to, in a terminal and on a page that have links; empty for
+                             * none. Printable ASCII without spaces (argand_frame_link). */
+    uint32_t letters;       /* Bold, italic, underlined, struck: ARGAND_LETTERS_ bits (frame.h). Zero is plain. */
+    bool keys;              /* The text is a line of hints, "n next   esc back" (argand_key_hints): each can be clicked, and
+                             * presses its key (focus.h). Mount the label hit-testable for the pointer and focusable for Tab.
+                             * A label's own: a panel's title and gradient text refuse it. */
+} ArgandLabelOptions;
 
 /* A panel background drawn over the fill and beneath the frame. The
  * shade sees every cell already drawn under the panel, so it can be

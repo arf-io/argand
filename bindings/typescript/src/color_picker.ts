@@ -1,9 +1,9 @@
-import type { ColorSpace, GamutPolicy, Intent, PaintColor } from "./index.js";
+import type { Color, ColorSpace, GamutPolicy, Intent, PaintColor } from "./index.js";
 import type { RawAPI, RawArena } from "./raw.js";
 import type { NamedPalette } from "./assets.js";
 import { glyphStyles, pagePaletteRecord, type GlyphStyle, type PagePalette } from "./palettes.js";
-import { enumSlot, nativeField, packedColor, paintColorSlot, pointerSlot, readCString, readPaintColor, setNativeField,
-  sizeSlot, toU32, valueArray } from "./native.js";
+import { enumSlot, nativeField, packedColor, paintColorSlot, pointerSlot, readCString, readPaintColor, readRGBA, rgbaSlot,
+  setNativeField, setRealField, sizeSlot, toU32, valueArray } from "./native.js";
 import { cString } from "./skin.js";
 
 /* The color picker (<argand/color_picker.h>) and colors in words
@@ -91,6 +91,19 @@ export interface ColorChannel {
   readonly turns: boolean;
 }
 
+/** How colors for telling things apart are made. On a ground each keeps the contrast (3 when left out), lighter or darker
+ * than asked where it takes that. */
+export interface ColorsApartOptions {
+  readonly ground?: Color;
+  readonly contrast?: number;
+  /** One for all, in OKLCH. 0.75 when left out. */
+  readonly lightness?: number;
+  /** One for all, 0.12 when left out; no more than every hue has at that lightness. */
+  readonly chroma?: number;
+  /** Degrees that all hues are turned by. */
+  readonly turn?: number;
+}
+
 export interface ColorPickers {
   /** What a person types: "#rrggbb", "#rrggbbaa", "#rgb", or a space and its channels, "oklch 0.72 0.11 250" or
    * "hsl(200, 0.5, 0.6 / 0.8)". */
@@ -102,6 +115,11 @@ export interface ColorPickers {
   parseColorSpace(name: string): ColorSpace;
   /** The channels of a space in their order. */
   colorChannels(space: ColorSpace): readonly ColorChannel[];
+  /** How far apart two colors are in the light they give, 1 to 21: small text is read from 4.5, lines from 3. */
+  colorContrast(a: Color, b: Color): number;
+  /** That many colors for telling things apart, of one lightness and one chroma, and hues of which each halves the widest
+   * gap left before it. More of them leave the first ones as they are. */
+  colorsApart(count: number, options?: ColorsApartOptions): readonly Color[];
   /** The stock word, with its shorter forms after line breaks. */
   colorPickerWord(word: ColorPickerWord): string;
   decodeColorPickerIntent(intent: Intent): ColorPickerEvent;
@@ -206,6 +224,16 @@ export function colorPickerBindings(raw: RawAPI): ColorPickers {
         return { name: readCString(arena, arena.pointer(out + arena.api.field(type, "name").offset)), minimum: real("minimum"),
           maximum: real("maximum"), low: real("low"), high: real("high"), turns: nativeField(arena, out, type, "turns") !== 0 };
       });
+    }),
+    colorContrast: (a, b) => raw.withArena(arena =>
+      arena.float64(arena.call("argand_color_contrast", rgbaSlot(arena, a), rgbaSlot(arena, b)))),
+    colorsApart: (count, options = {}) => raw.withArena(arena => {
+      const type = "ArgandColorsApart", record = arena.value(type), size = arena.api.size("ArgandRgba");
+      if (options.ground) setNativeField(arena, record, type, "ground", packedColor(options.ground));
+      for (const name of ["contrast", "lightness", "chroma", "turn"] as const) setRealField(arena, record, type, name, options[name] ?? 0);
+      const out = valueArray(arena, "ArgandRgba", toU32(count));
+      arena.result("argand_colors_apart", pointerSlot(arena, record), pointerSlot(arena, out), sizeSlot(arena, count));
+      return Array.from({ length: count }, (_, index) => readRGBA(arena, out + index * size));
     }),
     colorPickerWord: word => raw.withArena(arena => {
       const index = colorPickerWords.indexOf(word);

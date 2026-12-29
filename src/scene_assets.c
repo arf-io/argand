@@ -3,7 +3,9 @@
  * materials, frames for panel meshes, and the cell-art element. Binary
  * resources arrive as base64 strings. */
 #include "canvas_internal.h"
+#include "cell_blend_internal.h"
 #include "scene_fields.h"
+#include "scene_image.h"
 #include "scene_pattern.h"
 
 #include <argand/canvas.h>
@@ -24,7 +26,6 @@
 #define COLOR(n, help) FLD(n, ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, help)
 #define CHOICE(n, ch, help) FLD(n, ARGAND_SCENE_CHOICE, 0, 0, 0, ch, NULL, help)
 #define STR(n, help) FLD(n, ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, help)
-#define EASINGS "linear ease-in ease-out ease-in-out smooth smoother sine step-start step-end cubic-in-out bounce-out"
 #define SPACES "srgb linear-srgb hsl hsv oklab oklch cmyk"
 #define SAMPLINGS ARGAND_SAMPLING_NAMES
 #define ART "art tdf-text outline-text"
@@ -130,7 +131,7 @@ static ArgandResult op_cell_art(ArgandSceneContext *c, const ArgandSceneArgs *a,
     const ArgandNodeId node = argand_scene_context_node(c);
     if (node.tree) return argand_cell_art_update(argand_scene_context_tree(c), node, &o);
     ArgandNodeId out;
-    return place(c, argand_cell_art_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
+    return scene_place(c, argand_cell_art_mount(argand_scene_context_tree(c), argand_scene_context_parent(c), mount_of(c, a, false), &o, &out), &out);
 }
 
 /* ---- TheDraw and outline fonts ---- */
@@ -285,11 +286,11 @@ static ArgandColor color_value_of(ArgandSceneArg o)
     for (size_t i = 0; i < argand_scene_items(ch) && i < 4; i++) k.channel[i] = argand_scene_number(argand_scene_item(ch, i));
     return k;
 }
-static const ArgandSceneField interpolation_fields[] = {
+const ArgandSceneField scene_interpolation_fields[4] = {
     CHOICE("space", SPACES, NULL), CHOICE("gamut", "clip reduce-chroma reject", NULL),
     CHOICE("hue", "shorter longer increasing decreasing", NULL), CHOICE("alpha", "premultiplied straight", NULL),
 };
-static ArgandColorInterpolation interpolation_of(ArgandSceneArg o)
+ArgandColorInterpolation scene_interpolation_of(ArgandSceneArg o)
 {
     return (ArgandColorInterpolation){.space = (ArgandColorSpace)choice(o, "space"), .gamut = (ArgandGamutPolicy)choice(o, "gamut"),
                                       .hue = (ArgandHueInterpolation)choice(o, "hue"), .alpha = (ArgandAlphaInterpolation)choice(o, "alpha")};
@@ -306,7 +307,7 @@ static const ArgandSceneField paint_field_fields[] = {
 };
 static const ArgandSceneField stop_fields[] = { NUM("position", NULL), OBJ("color", color_value_fields, NULL), CHOICE("easing", EASINGS, NULL) };
 static const ArgandSceneField gradient_fields[] = {
-    LST("stops", stop_fields, 0, 256, NULL), CHOICE("address", "pad repeat reflect", NULL), OBJ("interpolation", interpolation_fields, NULL),
+    LST("stops", stop_fields, 0, 256, NULL), CHOICE("address", "pad repeat reflect", NULL), OBJ("interpolation", scene_interpolation_fields, NULL),
 };
 static const ArgandSceneField named_palette_fields[] = {
     {.name = "set", .type = ARGAND_SCENE_RESOURCE, .flags = 0, .minimum = 0, .maximum = 0, .choices = "palette-set", .fallback = NULL, .help = NULL, .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 0, .property = 0}, STR("palette", "The palette id in the set."),
@@ -315,7 +316,7 @@ static const ArgandSceneField ramp_fields_paint[] = {
     {.name = "colors", .type = ARGAND_SCENE_COLOR, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, .help = NULL, .fields = NULL, .field_count = 0, .min_items = 0, .max_items = 4096, .property = 0},
     OBJ("named", named_palette_fields, "Colors from a palette set instead."),
     CHOICE("filter", "linear step", NULL), CHOICE("address", "pad repeat reflect", NULL),
-    OBJ("interpolation", interpolation_fields, NULL), CHOICE("easing", EASINGS, NULL),
+    OBJ("interpolation", scene_interpolation_fields, NULL), CHOICE("easing", EASINGS, NULL),
 };
 static const ArgandSceneField track_fields[] = {
     NUM("initial", NULL), NUM("step", NULL), NUM("rate", NULL), NUM("minimum", NULL), NUM("maximum", NULL),
@@ -601,7 +602,7 @@ static ArgandResult op_paint(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
                 const ArgandSceneArg s = argand_scene_item(stops, i);
                 p->stops[i] = (ArgandGradientStop){.position = num(s, "position"), .color = color_value_of(argand_scene_member(s, "color")), .from_here = (ArgandEasing)choice(s, "easing")};
             }
-            k->content.gradient = (ArgandGradient){.stops = p->stops, .count = n, .address = (ArgandPaintAddress)choice(g, "address"), .interpolation = interpolation_of(argand_scene_member(g, "interpolation"))};
+            k->content.gradient = (ArgandGradient){.stops = p->stops, .count = n, .address = (ArgandPaintAddress)choice(g, "address"), .interpolation = scene_interpolation_of(argand_scene_member(g, "interpolation"))};
         } else if (k->kind == ARGAND_PAINT_PALETTE) {
             const ArgandSceneArg pr = argand_scene_get(a, "palette"), colors = argand_scene_member(pr, "colors"), named = argand_scene_member(pr, "named");
             ArgandPaletteView view = {.colors = NULL, .count = 0};
@@ -619,7 +620,7 @@ static ArgandResult op_paint(ArgandSceneContext *c, const ArgandSceneArgs *a, vo
                 view = (ArgandPaletteView){.colors = p->colors, .count = n};
             }
             k->content.palette = (ArgandPaletteRamp){.palette = view, .filter = (ArgandPaletteFilter)choice(pr, "filter"), .address = (ArgandPaintAddress)choice(pr, "address"),
-                                                     .interpolation = interpolation_of(argand_scene_member(pr, "interpolation")), .easing = (ArgandEasing)choice(pr, "easing")};
+                                                     .interpolation = scene_interpolation_of(argand_scene_member(pr, "interpolation")), .easing = (ArgandEasing)choice(pr, "easing")};
         } else if (k->kind == ARGAND_PAINT_CHANNELS) {
             const ArgandSceneArg ch = argand_scene_get(a, "channels"), list = argand_scene_member(ch, "channels");
             const ArgandSceneArg stops = argand_scene_member(ch, "stops"), pal = argand_scene_member(ch, "palette");
@@ -673,7 +674,7 @@ static const ArgandSceneField mix_rule_fields[] = {
     NUM("fillAlpha", NULL), NUM("inkAlpha", NULL), OBJ("fill", mix_options_fields, NULL), OBJ("glyph", mix_options_fields, NULL),
 };
 static const ArgandSceneField origin_fields[] = { INT("x", -2147483647.0, 2147483647.0, NULL), INT("y", -2147483647.0, 2147483647.0, NULL) };
-static const ArgandSceneField material_composite_fields[] = {
+const ArgandSceneField scene_composite_fields[8] = {
     CHOICE("blend", "normal multiply screen overlay darken lighten color-dodge color-burn hard-light soft-light difference "
            "exclusion hue saturation color luminosity add subtract divide linear-burn linear-light vivid-light pin-light "
            "hard-mix darker-color lighter-color dissolve", "How the color combines with what is beneath."),
@@ -682,13 +683,30 @@ static const ArgandSceneField material_composite_fields[] = {
     CHOICE("space", "srgb linear-srgb oklab oklch", "The space surviving contributions mix in."),
     CHOICE("gamut", "clip reduce-chroma reject", NULL), CHOICE("hue", "shorter longer increasing decreasing", NULL),
     INT("seed", 0, 9007199254740991.0, "Dissolve pattern."),
+    CHOICE("method", "channels subcell", "What of a cell is mixed. Channels: the ground with the ground and the ink with the ink. Subcell: the picture of the two cells, drawn again with the character that comes closest; it mixes in oklab without a space."),
+    SCENE_GLYPH_SET_LIST("Method subcell: the characters that may draw the mix; none is the look of the scene."),
 };
-static ArgandCompositeOptions material_composite_of(ArgandSceneArg o)
+uint32_t scene_glyph_sets_of(ArgandSceneArg list)
+{
+    static const uint32_t sets[] = {ARGAND_GLYPH_SET_QUADRANTS, ARGAND_GLYPH_SET_SEXTANTS, ARGAND_GLYPH_SET_OCTANTS, ARGAND_GLYPH_SET_EIGHTHS,
+                                    ARGAND_GLYPH_SET_WEDGES, ARGAND_GLYPH_SET_SHAPES, ARGAND_GLYPH_SET_SHADES, ARGAND_GLYPH_SET_SHAPES_SEXTANTS,
+                                    ARGAND_GLYPH_SET_GLOW, ARGAND_GLYPH_SET_HALF_BLOCKS, ARGAND_GLYPH_SET_BRAILLE};
+    uint32_t bits = 0;
+    for (size_t i = 0; i < argand_scene_items(list); ++i) bits |= sets[argand_scene_choice(argand_scene_item(list, i))];
+    return bits;
+}
+ArgandCompositeOptions scene_composite_of(ArgandSceneArg o)
 {
     static const ArgandColorSpace spaces[] = {ARGAND_COLOR_SRGB, ARGAND_COLOR_LINEAR_SRGB, ARGAND_COLOR_OKLAB, ARGAND_COLOR_OKLCH};
-    return (ArgandCompositeOptions){.blend = (ArgandBlendMode)choice(o, "blend"), .operation = (ArgandCompositeOperator)choice(o, "operation"),
-                                    .space = spaces[choice(o, "space")], .gamut = (ArgandGamutPolicy)choice(o, "gamut"),
-                                    .hue = (ArgandHueInterpolation)choice(o, "hue"), .seed = (uint64_t)integer(o, "seed")};
+    ArgandCompositeOptions out = {.blend = (ArgandBlendMode)choice(o, "blend"), .operation = (ArgandCompositeOperator)choice(o, "operation"),
+                                  .space = spaces[choice(o, "space")], .gamut = (ArgandGamutPolicy)choice(o, "gamut"),
+                                  .hue = (ArgandHueInterpolation)choice(o, "hue"), .seed = (uint64_t)integer(o, "seed"),
+                                  .method = (ArgandCompositeMethod)choice(o, "method"), .glyphs = scene_glyph_sets_of(argand_scene_member(o, "glyphs"))};
+    if (out.method == ARGAND_COMPOSITE_METHOD_SUBCELL) {
+        if (!argand_scene_present(argand_scene_member(o, "space"))) out.space = ARGAND_COLOR_DEFAULT;
+        if (!argand_scene_present(argand_scene_member(o, "gamut"))) out.gamut = ARGAND_GAMUT_DEFAULT;
+    }
+    return out;
 }
 static const ArgandSceneField effect_fields[] = {
     CHOICE("kind", "invert opacity grayscale exposure contrast gamma posterize threshold hue saturate brightness",
@@ -704,8 +722,8 @@ static const ArgandSceneField material_fields[] = {
     INT("repaintUs", 0, US, NULL), OBJ("mix", mix_rule_fields, "Write by the encoded-sRGB mix rule."),
     NUM("indexStep", "Steps the ink's index along the node's glyphs, so a hue or palette walks along the characters."),
     NUM("fillIndexStep", "The same for the fill paint, by cell in row order."),
-    OBJ("inkComposite", material_composite_fields, "How every glyph's ink combines with the cell's background."),
-    OBJ("fillComposite", material_composite_fields, "How every fill combines with what is beneath. Not combined with mix."),
+    OBJ("inkComposite", scene_composite_fields, "How every glyph's ink combines with the cell's background."),
+    OBJ("fillComposite", scene_composite_fields, "How every fill combines with what is beneath. Not combined with mix."),
     LST("inkEffects", effect_fields, 0, MATERIAL_EFFECTS, "Color effects on every glyph's ink, in order."),
     LST("fillEffects", effect_fields, 0, MATERIAL_EFFECTS, "Color effects on every fill, in order."),
     CHOICE("stock", STOCK_MATERIALS, "A stock material (<argand/pattern_material.h>): its ink paint and conversion. The other fields, when present, then replace the stock's."),
@@ -785,11 +803,11 @@ static ArgandResult op_material(ArgandSceneContext *c, const ArgandSceneArgs *a,
     m->hook.index_step = argand_scene_number(argand_scene_get(a, "indexStep"));
     m->hook.fill_index_step = argand_scene_number(argand_scene_get(a, "fillIndexStep"));
     if (argand_scene_present(argand_scene_get(a, "inkComposite"))) {
-        m->ink_composite = material_composite_of(argand_scene_get(a, "inkComposite"));
+        m->ink_composite = scene_composite_of(argand_scene_get(a, "inkComposite"));
         m->hook.ink_composite = &m->ink_composite;
     }
     if (argand_scene_present(argand_scene_get(a, "fillComposite"))) {
-        m->fill_composite = material_composite_of(argand_scene_get(a, "fillComposite"));
+        m->fill_composite = scene_composite_of(argand_scene_get(a, "fillComposite"));
         m->hook.fill_composite = &m->fill_composite;
     }
     m->hook.ink_effect_count = effects_of(argand_scene_get(a, "inkEffects"), m->ink_effects);
@@ -798,6 +816,11 @@ static ArgandResult op_material(ArgandSceneContext *c, const ArgandSceneArgs *a,
     m->hook.fill_effects = m->fill_effects;
     if (!r && m->hook.mix && (m->hook.ink_composite || m->hook.fill_composite))
         r = argand_scene_context_fail(c, "mix", "A material takes mix or a composite, not both");
+    /* Channels draws no characters, and some sets do not go together. */
+    if (!r && !argand_cell_composite_valid(m->hook.ink_composite))
+        r = argand_scene_context_fail(c, "inkComposite", "The glyphs do not go together, or the method is not subcell");
+    if (!r && !argand_cell_composite_valid(m->hook.fill_composite))
+        r = argand_scene_context_fail(c, "fillComposite", "The glyphs do not go together, or the method is not subcell");
     if (!r && !argand_color_effects_valid(m->ink_effects, m->hook.ink_effect_count))
         r = argand_scene_context_fail(c, "inkEffects", "An effect amount is outside its range");
     if (!r && !argand_color_effects_valid(m->fill_effects, m->hook.fill_effect_count))
@@ -930,5 +953,6 @@ ArgandResult scene_register_assets(ArgandScene *scene)
         const ArgandResult r = argand_scene_register(scene, &ops[i]);
         if (r) return r;
     }
-    return ARGAND_RESULT_OK;
+    const ArgandResult r = scene_register_image(scene);
+    return r ? r : scene_register_image_view(scene);
 }

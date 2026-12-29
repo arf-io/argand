@@ -138,3 +138,24 @@ func TestFitCell(t *testing.T) {
 		}
 	}
 }
+
+func TestCellShape(t *testing.T) {
+	lowerHalf, err := CellShape('\u2584', 6, 12)
+	mustOK(t, err)
+	if len(lowerHalf) != 72 {
+		t.Fatalf("%d pixels", len(lowerHalf))
+	}
+	for index, pixel := range lowerHalf {
+		if want := byte(index / 36 * 255); pixel != want {
+			t.Fatalf("pixel %d = %d", index, pixel)
+		}
+	}
+	if letter, err := CellShape('A', 6, 12); err != nil || letter != nil {
+		t.Fatalf("a letter = %v, %v", letter, err)
+	}
+	for _, side := range [][2]uint32{{0, 12}, {6, 0}, {1025, 12}} {
+		if _, err := CellShape('\u2584', side[0], side[1]); err != InvalidArgument {
+			t.Fatalf("%v = %v", side, err)
+		}
+	}
+}

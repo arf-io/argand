@@ -205,6 +205,8 @@ static void every_picture(void)
                 if ((s == ARGAND_GLYPHS_SHADES || s == ARGAND_GLYPHS_SHAPES_SEXTANTS) && (other == ARGAND_GLYPHS_SHAPES || other == ARGAND_GLYPHS_SHADES)) continue;
                 /* And SHAPES are octants where every edge is one of theirs. */
                 if ((s == ARGAND_GLYPHS_SHAPES || s == ARGAND_GLYPHS_SHADES || s == ARGAND_GLYPHS_SHAPES_SEXTANTS) && other == ARGAND_GLYPHS_OCTANT && !angled) continue;
+                /* The strokes of these digits lie on halves of cells, which quadrants draw exactly: nothing finer comes closer. */
+                if (s == ARGAND_GLYPHS_FINEST && other == ARGAND_GLYPHS_QUADRANT && !strcmp(pictures[p].name, "digits")) continue;
                 if (s != ARGAND_GLYPHS_FINEST || other != ARGAND_GLYPHS_WEDGE || angled)
                     fprintf(stderr, "%s: %s as %s\n", pictures[p].name, argand_glyph_style_name((ArgandGlyphStyle)s), argand_glyph_style_name((ArgandGlyphStyle)other));
                 CHECK(s == ARGAND_GLYPHS_FINEST && other == ARGAND_GLYPHS_WEDGE && !angled);

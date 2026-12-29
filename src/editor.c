@@ -33,6 +33,7 @@ struct ArgandEditor {
     ArgandAllocator allocator;
     ArgandText *text;
     ArgandEditorOptions options;
+    bool is_private;
     ArgandEditorSelection selection;
     uint64_t change_serial;
     ArgandEditJournal journal;
@@ -131,6 +132,17 @@ bool argand_editor_is_read_only(const ArgandEditor *editor)
     return editor->options.read_only;
 }
 
+bool argand_editor_is_single_line(const ArgandEditor *editor) { return editor->options.lines == ARGAND_EDITOR_SINGLE_LINE; }
+
+ArgandResult argand_editor_set_private(ArgandEditor *editor, bool is_private)
+{
+    if (!editor) return ARGAND_RESULT_INVALID_ARGUMENT;
+    editor->is_private = is_private;
+    return ARGAND_RESULT_OK;
+}
+
+bool argand_editor_private(const ArgandEditor *editor) { return editor && editor->is_private; }
+
 uint64_t argand_editor_change_serial(const ArgandEditor *editor)
 {
     return editor->change_serial;
@@ -208,9 +220,36 @@ static bool line_break_at(const ArgandText *text, size_t index)
            argand_text_hard_break(scalar);
 }
 
+/* What a cluster is for a move by words: 0 a blank or a break, 1 a letter of a word, 2 any other sign. */
+static int word_kind(const ArgandText *text, size_t index)
+{
+    size_t offset = boundary_offset(text, index);
+    uint32_t scalar;
+    if (argand_utf8_decode(argand_text_bytes(text), &offset, &scalar) != ARGAND_RESULT_OK) return 0;
+    if (scalar == ' ' || scalar == '\t' || scalar == 0xa0 || scalar == 0x3000 || argand_text_hard_break(scalar)) return 0;
+    return scalar >= 0x80 || scalar == '_' || (scalar >= '0' && scalar <= '9') || ((scalar | 32u) >= 'a' && (scalar | 32u) <= 'z') ? 1 : 2;
+}
+
+/* The boundary a move by a word reaches from one. */
+static size_t word_boundary(const ArgandText *text, size_t index, bool backward)
+{
+    const size_t count = argand_text_cluster_count(text);
+    if (backward) {
+        while (index > 0 && !word_kind(text, index - 1)) --index;
+        const int kind = index > 0 ? word_kind(text, index - 1) : 0;
+        while (index > 0 && word_kind(text, index - 1) == kind) --index;
+        return index;
+    }
+    const int kind = index < count ? word_kind(text, index) : 0;
+    while (kind && index < count && word_kind(text, index) == kind) ++index;
+    while (index < count && !word_kind(text, index)) ++index;
+    return index;
+}
+
 ArgandResult argand_editor_move(ArgandEditor *editor, ArgandTextMove move, bool extend)
 {
-    if (!editor || move < ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER || move > ARGAND_TEXT_MOVE_DOCUMENT_END)
+    const bool by_word = move == ARGAND_TEXT_MOVE_WORD_NEXT || move == ARGAND_TEXT_MOVE_WORD_PREVIOUS;
+    if (!editor || move < ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER || (move > ARGAND_TEXT_MOVE_DOCUMENT_END && !by_word))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     const ArgandEditorSelection selection = editor->selection;
     const bool previous = move == ARGAND_TEXT_MOVE_PREVIOUS_CLUSTER;
@@ -240,9 +279,12 @@ ArgandResult argand_editor_move(ArgandEditor *editor, ArgandTextMove move, bool 
             break;
         case ARGAND_TEXT_MOVE_DOCUMENT_START: index = 0; break;
         case ARGAND_TEXT_MOVE_DOCUMENT_END: index = count; break;
+        case ARGAND_TEXT_MOVE_WORD_PREVIOUS: index = word_boundary(text, index, true); break;
+        case ARGAND_TEXT_MOVE_WORD_NEXT: index = word_boundary(text, index, false); break;
         default: return ARGAND_RESULT_INVALID_ARGUMENT;   /* refused above: a modal editor's own moves */
     }
-    const bool leading = previous || move == ARGAND_TEXT_MOVE_LINE_START || move == ARGAND_TEXT_MOVE_DOCUMENT_START;
+    const bool leading = previous || move == ARGAND_TEXT_MOVE_LINE_START || move == ARGAND_TEXT_MOVE_DOCUMENT_START ||
+                         move == ARGAND_TEXT_MOVE_WORD_PREVIOUS;
     const ArgandCaret caret = (previous || next) && index == current ? selection.active :
         (ArgandCaret){.offset = boundary_offset(text, index), .affinity = leading ? ARGAND_CARET_LEADING : ARGAND_CARET_TRAILING};
     place_caret(editor, caret, extend);
@@ -432,6 +474,51 @@ ArgandResult argand_editor_delete(ArgandEditor *editor, bool backward)
             span.end = boundary_offset(editor->text, index + 1);
     }
     return edit_document(editor, span, (ArgandByteView){0});
+}
+
+ArgandResult argand_editor_delete_word(ArgandEditor *editor, bool backward)
+{
+    if (!editor) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (editor->options.read_only) return ARGAND_RESULT_UNSUPPORTED_CAPABILITY;
+    ArgandByteSpan span = selected_span(editor->selection);
+    if (span.begin == span.end) {
+        const size_t index = boundary_at_or_after(editor->text, span.begin);
+        const size_t other = boundary_offset(editor->text, word_boundary(editor->text, index, backward));
+        if (backward) span.begin = other;
+        else span.end = other;
+    }
+    return edit_document(editor, span, (ArgandByteView){0});
+}
+
+ArgandResult argand_editor_select_word(ArgandEditor *editor)
+{
+    if (!editor) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandText *text = editor->text;
+    const size_t count = argand_text_cluster_count(text);
+    /* The cluster the caret stands before; at the end of a line the one before it. An empty line has no word. */
+    size_t first = boundary_at_or_after(text, editor->selection.active.offset);
+    if ((first == count || line_break_at(text, first)) && first > 0 && !line_break_at(text, first - 1)) --first;
+    if (first == count || line_break_at(text, first)) return ARGAND_RESULT_OK;
+    size_t end = first + 1;
+    const int kind = word_kind(text, first);
+    while (first > 0 && word_kind(text, first - 1) == kind && !line_break_at(text, first - 1)) --first;
+    while (end < count && word_kind(text, end) == kind && !line_break_at(text, end)) ++end;
+    editor->selection = (ArgandEditorSelection){.anchor = {.offset = boundary_offset(text, first), .affinity = ARGAND_CARET_LEADING},
+                                                .active = {.offset = boundary_offset(text, end), .affinity = ARGAND_CARET_TRAILING}};
+    return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_editor_select_line(ArgandEditor *editor)
+{
+    if (!editor) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandText *text = editor->text;
+    const size_t count = argand_text_cluster_count(text);
+    size_t first = boundary_at_or_after(text, editor->selection.active.offset), end = first;
+    while (first > 0 && !line_break_at(text, first - 1)) --first;
+    while (end < count && !line_break_at(text, end)) ++end;
+    editor->selection = (ArgandEditorSelection){.anchor = {.offset = boundary_offset(text, first), .affinity = ARGAND_CARET_LEADING},
+                                                .active = {.offset = boundary_offset(text, end), .affinity = ARGAND_CARET_TRAILING}};
+    return ARGAND_RESULT_OK;
 }
 
 static ArgandResult replay_edit(ArgandEditor *editor, bool undo, bool *changed)

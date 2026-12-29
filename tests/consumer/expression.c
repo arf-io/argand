@@ -125,6 +125,34 @@ int main(void)
     DATA("{\"path\":\"/a\",\"pointer\":\"\"}",NULL);
     DATA("{\"concat\":[{\"path\":\"/name\"},\"-\",\"\\u00e9\"]}","\"Lu\\u0063-\\u00e9\"");
     DATA("{\"concat\":[\"a\",1]}",NULL);
+
+    /* A number as text: the shortest form, or a fixed count of decimals. */
+    DATA("{\"text\":12.5}","\"12.5\"");
+    DATA("{\"text\":{\"path\":\"/a\"}}","\"2\"");
+    DATA("{\"text\":0.1}","\"0.1\"");
+    DATA("{\"text\":-14.2}","\"-14.2\"");
+    DATA("{\"text\":{\"add\":[0.1,0.2]}}","\"0.30000000000000004\"");
+    DATA("{\"text\":0.00001}","\"0.00001\"");
+    DATA("{\"text\":120000}","\"120000\"");
+    DATA("{\"text\":999999999999.5}","\"999999999999.5\"");
+    DATA("{\"text\":-0.0}","\"0\"");
+    DATA("{\"text\":{\"multiply\":[{\"path\":\"/a\"},1.5]},\"decimals\":2}","\"3.00\"");
+    DATA("{\"concat\":[\"Wind \",{\"text\":31.25,\"decimals\":1},\" kn\"]}","\"Wind 31.3 kn\"");
+    DATA("{\"text\":-0.04,\"decimals\":1}","\"0.0\"");
+    DATA("{\"text\":-0.06,\"decimals\":1}","\"-0.1\"");
+    DATA("{\"text\":0.996,\"decimals\":2}","\"1.00\"");
+    DATA("{\"text\":-2.5,\"decimals\":0}","\"-3\"");
+    DATA("{\"text\":999999999999,\"decimals\":9}","\"999999999999.000000000\"");
+    DATA("{\"text\":0.000000001,\"decimals\":9}","\"0.000000001\"");
+    DATA("{\"text\":\"a\"}",NULL);
+    DATA("{\"text\":true}",NULL);
+    DATA("{\"text\":1,\"decimals\":10}",NULL);
+    DATA("{\"text\":1,\"decimals\":-1}",NULL);
+    DATA("{\"text\":1,\"decimals\":1.5}",NULL);
+    DATA("{\"text\":1,\"decimals\":\"2\"}",NULL);
+    DATA("{\"text\":1,\"places\":2}",NULL);
+    DATA("{\"decimals\":2}",NULL);
+    NUM("{\"text\":1}",NULL);
     DATA("{\"and\":[true,false,true]}","false");
     DATA("{\"or\":[false,true]}","true");
     DATA("{\"and\":[false,1]}",NULL);           /* no short circuit */

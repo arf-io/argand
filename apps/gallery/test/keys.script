@@ -1,0 +1,55 @@
+# exhibit orrery
+# hall
+# size 120x36
+# What a hint names is done by a press on it, by a finger near it, by Tab and Enter, and by the key itself.
+wait 2500
+key enter
+wait 2500
+dump keys-model-0.cells
+click-on n p model
+wait 1200
+dump keys-model-1.cells
+click-on @dx=2 n p model
+wait 1200
+dump keys-model-2.cells
+key n
+wait 1200
+dump keys-model-3.cells
+key p
+wait 1200
+dump keys-model-4.cells
+# A finger that comes down a row above p means it. The mouse there means the piece, which shows the next model.
+click-on @dx=2 @dy=-1 n p model
+wait 1200
+dump keys-mouse-beside.cells
+click-on @finger @dx=2 @dy=-1 n p model
+wait 1200
+dump keys-finger.cells
+# Four arrows, then n.
+key tab
+wait 100
+key tab
+wait 100
+key tab
+wait 100
+key tab
+wait 100
+key tab
+wait 100
+dump keys-tab.cells
+key enter
+wait 1200
+dump keys-enter.cells
+# The way out stands there while Tab is in use, and goes after a press of the mouse. A finger on the piece brings it back, and one
+# on it leaves.
+wait 6000
+dump keys-stays.cells
+click 60 18
+wait 6000
+dump keys-away.cells
+click 60 18 finger
+wait 200
+dump keys-back.cells
+click-on @finger @dx=1 esc hall
+wait 1500
+dump keys-hall.cells

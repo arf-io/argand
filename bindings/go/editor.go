@@ -36,7 +36,7 @@ func caretFromNative(caret C.ArgandCaret) Caret {
 }
 
 // TextMove is where a caret goes. An editor takes PreviousCluster to
-// DocumentEnd; a modal editor takes them all.
+// DocumentEnd, WordNext and WordPrevious; a modal editor takes them all.
 type TextMove uint32
 
 const (

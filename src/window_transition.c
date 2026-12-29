@@ -577,7 +577,7 @@ static ArgandResult resolve(const ArgandWindowTransitionOptions *given, ArgandWi
     if (!o->folds) o->folds = 6;
     if (!within(o->overshoot, 0, 3) || !within(o->bend, -100, 100) || !within(o->scatter, 0, 500) ||
         !within(o->anchor_x, -10, 10) || !within(o->anchor_y, -10, 10) || o->folds > 64 || !within(o->alpha, 0, 1) ||
-        !within(o->fade, 0, 1) || !within(o->body, 0, 1) || o->header_rows > 4096)
+        !within(o->fade, 0, 1) || !within(o->body, 0, 1) || !within(o->settle, 0, 1) || o->header_rows > 4096)
         return ARGAND_RESULT_OUT_OF_RANGE;
     const double big = 1e9;
     if (!within(o->position.x, -big, big) || !within(o->position.y, -big, big) || !within(o->position.z, -big, big) ||
@@ -800,12 +800,25 @@ static bool on_rim(const ArgandWindowTransition *t, double u, double v, double t
             !mesh_contains(shape, u, v - 1.0 / th) || !mesh_contains(shape, u, v + 1.0 / th));
 }
 
+double argand_window_transition_opacity_(const ArgandWindowTransition *t, const ArgandMeshFragment *f)
+{
+    const double p = t->visibility, q = 1 - p, u = f->uv.x, v = f->uv.y;
+    const int a = t->identity->algorithm;
+    if (!(t->o.settle > 0) || t->identity->kind != ARGAND_WINDOW_TRANSITION_BLOOM || !((a >= 5 && a <= 8) || a == 14)) return f->opacity;
+    /* A pocket's cells beyond the edge it slides in at are out of the window's frame: they stay as thin as they are. Drawn
+     * from the source they stand at their own place in it, and fill there. */
+    if (t->o.geometry != ARGAND_WINDOW_GEOMETRY_SOURCE &&
+        ((a == 5 && u < q) || (a == 6 && u > p) || (a == 7 && v < q) || (a == 8 && v > p))) return f->opacity;
+    const double there = clamp((p - (1 - t->o.settle)) / (t->o.settle * .9), 0, 1);
+    return f->opacity + (t->o.alpha - f->opacity) * there;
+}
+
 ArgandResult argand_window_transition_shade(void *context, const ArgandMeshFragment *f, ArgandShadeCell *out, bool *keep)
 {
     const ArgandWindowTransition *t = context;
     const double u = f->uv.x, v = f->uv.y;
     if (!window_holds(t, u, v)) { *keep = false; return ARGAND_RESULT_OK; }
-    const double opacity = f->opacity < 0 ? 0 : f->opacity > 1 ? 1 : f->opacity;
+    const double opacity = clamp(argand_window_transition_opacity_(t, f), 0, 1);
     if (opacity < .005) { *keep = false; return ARGAND_RESULT_OK; }
     const uint32_t below = decode(f->destination.glyph), below_ink = packed(f->destination.style.foreground);
     const uint32_t source_ink = packed(f->source.style.foreground);

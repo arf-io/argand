@@ -66,6 +66,10 @@ message. Header `<argand/text_transition.h>`; page
 - **Profiles.** Each name is `SCATTERED` (seeded jitter, varied durations)
   or `SEQUENCED` (in order, two echo trails, a hue sweep); the profile
   sets the stock parameters, listed at the top of the header.
+- **Paths.** From `gather` on, `info.path` is set: the letters leave their
+  place and keep the text's colours. Your own go in `effect` as `path`,
+  `light`, `sparks` and `extras` (`<argand/text_path.h>`), with the orders
+  `rows` to `spread` for who begins when.
 - **Room.** Poses draw only inside the element's cells. See
   [choosing-and-combining.md](choosing-and-combining.md#where-a-transition-travels)
   for which names leave their row.

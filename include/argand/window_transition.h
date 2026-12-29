@@ -104,6 +104,11 @@ enum { ARGAND_WINDOW_POLYGON_MAX = 64 };
  *   anchor_y   1.15, -10..10
  *   folds      0 (6), 1..64     concertina and venetian
  *   alpha      0.8, 0..1        the window's opacity
+ *   settle     0, 0..1          the pockets and circle-bloom, NATIVE and SOURCE
+ * Those five cut the window by whole quads of the mesh, and the quads at the
+ * cut are half seen through until the last frame fills them. With settle they
+ * fill little by little inside the window's frame, from a visibility of
+ * 1 - settle on, and are full a tenth of settle before 1.
  * position, yaw, pitch and roll pose the window's centre in the world, in
  * degrees; the pose rotates as the camera's projection does (TEXEL with
  * argand_sin and argand_cos). polygon holds polygon_count [0,1] points of
@@ -139,6 +144,7 @@ typedef struct ArgandWindowTransitionOptions {
     bool anchored;
     ArgandPoint anchor;
     uint32_t max_polygon_points;    /* Zero: ARGAND_WINDOW_POLYGON_MAX. */
+    double settle;                  /* 0..1: how much of the way, at its end, the patches at a cut take to fill. */
 } ArgandWindowTransitionOptions;
 
 typedef struct ArgandWindowTransitionInfo {

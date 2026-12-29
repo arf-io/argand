@@ -373,6 +373,30 @@ const (
 	DigitsCells    DigitsFace = C.ARGAND_DIGITS_CELLS
 )
 
+// DigitsFit is how digits meet a box that is not of their size.
+type DigitsFit uint32
+
+const (
+	// DigitsFitKeep keeps their proportions: segments as large as fit, the other faces at their scale or a smaller
+	// one, and plain text where no shape fits.
+	DigitsFitKeep DigitsFit = C.ARGAND_DIGITS_FIT_KEEP
+	// DigitsFitGrow gives the other faces the largest scale that fits, too.
+	DigitsFitGrow DigitsFit = C.ARGAND_DIGITS_FIT_GROW
+	// DigitsFitFill stretches segments over the whole box, and cuts the other faces off.
+	DigitsFitFill DigitsFit = C.ARGAND_DIGITS_FIT_FILL
+)
+
+// DigitsPlace is where digits stand in what is left over.
+type DigitsPlace uint32
+
+const (
+	// DigitsPlaceAuto is the middle for segments, for DigitsFitGrow and for what had to become smaller, else the start.
+	DigitsPlaceAuto   DigitsPlace = C.ARGAND_DIGITS_PLACE_AUTO
+	DigitsPlaceStart  DigitsPlace = C.ARGAND_DIGITS_PLACE_START
+	DigitsPlaceMiddle DigitsPlace = C.ARGAND_DIGITS_PLACE_MIDDLE
+	DigitsPlaceEnd    DigitsPlace = C.ARGAND_DIGITS_PLACE_END
+)
+
 // DigitsSegment is one lit segment: its character slot from the left and its
 // place in the order top, upper right, lower right, bottom, lower left, upper
 // left, middle; a decimal point is segment 7.
@@ -423,6 +447,8 @@ type DigitsOptions struct {
 	Ground              PlotGround
 	CellRule            CellRule
 	SamplePaint         *PlotPaint
+	Fit                 DigitsFit
+	Across, Down        DigitsPlace
 }
 
 func (digits DigitsOptions) native(state *treeState, held *lease) (C.ArgandDigitsOptions, error) {
@@ -449,7 +475,8 @@ func (digits DigitsOptions) native(state *treeState, held *lease) (C.ArgandDigit
 		stroke: C.uint32_t(digits.Stroke), sampling: C.ArgandGlyphStyle(digits.Sampling),
 		average: C.ArgandSampleAverage(digits.Average), text: text, scale: C.uint32_t(digits.Scale),
 		low_glyph: low, high_glyph: high, reveal: digits.Reveal.native(), ground: digits.Ground.native(),
-		cell_rule: C.ArgandCellRule(digits.CellRule)}
+		cell_rule: C.ArgandCellRule(digits.CellRule), fit: C.ArgandDigitsFit(digits.Fit),
+		across: C.ArgandDigitsPlace(digits.Across), down: C.ArgandDigitsPlace(digits.Down)}
 	options.ink.repaint_us = C.ArgandTimeUs(digits.InkRepaintUs)
 	options.cells.columns, options.cells.rows = C.uint32_t(digits.Cells.Columns), C.uint32_t(digits.Cells.Rows)
 	options.cells.gap = C.uint32_t(digits.Cells.Gap)

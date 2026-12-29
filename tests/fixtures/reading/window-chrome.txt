@@ -1,0 +1,4 @@
+group
+  button = "minimize"
+  button = "maximize"
+  button = "close"

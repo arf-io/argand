@@ -11,4 +11,8 @@
 size_t argand_window_transition_size_(const ArgandWindowTransitionOptions *options);
 ArgandResult argand_window_transition_init_(void *memory, const char *name, uint32_t seed, const ArgandWindowTransitionOptions *options);
 
+/* A fragment's opacity with the options' settle: what is at the cut of a pocket or of circle-bloom fills towards the end. The
+ * transition's own shade has it in; this is for one that wraps it and lays colours by the opacity as well. */
+double argand_window_transition_opacity_(const ArgandWindowTransition *t, const ArgandMeshFragment *fragment);
+
 #endif

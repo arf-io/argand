@@ -1,0 +1,20 @@
+[package]
+name = "argand-egui-example"
+version = "0.6.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+description = "A window of egui with an Argand scene in it"
+
+# One of the two draws egui's window. The panel is the same with both.
+[features]
+default = ["wgpu"]
+wgpu = ["eframe/wgpu"]
+glow = ["eframe/glow"]
+
+[dependencies]
+argand-egui = { path = ".." }
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "links", "wayland", "x11"] }
+png = "0.18.1"
+
+[workspace]

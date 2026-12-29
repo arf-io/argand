@@ -20,8 +20,9 @@ type GPUOptions struct {
 
 // GPU is a graphics processor, without a window: it draws a scene's shaders
 // and 3D models, and the SDK shows what it drew in characters, in a terminal
-// as in a window. It is OpenGL ES 3, found while the program runs. One
-// goroutine at a time uses it and the scenes that draw with it.
+// as in a window. It is OpenGL ES 3, or on macOS the OpenGL 4.1 that the system
+// has, found while the program runs. One goroutine at a time uses it and the
+// scenes that draw with it.
 type GPU struct {
 	Renderer, Version string
 	// Software says that it draws with the processor.

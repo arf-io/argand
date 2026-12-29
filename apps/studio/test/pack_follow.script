@@ -7,7 +7,9 @@ wait 300
 key p
 wait 200
 text night sky
+wait 100
 key tab
+key enter
 wait 300
 key p
 wait 200
@@ -18,7 +20,9 @@ key p
 wait 200
 text from Untitled
 wait 300
+wait 100
 key tab
+key enter
 wait 300
 key b
 wait 200

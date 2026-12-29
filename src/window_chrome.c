@@ -4,6 +4,7 @@
 #include "allocator.h"
 #include "controls_internal.h"
 #include "skin_internal.h"
+#include "reading_internal.h"
 
 #include <string.h>
 
@@ -276,6 +277,26 @@ static ArgandResult adopt(ChromeState *state, const ArgandWindowChrome *chrome)
     return ARGAND_RESULT_OK;
 }
 
+/* A mark is no word, so what a control does is its value. */
+static ArgandResult describe_chrome(const void *value, ReadingContext *context, ArgandCellSize assigned)
+{
+    static const char *const actions[] = {[ARGAND_WINDOW_ACTION_CLOSE]="close",[ARGAND_WINDOW_ACTION_MINIMIZE]="minimize",
+                                          [ARGAND_WINDOW_ACTION_MAXIMIZE]="maximize",[ARGAND_WINDOW_ACTION_BACKGROUND]="background"};
+    const ChromeState *state = value;
+    int64_t start = 0;
+    ArgandResult result = argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_GROUP});
+    if (result == ARGAND_RESULT_OK) result = chrome_start(&state->chrome,assigned.columns,&start);
+    argand_reading_in(context);
+    for (size_t i = 0; i < state->chrome.count && result == ARGAND_RESULT_OK; ++i) {
+        const ArgandWindowControl *control = &state->chrome.controls[i];
+        const char *action = (size_t)control->action < sizeof(actions) / sizeof(*actions) ? actions[control->action] : NULL;
+        result = argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_BUTTON,.name=control->label,
+            .value={action,action ? strlen(action) : 0},.bounds=control_rect(&state->chrome,start,i)});
+    }
+    argand_reading_out(context);
+    return result;
+}
+
 ArgandResult argand_window_chrome_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount,
                                         const ArgandWindowChrome *chrome, ArgandNodeId *out)
 {
@@ -290,7 +311,10 @@ ArgandResult argand_window_chrome_mount(ArgandTree *tree, ArgandNodeId parent, A
     } else result = ARGAND_RESULT_ALLOCATION_FAILED;
     tree->busy = false;
     if (result == ARGAND_RESULT_OK) result = argand_tree_mount(tree,parent,&chrome_ops,state,mount,out);
-    if (result == ARGAND_RESULT_OK) state->mount = *out;
+    if (result == ARGAND_RESULT_OK) {
+        state->mount = *out;
+        argand_tree_describes(tree,*out,describe_chrome);
+    }
     if (result != ARGAND_RESULT_OK && state) {
         tree->busy = true;
         dispose_chrome(state);

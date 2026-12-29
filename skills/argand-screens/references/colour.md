@@ -34,6 +34,15 @@ quadrants, sextants, octants, wedges, braille or the finest fit for
 everything that is sampled. In a scene, the shade op's `recolor` maps one
 region. Apply both when the person asks for them, and keep their choice.
 
+For one colour running into another, use `gradient-fill` (behind text, on it
+with `"target": "foreground"`, or drawn inside the cells with `"target":
+"cell"`) and `gradient-text` for a line of letters. Give `stops` as roles, and
+a role with alpha to let the screen through. Put a `gradient-fill` in a `box`
+of kind `stack`, before what stands on it (docs/areas/gradients.md).
+
+For a panel that lets the screen through, use `glass-panel` with a `tint` that
+has alpha, `frost` when words stand on it, and put it after what lies behind it.
+
 To let a person choose a colour, place `{"op": "color-picker"}`
 (`<argand/color_picker.h>`, docs/areas/widgets-and-prompts.md). Do not
 build one from bars.
@@ -55,7 +64,7 @@ In a component pack, write roles as tokens (`"$dim"`, `"$a"`,
 
 ## Transparency and glass
 
-An absent colour is transparent. A colour with alpha (`"#0a1921cc"`)
+An absent background is transparent. A colour with alpha (`"#0a1921cc"`)
 mixes over what lies beneath, so a panel filled that way is glass over a
 moving ground:
 

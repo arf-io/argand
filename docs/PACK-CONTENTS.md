@@ -177,6 +177,51 @@ Tree:
       $id-pick  color-picker [inside a hidden part]
 ```
 
+## Exhibit: The Night Collection
+
+`packs/exhibit_collection.json`, 3 entries.
+
+### exhibit-collection/whole-screen
+
+The Night Collection: the whole screen, 120x36 cells.
+
+Parts: 3 × Row, column or stack layout (box), 3 × Text (label), 1 × Fill, optional frame and title (panel), 1 × Line (rule), 1 × Data table (table).  
+
+```
+Tree:
+  $id  panel
+    $id-reading-width  box
+      $id-page  box
+        $id-mast  box
+          $id-title  label
+          $id-register  label
+        $id-rule  rule
+        $id-ledger  table
+        $id-keys  label
+```
+
+### exhibit-collection/piece-ledger
+
+The Night Collection: Accession table, 76x10 cells.
+
+Parts: 1 × Data table (table).  
+
+```
+Tree:
+  $id  table
+```
+
+### exhibit-collection/piece-title
+
+The Night Collection: Collection title, 42x1 cells.
+
+Parts: 1 × Text (label).  
+
+```
+Tree:
+  $id  label
+```
+
 ## Exhibit: Departures board
 
 `packs/exhibit_departures.json`, 16 entries.
@@ -452,6 +497,70 @@ Materials: material from paints, paint palette (aurora).
 ```
 Tree:
   $id  panel
+```
+
+## Exhibit: Dictation
+
+`packs/exhibit_dictation.json`, 4 entries.
+
+### exhibit-dictation/whole-screen
+
+Dictation: the whole screen, 120x36 cells.
+
+Parts: 4 × Text (label), 3 × Row, column or stack layout (box), 3 × Fill, optional frame and title (panel), 2 × Clipped, scrollable view (viewport), 1 × Markdown.  
+
+```
+Tree:
+  $id  panel
+    $id-page  box
+      $id-head  box
+        $id-title  label
+        $id-which  label
+      $id-body  box
+        $id-comespanel  panel
+          $id-left  viewport
+            $id-comes  label
+        $id-readspanel  panel
+          $id-right  viewport
+            $id-reads  markdown
+      $id-keys  label
+```
+
+### exhibit-dictation/section-reading
+
+Dictation: Reading side, 62x30 cells.
+
+Parts: 1 × Markdown, 1 × Fill, optional frame and title (panel), 1 × Clipped, scrollable view (viewport).  
+
+```
+Tree:
+  $id  panel
+    $id-right  viewport
+      $id-reads  markdown
+```
+
+### exhibit-dictation/section-writing
+
+Dictation: Writing side, 46x30 cells.
+
+Parts: 1 × Text (label), 1 × Fill, optional frame and title (panel), 1 × Clipped, scrollable view (viewport).  
+
+```
+Tree:
+  $id  panel
+    $id-left  viewport
+      $id-comes  label
+```
+
+### exhibit-dictation/piece-title
+
+Dictation: Dictation title, 30x1 cells.
+
+Parts: 1 × Text (label).  
+
+```
+Tree:
+  $id  label
 ```
 
 ## Exhibit: Logbook
@@ -1148,6 +1257,94 @@ Tree:
 Page palettes: Status line, 30x1 cells.
 
 Parts: 1 × Text (text-effect).  
+Effects: text effect.  
+
+```
+Tree:
+  $id  text-effect
+```
+
+## Exhibit: Postcard
+
+`packs/exhibit_postcard.json`, 5 entries.
+
+### exhibit-postcard/whole-screen
+
+Postcard: the whole screen, 120x36 cells.
+
+Parts: 5 × Row, column or stack layout (box), 4 × Text (text-effect), 2 × Picture (image-view), 2 × Text (label), 2 × Fill, optional frame and title (panel).  
+Resources: $id-harbour (Still or moving picture; used by 1); $id-stamp (Still or moving picture; used by 1).  
+Transitions: weft-left.  
+Effects: text effect.  
+
+```
+Tree:
+  $id  panel
+    $id-desk  box
+      $id-head  box
+        $id-title  text-effect
+        $id-which  label
+      $id-card  panel
+        $id-sides  box
+          $id-view  image-view
+          $id-writing  box
+            $id-top  box
+              $id-greeting  text-effect
+              $id-corner  image-view
+            $id-message  text-effect
+            $id-yours  text-effect
+  ... 1 more parts
+```
+
+### exhibit-postcard/section-writing
+
+Postcard: Writing side, 28x20 cells.
+
+Parts: 3 × Text (text-effect), 2 × Row, column or stack layout (box), 1 × Picture (image-view).  
+Resources: $id-stamp (Still or moving picture; used by 1).  
+Transitions: weft-left.  
+Effects: text effect.  
+
+```
+Tree:
+  $id  box
+    $id-top  box
+      $id-greeting  text-effect
+      $id-corner  image-view
+    $id-message  text-effect
+    $id-yours  text-effect
+```
+
+### exhibit-postcard/piece-photograph
+
+Postcard: Harbour photograph, 60x18 cells.
+
+Parts: 1 × Picture (image-view).  
+Resources: $id-harbour (Still or moving picture; used by 1).  
+
+```
+Tree:
+  $id  image-view
+```
+
+### exhibit-postcard/piece-stamp
+
+Postcard: Stamp, 22x13 cells.
+
+Parts: 1 × Picture (image-view).  
+Resources: $id-stamp (Still or moving picture; used by 1).  
+
+```
+Tree:
+  $id  image-view
+```
+
+### exhibit-postcard/piece-title
+
+Postcard: Postcard title, 40x1 cells.
+
+Parts: 1 × Text (text-effect).  
+Transitions: weft-left.  
 Effects: text effect.  
 
 ```
@@ -2858,6 +3055,537 @@ Tree:
   $id  backdrop
 ```
 
+## Glass
+
+`packs/glass.json`, 11 entries.
+
+### glass/tinted
+
+Tinted pane, 30x8 cells.
+
+Parts: 1 × Pane (glass-panel).  
+Can be dropped on: glass-panel.  
+
+```
+Tree:
+  $id  glass-panel
+```
+
+### glass/frosted
+
+Frosted pane, 30x8 cells.
+
+Parts: 1 × Pane (glass-panel).  
+Can be dropped on: glass-panel.  
+
+```
+Tree:
+  $id  glass-panel
+```
+
+### glass/smoked
+
+Smoked pane, 30x8 cells.
+
+Parts: 1 × Pane (glass-panel).  
+Can be dropped on: glass-panel.  
+
+```
+Tree:
+  $id  glass-panel
+```
+
+### glass/milk
+
+Milk glass, 30x8 cells.
+
+Parts: 1 × Pane (glass-panel).  
+Can be dropped on: glass-panel.  
+
+```
+Tree:
+  $id  glass-panel
+```
+
+### glass/thick
+
+Thick glass, 30x8 cells.
+
+Parts: 1 × Pane (glass-panel).  
+Can be dropped on: glass-panel.  
+
+```
+Tree:
+  $id  glass-panel
+```
+
+### glass/breathing
+
+Breathing glass, 30x8 cells.
+
+Parts: 1 × Pane (glass-panel).  
+Effects: expression wave.  
+Can be dropped on: glass-panel.  
+
+```
+Tree:
+  $id  glass-panel
+```
+
+### glass/whole-cells
+
+Glass by whole cells, 30x8 cells.
+
+Parts: 1 × Pane (glass-panel).  
+Can be dropped on: glass-panel.  
+
+```
+Tree:
+  $id  glass-panel
+```
+
+### glass/caption
+
+Frosted caption, 34x1 cells.
+
+Parts: 1 × Pane (glass-panel), 1 × Text (label).  
+Params: text = "Boat leaves at half past nine".  
+
+```
+Tree:
+  $id  glass-panel
+    $id-text  label
+```
+
+### glass/modal
+
+Frosted modal, 48x13 cells.
+
+Parts: 2 × Text (label), 1 × Pane (glass-panel), 1 × Layer (modal-layer), 1 × Modal stack (modal-stack).  
+Params: page = "Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. ", question = "Leave without saving?".  
+
+```
+Tree:
+  $id  modal-stack
+    $id-page  label
+    $id-layer  modal-layer
+      $id-card  glass-panel
+        $id-text  label
+```
+
+### glass/overlay
+
+Tinted overlay, 36x12 cells.
+
+Parts: 1 × Row, column or stack layout (box), 1 × Pane (glass-panel), 1 × Rectangle colored (gradient-fill).  
+Effects: expression wave.  
+
+```
+Tree:
+  $id  box
+    $id-picture  gradient-fill
+    $id-glass  glass-panel
+```
+
+### glass/window
+
+Window of glass, 36x12 cells.
+
+Parts: 2 × Row, column or stack layout (box), 1 × Pane (glass-panel), 1 × Rectangle colored (gradient-fill), 1 × Text (label).  
+Params: text = "Boat leaves at half past nine".  
+
+```
+Tree:
+  $id  box
+    $id-picture  gradient-fill
+    $id-room  box
+      $id-glass  glass-panel
+        $id-text  label
+```
+
+## Gradients
+
+`packs/gradients.json`, 30 entries.
+
+### gradients/sunset
+
+Sunset, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Params: rows = 16.  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/sunset-fine
+
+Fine sunset, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Params: depth = "terminal", rows = 16.  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/across
+
+Across, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/silk
+
+Silk, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Effects: expression wave.  
+Params: rows = 12.  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/glow
+
+Glow, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Params: depth = "terminal".  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/rings
+
+Rings, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Params: depth = "terminal".  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/wheel
+
+Colour wheel, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Params: depth = "terminal".  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/facets
+
+Facets, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Params: depth = "terminal".  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/stripes
+
+Stripes, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Params: depth = "terminal".  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/ink
+
+Inked page, 60x16 cells.
+
+Parts: 1 × Row, column or stack layout (box), 1 × Rectangle colored (gradient-fill), 1 × Text (label).  
+Params: text = "Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. ".  
+
+```
+Tree:
+  $id  box
+    $id-text  label
+    $id-ink  gradient-fill
+```
+
+### gradients/ink-and-ground
+
+Ink and ground, 60x16 cells.
+
+Parts: 1 × Row, column or stack layout (box), 1 × Rectangle colored (gradient-fill), 1 × Text (label).  
+Params: text = "Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. ".  
+
+```
+Tree:
+  $id  box
+    $id-text  label
+    $id-both  gradient-fill
+```
+
+### gradients/veil
+
+Veil, 60x16 cells.
+
+Parts: 1 × Row, column or stack layout (box), 1 × Rectangle colored (gradient-fill), 1 × Text (label).  
+Params: text = "Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. Tide tables, lamp oil, rope by the fathom, and one good chair by the window. ".  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  box
+    $id-text  label
+    $id-veil  gradient-fill
+```
+
+### gradients/edges-half-blocks
+
+Half blocks, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/edges-quadrants
+
+Quadrants, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/edges-eighths
+
+Eighth blocks, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/edges-sextants
+
+Sextants, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/edges-wedges
+
+Wedges, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/edges-octants
+
+Octants, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/edges-shades
+
+Shades, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/edges-dots
+
+Glowing dots, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/sixteen-shades
+
+Sixteen colours in shades, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/sixteen-dots
+
+Sixteen colours in dots, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/sixteen-eighths
+
+Sixteen colours in eighths, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/two-hundred-and-fifty-six
+
+256 colours, 60x16 cells.
+
+Parts: 1 × Rectangle colored (gradient-fill).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  gradient-fill
+```
+
+### gradients/no-colour
+
+With and without colour, 60x16 cells.
+
+Parts: 2 × Rectangle colored (gradient-fill), 1 × Row, column or stack layout (box).  
+Can be dropped on: gradient-fill.  
+
+```
+Tree:
+  $id  box
+    $id-with  gradient-fill
+    $id-without  gradient-fill
+```
+
+### gradients/headline
+
+Headline, 44x1 cells.
+
+Parts: 1 × Text whose letters take a gradient, (gradient-text).  
+Params: text = "The lamp is lit and the kettle is on".  
+
+```
+Tree:
+  $id  gradient-text
+```
+
+### gradients/headline-moving
+
+Moving headline, 44x1 cells.
+
+Parts: 1 × Text whose letters take a gradient, (gradient-text).  
+Effects: expression wave.  
+Params: text = "The lamp is lit and the kettle is on".  
+
+```
+Tree:
+  $id  gradient-text
+```
+
+### gradients/headline-hues
+
+Every hue, 44x1 cells.
+
+Parts: 1 × Text whose letters take a gradient, (gradient-text).  
+Params: text = "The lamp is lit and the kettle is on".  
+
+```
+Tree:
+  $id  gradient-text
+```
+
+### gradients/headline-sixteen
+
+Headline in sixteen colours, 44x1 cells.
+
+Parts: 1 × Text whose letters take a gradient, (gradient-text).  
+Params: text = "The lamp is lit and the kettle is on".  
+
+```
+Tree:
+  $id  gradient-text
+```
+
+### gradients/banner
+
+Banner, 44x3 cells.
+
+Parts: 1 × Text whose letters take a gradient, (gradient-text).  
+Params: depth = "terminal", text = "\n  Last boat at half past nine  ".  
+
+```
+Tree:
+  $id  gradient-text
+```
+
 ## Interaction
 
 `packs/interaction.json`, 15 entries.
@@ -3112,7 +3840,7 @@ Tree:
 
 ## Motion
 
-`packs/motion.json`, 25 entries.
+`packs/motion.json`, 26 entries.
 
 ### motion/flight-cruise
 
@@ -3355,6 +4083,20 @@ Tree:
 ### motion/ease-bounce-out
 
 Easing: bounce-out, 30x2 cells.
+
+Parts: 1 × Row, column or stack layout (box), 1 × Text (label), 1 × Bar (progress).  
+Effects: expression round.  
+
+```
+Tree:
+  $id  box
+    $id-name  label
+    $id-bar  progress
+```
+
+### motion/ease-spring
+
+Easing: spring, 30x2 cells.
 
 Parts: 1 × Row, column or stack layout (box), 1 × Text (label), 1 × Bar (progress).  
 Effects: expression round.  

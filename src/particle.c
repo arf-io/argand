@@ -37,7 +37,7 @@ ArgandResult argand_particle_options_validate(const ArgandParticleEmitterOptions
 {
     if (!options || !options->births_per_tick || !options->capacity || !options->lifetime_min_us ||
         options->lifetime_max_us < options->lifetime_min_us ||
-        options->color_easing < ARGAND_LINEAR || options->color_easing > ARGAND_BOUNCE_OUT)
+        !argand_easing_valid(options->color_easing))
         return ARGAND_RESULT_INVALID_ARGUMENT;
     if (options->capacity > (options->max_capacity ? options->max_capacity : ARGAND_PARTICLE_MAX_CAPACITY) ||
         options->births_per_tick > (options->max_births_per_tick ? options->max_births_per_tick : ARGAND_PARTICLE_MAX_BATCH))
@@ -289,8 +289,8 @@ static ArgandResult color_at(const ArgandParticleEmitterOptions *options, double
         *out = options->birth_color;
         return ARGAND_RESULT_OK;
     }
-    double weight;
-    (void)argand_ease(options->color_easing,progress,&weight);
+    double weight = 0;
+    (void)argand_ease_share(options->color_easing,progress,&weight);
     if (weight == 0 || weight == 1) {
         *out = weight == 0 ? options->birth_color : options->end_color;
         return ARGAND_RESULT_OK;

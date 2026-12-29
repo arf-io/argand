@@ -55,6 +55,17 @@ export function enumSlot(arena, type, value) {
     arena.setUnsigned(address, arena.api.size(type), BigInt(toU32(value)));
     return address;
 }
+/** A member that holds a double. */
+export function setRealField(arena, address, type, field, value) {
+    arena.setFloat64(address + arena.api.field(type, field).offset, value);
+}
+export function realField(arena, address, type, field) {
+    return arena.float64(address + arena.api.field(type, field).offset);
+}
+/** A member that holds a text; it lives as long as the arena. */
+export function setTextField(arena, address, type, field, value) {
+    copyNativeValue(arena, "ArgandByteView", address + arena.api.field(type, field).offset, arena.byteView(value));
+}
 export function floatSlot(arena, value) {
     const address = arena.value("double");
     arena.setFloat64(address, value);
@@ -173,19 +184,41 @@ export function paintColorSlot(arena, color) {
     writePaintColor(arena, address, color);
     return address;
 }
+/** What points; `unknown` is a host that cannot tell: a terminal sends fingers as it sends the mouse. */
+export const PointerDevice = Object.freeze({ unknown: 0, mouse: 1, finger: 2, pen: 3 });
+/** A field that is left out where it says nothing. */
+export function nonzero(name, value) {
+    return (value ? { [name]: value } : {});
+}
+export function writePointerDevice(arena, address, input) {
+    const type = "ArgandPointerInput";
+    setNativeField(arena, address, type, "kind", toU32(input.device ?? 0));
+    for (const [name, value] of Object.entries({ pressure: input.pressure, dx: input.way?.x, dy: input.way?.y }))
+        arena.setFloat32(address + arena.api.field(type, name).offset, value ?? 0);
+}
+export function readPointerDevice(arena, address) {
+    const type = "ArgandPointerInput", at = (name) => arena.float32(address + arena.api.field(type, name).offset);
+    const way = { x: at("dx"), y: at("dy") };
+    return { ...nonzero("device", nativeField(arena, address, type, "kind")), ...nonzero("pressure", at("pressure")),
+        ...way.x || way.y ? { way } : {} };
+}
 /** Write an ArgandEvent at address; returns the key's associated text. */
 export function writeEvent(arena, event, at, input) {
     const type = "ArgandEvent";
-    const kinds = { key: 0, text: 1, paste: 2, pointerDown: 3, pointerMove: 4, pointerUp: 5, wheel: 6 };
+    const kinds = { key: 0, text: 1, paste: 2, pointerDown: 3, pointerMove: 4, pointerUp: 5, wheel: 6,
+        copy: 12, cut: 13, selectAll: 14 };
     if (!Object.hasOwn(kinds, input.kind))
         throw arena.error(1);
     setNativeField(arena, event, type, "kind", kinds[input.kind]);
     setNativeField(arena, event, type, "at", toU64(at));
+    if (input.kind === "copy" || input.kind === "cut" || input.kind === "selectAll")
+        return "";
     if (input.kind === "key") {
         const key = event + arena.api.field(type, "data.key").offset;
         setNativeField(arena, key, "ArgandKeyInput", "key", toU32(input.code));
         setNativeField(arena, key, "ArgandKeyInput", "modifiers", toU32(input.modifiers ?? 0));
         setNativeField(arena, key, "ArgandKeyInput", "state", toU32(input.state ?? 0));
+        setNativeField(arena, key, "ArgandKeyInput", "place", toU32(input.place ?? 0));
         return input.text ?? "";
     }
     if (input.kind === "wheel") {
@@ -194,6 +227,7 @@ export function writeEvent(arena, event, at, input) {
         setNativeField(arena, wheel, wheelType, "dx", toI32(input.dx) >>> 0);
         setNativeField(arena, wheel, wheelType, "dy", toI32(input.dy) >>> 0);
         setNativeField(arena, wheel, wheelType, "modifiers", toU32(input.modifiers ?? 0));
+        setNativeField(arena, wheel, wheelType, "cells", input.cells ? 1 : 0);
         return "";
     }
     if ("pointer" in input) {
@@ -206,6 +240,7 @@ export function writeEvent(arena, event, at, input) {
             setNativeField(arena, pointer, pointerType, "has_position", 1);
             writeCellPoint(arena, pointer + arena.api.field(pointerType, "position").offset, input.at);
         }
+        writePointerDevice(arena, pointer, input);
         return "";
     }
     arena.write(event + arena.api.field(type, "data.text").offset, arena.read(arena.byteView(input.text), arena.api.size("ArgandByteView")));
@@ -217,4 +252,14 @@ export function writeTint(arena, address, tint) {
         return;
     setNativeField(arena, address, "ArgandTint", "color", packedColor(tint.color));
     arena.setFloat64(address + arena.api.field("ArgandTint", "alpha").offset, tint.alpha);
+}
+/** An index, or nothing: C has UINT32_MAX for that. */
+export const noIndex = 0xffffffff;
+export function indexOr(value) {
+    return value === noIndex ? undefined : value;
+}
+export function toIndex(value) {
+    if (value === noIndex)
+        throw new RangeError("The greatest number stands for no index");
+    return value === undefined ? noIndex : toU32(value);
 }

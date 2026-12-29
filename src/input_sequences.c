@@ -1,4 +1,7 @@
 #include "input_internal.h"
+#include <argand/text.h>
+
+#include <string.h>
 
 static size_t fields(ArgandByteView bytes, char separator, ArgandByteView *out, size_t capacity)
 {
@@ -98,12 +101,62 @@ static uint32_t scalar_key(uint32_t scalar, bool unicode)
     return scalar >= 'A' && scalar <= 'Z' ? scalar - 'A' + 'a' : scalar;
 }
 
+/* The keys of the number pad, from 57399 on: the digits, the signs, and what they are without Num Lock. */
+static uint32_t pad_key(uint32_t scalar)
+{
+    static const uint32_t keys[] = {
+        '0','1','2','3','4','5','6','7','8','9','.','/','*','-','+',ARGAND_KEY_ENTER,'=',',',
+        ARGAND_KEY_LEFT,ARGAND_KEY_RIGHT,ARGAND_KEY_UP,ARGAND_KEY_DOWN,ARGAND_KEY_PAGE_UP,ARGAND_KEY_PAGE_DOWN,
+        ARGAND_KEY_HOME,ARGAND_KEY_END,ARGAND_KEY_INSERT,ARGAND_KEY_DELETE
+    };
+    return scalar >= 57399 && scalar - 57399 < sizeof(keys) / sizeof(keys[0]) ? keys[scalar - 57399] : 0;
+}
+
+static uint32_t locks(uint32_t mods)
+{
+    return mods & (uint32_t)(ARGAND_MOD_CAPS_LOCK | ARGAND_MOD_NUM_LOCK);
+}
+
+/* The one character of a text, or zero. */
+static uint32_t only_scalar(ArgandByteView text)
+{
+    size_t offset = 0;
+    uint32_t scalar;
+    return text.count && argand_utf8_decode(text,&offset,&scalar) == ARGAND_RESULT_OK && offset == text.count ? scalar : 0;
+}
+
+/* The key by the name it has in a plain terminal: '!' and not Shift and '1', 'a' with Shift for A. What it typed says
+ * so, or what Shift makes of it; and with Control a keyboard of another script counts by its Latin letters. */
+static void plain_key(ArgandInputRead *out, uint32_t scalar, uint32_t shifted, uint32_t base)
+{
+    ArgandKeyInput *key = &out->event.data.key;
+    const bool caps = (key->modifiers & ARGAND_MOD_CAPS_LOCK) && !(key->modifiers & (ARGAND_MOD_CONTROL | ARGAND_MOD_ALT));
+    key->modifiers &= ~locks(key->modifiers);
+    const uint32_t pad = pad_key(scalar);
+    if (pad) return;        /* Where it is, no other key of a US keyboard is: its place stays unknown. */
+    key->place = scalar_key(base ? base : scalar,true);
+    if (!argand_input_printable(scalar)) return;
+    const uint32_t text = only_scalar(out->key_text);
+    uint32_t typed = text ? text : shifted;
+    if (!text && key->modifiers & ARGAND_MOD_CONTROL && scalar > 0x7f && base && base <= 0x7f && !(shifted && shifted <= 0x7f)) {
+        key->key = key->place;
+        return;
+    }
+    /* A release has no text, and what Caps Lock makes of a letter is not said. */
+    if (!text && caps && scalar >= 'a' && scalar <= 'z') typed = key->modifiers & ARGAND_MOD_SHIFT ? scalar : scalar - 'a' + 'A';
+    if (!typed) return;
+    key->modifiers &= ~(uint32_t)(text ? ARGAND_MOD_SHIFT | ARGAND_MOD_ALT : ARGAND_MOD_SHIFT);
+    if (typed >= 'A' && typed <= 'Z') key->modifiers |= ARGAND_MOD_SHIFT;
+    key->key = scalar_key(typed,true);
+}
+
 static void unicode_key(ArgandInputDecoder *decoder, ArgandByteView *parts, size_t n,
                          ArgandTimeUs now, ArgandInputRead *out)
 {
     ArgandByteView keys[3];
     const size_t key_count = fields(parts[0],':',keys,3);
-    uint32_t scalar, shifted = 0, base;
+    uint32_t scalar, shifted = 0, base = 0;
+    const bool plain = decoder->keys == ARGAND_INPUT_KEYS_COME;
     if (!key_count || !decimal(keys[0],&scalar) ||
         (key_count > 1 && keys[1].count &&
          (!decimal(keys[1],&shifted) || !argand_input_printable(shifted))) ||
@@ -113,7 +166,11 @@ static void unicode_key(ArgandInputDecoder *decoder, ArgandByteView *parts, size
     if (!modifiers(parts[1],true,&mods,&state)) return;
     if (shifted && !(mods & ARGAND_MOD_SHIFT)) return;
     size_t size = 0;
-    if (n == 3 && (!associated_text(decoder,parts[2],&size) || state == ARGAND_KEY_RELEASE)) return;
+    if (n == 3 && (!associated_text(decoder,parts[2],&size) || state == ARGAND_KEY_RELEASE)) {
+        /* Some terminals say that Enter types a return, or what a key typed that is let go. */
+        if (!plain) return;
+        size = 0;
+    }
     if (scalar == 0) {
         if (size && state == ARGAND_KEY_PRESS) {
             out->status = ARGAND_INPUT_READY;
@@ -121,10 +178,12 @@ static void unicode_key(ArgandInputDecoder *decoder, ArgandByteView *parts, size
         }
         return;
     }
-    const uint32_t key = scalar_key(scalar,true);
+    uint32_t key = scalar_key(scalar,true);
+    if (!key && plain) key = pad_key(scalar);
     if (!key) return;
     argand_input_key(out,now,key,mods,state);
     out->key_text = (ArgandByteView){size ? decoder->text : NULL,size};
+    if (plain) plain_key(out,scalar,shifted,base);
 }
 
 static uint32_t tilde_key(uint32_t number)
@@ -224,7 +283,7 @@ static void legacy_key(ArgandInputDecoder *decoder, ArgandByteView *parts, size_
 {
     uint32_t parameter = 1, mods;
     ArgandKeyState state;
-    const bool kitty = decoder->options.keyboard == ARGAND_KEYBOARD_KITTY;
+    const bool plain = decoder->keys == ARGAND_INPUT_KEYS_COME, kitty = plain || decoder->options.keyboard == ARGAND_KEYBOARD_KITTY;
     if ((parts[0].count && !decimal(parts[0],&parameter)) ||
         !modifiers(parts[1],kitty,&mods,&state)) return;
     if (n == 3) {
@@ -250,7 +309,32 @@ static void legacy_key(ArgandInputDecoder *decoder, ArgandByteView *parts, size_
         key = letter_key(final,mode,kitty);
         if (final == 'Z') mods |= ARGAND_MOD_SHIFT;
     }
-    if (key) argand_input_key(out,now,key,mods,state);
+    if (!key) return;
+    argand_input_key(out,now,key,plain ? mods & ~locks(mods) : mods,state);
+    if (plain) out->event.data.key.place = key;
+}
+
+bool argand_input_lists(ArgandByteView list, uint32_t number)
+{
+    size_t first = 0;
+    for (size_t i = 0; i <= list.count; ++i) {
+        if (i != list.count && list.data[i] != ';') continue;
+        uint32_t value;
+        if (decimal((ArgandByteView){list.data + first,i - first},&value) && value == number) return true;
+        first = i + 1;
+    }
+    return false;
+}
+
+/* How many colors an image of sixels has, or how large it may be. */
+static void graphics_limit(ArgandPictureAnswers *answers, ArgandByteView bytes)
+{
+    ArgandByteView parts[4] = {{0}};
+    uint32_t item, status, value, height;
+    const size_t n = fields(bytes,';',parts,4);
+    if (answers->round != ASK_WAYS || n < 3 || !decimal(parts[0],&item) || !decimal(parts[1],&status) || !decimal(parts[2],&value) || status) return;
+    if (item == 1 && n == 3 && value >= 2) answers->colors = value;
+    if (item == 2 && n == 4 && decimal(parts[3],&height) && value && height) answers->image_pixels = (ArgandCellSize){value,height};
 }
 
 void argand_input_sequence(ArgandInputDecoder *decoder, ArgandInputRead *out, ArgandTimeUs now,
@@ -268,6 +352,35 @@ void argand_input_sequence(ArgandInputDecoder *decoder, ArgandInputRead *out, Ar
         out->status = ARGAND_INPUT_READY;
         return;
     }
+    if (mode == ARGAND_INPUT_CSI && final == 'c' && bytes.count && bytes.data[0] == '?') {
+        /* A late answer still counts; one nobody asked for does not. */
+        if (decoder->attributes != ARGAND_TERMINAL_UNASKED) {
+            decoder->attribute_bytes = bytes.count - 1;
+            memcpy(decoder->attribute_list,bytes.data + 1,decoder->attribute_bytes);
+            decoder->attributes = ARGAND_TERMINAL_ANSWERED;
+        }
+        return;
+    }
+    if (mode == ARGAND_INPUT_CSI && final == 'c' && bytes.count && bytes.data[0] == '>') {
+        argand_color_version(&decoder->colors,(ArgandByteView){bytes.data + 1,bytes.count - 1});
+        return;
+    }
+    if (mode == ARGAND_INPUT_CSI && final == 'S' && bytes.count && bytes.data[0] == '?') {
+        graphics_limit(&decoder->answers,(ArgandByteView){bytes.data + 1,bytes.count - 1});
+        return;
+    }
+    if (mode == ARGAND_INPUT_CSI && final == 'u' && bytes.count && bytes.data[0] == '?') {
+        /* What is said of the keys from here on: it is of use when all of them are told, and that they are let go. */
+        enum { EVENTS = 2, ALL_KEYS = 8 };
+        uint32_t flags;
+        if (decoder->keys == ARGAND_INPUT_KEYS_ASKED && decimal((ArgandByteView){bytes.data + 1,bytes.count - 1},&flags))
+            decoder->keys = flags & EVENTS && flags & ALL_KEYS ? ARGAND_INPUT_KEYS_COME : ARGAND_INPUT_KEYS_REFUSED;
+        return;
+    }
+    if (mode == ARGAND_INPUT_CSI && final == 'n' && bytes.count == 1 && bytes.data[0] == '0') {
+        ++decoder->status_reports;
+        return;
+    }
     ArgandByteView parts[3] = {{0}};
     const size_t n = fields(bytes,';',parts,3);
     if (!n) return;
@@ -279,7 +392,7 @@ void argand_input_sequence(ArgandInputDecoder *decoder, ArgandInputRead *out, Ar
         }
     }
     if (mode == ARGAND_INPUT_CSI && final == 'u') {
-        if (decoder->options.keyboard == ARGAND_KEYBOARD_KITTY) {
+        if (decoder->keys == ARGAND_INPUT_KEYS_COME || decoder->options.keyboard == ARGAND_KEYBOARD_KITTY) {
             unicode_key(decoder,parts,n,now,out);
         } else {
             uint32_t scalar, mods;
@@ -289,8 +402,10 @@ void argand_input_sequence(ArgandInputDecoder *decoder, ArgandInputRead *out, Ar
         }
     } else if (mode == ARGAND_INPUT_CSI && final == 't') {
         uint32_t type, rows, columns;
-        if (n != 3 || !decimal(parts[0],&type) || type != 8 ||
-            !decimal(parts[1],&rows) || !decimal(parts[2],&columns)) return;
+        if (n != 3 || !decimal(parts[0],&type) || !decimal(parts[1],&rows) || !decimal(parts[2],&columns)) return;
+        if (type == 6 && decoder->answers.round != ASK_NOTHING && rows && columns && rows <= 4096 && columns <= 4096)
+            decoder->answers.cell = (ArgandCellSize){columns,rows};
+        if (type != 8) return;
         const ArgandEvent event = {.kind=ARGAND_EVENT_RESIZE,.at=now,.data.resize={columns,rows}};
         if (argand_event_validate(&event) == ARGAND_RESULT_OK) {
             out->event = event;

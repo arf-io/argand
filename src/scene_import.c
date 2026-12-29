@@ -78,8 +78,8 @@ typedef struct Import {
     Placed *placed;
     size_t placed_count, placed_capacity;
     /* What is written. */
-    ArgandJsonWriter *commands, *feeds, *packs, *unread, *assumed, *typed;
-    size_t command_count, feed_count, pack_count, unread_count, assumed_count, calls, typed_count;
+    ArgandJsonWriter *commands, *feeds, *packs, *screens, *unread, *assumed, *typed;
+    size_t command_count, feed_count, pack_count, screens_count, unread_count, assumed_count, calls, typed_count;
     double size[2];
     bool sized;
     char *project;
@@ -192,19 +192,16 @@ static bool starts(const char *text, size_t length, const char *with)
 /* The lines around the project that an exported program carries. */
 static bool is_mark(const char *text, size_t length, const char *which)
 {
-    const char *const names[] = {"argand-project-base64", "nocturne-project-base64"};  /* earlier */
-    for (int i = 0; i < 2; ++i) {
-        const size_t n = strlen(names[i]);
-        if (starts(text, length, names[i]) && length == n + strlen(which) && !memcmp(text + n, which, length - n)) return true;
-    }
-    return false;
+    static const char name[] = "argand-project-base64";
+    const size_t n = sizeof name - 1;
+    return starts(text, length, name) && length == n + strlen(which) && !memcmp(text + n, which, length - n);
 }
 
-static bool is_call(const char *text, size_t length) { return (length > 7 && starts(text, length, "argand_")) || (length > 3 && starts(text, length, "nt_")); }  /* earlier */
+static bool is_call(const char *text, size_t length) { return (length > 7 && starts(text, length, "argand_")); }
 
 static bool is_package(const char *text, size_t length)
 {
-    return starts(text, length, "arf-io/argand") || starts(text, length, "nocturne-sdk");  /* earlier */
+    return starts(text, length, "arf-io/argand");
 }
 
 /* ---- the lexer ---- */
@@ -1854,6 +1851,20 @@ static bool read_run(Import *im, bool last)
             argand_json_write_raw(im->packs, argand_json_span(j, 0));
             argand_json_write_end(im->packs);
             ++im->pack_count;
+        } else if (string_member(j, 0, "schema", format, sizeof format) && !strcmp(format, "argand.screens.v1")) {
+            /* Several screens and the way between them: whole or not at all, for a player; its commands are of many scenes. */
+            if (has_sentinel(im, argand_json_span(j, 0))) {
+                note(im, im->unread, &im->unread_count, line, "a document of several screens with parts put together at run time; not imported");
+                argand_json_destroy(j);
+                return true;
+            }
+            argand_json_write_begin(im->screens, '{');
+            argand_json_write_key(im->screens, "line");
+            argand_json_write_integer(im->screens, line);
+            argand_json_write_key(im->screens, "document");
+            argand_json_write_raw(im->screens, argand_json_span(j, 0));
+            argand_json_write_end(im->screens);
+            ++im->screens_count;
         } else if (steps != ARGAND_JSON_NONE && argand_json_token(j, steps)->type == ARGAND_JSON_ARRAY) {
             const uint32_t size = argand_json_field(j, 0, "size");
             if (!im->sized && size != ARGAND_JSON_NONE && argand_json_token(j, size)->type == ARGAND_JSON_ARRAY && argand_json_token(j, size)->count == 2) {
@@ -1980,13 +1991,6 @@ static const char *op_realizing(Import *im, const char *name, size_t length)
 {
     if (!im->realized) realized_all(im);
     if (!im->realized) return NULL;
-    char now[64];
-    if (starts(name, length, "nt_") && length + 5 < sizeof now) {  /* earlier */
-        memcpy(now, "argand_", 7);
-        memcpy(now + 7, name + 3, length - 3);
-        name = now;
-        length += 4;
-    }
     for (size_t at = hash_bytes(name, length) & (im->realized_capacity - 1);; at = (at + 1) & (im->realized_capacity - 1)) {
         const Realized *r = &im->realized[at];
         if (!r->name) return NULL;
@@ -2022,7 +2026,7 @@ static void count_calls(Import *im)
             for (size_t i = 0; i < n && !binding; ++i) binding = is_package(im->pool + p->from + i, n - i);
             if (binding) ++im->calls;
         } else if ((im->lang == LANG_PYTHON || im->lang == LANG_RUST) && t->kind == K_IDENT && (is_word(im, k, "import") || is_word(im, k, "from") || is_word(im, k, "use")) &&
-                   (is_word(im, k + 1, "argand") || is_word(im, k + 1, "nocturne")))  /* earlier */
+                   is_word(im, k + 1, "argand"))
             ++im->calls;
     }
 }
@@ -2080,6 +2084,7 @@ static void free_import(Import *im)
     argand_json_writer_destroy(im->commands);
     argand_json_writer_destroy(im->feeds);
     argand_json_writer_destroy(im->packs);
+    argand_json_writer_destroy(im->screens);
     argand_json_writer_destroy(im->unread);
     argand_json_writer_destroy(im->assumed);
     argand_json_writer_destroy(im->typed);
@@ -2123,7 +2128,7 @@ ArgandResult argand_scene_import(ArgandScene *scene, const char *name, ArgandByt
         return scene_fail(scene, base, why);
     }
     ArgandResult r = ARGAND_RESULT_OK;
-    ArgandJsonWriter **lists[] = {&im.commands, &im.feeds, &im.packs, &im.unread, &im.assumed, &im.typed};
+    ArgandJsonWriter **lists[] = {&im.commands, &im.feeds, &im.packs, &im.screens, &im.unread, &im.assumed, &im.typed};
     for (size_t i = 0; i < sizeof lists / sizeof lists[0] && !r; ++i) {
         r = argand_json_writer_create(argand_allocator_arg(im.a), 0, lists[i]);
         if (!r) argand_json_write_begin(*lists[i], '[');
@@ -2193,7 +2198,7 @@ ArgandResult argand_scene_import(ArgandScene *scene, const char *name, ArgandByt
         if (*lists[i] && argand_json_writer_status(*lists[i]) != ARGAND_RESULT_OK) im.failed = true;
     if (!r && im.failed) r = ARGAND_RESULT_ALLOCATION_FAILED;
     if (!r && im.refused) r = im.refused;
-    if (!r && !im.command_count && !im.feed_count && !im.pack_count && !im.project && !im.unread_count && !im.calls)
+    if (!r && !im.command_count && !im.feed_count && !im.pack_count && !im.screens_count && !im.project && !im.unread_count && !im.calls)
         r = scene_fail(scene, base, "no scene commands and no Argand calls found");
     if (!r) {
         argand_json_writer_reset(out);
@@ -2203,6 +2208,7 @@ ArgandResult argand_scene_import(ArgandScene *scene, const char *name, ArgandByt
         write_list(out, "commands", im.commands);
         write_list(out, "feeds", im.feeds);
         write_list(out, "packs", im.packs);
+        if (im.screens_count) write_list(out, "screens", im.screens);
         if (im.sized) {
             argand_json_write_key(out, "size");
             argand_json_write_begin(out, '[');

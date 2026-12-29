@@ -196,8 +196,9 @@ static ArgandResult current_time(ArgandTimeUs *out)
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult run_terminal(ArgandTree *tree, Meter *meter, ArgandTerminalCapabilities caps, int *signal_number)
+static ArgandResult run_terminal(ArgandTree *tree, Meter *meter, const ArgandPosixTerminalReport *terminal, int *signal_number)
 {
+    ArgandTerminalCapabilities caps = terminal->capabilities;
     ArgandPaletteView palette = {0};
     ArgandRgba entries[ARGAND_XTERM256_COLORS];
     if (caps.color == ARGAND_COLOR_INDEXED) {
@@ -213,6 +214,7 @@ static ArgandResult run_terminal(ArgandTree *tree, Meter *meter, ArgandTerminalC
     caps.bracketed_paste = false;
     const ArgandPosixHostOptions options = {
         .input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = caps,
+        .color_reason = terminal->color_reason, .ask_color = terminal->ask_color,
         .matte = {24, 32, 46, 255}, .palette = palette, .output_timeout_ms = 250,
         .motion = ARGAND_MOTION_FULL,
         .alternate_screen = true, .hide_cursor = true, .catch_signals = true,
@@ -257,7 +259,7 @@ int main(void)
             ArgandPosixTerminalReport terminal;
             result = argand_posix_terminal_probe(STDIN_FILENO, STDOUT_FILENO, NULL, &terminal);
             if (result == ARGAND_RESULT_OK && terminal.host_available)
-                result = run_terminal(tree, &meter, terminal.capabilities, &signal_number);
+                result = run_terminal(tree, &meter, &terminal, &signal_number);
             else if (result == ARGAND_RESULT_OK)
                 result = run_signal(tree, &meter);
         }

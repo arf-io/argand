@@ -15,6 +15,6 @@
  {"op": "box", "id": "foot", "parent": "page", "kind": "row", "gap": 2, "items": [{"columns": {"min": 14, "max": 14, "bounded": true}}, {"columns": {"min": 14, "max": 14, "bounded": true}}, {"growColumns": true}]},
  {"op": "button", "id": "typeset", "parent": "foot", "label": "set in type", "focusable": true, "style": {"normal": {"foreground": "#c3c8d2", "background": "#1b1e24"}, "focused": {"foreground": "#0d0e11", "background": "#bfd8d2"}, "engaged": {"foreground": "#0d0e11", "background": "#f4f5f8"}, "marks": {"buttonOpen": " ", "buttonClose": " "}}},
  {"op": "button", "id": "turn", "parent": "foot", "label": "next type", "focusable": true, "style": {"normal": {"foreground": "#c3c8d2", "background": "#1b1e24"}, "focused": {"foreground": "#0d0e11", "background": "#bfd8d2"}, "engaged": {"foreground": "#0d0e11", "background": "#f4f5f8"}, "marks": {"buttonOpen": " ", "buttonClose": " "}}},
- {"op": "label", "id": "hint", "parent": "foot", "foreground": "#7b8290", "text": "type in the draft   ctrl+s or F5 set it   F6 next transition   tab the buttons"},
+ {"op": "label", "id": "hint", "keys": true, "parent": "foot", "foreground": "#7b8290", "text": "type in the draft   ctrl+s or F5 set it   F6 next transition   tab the buttons"},
  {"op": "focus", "id": "draft"}
 ]}

@@ -255,3 +255,40 @@ test("a mounted model view draws faces, wire and points, hits, turns and keeps i
     mesh.close();
   }
 });
+
+test("a model view mirrors the nearest backdrop, a named one or none", spatialOnly, async () => {
+  const sdk = await loadArgand(wasm);
+  const mesh = sdk.spatial.decodeOBJ(cube);
+  const tree = sdk.createTree(), other = sdk.createTree();
+  const size = { columns: 24, rows: 12 };
+  const backdrop = layers => ({ layers, view: { size, time: 0n, background: [4, 6, 14, 255], fovDegrees: 70 } });
+  const lattice = { kind: "stars", source: "lattice", cellSize: 12, radius: 80, perCell: 2 };
+  try {
+    const stack = tree.mountBoxLayout({ kind: "stack", fallback: { columns: { min: 24, max: 24 }, rows: { min: 12, max: 12 } } });
+    const stars = tree.mountBackdrop(backdrop([lattice]), { parent: stack });
+    tree.mountBackdrop(backdrop([]), { parent: stack });
+    const node = tree.mountModelView({ mesh }, { parent: stack });
+    tree.tick(0n);
+    const look = mirror => {
+      tree.setModelView(node, mirror ? { mesh, mirror } : { mesh });
+      tree.publish(size);
+      const cells = [];
+      for (let y = 0; y < size.rows; y++) for (let x = 0; x < size.columns; x++) {
+        const { glyph, style } = tree.frame.cell({ x, y });
+        cells.push(JSON.stringify([glyph, style.foreground, style.background]));
+      }
+      return cells.join("\n");
+    };
+    const plain = look(), dark = look({ strength: 1 }), starry = look({ strength: 1, backdrop: stars });
+    assert.ok(plain !== dark && dark !== starry && plain !== starry);
+    assert.equal(look({ strength: 0, backdrop: stars }), plain);
+    const foreign = other.mountBackdrop(backdrop([lattice]));
+    for (const wrong of [{ strength: 1.5 }, { strength: -1 }, { strength: 1, backdrop: node }, { strength: 1, backdrop: foreign }]) {
+      assert.throws(() => tree.setModelView(node, { mesh, mirror: wrong }), JSON.stringify(wrong.strength));
+    }
+  } finally {
+    tree.close();
+    other.close();
+    mesh.close();
+  }
+});

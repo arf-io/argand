@@ -13,6 +13,10 @@ struct ArgandEventContext {
     bool has_position, evaluating;
     ArgandResult failure;
     ArgandIntent *first, *last;
+    char *copy;             /* What this callback copied, until it succeeds. */
+    size_t copy_bytes;
+    bool presses;           /* And the key it pressed, likewise. */
+    ArgandKeyInput press;
 };
 
 ArgandResult argand_event_output_ready(const ArgandEventContext *context);

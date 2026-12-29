@@ -129,7 +129,7 @@ target_sources(argand-gallery PRIVATE clock.c)
 def capture(ref, work):
     source, gallery, runners = build(ref, work)
     dumps = work / 'dumps'
-    env = dict(os.environ, LC_ALL='C', TZ='UTC', AK_ZONE='UTC', AK_ANONYMOUS='1', TIDEWATCH_DEMO='1')
+    env = dict(os.environ, LC_ALL='C', TZ='UTC', ARGAND_KIT_ZONE='UTC', ARGAND_KIT_ANONYMOUS='1', TIDEWATCH_DEMO='1')
     env.pop('ARGAND_OBJ', None)
     exhibits = (source / 'apps/exhibits/ORDER').read_text().splitlines()
     for size in SIZES:
@@ -142,7 +142,7 @@ def capture(ref, work):
                            cwd=dest, env=env, check=True)
             for t in (250, 1000):
                 require_dump(dest / f'{name}-{t}.cells', size)
-        for doc in sorted((source / 'examples/scene-json').rglob('*.json')):
+        for doc in documents(source):
             folder = dumps / size / doc.relative_to(source).parent
             folder.mkdir(parents=True, exist_ok=True)
             runner = runners / STREAM_RUNNERS.get(doc.name, 'scene_json')
@@ -165,6 +165,11 @@ def capture(ref, work):
                                cwd=source, env=env, check=True)
                 require_dump(path, size)
     return dumps
+
+
+def documents(source):
+    """The scene documents of a tree. A test of a screen lies beside its document and is none."""
+    return sorted(p for p in (source / 'examples/scene-json').rglob('*.json') if not p.name.endswith('.test.json'))
 
 
 def require_dump(path, size):

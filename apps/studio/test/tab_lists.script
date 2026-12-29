@@ -1,0 +1,61 @@
+# size 170x50
+# In a sheet that shows something of the chosen row beside its list, Tab goes over the rows and chooses none of them;
+# the next key that is about a row is about the one Tab is on.
+wait 300
+key p
+wait 400
+key down
+key down
+wait 200
+dump packs-before.cells
+key tab shift
+wait 100
+key tab shift
+wait 300
+dump packs-tab.cells
+stop packs-tab.stop
+key right
+wait 400
+dump packs-right.cells
+key escape
+key escape
+wait 300
+key o ctrl
+wait 400
+key down
+key down
+wait 200
+dump samples-before.cells
+key tab shift
+wait 100
+key tab shift
+wait 300
+dump samples-tab.cells
+stop samples-tab.stop
+key up
+wait 400
+dump samples-up.cells
+key escape
+key escape
+wait 300
+# Two screens in the library: every row says that it can be deleted while Tab is used, and before that the chosen one does.
+key /
+text Label
+key enter
+key s ctrl
+wait 300
+key enter
+wait 900
+key m
+wait 300
+click-on @top=3 save as
+wait 300
+text Second
+key enter
+wait 900
+key l ctrl
+wait 400
+dump library-before.cells
+key tab
+wait 300
+dump library-tab.cells

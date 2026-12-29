@@ -1,0 +1,4 @@
+menu bar
+  menu item "File", collapsed
+  menu item "Edit", collapsed
+  menu item "Help"

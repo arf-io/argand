@@ -13,7 +13,7 @@ use crate::plot::{
 use crate::scene_function::{FnState, FunctionKind, SceneFunction};
 use crate::{
     bytes, ensure_abi, native_error, raw, status, view_str, DispatchPolicy, Frame, Input,
-    LabelStyle, MountOptions, NativeError, PaintHook, Rgba, Size,
+    LabelStyle, MountOptions, NativeError, PaintHook, Rgba, Size, TerminalColors,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -415,6 +415,9 @@ impl SceneContext<'_> {
         let options = raw::ArgandLabelOptions {
             text: bytes(text),
             style,
+            link: bytes(""),
+            letters: 0,
+            keys: false,
         };
         let tree = self.tree_ptr();
         let node = self.node();
@@ -771,6 +774,27 @@ impl Scene {
         unsafe { raw::argand_tree_glyph_style(raw::argand_scene_tree(self.raw())) }
     }
 
+    /// Say how many pixels a cell has where the scene is shown, so that its
+    /// pictures keep their shape. Zero is unknown, which counts as eight by
+    /// sixteen.
+    pub fn set_cell_pixels(&mut self, cell: Size) -> Result<(), SceneError> {
+        let result =
+            unsafe { raw::argand_tree_set_cell_pixels(raw::argand_scene_tree(self.raw()), cell) };
+        self.finish(result)
+    }
+
+    /// Say what the terminal shows, as [`crate::Tree::set_terminal_colors`]
+    /// does.
+    pub fn set_terminal_colors(&mut self, colors: &TerminalColors) -> Result<(), SceneError> {
+        let result = unsafe {
+            raw::argand_tree_set_terminal_colors(
+                raw::argand_scene_tree(self.raw()),
+                &colors.native(),
+            )
+        };
+        self.finish(result)
+    }
+
     /// Draw the scene's shaders and 3D models with a graphics processor, or
     /// with `None`: then a shader shows what its element names beside it, and
     /// a model is drawn by the processor. `restore` and a reset keep it.
@@ -785,7 +809,7 @@ impl Scene {
         Ok(())
     }
 
-    fn raw(&self) -> *mut raw::ArgandScene {
+    pub(crate) fn raw(&self) -> *mut raw::ArgandScene {
         self.native.expect("live scene").as_ptr()
     }
 
@@ -813,7 +837,7 @@ impl Scene {
         status(unsafe { raw::argand_scene_register_simulation(self.raw()) })
     }
 
-    fn finish(&mut self, result: raw::ArgandResult) -> Result<(), SceneError> {
+    pub(crate) fn finish(&mut self, result: raw::ArgandResult) -> Result<(), SceneError> {
         let callbacks = std::mem::take(&mut *self.failures.borrow_mut());
         let native = status(result).err();
         if native.is_none() && callbacks.is_empty() {
@@ -853,6 +877,69 @@ impl Scene {
         unsafe { raw::argand_scene_time(self.raw()) }
     }
 
+    /// When the scene has to be advanced and rendered next: when something in
+    /// it moves, or a scheduled command falls due. `None`: not until a command
+    /// or an input comes.
+    pub fn next_update(&self) -> Option<u64> {
+        let deadline = unsafe { raw::argand_scene_next_update(self.raw()) };
+        deadline.scheduled.then_some(deadline.at)
+    }
+
+    /// [`Tree::pending`](crate::Tree::pending) for a scene.
+    pub fn pending(&self) -> raw::ArgandInvalidation {
+        unsafe { raw::argand_tree_pending(self.tree()) }
+    }
+
+    /// The frame rendered last. `None` before the first.
+    pub fn frame(&self) -> Option<Frame<'_>> {
+        let frame = unsafe { raw::argand_tree_frame(self.tree()) };
+        (!frame.is_null()).then(|| unsafe { Frame::from_raw(frame) })
+    }
+
+    /// [`Tree::damage`](crate::Tree::damage) for a scene.
+    pub fn damage(&self) -> Result<crate::Damage, NativeError> {
+        unsafe { crate::damage::read(self.tree()) }
+    }
+
+    /// [`Tree::takes_text`](crate::Tree::takes_text) for a scene.
+    pub fn takes_text(&mut self) -> Result<bool, SceneError> {
+        let takes = unsafe { raw::argand_tree_takes_text(self.tree()) };
+        self.finish(raw::ARGAND_RESULT_OK).map(|()| takes)
+    }
+
+    /// [`Tree::set_focus_options`](crate::Tree::set_focus_options) for a scene.
+    pub fn set_focus_options(&mut self, options: &crate::FocusOptions) -> Result<(), SceneError> {
+        let native = options.native();
+        let result = unsafe { raw::argand_tree_set_focus_options(self.tree(), &native) };
+        self.finish(result)
+    }
+
+    /// [`Tree::focus_options`](crate::Tree::focus_options) for a scene.
+    pub fn focus_options(&self) -> crate::FocusOptions {
+        unsafe { raw::argand_tree_focus_options(self.tree()) }.into()
+    }
+
+    /// [`Tree::focus_by_key`](crate::Tree::focus_by_key) for a scene.
+    pub fn focus_by_key(&self) -> bool {
+        unsafe { raw::argand_tree_focus_by_key(self.tree()) }
+    }
+
+    /// [`Tree::tab_leaves`](crate::Tree::tab_leaves) for a scene.
+    pub fn tab_leaves(&mut self, reverse: bool) -> Result<bool, SceneError> {
+        let leaves = unsafe { raw::argand_tree_tab_leaves(self.tree(), reverse) };
+        self.finish(raw::ARGAND_RESULT_OK).map(|()| leaves)
+    }
+
+    /// [`Tree::focus_outside`](crate::Tree::focus_outside) for a scene.
+    pub fn focus_outside(&mut self) -> Result<(), SceneError> {
+        let result = unsafe { raw::argand_tree_focus_outside(self.tree()) };
+        self.finish(result)
+    }
+
+    fn tree(&self) -> *mut raw::ArgandTree {
+        unsafe { raw::argand_scene_tree(self.raw()) }
+    }
+
     /// Publish the tree at `size`. The frame borrows from the scene.
     pub fn render(&mut self, size: Size) -> Result<Frame<'_>, SceneError> {
         let mut frame = ptr::null();
@@ -879,7 +966,19 @@ impl Scene {
             reserved: out.reserved,
             consumed: out.consumed,
             text_delivered: out.text_delivered,
+            copied: out.copied,
         })
+    }
+
+    /// The text last copied or cut in the scene, empty before the first.
+    pub fn copied(&self) -> &str {
+        unsafe { view_str(raw::argand_tree_copied(raw::argand_scene_tree(self.raw()))) }
+    }
+
+    /// [`Tree::read`](crate::Tree::read) for a scene. An element is named with
+    /// `"says"`.
+    pub fn read(&self, front_only: bool) -> Result<crate::Reading, NativeError> {
+        unsafe { crate::reading::read(raw::argand_scene_tree(self.raw()), front_only, |_| None) }
     }
 
     fn document(
@@ -906,6 +1005,14 @@ impl Scene {
     pub fn help(&self) -> Result<String, NativeError> {
         let scene = self.raw();
         self.document(|writer| unsafe { raw::argand_scene_help(scene, writer) })
+    }
+
+    /// The parts that the scene has and its last picture does not show, as a
+    /// JSON list of `id`, `op`, `why` (`no-room` or `nothing-drawn`) and
+    /// `bounds` (`[column, row, columns, rows]`). Render first.
+    pub fn blank(&mut self) -> Result<String, NativeError> {
+        let scene = self.raw();
+        self.document(|writer| unsafe { raw::argand_scene_blank(scene, writer) })
     }
 
     /// The whole model and runtime state as JSON.
@@ -1172,6 +1279,8 @@ pub struct SceneDispatch {
     pub reserved: bool,
     pub consumed: bool,
     pub text_delivered: bool,
+    /// Text was copied or cut: [`Scene::copied`] has it.
+    pub copied: bool,
 }
 
 impl Drop for Scene {

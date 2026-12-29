@@ -1,0 +1,11 @@
+# exhibit collection
+wait 3000
+dump collection-first.cells
+key end
+wait 100
+dump collection-end.cells
+key enter
+wait 100
+key enter
+wait 100
+dump collection-sorted.cells

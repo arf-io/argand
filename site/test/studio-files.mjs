@@ -63,8 +63,27 @@ const told = async (page, pattern, shown) => pattern.test(shown) || pattern.test
 
 const browser = await launch({width: 1500, height: 900, scale: 1});
 
+// A clipboard of the page's own: a browser without a window writes the computer's.
+const board = `(() => { let has = ''; window.copies = 0;
+    const put = text => { has = text; copies++; };
+    navigator.clipboard.writeText = async text => put(text);
+    navigator.clipboard.write = async items => { for (const item of items) put(await (await item.getType('text/plain')).text()); };
+    navigator.clipboard.readText = async () => has;
+    document.execCommand = () => false;
+    // What the browser does with its key for it: the key, which the page lets go by, and then the event.
+    window.chord = kind => { const field = document.querySelector('.stage textarea'), mac = /Mac/.test(navigator.platform), data = new DataTransfer();
+        const key = {copy: 'c', cut: 'x', paste: 'v'}[kind];
+        field.focus();
+        if (!field.dispatchEvent(new KeyboardEvent('keydown', {key, ctrlKey: !mac, metaKey: mac, bubbles: true, cancelable: true}))) return 'the page kept the key';
+        if (kind === 'paste') data.setData('text/plain', has);
+        const event = new ClipboardEvent(kind, {clipboardData: data, bubbles: true, cancelable: true});
+        field.dispatchEvent(event);
+        if (kind !== 'paste' && event.defaultPrevented && data.getData('text/plain')) put(data.getData('text/plain'));
+        return ''; }; })()`;
+
 async function studio(query = '', script = null) {
     const page = await browser.page('about:blank', {width: 1500, height: 900});
+    await page.call('Page.addScriptToEvaluateOnNewDocument', {source: board});
     if (script) await page.call('Page.addScriptToEvaluateOnNewDocument', {source: script});
     await page.call('Page.navigate', {url: base + 'stage/' + query});
     await page.waitFor(`document.querySelector('.stage')?.dataset.state === 'running'`, 30000);
@@ -313,6 +332,16 @@ const pick = (name, text) => `(() => { const dt = new DataTransfer(); dt.items.a
     await wait(1200);
     shown = (await page.evaluate(screenText)).replace(/\s+/g, ' ');
     expect(/notes\.xyz was not used\./.test(shown), `programs: a dropped file that nothing takes is swallowed without a word:\n${shown}`);
+    // A picture becomes a Picture; a file that only calls itself one is refused with a reason.
+    const dot = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEklEQVR4nGP4z8AAQkAMJEAsAEPOB/kTdAflAAAAAElFTkSuQmCC', 'base64');
+    await page.evaluate(pickBytes('dot.png', dot));
+    await wait(1200);
+    shown = (await page.evaluate(screenText)).replace(/\s+/g, ' ');
+    expect(await told(page, /dot\.png: 2 by 2 pixels, 1 KiB, in imageview1\./, shown), `programs: a picture chosen with the button was not read:\n${shown}`);
+    await page.evaluate(drop('not.gif', 'not a picture'));
+    await wait(1200);
+    shown = (await page.evaluate(screenText)).replace(/\s+/g, ' ');
+    expect(await told(page, /not\.gif: This is not a PNG, JPEG or GIF file\./, shown), `programs: a file that is no picture is taken for one:\n${shown}`);
     // One chosen with the button goes the same way: a TheDraw font becomes a font of the screen.
     await page.evaluate(pickBytes('harbour.tdf', tdfFont('Harbour')));
     await wait(1200);
@@ -364,10 +393,9 @@ const pick = (name, text) => `(() => { const dt = new DataTransfer(); dt.items.a
     await page.close();
 }
 
-// clipboard: the browser's own copy and paste keys, with Argand Stage's rows. Ctrl+C on the row of a label's text puts
-// the text on the clipboard, Ctrl+V over it takes what is there, Ctrl+X takes it out, and no key leaves the page.
+// clipboard: the browser's own copy, cut and paste, with Argand Stage's rows. A copy on the row of a label's text puts
+// the text on the clipboard, a paste over it takes what is there, and a cut takes it out.
 {
-    await browser.send('Browser.grantPermissions', {origin: base.slice(0, -1), permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite']});
     const page = await studio();
     await page.evaluate(watch);
     await page.call('Emulation.setFocusEmulationEnabled', {enabled: true});
@@ -389,24 +417,21 @@ const pick = (name, text) => `(() => { const dt = new DataTransfer(); dt.items.a
         await page.mouse('mousePressed', row.x, row.y);
         await page.mouse('mouseReleased', row.x, row.y);
         await wait(300);
-        await control(page, 'c');
-        await wait(500);
-        expect(await clipboard() === 'A quiet line', `clipboard: Ctrl+C left ${JSON.stringify(await clipboard())} on it`);
+        const chord = async kind => { const said = await page.evaluate(`chord('${kind}')`); expect(!said, `clipboard: ${kind}: ${said}`); await wait(500); };
+        await chord('copy');
+        expect(await page.evaluate('copies') === 1, `clipboard: copied ${await page.evaluate('copies')} times`);
+        expect(await clipboard() === 'A quiet line', `clipboard: a copy left ${JSON.stringify(await clipboard())} on it`);
         await page.evaluate(`navigator.clipboard.writeText('From outside')`);
-        // What the browser does with Ctrl+V once the page has let the key go by: a paste.
-        await page.key('rawKeyDown', {key: 'v', code: 'KeyV', modifiers: 2, windowsVirtualKeyCode: 86, commands: ['paste']});
-        await page.key('keyUp', {key: 'v', code: 'KeyV', modifiers: 2, windowsVirtualKeyCode: 86});
-        await wait(500);
+        await chord('paste');
         await enter();
         const shown = await page.evaluate(screenText);
-        expect(/From outside/.test(shown), `clipboard: Ctrl+V did not put it on the row:\n${shown}`);
-        await control(page, 'x');
-        await wait(500);
-        expect(await clipboard() === 'From outside' && !/From outside/.test(await page.evaluate(screenText)), 'clipboard: Ctrl+X did not take the text out');
+        expect(/From outside/.test(shown), `clipboard: a paste did not put it on the row:\n${shown}`);
+        await chord('cut');
+        expect(await clipboard() === 'From outside' && !/From outside/.test(await page.evaluate(screenText)), 'clipboard: a cut did not take the text out');
     }
     await page.screenshot(join(out, 'clipboard.png'));
     expect(!pageErrors(page).length, `clipboard: page errors ${pageErrors(page).join(' | ')}`);
-    console.log('clipboard: copied, pasted and cut with the browser\'s own keys');
+    console.log('clipboard: copied, pasted and cut with the browser\'s own events');
     await page.close();
 }
 

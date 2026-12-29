@@ -16,16 +16,19 @@ import json
 from dataclasses import dataclass
 from enum import IntEnum
 from threading import RLock
+from typing import NamedTuple
 
-from ._base import NativeError, check, counted, ensure_abi
+from ._base import NativeError, check, copy_view, counted, ensure_abi
 from ._bridge import CallbackOwner, Hooks, run
 from ._components import available_components
 from ._values import c_string, cell_size, rgba_tuple, text_of
+from .input import Input
 from .paint import PaintHook, build_hook
 from .plot import DigitsInk
 from .raw import ffi, lib
 from .skin import glyph_text
 from .strict_json import JsonWriter
+from .surface import OffscreenFrame
 from .tree import Dispatch, Frame, Tree
 
 
@@ -656,6 +659,13 @@ class Scene(CallbackOwner):
         with self._lock:
             return int(lib.argand_scene_time(self._handle()))
 
+    @property
+    def next_update(self):
+        """When the scene has to be advanced and rendered next, or None: a host may sleep until then."""
+        with self._lock:
+            deadline = lib.argand_scene_next_update(self._handle())
+            return deadline.at if deadline.scheduled else None
+
     def render(self, width, height):
         """Publish the tree at a size; the returned `Frame` is valid until the next render."""
         with self._lock:
@@ -666,12 +676,13 @@ class Scene(CallbackOwner):
             self._raise(result)
             return Frame(self._tree, self._tree._revision)
 
-    def dispatch(self, at, value, *, reserved=(), traverse_focus=False):
-        """Route one input through the tree, then turn the intents it raised into scene events."""
+    def dispatch(self, at, value, *, reserved=(), traverse_focus=False, clipboard=False):
+        """Route one input through the tree, then turn the intents it raised into scene events. With `clipboard` the
+        copy, cut and select-all keys work where no component uses them; `tree.copied` has the text."""
         owners, event, key_text = value._native(at)
         chords = ffi.new("ArgandKeyChord[]", [{"key": key, "modifiers": modifiers} for key, modifiers in reserved])
         policy = ffi.new("ArgandDispatchPolicy *", {"reserved": chords, "reserved_count": len(chords),
-                                                   "traverse_focus": traverse_focus})
+                                                   "traverse_focus": traverse_focus, "clipboard": clipboard})
         with self._lock:
             out = ffi.new("ArgandDispatchResult *")
             out.target.slot = 2**32 - 1
@@ -679,7 +690,7 @@ class Scene(CallbackOwner):
             delivery = None
             if out.target.slot != 2**32 - 1:
                 delivery = Dispatch(self._tree._node(out.target), bool(out.reserved), bool(out.consumed),
-                                    bool(out.text_delivered))
+                                    bool(out.text_delivered), bool(out.copied))
             self._after()
             self._raise(result)
             return delivery
@@ -696,6 +707,11 @@ class Scene(CallbackOwner):
     def help(self):
         """Every registered op with its fields, and every registered callback, as a dict."""
         return json.loads(self._write(lib.argand_scene_help))
+
+    def blank(self):
+        """The parts that the scene has and its last picture does not show, as a list of dicts with `id`, `op`, `why`
+        ("no-room" or "nothing-drawn") and `bounds` ([column, row, columns, rows]). Render first."""
+        return json.loads(self._write(lib.argand_scene_blank))
 
     def snapshot(self):
         """The whole model and runtime state as JSON bytes; `restore` puts it back."""
@@ -892,3 +908,260 @@ class SceneFeeds:
         handle, self._native = self._native, ffi.NULL
         if handle != ffi.NULL:
             ffi.release(handle)
+
+
+@ffi.def_extern(error=lib.ARGAND_RESULT_CALLBACK_FAILED)
+def argand_py_project_prepare(_context, scene, _screen):
+    """Every screen has the vocabularies the wheel links, as a `Scene` has."""
+    available = available_components()
+    for name in ("spatial", "graph", "simulation"):
+        register = getattr(lib, f"argand_scene_register_{name}", None)
+        if name in available and register is not None:
+            result = register(scene)
+            if result != lib.ARGAND_RESULT_OK:
+                return result
+    return lib.ARGAND_RESULT_OK
+
+
+class SceneProjectEvent(NamedTuple):
+    """Something that happened in a `SceneProject`, for the program."""
+
+    name: str
+    """The path, such as /out/called."""
+    screen: str
+    """The screen it came from; empty for the rules of any screen."""
+    payload: object
+    """What came with it, or None."""
+    value: float
+    at: int
+    """The project's time in microseconds."""
+    dropped: int
+    """How many before it were dropped because nobody fetched them."""
+
+
+class SceneProject:
+    """A program of several screens played from one document (`<argand/scene_project.h>`, docs/PROJECTS.md): JSON text or
+    a dict. Each screen is a scene of its own with every vocabulary the wheel links. It reads no clock and calls no
+    server: what `set`, `raise_event`, `go`, `deliver` and `fault` hand over takes effect in the next `advance`.
+    A refused document raises SceneError naming the place and why."""
+
+    def __init__(self, document):
+        ensure_abi()
+        self._native = ffi.NULL
+        self._lock = RLock()
+        options = ffi.new("ArgandSceneProjectOptions *", {"prepare": lib.argand_py_project_prepare})
+        owner, view = counted(document if isinstance(document, (str, bytes)) else json.dumps(document, ensure_ascii=False))
+        out = ffi.new("ArgandSceneProject **")
+        why = ffi.new("char[]", 512)
+        result = lib.argand_scene_project_create(ffi.NULL, view, options, out, why, len(why))
+        del owner
+        if result != lib.ARGAND_RESULT_OK:
+            raise SceneError(result, ffi.string(why).decode("utf-8", "replace"))
+        self._native = ffi.gc(out[0], lib.argand_scene_project_destroy)
+
+    def _handle(self):
+        if self._native == ffi.NULL:
+            raise ReferenceError("Argand project is closed")
+        return self._native
+
+    def _call(self, function, *arguments):
+        with self._lock:
+            result = function(self._handle(), *arguments)
+            if result != lib.ARGAND_RESULT_OK:
+                raise SceneError(result, self.error)
+
+    def set(self, field, value):
+        """Give a shared field of the program ("by": "program") a value of its kind. None: it has none for now, and the
+        last one stays."""
+        owner, view = counted(json.dumps(value, ensure_ascii=False))
+        self._call(lib.argand_scene_project_set, field.encode("utf-8"), view)
+        del owner
+
+    def raise_event(self, event, value=0.0, payload=None):
+        """An event for the rules of the screen in view, and then for those of any screen."""
+        owner, view = counted("" if payload is None else json.dumps(payload, ensure_ascii=False))
+        self._call(lib.argand_scene_project_raise, event.encode("utf-8"), value, view)
+        del owner
+
+    def go(self, move_or_screen):
+        """Ask for a move by its id, for a screen by its id, or for "back"."""
+        self._call(lib.argand_scene_project_go, move_or_screen.encode("utf-8"))
+
+    def deliver(self, connection, answer):
+        """Hand over what a source sent (text or bytes), to be read as its connection says. An answer that cannot be
+        read is no error: it makes the source failed."""
+        owner, view = counted(answer)
+        self._call(lib.argand_scene_project_deliver, connection.encode("utf-8"), view)
+        del owner
+
+    def fault(self, connection, why):
+        """Say that a source did not answer, and why in plain words."""
+        self._call(lib.argand_scene_project_fault, connection.encode("utf-8"), why.encode("utf-8"))
+
+    def value(self, path):
+        """What is there now: "/shared/wind", "/known/wind", "/source/weather/state", "/source/weather/age" or
+        "/source/weather/why"; None for a path that names nothing. What was set is there from the next advance on."""
+        with self._lock:
+            text = text_of(lib.argand_scene_project_value(self._handle(), path.encode("utf-8")))
+        return json.loads(text) if text else None
+
+    def mock(self, name="", seed=0):
+        """From the next advance on, give the fields that a connection sets made-up values, the same for a seed in every
+        language. name is a case: everyday, empty, one, long, wide, missing, late, huge, below-zero, error or burst; "" is
+        the document's own, None ends it. seed 0 is the document's. While it is on, deliver and fault are refused."""
+        self._call(lib.argand_scene_project_mock, ffi.NULL if name is None else name.encode("utf-8"), seed)
+
+    def dispatch(self, at, value, *, reserved=(), traverse_focus=False, clipboard=False):
+        """Route one input to the screen in view and, for a key it does not take, to the rules of any screen. Says
+        whether something took it."""
+        owners, event, key_text = value._native(at)
+        chords = ffi.new("ArgandKeyChord[]", [{"key": key, "modifiers": modifiers} for key, modifiers in reserved])
+        policy = ffi.new("ArgandDispatchPolicy *", {"reserved": chords, "reserved_count": len(chords),
+                                                   "traverse_focus": traverse_focus, "clipboard": clipboard})
+        out = ffi.new("ArgandDispatchResult *")
+        self._call(lib.argand_scene_project_dispatch, event, key_text, policy, out)
+        del owners
+        return bool(out.consumed)
+
+    @property
+    def copied(self):
+        """What was last copied on the screen in view, or ""."""
+        with self._lock:
+            return text_of(lib.argand_scene_project_copied(self._handle()))
+
+    def set_clock(self, wall_seconds, utc_offset_seconds=0):
+        """What a clock in the live data shows at the project's time zero: Unix time, and local time minus UTC. Until it is
+        said that is midnight of 1 January 1970."""
+        self._call(lib.argand_scene_project_set_clock, wall_seconds, utc_offset_seconds)
+
+    def set_cell_pixels(self, columns, rows):
+        """How many pixels a cell has where the project is shown, for the pictures on every screen."""
+        self._call(lib.argand_scene_project_set_cell_pixels, {"columns": columns, "rows": rows})
+
+    def take_pressed_key(self):
+        """The key that a press of a hint, as "n next", has made on any of the screens, as an `Input` to dispatch, or None
+        (`Tree.take_pressed_key`)."""
+        with self._lock:
+            key, text = ffi.new("ArgandKeyInput *"), ffi.new("ArgandByteView *")
+            if not lib.argand_scene_project_take_pressed_key(self._handle(), key, text):
+                return None
+            return Input.key(key.key, modifiers=key.modifiers, state=key.state, text=copy_view(text[0]))
+
+    def set_finger_size(self, columns, rows):
+        """`Tree.finger_size` for every screen."""
+        self._call(lib.argand_scene_project_set_finger_size, {"columns": columns, "rows": rows})
+
+    def script(self, text):
+        """What happens at which time, a line each, such as "at 1200 key b" (docs/PROJECTS.md, "The same cells, twice").
+        A line is done in the first advance that reaches its time, before that frame; the very first advance does none.
+        An error names the line, and changes nothing."""
+        owner, view = counted(text)
+        self._call(lib.argand_scene_project_script, view)
+        del owner
+
+    def script_dump(self):
+        """The file the script wants the frame written to, or None. Ask after every render until it is None: the lines
+        after a dump wait for it."""
+        path = ffi.new("ArgandByteView *")
+        present = ffi.new("bool *")
+        with self._lock:
+            self._call(lib.argand_scene_project_script_dump, path, present)
+            return text_of(path[0]) if present[0] else None
+
+    @property
+    def script_left(self):
+        """How many lines of the script are still to come."""
+        return int(lib.argand_scene_project_script_left(self._handle()))
+
+    def advance(self, now, motion=lib.ARGAND_MOTION_FULL):
+        """Run up to `now`, in microseconds. A rule that is refused stops nothing else: the frame is finished, and then
+        SceneError raised."""
+        self._call(lib.argand_scene_project_advance, now, motion)
+
+    def render(self):
+        """The frame at the document's size, a copy of your own, and its generation: the same number as before when
+        nothing changed."""
+        frame = ffi.new("const ArgandFrame **")
+        generation = ffi.new("uint64_t *")
+        with self._lock:
+            self._call(lib.argand_scene_project_render, frame, generation)
+            return OffscreenFrame._copy(frame[0]), int(generation[0])
+
+    def generation(self):
+        """Draw, and say only which frame it is."""
+        frame = ffi.new("const ArgandFrame **")
+        generation = ffi.new("uint64_t *")
+        self._call(lib.argand_scene_project_render, frame, generation)
+        return int(generation[0])
+
+    def next_event(self):
+        """The next `SceneProjectEvent`, or None."""
+        event = ffi.new("ArgandSceneProjectEvent *")
+        present = ffi.new("bool *")
+        with self._lock:
+            self._call(lib.argand_scene_project_next_event, event, present)
+            if not present[0]:
+                return None
+            payload = text_of(event.payload)
+            return SceneProjectEvent(text_of(event.name), text_of(event.screen), json.loads(payload) if payload else None,
+                                     float(event.value), int(event.at), int(event.dropped))
+
+    def events(self):
+        """Every event that waits, as a list."""
+        found = []
+        while (event := self.next_event()) is not None:
+            found.append(event)
+        return found
+
+    @property
+    def size(self):
+        """(columns, rows) of every screen."""
+        size = lib.argand_scene_project_size(self._handle())
+        return int(size.columns), int(size.rows)
+
+    @property
+    def time(self):
+        """The project's time in microseconds."""
+        return int(lib.argand_scene_project_time(self._handle()))
+
+    @property
+    def screen(self):
+        """The id of the screen in view; during a transition the one that arrives."""
+        return ffi.string(lib.argand_scene_project_screen(self._handle())).decode("utf-8")
+
+    @property
+    def mocking(self):
+        """The case of mock data that is on, or None."""
+        case = lib.argand_scene_project_mocking(self._handle())
+        return None if case == ffi.NULL else ffi.string(case).decode("utf-8")
+
+    @property
+    def screens(self):
+        """The ids of all screens, as the document has them."""
+        native = self._handle()
+        return [ffi.string(lib.argand_scene_project_screen_id(native, index)).decode("utf-8")
+                for index in range(lib.argand_scene_project_screen_count(native))]
+
+    @property
+    def moving(self):
+        """Whether a transition is on its way."""
+        return bool(lib.argand_scene_project_moving(self._handle()))
+
+    @property
+    def error(self):
+        """"where: why" of the last call, or "". After an `advance` that succeeded it can name a move or a source that
+        was refused."""
+        return ffi.string(lib.argand_scene_project_error(self._handle())).decode("utf-8", "replace")
+
+    def close(self):
+        with self._lock:
+            handle, self._native = self._native, ffi.NULL
+            if handle != ffi.NULL:
+                ffi.release(handle)
+
+    def __enter__(self):
+        self._handle()
+        return self
+
+    def __exit__(self, *_):
+        self.close()

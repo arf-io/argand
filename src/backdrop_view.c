@@ -1,7 +1,9 @@
 #include <argand/backdrop.h>
 
 #include "allocator.h"
+#include "backdrop_internal.h"
 #include "component_internal.h"
+#include "reading_internal.h"
 
 typedef struct BackdropView {
     ArgandAllocator allocator;
@@ -37,13 +39,24 @@ static ArgandResult layout(const void *value, ArgandLayoutContext *context, Arga
     return argand_layout_child_count(context) ? ARGAND_RESULT_INVALID_ARGUMENT : ARGAND_RESULT_OK;
 }
 
+/* Reduced motion holds the time at which it began, and a picture may be asked for before the next update. */
+static void hold(BackdropView *state, ArgandTimeUs now, ArgandMotionPolicy motion)
+{
+    if (motion == ARGAND_MOTION_REDUCED && state->motion == ARGAND_MOTION_FULL) state->held = now;
+    state->motion = motion;
+}
+
+static ArgandTimeUs step_of(const BackdropView *state)
+{
+    if (state->options.repaint_us) return state->options.repaint_us;
+    return argand_backdrop_animates(state->options.layers, state->options.count, &state->options.view) ? ARGAND_FRAME_US : 0;
+}
+
 static ArgandResult update(void *value, ArgandUpdateInfo info, ArgandUpdateReply *reply)
 {
     BackdropView *state = value;
-    if (info.motion == ARGAND_MOTION_REDUCED && state->motion == ARGAND_MOTION_FULL) state->held = info.now;
-    state->motion = info.motion;
-    ArgandTimeUs step = state->options.repaint_us;
-    if (!step && argand_backdrop_animates(state->options.layers, state->options.count, &state->options.view)) step = ARGAND_FRAME_US;
+    hold(state, info.now, info.motion);
+    const ArgandTimeUs step = step_of(state);
     if (!step || info.motion != ARGAND_MOTION_FULL) return ARGAND_RESULT_OK;
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
     if (step <= UINT64_MAX - info.now) reply->next = (ArgandDeadline){.scheduled = true, .at = info.now + step};
@@ -52,7 +65,8 @@ static ArgandResult update(void *value, ArgandUpdateInfo info, ArgandUpdateReply
 
 static ArgandResult paint(const void *value, ArgandPaintContext *context, ArgandCellSize assigned)
 {
-    const BackdropView *state = value;
+    BackdropView *state = (BackdropView *)(uintptr_t)value;
+    hold(state, argand_paint_time(context), argand_paint_motion(context));
     if (!assigned.columns || !assigned.rows) return ARGAND_RESULT_OK;
     ArgandBackdropView view = state->options.view;
     view.size = assigned;
@@ -72,12 +86,25 @@ static ArgandResult paint(const void *value, ArgandPaintContext *context, Argand
             if (result != ARGAND_RESULT_OK || cell.lead.x != at.x) continue;
             result = argand_paint_fill(context, (ArgandCellRect){at, {cell.glyph_columns ? cell.glyph_columns : 1, 1}},
                                        cell.style.background);
+            if (result == ARGAND_RESULT_OK) result = argand_paint_link(context, cell.link);
+            if (result == ARGAND_RESULT_OK) result = argand_paint_letters(context, cell.letters);
             if (result == ARGAND_RESULT_OK && cell.glyph.count)
                 result = argand_paint_glyph(context, at, cell.glyph, cell.glyph_columns,
                                             (ArgandCellStyle){.foreground = cell.style.foreground, .background = {0}});
         }
     argand_frame_destroy(frame);
     return result;
+}
+
+/* The stars as this view shows them at the same time (seen_lights_internal.h). */
+static ArgandResult lights(const void *value, SeenLights *seen)
+{
+    BackdropView *state = (BackdropView *)(uintptr_t)value;
+    hold(state, seen->now, seen->motion);
+    ArgandBackdropView view = state->options.view;
+    view.size = seen->size;
+    view.time = seen->motion == ARGAND_MOTION_FULL ? seen->now : state->held;
+    return argand_backdrop_lights(state->options.layers, state->options.count, &view, seen);
 }
 
 static void dispose(void *value)
@@ -108,6 +135,9 @@ ArgandResult argand_backdrop_mount(ArgandTree *tree, ArgandNodeId parent, Argand
         tree->busy = true;
         dispose(state);
         tree->busy = false;
+    } else {
+        argand_tree_describes(tree, *out, argand_reading_holder);
+        tree->nodes[out->slot].lights = lights;
     }
     return result;
 }

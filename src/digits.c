@@ -4,6 +4,7 @@
 #include "plot_internal.h"
 #include "property_internal.h"
 #include "skin_internal.h"
+#include "reading_internal.h"
 
 #include <string.h>
 
@@ -162,21 +163,24 @@ static ArgandDigitsCellFace cell_face(const ArgandDigitsOptions *options)
     return (ArgandDigitsCellFace){.columns=4,.rows=5,.gap=1,.cell=block_cell,.user=(void *)options};
 }
 
+/* Faces of whole cells: how often a face cell is repeated each way, and from where. */
+typedef struct CellsAt { int64_t scale, left, top; } CellsAt;
+
 /* Each character's slot of face cells, every face cell repeated scale by
  * scale; one ink per slot and segment. */
-static ArgandResult paint_cells(const Digits *state, const DigitsText *text, ArgandPaintContext *paint, ArgandCellSize size)
+static ArgandResult paint_cells(const Digits *state, const DigitsText *text, CellsAt at, ArgandPaintContext *paint, ArgandCellSize size)
 {
     const ArgandDigitsOptions *options = &state->options;
     const ArgandDigitsCellFace face = cell_face(options);
-    const int64_t scale = face_scale(options);
+    const int64_t scale = at.scale;
     const int64_t advance = ((int64_t)face.columns + face.gap) * scale;
     for (size_t i = text->count; i; --i) {
         const uint32_t slot = (uint32_t)(text->count - i);
-        const int64_t left = (int64_t)slot * advance;
+        const int64_t left = at.left + (int64_t)slot * advance;
         if (left >= size.columns) break;
         ArgandRgba inks[8];
         uint8_t known = 0;
-        for (uint32_t fy = 0; fy < face.rows && (int64_t)fy * scale < size.rows; ++fy)
+        for (uint32_t fy = 0; fy < face.rows && at.top + (int64_t)fy * scale < size.rows; ++fy)
             for (uint32_t fx = 0; fx < face.columns && left + (int64_t)fx * scale < size.columns; ++fx) {
                 ArgandDigitsCell cell;
                 ArgandResult result = face.cell(face.user,text->characters[i-1],fx,fy,&cell);
@@ -190,7 +194,7 @@ static ArgandResult paint_cells(const Digits *state, const DigitsText *text, Arg
                 }
                 const ArgandRgba color = inks[cell.segment];
                 if (!color.alpha) continue;
-                for (int64_t y = fy * scale; y < (fy + 1) * scale && y < size.rows; ++y)
+                for (int64_t y = at.top + fy * scale; y < at.top + (fy + 1) * scale && y < size.rows; ++y)
                     for (int64_t x = left + fx * scale; x < left + (fx + 1) * scale && x < size.columns; ++x) {
                         result = argand_paint_glyph(paint,(ArgandCellPoint){(int32_t)x,(int32_t)y},
                                                     (ArgandByteView){cell.glyph.utf8,cell.glyph.length},1,(ArgandCellStyle){.foreground=color,.background={0}});
@@ -212,51 +216,107 @@ static ArgandResult segment_fill(const Digits *state, ArgandCanvas *canvas, Arga
                               (ArgandCanvasInk){.color=color});
 }
 
+/* Where the segments of a number lie, in samples: slots advance apart from
+ * left, each digit width by height from top. Horizontal strokes are thick
+ * down and vertical ones across, notch is what a horizontal stroke leaves
+ * free at a corner; reach and lift are how far the upper and the lower vertical one go beside the middle. */
+typedef struct SegmentShape { int64_t left, top, advance, width, height, across, down, middle, notch, reach, lift; } SegmentShape;
+
+static int64_t least(int64_t a, int64_t b) { return a < b ? a : b; }
+static int64_t most(int64_t a, int64_t b) { return a > b ? a : b; }
+static int64_t whole(int64_t value, int64_t step) { return (value + step - 1) / step * step; }
+
+static int64_t placed(ArgandDigitsPlace place, bool middle, int64_t room)
+{
+    if (place == ARGAND_DIGITS_PLACE_AUTO) place = middle ? ARGAND_DIGITS_PLACE_MIDDLE : ARGAND_DIGITS_PLACE_START;
+    return room <= 0 || place == ARGAND_DIGITS_PLACE_START ? 0 : place == ARGAND_DIGITS_PLACE_END ? room : room / 2;
+}
+
+/* The whole box, stretched: a digit is as wide and as high as it comes. */
+static bool filled_shape(const ArgandDigitsOptions *options, size_t count, ArgandCellSize size, SegmentShape *out)
+{
+    const int64_t gap = count > 1 ? 1 : 0, slot = ((int64_t)size.columns + gap) / (int64_t)count;
+    const int64_t digit = slot > gap ? slot - gap : 0, stroke = options->stroke ? options->stroke : 2;
+    *out = (SegmentShape){.left=0,.top=0,.advance=2 * slot,.width=2 * digit,.height=4 * (int64_t)size.rows,.across=stroke,.down=stroke,
+                          .middle=2 * (int64_t)size.rows,.notch=stroke,.reach=0,.lift=0};
+    return digit >= 2;
+}
+
+/* The largest digits of the right proportions, or none. Strokes are whole
+ * parts of the glyphs that draw them where there is room for that. */
+static bool kept_shape(const ArgandDigitsOptions *options, size_t count, ArgandGlyphStyle style, ArgandCellSize size, SegmentShape *out)
+{
+    const bool cell = style == ARGAND_GLYPHS_AS_DRAWN || style == ARGAND_GLYPHS_CELL;
+    const bool half = style == ARGAND_GLYPHS_HALF_BLOCK || style == ARGAND_GLYPHS_WEDGE; /* Wedges draw what is level and upright with halves. */
+    const bool fine = style == ARGAND_GLYPHS_BRAILLE || style == ARGAND_GLYPHS_OCTANT;
+    const int64_t part_across = cell || half ? 2 : 1, part_down = cell ? 4 : fine ? 1 : 2;
+    const int64_t shortest = cell ? 14 : fine ? 7 : 10, columns = size.columns, rows = size.rows, digits = (int64_t)count;
+    for (int64_t digit = least(columns / digits,2 * rows); digit >= 2; --digit) {
+        const int64_t gap = most(1,(digit + 2) / 5), used = digits * digit + (digits - 1) * gap, width = 2 * digit;
+        if (used > columns || width < 3 * part_across) continue;
+        const int64_t height = least(4 * rows,most(least(20,width * 10 / 3),width * 9 / 4)) / part_down * part_down;
+        if (height < shortest || height * 5 < width * 6) continue;
+        const int64_t asked = options->stroke ? options->stroke : most(2,(width + 2) / 5);
+        int64_t across = whole(asked,part_across), down = whole(asked,part_down);
+        while (across > part_across && 2 * across + most(part_across,width / 4) > width) across -= part_across;
+        while (down > part_down && 3 * down + 2 * most(part_down,height / 8) > height) down -= part_down;
+        if (3 * down + 2 * part_down > height) down = 2;
+        const int64_t middle = (height / 2 - (down - 1) / 2) / part_down * part_down;
+        /* Beside the middle one part stays free between two vertical strokes. */
+        const int64_t beside = most(0,down - most(2,part_down)), reach = beside / 2 / part_down * part_down;
+        *out = (SegmentShape){.left=2 * placed(options->across,true,columns - used),
+                              .top=placed(options->down,true,4 * rows - height) / part_down * part_down,
+                              .advance=2 * (digit + gap),.width=width,.height=height,.across=across,.down=down,
+                              .middle=cell && down == 2 ? height / 2 : middle,.notch=least(across,2),.reach=reach,.lift=beside - reach};
+        return true;
+    }
+    return false;
+}
+
 /* Seven segments per character slot, in samples. Horizontal strokes keep
  * the top, the middle and the bottom. Vertical strokes fill between them
- * on the left and right edges of the digit. Neighbouring digits are one
- * whole cell apart, so their strokes never meet under any sampling; the
- * last digit keeps no gap, and a single digit fills the box. */
-static ArgandResult paint_segments(const Digits *state, const DigitsText *text, ArgandPaintContext *paint, ArgandCellSize size)
+ * on the left and right edges of the digit. Neighbouring digits are at
+ * least one whole cell apart, so their strokes never meet under any sampling. */
+static ArgandResult paint_segments(const Digits *state, const DigitsText *text, const SegmentShape *shape, ArgandPaintContext *paint,
+                                   ArgandCellSize size)
 {
     const ArgandDigitsOptions *options = &state->options;
-    const uint64_t gap = text->count > 1 ? 1 : 0;
-    const uint64_t slot_cells = (size.columns + gap) / text->count, digit_cells = slot_cells > gap ? slot_cells - gap : 0;
-    if (digit_cells < 2 || size.columns > INT32_MAX/2 || size.rows > INT32_MAX/4) return ARGAND_RESULT_OK;
+    if (size.columns > INT32_MAX/2 || size.rows > INT32_MAX/4) return ARGAND_RESULT_OK;
     const ArgandAllocator *allocator = state->allocator.allocate ? &state->allocator : NULL;
     ArgandCanvas *canvas;
     ArgandResult result = argand_canvas_create(allocator,(ArgandCellSize){2*size.columns,4*size.rows},&canvas);
     if (result != ARGAND_RESULT_OK) return result;
-    const int64_t stroke = options->stroke ? options->stroke : 2;
-    const int64_t height = 4 * (int64_t)size.rows, middle = height / 2;
+    const int64_t across = shape->across, down = shape->down, top = shape->top, end = top + shape->height;
     for (size_t i = text->count; i && result == ARGAND_RESULT_OK; --i) {
         const char digit = text->characters[i-1];
         const uint32_t slot = (uint32_t)(text->count - i);
-        const int64_t left = (int64_t)slot * (int64_t)slot_cells * 2, right = left + (int64_t)digit_cells * 2 - stroke;
+        const int64_t left = shape->left + (int64_t)slot * shape->advance, right = left + shape->width - across;
         if (digit == '.') {
-            result = segment_fill(state,canvas,paint,slot,7,left,height - stroke,stroke,stroke);
+            result = segment_fill(state,canvas,paint,slot,7,left,end - down,across,down);
             continue;
         }
         if (digit == ':') {
             /* Centered in its slot, on a cell boundary unless the samples are single dots. */
-            int64_t x = left + ((int64_t)digit_cells * 2 - stroke) / 2;
+            int64_t x = left + (shape->width - across) / 2;
             if (options->sampling != ARGAND_GLYPHS_BRAILLE) x -= x % 2;
-            result = segment_fill(state,canvas,paint,slot,7,x,height / 4 - stroke / 2,stroke,stroke);
+            result = segment_fill(state,canvas,paint,slot,7,x,top + shape->height / 4 - down / 2,across,down);
             if (result == ARGAND_RESULT_OK)
-                result = segment_fill(state,canvas,paint,slot,7,x,3 * height / 4 - stroke / 2,stroke,stroke);
+                result = segment_fill(state,canvas,paint,slot,7,x,top + 3 * shape->height / 4 - down / 2,across,down);
             continue;
         }
         const uint8_t mask = segment_mask(digit);
+        const int64_t middle = top + shape->middle;
         for (uint32_t segment = 0; segment < 7 && result == ARGAND_RESULT_OK; ++segment) {
             if (!(mask & (1u << segment))) continue;
             if (segment == 0 || segment == 3 || segment == 6) {
-                const int64_t y = segment == 0 ? 0 : segment == 3 ? height - stroke : middle;
-                result = segment_fill(state,canvas,paint,slot,segment,left + stroke,y,right - left - stroke,stroke);
+                const int64_t y = segment == 0 ? top : segment == 3 ? end - down : middle;
+                const int64_t free = segment == 6 ? across : shape->notch;
+                result = segment_fill(state,canvas,paint,slot,segment,left + free,y,shape->width - 2 * free,down);
             } else {
                 const bool upper = segment == 1 || segment == 5;
                 const int64_t x = segment == 1 || segment == 2 ? right : left;
-                const int64_t top = upper ? stroke : middle + stroke, bottom = upper ? middle : height - stroke;
-                result = segment_fill(state,canvas,paint,slot,segment,x,top,stroke,bottom - top);
+                const int64_t from = upper ? top + down : middle + down - shape->lift, to = upper ? middle + shape->reach : end - down;
+                result = segment_fill(state,canvas,paint,slot,segment,x,from,across,to - from);
             }
         }
     }
@@ -283,6 +343,75 @@ static ArgandResult paint_segments(const Digits *state, const DigitsText *text, 
     return result;
 }
 
+/* A box too small for any shape: the characters themselves, one row of them.
+ * What does not fit ends with a mark, so a number is never read as a shorter one. */
+static ArgandResult paint_text(const Digits *state, const DigitsText *text, ArgandPaintContext *paint, ArgandCellSize size)
+{
+    const ArgandDigitsOptions *options = &state->options;
+    const bool cut = text->count > size.columns;
+    const size_t count = cut ? size.columns : text->count;
+    const int64_t left = placed(options->across,true,(int64_t)size.columns - (int64_t)count);
+    const int64_t row = placed(options->down,true,(int64_t)size.rows - 1);
+    const double progress = options->face == ARGAND_DIGITS_SEGMENTS
+        ? argand_plot_reveal_at(options->reveal,argand_paint_time(paint),argand_paint_motion(paint)) : 1;
+    for (size_t slot = 0; slot < count; ++slot) {
+        const char character = text->characters[text->count - 1 - slot];
+        const char *mark = cut && slot + 1 == count ? options->ascii ? "~" : "\xe2\x80\xa6" : NULL;
+        if (!mark && (character <= ' ' || character > '~')) continue;
+        if (progress < 1 && (double)left + (double)slot + .5 > progress * size.columns) break;
+        ArgandRgba color;
+        ArgandResult result = segment_ink(state,paint,(uint32_t)slot,character == '.' || character == ':' ? 7 : 6,&color);
+        if (result != ARGAND_RESULT_OK) return result;
+        if (!color.alpha) continue;
+        result = argand_paint_glyph(paint,(ArgandCellPoint){(int32_t)(left + (int64_t)slot),(int32_t)row},
+                                    mark ? (ArgandByteView){mark,strlen(mark)} : (ArgandByteView){&character,1},1,
+                                    (ArgandCellStyle){.foreground=color,.background={0}});
+        if (result != ARGAND_RESULT_OK) return result;
+    }
+    return ARGAND_RESULT_OK;
+}
+
+/* The strokes face: three by five face cells a digit, a point one column. */
+static ArgandResult paint_strokes(const Digits *state, const DigitsText *text, CellsAt at, ArgandPaintContext *paint, ArgandCellSize size)
+{
+    const ArgandDigitsOptions *options = &state->options;
+    if (!options->foreground.alpha) return ARGAND_RESULT_OK;
+    const ArgandCellStyle style = {.foreground=options->foreground,.background={0}};
+    const ArgandByteView ink = argand_glyph_view(&options->glyph,options->ascii ? "#" : "\xe2\x96\x88");
+    int64_t origin = at.left;
+    for (size_t i = text->count; i && origin < size.columns; --i) {
+        const char digit = text->characters[i-1];
+        const int32_t width = digit == '.' || digit == ':' ? 1 : 3;
+        for (int64_t y = 0; y < 5 * at.scale && at.top + y < size.rows; ++y) {
+            for (int64_t x = 0; x < width * at.scale && origin + x < size.columns; ++x) {
+                if (!covered(digit,(int32_t)(x / at.scale),(int32_t)(y / at.scale))) continue;
+                const ArgandResult result = argand_paint_glyph(paint,(ArgandCellPoint){(int32_t)(origin + x),(int32_t)(at.top + y)},ink,1,style);
+                if (result != ARGAND_RESULT_OK) return result;
+            }
+        }
+        origin += (width + 1) * at.scale;
+    }
+    return ARGAND_RESULT_OK;
+}
+
+/* The scale at which a face of whole cells fits, and where it then stands. */
+static bool cells_at(const Digits *state, ArgandCellSize size, CellsAt *out)
+{
+    ArgandDigitsOptions one = state->options;
+    const int64_t scale = face_scale(&one);
+    *out = (CellsAt){.scale=scale,.left=0,.top=0};
+    if (one.fit == ARGAND_DIGITS_FIT_FILL) return true;
+    one.scale = 1;
+    const int64_t columns = most(1,format(one).columns), rows = one.face == ARGAND_DIGITS_CELLS ? one.cells.rows : 5;
+    const int64_t largest = least(size.columns / columns,size.rows / rows);
+    if (!largest) return false;
+    if (one.fit == ARGAND_DIGITS_FIT_GROW || scale > largest) out->scale = largest;
+    const bool middle = one.fit == ARGAND_DIGITS_FIT_GROW || out->scale != scale;
+    out->left = placed(one.across,middle,size.columns - columns * out->scale);
+    out->top = placed(one.down,middle,size.rows - rows * out->scale);
+    return true;
+}
+
 static ArgandResult paint_digits(const void *value, ArgandPaintContext *paint, ArgandCellSize size)
 {
     const Digits *state = value;
@@ -294,28 +423,30 @@ static ArgandResult paint_digits(const void *value, ArgandPaintContext *paint, A
     if (result != ARGAND_RESULT_OK || (!options.foreground.alpha && !options.ink.color)) return result;
     if (options.face == ARGAND_DIGITS_SEGMENTS &&
         argand_plot_reveal_at(options.reveal,argand_paint_time(paint),argand_paint_motion(paint)) <= 0) return ARGAND_RESULT_OK;
-    const ArgandCellStyle style = {.foreground=options.foreground,.background={0}};
-    const ArgandByteView ink = argand_glyph_view(&options.glyph,options.ascii ? "#" : "\xe2\x96\x88");
     const DigitsText text = format(options);
-    if (options.face == ARGAND_DIGITS_SEGMENTS) return paint_segments(state,&text,paint,size);
-    if (options.face == ARGAND_DIGITS_BLOCKS || options.face == ARGAND_DIGITS_CELLS) return paint_cells(state,&text,paint,size);
-    if (!options.foreground.alpha) return ARGAND_RESULT_OK;
-    const int64_t scale = face_scale(&options);
-    int64_t origin = 0;
-    for (size_t i = text.count; i; --i) {
-        const char digit = text.characters[i-1];
-        const int32_t width = digit == '.' || digit == ':' ? 1 : 3;
-        for (int64_t y = 0; y < 5 * scale && y < size.rows; ++y) {
-            for (int64_t x = 0; x < width * scale && origin + x < size.columns; ++x) {
-                if (!covered(digit,(int32_t)(x / scale),(int32_t)(y / scale))) continue;
-                result = argand_paint_glyph(paint,(ArgandCellPoint){(int32_t)(origin + x),(int32_t)y},ink,1,style);
-                if (result != ARGAND_RESULT_OK) return result;
-            }
-        }
-        origin += (width + 1) * scale;
-        if (origin >= size.columns) break;
+    if (!text.count) return ARGAND_RESULT_OK;
+    CellsAt at;
+    if (options.face != ARGAND_DIGITS_SEGMENTS && cells_at(state,size,&at))
+        return options.face == ARGAND_DIGITS_STROKES ? paint_strokes(state,&text,at,paint,size) : paint_cells(state,&text,at,paint,size);
+    SegmentShape shape;
+    if (options.fit == ARGAND_DIGITS_FIT_FILL)
+        return filled_shape(&options,text.count,size,&shape) ? paint_segments(state,&text,&shape,paint,size) : ARGAND_RESULT_OK;
+    /* A face of five rows in fewer: the same strokes in half blocks, unless the program chose the glyphs. */
+    Digits small = *state;
+    if (options.face != ARGAND_DIGITS_SEGMENTS) {
+        small.options.sampling = ARGAND_GLYPHS_HALF_BLOCK;
+        small.options.stroke = 2;
+        small.options.reveal = (ArgandPlotReveal){0};
+        small.options.ground = (ArgandPlotGround){0};
+        small.options.sample_paint = (ArgandPlotPaint){0};
+        small.options.cell_rule = ARGAND_CELL_RULE_MEAN;
+        small.options.average = ARGAND_AVERAGE_LINEAR;
     }
-    return ARGAND_RESULT_OK;
+    const bool shaped = options.face == ARGAND_DIGITS_SEGMENTS ||
+        (options.face != ARGAND_DIGITS_CELLS && !options.ascii && !options.glyph.length && !options.low_glyph.length && !options.high_glyph.length);
+    const ArgandGlyphStyle style = argand_glyph_style_or(argand_paint_glyph_style(paint),small.options.sampling);
+    if (shaped && kept_shape(&small.options,text.count,style,size,&shape)) return paint_segments(&small,&text,&shape,paint,size);
+    return paint_text(state,&text,paint,size);
 }
 
 static void dispose(void *value)
@@ -399,7 +530,10 @@ static bool valid_options(const ArgandDigitsOptions *options)
            options->average >= ARGAND_AVERAGE_LINEAR && options->average <= ARGAND_AVERAGE_NEWEST &&
            options->minimum_digits <= 19 && options->stroke <= INT32_MAX && argand_glyph_valid(options->glyph) &&
            argand_plot_reveal_valid(options->reveal) && argand_plot_ground_valid(&options->ground) &&
-           options->cell_rule >= ARGAND_CELL_RULE_MEAN && options->cell_rule <= ARGAND_CELL_RULE_BLOCK;
+           options->cell_rule >= ARGAND_CELL_RULE_MEAN && options->cell_rule <= ARGAND_CELL_RULE_BLOCK &&
+           options->fit >= ARGAND_DIGITS_FIT_KEEP && options->fit <= ARGAND_DIGITS_FIT_FILL &&
+           options->across >= ARGAND_DIGITS_PLACE_AUTO && options->across <= ARGAND_DIGITS_PLACE_END &&
+           options->down >= ARGAND_DIGITS_PLACE_AUTO && options->down <= ARGAND_DIGITS_PLACE_END;
 }
 
 static void keep_text(Digits *state)
@@ -407,6 +541,15 @@ static void keep_text(Digits *state)
     const ArgandByteView text = state->options.text;
     if (text.count) memmove(state->text,text.data,text.count);
     state->options.text.data = text.count ? state->text : NULL;
+}
+
+static ArgandResult describe_digits(const void *value, ReadingContext *context, ArgandCellSize assigned)
+{
+    (void)assigned;
+    const DigitsText shown = format(((const Digits *)value)->options);
+    char text[TEXT_LIMIT];
+    for (size_t i = 0; i < shown.count; ++i) text[i] = shown.characters[shown.count - 1 - i];
+    return argand_reading_say(context, &(ReadingPart){.role = ARGAND_ROLE_TEXT, .name = {text, shown.count}});
 }
 
 static const ArgandComponentOps digits_ops = {.measure=measure,.layout=layout,.update=update,.paint=paint_digits,.event=NULL,.dispose=dispose};
@@ -431,6 +574,7 @@ ArgandResult argand_digits_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMo
     ArgandNodeId node;
     const ArgandResult result = argand_tree_mount(tree,parent,&digits_ops,state,mount,&node);
     if (result == ARGAND_RESULT_OK) {
+        argand_tree_describes(tree,node,describe_digits);
         argand_property_stock_table(tree,node,properties,sizeof(properties)/sizeof(*properties));
         *out = node;
     } else {

@@ -112,7 +112,7 @@ wait 400
 dump unsaved-share-asked.cells
 key escape
 wait 300
-key tab
+key right
 wait 200
 key enter
 wait 400

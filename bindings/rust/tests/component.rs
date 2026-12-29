@@ -135,7 +135,9 @@ fn rust_custom_component_uses_native_layout_and_scoped_failures() {
             },
         )
         .unwrap();
+    assert_eq!(tree.time(), 0);
     tree.tick(1000, raw::ARGAND_MOTION_FULL).unwrap();
+    assert_eq!(tree.time(), 1000);
     assert_eq!(tree.next_update(), Some(1250));
     tree.publish(SIZE).unwrap();
     let geometry = tree.geometry(&child).unwrap();
@@ -168,6 +170,7 @@ fn rust_custom_component_uses_native_layout_and_scoped_failures() {
         key: u32::from('!'),
         modifiers: 0,
         state: raw::ARGAND_KEY_PRESS,
+        place: 0,
     };
     let refused = tree
         .dispatch(
@@ -189,7 +192,7 @@ fn rust_custom_component_uses_native_layout_and_scoped_failures() {
             Input::Key { key, text: "!" },
             DispatchPolicy {
                 reserved: &reserved,
-                traverse_focus: false,
+                ..Default::default()
             },
         )
         .unwrap();
@@ -201,7 +204,7 @@ fn rust_custom_component_uses_native_layout_and_scoped_failures() {
         button: raw::ARGAND_BUTTON_PRIMARY,
         pressed: 0,
         has_position: true,
-        modifiers: 0,
+        ..Default::default()
     };
     let refused = tree
         .dispatch(1000, Input::PointerUp(pointer), DispatchPolicy::default())

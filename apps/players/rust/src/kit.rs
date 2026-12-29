@@ -1,8 +1,8 @@
-//! The helpers exhibit feeds share, ported from apps/kit/ak_color.c with the
+//! The helpers exhibit feeds share, ported from apps/kit/kit_color.c with the
 //! same arithmetic in the same order, so a feed written here produces the
 //! numbers the C feed does.
 
-/// `ak_clamp`. Not `f64::clamp`: that panics on inverted bounds and treats
+/// `argand_kit_clamp`. Not `f64::clamp`: that panics on inverted bounds and treats
 /// NaN differently.
 pub fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
     if v < lo {
@@ -14,13 +14,13 @@ pub fn clamp(v: f64, lo: f64, hi: f64) -> f64 {
     }
 }
 
-/// `ak_smooth`: the smoothstep of `t` clamped to 0..1.
+/// `argand_kit_smooth`: the smoothstep of `t` clamped to 0..1.
 pub fn smooth(t: f64) -> f64 {
     let t = clamp(t, 0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
-/// `ak_hash`: the lowbias32 finalizer.
+/// `argand_kit_hash`: the lowbias32 finalizer.
 pub fn hash(mut x: u32) -> u32 {
     x ^= x >> 16;
     x = x.wrapping_mul(0x7feb_352d);
@@ -37,7 +37,7 @@ fn lattice(x: i32, y: i32, z: i32) -> f64 {
     f64::from(hash(mixed) & 0xffff) / 65535.0
 }
 
-/// `ak_noise`: smooth value noise in 0..1, trilinear over a hashed lattice.
+/// `argand_kit_noise`: smooth value noise in 0..1, trilinear over a hashed lattice.
 pub fn noise(x: f64, y: f64, t: f64) -> f64 {
     let (fx, fy, ft) = (x.floor(), y.floor(), t.floor());
     let (ix, iy, it) = (fx as i32, fy as i32, ft as i32);

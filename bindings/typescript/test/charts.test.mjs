@@ -122,7 +122,32 @@ test("scatter marks land on sample centers and draw plus marks; a plot ink callb
   }
 });
 
-test("segment digits fill the box and take ink from a host callback on a cadence", async () => {
+test("a number keeps its shape in a tall field, or fills it when asked", async () => {
+  const sdk = await loadArgand(source);
+  const tree = sdk.createTree();
+  try {
+    const number = { value: 62n, foreground: red, background: clearInk, face: "segments", stroke: 4, sampling: "braille" };
+    const node = tree.mountDigits(number, display);
+    const rows = options => {
+      tree.setDigits(node, { ...number, ...options });
+      tree.publish({ columns: 18, rows: 24 });
+      const found = [];
+      for (let y = 0; y < 24; y++) for (let x = 0; x < 18; x++)
+        if (tree.frame.cell({ x, y }).glyph && found.at(-1) !== y) found.push(y);
+      return found;
+    };
+    const kept = rows({});
+    assert.ok(kept.length <= 10 && Math.abs(kept[0] - (23 - kept.at(-1))) <= 1, String(kept));
+    assert.deepEqual(rows({ fit: "fill" }), [...Array(24).keys()]);
+    assert.equal(rows({ across: "start", down: "end" }).at(-1), 23);
+    for (const wrong of [{ fit: "stretch" }, { across: "left" }, { down: "bottom" }])
+      assert.throws(() => tree.setDigits(node, { ...number, ...wrong }), { nativeName: "ARGAND_RESULT_INVALID_ARGUMENT" });
+  } finally {
+    tree.close();
+  }
+});
+
+test("segment digits take the room there is and take ink from a host callback on a cadence", async () => {
   const sdk = await loadArgand(source);
   const tree = sdk.createTree();
   try {
@@ -145,6 +170,7 @@ test("segment digits fill the box and take ink from a host callback on a cadence
     row(tree, 2, ["⠛", "⣤", "⠛", "", "", "", "⠛", ""]);
     assert.deepEqual([fg(tree, 0, 0), fg(tree, 6, 2)], [red.slice(0, 3), blue.slice(0, 3)]);
     tree.tick(100n);
+    assert.equal(tree.time, 100n);
     tree.publish({ columns: 8, rows: 3 });
     assert.deepEqual(fg(tree, 0, 0), [255, 200, 0]);
     number = { ...number, stroke: 4 };

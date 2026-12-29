@@ -3,6 +3,7 @@
 #include "simulation_view_internal.h"
 
 #include "controls_internal.h"
+#include "reading_internal.h"
 
 #if defined(__clang__)
 #pragma STDC FP_CONTRACT OFF
@@ -188,7 +189,7 @@ static ArgandResult draw_mesh(const ArgandSimulation *s, ArgandLayerRaster *r, c
         if (!q) continue;
         if (q->flow) {
             FlowSampleFixed flow;
-            TRY(sim_flow_at(sim_flow(s,q->flow),now,&flow));
+            TRY(sim_flow_at(s,sim_flow(s,q->flow),now,&flow));
             const double a = flow.ports[q->flow_stage+1].rate/q->reference_flux;
             alpha[id] = a < 0 ? 0 : a > 1 ? 1 : a;
         }
@@ -227,16 +228,20 @@ static ArgandResult draw_mesh(const ArgandSimulation *s, ArgandLayerRaster *r, c
 static ArgandResult draw_bodies(const ArgandSimulation *s, ArgandLayerRaster *r, const ArgandLayerCamera *view)
 {
     const ArgandSimulationOptions *o = &s->def.o;
-    for (size_t i = 0; i < ARGAND_SIM_MAX_BODIES; ++i) {
+    for (size_t i = 0; i < s->body_count; ++i) {
         const SimBody *b = &s->bodies[i];
-        if (!b->used || b->def.hidden) continue;
-        ArgandVec3 vertices[ARGAND_HULL_MAX_VERTICES];
-        if (b->def.hull) TRY(sim_hull_vertices(b,vertices));
+        if (b->def.hidden) continue;
+        ArgandVec3 stock[ARGAND_HULL_MAX_VERTICES], *vertices = stock;
+        const size_t count = b->def.hull ? b->def.hull->vertex_count : 0;
+        if (count > ARGAND_HULL_MAX_VERTICES && !(vertices = argand_heap_alloc(&s->allocator,count*sizeof(*vertices)))) return ARGAND_RESULT_ALLOCATION_FAILED;
+        if (count) sim_hull_vertices(b,vertices);
         const ArgandSimBodyDraw d = {.raster=r,.camera=view,.simulation=s,.body=&b->def,.state=b->state,
                                      .hull_vertices=b->def.hull ? vertices : NULL,
                                      .tag={.owner=0x41000000u|b->id,.role=ARGAND_LAYER_FILL,.priority=0,
                                            .sampling=sim_dictated(o->mesh_sampling,ARGAND_GLYPHS_HALF_BLOCK)}};
-        TRY(o->painters.body ? o->painters.body(o->painters.user,&d) : argand_simulation_paint_body(&d));
+        const ArgandResult painted = o->painters.body ? o->painters.body(o->painters.user,&d) : argand_simulation_paint_body(&d);
+        if (vertices != stock) argand_heap_free(&s->allocator,vertices);
+        if (painted) return painted;
     }
     return ARGAND_RESULT_OK;
 }
@@ -434,6 +439,7 @@ ArgandResult argand_simulation_view_mount(ArgandTree *tree, ArgandNodeId parent,
     v->preferred = options->preferred;
     r = argand_tree_mount(tree,parent,&view_ops,v,mount,out);
     if (r) dispose_view(v);
+    else argand_tree_describes(tree,*out,argand_reading_drawing);
     return r;
 }
 

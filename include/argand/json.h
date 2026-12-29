@@ -20,7 +20,7 @@ typedef enum ArgandJsonType {
     ARGAND_JSON_TRUE, ARGAND_JSON_FALSE, ARGAND_JSON_NULL
 } ArgandJsonType;
 
-/* Zero members select the stock limits: 16 MiB of text, 16384 tokens and
+/* Zero members select the stock limits: 16 MiB of text, 65536 tokens and
  * a nesting depth of 24 values (a scalar inside 23 containers). */
 typedef struct ArgandJsonLimits { size_t bytes, tokens; uint32_t depth; } ArgandJsonLimits;
 

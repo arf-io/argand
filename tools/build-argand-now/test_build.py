@@ -147,6 +147,20 @@ with tempfile.TemporaryDirectory(prefix='build argand now ') as top:
         expect(code == 2 and says in error and not out, f'{" ".join(words[:1])} is refused: {error.strip()[:70]}')
     code, out, _ = lines('--help')
     expect(code == 0 and '--prefix FOLDER' in out, '--help lists the options')
+    # The script says the same before it makes anything, and a word that is none ends it there: no folder, no compiler.
+    folder = top + '/words'
+    os.makedirs(folder + '/tools/build-argand-now')
+    shutil.copy(repository + '/build-argand-now', folder)
+    shutil.copy(repository + '/tools/build-argand-now/main.c', folder + '/tools/build-argand-now/')
+    for words, status, says in ((['--help'], 0, out), (['-h'], 0, out), (['--jobs', '2', '--help'], 0, out), (['--hlep'], 2, 'there is no option --hlep'), (['help'], 2, 'there is no option help'),
+                                (['--jobs'], 2, '--jobs needs a value'), (['--prefix', '--help'], 2, '--prefix needs a value'), (['--record', ''], 2, '--record needs a value')):
+        done = subprocess.run(['/bin/sh', folder + '/build-argand-now', *words], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        said = done.stdout == says if status == 0 else says in done.stderr and not done.stdout
+        expect(done.returncode == status and said and not os.path.exists(folder + '/build'), f'the script answers {" ".join(words)} at once: {done.returncode} {done.stderr.strip()[:60]}')
+
+    for word in re.findall(r'^  (--[a-z-]+)( [A-Z]+)?', out, re.M):
+        done = subprocess.run(['/bin/sh', folder + '/build-argand-now', word[0], *(['2'] if word[1] else []), '--help'], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        expect(done.returncode == 0 and done.stdout == out, f'the script knows {word[0]}')
 
     folder = top + '/in lines'
     project(folder)
@@ -261,6 +275,17 @@ with tempfile.TemporaryDirectory(prefix='build argand now ') as top:
         at.press('q')
         code, said = at.left()
         expect(code == 0 and 'Argand is built.' in said and '\x1b[?1049l' in said and '\x1b[?25h' in said, f'{columns}x{rows}: Q leaves the terminal as it was: {code}')
+
+    # A terminal that takes nothing for a while: its window is held, the connection stands still, the computer is busy.
+    folder = top + '/held'
+    project(folder)
+    at = Terminal(150, 40, '--root', folder)
+    expect(at.until('stop'), 'a build has begun')
+    time.sleep(3)
+    expect(at.until('S  open Argand Stage'), 'a terminal that takes nothing for three seconds does not end it')
+    at.press('q')
+    code, said = at.left()
+    expect(code == 0 and 'Argand is built.' in said, f'and it ends as any other: {code}')
 
     # The script, on a computer that has none of the tools: it says what it would download and from where, and does not.
     folder, system, machine = top + '/bare', os.uname().sysname, os.uname().machine

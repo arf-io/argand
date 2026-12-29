@@ -5,10 +5,10 @@ mod common;
 
 use argand::raw;
 use argand::{
-    color_channels, color_picker_word, color_space_name, page_palette, page_palettes, parse_color,
-    parse_color_space, shipped_palette, shipped_palettes, Color, ColorMap, ColorPickerEvent,
-    ColorPickerOptions, DigitsOptions, DispatchPolicy, Input, NamedPalette, PagePalette,
-    PanelOptions, Rgba, Size, Tree,
+    color_channels, color_contrast, color_picker_word, color_space_name, colors_apart,
+    page_palette, page_palettes, parse_color, parse_color_space, shipped_palette, shipped_palettes,
+    Color, ColorMap, ColorPickerEvent, ColorPickerOptions, ColorsApart, DigitsOptions,
+    DispatchPolicy, Input, NamedPalette, PagePalette, PanelOptions, Rgba, Size, Tree,
 };
 use common::*;
 
@@ -32,6 +32,7 @@ fn press(tree: &mut Tree, key: u32, modifiers: u32) {
         key,
         modifiers,
         state: raw::ARGAND_KEY_PRESS,
+        place: 0,
     };
     tree.dispatch(0, Input::Key { key, text: "" }, DispatchPolicy::default())
         .unwrap();
@@ -237,4 +238,43 @@ fn a_picker_made_over() {
     }
     assert_eq!(color_picker_word(raw::ARGAND_COLOR_WORD_HEX), Some("hex"));
     assert_eq!(color_picker_word(999), None);
+}
+
+#[test]
+fn colors_for_telling_things_apart() {
+    let color = |red, green, blue| Rgba::opaque(red, green, blue);
+    let four = [
+        color(112, 179, 247),
+        color(222, 160, 82),
+        color(225, 143, 198),
+        color(97, 197, 148),
+    ];
+    assert_eq!(colors_apart(&ColorsApart::default(), 4).unwrap(), four);
+    assert_eq!(colors_apart(&ColorsApart::default(), 9).unwrap()[..4], four);
+    let paper = ColorsApart {
+        ground: color(250, 248, 240),
+        contrast: 4.5,
+        turn: 90.0,
+        ..Default::default()
+    };
+    let made = colors_apart(&paper, 3).unwrap();
+    assert_eq!(made[0], color(142, 86, 124));
+    assert!(made
+        .iter()
+        .all(|&one| color_contrast(one, paper.ground) >= 4.5));
+    assert!(colors_apart(&paper, 0).unwrap().is_empty());
+    let gray = ColorsApart {
+        ground: color(118, 118, 118),
+        contrast: 7.0,
+        ..Default::default()
+    };
+    assert_eq!(
+        colors_apart(&gray, 2).unwrap_err().code(),
+        raw::ARGAND_RESULT_OUT_OF_RANGE as u32
+    );
+    let bright = ColorsApart {
+        lightness: 2.0,
+        ..Default::default()
+    };
+    assert_eq!(colors_apart(&bright, 2).unwrap_err().code(), INVALID);
 }

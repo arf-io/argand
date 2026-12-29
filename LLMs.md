@@ -5,7 +5,7 @@ Argand: a screen, a component, an effect, or a change to the SDK itself.
 It says what exists, how to find the rest, how to check your work, and what
 tends to go wrong. Everything here was run against this repository.
 
-You have a good deal to play with: 28 weathers, 36 ways for text to arrive, 43
+You have a good deal to play with: 28 weathers, 52 ways for text to arrive, 43
 ways for a window to open, shaders, 3D models and a camera that can fly. Somebody
 is going to look at what you make, so make something they will enjoy, and look at
 it yourself first.
@@ -66,7 +66,7 @@ The effects are in the SDK by name. Choose one with a field:
 
 | Family | How many | Where you name it |
 |---|---|---|
-| Text transitions | 36 | `transition` on `text-effect` |
+| Text transitions | 52 | `transition` on `text-effect` |
 | Window transitions | 43 | `transition` on a `panel-mesh` item |
 | Window backgrounds | 15 | `background` on `shade`, `windowBackground` on `backdrop` |
 | Weather | 28 | `weather` in the `paints` of a `layer-view`; `snowglobe` and `silver-squall` go in its `draws`, and in the wrong list a weather draws nothing |
@@ -87,7 +87,7 @@ The names are in `help.json` as each field's choices. The pages under
 atmosphere, windows, motion, interaction, colour picker) of ready components
 with their motion, colours from a page palette and interaction rules; a pack
 of camera flights to drop on a backdrop, a layer view or a model view; and a
-pack for each of the twelve exhibits, its screens and their pieces.
+pack for each exhibit, its screens and their pieces.
 Register a pack and place a component by name:
 
 ```sh

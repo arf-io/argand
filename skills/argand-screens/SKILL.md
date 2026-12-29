@@ -68,8 +68,9 @@ can be tested from a document. See [references/interaction.md](references/intera
 - A column whose `item` fixes every child at one row squeezes a chart
   placed in it to one row. Give that child its own entry in `items`.
 - A panel holds one child. Put a box in it.
-- An absent colour is transparent: a label needs a `foreground`, and a
-  stock control needs a `style` or it draws nothing.
+- A label, a plot or a bar without a colour takes a role of the scene's
+  palette, so a draft is readable. An absent background is transparent. Name
+  the colours of a screen you mean to keep.
 - Bars in eighths on adjacent rows merge into one shape. In a table use
   the `line` ramp, which leaves air between rows.
 - Cell art replaces the cells beneath it, transparent ones included.
@@ -84,10 +85,34 @@ can be tested from a document. See [references/interaction.md](references/intera
   Beside other text choose one that stays on its row.
 - Text effects take a second or more. A frame taken early shows them half
   done; look again after they land.
-- There is no table element at this commit (check `--help-doc`): rows of
-  labels in boxes draw one ([examples/table-rows.json](examples/table-rows.json)),
-  but they do not scroll or sort. A table that does is a component to
-  write ([argand-components](../argand-components/SKILL.md)).
+- A table keeps its heading pinned and asks for only the rows in view
+  when a source provides them. Use `table` for sorting and row selection,
+  and [rows of labels](examples/table-rows.json) when a little comparison
+  wants its own bars and typography.
+- Give a column of numbers `align: end`, `decimals` for the places after
+  the point and `numeric` for its order. `position` shows how far down a
+  long table you are. [Tables](https://github.com/arf-io/argand/blob/main/docs/areas/tables.md)
+  has the rules.
+- Words can lead to a page: `link` on a `label` or a span, `links` in a row of
+  a `table`. A link looks like any other text, so give it one color of its own
+  on the whole screen (`linkForeground` in a table). `prompt` and `editor`
+  copy, cut and select all by the usual keys when the host asks for it.
+  [Links and copying](https://github.com/arf-io/argand/blob/main/docs/areas/links-and-copy.md)
+- `bold`, `italic`, `underline` and `strike` work on a `label`, a span, a panel's
+  `title` and a table's `header`. Use them for what matters on a screen without
+  color too: a heading, a warning, a thing that is done.
+  [Bold, italic, underlined, struck](https://github.com/arf-io/argand/blob/main/docs/areas/letters.md)
+- Text with headings, lists, tables or code in it is one `markdown` element,
+  and a program's text is `code` with its `language`. Neither scrolls by
+  itself: put it into a `viewport` with `scrollRows`, and ask for more `rows`
+  than there are to stay at the end. In a panel of 60 to 90 columns it reads
+  best; over a whole wide screen the lines get too long.
+  [Code and Markdown](https://github.com/arf-io/argand/blob/main/docs/areas/markdown.md)
+- A photograph, a GIF or pixel art is an `image` (the file as `base64`) that an
+  `image-view` shows. It takes all the room it is given, so bound its rows and
+  columns in the `items` of its box; `fit: cover` fills them and `nearest`
+  keeps pixel art square. Look at it in characters too, for that is what many
+  people get. [Pictures](https://github.com/arf-io/argand/blob/main/docs/areas/pictures.md)
 
 ## Examples that run
 

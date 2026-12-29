@@ -197,6 +197,7 @@ int main(int argc, char **argv)
         argand_xterm256_palette(indexed, ARGAND_XTERM256_COLORS);
         const ArgandPosixHostOptions options = {
             .input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = report.capabilities,
+            .color_reason = report.color_reason, .ask_color = report.ask_color,
             .palette = {indexed, ARGAND_XTERM256_COLORS}, .matte = ink.background, .motion = ARGAND_MOTION_FULL, .output_timeout_ms = 250,
             .alternate_screen = true, .hide_cursor = true, .report_focus = false, .catch_signals = true,
         };

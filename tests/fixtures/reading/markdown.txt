@@ -1,0 +1,15 @@
+group
+  heading "Soup for nine" = "2"
+  text "Bring water to the boil, then the stone."
+  list item "the pot" = "• [x]"
+  list item "the ladle" = "• [ ]"
+  row
+    cell "Guest", 1 of 2
+    cell "Spoons", 2 of 2
+  row
+    cell "Otter", 1 of 2
+    cell "2", 2 of 2
+  row
+    cell "Heron", 1 of 2
+    cell "1", 2 of 2
+  text "It needs salt."

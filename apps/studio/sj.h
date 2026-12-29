@@ -10,7 +10,7 @@
 #include <stddef.h>
 
 /* What one read of anything Argand Stage edits may hold: the limits of a project file, the largest of them (a project
- * the import accepts is a few MiB; the stock limits hold 16384 tokens, far fewer). */
+ * the import accepts is a few MiB; the stock limits hold 65536 tokens, far fewer). */
 extern const ArgandJsonLimits sj_limits;
 
 typedef struct SjBuffer { char *text; size_t count, capacity; bool failed; } SjBuffer;
@@ -25,9 +25,21 @@ char *sj_take(SjBuffer *buffer);
 char *sj_dup(const char *text);
 /* The value at a path inside a JSON value, as text, or NULL when absent. */
 char *sj_get(const char *json, const char *path);
+/* The member of an object with this name, dots and all; json may be NULL. */
+char *sj_member(const char *json, const char *name);
 /* A copy of an object with the member at path set (objects are created along
  * the way). A NULL value removes the member. NULL when json does not parse. */
 char *sj_set(const char *json, const char *path, const char *value);
+/* The member at a path as what it is: a text (false and "" where there is none), a number, yes, and how many entries a list
+ * itself has. json may be NULL. */
+bool sj_text_at(const char *json, const char *path, char *out, size_t capacity);
+double sj_number_at(const char *json, const char *path, double otherwise);
+bool sj_yes_at(const char *json, const char *path);
+int sj_members(const char *list);
+/* A member set in a text that is replaced (NULL: taken away); it stays as it was where that cannot be. */
+void sj_change(char **json, const char *path, const char *value);
+void sj_change_text(char **json, const char *path, const char *text);
+void sj_change_number(char **json, const char *path, double number);
 bool sj_number(const char *value, double *out);
 bool sj_bool(const char *value, bool *out);
 /* Decode a JSON string literal. */

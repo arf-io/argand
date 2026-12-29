@@ -6,8 +6,9 @@ import unittest
 from argand import CallError, Input, NativeError
 from argand.paint import PaintHook
 from argand.raw import lib
+from argand._components import available_components
 from argand.scene import (BOUNDED, DYNAMIC, REQUIRED, Scene, SceneCallback, SceneError, SceneField, SceneOp,
-                            SceneOpKind, SceneType, SceneOptions, PackLimits)
+                            SceneOpKind, SceneProject, SceneType, SceneOptions, PackLimits)
 from argand.plot import DigitsInk
 
 SIZE = (40, 8)
@@ -241,6 +242,9 @@ class SceneTests(unittest.TestCase):
             scene.command({"op": "set", "path": "/name", "value": "later"})
             scene.advance(500_000)
             self.assertEqual(scene.time, 500_000)
+            self.assertIsNone(scene.next_update)
+            scene.command({"op": "schedule", "id": 71, "atUs": 900_000, "command": {"op": "define", "path": "/later"}})
+            self.assertEqual(scene.next_update, 900_000)
             self.assertIn("name=later", rows(scene)[0])
             scene.restore(snapshot)
             self.assertIn("name=lamp", rows(scene)[0])
@@ -256,6 +260,16 @@ class SceneTests(unittest.TestCase):
                 frame.cell((0, 0))
         with self.assertRaises(ReferenceError):
             scene.info()
+
+    def test_a_part_that_nobody_sees_is_named(self):
+        with Scene() as scene:
+            scene.command([{"op": "box", "id": "page", "kind": "column"}, {"op": "label", "id": "ghost", "parent": "page", "text": "boo", "foreground": "#00000000"},
+                           {"op": "label", "id": "seen", "parent": "page", "text": "here", "foreground": "#ffffff"}])
+            scene.render(*SIZE)
+            self.assertEqual(scene.blank(), [{"id": "ghost", "op": "label", "why": "nothing-drawn", "bounds": [0, 0, 3, 1]}])
+            scene.command({"op": "label", "id": "ghost", "foreground": "#ffffff"})
+            scene.render(*SIZE)
+            self.assertEqual(scene.blank(), [])
 
     def test_resource_ops_save_and_load(self):
         saved = {"value": 7}
@@ -467,3 +481,180 @@ class SceneFeedTests(unittest.TestCase):
             wrong.close()
             with self.assertRaises(ReferenceError):
                 len(wrong)
+
+
+PROJECT = {"schema": "argand.screens.v1", "size": {"columns": 30, "rows": 3},
+ "shared": [{"id": "wind", "kind": "number", "low": 0, "high": 60, "first": 12, "by": "connection"},
+            {"id": "boat", "kind": "text", "longest": 20, "first": "none", "by": "program"}],
+ "connections": [{"id": "weather", "reads": "json", "take": [{"from": "/wind", "to": "wind"}]}],
+ "screens": [
+   {"id": "menu", "commands": [
+     {"op": "box", "id": "col", "kind": "column"},
+     {"op": "label", "id": "wind", "parent": "col", "text": {"expression": {"concat": ["Wind ", {"text": {"path": "/shared/wind"}}]}}},
+     {"op": "label", "id": "state", "parent": "col", "text": {"expression": {"path": "/source/weather/state"}}},
+     {"op": "trigger", "id": 1, "event": "/key/m", "whenExpression": True,
+      "commands": [{"op": "emit-intent", "event": "/project/go", "payload": "to-map"}]}]},
+   {"id": "map", "commands": [
+     {"op": "label", "id": "here", "text": {"expression": {"concat": ["Boat ", {"path": "/shared/boat"}]}}}]}],
+ "rules": [{"op": "trigger", "id": 1, "event": "/host/call", "whenExpression": True,
+            "commands": [{"op": "emit-intent", "event": "/out/called", "value": 3, "payload": "Tern"}]}],
+ "moves": [{"id": "to-map", "from": "menu", "to": "map"}]}
+
+
+def project_rows(project):
+    frame, _ = project.render()
+    columns, lines = project.size
+    with frame:
+        return ["".join(frame.cell((x, y)).glyph or " " for x in range(columns)).rstrip() for y in range(lines)]
+
+
+class SceneProjectTests(unittest.TestCase):
+    def test_two_screens_with_shared_data_and_a_source(self):
+        with SceneProject(PROJECT) as project:
+            self.assertEqual((project.screens, project.screen, project.size), (["menu", "map"], "menu", (30, 3)))
+            project.advance(16667)
+            self.assertEqual(project_rows(project)[:2], ["Wind 12", "waiting"])
+            first = project.generation()
+            project.advance(33333)
+            self.assertEqual(project.generation(), first)
+            project.deliver("weather", b'{"wind": 7}')
+            project.set("boat", "Tern")
+            project.advance(50000)
+            self.assertEqual(project_rows(project)[:2], ["Wind 7", "live"])
+            self.assertNotEqual(project.generation(), first)
+            project.fault("weather", "no answer")
+            project.advance(66667)
+            self.assertEqual(project_rows(project)[1], "failed")
+            project.dispatch(66667, Input.key(ord("m"), text="m"))
+            project.advance(83333)
+            self.assertEqual((project.screen, project.moving, project.time), ("map", False, 83333))
+            self.assertEqual(project_rows(project)[0], "Boat Tern")
+            project.raise_event("/host/call")
+            project.go("back")
+            project.advance(100000)
+            self.assertEqual(project.screen, "menu")
+            events = project.events()
+            self.assertEqual([event.name for event in events], ["/key/m", "/project/moved", "/out/called", "/project/moved"])
+            self.assertEqual((events[1].payload, events[1].at), ({"from": "menu", "to": "map"}, 83333))
+            self.assertEqual((events[2].value, events[2].payload, events[2].screen, events[2].dropped), (3.0, "Tern", "", 0))
+            self.assertIsNone(project.next_event())
+
+    def test_a_hint_on_a_screen_presses_its_key(self):
+        with SceneProject({"schema": "argand.screens.v1", "size": {"columns": 20, "rows": 3}, 
+                "rules": [{"op": "trigger", "id": 1, "event": "/key/n", "whenExpression": True, "commands": [{"op": "emit-intent", "event": "/project/go", "payload": "b"}]}], 
+                "screens": [{"id": "a", "commands": [{"op": "label", "id": "keys", "text": "n next", "keys": True}]}, {"id": "b", "commands": []}]}) as project:
+            def press(y):
+                for kind, pressed in ((lib.ARGAND_EVENT_POINTER_DOWN, 1), (lib.ARGAND_EVENT_POINTER_UP, 0)):
+                    project.dispatch(0, Input.pointer(kind, 1, (1, y), button=lib.ARGAND_BUTTON_PRIMARY, pressed=pressed))
+                return project.take_pressed_key()
+            project.advance(0)
+            project.render()[0].close()
+            self.assertIsNone(press(1))
+            project.set_finger_size(4, 3)
+            self.assertIsNotNone(press(1))
+            project.set_finger_size(0, 0)
+            key = press(0)
+            self.assertIsNone(project.take_pressed_key())
+            project.dispatch(0, key)
+            project.advance(20_000)
+            self.assertEqual(project.screen, "b")
+
+    def test_a_clock_what_is_copied_and_the_size_of_a_cell(self):
+        with SceneProject({"schema": "argand.screens.v1", "size": {"columns": 30, "rows": 3}, "screens": [{"id": "one", "commands": [
+                {"op": "box", "id": "col", "kind": "column"}, {"op": "label", "id": "time", "parent": "col"},
+                {"op": "prompt", "id": "name", "parent": "col"}, {"op": "focus", "id": "name"}],
+                "live": [{"op": "label", "id": "time", "field": "text", "source": "clock"}]}]}) as project:
+            project.advance(0)
+            self.assertEqual(project_rows(project)[0], "00:00:00")
+            project.set_clock(36000, -3600)
+            project.set_cell_pixels(9, 20)
+            project.advance(1_000_000)
+            self.assertEqual((project_rows(project)[0], project.copied), ("09:00:01", ""))
+            project.dispatch(1_000_000, Input.key(ord("x"), text="x"))
+            for key in "ac":
+                project.dispatch(1_000_000, Input.key(ord(key), modifiers=lib.ARGAND_MOD_CONTROL), clipboard=True)
+            self.assertEqual(project.copied, "x")
+            for call in (lambda: project.set_clock(0, 100000), lambda: project.set_cell_pixels(9, 0)):
+                with self.assertRaises(SceneError):
+                    call()
+
+    def test_mock_data_has_the_same_values_in_every_language(self):
+        document = {"schema": "argand.screens.v1", "size": {"columns": 30, "rows": 2},
+         "shared": [{"id": "wind", "kind": "number", "low": 0, "high": 60, "first": 12, "by": "connection"},
+                    {"id": "note", "kind": "text", "by": "connection"},
+                    {"id": "state", "kind": "one-of", "choices": ["in", "out", "under way"], "by": "connection"},
+                    {"id": "tides", "kind": "numbers", "low": 0, "high": 5, "longest": 6, "by": "connection"},
+                    {"id": "swell", "kind": "number", "low": 0, "high": 100, "decimals": 2, "by": "connection"}],
+         "connections": [{"id": "weather"}],
+         "screens": [{"id": "sea", "commands": [
+           {"op": "label", "id": "wind", "text": {"expression": {"concat": ["Wind ", {"text": {"path": "/shared/wind"}}]}}}]}],
+         "mock": {"fields": {"swell": {"how": "waves", "wild": 1}}}}
+        with SceneProject(document) as project:
+            self.assertIsNone(project.mocking)
+            project.mock()
+            self.assertEqual(project.mocking, "everyday")
+            for at, wind, note, state, tides, swell in (
+                    (10, 6, "Two came in and one went out", "under way", [0.4, 0.2, 0, 0.2, 0.4, 0.6], 41.79),
+                    (3600, 8, "One more is on its way", "out", [0.2, 0.2, 0.2, 0.2, 0.2, 0.2], 2.88)):
+                project.advance(at * 1_000_000)
+                self.assertEqual([project.value("/shared/" + name) for name in ("wind", "note", "state", "tides", "swell")],
+                                 [wind, note, state, tides, swell])
+                self.assertEqual(project_rows(project)[0], "Wind %d" % wind)
+            self.assertIs(project.value("/known/wind"), True)
+            self.assertEqual(project.value("/source/weather/state"), "mock")
+            self.assertIsNone(project.value("/shared/none"))
+            with self.assertRaises(SceneError):
+                project.deliver("weather", b"{}")
+            with self.assertRaises(SceneError):
+                project.mock("sunny")
+            project.mock("error", 7)
+            project.advance(3_601_000_000)
+            self.assertEqual((project.mocking, project.value("/source/weather/why")), ("error", "the server answered 503"))
+            project.mock(None)
+            project.advance(3_602_000_000)
+            self.assertEqual((project.mocking, project.value("/shared/wind"), project.value("/known/wind")), (None, 12, False))
+
+    def test_a_script_plays_and_says_when_to_dump(self):
+        with SceneProject({"schema": "argand.screens.v1", "size": {"columns": 30, "rows": 1}, "screens": [{"id": "one", "commands": [
+                {"op": "prompt", "id": "name"}, {"op": "focus", "id": "name"}]}]}) as project:
+            project.script("# Hello.\nat 0 text ahoy\nat 100 dump then.cells\nat 100 key x\n")
+            project.advance(0)
+            project.advance(100_000)
+            self.assertIn("ahoy", project_rows(project)[0])
+            self.assertNotIn("ahoyx", project_rows(project)[0])
+            self.assertEqual((project.script_dump(), project.script_dump(), project.script_left), ("then.cells", None, 1))
+            project.advance(200_000)
+            self.assertIn("ahoyx", project_rows(project)[0])
+            with self.assertRaisesRegex(SceneError, "line 2: "):
+                project.script("at 0 key b\nat 0 go nowhere")
+
+    def test_the_vocabularies_the_wheel_links_are_there(self):
+        for component, op in (("spatial", "model-view"), ("graph", "graph"), ("simulation", "simulation-view")):
+            if component not in available_components():
+                continue
+            with self.assertRaises(SceneError) as caught:
+                SceneProject({"schema": "argand.screens.v1", "size": {"columns": 9, "rows": 3},
+                              "screens": [{"id": "one", "commands": [{"op": op, "id": "part", "nowhere": 1}]}]})
+            self.assertIn("nowhere", caught.exception.explanation)
+
+    def test_refusals_say_where_and_why(self):
+        wrong = json.loads(json.dumps(PROJECT))
+        wrong["moves"][0]["to"] = "moon"
+        with self.assertRaises(SceneError) as caught:
+            SceneProject(wrong)
+        self.assertTrue(caught.exception.explanation.startswith("$.moves[0].to: "), caught.exception.explanation)
+        for bad in ("", "{}", "[]"):
+            with self.assertRaises(NativeError) as caught:
+                SceneProject(bad)
+            self.assertEqual(caught.exception.code, lib.ARGAND_RESULT_INVALID_ARGUMENT)
+        project = SceneProject(PROJECT)
+        for call in (lambda: project.set("wind", 7), lambda: project.set("moon", 1), lambda: project.deliver("moon", ""),
+                     lambda: project.fault("moon", "no"), lambda: project.go("moon"), lambda: project.raise_event("moon")):
+            with self.assertRaises(SceneError) as caught:
+                call()
+            self.assertEqual(caught.exception.explanation, project.error)
+            self.assertTrue(project.error)
+        project.close()
+        project.close()
+        with self.assertRaises(ReferenceError):
+            project.advance(1)

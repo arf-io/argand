@@ -1,7 +1,7 @@
 // The page's cells flatten a translucent color as the presenter does: the
 // same program as kit_flatten, built for wasm32-wasi, run here as the page
-// runs it (ak_web.c, parked, then one aw_frame). Usage:
-//   node flatten_web.mjs ak_flatten_test.wasm
+// runs it (kit_web.c, parked, then one argand_kit_web_frame). Usage:
+//   node flatten_web.mjs argand_kit_flatten_test.wasm
 import {readFileSync} from 'node:fs';
 import {WASI} from 'node:wasi';
 import assert from 'node:assert/strict';
@@ -28,10 +28,10 @@ const instance = await WebAssembly.instantiate(module, {
 // wasi.start binds the instance's memory and calls _start; it is in every Node release that has
 // node:wasi, which finalizeBindings is not. The park still unwinds out of it.
 try { wasi.start(instance); } catch (error) { if (error !== PARK) throw error; }
-assert.ok(instance.exports.aw_running(), 'the application did not start');
+assert.ok(instance.exports.argand_kit_web_running(), 'the application did not start');
 
-assert.equal(instance.exports.aw_frame(0, 12, 4), 0);
-const cells = new Uint32Array(instance.exports.memory.buffer, instance.exports.aw_cells(), 12 * 4 * 4);
+assert.equal(instance.exports.argand_kit_web_frame(0, 12, 4), 0);
+const cells = new Uint32Array(instance.exports.memory.buffer, instance.exports.argand_kit_web_cells(), 12 * 4 * 4);
 for (let y = 0; y < 4; y++) for (let x = 0; x < 12; x++) {
     const [scalar, fg, bg] = cells.subarray((y * 12 + x) * 4, (y * 12 + x) * 4 + 3);
     const where = `cell ${x},${y}`;

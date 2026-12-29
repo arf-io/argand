@@ -32,7 +32,7 @@
  {"op": "box", "id": "page", "parent": "layers", "kind": "column", "padding": {"left": 3, "top": 1, "right": 3, "bottom": 1}, "gap": 1, "item": {"growColumns": true}, "items": [{"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}, {"growColumns": true, "growRows": true}, {"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}]},
  {"op": "box", "id": "head", "parent": "page", "kind": "row", "gap": 2, "items": [{"growColumns": true}, {}]},
  {"op": "label", "id": "title", "parent": "head", "text": "S T A R W R I T E   J O U R N A L", "foreground": "#9d6d90"},
- {"op": "label", "id": "hint", "parent": "head", "text": "pgup pgdn day   tab days   f3 search", "foreground": "#633b5d"},
+ {"op": "label", "id": "hint", "keys": true, "parent": "head", "text": "pgup pgdn day   tab days   f3 search", "foreground": "#633b5d"},
  {"op": "box", "id": "body", "parent": "page", "kind": "row", "gap": 0, "items": [{"growColumns": true}, {"columns": {"min": 34, "max": 100, "bounded": true}, "growColumns": true, "growRows": true}, {"columns": {"min": 32, "max": 36, "bounded": true}, "growRows": true}, {"growColumns": true}]},
  {"op": "box", "id": "margin-left", "parent": "body", "kind": "stack"},
  {"op": "box", "id": "left", "parent": "body", "kind": "column", "gap": 1, "items": [{"rows": {"min": 3, "max": 8, "bounded": true}, "growColumns": true}, {"growColumns": true, "growRows": true}]},

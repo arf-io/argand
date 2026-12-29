@@ -18,6 +18,12 @@ static const ArgandSceneField edge_fields[] = {
     FLD("source", ARGAND_SCENE_INTEGER, R | B, 1, 9007199254740991.0, NULL, NULL, NULL),
     FLD("target", ARGAND_SCENE_INTEGER, R | B, 1, 9007199254740991.0, NULL, NULL, NULL),
     FLD("directed", ARGAND_SCENE_BOOLEAN, 0, 0, 0, NULL, NULL, NULL),
+    FLD("color", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, "Absent, the graph's edge color."),
+    FLD("weight", ARGAND_SCENE_NUMBER, B, 0, 1e9, NULL, NULL, "From 2 on a heavy line; heavier edges lie on top. Zero or absent: 1."),
+    FLD("label", ARGAND_SCENE_STRING, 0, 0, 0, NULL, NULL, "At most maxLabelBytes."),
+    FLD("pulseUs", ARGAND_SCENE_INTEGER, B, 0, 86400000000.0, NULL, NULL, "The time a light takes from source to target; zero or absent: none."),
+    FLD("pulsePhase", ARGAND_SCENE_NUMBER, B, 0, 1, NULL, NULL, "How far the light is at time zero."),
+    FLD("pulseColor", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, "Absent, the graph's selected color."),
 };
 static const ArgandSceneField layout_fields[] = {
     FLD("kind", ARGAND_SCENE_CHOICE, 0, 0, 0, "layered radial force", NULL, NULL),
@@ -38,13 +44,13 @@ static const ArgandSceneField size_fields[] = {
 };
 static const ArgandSceneField graph_fields[] = {
     {.name = "nodes", .type = ARGAND_SCENE_OBJECT, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, .help = NULL, .fields = node_fields, .field_count = 4, .min_items = 0, .max_items = 4294967295u, .property = 0},
-    {.name = "edges", .type = ARGAND_SCENE_OBJECT, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, .help = NULL, .fields = edge_fields, .field_count = 4, .min_items = 0, .max_items = 4294967295u, .property = 0},
+    {.name = "edges", .type = ARGAND_SCENE_OBJECT, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, .help = NULL, .fields = edge_fields, .field_count = sizeof edge_fields / sizeof *edge_fields, .min_items = 0, .max_items = 4294967295u, .property = 0},
     OBJ("layout", layout_fields, NULL),
     {.name = "labels", .type = ARGAND_SCENE_OBJECT, .flags = ARGAND_SCENE_LIST, .minimum = 0, .maximum = 0, .choices = NULL, .fallback = NULL, .help = NULL, .fields = label_fields, .field_count = 2, .min_items = 0, .max_items = 4294967295u, .property = 0},
     OBJ("width", width_fields, NULL),
     OBJ("preferred", size_fields, NULL),
-    FLD("node", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL), FLD("pinned", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL),
-    FLD("edge", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL), FLD("selected", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL),
+    FLD("node", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, "\"$b\"", NULL), FLD("pinned", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, "\"$c\"", NULL),
+    FLD("edge", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, "\"$dim\"", NULL), FLD("selected", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, "\"$bright\"", NULL),
     FLD("background", ARGAND_SCENE_COLOR, 0, 0, 0, NULL, NULL, NULL),
     FLD("maxLabelBytes", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "The longest label text in bytes; zero or absent: 256."),
     FLD("maxLabelColumns", ARGAND_SCENE_INTEGER, B, 0, 4294967295.0, NULL, NULL, "The columns a label takes before it ends in an ellipsis; zero or absent: 24."),
@@ -66,7 +72,9 @@ static ArgandResult apply_graph(ArgandSceneContext *c, const ArgandSceneArgs *a,
     ArgandGraphNode *node = calloc(n ? n : 1, sizeof *node);
     ArgandGraphEdge *edge = calloc(m ? m : 1, sizeof *edge);
     ArgandGraphLabel *label = calloc(l ? l : 1, sizeof *label);
-    ArgandResult r = node && edge && label ? ARGAND_RESULT_OK : ARGAND_RESULT_ALLOCATION_FAILED;
+    ArgandGraphEdgeLook *look = calloc(m ? m : 1, sizeof *look);
+    size_t looks = 0;
+    ArgandResult r = node && edge && label && look ? ARGAND_RESULT_OK : ARGAND_RESULT_ALLOCATION_FAILED;
     const ArgandSceneArg limits = argand_scene_get(a, "layout");
     const uint32_t max_nodes = (uint32_t)argand_scene_integer(argand_scene_member(limits, "maxNodes"));
     const uint32_t max_edges = (uint32_t)argand_scene_integer(argand_scene_member(limits, "maxEdges"));
@@ -91,6 +99,14 @@ static ArgandResult apply_graph(ArgandSceneContext *c, const ArgandSceneArgs *a,
         edge[i] = (ArgandGraphEdge){.id = (ArgandGraphId)argand_scene_integer(argand_scene_member(d, "id")),
                                     .source = (ArgandGraphId)argand_scene_integer(argand_scene_member(d, "source")),
                                     .target = (ArgandGraphId)argand_scene_integer(argand_scene_member(d, "target")), .directed = argand_scene_bool(argand_scene_member(d, "directed"))};
+        const ArgandGraphEdgeLook own = {.edge = edge[i].id, .color = argand_scene_color(argand_scene_member(d, "color")),
+                                         .weight = argand_scene_number(argand_scene_member(d, "weight")), .label = argand_scene_text(argand_scene_member(d, "label")),
+                                         .pulse_us = (ArgandTimeUs)argand_scene_integer(argand_scene_member(d, "pulseUs")),
+                                         .pulse_phase = argand_scene_number(argand_scene_member(d, "pulsePhase")),
+                                         .pulse_color = argand_scene_color(argand_scene_member(d, "pulseColor"))};
+        if (own.color.alpha || own.weight > 0 || own.label.count || own.pulse_us) look[looks++] = own;
+        if (own.label.count > (max_bytes ? max_bytes : ARGAND_GRAPH_MAX_LABEL_BYTES))
+            r = past(c, "edges", own.label.count, "bytes in a label", max_bytes ? max_bytes : ARGAND_GRAPH_MAX_LABEL_BYTES, "maxLabelBytes");
     }
     for (size_t i = 0; !r && i < l; i++) {
         const ArgandSceneArg d = argand_scene_item(labels, i);
@@ -108,7 +124,8 @@ static ArgandResult apply_graph(ArgandSceneContext *c, const ArgandSceneArgs *a,
         .preferred = {(uint32_t)argand_scene_integer(argand_scene_member(preferred, "columns")), (uint32_t)argand_scene_integer(argand_scene_member(preferred, "rows"))},
         .node = argand_scene_color(argand_scene_get(a, "node")), .pinned = argand_scene_color(argand_scene_get(a, "pinned")), .edge = argand_scene_color(argand_scene_get(a, "edge")),
         .selected = argand_scene_color(argand_scene_get(a, "selected")), .background = argand_scene_color(argand_scene_get(a, "background")),
-        .max_label_bytes = max_bytes, .max_label_columns = (uint32_t)argand_scene_integer(argand_scene_get(a, "maxLabelColumns"))};
+        .max_label_bytes = max_bytes, .max_label_columns = (uint32_t)argand_scene_integer(argand_scene_get(a, "maxLabelColumns")),
+        .edge_looks = looks ? look : NULL, .edge_look_count = looks};
     ArgandGraphViewOptions fixed = o;
     if (!argand_scene_present(width)) fixed.width = (ArgandWidthPolicy){.ambiguous = ARGAND_WIDTH_ONE, .emoji = ARGAND_WIDTH_TWO};
     const ArgandNodeId existing = argand_scene_context_node(c);
@@ -125,6 +142,7 @@ static ArgandResult apply_graph(ArgandSceneContext *c, const ArgandSceneArgs *a,
     free(node);
     free(edge);
     free(label);
+    free(look);
     return r;
 }
 

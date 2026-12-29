@@ -404,6 +404,29 @@ Allocation or bounds failure preserves the previous frame and outstanding
 glyph views. A paint callback cannot resize the frame its tree is painting
 into: another size is `ARGAND_RESULT_WRONG_PHASE`.
 
+### Links
+
+`argand_frame_link` sets where the glyphs written from then on lead, until the
+next call; an empty address ends it. An address is printable ASCII without
+spaces (0x21 to 0x7e), of any length the frame has memory for. Anything else
+is `INVALID_ARGUMENT` and leaves the link as it was, because presenters send
+an address as it is. `argand_surface_link` and `argand_paint_link` are the same
+state, seen from a surface and from a paint context. A paint callback begins
+without a link, and what it sets ends with it.
+
+A link belongs to its glyph. It stays when the glyph gets other colors or
+another blend, goes with the glyph through layers, panel projections and
+other trees, and goes away when the glyph is replaced or cleared. A glyph
+that already has a link keeps that one when it is drawn under another. A cell
+layer has no room for links and loses them. `ArgandCellView.link` is borrowed
+as the glyph is, and both cells of a wide glyph report it. The frame keeps
+one copy of an address for all glyphs that lead there, and gives it back
+when none does any more.
+
+`argand_frame_next_link` reports cells side by side in one row that lead to
+the same address, in reading order, from a zeroed `ArgandLinkRun`. The
+[installed consumer](../tests/consumer/links.c) checks all of this.
+
 ## Offscreen surfaces, clipping and layers
 
 Include `<argand/surface.h>`. An ordinary owned frame can be reused as
@@ -802,7 +825,15 @@ returns `OUT_OF_RANGE`. Changing one endpoint requires supplying both
 valid endpoints to `argand_editor_set_selection`.
 
 `argand_editor_move` visits the previous or next logical grapheme, the ends of
-the current hard line, or either end of the document. CRLF is one grapheme
+the current hard line, either end of the document, or the beginning of the
+next word and of this one or the one before. A word is a run of letters,
+digits and underscores, where every character beyond ASCII counts as a
+letter, or a run of other signs; blanks and breaks lie between words.
+`argand_editor_delete_word` deletes what such a move would pass, or the
+selection when there is one. `argand_editor_select_word` selects the run of
+one kind around the caret, as a double press does, and
+`argand_editor_select_line` the line without its break; on an empty line
+both leave the selection as it is. CRLF is one grapheme
 and one hard break. A caret before the separator is on the preceding line.
 The next line starts after the whole separator. Extending a selection
 keeps its anchor. A non-extending previous/next operation collapses a
@@ -974,6 +1005,15 @@ to OKLCH preserves hue for nonzero chroma.
 | `ARGAND_GAMUT_CLIP` | Clamp each linear RGB channel to `[0,1]`. |
 | `ARGAND_GAMUT_REDUCE_CHROMA` | Preserve OK lightness and hue while reducing chroma. Bisect toward the neutral axis for 40 iterations with strict channel limits. The lightness endpoints map to black and white. |
 | `ARGAND_GAMUT_REJECT` | Return `ARGAND_RESULT_OUT_OF_RANGE` when a linear RGB channel exceeds the range tolerance. |
+| `ARGAND_GAMUT_DEFAULT` | `ARGAND_GAMUT_REDUCE_CHROMA`. |
+
+`ARGAND_COLOR_DEFAULT` is a choice of a space, for options: the space colours mix,
+composite or are fitted in. It is OKLab, or OKLCH where `hue` names a direction other
+than `ARGAND_HUE_SHORTER`, for channel paint with a `hue_step`, and for
+`argand_rgba_rotate_hue`. No colour is in it: as the
+space of an `ArgandColor` or the target of a conversion it is refused with
+`ARGAND_RESULT_INVALID_ARGUMENT`, and it has no name. A result says the space it is in,
+never `ARGAND_COLOR_DEFAULT`. Neither default is zero: a zeroed record is sRGB and clips.
 
 The reject policy admits `2e-7` absolute linear RGB error at the channel
 limits to account for matrix round trips and clips that error. OKLab and OKLCH conversions
@@ -1259,6 +1299,59 @@ as shapes, a terminal draws them with its font. Most terminals of today
 have the sextants and wedges, fewer have the octants, so nothing picks an
 octant unless it is asked to.
 
+`argand_cell_fit_for` is the same for a terminal that shows less, named by an
+`ArgandTerminalColors` (`<argand/color.h>`); a zeroed one is true colour.
+With a palette both colours of a cell are entries of it, and a mix between
+two entries is drawn as shade blocks, braille dots or eighths, so a sweep has
+fewer hard bands. Without colours the light of the samples becomes how much of
+the cell is filled. Without UTF-8 the characters are ` .:-=+*#%@`. An
+ambiguous width of two takes the blocks U+2580 to U+259F away. The fit
+works in OKLab; `space` and its bit `ARGAND_CELL_FIT_SET_SPACE` choose OKLCH
+(the same axes), linear sRGB or sRGB, where a difference counts by the light
+it carries. A mean of strong colours in OKLab can lie outside sRGB: it is
+clipped, or with `gamut` keeps its lightness and hue, or is refused.
+
+`argand_cell_shape` (`<argand/cell_shape.h>`) is the other way round: the
+pixels of a character that is geometry and no letter, for a host that draws its
+own cells. Lines, blocks, shades, corners, braille, sextants, wedges and octants
+come out as coverage, a byte for a pixel, at any size up to
+`ARGAND_CELL_SHAPE_SIDE`, so they meet from cell to cell where a font leaves a
+seam. For any other character `drawn` is false and nothing is written. It keeps
+nothing and asks no device, so a host keeps the shapes it needs itself.
+
+`argand_surface_fill_gradient` (`<argand/gradient_fill.h>`) colors a rectangle
+of a view by a gradient: the ground at the center of each cell, the characters
+at the center of their footprints, both, or 4×8 points of each cell, which it
+fits as above. A refused fill changes nothing. `argand_gradient_fill_mount` and
+`argand_gradient_text_mount` are the components over it; they copy the stops.
+See [Gradients](areas/gradients.md).
+
+### Cells over cells, and glass
+
+`argand_cell_blend` (`<argand/cell_blend.h>`) lays one cell over another by an
+`ArgandCompositeOptions`. The method `CHANNELS` mixes each colour by itself, and a
+character above takes the place of the one below. `SUBCELL` takes both cells
+apart into the 4×8 points their characters show, mixes each point, and fits the
+result as above with the characters of `glyphs`. It does not fit again where one of
+the two characters keeps its two colours, so a cell under a clear pane comes back
+as it was. Letters, emoji, wide characters and pictures made of pixels are no
+points: there the mix is `CHANNELS`.
+
+`argand_surface_blend_cells` and `argand_surface_blend_fill` do it to a rectangle of a
+view, with its glyph style, its terminal and its masks; `argand_paint_blend_cells` and
+`argand_paint_blend_fill` are those of a component that paints. All of a call is
+published or none of it. An owner of zero leaves each cell the one it has.
+`ArgandSurfaceLayer.composite` gives a composed layer the same choice; NULL
+composes in linear light, source over.
+
+`argand_surface_glass` (`<argand/glass.h>`) lays a pane over a rectangle: `refraction`
+displaces what is beneath, to a quarter of a column and an eighth of a row,
+`frost` spreads its light by up to `ARGAND_GLASS_FROST_MAX` columns, and `tint`
+lies over that. It sees what is beside the rectangle too. A tap is not asked. All
+zero changes nothing. `argand_glass_panel_mount` is a panel (`ArgandPanelOptions`) with such
+a pane beneath its fill, its frame and its child, and follows what changes beneath it.
+See [Glass](areas/gradients.md#glass).
+
 The style `shapes` asks for them. A model view that is sampled so, or is under
 that glyph style, has its mesh drawn by a painter (`ArgandShaderPainter`) as a
 picture of 4×8 points a cell. The painter is the one in its options, else the
@@ -1388,6 +1481,21 @@ from zero toward one. `travel` measures distance from the target pose
 for reveal and visible effects and increases with progress for a hide.
 Both values preserve exact clock endpoints for step easing, including
 individual microseconds next to the edges of very long intervals.
+
+A `path`, a `light`, `sparks` or `extras` (`<argand/text_path.h>`) let the
+letters leave their place. Orders by rows, columns, diagonals, rings, a
+spiral, chance or neighborhood work with and without them. Every position
+is a function of the layout, the seed and the time: nothing is stepped, and
+no frame needs the one before it. When the last leg ends the letter stands
+on its own cell in its own color, and from the length that
+`argand_text_effect_measure` gives onwards the paint is the plain text.
+With one of the four, `ARGAND_TEXT_HIDE` at a time paints what reveal paints
+at that length less the time, and nothing after it. A letter takes a double
+width's two cells with it, and is not drawn where one of them is outside
+the surface. Reduced motion paints the end at once. At most 1024 copies of
+an extra and 16 sparks for a letter bound the work; arrays that are too
+long, characters of the wrong width in sparks and extras, and numbers that
+are not finite are refused before anything is drawn.
 `argand_text_pose_motion` adds translation, elliptical displacement and hue
 weighted by eased travel. Its phase in turns adds authored phase,
 cycles times progress, rank times rank phase and optional seeded phase.
@@ -1616,7 +1724,9 @@ mount's first update is due immediately. Its elapsed time is zero. Later
 updates receive time since the last successful update. The tree records a
 valid tick's timestamp before callbacks and preserves it through callback
 failure. Same-time retry is allowed. `argand_tree_next_update` reports the next
-deadline or an unscheduled result. `argand_tree_pending` reports the greatest
+deadline or an unscheduled result. `argand_scene_next_update` is the same for a
+scene: the tree's deadline, the next command it has scheduled, or the next frame
+while what it painted last read the time. `argand_tree_pending` reports the greatest
 pending invalidation. Layout invalidation includes paint. An explicit
 publish rebuilds the candidate even when no invalidation is pending.
 
@@ -2272,6 +2382,10 @@ decimal in the integer's exact decimal spelling. Leading place zeros are
 filled as needed. `INT64_MIN` is supported. Each character has a one-cell
 gap before the next character, and a decimal point uses a single column.
 The display paints into its local clip with either full blocks or `#`.
+A field that is not of the digits' size does not change their proportions:
+`ArgandDigitsFit` says whether they keep them (the default, down to plain
+text), grow by whole scales, or fill the field as they did before 1.0, and
+`ArgandDigitsPlace` where they stand in the rest.
 The integer value is writable through `ARGAND_PROPERTY_VALUE`, and its colors
 are available through the foreground and background properties.
 
@@ -2523,10 +2637,104 @@ report unchanged. Once a pointer transition is admitted, physical button
 state advances even when delivery fails. The report then identifies the
 selected target and whether the route consumed the event. It reports
 associated text as delivered when the target's text callback succeeds.
+The tree keeps the keys that are down once `argand_tree_set_key_releases` or
+`argand_tree_set_key_hold` is set; until then it keeps none and routes key
+events as it finds them. `argand_tree_keys_down` lists them, oldest first, and
+an update of the focused component or one around it has the same list. The view
+stands until the next dispatch, tick or publication. When focus leaves a
+component, on host cancellation and in `argand_tree_let_go_keys` that
+component gets one release for each key that is down, with the key and the
+place of its press, before the focus loss. The device's own release for such a
+key is dropped later. With `ArgandKeyHold.repeats` the tick at the deadline
+sends the release; `argand_tree_next_update` includes that deadline.
+An event's reply may name a time for its component's update
+(`ArgandEventReply.next`). The earlier of that and the update's own deadline
+counts, a refused or failed callback names none, and a time that is past is the
+next tick.
+[Keys that are down](areas/keys.md) describes the hosts.
+
+A pointer event may say what points (`ArgandPointerInput.kind`), how hard it is
+pressed (0 to 1) and how far it went in parts of a cell; zeros say nothing.
+`argand_event_validate` refuses an unknown kind, a pressure outside 0 to 1 and
+a way that is no finite number. The press of a finger elsewhere leaves the
+captures of other fingers as they are. `argand_fingers_event` makes gestures of
+the pointer events that one component hears; it keeps its state in the caller's
+`ArgandFingers`, allocates nothing, and leaves state and report unchanged when it refuses.
+With `argand_tree_set_finger_wheel` fingers scroll: once they have gone a row or
+two columns, a press whose component let it (`ArgandEventReply.yield`) ends in a
+`POINTER_CANCEL`, and the component under them gets the wheel in cells. Zero,
+the default, dispatches the same events as before.
+[Fingers and gestures](areas/fingers.md) describes the hosts and the gestures.
+
 The [installed routing consumer](../tests/consumer/routing.c) checks these
 transitions across layout rollback, reparenting, and removal.
 The [component protocol](COMPONENT-PROTOCOL.md#input-focus-and-capture)
 describes the callback and ownership semantics.
+
+## Copy, cut, paste and select all
+
+`ArgandDispatchPolicy.clipboard` asks for it, and zero is off: then no key is
+read as one of these and no component is sent such an event by a key. An
+application can still dispatch the events itself.
+
+With it, a key that `argand_clipboard_key` knows goes to the tree as any key.
+If the route ends unconsumed, `ARGAND_EVENT_COPY`, `ARGAND_EVENT_CUT` or
+`ARGAND_EVENT_SELECT_ALL` takes a route of its own to the focus. A key that
+the policy reserves is withheld as always, but one that copies sends the copy
+event first: consumed, the dispatch reports `consumed` and `copied` in place
+of the reserved key. A paste key never pastes. The dispatch reports it
+unconsumed, and the host pastes.
+
+A component answers a copy or a cut with `argand_event_copy` and consumes the
+event. The text is staged with the callback's result: a callback that fails
+copies nothing. The text is UTF-8 and not empty; anything else is
+`INVALID_ARGUMENT`. After the dispatch `ArgandDispatchResult.copied` is true, and
+`argand_tree_copied` lends the text until the next dispatch,
+`argand_tree_copy` or destroy.
+
+`argand_tree_copy` copies for the program, inside a dispatch or outside one.
+The next dispatch, or the one it was called in, reports it. A POSIX, Windows,
+web or GTK host that is stepped takes it by itself.
+
+The stock editor and prompt answer all three events. They copy the selection
+as it is in the document, and without a selection they leave the event
+unconsumed. A cut is one step of the undo history. A read-only document
+copies and does not cut. A private one (`argand_editor_set_private`) consumes
+both and gives no text. With the policy, text that is pasted into them loses
+its control characters but for tabs, CR and CRLF become a line feed, and a
+document of one line gets a space for each break and none at the end. Without
+the policy it arrives as before.
+
+`argand_clipboard_to_terminal` writes one OSC 52 sequence, base64 and ended
+with BEL, or nothing at all for an empty text and for one over the limit
+(zero: 74,994 bytes, which is a sequence of 100,000). The library never asks a
+terminal for the contents of its clipboard.
+
+## Pictures and terminals that show pixels
+
+A decoded picture (`<argand/picture.h>`) is counted: its holders are the
+program, the views and frames that show it, and the presenter that sends it.
+The count and the cache are not atomic, so everything that shows one picture
+belongs to one thread.
+
+`argand_surface_picture` writes characters, and marks each cell of them as a
+part of the picture. The mark holds as long as the cell keeps that glyph, ink
+and paper. Whatever writes to it afterwards, blends it or maps its colors ends
+the mark, and the cell is a character. `argand_surface_compose` and
+`argand_surface_project_panels` carry marks along for a layer at full opacity,
+unmasked and not moved, scaled or remapped, and `argand_frame_copy` carries all of them.
+`argand_frame_picture` reports the picture, its frame, the look, the box, the
+cell in it and `ground`, the color that is seen through it.
+
+`argand_ansi_diff_present` sends the pixels of marked cells the way that
+`capabilities.pictures.way` names, at most `step_pixels` in one call.
+`argand_ansi_diff_pending` is true while there is more. A call that fails to write
+forgets what the terminal holds, and the next one sends it again. Every other
+presentation shows the characters.
+
+`ARGAND_PICTURES_ASK` is for `Argand::posix_host`, which asks the terminal and reads
+the answer from its input; a differential presenter alone takes it for
+characters. [Pictures](areas/pictures.md) has the protocols, the limits and the tests.
 
 ## Terminal capability report and output fallback
 
@@ -2540,22 +2748,54 @@ settings. Null output pointers and invalid descriptor arguments return
 `TRANSPORT_FAILED`. In either case the report stays unchanged.
 
 The report suggests capabilities from the caller's `ArgandPosixTerminalHints`.
-With a null hints pointer, use `TERM`, `COLORTERM`, the first nonempty of
-`LC_ALL`, `LC_CTYPE` and `LANG`, and the presence of a nonempty `NO_COLOR`.
+With a null hints pointer, use `TERM`, `COLORTERM`, `TERM_PROGRAM` and
+`TERM_PROGRAM_VERSION`, the first nonempty of `LC_ALL`, `LC_CTYPE` and `LANG`,
+the presence of a nonempty `NO_COLOR`, and `ARGAND_COLORS`.
 An explicit hints record replaces these defaults. The query reads the
 environment without changing process locale. Keep the environment stable
 during such a call.
 
-Recognized ANSI terminal families enable interactive output on a writable
-tty. The suggestions recognize xterm, tmux, screen, rxvt, alacritty, foot,
+Every named terminal enables interactive output on a writable tty, except
+`dumb`, `unknown`, `network`, `emacs` and terminals that take no ANSI controls
+(`vt52`, `h19`, `adm3a`, `wy50`, `wy60`, `hp`, `ibm3151`, `tty33`). The suggestions recognize xterm, tmux, screen, rxvt, alacritty, foot,
 kitty, wezterm, konsole, st and putty for extended graphics and input, and
 `ansi`, `vt100`, `vt102`, `vt220`, `linux` and `cygwin` for basic output.
-Each family name also matches a suffix beginning with a hyphen. Missing,
-`dumb` and unrecognized names select plain output. Interactive output
-selects truecolor for `COLORTERM=truecolor`, `COLORTERM=24bit` or an advertised
-`-direct` or `-truecolor` suffix, indexed color for `-256color`, and
-monochrome otherwise. A nonempty `NO_COLOR` selects monochrome and retains
-cursor movement in interactive mode. [NO_COLOR convention](https://no-color.org/)
+Each family name also matches a suffix beginning with a hyphen. A missing name
+selects plain output, and a name that no list has is taken for a basic terminal. `extensions` is true for
+the first list on an interactive terminal. `capabilities.clipboard` and
+`capabilities.links` stay off, and so does `capabilities.pictures.way`. An
+application that wants them sets them
+where `extensions` is true.
+
+Interactive output selects truecolor, whatever the terminal is called, unless
+something speaks against it. `color_reason` says what decided, and
+`argand_color_reason_name` gives it in one word. In this order:
+
+| What | Colors | Reason |
+|---|---|---|
+| `ARGAND_COLORS` is `truecolor`, `256`, `16` or `none` | that | `chosen` |
+| a nonempty `NO_COLOR` | none; cursor movement stays | `NO_COLOR` |
+| `COLORTERM` is `truecolor` or `24bit` | truecolor | `COLORTERM` |
+| `vt` and a digit, `-mono`, `-m` | none | `TERM` |
+| `linux`, `ansi`, `cygwin`, `pcansi`, `pccon`, `cons25`, `wsvt25`, `-16color` | sixteen | `TERM` |
+| `-direct`, `-truecolor`, `kitty`, `xterm-kitty`, `xterm-ghostty`, `alacritty`, `foot`, `wezterm` | truecolor | `TERM` |
+| Apple's Terminal up to version 466 (before macOS 26), not in tmux or screen | 256 | `TERM_PROGRAM` |
+| anything else, with or without `-256color` | truecolor | `assumed` |
+
+`-256color` says nothing about the depth: nearly every terminal that shows every
+color has it in its name. Where the probe sets `ask_color` and the program passes
+it on, the POSIX host asks the terminal as it opens (DECRQSS after a color in
+full). An answer that names another color lowers it to 256, with the reason
+`answered`; silence, or an answer that says the question is not known, does not.
+tmux takes every color and reduces it itself for the terminal around it.
+Apple's Terminal before macOS 26 and mosh before 1.4 cannot be told apart over SSH,
+where `TERM_PROGRAM` does not arrive: `ARGAND_COLORS=256` is for them.
+
+The depth is that of the output alone. Trees, scenes, palettes and gradients keep
+their colors, and the presenter reduces them as it writes. A gradient inside
+cells looks at the depth to choose its dots. `argand_posix_host_tune` changes the
+choice while the program runs, and `step.color` and `step.color_reason` tell what
+goes out. [NO_COLOR convention](https://no-color.org/)
 
 An advertised UTF-8 codeset leaves Unicode available. Locale modifiers after
 `@` do not affect the codeset. Plain output preserves
@@ -2643,6 +2883,13 @@ The caller lends its context until replacement, clearing with a null
 callback or close. A callback error stops the step before reading input
 and follows the ordinary host cleanup path.
 
+With `key_release`, or after `argand_posix_host_set_key_release`, the host asks
+the terminal for the kitty keyboard protocol's event types and waits a second
+at most for the answer, while keys go on as before. `ArgandPosixStep.key_releases`
+says `ASKED`, then `COME` or `NONE`. The terminal's own flags are put back on
+close and, as `ArgandPosixHostOptions.crash` says, on a crash.
+[Keys that are down](areas/keys.md) has the details.
+
 Keep host lifecycle calls outside the callbacks. The application can also
 mount, invalidate and change focus between steps. Publishing a dirty tree
 and presenting the resulting frame occur in the same step.
@@ -2672,6 +2919,21 @@ cells most steps are of one level, so a tolerance of 1 sends a half to a
 third of the bytes. A step that finds nothing to draw a quarter of a second
 after the last frame writes the exact colors. If a frame write fails partway through a
 synchronized frame, close first ends synchronized output.
+
+`keep_up` is for a terminal that takes pictures more slowly than they are made,
+as over a slow [SSH connection](OVER-SSH.md). Behind each picture the host asks
+whether the terminal is ready (`ESC[5n`), and the terminal's `ESC[0n` comes back
+when that picture has arrived. While as much is under way as the line holds
+without a queue, or 32 pictures, a step publishes and presents nothing, and the
+next picture shows how things are then. The host finds out what the line holds
+from how long the answers take. `ArgandPosixStep.presented` is false for a
+held step, and `argand_posix_host_input_deadline` says when to step next even if
+no answer comes. A terminal that has not answered one second after it was first
+asked is sent everything, and asked no more. One that has answered may stand
+still for ten seconds. Close waits up to two seconds for answers that are under
+way, so that none is typed into the shell. An answer is no event;
+`argand_input_status_reports` counts them for a host of your own. With
+`keep_up` zero nothing is asked and every picture is sent.
 `argand_posix_host_present_stats` reports the presenter totals in either mode,
 until destroy.
 
@@ -2863,7 +3125,13 @@ without Shift, Ctrl or Alt chords carry no text. A browser's Ctrl+Shift+A
 keeps its Shift, which a terminal loses. `focus` messages are never
 dispatched as focus events; a browser losing focus cancels that browser's
 held pointer (`ARGAND_CANCEL_FOCUS_LOSS`), and a disconnect cancels it with
-`ARGAND_CANCEL_HOST`.
+`ARGAND_CANCEL_HOST`. With `key_release` a browser sends the release of each
+key too, and every key message says the key's place; the host remembers up to 32
+keys that a browser holds and lets go of them, and of no other browser's, when
+that browser loses focus or disconnects. [Keys that are down](areas/keys.md)
+has the rest. With `fingers` each finger of a browser has a pointer id of its
+own, and is cancelled when its browser says that the system took it, loses
+focus or disconnects.
 
 **Steps.** Call `argand_web_host_step` with nondecreasing microseconds from one
 thread. It never waits for a browser. Each step accepts at most 16
@@ -3001,7 +3269,10 @@ application's own (`no_paste_chords` leaves the three to the application).
 Text over `paste_limit` bytes (zero: 1 MiB, the decoder's) is discarded
 and counted in `dropped_events`, as the decoder discards it; the host
 reads the clipboard a chunk at a time and stops one byte past the limit, so
-a clipboard of any size costs no more than the limit. The text is delivered
+a clipboard of any size costs no more than the limit. With
+`ArgandDispatchPolicy.clipboard` in the step's policy, text the tree copies
+goes on the desktop's clipboard, up to a NUL. Links are drawn as the rest and
+not opened. Pasted text is delivered
 as it is, a NUL in it included, and text that is not UTF-8 is refused by the
 tree and counted, as the decoder discards it. The record of a read that has
 not finished is the allocator's memory, held until GTK reports the read's
@@ -3010,7 +3281,8 @@ that reason too. While a read is pending `argand_gtk_host_deadline` asks the
 loop to come back within 10 ms, because GDK finishes the read on another
 thread and a loop waiting on descriptors is not woken for that. Key repeats
 arrive as presses, and key releases are delivered when `key_release` is
-set; a key held when the window loses focus is released then. Mouse
+set, and the tree then knows [which keys are down](areas/keys.md); a key held
+when the window loses focus is released then. Mouse
 buttons are those the tree names (1 to 3 and 8 to 11) and keys those it
 names (F1 to F12); others are not delivered. The
 pointer is `pointer_id` (zero: 2^62, clear of the web host's ids and the
@@ -3147,6 +3419,22 @@ a clipped cell. The view allocates its cell map only for the intersected
 clip. Edges visit the visible major-axis interval rather than walking
 the entire assigned extent.
 
+`edge_looks` give single edges a look of their own, each edge named at most
+once by its ID: a color, a weight, a label and a light that travels from the
+source to the target. A zero member leaves that part as the view has it. From
+a weight of 2 on the line is drawn heavy, in box drawing where ambiguous
+characters have one column and in bold letters everywhere. Where edges share
+a cell the heavier lies on top, and the higher ID among equals. An edge's
+label lies on the middle of its line, or on a third of the way from either
+end, where neither a node nor a node's label nor the label of a heavier edge
+is; when all three places are taken, or the view is too narrow, it is left
+out. The label limits hold for these labels too, and a label's cells hit
+their edge. The light moves by whole cells and the view asks for its next
+update at the moment of the next move, at most sixty times a second. With
+reduced motion there is no light and no update. An unknown or repeated edge,
+a weight that is negative or not finite, a phase outside 0 to 1 and invalid
+UTF-8 reject the whole configuration.
+
 `argand_graph_view_hit` takes frame coordinates and resolves colored glyph
 cells that survive clipping and still belong to the graph in the last
 published frame. The hit is a kind and stable ID. Both halves of a wide
@@ -3277,7 +3565,8 @@ for `ARGAND_MODAL_MAX_LAYERS` (8); a push past it is `ARGAND_RESULT_OUT_OF_RANGE
 Each pushed layer covers the whole stack: it paints its
 backdrop shade over everything beneath, captures every pointer event
 outside its content, and turns Escape into `ARGAND_INTENT_MODAL_DISMISS` when it
-is dismissible; the host answers with `argand_modal_dismiss`. The top layer is a
+is dismissible; the host answers with `argand_modal_dismiss`. In a scene
+document a `modal-layer` element raises `dismiss` for it. The top layer is a
 focus scope. Tab traversal stays inside it, focus moves into it when the
 tree publishes, and removing it, by dismissal or `argand_tree_remove`, restores
 the focus held when it was pushed.
@@ -3328,8 +3617,8 @@ of GLSL, up to `max_values` of them (64 when zero) of up to `max_components`
 numbers each (1024), from a source of up to `max_source_bytes` (262144); past
 one is `ARGAND_RESULT_OUT_OF_RANGE`. A painter may draw models too
 (`load_model`, `draw_model`, `release_model`, all three or none).
-`<argand/gpu.h>` (`Argand::gpu`) is a painter of both: OpenGL ES 3 through EGL, loaded by
-`argand_gpu_open`, which is `ARGAND_RESULT_UNSUPPORTED_CAPABILITY` where there is
+`<argand/gpu.h>` (`Argand::gpu`) is a painter of both: OpenGL ES 3 through EGL, or on
+macOS the system's OpenGL 4.1, loaded by `argand_gpu_open`, which is `ARGAND_RESULT_UNSUPPORTED_CAPABILITY` where there is
 none. Close a gpu after the shaders that were made with it, and use it from
 one thread.
 
@@ -3358,6 +3647,348 @@ thread at a time. Out-of-range or non-finite options are
 returns the background and a flying starfield as two backdrop layers that
 borrow the background.
 
+## Placement, menus and tabs
+
+`<argand/placement.h>` is the one placement rule of tooltips, popovers and
+menus. `argand_place` puts a box of a size beside an anchor inside an area: on
+the wanted side when it fits there whole, else on the opposite side, then on
+the other two; when it fits whole on no side, on whichever of the wanted and
+opposite sides has more room (the wanted one on a tie), moved along that side
+to stay inside the area, and only then made smaller. A side never counts more
+room than the area has. Along its side the box is lined up with the anchor's
+start, middle or end. An anchor of no size is a point, such as the pointer.
+The result is an `ArgandPlaced`: the rectangle, the side used, and whether it
+was moved or made smaller. Nothing is kept. A size or area with no columns or
+rows, a side or alignment out of range, an area past `INT32_MAX`, or a NULL
+result is `invalid-argument`, and the result is then not written.
+
+`<argand/menu.h>` mounts a menu: a bar of names on its top row, the program's
+content as its children below it, and lists that open over that content.
+Items are one array, copied, written as an outline: an item's depth is 0 on
+the bar, and its list is the items after it one deeper, so a zeroed item is
+on the bar. Each carries the program's own number. A first item not on the
+bar, an item more than one deeper than the one before it, a separator with a
+list, a separator on the bar, or an unknown flag is `invalid-argument` and
+changes nothing. A bar name's list opens below it, an
+item's list opens beside its row, and `argand_menu_open_at` opens the bar's
+items at a point; every list is placed with `argand_place` inside the menu's
+area and painted above the content. The menu mounts one list node a depth for
+this; they take no focus and are removed with it. While a list is open, or
+after F10, the menu takes keys from any focused node inside it in the preview
+phase, and a press anywhere inside it that is not on the bar or a list closes
+every list and goes no further. Choosing an item stages `ARGAND_INTENT_MENU`
+before any state changes; its payload is the item's number and then its index,
+eight bytes each, least significant first, read with
+`argand_menu_chosen_decode`. `argand_menu_configure` replaces the items and
+closes every list; a failed allocation leaves the menu as it was. In a scene
+document the `menu` element's items nest four deep and choosing raises
+`menu-chosen`, valued with the item's number.
+
+`<argand/tabs.h>` mounts tabs: a row of names on the top row and, below it,
+the page that belongs to the selected name. The pages are the node's
+children, mounted by the program in the order of the names; only the selected
+one is placed, so the others are neither painted nor reached by the pointer
+or by focus, and a child beyond the names is never placed. Names that do not
+fit end the row in a guillemet whose list, placed with `argand_place` below
+it, holds the names that did not fit; the tabs mount one list node for it,
+which takes no focus. With the tabs focused, Left, Right, Home and End select
+and Down opens that list, which Escape closes and Tab closes as the focus
+moves on; keys to a page stay the page's, so tabs inside a page work on their
+own. A person's selection stages `ARGAND_INTENT_TABS` before the selection
+changes; its payload is the page's index, eight bytes, least significant
+first, read with `argand_tabs_selected_decode`. `argand_tabs_select` selects
+from the program without an intent; a focused node in the page it hides loses
+focus at the next publication. A selection at or past the count, or a name
+without data, is `invalid-argument` and changes nothing. In a scene document
+the `tabs` element's children are its pages and selecting raises `tab-
+selected`, valued with the page's index.
+
+## Sliders
+
+`<argand/slider.h>` mounts a slider: one value, or with `range` a low and a
+high end that never cross, between a minimum and a maximum (both zero: 0 to
+1), on whole steps from the minimum when `step` is not zero. A press on the
+track takes the pointer and the focus and drags the nearer thumb until that
+pointer is released; each pointer drags the thumb it pressed, so two pointers
+move both thumbs of a range at once, and two thumbs in one place give the
+drag the one on the side it goes. A node that loses the focus loses its
+pointers, so a mouse's press on another slider ends this one's drag; a finger's
+does not end what other fingers hold, so two fingers move two sliders. A thumb
+lands on
+whole cells; the keys reach every step. With the slider focused the arrow
+keys move a step (a hundredth of the range without one), PageUp and PageDown
+a page, Home and End to the ends, and in a range Space changes the thumb the
+keys move. Digits and `.`, `-`, `+`, `e` and `E` start a number, which Enter
+takes as JSON spells numbers, inside the range and on the step, and so does
+Tab, which then moves the focus on; Escape, a number that does not read and a
+loss of focus drop it. A person's change stages `ARGAND_INTENT_SLIDER` before
+the slider changes, and nothing is emitted when nothing changes except the
+end of a drag. Its 21-byte payload, read with `argand_slider_change_decode`,
+holds the value and the high end as binary64, the thumb that moved in four
+bytes, all least significant first, and a byte that is 1 when the change is
+finished: a release, a cancel, a key or a typed number, so every change of
+one drag before its finish can be one undo step. `argand_slider_set` and
+`argand_slider_configure` change it from the program without an intent and
+end typing; configure also ends drags. A value that is not finite, limits the
+wrong way round, a negative step or page, a value outside the range, and a
+high end below the value or past the maximum are `invalid-argument` and
+change nothing; a value between steps is taken to the nearest. The limits are
+finite: a number without limits that slides relative to its value is the
+program's to build. In a scene document the `slider` element raises `slider-
+changed`, valued with the value, and `slider-high-changed`, valued with a
+range's high end.
+
+## Splits
+
+`<argand/split.h>` mounts a split: its children are its parts, side by side,
+or one above another when `stacked`, with an edge a cell wide between each
+two. Each part is given its share of the room, never less than its least size
+(1 when not given); when the room is too small for every least size, the
+first parts keep theirs and the last give way, and a part left no room is not
+placed. The shares are kept as the split is resized, so the parts keep their
+proportions. A press on an edge takes the pointer but not the focus, so a
+part that has the focus keeps it, and drags the edge between its neighbours'
+least sizes until the pointer is released; a second press on the same edge
+within `double_press_us` (400 ms when zero) puts it back where the configured
+shares place it. With the split focused, Left and Right (Up and Down when
+stacked) move the edge the keys move a cell, Home and End as far as the least
+sizes let it go, Space goes on to the next edge and Enter puts the edge back;
+keys to a part stay the part's. A move by a person makes every share the size
+of its part, so the parts stay where the person put them, and stages
+`ARGAND_INTENT_SPLIT` before anything changes; nothing is emitted when
+nothing moves, except the end of a drag. Its 13-byte payload, read with
+`argand_split_move_decode`, holds the edge in eight bytes and the cell it
+stands on, counted from the split's start, in four, least significant first,
+and a byte that is 1 when the move is finished: a release, a cancel, a key or
+a double press. `argand_split_set` sets the shares from the program without
+an intent, as a saved arrangement, and leaves the configured shares where a
+double press goes back to; `argand_split_configure` replaces everything, the
+shares included, and ends a drag without an intent. `argand_split_sizes`
+reads each part's size at the last publication. A share that is not finite
+and above zero is `invalid-argument` and changes nothing. In a scene document
+the `split` element raises `split-moved`, valued with the cell the moved edge
+stands on, and stays out of the Tab order unless `focusable` is set.
+
+## Tooltips
+
+`<argand/tooltip.h>` mounts a tooltip host over a part of a screen: its
+children fill it, and any node inside it can be given a tip with
+`argand_tooltip_set`, which copies the text; empty text takes the tip away,
+and a node that is removed loses its tip. When the pointer rests on a node
+with a tip, or on anything inside one, with no button held, for `delay_us`
+(500 ms when zero), the tip shows beside it: above it, or below when `below`
+is set, on whichever side has room inside the host, starting at the node's
+left edge, its text wrapped at spaces to `width` columns (40 when zero) with
+a column of space either side, in the style's focused colours. Moving on to
+another node with a tip while one shows shows the new one at once; moving off
+them, a press or Escape hides it, and a node pressed stays quiet until the
+pointer leaves it. A key that leaves the focus on a node with a tip shows its
+tip after the delay, and a key that moves the focus off hides it. A tip never
+takes the pointer or the focus, Escape stays the focused node's, and the host
+emits nothing. A tip does not follow a focus change made by the program until
+the next key, nor the pointer leaving the terminal, which terminals do not
+report. `argand_tooltips_configure` replaces the delay, the width, the side
+and the style and keeps the tips; `argand_tooltips_get` reads the node whose
+tip shows, the one waiting for the delay and how many tips there are. A style
+that is not valid is `invalid-argument`, and a tip for the host itself or for
+a node in another tree is refused. In a scene document the `tooltip` element
+is the host, with `delay` in milliseconds, `width` and `below`, and any
+element inside it takes a `tip`; a `tip` with no tooltip element around it is
+refused.
+
+## Popovers
+
+`<argand/popover.h>` pushes a popover: a modal layer on a modal stack that
+stands beside a node of the stack instead of where its bounds say, the way a
+menu's list stands beside its name. Its content, mounted as children of the
+layer, takes `size`, or the size it measures for itself where `size` says
+zero, and is placed beside the anchor by `argand_place`: on the wanted side
+(below when zero) when it fits there whole, then the others, then moved and
+made smaller to stay inside the stack, lined up with the anchor's start,
+middle or end. With no anchor it stands beside `at`, a stack-local rectangle
+or point, such as where a press was. It is placed where the same publication
+places the anchor; while the anchor is placed nowhere, so is the content.
+Escape emits `ARGAND_INTENT_MODAL_DISMISS`, and so does a press outside its
+content unless `stay` is set; the press is consumed either way, so a press on
+the anchor that opened it closes it rather than opening it again. The host
+answers with `argand_modal_dismiss`, which restores the focus held when it
+was pushed. `argand_popover_set` replaces the anchor, size, side, alignment
+and stay; `argand_popover_placed` reads where the last publication put the
+content, on which side, and whether it was moved or made smaller, or `out-of-
+range` when it put it nowhere. An anchor outside the stack, inside the
+popover or in a layer above it, or, for `argand_popover_set`, in a part of
+the stack's content mounted after the popover, which is laid out after it, is
+`invalid-argument`, as is a side or alignment out of range. In a scene
+document the `popover` element goes on a `modal-stack` element and names its
+`anchor`, an element realized before it; it raises `dismiss`, as every
+`modal-layer` element does, and the program closes it by removing it.
+
+## Code and Markdown
+
+`<argand/code.h>` mounts the text of a program and `<argand/markdown.h>`
+Markdown. Both copy what they are given, are leaves, and take no input. Their
+size is what the text needs: the width of the longest line, or the width they
+are offered, and every row at that width. The rows are counted once for a width,
+and only those within the clip are laid out and drawn.
+
+An `ArgandCodeLanguage` is lists of words with spaces between them. The program's
+own are asked before the SDK's. `argand_code_next` advances over one line; its
+pieces cover the line without gaps, and `ArgandCodeState` carries an open string
+or comment to the next line. For `argand_code_mount` a language that nobody has
+is `invalid-argument`; in a block of Markdown it is plain text.
+
+`argand_markdown_append` adds bytes that may end anywhere while `open` is set,
+within a character too; bytes that cannot become UTF-8 are `invalid-argument`.
+`argand_markdown_set` does the same when the new text begins with the old one, and
+so does `argand_markdown_configure` when nothing but the text differs. Reading
+begins again at the last block that the new bytes can change. When they bring a
+name for links, the whole text is read, since the name may be used anywhere before.
+After any sequence of these calls the frame is the one that mounting the whole text
+gives. A text beyond `max_bytes` is `out-of-range`. A failure of any of them leaves
+the text, its blocks and the frame as they were.
+
+An address is written to a terminal as printable ASCII: other bytes become `%XX`,
+and an address of more than 2,048 bytes is no link. A character reference that
+names a control character shows U+FFFD.
+[Code and Markdown](areas/markdown.md) says what is read and how it differs from
+CommonMark. In a scene document these are the elements `code` and `markdown`.
+
+## Accordions
+
+`<argand/accordion.h>` mounts an accordion: a title on a row of its own for
+each section and, below an open section's title, its body, the node's child
+in the same place as the title. A closed section's body is not placed, so it
+is not drawn and neither the pointer nor the focus reaches it; a child past
+the titles is not placed either. Every title keeps its row while there are
+rows for it. Without `fill`, each open body takes the rows it measures,
+earlier sections first, from the rows the titles leave; with `fill`, the open
+bodies share those rows, the earlier ones taking a row more when they do not
+divide evenly. With `single`, at most one section is open, and opening one
+closes the one that was. With the node focused, Up and Down move between the
+titles, Home and End go to the first and last, Enter and Space open or close
+the current section, Right opens it and Left closes it; keys to a body stay
+the body's. A press on a title makes it current and opens or closes it. A
+person's change emits `ARGAND_INTENT_ACCORDION`, staged before anything
+changes, and `argand_accordion_toggled_decode` reads the section and whether
+it is now open; with `single`, the intent names only the section opened.
+`argand_accordion_set` opens or closes a section from the program without an
+intent, `argand_accordion_is_open` reads one, and `argand_accordion_get` reads
+the current title and how many are open. Titles without data and, with
+`single`, more than one open section are `invalid-argument`; a section at or
+past the count is `out-of-range`. In a scene document the `accordion`
+element's children are its bodies, `open` lists the open sections by number,
+and it raises `section-opened` and `section-closed` with the section's number.
+
+## Breadcrumbs
+
+`<argand/breadcrumb.h>` mounts a breadcrumb: a path of parts along the node's
+top row, joined by a single guillemet, and below it the program's content, the
+node's children, each filling the rows below the path. The last part is drawn
+as the place the person is in. Parts that do not fit fold into an ellipsis
+after the first part, the last parts showing as far as they fit; the last part
+always shows, cut short when it must. Pressing the ellipsis opens the list of
+the folded parts below it, over the content, placed by `argand_place`; a node
+with no rows below the path has no room for it. With the node focused, Left
+and Right move between the parts shown and the ellipsis, Home and End go to
+the first and the last part, and Enter and Space choose the part, or open the
+list on the ellipsis, as Down does there; keys to the content stay the
+content's. In the list, Up, Down, Home and End move the highlight, Enter and
+Space choose, Escape closes, and Tab closes it and moves the focus on. A press
+on a part or a row chooses it, and a press anywhere else in the node closes
+the list. Choosing emits `ARGAND_INTENT_BREADCRUMB`, staged before anything
+changes, and `argand_breadcrumb_chosen_decode` reads the part's index; the
+program answers, usually with `argand_breadcrumb_configure` and a shorter
+path, which puts the keys on its last part. `argand_breadcrumb_get` reads the
+part the keys are on, the parts folded at the published width and the open
+list. Parts without data are `invalid-argument`. In a scene document the
+`breadcrumb` element's children are its content, and it raises
+`crumb-chosen` with the part's index.
+
+
+## Pages
+
+`<argand/pages.h>` mounts page numbers along one row: the numbers, counted from
+one, between a guillemet that goes back a page and one that goes on a page.
+The page shown is drawn engaged, or focused while the node holds the focus,
+and a guillemet with no page to go to is dimmed. When every number does not
+fit, the row keeps the first and the last page and as many pages around the
+one shown as fit, and an ellipsis stands for each run of pages left out; a run
+of one page shows that page. When even that does not fit, the row shows the
+page alone between the guillemets, and then the page alone, cut short when it
+must be. The node asks for one row and the width of every number, measured
+without counting the pages one by one, so a count far wider than any screen
+costs no more than a short one. With the node focused, Left and PageUp go back
+a page, Right and PageDown go on a page, and Home and End go to the first and
+the last page. A press on a number turns to it, a press on a guillemet goes
+back or on, and a press on an ellipsis turns to the middle of the pages it
+stands for. Turning emits `ARGAND_INTENT_PAGES`, staged before anything
+changes, and `argand_pages_chosen_decode` reads the new page's index; turning
+to the page already shown emits nothing. `argand_pages_set` shows a page from
+the program without an intent, and refuses a page past the last with
+`out-of-range`; `argand_pages_configure` replaces the count, the page shown
+and the look, a page past the last being the last. In a scene document the
+`pages` element raises `page-chosen` with the page's index, and a document
+that leaves `current` out keeps the page a person turned to.
+
+## Toasts
+
+`<argand/toasts.h>` mounts toasts: cards that come and go over the program's
+content. The node's children are its content, each filling the node, and its
+notification children are the cards, stacked in one of six corners over the
+content, the newest nearest the corner and `gap` rows apart, `margin` cells
+from the edges. Each card is as wide as it asks, cut to the node's width less
+the margins. At most `shown` cards are in the stack, three when it is zero;
+older cards wait and come back in as newer ones expire or are dismissed, and a
+card that does not fit in the node's rows is not drawn. `argand_toasts_post`
+mounts a card as the newest child, focusable and hit-testable; a nonzero
+`lasts` sets it to expire that long after the tree's latest time. Posting
+removes the cards that have expired or been dismissed once the new one is
+mounted, so their ids go stale; a card the notification refuses leaves the
+cards as they were. The cards are notifications in every other way: they
+expire on their own, a person's action or dismissal emits
+`ARGAND_INTENT_NOTIFICATION`, and expiry and `argand_notification_dismiss` are
+silent. `argand_toasts_get` counts the cards in the stack and those waiting. A
+corner that is not one of the six is `invalid-argument`. In a scene document
+the `toasts` element's `notification` children are the cards and its other
+children are the content; a card's nonzero `lasts` there sets it to expire that
+long after its fields are given.
+## Command palette
+
+`<argand/palette_command.h>` mounts a command palette: everything a program can
+do, found by typing. Its commands are a menu's items (`ArgandMenuItem`, checked
+as `argand_menu_mount` checks them), so a program declares them once: each item
+that has no list and is not a separator is a command, named by its path, the
+labels above it and its own joined by ` › ` (` > ` with `ascii`). A command
+under a disabled item is disabled: shown faded, never highlighted or chosen. The
+items, their texts and the placeholder are copied.
+
+The top row is the query, on one line, edited by an editor the palette owns
+with the stock editor keys: text, pastes, Left, Right, Home, End, Backspace,
+Delete, and Shift with a move to select. Below a divider (three rows or more)
+are the commands that match, best first, as many as the node's rows hold. A
+command matches when the query's clusters appear in its path in order, ASCII
+letters in either case; each matched cluster scores one, eight more at the start
+of a word and six more right after the one before it, and equal scores keep the
+given order. The matched clusters are drawn in the engaged colour and the
+highlighted command in the focused colours. An empty query matches every
+command in the given order. The ranking's table is allocated with the commands
+(the longest path's clusters squared), so matching after an edit never fails.
+
+While focused, Up and Down move the highlight over the commands that can be
+chosen, Page Up and Page Down by the rows shown, and the list scrolls as little
+as keeps it in view; Enter chooses. The pointer over a command highlights it and
+a press chooses it; a press on the query places the caret. Choosing emits
+`ARGAND_INTENT_MENU` with the item's id and index, which
+`argand_menu_chosen_decode` reads, and a scene names it `menu-chosen`. Escape is
+not consumed: in a popover or modal layer it asks the layer to close.
+`argand_palette_command_configure` replaces the commands and keeps the query;
+`argand_palette_command_set_query` replaces the query (one line of strict
+UTF-8, or `invalid-argument` and no change); both move the highlight to the best
+match. `argand_palette_command_get` counts the commands and the matches and
+names the highlighted item (`ARGAND_MENU_NONE` when none can be chosen);
+`argand_palette_command_match` names the item at a rank, `out-of-range` past
+the last. In a scene document the `palette-command` element takes the menu's
+`items`, and an absent `query` keeps what a person typed.
 ## Stock materials and the pattern material
 
 Include `<argand/pattern_material.h>` and link `Argand::argand`. The
@@ -4639,8 +5270,11 @@ uses its own bounded step and energy budgets.
 ### Convex hulls, immersion and buoyancy
 
 `argand_hull_create` copies a closed, outward-wound convex boundary in
-right-handed body coordinates. Supply 4 to 128 distinct vertices and
-4 to 252 nondegenerate triangles. Every vertex must be used and each
+right-handed body coordinates. Supply at least 4 distinct vertices and
+4 nondegenerate triangles, and at most 128 and 252 unless the geometry's
+`max_vertices` and `max_triangles` say otherwise; past either the result
+is `OUT_OF_RANGE`. The checks are exact, so their time grows with the
+vertices times the triangles. Every vertex must be used and each
 edge must occur once in each direction with matching indices. Coplanar
 triangles may share edges or vertices and must have disjoint interiors.
 Convexity and topology apply to the supplied binary64 coordinates.
@@ -4677,8 +5311,12 @@ below world-space water triangles. Either winding is valid. Each
 triangle must have a nonzero area in XZ, and projected interiors
 must be disjoint. The triangles can meet at edges and vertices
 and can give different heights on either side. The covered footprint
-is exactly their union, with dry space outside it. Up to 64 triangles
-are supported. An empty patch is dry. Hull vertices, world plane
+is exactly their union, with dry space outside it. Any number of
+triangles is taken. Up to 64 are checked without an allocation; more take
+temporary storage from the C allocator. Each is compared with every other,
+and each that the hull meets is clipped exactly, so give the query the
+water near the hull when there is much of it. The simulation does that
+for its own bodies. An empty patch is dry. Hull vertices, world plane
 points, plane-normal components and water vertices allow magnitudes
 up to 1e6 per component.
 

@@ -1,0 +1,2 @@
+window "NOTES"
+  text "A window in a workspace. Drag it while using the screen."

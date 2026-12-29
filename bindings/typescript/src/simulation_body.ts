@@ -1,5 +1,6 @@
 import type { Vec3 } from "./index.js";
 import type { RawAPI, RawArena } from "./raw.js";
+import { toU32 } from "./native.js";
 import { sizeSlot, sizeValue, timeSlot } from "./simulation_flow.js";
 import { checkedCount, double, field, pointer, readDouble, readTransform, readVector, vector, writeTriangle,
   writeUInt, writeVector, type SpatialTransform, type SpatialTriangle } from "./spatial.js";
@@ -44,6 +45,9 @@ export type HullTriangle = readonly [number, number, number];
 export interface HullGeometry {
   readonly vertices: readonly Vec3[];
   readonly triangles: readonly HullTriangle[];
+  /** The most of each, past which is OUT_OF_RANGE; zero or absent: the stock 128 and 252. */
+  readonly maxVertices?: number;
+  readonly maxTriangles?: number;
 }
 
 export interface WaterPlane {
@@ -139,8 +143,6 @@ function hullPointer(arena: RawArena, geometry: HullGeometry, failure: Failure):
   const vertexStride = arena.api.size("ArgandVec3"), triangleType = "ArgandHullTriangle", triangleStride = arena.api.size(triangleType);
   const vertexCount = checkedCount(vertices.length, vertexStride, failure);
   const triangleCount = checkedCount(triangles.length, triangleStride, failure);
-  if (vertexCount > Number(arena.api.constant("ARGAND_HULL_MAX_VERTICES")) ||
-      triangleCount > Number(arena.api.constant("ARGAND_HULL_MAX_TRIANGLES"))) throw failure(2);
   const points = vertexCount ? arena.allocate(vertexCount * vertexStride) : 0;
   const faces = triangleCount ? arena.allocate(triangleCount * triangleStride) : 0;
   for (let i = 0; i < vertexCount; i++) writeVector(arena, points + i * vertexStride, vertices[i]);
@@ -154,13 +156,14 @@ function hullPointer(arena: RawArena, geometry: HullGeometry, failure: Failure):
   arena.setPointer(field(arena, input, type, "triangles"), faces);
   writeUInt(arena, input, type, "vertex_count", BigInt(vertexCount));
   writeUInt(arena, input, type, "triangle_count", BigInt(triangleCount));
+  writeUInt(arena, input, type, "max_vertices", BigInt(toU32(geometry.maxVertices ?? 0)));
+  writeUInt(arena, input, type, "max_triangles", BigInt(toU32(geometry.maxTriangles ?? 0)));
   return pointer(arena, input);
 }
 
 function waterArguments(arena: RawArena, triangles: readonly WaterTriangle[], failure: Failure): readonly number[] {
   const type = "ArgandWaterTriangle", stride = arena.api.size(type);
   const count = checkedCount(triangles.length, stride, failure);
-  if (count > Number(arena.api.constant("ARGAND_WATER_MAX_TRIANGLES"))) throw failure(2);
   const input = count ? arena.allocate(count * stride) : 0;
   for (let i = 0; i < count; i++) {
     writeTriangle(arena, field(arena, input + i * stride, type, "vertices"), triangles[i], failure);

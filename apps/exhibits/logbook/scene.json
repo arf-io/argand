@@ -16,5 +16,5 @@
  {"op": "text-effect", "id": "lines", "parent": "lines-panel", "hitTestable": false, "text": "", "foreground": "#b9cde2", "layout": {"wrap": "none"}},
  {"op": "box", "id": "foot", "parent": "page", "kind": "row", "gap": 2, "items": [{"columns": {"min": 24, "max": 42, "bounded": true}, "growColumns": true}, {"growColumns": true, "growRows": true}]},
  {"op": "label", "id": "search", "parent": "foot", "foreground": "#6884a3", "text": "/ type to search"},
- {"op": "label", "id": "hint", "parent": "foot", "align": "end", "foreground": "#6884a3", "text": "↑ ↓ read back   ← → level   delete shows all"}
+ {"op": "label", "id": "hint", "keys": true, "parent": "foot", "align": "end", "foreground": "#6884a3", "text": "↑ ↓ read back   ← → level   delete shows all"}
 ]}

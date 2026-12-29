@@ -322,7 +322,7 @@ static ArgandResult op_picker(ArgandSceneContext *c, const ArgandSceneArgs *a, v
     const ArgandNodeId node = argand_scene_context_node(c);
     ArgandNodeId out = node;
     const bool new_color = !memory->set || !argand_picker_same(memory->applied, written) || memory->applied.alpha != written.alpha;
-    if (!node.tree) r = place(c, argand_color_picker_view_mount(tree, argand_scene_context_parent(c), mount_of(c, a, true), &o, color, &out), &out);
+    if (!node.tree) r = scene_place(c, argand_color_picker_view_mount(tree, argand_scene_context_parent(c), mount_of(c, a, true), &o, color, &out), &out);
     else if (!(r = argand_color_picker_view_configure(tree, node, &o))) {
         if (keeper) r = argand_picker_view_take(tree, node, color);
         else if (new_color && !argand_scene_present(with)) r = argand_color_picker_view_set(tree, node, digits ? written : color);

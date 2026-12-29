@@ -55,6 +55,38 @@ pub fn fit_cell(samples: &[Rgba], grid: Size, glyphs: u32) -> Result<SampledCell
     Ok(out)
 }
 
+/// How much of each pixel of a cell a character covers, row by row from the
+/// upper left, 0 for none and 255 for all: lines, blocks, shades, dots,
+/// sextants, octants and wedges, which are geometry and no letters. For a host
+/// that draws its own cells. `None` for a character that a font draws. Give one
+/// that is two columns wide the width of both.
+pub fn cell_shape(
+    character: char,
+    width: u32,
+    height: u32,
+) -> Result<Option<Vec<u8>>, NativeError> {
+    let mut drawn = false;
+    let scalar = u32::from(character);
+    status(unsafe {
+        raw::argand_cell_shape(scalar, width, height, ptr::null_mut(), 0, &mut drawn)
+    })?;
+    if !drawn {
+        return Ok(None);
+    }
+    let mut coverage = vec![0; width as usize * height as usize];
+    status(unsafe {
+        raw::argand_cell_shape(
+            scalar,
+            width,
+            height,
+            coverage.as_mut_ptr(),
+            coverage.len(),
+            &mut drawn,
+        )
+    })?;
+    Ok(Some(coverage))
+}
+
 /// The glyph style of a name such as `"braille"`: as-drawn, cell, half-block, quadrant, sextant, octant, wedge,
 /// braille, finest, shapes, glow, shades, shapes-sextants, hybrid, half-columns, samples or dither.
 pub fn parse_glyph_style(name: &str) -> Result<raw::ArgandGlyphStyle, NativeError> {

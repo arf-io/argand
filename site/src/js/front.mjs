@@ -3,11 +3,12 @@
 // The front (apps/front) is a terminal program as long as the page: one window, which stays while the page is scrolled and
 // is told how far. Its ground, its headings and its text are cells. The exhibits and Argand Stage hang in the places it keeps for them, each a terminal of its own with cells of its own size, its program in a thread of its
 // own. They are drawn one over another on one canvas (layers.mjs), or, where the browser has no WebGL2, on one each.
-import {App, Files, KEY, Stage, button, buttons, compile, modifiers} from './host.mjs';
+import {App, Files, KEY, Stage, button, buttons, modifiers, reach} from './host.mjs';
 import {CellCanvas} from './canvas.mjs';
 import {CellLayer, LayerCanvas, cellPixels} from './layers.mjs';
 import {player} from './player.mjs';
 import {DEMOS, play} from './demo.mjs';
+import {AGAIN_MS, ASKED, EARLY, FAILED, LOADING, Programs, READY, REACHED, RETRYING, STARTING, WAITING, fetchProgram, keepWhen, whenKept} from './programs.mjs';
 
 const SCREEN = 8, PLAYED = 3, GLYPHS = 4, HEAD = 5;  // apps/front/page.c, hand_over_screens: a colour, whether one is played, what all is drawn with, and the screens
 const STUDIO = [170, 50];
@@ -16,6 +17,9 @@ const RESTING = 2;                                  // programs kept, at rest, a
 const APPEAR_MS = 700;
 const STILL_MS = 2600, LEAST_MS = 5200;             // a screen of components that stood this long has arrived: it is shown again
 const NARROW = 92;                                  // columns of the front below which a screen of components has its first ones only
+const QUIET_MS = 20000;                             // a fetch in which nothing came for so long has failed
+const START_MS = 45000;                             // and so has a program that drew nothing for so long
+const WELL_MS = 10000;
 const WAKE_MS = 3000;                               // how long one at the side runs before it rests: until it has drawn itself
 
 let made = 0;                                      // how many exhibits this page has begun
@@ -28,16 +32,16 @@ class Running {
     // scene: {text, size}, a document of its own for the player, shown again and again if what is on it only arrives.
     constructor(id, module, grid, args = [id], scene = null) {
         this.id = id; this.grid = grid; this.scene = scene; this.moved = 0; this.touched = false; this.clock = 0; this.busy = true; this.frames = 0; this.appeared = null;
-        this.made = ++made; this.told = {key: 0, text: 0, pointer: 0, wheel: 0};
+        this.made = ++made; this.answers = []; this.told = {key: 0, text: 0, pointer: 0, wheel: 0};
         const take = message => this.take(message);
-        const begin = this.begin = {start: {module, args, env: {AK_COLORS: 'page:desert'}, ...(scene ? {files: {[args[0]]: scene.text}} : {})}};
+        const begin = this.begin = {start: {module, args, env: {ARGAND_KIT_COLORS: 'page:desert'}, ...(scene ? {files: {[args[0]]: scene.text}} : {})}};
         try {
             this.worker = new Worker(new URL('./player.mjs', import.meta.url), {type: 'module'});
             this.worker.addEventListener('message', event => take(event.data));
             // No module workers, or none allowed: the program runs in the page instead.
             this.worker.addEventListener('error', event => { event.preventDefault?.(); if (!this.frames) this.inline(take, begin); });
             // With a processor to itself it may move in every picture the display shows; in the page it keeps its own pace.
-            this.worker.postMessage({start: {...begin.start, env: {...begin.start.env, AK_PACE: 'display'}}});
+            this.worker.postMessage({start: {...begin.start, env: {...begin.start.env, ARGAND_KIT_PACE: 'display'}}});
         } catch { this.inline(take, begin); }
     }
     inline(take, begin) {
@@ -46,9 +50,11 @@ class Running {
         this.here = player(take);
         this.here(begin);
     }
-    take({ready, change, failed, ended}) {
-        if (ended) { this.ended = true; return; }
-        if (failed) { this.failed = failed; console.warn(`argand: ${this.id}: ${failed}`); return; }
+    take({ready, change, failed, ended, answer, copied}) {
+        if (answer !== undefined) { this.answers.shift()?.(answer); return; }
+        if (copied !== undefined) { this.oncopy?.(copied); return; }
+        if (ended) { this.ended = true; this.silent(); return; }
+        if (failed) { this.failed = failed; this.silent(); console.warn(`argand: ${this.id}: ${failed}`); return; }
         this.busy = false;
         if (ready) return;
         if (change) { this.frames++; this.grid.apply(change); this.changed = true; this.moved = this.clock; }
@@ -67,16 +73,32 @@ class Running {
     again() {
         this.busy = true;
         this.clock = this.moved = 0;
-        if (this.worker) this.worker.postMessage({start: {...this.begin.start, env: {...this.begin.start.env, AK_PACE: 'display'}}}); else this.here(this.begin);
+        if (this.worker) this.worker.postMessage({start: {...this.begin.start, env: {...this.begin.start.env, ARGAND_KIT_PACE: 'display'}}}); else this.here(this.begin);
     }
     // What a visitor does to it: one of App's input methods and what that takes.
     give(...input) {
         if (this.failed || this.ended) return;
-        this.told[input[0]]++;
-        if (input[0] !== 'pointer' || input[1] === 1) this.touched = true;
+        const comesUp = input[0] === 'letGoKeys' || (input[0] === 'key' && input[4] === 2);
+        if (!comesUp) this.told[input[0]]++;
+        if (!comesUp && (input[0] !== 'pointer' || input[1] === 1)) this.touched = true;
         if (this.worker) this.worker.postMessage({input}); else this.here({input});
     }
-    end() { this.worker?.terminate(); this.grid.remove(); }
+    // The browser's copy, cut or select all: a promise of what was copied, or null.
+    ask(kind, keyed) {
+        if (this.failed || this.ended) return null;
+        return this.answered({ask: [kind, keyed]});
+    }
+    // Tab, or Shift+Tab: a promise of whether the program used it.
+    tab(back) { return this.failed || this.ended ? Promise.resolve(false) : this.answered({tab: back}); }
+    answered(message) {
+        this.touched = true;
+        return new Promise(resolve => {
+            this.answers.push(resolve);
+            if (this.worker) this.worker.postMessage(message); else this.here(message);
+        });
+    }
+    silent() { for (const answer of this.answers.splice(0)) answer(null); }
+    end() { this.worker?.terminate(); this.silent(); this.grid.remove(); }
 }
 
 // The cells of one exhibit on a canvas of its own, for a page without WebGL2: the same calls as CellLayer.
@@ -117,7 +139,8 @@ class CellSheet {
 }
 
 export class Front extends Stage {
-    // Starts the front on el, a .stage with a canvas. urls: {front, play}, the two programs.
+    // Starts the front on el, a .stage with a canvas. urls: {front, play, studio, parts}, the programs and the screens of
+    // components, and sizes: the bytes of each by its address.
     static async start(el, urls, {open, log}) {
         const canvas = el.querySelector('canvas');
         // ?renderer=2d asks for the page as a browser without WebGL2 shows it.
@@ -134,7 +157,14 @@ export class Front extends Stage {
 
     constructor(el, canvas, app, layers, urls) {
         super(canvas, app, {keys: 'focus', wheel: 'never', tap: true, cells: layers});
-        this.el = el; this.layers = layers; this.urls = urls; this.slots = new Map(); this.resting = []; this.at = null;
+        this.el = el; this.layers = layers; this.urls = urls; this.broken = new Map(); this.slots = new Map(); this.resting = []; this.at = null;
+        this.programs = new Programs((url, {priority, fresh, told}) => {
+            const how = {priority, cache: fresh ? 'reload' : 'default'};
+            return url === urls.parts ? fetch(url, how).then(r => { if (!r.ok) throw new Error(`the server says ${r.status}`); return r.json(); })
+                                      : fetchProgram(url, {...how, told, quiet: QUIET_MS});
+        }, {sizes: urls.sizes, warn: said => console.warn(`argand: ${said}`)});
+        window.addEventListener('online', () => this.programs.online());
+        this.when = app.partsWhen(whenKept(() => localStorage, navigator.connection?.saveData));
         if (layers) {
             this.text = new CellLayer(layers);
             layers.onrestored = () => { this.dirty = true; };
@@ -171,7 +201,10 @@ export class Front extends Stage {
     // width shared out between the two sides.
     grid() {
         const pixel = window.devicePixelRatio || 1, box = this.el.getBoundingClientRect();
-        const width = this.box?.width ?? Math.round(box.width * pixel), height = this.box?.height ?? Math.round(box.height * pixel);
+        // The browser's own number settles the last pixel. One that is further off counts another kind of pixel, as when
+        // the ratio is emulated and the screen has another, or is from before the window changed.
+        const exact = (told, size) => Math.abs(told - size * pixel) < 2 ? told : Math.round(size * pixel);
+        const width = exact(this.box?.width, box.width), height = exact(this.box?.height, box.height);
         const css = box.width < 600 ? 7 : box.width < 900 ? 7 : 7.2, cell = cellPixels(css, pixel);
         const columns = Math.max(8, Math.floor(width / cell)), rows = Math.max(4, Math.min(160, Math.floor(height / (cell * 2))));
         return {pixel, width, height, unit: cell, cell: cell / pixel, columns, rows, x: this.layers ? Math.floor((width - columns * cell) / 2) : 0, y: 0};
@@ -196,11 +229,23 @@ export class Front extends Stage {
         if (!nearest && (x < 0 || y < 0 || x >= columns || y >= rows)) return null;
         return {running: m.running, x: Math.max(0, Math.min(columns - 1, x)), y: Math.max(0, Math.min(rows - 1, y))};
     }
+    // Its cells are not the front's own.
+    finger(e) { return reach(e, this.middle.running.grid.width / this.grid().pixel, this.options.finger); }
     give(what, ...args) {
-        if (this.played && what === 'key' && args[0] === KEY.Escape) this.leave();
-        else if (this.played && this.middle) this.middle.running.give(what, ...args);
-        else super.give(what, ...args);
+        if (this.played && what === 'key' && args[0] === KEY.Escape && args[3] !== 2) this.leave();
+        else if (this.played && this.middle) return this.middle.running.give(what, ...args);
+        else return super.give(what, ...args);
     }
+    // Tab goes through the one that is played, then on through the front from where that hangs.
+    tab(back) {
+        if (!this.played || !this.middle) return super.tab(back);
+        return this.middle.running.tab(back).then(used => {
+            if (used) return true;
+            if (this.played) this.leave();
+            return super.tab(back);
+        });
+    }
+    ask(kind, keyed) { return this.played && this.middle ? this.middle.running.ask(kind, keyed) : super.ask(kind, keyed); }
     // The front hears of it and draws it in its next picture; what comes before that is already not the exhibit's.
     leave() {
         this.app.key(KEY.Escape);
@@ -227,14 +272,14 @@ export class Front extends Stage {
             over = held = at.running;
             c.setPointerCapture?.(e.pointerId);
             at.running.give('pointer', 0, at.x, at.y, 0, 0, modifiers(e));
-            at.running.give('pointer', 1, at.x, at.y, button(e.button), buttons(e.buttons), modifiers(e));
+            at.running.give('pointer', 1, at.x, at.y, button(e.button), buttons(e.buttons), modifiers(e), this.finger(e));
         });
         c.addEventListener('pointerup', e => {
             const at = this.onMiddle(e, !!held);
-            if (held && at?.running === held) at.running.give('pointer', 2, at.x, at.y, button(e.button), buttons(e.buttons), modifiers(e));
+            if (held && at?.running === held) at.running.give('pointer', 2, at.x, at.y, button(e.button), buttons(e.buttons), modifiers(e), this.finger(e));
             else if (at && finger?.id === e.pointerId && Math.hypot(e.clientX - finger.x, e.clientY - finger.y) < 12) {
                 c.focus({preventScroll: true});
-                for (const kind of [0, 1, 2]) at.running.give('pointer', kind, at.x, at.y, kind ? 1 : 0, kind === 1 ? 1 : 0);
+                for (const kind of [0, 1, 2]) at.running.give('pointer', kind, at.x, at.y, kind ? 1 : 0, kind === 1 ? 1 : 0, 0, this.finger(e));
             }
             held = finger = null;
         });
@@ -274,6 +319,7 @@ export class Front extends Stage {
         const at = this.grid(), before = performance.now();
         const ms = this.at === null ? 0 : Math.max(0, timeUs / 1000 - this.at);
         this.at = timeUs / 1000;
+        this.tell();
         if (this.layers) {
             const size = `${at.width} ${at.height} ${at.unit}`;
             if (size !== this.was) {
@@ -290,6 +336,14 @@ export class Front extends Stage {
             this.cells.setCellWidth(at.cell);
             this.cells.draw(this.app.frame(timeUs, at.columns, at.rows));
         }
+        this.links.take(this.app.links());
+        const again = this.app.partAgain();
+        if (again !== null) this.again(this.app.name(again));
+        const when = this.app.partsWhen();
+        if (when !== this.when) {                   // somebody chose
+            keepWhen(() => localStorage, this.when = when);
+            this.early();
+        }
         const wanted = this.app.scrollWanted();
         if (wanted !== null) this.go(wanted);
         const numbers = this.app.screens();
@@ -302,7 +356,8 @@ export class Front extends Stage {
         }
         const between = performance.now();
         const screens = this.placed ? this.hang(at, ms) : [];
-        this.placed = true;                         // the exhibits are asked for once the front itself stands
+        if (!this.placed) this.early();             // the exhibits are asked for once the front itself stands
+        this.placed = true;
         if (this.layers) {
             if (this.dirty) {
                 this.layers.draw([{grid: this.text, x: at.x, y: at.y}, ...screens]);
@@ -314,27 +369,81 @@ export class Front extends Stage {
         this.options.onframe?.(null);
     }
 
+    // ---- the files the programs are in ----
+    //
+    // The visitor chooses when (programs.mjs, whenKept). Early: while somebody still looks at the top, so that each is there
+    // when they come to it: first the one that all exhibits and screens of components are in, and Argand Stage, the largest,
+    // once somebody has gone on. What is on its way when the choice changes still comes.
+    early() {
+        clearInterval(this.next);
+        // When the browser has nothing else to do; Safari does not say when, and gets a moment.
+        const rest = then => { const still = () => { if (this.when === EARLY) then(); }; window.requestIdleCallback ? requestIdleCallback(still, {timeout: 2000}) : setTimeout(still, 500); };
+        const {play, parts, studio} = this.urls;
+        if (this.when !== EARLY) return;
+        rest(() => { this.programs.want(play, 'low'); this.programs.want(parts, 'low'); });
+        this.next = setInterval(() => {
+            if (this.programs.want(play, 'low') === null || this.where() < 0.5) return;
+            clearInterval(this.next);
+            rest(() => this.programs.want(studio, 'low'));
+        }, 1000);
+    }
+    // Whether the files of a program may be fetched now. The front's own are here.
+    may(id, here) {
+        return this.when === EARLY || (this.when === REACHED && here) || this.filesOf(id).every(url => url === this.urls.front || this.programs.asked(url));
+    }
+    // The file a program is in. The front hangs in a window of itself too, as the same program, which goes from part to
+    // part by itself there (--tour).
+    fileOf(id) { return id === 'studio' ? this.urls.studio : id === 'front' ? this.urls.front : this.urls.play; }
+    filesOf(id) { return [this.fileOf(id), ...(id.startsWith('parts/') ? [this.urls.parts] : [])]; }
     // The document of a screen of components: null until it has come, undefined for what is none.
     sceneOf(id, columns) {
         if (!id.startsWith('parts/')) return undefined;
-        if (!this.parts) {
-            this.parts = new Map();
-            fetch(this.urls.parts).then(r => r.json()).then(all => { for (const [name, scene] of Object.entries(all)) this.parts.set(name, {text: JSON.stringify(scene), size: scene.size}); },
-                                                            error => console.warn('argand:', error));
-        }
+        const all = this.programs.want(this.urls.parts);
+        if (!all) return null;
+        this.parts ??= new Map(Object.entries(all).map(([name, scene]) => [name, {text: JSON.stringify(scene), size: scene.size}]));
         const name = id.slice(6);
         return this.parts.get(columns < NARROW ? `${name}-narrow` : name) ?? null;
     }
-    // The program a name is in, asked for the first time it is wanted: null until it has come. The front hangs in a window
-    // of itself too, as the same program, which goes from part to part by itself there (--tour).
-    moduleOf(id) {
-        this.modules ??= new Map();
-        const url = id === 'studio' ? this.urls.studio : id === 'front' ? this.urls.front : this.urls.play;
-        if (!this.modules.has(url)) {
-            this.modules.set(url, null);
-            compile(url).then(module => this.modules.set(url, module), error => console.warn('argand:', error));
+    // How far a program is, for the front to say in its place: a state (programs.mjs), whether it is here, and the percent of
+    // it that is.
+    howFar(id, running) {
+        if (running?.frames && !running.failed) return {state: READY, came: true, percent: 100};
+        const broken = this.broken.get(id);
+        if (broken) return {state: broken.times > 1 ? FAILED : RETRYING, came: true, percent: 100};
+        const files = this.filesOf(id).map(url => this.programs.how(url));
+        for (const state of [FAILED, RETRYING]) if (files.some(f => f.state === state)) return {state, came: false, percent: -1};
+        return files.every(f => f.state === READY) ? {state: STARTING, came: true, percent: 100} : {state: LOADING, came: false, percent: files[0].percent};
+    }
+    // The front hears how each of its programs stands before it draws, and not only of those it has already given a place: the
+    // first picture with a place in it says what is going on there.
+    tell() {
+        this.names ??= this.app.names();
+        this.names.forEach((id, piece) => {
+            if (!this.may(id, true)) { this.app.part(piece, WAITING, false, -1); return; }
+            const {state, came, percent} = this.howFar(id, [...this.slots.values(), ...this.resting].find(r => r.id === id && !r.ended));
+            this.app.part(piece, state, came, percent);
+        });
+    }
+    // Somebody asks for one that waits for that, or that failed: its files again, or the program again from files fetched anew.
+    again(id) {
+        const broken = this.broken.get(id);
+        if (broken) { this.broken.delete(id); this.programs.drop(this.fileOf(id)); return; }
+        for (const url of this.filesOf(id)) if (this.programs.asked(url)) this.programs.again(url); else this.programs.want(url);
+    }
+    // A program that did not start, or ended with a fault, is begun once more by itself, and after that when somebody asks.
+    // True while it is not to be begun.
+    rests(id, running) {
+        let broken = this.broken.get(id);
+        if (running && !running.frames && running.clock > START_MS) running.take({failed: 'it drew nothing'});
+        if (running?.failed) {
+            broken = {times: (broken?.times ?? 0) + 1, until: performance.now() + AGAIN_MS};
+            this.broken.set(id, broken);
+        } else if (running?.frames) {
+            // One that has gone on for a while has recovered, and may fail once more.
+            if (running.clock > WELL_MS) this.broken.delete(id);
+            return false;
         }
-        return this.modules.get(url);
+        return !!broken && (broken.times > 1 || performance.now() < broken.until);
     }
     // Argand Stage works by itself for as long as it hangs here.
     async demonstrate(running) {
@@ -353,20 +462,24 @@ export class Front extends Stage {
         for (let i = HEAD; i + SCREEN <= n.length; i += SCREEN) {
             const [slot, piece, x, y, w, h, seen, here] = n.subarray(i, i + SCREEN), id = this.app.name(piece);
             listed.add(slot);
-            const scene = this.sceneOf(id, at.columns);
-            if (scene === null) continue;
-            const fit = this.screenGrid(w, h, at, id, scene);
+            if (!this.may(id, here)) continue;
             let running = this.slots.get(slot);
+            const rests = this.rests(id, running), scene = this.sceneOf(id, at.columns);
+            if (running?.failed) { running.end(); this.slots.delete(slot); running = undefined; this.layers?.tidy(); this.dirty = true; }
+            if (scene === null || rests) { if (here) this.programs.want(this.fileOf(id)); continue; }
+            const fit = this.screenGrid(w, h, at, id, scene);
             if (running && running.scene !== (scene ?? null)) { running.end(); this.slots.delete(slot); running = undefined; this.layers?.tidy(); }
             // One that was left with its own key starts again.
             if (running?.ended) { running.end(); this.slots.delete(slot); running = undefined; this.layers?.tidy(); }
             if (!running) {
                 // The middle one first: the others wait until it has shown something.
                 if (!here && ![...this.slots.values()].some(r => r.frames)) continue;
-                const module = this.moduleOf(id);
+                const module = this.programs.want(this.fileOf(id));
                 if (!module) continue;
-                const rest = this.resting.findIndex(r => r.id === id && r.scene === (scene ?? null));
+                const rest = this.resting.findIndex(r => r.id === id && !r.failed && r.scene === (scene ?? null));
                 running = rest >= 0 ? this.resting.splice(rest, 1)[0] : new Running(id, module, this.layers ? new CellLayer(this.layers) : new CellSheet(this.el), argsOf(id, scene), scene ?? null);
+                // Only the one a visitor plays reaches their clipboard: the others play by themselves.
+                running.oncopy = text => { if (this.played && this.middle?.running === running) this.clipboard.put(text); };
                 if (id === 'studio') this.demonstrate(running);
                 this.slots.set(slot, running);
             }

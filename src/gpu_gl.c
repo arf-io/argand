@@ -1,4 +1,5 @@
-/* The graphics processor through OpenGL ES 3 and EGL, both found while the program runs.
+/* The graphics processor through OpenGL, found while the program runs: OpenGL ES 3 and EGL, or on macOS the core profile
+ * and CGL, which Apple draws with Metal. Neither needs a window or a display.
  *
  * The header that gives a source Shadertoy's names, the noise in its channels, the uniforms a shader declares itself and
  * the pass that gives variables their zero are shadyterm's (https://github.com/arf-io/shadyterm), by DLV, Apache-2.0,
@@ -11,12 +12,18 @@
 #include <stdio.h>
 #include <string.h>
 
-#if defined(__unix__) && !defined(__EMSCRIPTEN__)
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#if TARGET_OS_OSX
+#include <dlfcn.h>
+#define GPU_CGL 1
+#endif
+#elif defined(__unix__) && !defined(__EMSCRIPTEN__)
 #include <dlfcn.h>
 #define GPU_EGL 1
 #endif
 
-#ifndef GPU_EGL
+#if !defined(GPU_EGL) && !defined(GPU_CGL)
 
 ArgandResult argand_gpu_open(const ArgandGpuOptions *options, ArgandGpu **out)
 {
@@ -50,16 +57,28 @@ enum {
     GL_LINES = 1, GL_POINTS = 0, GL_ARRAY_BUFFER = 0x8892, GL_STATIC_DRAW = 0x88E4, GL_RENDERBUFFER = 0x8D41, GL_DEPTH_ATTACHMENT = 0x8D00,
     GL_DEPTH_COMPONENT24 = 0x81A6, GL_DEPTH_TEST = 0x0B71, GL_LEQUAL = 0x0203, GL_COLOR_BUFFER_BIT = 0x4000, GL_DEPTH_BUFFER_BIT = 0x0100,
     GL_INT = 0x1404, GL_INT_VEC2 = 0x8B53, GL_INT_VEC3 = 0x8B54, GL_INT_VEC4 = 0x8B55,
+    GL_PROGRAM_POINT_SIZE = 0x8642,
     NOISE = 256
 };
 
-#define EGL_FUNCTIONS(F) \
+#ifdef GPU_CGL
+enum { CGL_COLOR_SIZE = 8, CGL_ACCELERATED = 73, CGL_OFFLINE = 96, CGL_PROFILE = 99, CGL_CORE_4 = 0x4100 };
+#define WINDOW_FUNCTIONS(F) \
+    F(int, ChoosePixelFormat, (const int *, Handle *, int *)) F(int, DestroyPixelFormat, (Handle)) F(int, CreateContext, (Handle, Handle, Handle *)) \
+    F(int, DestroyContext, (Handle)) F(int, SetCurrentContext, (Handle)) F(Handle, GetCurrentContext, (void))
+#define WINDOW(name) cgl##name
+#define GLSL "#version 410 core\n"     /* What GLSL ES 3.00 has, it has too. */
+#else
+#define WINDOW(name) egl##name
+#define GLSL "#version 300 es\n"
+#define WINDOW_FUNCTIONS(F) \
     F(Handle, GetDisplay, (Handle)) F(Handle, GetPlatformDisplay, (Enum, Handle, const Attribute *)) F(unsigned, Initialize, (Handle, int *, int *)) \
     F(unsigned, BindAPI, (Enum)) F(Enum, QueryAPI, (void)) F(unsigned, ChooseConfig, (Handle, const int *, Handle *, int, int *)) \
     F(Handle, CreateContext, (Handle, Handle, Handle, const int *)) F(unsigned, DestroyContext, (Handle, Handle)) \
     F(Handle, CreatePbufferSurface, (Handle, Handle, const int *)) F(unsigned, DestroySurface, (Handle, Handle)) \
     F(unsigned, MakeCurrent, (Handle, Handle, Handle, Handle)) F(Handle, GetCurrentContext, (void)) F(Handle, GetCurrentDisplay, (void)) \
     F(Handle, GetCurrentSurface, (int))
+#endif
 #define GL_FUNCTIONS(F) \
     F(const unsigned char *, GetString, (Enum)) F(Enum, GetError, (void)) F(void, Disable, (Enum)) F(void, Viewport, (int, int, int, int)) \
     F(void, PixelStorei, (Enum, int)) F(void, ReadPixels, (int, int, int, int, Enum, Enum, void *)) F(void, DrawArrays, (Enum, int, int)) \
@@ -88,10 +107,10 @@ enum {
 struct ArgandGpu {
     ArgandAllocator allocator;
     ArgandGpuInfo info;
-    void *egl_library, *gl_library;
+    void *window_library, *gl_library;  /* One library on macOS, the first. */
     Function (*find)(const char *);
-#define MEMBER(type, name, arguments) type (*egl##name) arguments;
-    EGL_FUNCTIONS(MEMBER)
+#define MEMBER(type, name, arguments) type (*WINDOW(name)) arguments;
+    WINDOW_FUNCTIONS(MEMBER)
 #undef MEMBER
 #define MEMBER(type, name, arguments) type (*gl##name) arguments;
     GL_FUNCTIONS(MEMBER)
@@ -108,29 +127,80 @@ static bool function_at(const ArgandGpu *gpu, const char *name, void *out)
 {
     Function function = gpu->find ? gpu->find(name) : NULL;
     if (!function) {
-        void *address = dlsym(!strncmp(name, "egl", 3) || !gpu->gl_library ? gpu->egl_library : gpu->gl_library, name);
+        void *address = dlsym(!strncmp(name, "egl", 3) || !gpu->gl_library ? gpu->window_library : gpu->gl_library, name);
         memcpy(&function, &address, sizeof function);
     }
     memcpy(out, &function, sizeof function);
     return function != NULL;
 }
 
+#ifdef GPU_CGL
 /* Whose context was current, so that it is again when this one is done. */
-typedef struct Before { Handle display, context, draw, read; Enum api; } Before;
+typedef struct Before { Handle context; } Before;
+
+static Before current(const ArgandGpu *gpu) { return (Before){gpu->cglGetCurrentContext()}; }
 
 static bool enter(ArgandGpu *gpu, Before *before)
 {
-    *before = (Before){.api = gpu->eglQueryAPI()};
-    before->display = gpu->eglGetCurrentDisplay();
-    before->draw = gpu->eglGetCurrentSurface(EGL_DRAW);
-    before->read = gpu->eglGetCurrentSurface(EGL_READ);
-    before->context = gpu->eglGetCurrentContext();
+    *before = current(gpu);
+    return !gpu->cglSetCurrentContext(gpu->context);
+}
+
+static void leave(ArgandGpu *gpu, const Before *before) { gpu->cglSetCurrentContext(before->context); }
+
+/* The graphics processor, one that has no display of its own too, and then whatever draws. */
+static bool open_any(ArgandGpu *gpu)
+{
+    static const int wanted[2][8] = {{CGL_PROFILE, CGL_CORE_4, CGL_COLOR_SIZE, 24, CGL_ACCELERATED, CGL_OFFLINE, 0},
+                                     {CGL_PROFILE, CGL_CORE_4, CGL_COLOR_SIZE, 24, 0}};
+    for (int i = 0; i < 2 && !gpu->context; ++i) {
+        Handle format = NULL, context = NULL;
+        int count = 0;
+        if (gpu->cglChoosePixelFormat(wanted[i], &format, &count) || !format) continue;
+        if (!gpu->cglCreateContext(format, NULL, &context) && context) {
+            if (gpu->cglSetCurrentContext(context)) gpu->cglDestroyContext(context);
+            else gpu->context = context;
+        }
+        gpu->cglDestroyPixelFormat(format);
+    }
+    return gpu->context != NULL;
+}
+
+static void close_window(ArgandGpu *gpu) { gpu->cglDestroyContext(gpu->context); }
+
+static bool load_window(ArgandGpu *gpu)
+{
+    gpu->window_library = dlopen("/System/Library/Frameworks/OpenGL.framework/OpenGL", RTLD_NOW | RTLD_LOCAL);
+    if (!gpu->window_library) return false;
+    bool all = true;
+#define FIND(type, name, arguments) all &= function_at(gpu, "CGL" #name, &gpu->cgl##name);
+    WINDOW_FUNCTIONS(FIND)
+#undef FIND
+    return all;
+}
+#else
+/* Whose context was current, so that it is again when this one is done. */
+typedef struct Before { Handle display, context, draw, read; Enum api; } Before;
+
+static Before current(const ArgandGpu *gpu)
+{
+    Before before = {.api = gpu->eglQueryAPI()};
+    before.display = gpu->eglGetCurrentDisplay();
+    before.draw = gpu->eglGetCurrentSurface(EGL_DRAW);
+    before.read = gpu->eglGetCurrentSurface(EGL_READ);
+    before.context = gpu->eglGetCurrentContext();
+    return before;
+}
+
+static bool enter(ArgandGpu *gpu, Before *before)
+{
+    *before = current(gpu);
     return gpu->eglBindAPI(EGL_ES_API) && gpu->eglMakeCurrent(gpu->display, gpu->surface, gpu->surface, gpu->context);
 }
 
 static void leave(ArgandGpu *gpu, const Before *before)
 {
-    gpu->eglMakeCurrent(gpu->display, NULL, NULL, NULL);
+    if (gpu->display) gpu->eglMakeCurrent(gpu->display, NULL, NULL, NULL);
     if (before->api) gpu->eglBindAPI(before->api);
     if (before->context) gpu->eglMakeCurrent(before->display, before->draw, before->read, before->context);
 }
@@ -176,6 +246,27 @@ static bool open_any(ArgandGpu *gpu)
     return open_on(gpu, gpu->eglGetDisplay(NULL));
 }
 
+static void close_window(ArgandGpu *gpu)
+{
+    if (gpu->surface) gpu->eglDestroySurface(gpu->display, gpu->surface);
+    gpu->eglDestroyContext(gpu->display, gpu->context);
+}
+
+static bool load_window(ArgandGpu *gpu)
+{
+    gpu->window_library = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL);
+    if (!gpu->window_library) return false;
+    gpu->gl_library = dlopen("libGLESv2.so.2", RTLD_NOW | RTLD_LOCAL);
+    void *address = dlsym(gpu->window_library, "eglGetProcAddress");
+    memcpy(&gpu->find, &address, sizeof address);
+    bool all = true;
+#define FIND(type, name, arguments) all &= function_at(gpu, "egl" #name, &gpu->egl##name) || !strcmp(#name, "GetPlatformDisplay");
+    WINDOW_FUNCTIONS(FIND)
+#undef FIND
+    return all;
+}
+#endif
+
 static void say(char *out, size_t capacity, const unsigned char *words)
 {
     snprintf(out, capacity, "%s", words ? (const char *)words : "unknown");
@@ -209,21 +300,17 @@ static bool prepare(ArgandGpu *gpu)
     gpu->glGenerateMipmap(GL_TEXTURE_2D);
     gpu->glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     gpu->glDisable(GL_DITHER);
+#ifdef GPU_CGL
+    gpu->glEnable(GL_PROGRAM_POINT_SIZE);       /* OpenGL ES always takes a point's size from the shader. */
+#endif
     gpu->glPixelStorei(GL_PACK_ALIGNMENT, 4);
     return gpu->glGetError() == 0;
 }
 
 static bool load(ArgandGpu *gpu)
 {
-    gpu->egl_library = dlopen("libEGL.so.1", RTLD_NOW | RTLD_LOCAL);
-    if (!gpu->egl_library) return false;
-    gpu->gl_library = dlopen("libGLESv2.so.2", RTLD_NOW | RTLD_LOCAL);
-    void *address = dlsym(gpu->egl_library, "eglGetProcAddress");
-    memcpy(&gpu->find, &address, sizeof address);
-    bool all = true;
-#define FIND(type, name, arguments) all &= function_at(gpu, "egl" #name, &gpu->egl##name) || !strcmp(#name, "GetPlatformDisplay");
-    EGL_FUNCTIONS(FIND)
-#undef FIND
+    bool all = load_window(gpu);
+    if (!gpu->window_library) return false;
 #define FIND(type, name, arguments) all &= function_at(gpu, "gl" #name, &gpu->gl##name);
     GL_FUNCTIONS(FIND)
 #undef FIND
@@ -242,15 +329,10 @@ ArgandResult argand_gpu_open(const ArgandGpuOptions *options, ArgandGpu **out)
     gpu->allocator = allocator;
     bool ready = load(gpu);
     if (ready) {
-        Before before = {.api = gpu->eglQueryAPI()};
-        before.display = gpu->eglGetCurrentDisplay();
-        before.draw = gpu->eglGetCurrentSurface(EGL_DRAW);
-        before.read = gpu->eglGetCurrentSurface(EGL_READ);
-        before.context = gpu->eglGetCurrentContext();
+        const Before before = current(gpu);
         ready = open_any(gpu);
         if (ready) ready = prepare(gpu) && !(gpu->info.software && options && options->hardware_only);
-        if (gpu->display) leave(gpu, &before);
-        else if (before.api) gpu->eglBindAPI(before.api);
+        leave(gpu, &before);
     }
     if (!ready) {
         argand_gpu_close(gpu);
@@ -274,9 +356,8 @@ void argand_gpu_close(ArgandGpu *gpu)
             gpu->glDeleteVertexArrays(1, &gpu->array);
         }
         leave(gpu, &before);
-        if (gpu->surface) gpu->eglDestroySurface(gpu->display, gpu->surface);
-        gpu->eglDestroyContext(gpu->display, gpu->context);
-        /* The display is the process's, and others may use it: it is not terminated. The libraries stay loaded for the same
+        close_window(gpu);
+        /* An EGL display is the process's, and others may use it: it is not terminated. The libraries stay loaded for the same
          * reason, and since a driver may have threads in them. */
     }
     argand_release(&gpu->allocator, gpu, sizeof *gpu, ARGAND_ALIGNMENT(ArgandGpu));
@@ -423,13 +504,13 @@ static void with_zeroes(Text *out, ArgandByteView source)
 /* ---- programs --------------------------------------------------------- */
 
 static const char vertex_source[] =
-    "#version 300 es\n"
+    GLSL
     "void main() {\n"
     "    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);\n"     /* one triangle over all of it */
     "    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);\n"
     "}\n";
 static const char header[] =
-    "#version 300 es\n"
+    GLSL
     "precision highp float;\nprecision highp int;\nprecision highp sampler2D;\n"
     "uniform vec3 iResolution;\nuniform float iTime;\nuniform float iTimeDelta;\nuniform float iFrameRate;\nuniform int iFrame;\n"
     "uniform float iChannelTime[4];\nuniform vec3 iChannelResolution[4];\nuniform vec4 iMouse;\nuniform vec4 iDate;\nuniform float iSampleRate;\n"
@@ -707,7 +788,7 @@ static ArgandResult draw(void *context, void *address, const ArgandShaderFrame *
 /* The shaders are those of gallery/web/painter.mjs. A model is drawn upside down, since the lowest row is read first. Light is
  * added up in linear light. */
 static const char model_vertex_source[] =
-    "#version 300 es\n"
+    GLSL
     "precision highp float;\n"
     "layout(location = 0) in vec3 position;\n"
     "layout(location = 1) in vec3 normal;\n"
@@ -727,7 +808,7 @@ static const char model_vertex_source[] =
     "    gl_PointSize = point;\n"
     "}\n";
 static const char model_fragment_source[] =
-    "#version 300 es\n"
+    GLSL
     "precision highp float;\n"
     "in vec3 eye, facing, surface;\n"
     "uniform vec3 light;\n"

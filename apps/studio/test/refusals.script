@@ -3,7 +3,7 @@
 # What the running screen cannot do: a rule it cannot follow when its button
 # is pressed, and a keyed value that leaves its range at 2 s of 4.
 wait 300
-key tab
+key f2
 wait 200
 click-on @from=56 Paint
 wait 100

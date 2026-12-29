@@ -10,8 +10,9 @@
   "fieldOfView": 0.62, "azimuth": 0.6, "elevation": 0.35, "tint": "#ffffffff", "background": "#00000000",
   "light": {"direction": [0.45, -0.55, -0.7], "ambient": 0.14, "viewSpace": true},
   "sample": {"mode": "half-block", "average": "linear"}},
+ {"op": "content", "id": "input", "parent": "stage", "provider": "orrery-input", "focusable": true, "hitTestable": true},
  {"op": "box", "id": "furniture", "parent": "stage", "kind": "column", "padding": {"left": 3, "top": 2, "right": 3, "bottom": 1}, "gap": 0,
-  "items": [{"rows": {"min": 7, "max": 7, "bounded": true}, "growColumns": true}, {"growColumns": true, "growRows": true}, {"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}]},
+  "items": [{"rows": {"min": 8, "max": 8, "bounded": true}, "growColumns": true}, {"growColumns": true, "growRows": true}, {"rows": {"min": 1, "max": 3, "bounded": true}, "growColumns": true}]},
  {"op": "box", "id": "head", "parent": "furniture", "kind": "row", "gap": 2, "items": [{"growColumns": true}, {"columns": {"min": 18, "max": 18, "bounded": true}}]},
  {"op": "box", "id": "name", "parent": "head", "kind": "column", "gap": 1,
   "items": [{"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}, {"rows": {"min": 3, "max": 3, "bounded": true}, "growColumns": true}, {"rows": {"min": 1, "max": 1, "bounded": true}, "growColumns": true}]},
@@ -25,8 +26,7 @@
  {"op": "label", "id": "readout-names", "parent": "readout", "foreground": "#92725b", "text": "model\nvertices\nfaces\nyaw\npitch\nstyle\norbit"},
  {"op": "label", "id": "readout-values", "parent": "readout", "foreground": "#d6baa4", "align": "end", "text": ""},
  {"op": "box", "id": "between", "parent": "furniture", "kind": "stack"},
- {"op": "label", "id": "hint", "parent": "furniture", "ellipsis": true, "foreground": "#92725b",
-  "text": "\u2190\u2192\u2191\u2193 orbit   n p model   + \u2212 zoom   space spin   1 2 3 style   r reset   drag \u00b7 wheel"},
- {"op": "content", "id": "input", "parent": "stage", "provider": "orrery-input", "focusable": true, "hitTestable": true},
+ {"op": "label", "id": "hint", "keys": true, "wrap": "group", "parent": "furniture", "ellipsis": true, "foreground": "#92725b",
+  "text": "\u2190\u2192\u2191\u2193 orbit   n p model   + \u2212 zoom   space spin   1 2 3 style   m mirror   r reset   drag \u00b7 wheel"},
  {"op": "focus", "id": "input"}
 ]}

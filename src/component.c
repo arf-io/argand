@@ -1,11 +1,14 @@
 #include "glyphs_internal.h"
 #include "property_internal.h"
 #include "canvas_internal.h"
+#include "heap_internal.h"
+#include "key_hold.h"
 
 #include <string.h>
 
 ARGAND_DECLARE_ALIGNMENT(ArgandTree);
 ARGAND_DECLARE_ALIGNMENT(ArgandNode);
+ARGAND_DECLARE_ALIGNMENT(ArgandNodeMove);
 
 ArgandResult argand_tree_create(const ArgandAllocator *allocator, ArgandTree **out)
 {
@@ -15,6 +18,8 @@ ArgandResult argand_tree_create(const ArgandAllocator *allocator, ArgandTree **o
     if (!tree) return ARGAND_RESULT_ALLOCATION_FAILED;
     *tree = (ArgandTree){.allocator = selected, .root = ARGAND_NO_SLOT, .vacancy = ARGAND_NO_SLOT,
                     .dirty = ARGAND_INVALIDATE_LAYOUT};
+    argand_links_init(&tree->links, &selected);
+    argand_pictures_init(&tree->pictures, &selected);
     *out = tree;
     return ARGAND_RESULT_OK;
 }
@@ -164,6 +169,13 @@ static void retire_subtree(ArgandTree *tree, uint32_t root)
         if (node->ops.dispose) node->ops.dispose(node->state);
         argand_property_release_table(tree, node);
         tree->own_colors -= node->own_colors;
+        tree->hidden -= node->hidden;
+        if (node->move) {
+            argand_release(&tree->allocator, node->move, sizeof *node->move, ARGAND_ALIGNMENT(ArgandNodeMove));
+            node->move = NULL;
+            --tree->moving;
+        }
+        argand_heap_free(&tree->allocator, node->name);
         *node = (ArgandNode){.generation = generation};
         if (generation != UINT32_MAX) {
             node->next = tree->vacancy;
@@ -203,10 +215,13 @@ void argand_tree_destroy(ArgandTree *tree)
     argand_tree_release_schedule(tree);
     argand_tree_release_intents(tree);
     argand_tree_release_gestures(tree);
+    argand_tree_release_copied(tree);
     argand_tree_view_release(tree, tree->view);
     argand_snapshot_destroy(tree, &tree->committed);
     argand_snapshot_destroy(tree, &tree->spare);
     argand_render_discard(tree);
+    argand_links_release(&tree->links);
+    argand_pictures_release(&tree->pictures);
     const ArgandAllocator allocator = tree->allocator;
     argand_release(&allocator, tree->nodes, tree->capacity * sizeof(*tree->nodes), ARGAND_ALIGNMENT(ArgandNode));
     argand_release(&allocator, tree, sizeof(*tree), ARGAND_ALIGNMENT(ArgandTree));
@@ -257,6 +272,48 @@ ArgandResult argand_tree_set_glyph_style(ArgandTree *tree, ArgandGlyphStyle styl
     return ARGAND_RESULT_OK;
 }
 
+ArgandResult argand_tree_set_cell_pixels(ArgandTree *tree, ArgandCellSize pixels)
+{
+    if (!tree || !pixels.columns != !pixels.rows) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    if (pixels.columns > 4096 || pixels.rows > 4096) return ARGAND_RESULT_OUT_OF_RANGE;
+    if (pixels.columns != tree->cell_pixels.columns || pixels.rows != tree->cell_pixels.rows) argand_tree_dirty(tree, ARGAND_INVALIDATE_LAYOUT);
+    tree->cell_pixels = pixels;
+    return ARGAND_RESULT_OK;
+}
+
+ArgandCellSize argand_tree_cell_pixels(const ArgandTree *tree)
+{
+    return tree ? tree->cell_pixels : (ArgandCellSize){0};
+}
+
+ArgandResult argand_tree_set_terminal_colors(ArgandTree *tree, const ArgandTerminalColors *colors)
+{
+    if (!tree) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    ArgandFitTerminal terminal;
+    memset(&terminal, 0, sizeof terminal);      /* Its gaps too: it is compared as bytes. */
+    if (colors) {
+        const ArgandResult result = argand_fit_terminal(colors, ARGAND_FIT_OKLAB, &terminal);
+        if (result != ARGAND_RESULT_OK) return result;
+    }
+    if (!memcmp(&terminal, &tree->terminal, sizeof terminal)) return ARGAND_RESULT_OK;
+    memcpy(&tree->terminal, &terminal, sizeof terminal);
+    ++tree->terminal_turn;
+    argand_tree_dirty(tree, ARGAND_INVALIDATE_PAINT);
+    return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_tree_terminal_colors(const ArgandTree *tree, ArgandTerminalColors *out)
+{
+    if (!tree || !out) return ARGAND_RESULT_INVALID_ARGUMENT;
+    const ArgandFitTerminal *t = &tree->terminal;
+    const bool palette = t->depth == ARGAND_DEPTH_PALETTE;
+    *out = (ArgandTerminalColors){.depth = t->depth, .palette = {palette ? t->color : NULL, palette ? t->count : 0}, .matte = t->matte,
+                                  .ascii = t->ascii, .width = t->width, .lacks = t->lacks};
+    return ARGAND_RESULT_OK;
+}
+
 ArgandGlyphStyle argand_tree_glyph_style(const ArgandTree *tree)
 {
     return tree ? tree->glyphs : ARGAND_GLYPHS_AS_DRAWN;
@@ -273,7 +330,7 @@ ArgandResult argand_tree_set_paint_hook(ArgandTree *tree, ArgandNodeId id, const
     node->hook = hook ? *hook : (ArgandPaintHook){0};
     node->hook_deadline = hook && hook->repaint_us ? (ArgandDeadline){.scheduled = true, .at = tree->watermark} : (ArgandDeadline){0};
     ++tree->parts;
-    argand_tree_dirty(tree, ARGAND_INVALIDATE_PAINT);
+    if (!argand_tree_unseen(tree, id.slot)) argand_tree_dirty(tree, ARGAND_INVALIDATE_PAINT);
     return ARGAND_RESULT_OK;
 }
 
@@ -301,17 +358,70 @@ ArgandResult argand_tree_set_mount_options(ArgandTree *tree, ArgandNodeId id, Ar
     return ARGAND_RESULT_OK;
 }
 
+ArgandTimeUs argand_tree_time(const ArgandTree *tree) { return tree ? tree->watermark : 0; }
+
+ArgandResult argand_tree_set_shown(ArgandTree *tree, ArgandNodeId id, bool shown, bool closes)
+{
+    if (!tree) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    const ArgandResult result = argand_node_validate(tree, id);
+    if (result != ARGAND_RESULT_OK) return result;
+    ArgandNode *node = &tree->nodes[id.slot];
+    const bool moves = node->hidden == shown || (!shown && node->closes != closes);
+    node->closes = closes;
+    if (!moves) return ARGAND_RESULT_OK;
+    tree->hidden += (size_t)!shown;
+    tree->hidden -= (size_t)node->hidden;
+    node->hidden = !shown;
+    /* What it was told while it was hidden dirtied nothing, so this paints everything. */
+    argand_tree_dirty(tree, ARGAND_INVALIDATE_LAYOUT);
+    return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_tree_set_move(ArgandTree *tree, ArgandNodeId id, const ArgandNodeMove *move)
+{
+    if (!tree) return ARGAND_RESULT_INVALID_ARGUMENT;
+    if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
+    const ArgandResult result = argand_node_validate(tree, id);
+    if (result != ARGAND_RESULT_OK) return result;
+    ArgandNode *node = &tree->nodes[id.slot];
+    if (move) {
+        if (!move->look.length || !(move->from >= 0 && move->from <= 1)) return ARGAND_RESULT_INVALID_ARGUMENT;
+        if (!node->move) {
+            node->move = argand_allocate(&tree->allocator, sizeof *node->move, ARGAND_ALIGNMENT(ArgandNodeMove));
+            if (!node->move) return ARGAND_RESULT_ALLOCATION_FAILED;
+            ++tree->moving;
+        }
+        else if (node->move->since == move->since && node->move->from == move->from && node->move->coming == move->coming &&
+                 !memcmp(&node->move->look, &move->look, sizeof move->look)) return ARGAND_RESULT_OK;
+        *node->move = *move;
+    } else {
+        if (!node->move) return ARGAND_RESULT_OK;
+        argand_release(&tree->allocator, node->move, sizeof *node->move, ARGAND_ALIGNMENT(ArgandNodeMove));
+        node->move = NULL;
+        --tree->moving;
+    }
+    argand_tree_dirty(tree, ARGAND_INVALIDATE_PAINT);
+    return ARGAND_RESULT_OK;
+}
+
 ArgandDeadline argand_tree_next_update(const ArgandTree *tree)
 {
     ArgandDeadline next = {0};
     if (!tree) return next;
     for (size_t i = 0; i < tree->slots; ++i) {
-        if (!tree->nodes[i].live) continue;
+        if (!tree->nodes[i].live || argand_tree_unseen(tree, (uint32_t)i)) continue;
+        if (tree->nodes[i].move) {
+            const ArgandTimeUs frame = tree->watermark <= UINT64_MAX - ARGAND_FRAME_US ? tree->watermark + ARGAND_FRAME_US : UINT64_MAX;
+            if (!next.scheduled || frame < next.at) next = (ArgandDeadline){.scheduled = true, .at = frame};
+        }
         const ArgandDeadline found = pending_update(tree, &tree->nodes[i]);
         if (found.scheduled && (!next.scheduled || found.at < next.at)) next = found;
         const ArgandDeadline repaint = tree->nodes[i].hook_deadline;
         if (repaint.scheduled && (!next.scheduled || repaint.at < next.at)) next = repaint;
     }
+    const ArgandDeadline key = argand_keys_deadline(&tree->keys, NULL);
+    if (key.scheduled && (!next.scheduled || key.at < next.at)) next = key;
     return next;
 }
 
@@ -321,9 +431,13 @@ ArgandResult argand_tree_tick(ArgandTree *tree, ArgandTimeUs now, ArgandMotionPo
     if (tree->busy) return ARGAND_RESULT_WRONG_PHASE;
     if (motion != ARGAND_MOTION_FULL && motion != ARGAND_MOTION_REDUCED) return ARGAND_RESULT_INVALID_ARGUMENT;
     if (now < tree->watermark) return ARGAND_RESULT_OUT_OF_RANGE;
+    /* With full motion back, what stood still for want of it is asked again: it has no deadline to wake up by. */
+    if (motion != tree->motion) tree->moves_again = motion == ARGAND_MOTION_FULL;
+    if (tree->moving && now != tree->watermark) argand_tree_dirty(tree, ARGAND_INVALIDATE_PAINT);
     tree->watermark = now;
     tree->motion = motion;
     tree->busy = true;
+    argand_tree_expire_keys(tree, now);
     ArgandResult result = ARGAND_RESULT_OK;
     for (uint32_t slot = tree->root; slot != ARGAND_NO_SLOT;
          slot = argand_tree_preorder(tree, tree->root, slot, true)) {
@@ -333,14 +447,15 @@ ArgandResult argand_tree_tick(ArgandTree *tree, ArgandTimeUs now, ArgandMotionPo
             const ArgandTimeUs step = node->hook.repaint_us;
             node->hook_deadline = motion == ARGAND_MOTION_FULL && step <= UINT64_MAX - now ?
                 (ArgandDeadline){.scheduled = true, .at = now + step} : (ArgandDeadline){0};
-            argand_tree_dirty(tree, ARGAND_INVALIDATE_PAINT);
+            if (!argand_tree_unseen(tree, slot)) argand_tree_dirty(tree, ARGAND_INVALIDATE_PAINT);
         } else if (node->hooked && node->hook.repaint_us && !node->hook_deadline.scheduled &&
                    motion == ARGAND_MOTION_FULL) {
             node->hook_deadline = (ArgandDeadline){.scheduled = true, .at = now};
         }
         const ArgandDeadline pending = pending_update(tree, node);
-        if (!pending.scheduled || pending.at > now) continue;
-        const ArgandUpdateInfo info = {.now = now, .elapsed = node->updated ? now - node->updated_at : 0, .motion = motion};
+        if (pending.scheduled ? pending.at > now : !tree->moves_again || !node->ops.update) continue;
+        ArgandUpdateInfo info = {.now = now, .elapsed = node->updated ? now - node->updated_at : 0, .motion = motion};
+        if (tree->keys.count && argand_tree_has_focus_in(tree, slot)) info.keys = argand_tree_keys_down(tree);
         ArgandUpdateReply reply = {0};
         result = node->ops.update(node->state, info, &reply);
         if (result != ARGAND_RESULT_OK) break;
@@ -351,8 +466,9 @@ ArgandResult argand_tree_tick(ArgandTree *tree, ArgandTimeUs now, ArgandMotionPo
         node->updated = true;
         node->updated_at = now;
         node->deadline = reply.next.scheduled ? reply.next : (ArgandDeadline){0};
-        argand_tree_dirty(tree, reply.invalidate);
+        if (!argand_tree_unnoticed(tree, slot, reply.invalidate)) argand_tree_dirty(tree, reply.invalidate);
     }
+    if (result == ARGAND_RESULT_OK) tree->moves_again = false;
     tree->busy = false;
     return result;
 }

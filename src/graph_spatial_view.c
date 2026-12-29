@@ -3,11 +3,14 @@
 #include <argand/paint_mix.h>
 #include <argand/text_layout.h>
 
+#include "animation_internal.h"
 #include "component_internal.h"
+#include "pins_internal.h"
 
 #include <math.h>
 #include <string.h>
 #include "argand_math.h"
+#include "reading_internal.h"
 
 #if defined(__clang__)
 #pragma STDC FP_CONTRACT OFF
@@ -25,11 +28,13 @@ typedef struct SceneView {
     ArgandTimeUs start, duration;          /* The motion from `from` to the targets. */
     ArgandEasing easing;
     bool focusing;                      /* The motion is a selection's. */
+    bool under_way;                     /* The last picture was one of a motion or had a light in it: another is due when
+                                         * that is over. */
     size_t *ends;                       /* Two node indices per edge. */
     ArgandLayerRaster *raster;          /* Last frame, kept for hits. */
     ArgandLayerCamera drawn;              /* Its view. */
-    ArgandCellRect *rects;              /* Cards drawn last frame, in drawing order... */
-    size_t *rect_nodes;                 /* ...and the node index (or SIZE_MAX - overlay) of each. */
+    ArgandCellRect *rects;              /* Cards and the labels of edges drawn last frame, in drawing order... */
+    size_t *rect_nodes;                 /* ...and the node index, the node count + edge index, or SIZE_MAX - overlay. */
     size_t rect_count, rect_capacity;
     LinkSpan *links;
     size_t link_count, link_capacity;
@@ -323,8 +328,7 @@ static bool valid_options(const ArgandGraphSceneOptions *o)
 {
     const ArgandGraphSceneFocus *f = &o->focus;
     if ((o->node_count && !o->nodes) || (o->edge_count && !o->edges) || (o->overlay_count && !o->overlays) ||
-        o->order < ARGAND_GRAPH_SCENE_DEPTH || o->order > ARGAND_GRAPH_SCENE_INPUT || o->easing < ARGAND_LINEAR ||
-        o->easing > ARGAND_STEP_END || f->easing < ARGAND_LINEAR || f->easing > ARGAND_STEP_END || !finite3(f->anchor) ||
+        o->order < ARGAND_GRAPH_SCENE_DEPTH || o->order > ARGAND_GRAPH_SCENE_INPUT || !argand_easing_valid(o->easing) || !argand_easing_valid(f->easing) || !finite3(f->anchor) ||
         !(f->min_depth >= 0) || !(f->max_depth >= 0) || !isfinite(f->rows) || !isfinite(f->top) ||
         !(o->tip_size >= 0 && isfinite(o->tip_size)) ||
         (o->selected && find(o,o->selected) == SIZE_MAX) || (o->hovered && find(o,o->hovered) == SIZE_MAX))
@@ -338,7 +342,8 @@ static bool valid_options(const ArgandGraphSceneOptions *o)
     for (size_t e = 0; e < o->edge_count; ++e) {
         const ArgandGraphSceneEdge *edge = &o->edges[e];
         if (find(o,edge->edge.source) == SIZE_MAX || find(o,edge->edge.target) == SIZE_MAX ||
-            !valid_unit(edge->opacity) || !valid_unit(edge->selected_opacity) || !(edge->tip >= 0 && edge->tip <= 1))
+            !valid_unit(edge->opacity) || !valid_unit(edge->selected_opacity) || !valid_unit(edge->tip) ||
+            !(edge->width >= 0 && edge->width <= 32) || (edge->label.count && !edge->label.data) || !valid_unit(edge->pulse_phase))
             return false;
     }
     return true;
@@ -488,11 +493,23 @@ static ArgandResult layout(const void *value, ArgandLayoutContext *context, Arga
     return argand_layout_child_count(context) ? ARGAND_RESULT_INVALID_ARGUMENT : ARGAND_RESULT_OK;
 }
 
+static bool moves(const SceneView *v, ArgandTimeUs now) { return v->duration && now < v->start+v->duration; }
+
+static bool pulses(const ArgandGraphSceneOptions *o)
+{
+    for (size_t e = 0; e < o->edge_count; ++e) if (o->edges[e].pulse_us) return true;
+    return false;
+}
+
 static ArgandResult update(void *value, ArgandUpdateInfo info, ArgandUpdateReply *reply)
 {
     const SceneView *v = value;
-    if (info.motion != ARGAND_MOTION_FULL || !v->duration || info.now >= v->start+v->duration) return ARGAND_RESULT_OK;
-    reply->next = (ArgandDeadline){.scheduled=true,.at=info.now < v->start ? v->start : info.now+ARGAND_FRAME_US};
+    const bool lit = pulses(&v->options);
+    if (info.motion != ARGAND_MOTION_FULL || (!lit && !moves(v,info.now))) {
+        if (v->under_way) reply->invalidate = ARGAND_INVALIDATE_PAINT;
+        return ARGAND_RESULT_OK;
+    }
+    reply->next = (ArgandDeadline){.scheduled=true,.at=!lit && info.now < v->start ? v->start : info.now+ARGAND_FRAME_US};
     reply->invalidate = ARGAND_INVALIDATE_PAINT;
     return ARGAND_RESULT_OK;
 }
@@ -636,18 +653,15 @@ static ArgandResult remember_rect(SceneView *v, ArgandCellRect rect, size_t node
     return ARGAND_RESULT_OK;
 }
 
-static ArgandResult paint_cards(SceneView *v, ArgandPaintContext *paint, const ArgandLayerCamera *view, ArgandTimeUs now)
+/* The nodes the camera sees, in the order their cards are drawn: how many. */
+static size_t card_order(const SceneView *v, const ArgandLayerCamera *view, const ArgandVec3 *positions, Order *order)
 {
     const ArgandGraphSceneOptions *o = &v->options;
-    const size_t n = o->node_count;
-    if (!n) return ARGAND_RESULT_OK;
-    Order *order = argand_allocate(&v->allocator,n*sizeof(Order),ARGAND_ALIGNMENT(Order));
-    if (!order) return ARGAND_RESULT_ALLOCATION_FAILED;
     size_t count = 0;
-    for (size_t i = 0; i < n; ++i) {
+    for (size_t i = 0; i < o->node_count; ++i) {
         ArgandPoint sample;
         double depth;
-        if (project(view,v->current[i],&sample,&depth)) order[count++] = (Order){i,depth,sample};
+        if (project(view,positions[i],&sample,&depth)) order[count++] = (Order){i,depth,sample};
     }
     if (o->order == ARGAND_GRAPH_SCENE_DEPTH)
         for (size_t i = 1; i < count; ++i) {
@@ -660,33 +674,248 @@ static ArgandResult paint_cards(SceneView *v, ArgandPaintContext *paint, const A
             }
             order[k] = item;
         }
+    return count;
+}
+
+/* One node's card this frame and its cells; shown is false for one that is hidden or too far away for a cell. Its rows
+ * may be the callback's, and good until the next card is asked for. */
+static ArgandResult card_at(const SceneView *v, const Order *item, ArgandVec3 position, ArgandTimeUs now,
+                            ArgandGraphSceneCard *card, ArgandCellRect *rect, bool *shown)
+{
+    const ArgandGraphSceneOptions *o = &v->options;
+    const ArgandGraphSceneNode *node = &o->nodes[item->index];
+    ArgandCellSize size;
+    *shown = false;
+    *card = node->card;
+    ArgandResult status = card_size(card,&size);
+    if (status == ARGAND_RESULT_OK && o->card) {
+        const ArgandGraphSceneCardState state = {.node=node->node.id,.index=item->index,.position=position,.depth=item->depth,.sample=item->sample,.size=size,
+            .selected=o->selected && o->selected == node->node.id,.hovered=o->hovered && o->hovered == node->node.id,.now=now};
+        status = o->card(o->user,&state,card);
+        if (status == ARGAND_RESULT_OK && !valid_card(card)) status = ARGAND_RESULT_INVALID_ARGUMENT;
+        if (status == ARGAND_RESULT_OK) status = card_size(card,&size);
+    }
+    if (status != ARGAND_RESULT_OK || card->hidden) return status;
+    ArgandCellPoint origin = card->origin;
+    if (!card->placed) {
+        const double x = floor((item->sample.x+.5)/2-size.columns/2.0+.5);
+        const double y = floor((item->sample.y+.5)/4-size.rows/2.0+.5);
+        if (!(fabs(x) < INT32_MAX && fabs(y) < INT32_MAX)) return ARGAND_RESULT_OK;
+        origin = (ArgandCellPoint){(int32_t)x,(int32_t)y};
+    }
+    *rect = (ArgandCellRect){origin,size};
+    *shown = true;
+    return ARGAND_RESULT_OK;
+}
+
+static ArgandResult paint_cards(SceneView *v, ArgandPaintContext *paint, const ArgandLayerCamera *view, ArgandTimeUs now)
+{
+    const size_t n = v->options.node_count;
+    if (!n) return ARGAND_RESULT_OK;
+    Order *order = argand_allocate(&v->allocator,n*sizeof(Order),ARGAND_ALIGNMENT(Order));
+    if (!order) return ARGAND_RESULT_ALLOCATION_FAILED;
+    const size_t count = card_order(v,view,v->current,order);
     ArgandResult status = ARGAND_RESULT_OK;
     for (size_t k = 0; k < count && status == ARGAND_RESULT_OK; ++k) {
-        const size_t i = order[k].index;
-        const ArgandGraphSceneNode *node = &o->nodes[i];
-        ArgandGraphSceneCard card = node->card;
-        ArgandCellSize size;
-        status = card_size(&card,&size);
-        if (status == ARGAND_RESULT_OK && o->card) {
-            const ArgandGraphSceneCardState state = {.node=node->node.id,.index=i,.position=v->current[i],.depth=order[k].depth,.sample=order[k].sample,.size=size,
-                .selected=o->selected && o->selected == node->node.id,.hovered=o->hovered && o->hovered == node->node.id,.now=now};
-            status = o->card(o->user,&state,&card);
-            if (status == ARGAND_RESULT_OK && !valid_card(&card)) status = ARGAND_RESULT_INVALID_ARGUMENT;
-            if (status == ARGAND_RESULT_OK) status = card_size(&card,&size);
-        }
-        if (status != ARGAND_RESULT_OK || card.hidden) continue;
-        ArgandCellPoint origin = card.origin;
-        if (!card.placed) {
-            const double x = floor((order[k].sample.x+.5)/2-size.columns/2.0+.5);
-            const double y = floor((order[k].sample.y+.5)/4-size.rows/2.0+.5);
-            if (!(fabs(x) < INT32_MAX && fabs(y) < INT32_MAX)) continue;
-            origin = (ArgandCellPoint){(int32_t)x,(int32_t)y};
-        }
-        const ArgandCellRect rect = {origin,size};
+        ArgandGraphSceneCard card;
+        ArgandCellRect rect;
+        bool shown;
+        status = card_at(v,&order[k],v->current[order[k].index],now,&card,&rect,&shown);
+        if (status != ARGAND_RESULT_OK || !shown) continue;
         status = draw_card(v,paint,v->clip,&card,rect);
-        if (status == ARGAND_RESULT_OK) status = remember_rect(v,intersect(rect,v->clip),i);
+        if (status == ARGAND_RESULT_OK) status = remember_rect(v,intersect(rect,v->clip),order[k].index);
     }
     argand_release(&v->allocator,order,n*sizeof(Order),ARGAND_ALIGNMENT(Order));
+    return status;
+}
+
+/* The cells of one card, for the pins: the cards in front of a point hide it. */
+typedef struct Stand { ArgandCellRect rect; double depth; size_t node; } Stand;
+ARGAND_DECLARE_ALIGNMENT(Stand);
+
+/* The cell a sample is in, as the raster draws a point there. */
+static bool sample_cell(ArgandPoint sample, ArgandCellSize cells, ArgandCellRect *out)
+{
+    const double x = floor((sample.x+.5)/2), y = floor((sample.y+.5)/4);
+    if (!(x >= 0 && y >= 0 && x < cells.columns && y < cells.rows)) return false;
+    *out = (ArgandCellRect){{(int32_t)x,(int32_t)y},{1,1}};
+    return true;
+}
+
+static void see(const SceneView *v, const ArgandLayerCamera *view, const ArgandVec3 *positions, const Stand *stands, size_t count,
+                ArgandCellSize cells, const ArgandPin *pin, PinSpot *spot)
+{
+    const ArgandGraphSceneOptions *o = &v->options;
+    const ArgandCellRect whole = {{0,0},cells};
+    const size_t node = pin->node ? find(o,pin->node) : SIZE_MAX;
+    if (pin->node && node == SIZE_MAX) return;
+    ArgandVec3 point = node == SIZE_MAX ? pin->point : add(positions[node],pin->point);
+    ArgandPoint sample;
+    ArgandCellRect at;
+    spot->state = PIN_SPOT_OUTSIDE;
+    if (!project(view,point,&sample,&spot->depth)) return;
+    size_t after = count;          /* From here on the cards lie over the one it goes beside. */
+    if (node != SIZE_MAX && zero_vec(pin->point))
+        for (after = 0; after < count && stands[after].node != node; ++after) {}
+    if (after < count) {
+        at = intersect(stands[after].rect,whole);
+        if (!at.size.columns || !at.size.rows) return;
+    } else {
+        if (!sample_cell(sample,cells,&at)) return;
+    }
+    const int64_t x = at.origin.x+(int64_t)(at.size.columns/2), y = at.origin.y+(int64_t)(at.size.rows/2);
+    bool behind = false;
+    for (size_t k = 0; k < count && !behind; ++k)
+        behind = (after < count ? k > after : stands[k].depth < spot->depth) && within(stands[k].rect,x,y);
+    for (size_t i = 0; i < o->overlay_count && !behind; ++i) {
+        ArgandCellSize size;
+        behind = !o->overlays[i].hidden && card_size(&o->overlays[i],&size) == ARGAND_RESULT_OK &&
+                 within((ArgandCellRect){o->overlays[i].origin,size},x,y);
+    }
+    spot->at = at;
+    spot->state = behind ? PIN_SPOT_BEHIND : PIN_SPOT_SEEN;
+}
+
+/* Where the picture about to be painted shows the pins' points (PinSpots): the same positions, camera and cards. */
+static ArgandResult spots(const void *value, ArgandCellSize assigned, ArgandTimeUs now, ArgandMotionPolicy motion,
+                          const ArgandPin *const *pins, PinSpot *const *out, size_t count)
+{
+    const SceneView *v = value;
+    const size_t n = v->options.node_count;
+    for (size_t i = 0; i < count; ++i) out[i]->state = PIN_SPOT_NONE;
+    if (!assigned.columns || !assigned.rows) return ARGAND_RESULT_OK;
+    const ArgandLayerCamera view = frame_view(v,assigned);
+    const ArgandCellRect clip = card_area(&v->options,assigned);
+    ArgandVec3 *positions = n ? argand_allocate(&v->allocator,n*sizeof(ArgandVec3),ARGAND_ALIGNMENT(ArgandVec3)) : NULL;
+    Order *order = n ? argand_allocate(&v->allocator,n*sizeof(Order),ARGAND_ALIGNMENT(Order)) : NULL;
+    Stand *stands = n ? argand_allocate(&v->allocator,n*sizeof(Stand),ARGAND_ALIGNMENT(Stand)) : NULL;
+    ArgandResult status = n && (!positions || !order || !stands) ? ARGAND_RESULT_ALLOCATION_FAILED : ARGAND_RESULT_OK;
+    if (status == ARGAND_RESULT_OK && n) status = positions_at(v,now,motion,positions);
+    size_t stood = 0;
+    const size_t drawn = status == ARGAND_RESULT_OK && n ? card_order(v,&view,positions,order) : 0;
+    for (size_t k = 0; k < drawn && status == ARGAND_RESULT_OK; ++k) {
+        ArgandGraphSceneCard card;
+        ArgandCellRect rect;
+        bool shown;
+        status = card_at(v,&order[k],positions[order[k].index],now,&card,&rect,&shown);
+        rect = shown ? intersect(rect,clip) : (ArgandCellRect){{0,0},{0,0}};
+        if (rect.size.columns && rect.size.rows) stands[stood++] = (Stand){rect,order[k].depth,order[k].index};
+    }
+    for (size_t i = 0; i < count && status == ARGAND_RESULT_OK; ++i)
+        see(v,&view,positions,stands,stood,assigned,pins[i],out[i]);
+    argand_release(&v->allocator,stands,n*sizeof(Stand),ARGAND_ALIGNMENT(Stand));
+    argand_release(&v->allocator,order,n*sizeof(Order),ARGAND_ALIGNMENT(Order));
+    argand_release(&v->allocator,positions,n*sizeof(ArgandVec3),ARGAND_ALIGNMENT(ArgandVec3));
+    return status;
+}
+
+/* ---- edges ---- */
+
+static ArgandVec3 between(ArgandVec3 a, ArgandVec3 b, double part)
+{
+    return add(a,scale3((ArgandVec3){b.x-a.x,b.y-a.y,b.z-a.z},part));
+}
+
+/* The unit step across a line on the screen, or none for a line seen end on. */
+static ArgandPoint across(const ArgandLayerCamera *view, ArgandVec3 a, ArgandVec3 b)
+{
+    const double along = view->orthographic ? 0 : dot3((ArgandVec3){b.x-a.x,b.y-a.y,b.z-a.z},view->forward);
+    const ArgandVec3 from = {a.x-view->position.x,a.y-view->position.y,a.z-view->position.z}, way = {b.x-a.x,b.y-a.y,b.z-a.z};
+    /* The direction on the screen of a line through space, times depths that are positive wherever the line is seen. */
+    const double depth = view->orthographic ? 1 : dot3(from,view->forward);
+    const double x = dot3(way,view->right)*depth-dot3(from,view->right)*along, y = -dot3(way,view->up)*depth+dot3(from,view->up)*along;
+    const double length = sqrt(x*x+y*y);
+    return length > 0 ? (ArgandPoint){-y/length,x/length} : (ArgandPoint){0,0};
+}
+
+/* An edge as lines side by side, a stretch of it in the color of the light that is on its way. */
+static ArgandResult draw_edge(ArgandLayerRaster *raster, const ArgandLayerCamera *view, ArgandVec3 a, ArgandVec3 b,
+                              const ArgandGraphSceneEdge *edge, ArgandLayerInk ink, bool lit, ArgandTimeUs now)
+{
+    const double stretch = .15;    /* The length of the light, of the edge's. */
+    const int lines = edge->width > 1 ? (int)(edge->width+.5) : 1;
+    const ArgandPoint step = lines > 1 ? across(view,a,b) : (ArgandPoint){0,0};
+    double head = 0, tail = 0;
+    ArgandLayerInk light = {.color=edge->pulse_color.alpha ? opaque(edge->pulse_color) : (ArgandRgba){255,255,255,255},
+                            .alpha=edge->pulse_color.alpha ? edge->pulse_color.alpha/255.0 : 1,.tag=ink.tag};
+    if (lit) {
+        double done = (double)(now%edge->pulse_us)/(double)edge->pulse_us+edge->pulse_phase;
+        if (done >= 1) done -= 1;
+        head = done*(1+stretch);   /* It comes out of the source, and goes into the target whole. */
+        tail = fmax(head-stretch,0);
+        head = fmin(head,1);
+    }
+    ArgandResult status = ARGAND_RESULT_OK;
+    for (int i = 0; i < lines && status == ARGAND_RESULT_OK; ++i) {
+        ArgandLayerCamera beside = *view;
+        const double off = i-(lines-1)/2.0;
+        beside.center.x += step.x*off;
+        beside.center.y += step.y*off;
+        if (head <= tail) {
+            status = argand_layer_raster_line(raster,&beside,a,b,ink);
+            continue;
+        }
+        if (tail > 0) status = argand_layer_raster_line(raster,&beside,a,between(a,b,tail),ink);
+        if (status == ARGAND_RESULT_OK && head < 1) status = argand_layer_raster_line(raster,&beside,between(a,b,head),b,ink);
+        if (status == ARGAND_RESULT_OK) status = argand_layer_raster_line(raster,&beside,between(a,b,tail),between(a,b,head),light);
+    }
+    return status;
+}
+
+/* The label of the widest edge that has not had its turn, SIZE_MAX when all had. Of edges as wide the first comes first. */
+static size_t next_label(const ArgandGraphSceneOptions *o, size_t last)
+{
+    size_t best = SIZE_MAX;
+    for (size_t e = 0; e < o->edge_count; ++e) {
+        const ArgandGraphSceneEdge *edge = &o->edges[e];
+        if (!edge->label.count) continue;
+        if (last != SIZE_MAX && (edge->width > o->edges[last].width || (edge->width == o->edges[last].width && e <= last))) continue;
+        if (best == SIZE_MAX || edge->width > o->edges[best].width) best = e;
+    }
+    return best;
+}
+
+/* The labels of the edges where the cards leave room, each whole and with a cell of air on either side. */
+static ArgandResult paint_edge_labels(SceneView *v, ArgandPaintContext *paint, const ArgandLayerCamera *view)
+{
+    static const double places[] = {.5,1/3.0,2/3.0};
+    static const ArgandGraphSceneCard plain = {0};
+    const ArgandGraphSceneOptions *o = &v->options;
+    ArgandResult status = ARGAND_RESULT_OK;
+    for (size_t e = next_label(o,SIZE_MAX); e != SIZE_MAX && status == ARGAND_RESULT_OK; e = next_label(o,e)) {
+        const ArgandGraphSceneEdge *edge = &o->edges[e];
+        const ArgandVec3 a = v->current[v->ends[2*e]], b = v->current[v->ends[2*e+1]];
+        const ArgandRgba color = edge->label_color.alpha ? edge->label_color : opaque(edge->color);
+        ArgandTextLayout *layout = NULL;
+        if ((status = row_layout(&plain,edge->label,0,&layout)) != ARGAND_RESULT_OK) break;
+        const ArgandCellSize size = argand_text_layout_size(layout);
+        for (unsigned place = 0; place < 3 && size.columns && size.columns < INT32_MAX/2 && size.rows && size.rows < INT32_MAX; ++place) {
+            ArgandPoint sample;
+            double depth;
+            if (!project(view,between(a,b,places[place]),&sample,&depth)) continue;
+            const double x = floor((sample.x+.5)/2-size.columns/2.0+.5)-1, y = floor((sample.y+.5)/4-size.rows/2.0+.5);
+            if (!(fabs(x) < INT32_MAX/2 && fabs(y) < INT32_MAX/2)) continue;
+            const ArgandCellRect rect = {{(int32_t)x,(int32_t)y},{size.columns+2,size.rows}}, seen = intersect(rect,v->clip);
+            bool room = seen.size.columns == rect.size.columns && seen.size.rows == rect.size.rows;
+            for (size_t k = 0; k < v->rect_count && room; ++k) room = !intersect(rect,v->rects[k]).size.columns;
+            if (!room) continue;
+            Ink k = {paint,rect,tinted};
+            k.mix.width = width_policy(&plain);
+            for (int64_t yy = 0; yy < size.rows && status == ARGAND_RESULT_OK; ++yy)
+                for (int64_t xx = 0; xx < rect.size.columns && status == ARGAND_RESULT_OK; ++xx)
+                    status = ink(&k,rect.origin.x+xx,rect.origin.y+yy,(ArgandByteView){" ",1},1,color,1);
+            for (size_t c = 0; c < argand_text_layout_cluster_count(layout) && status == ARGAND_RESULT_OK; ++c) {
+                ArgandClusterView cluster;
+                status = argand_text_layout_cluster(layout,c,&cluster);
+                if (status == ARGAND_RESULT_OK && cluster.glyph.count)
+                    status = ink(&k,rect.origin.x+1+cluster.position.x,rect.origin.y+cluster.position.y,cluster.glyph,cluster.columns,
+                                 opaque(color),color.alpha/255.0);
+            }
+            if (status == ARGAND_RESULT_OK) status = remember_rect(v,rect,o->node_count+e);
+            break;
+        }
+        argand_text_layout_destroy(layout);
+    }
     return status;
 }
 
@@ -702,6 +931,8 @@ static ArgandResult paint(const void *value, ArgandPaintContext *context, Argand
     const ArgandTimeUs now = argand_paint_time(context);
     ArgandResult status = positions_at(v,now,argand_paint_motion(context),v->current);
     if (status != ARGAND_RESULT_OK) return status;
+    const bool moving = argand_paint_motion(context) == ARGAND_MOTION_FULL;
+    v->under_way = moving && (moves(v,now) || pulses(o));
     const ArgandLayerCamera view = frame_view(v,assigned);
     v->drawn = view;
     ArgandLayerRasterOptions rules = o->raster;
@@ -718,10 +949,9 @@ static ArgandResult paint(const void *value, ArgandPaintContext *context, Argand
         ArgandLayerInk ink = {.color=opaque(edge->color),.alpha=chosen && edge->selected_opacity ? edge->selected_opacity : base,
                               .tag=o->edge_tag};
         ink.tag.owner = o->edge_tag.owner+(uint32_t)e+1;
-        status = argand_layer_raster_line(v->raster,&view,a,b,ink);
+        status = draw_edge(v->raster,&view,a,b,edge,ink,moving && edge->pulse_us,now);
         if (status == ARGAND_RESULT_OK && edge->tip > 0)
-            status = argand_layer_raster_point(v->raster,&view,add(a,scale3((ArgandVec3){b.x-a.x,b.y-a.y,b.z-a.z},edge->tip)),
-                                               o->tip_size,ink);
+            status = argand_layer_raster_point(v->raster,&view,between(a,b,edge->tip),o->tip_size,ink);
     }
     for (uint32_t y = 0; status == ARGAND_RESULT_OK && y < assigned.rows; ++y)
         for (uint32_t x = 0; status == ARGAND_RESULT_OK && x < assigned.columns; ++x) {
@@ -733,6 +963,7 @@ static ArgandResult paint(const void *value, ArgandPaintContext *context, Argand
         }
     v->clip = card_area(o,assigned);
     if (status == ARGAND_RESULT_OK) status = paint_cards(v,context,&view,now);
+    if (status == ARGAND_RESULT_OK) status = paint_edge_labels(v,context,&view);
     const ArgandCellRect whole = {{0,0},assigned};
     for (size_t i = 0; status == ARGAND_RESULT_OK && i < o->overlay_count; ++i) {
         const ArgandGraphSceneCard *card = &o->overlays[i];
@@ -760,6 +991,8 @@ static ArgandGraphSceneHit hit_at(const SceneView *v, ArgandCellPoint cell)
         const size_t index = v->rect_nodes[k];
         if (index < v->options.node_count)
             return (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_NODE,.id=v->options.nodes[index].node.id};
+        if (index-v->options.node_count < v->options.edge_count)
+            return (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_EDGE,.id=index-v->options.node_count+1};
         const uint64_t link = hit_link(v,cell);
         return link ? (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_NODE,.id=link} :
                       (ArgandGraphSceneHit){.kind=ARGAND_GRAPH_HIT_OVERLAY,.id=(uint64_t)(SIZE_MAX-index)+1};
@@ -815,6 +1048,49 @@ static void dispose(void *value)
     argand_release(&allocator,v,sizeof(*v),ARGAND_ALIGNMENT(SceneView));
 }
 
+static ArgandResult tell_card(ReadingContext *context, const ArgandGraphSceneCard *card, ReadingPart part)
+{
+    uint32_t first = 0;
+    while (first < card->row_count && !card->rows[first].text.count) ++first;
+    if (first == card->row_count) return ARGAND_RESULT_OK;
+    part.name = card->rows[first].text;
+    ArgandResult result = argand_reading_say(context,&part);
+    argand_reading_in(context);
+    for (uint32_t i = first+1; i < card->row_count && result == ARGAND_RESULT_OK; ++i)
+        if (card->rows[i].text.count)
+            result = argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_TEXT,.name=card->rows[i].text,.bounds=part.bounds});
+    argand_reading_out(context);
+    return result;
+}
+
+/* What the last picture showed: the cards as the options have them, in the order of the nodes, the names of the edges, and
+ * the cards in front of it all. */
+static ArgandResult describe_scene(const void *value, ReadingContext *context, ArgandCellSize assigned)
+{
+    (void)assigned;
+    const SceneView *v = value;
+    const ArgandGraphSceneOptions *o = &v->options;
+    ArgandResult result = argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_IMAGE});
+    argand_reading_in(context);
+    for (size_t node = 0; node < o->node_count && result == ARGAND_RESULT_OK; ++node)
+        for (size_t k = 0; k < v->rect_count; ++k)
+            if (v->rect_nodes[k] == node) {
+                result = tell_card(context,&o->nodes[node].card,(ReadingPart){.role=ARGAND_ROLE_LIST_ITEM,.bounds=v->rects[k],.place=node+1,.places=o->node_count,
+                    .state=o->selected && o->selected == o->nodes[node].node.id ? ARGAND_READING_SELECTED : 0});
+                break;
+            }
+    for (size_t k = 0; k < v->rect_count && result == ARGAND_RESULT_OK; ++k) {
+        const size_t index = v->rect_nodes[k];
+        if (index < o->node_count) continue;
+        if (index-o->node_count < o->edge_count)
+            result = argand_reading_say(context,&(ReadingPart){.role=ARGAND_ROLE_TEXT,.name=o->edges[index-o->node_count].label,.bounds=v->rects[k]});
+        else if (SIZE_MAX-index < o->overlay_count)
+            result = tell_card(context,&o->overlays[SIZE_MAX-index],(ReadingPart){.role=ARGAND_ROLE_GROUP,.bounds=v->rects[k]});
+    }
+    argand_reading_out(context);
+    return result;
+}
+
 static const ArgandComponentOps scene_ops = {.measure=measure,.layout=layout,.update=update,.paint=paint,.event=event,.dispose=dispose};
 
 ArgandResult argand_graph_scene_mount(ArgandTree *tree, ArgandNodeId parent, ArgandMountOptions mount,
@@ -840,6 +1116,8 @@ ArgandResult argand_graph_scene_mount(ArgandTree *tree, ArgandNodeId parent, Arg
     result = argand_tree_mount(tree,parent,&scene_ops,state,mount,&node);
     if (result == ARGAND_RESULT_OK) {
         state->mount = node;
+        tree->nodes[node.slot].spots = spots;
+        argand_tree_describes(tree,node,describe_scene);
         *out = node;
     } else {
         tree->busy = true;

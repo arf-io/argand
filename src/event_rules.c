@@ -10,7 +10,7 @@ static bool rule_matches(const ArgandEventContext *context, const ArgandEventRul
 
 static ArgandResult validate_rule(const ArgandEventContext *context, const ArgandEventRule *rule)
 {
-    if (rule->event < ARGAND_EVENT_KEY || rule->event > ARGAND_EVENT_RESIZE ||
+    if (rule->event < ARGAND_EVENT_KEY || rule->event > ARGAND_EVENT_SELECT_ALL ||
         rule->phase < ARGAND_EVENT_PREVIEW || rule->phase > ARGAND_EVENT_BUBBLE ||
         (rule->property_count && !rule->properties) || (rule->field_count && !rule->fields))
         return ARGAND_RESULT_INVALID_ARGUMENT;

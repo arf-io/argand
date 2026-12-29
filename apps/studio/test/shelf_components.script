@@ -4,7 +4,8 @@
 # stand under nothing. Pointed at, Progress bar shows its looks, the
 # person's two gauges made from one of them last; one of those is placed
 # and follows its component. The Label component's row places its first
-# look, and the filter still places what it placed before.
+# look, and the filter still places what it placed before; it also finds
+# what only the list of components has a word for.
 wait 300
 click 4 4
 wait 300
@@ -14,7 +15,7 @@ wait 300
 dump shelf-2.cells
 wheel 10 30 -40
 wait 300
-move 10 27
+move 10 30
 wait 4000
 dump shelf-1.cells
 click 140 21
@@ -23,6 +24,27 @@ click 4 4
 wait 300
 click 10 8
 wait 500
+key /
+text photo
+wait 300
+dump shelf-photo.cells
+key escape
+key escape
+wait 200
+key /
+text pictures
+wait 300
+dump shelf-pictures.cells
+key escape
+key escape
+wait 200
+key /
+text qzxv
+wait 300
+dump shelf-nothing.cells
+key escape
+key escape
+wait 200
 key /
 text Progress
 key enter

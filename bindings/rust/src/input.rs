@@ -16,6 +16,10 @@ pub enum Input<'text> {
     PointerCancel(raw::ArgandPointerCancel),
     HostCancel(raw::ArgandCancelReason),
     Resize(Size),
+    /// Copy or cut what is selected in the focus, or select all, as a menu asks for it. Consumed when used.
+    Copy,
+    Cut,
+    SelectAll,
 }
 
 impl Input<'_> {
@@ -34,6 +38,9 @@ impl Input<'_> {
             }
             Self::HostCancel(reason) => (raw::ARGAND_EVENT_HOST_CANCEL, Data { reason }),
             Self::Resize(resize) => (raw::ARGAND_EVENT_RESIZE, Data { resize }),
+            Self::Copy => (raw::ARGAND_EVENT_COPY, Data { reason: 0 }),
+            Self::Cut => (raw::ARGAND_EVENT_CUT, Data { reason: 0 }),
+            Self::SelectAll => (raw::ARGAND_EVENT_SELECT_ALL, Data { reason: 0 }),
         };
         let key_text = match self {
             Self::Key { text, .. } => bytes(text),
@@ -50,6 +57,8 @@ impl Input<'_> {
 pub struct DispatchPolicy<'keys> {
     pub reserved: &'keys [raw::ArgandKeyChord],
     pub traverse_focus: bool,
+    /// The copy, cut and select-all keys work where no component uses them.
+    pub clipboard: bool,
 }
 
 impl DispatchPolicy<'_> {
@@ -58,6 +67,7 @@ impl DispatchPolicy<'_> {
             reserved: self.reserved.as_ptr(),
             reserved_count: self.reserved.len(),
             traverse_focus: self.traverse_focus,
+            clipboard: self.clipboard,
         }
     }
 }

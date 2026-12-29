@@ -1,0 +1,77 @@
+# size 120x36
+# args --tab off --focus-mark strong
+# The three settings of the keyboard, begun with on the command line and changed in the menu while Argand Stage runs:
+# with tab off, Tab is on nothing; with it on again it is, and each choice of the mark is the next one's neighbour. The size of
+# a named key for a finger goes round in the same way.
+wait 300
+key tab
+wait 200
+stop off.stop
+key escape
+wait 200
+key m
+wait 300
+dump menu-off.cells
+click-on @top=3 tab key
+wait 200
+dump menu-on.cells
+key escape
+wait 200
+key tab
+wait 200
+stop on.stop
+dump strong.cells
+key m
+wait 300
+click-on @top=3 tab mark
+wait 200
+dump menu-fill.cells
+key escape
+wait 200
+key tab
+wait 200
+stop fill.stop
+dump fill.cells
+key m
+wait 300
+click-on @top=3 tab mark
+wait 200
+dump menu-none.cells
+key escape
+wait 200
+key tab
+wait 200
+stop none.stop
+dump none.cells
+key m
+wait 300
+click-on @top=3 tab mark
+wait 200
+dump menu-calm.cells
+key escape
+wait 200
+key tab
+wait 200
+stop calm.stop
+dump calm.cells
+key escape
+wait 200
+key m
+wait 300
+click-on @top=3 tab mark
+wait 200
+dump menu-strong.cells
+click-on @top=3 finger
+wait 200
+dump menu-finger-64.cells
+click-on @top=3 finger
+wait 200
+dump menu-finger-88.cells
+click-on @top=3 finger
+wait 200
+dump menu-finger-1.cells
+click-on @top=3 finger
+wait 200
+dump menu-finger-44.cells
+click-on @top=3 finger
+wait 200

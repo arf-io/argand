@@ -203,6 +203,17 @@ static void view(void)
     OK(publish(tree,2200000));
     OK(argand_graph_scene_positions(tree,node,&positions,NULL));
     CHECK(positions[0].y > positions[1].y);
+    /* Every easing the library has moves the graph and its focus. */
+    for (int e = ARGAND_LINEAR; e <= ARGAND_SPRING; ++e) {
+        options.easing = options.focus.easing = (ArgandEasing)e;
+        OK(argand_graph_scene_set(tree,node,&options));
+    }
+    options.easing = (ArgandEasing)-1;
+    CHECK(argand_graph_scene_set(tree,node,&options) == ARGAND_RESULT_INVALID_ARGUMENT);
+    options.easing = ARGAND_LINEAR;
+    options.focus.easing = (ArgandEasing)1000;
+    CHECK(argand_graph_scene_set(tree,node,&options) == ARGAND_RESULT_INVALID_ARGUMENT);
+    options.focus.easing = ARGAND_LINEAR;
     edges[0].edge.target = 42;
     CHECK(argand_graph_scene_set(tree,node,&options) == ARGAND_RESULT_INVALID_ARGUMENT);
     argand_tree_destroy(tree);
@@ -447,8 +458,253 @@ static void many_nodes(void)
     calls = 0; /* The cards restyled here are not the next test's. */
 }
 
+/* Two nodes far from each other on one height, with one edge of their own look. The camera is above the middle. */
+typedef struct Looks { ArgandGraphSceneNode nodes[4]; ArgandGraphSceneEdge edges[3]; ArgandGraphSceneOptions options; } Looks;
+static const ArgandCellSize looks_size = {60,24};
+
+static void looks(Looks *l, size_t edges)
+{
+    static const ArgandGraphSceneRow row = {.text={"n",1},.color={200,200,200,255}};
+    *l = (Looks){.nodes={{.node={.id=1,.position={-20,0,0}}},{.node={.id=2,.position={20,0,0}}},{.node={.id=3,.position={0,12,0}}},{.node={.id=4,.position={0,-12,0}}}}};
+    for (size_t i = 0; i < 4; ++i) l->nodes[i].card = (ArgandGraphSceneCard){.rows=&row,.row_count=1};
+    l->edges[0] = (ArgandGraphSceneEdge){.edge={.source=1,.target=2},.color={90,120,200,255}};
+    l->edges[1] = (ArgandGraphSceneEdge){.edge={.source=3,.target=4},.color={200,90,90,255}};
+    l->options = (ArgandGraphSceneOptions){.nodes=l->nodes,.node_count=4,.edges=l->edges,.edge_count=edges,.fixed=true,.background={0,0,0,255},
+        .view={.position={0,0,60},.right={1,0,0},.up={0,1,0},.forward={0,0,-1},.center={60,48},.focal=120,.scale=1,.near_plane=1,.far_plane=500},
+        .edge_tag={.owner=100,.role=ARGAND_LAYER_DETAIL,.priority=2,.sampling=ARGAND_GLYPHS_BRAILLE}};
+}
+
+static ArgandTree *shown(const Looks *l, ArgandTimeUs now, ArgandMotionPolicy motion, ArgandNodeId *view)
+{
+    ArgandTree *tree;
+    OK(argand_tree_create(NULL,&tree));
+    OK(argand_graph_scene_mount(tree,(ArgandNodeId){0},(ArgandMountOptions){0},&l->options,view));
+    OK(argand_tree_tick(tree,now,motion));
+    OK(argand_tree_publish(tree,looks_size));
+    return tree;
+}
+
+/* The dots of the braille characters of one column of cells. */
+static unsigned dots_down(const ArgandTree *tree, int32_t x)
+{
+    unsigned dots = 0;
+    for (int32_t y = 0; y < (int32_t)looks_size.rows; ++y) {
+        ArgandCellView cell;
+        OK(argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){x,y},&cell));
+        const unsigned char *g = (const unsigned char *)cell.glyph.data;
+        if (cell.glyph.count != 3 || g[0] != 0xe2 || (g[1]&0xfc) != 0xa0) continue;
+        for (unsigned bits = (g[1]&3u)<<6|(g[2]&0x3fu); bits; bits &= bits-1) ++dots;
+    }
+    return dots;
+}
+
+static int32_t find_text(const ArgandTree *tree, int32_t y, const char *words)
+{
+    for (int32_t x = 0; x < (int32_t)looks_size.columns; ++x) {
+        size_t n = 0;
+        ArgandCellView cell;
+        while (words[n] && argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){x+(int32_t)n,y},&cell) == ARGAND_RESULT_OK &&
+               cell.glyph.count == 1 && cell.glyph.data[0] == words[n]) ++n;
+        if (!words[n]) return x;
+    }
+    return -1;
+}
+
+static bool same_ink(ArgandRgba a, ArgandRgba b) { return a.red == b.red && a.green == b.green && a.blue == b.blue; }
+
+/* The columns of the middle row in which a color is drawn: first and last, or -1. */
+static void lit_columns(const ArgandTree *tree, ArgandRgba color, int32_t out[2])
+{
+    out[0] = out[1] = -1;
+    for (int32_t x = 0; x < (int32_t)looks_size.columns; ++x) {
+        ArgandCellView cell;
+        OK(argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){x,12},&cell));
+        if (!same_ink(cell.style.foreground,color)) continue;
+        if (out[0] < 0) out[0] = x;
+        out[1] = x;
+    }
+}
+
+static void edge_width(void)
+{
+    ArgandNodeId view;
+    Looks l;
+    for (unsigned width = 0; width <= 5; ++width) {
+        looks(&l,1);
+        l.edges[0].width = width;
+        ArgandTree *tree = shown(&l,0,ARGAND_MOTION_FULL,&view);
+        CHECK(dots_down(tree,20) == 2*(width ? width : 1));     /* Across a level line, in the two columns of a cell. */
+        argand_tree_destroy(tree);
+        /* As wide where the line stands upright: it is samples that count, so in the columns. */
+        looks(&l,2);
+        l.options.edges = &l.edges[1];
+        l.options.edge_count = 1;
+        l.edges[1].width = width;
+        tree = shown(&l,0,ARGAND_MOTION_FULL,&view);
+        unsigned most = 0;
+        for (int32_t x = 0; x < (int32_t)looks_size.columns; ++x) most += dots_down(tree,x);
+        /* The cards at its ends are one cell wide, and hide two of the lines there. */
+        CHECK(most >= 44*(width ? width : 1) && most <= 49*(width ? width : 1));
+        argand_tree_destroy(tree);
+    }
+    /* A line toward the camera has no side; and one that goes through behind it is drawn as far as it is seen. */
+    looks(&l,1);
+    l.edges[0].width = 4;
+    l.nodes[0].node.position = (ArgandVec3){0,0,-20};
+    l.nodes[1].node.position = (ArgandVec3){0,0,20};
+    argand_tree_destroy(shown(&l,0,ARGAND_MOTION_FULL,&view));
+    l.nodes[1].node.position = (ArgandVec3){10,0,90};
+    ArgandTree *tree = shown(&l,0,ARGAND_MOTION_FULL,&view);
+    CHECK(dots_down(tree,45) == 8);
+    argand_tree_destroy(tree);
+}
+
+static void edge_label(void)
+{
+    ArgandNodeId view;
+    ArgandGraphSceneHit hit;
+    Looks l;
+    looks(&l,2);
+    l.edges[0].label = (ArgandByteView){"across",6};
+    l.edges[0].opacity = .3;
+    l.edges[1].label = (ArgandByteView){"down",4};
+    l.edges[1].label_color = (ArgandRgba){10,250,20,255};
+    ArgandTree *tree = shown(&l,0,ARGAND_MOTION_FULL,&view);
+    /* The first has the middle; the other, which crosses it there, goes a third of the way along its own. */
+    const int32_t x = find_text(tree,12,"across");
+    CHECK(x == 27);
+    ArgandCellView cell;
+    OK(argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){x,12},&cell));
+    CHECK(same_ink(cell.style.foreground,l.edges[0].color));    /* Not as faint as its line. */
+    for (int32_t side = -1; side <= 6; side += 7) {             /* A cell of air on either side. */
+        OK(argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){x+side,12},&cell));
+        CHECK(cell.glyph.count == 1 && cell.glyph.data[0] == ' ');
+        OK(argand_graph_scene_hit(tree,view,(ArgandCellPoint){x+side,12},&hit));
+        CHECK(hit.kind == ARGAND_GRAPH_HIT_EDGE && hit.id == 1);
+    }
+    int32_t row = 0;
+    while (row < 12 && find_text(tree,row,"down") < 0) ++row;
+    CHECK(row > 4 && row < 12);
+    OK(argand_frame_cell(argand_tree_frame(tree),(ArgandCellPoint){find_text(tree,row,"down"),row},&cell));
+    CHECK(same_ink(cell.style.foreground,l.edges[1].label_color));
+    OK(argand_graph_scene_hit(tree,view,(ArgandCellPoint){find_text(tree,row,"down"),row},&hit));
+    CHECK(hit.kind == ARGAND_GRAPH_HIT_EDGE && hit.id == 2);
+    argand_tree_destroy(tree);
+    /* The wider edge chooses first. */
+    l.edges[1].width = 3;
+    tree = shown(&l,0,ARGAND_MOTION_FULL,&view);
+    CHECK(find_text(tree,12,"down") == 28 && find_text(tree,12,"across") > 0 && find_text(tree,12,"across") != 27);
+    argand_tree_destroy(tree);
+    /* A card in the middle: a third of the way. Cards everywhere, or no room for the words: nowhere. */
+    looks(&l,1);
+    l.edges[0].label = (ArgandByteView){"across",6};
+    l.nodes[2].node.position = (ArgandVec3){0,0,0};
+    tree = shown(&l,0,ARGAND_MOTION_FULL,&view);
+    CHECK(find_text(tree,12,"across") >= 0 && find_text(tree,12,"across") < 24);
+    argand_tree_destroy(tree);
+    l.nodes[2].card.min_columns = 40;
+    tree = shown(&l,0,ARGAND_MOTION_FULL,&view);
+    CHECK(find_text(tree,12,"across") < 0);
+    argand_tree_destroy(tree);
+    looks(&l,1);
+    l.edges[0].label = (ArgandByteView){"words that are longer than the whole of the view is wide, and so stay away",73};
+    tree = shown(&l,0,ARGAND_MOTION_FULL,&view);
+    CHECK(find_text(tree,12,"words") < 0);
+    argand_tree_destroy(tree);
+}
+
+static void edge_light(void)
+{
+    const ArgandRgba yellow = {250,240,40,255};
+    ArgandNodeId view;
+    Looks l;
+    looks(&l,1);
+    l.edges[0].pulse_us = 1000000;
+    l.edges[0].pulse_color = yellow;
+    ArgandTree *tree = shown(&l,0,ARGAND_MOTION_FULL,&view);
+    int32_t last[2] = {-1,-1};
+    for (unsigned i = 1; i < 10; ++i) {
+        CHECK(argand_tree_next_update(tree).scheduled);
+        OK(argand_tree_tick(tree,i*100000,ARGAND_MOTION_FULL));
+        CHECK(argand_tree_pending(tree) == ARGAND_INVALIDATE_PAINT);
+        OK(argand_tree_publish(tree,looks_size));
+        int32_t at[2];
+        lit_columns(tree,yellow,at);
+        CHECK(at[0] >= 10 && at[1] >= at[0] && at[1]-at[0] <= 7 && at[1] <= 50);
+        CHECK(at[0] > last[0] || i == 1 || at[1] > last[1]);
+        last[0] = at[0];
+        last[1] = at[1];
+        CHECK(dots_down(tree,at[0]) == 2);                      /* The light is the line, not a second one on it. */
+    }
+    /* Reduced motion: one more picture without the light, and rest. */
+    OK(argand_tree_tick(tree,950000,ARGAND_MOTION_REDUCED));
+    CHECK(argand_tree_pending(tree) == ARGAND_INVALIDATE_PAINT && !argand_tree_next_update(tree).scheduled);
+    OK(argand_tree_publish(tree,looks_size));
+    lit_columns(tree,yellow,last);
+    CHECK(last[0] < 0);
+    argand_tree_destroy(tree);
+    /* Half a way ahead; and white where no color is given. */
+    l.edges[0].pulse_phase = .5;
+    l.edges[0].pulse_color = (ArgandRgba){0};
+    tree = shown(&l,0,ARGAND_MOTION_FULL,&view);
+    lit_columns(tree,(ArgandRgba){255,255,255,255},last);
+    CHECK(last[0] > 24 && last[1] < 36);
+    argand_tree_destroy(tree);
+}
+
+static void edge_refused(void)
+{
+    ArgandTree *tree;
+    ArgandNodeId view = {0};
+    OK(argand_tree_create(NULL,&tree));
+    const ArgandGraphSceneEdge wrong[] = {{.width=-1},{.width=33},{.width=NAN},{.label={NULL,3}},{.pulse_phase=1.5},{.pulse_phase=-.1},{.pulse_phase=NAN}};
+    for (size_t i = 0; i < sizeof(wrong)/sizeof(*wrong); ++i) {
+        Looks l;
+        looks(&l,1);
+        const ArgandGraphSpatialEdge ends = l.edges[0].edge;
+        l.edges[0] = wrong[i];
+        l.edges[0].edge = ends;
+        CHECK(argand_graph_scene_mount(tree,(ArgandNodeId){0},(ArgandMountOptions){0},&l.options,&view) == ARGAND_RESULT_INVALID_ARGUMENT);
+        CHECK(!view.tree);
+    }
+    argand_tree_destroy(tree);
+}
+
+/* The tick at which a motion is over asks for the picture of its end: a program that publishes only what is pending gets it. */
+static void last_frame(void)
+{
+    const ArgandGraphSceneNode node = {.node={.id=1,.position={20,0,0}},.from={-20,0,0}};
+    const ArgandGraphSceneOptions options = {.nodes=&node,.node_count=1,.fixed=true,.transition_us=1000000};
+    for (int reduced = 0; reduced < 2; ++reduced) {
+        ArgandTree *tree;
+        ArgandNodeId view;
+        CHECK(argand_tree_create(NULL,&tree) == ARGAND_RESULT_OK);
+        CHECK(argand_graph_scene_mount(tree,(ArgandNodeId){0},(ArgandMountOptions){0},&options,&view) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_tick(tree,0,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_publish(tree,(ArgandCellSize){40,10}) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_tick(tree,500000,ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_pending(tree) == ARGAND_INVALIDATE_PAINT);
+        CHECK(argand_tree_publish(tree,(ArgandCellSize){40,10}) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_tick(tree,reduced ? 600000 : 1500000,reduced ? ARGAND_MOTION_REDUCED : ARGAND_MOTION_FULL) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_pending(tree) == ARGAND_INVALIDATE_PAINT);
+        CHECK(argand_tree_publish(tree,(ArgandCellSize){40,10}) == ARGAND_RESULT_OK);
+        const ArgandVec3 *positions;
+        CHECK(argand_graph_scene_positions(tree,view,&positions,NULL) == ARGAND_RESULT_OK && positions[0].x == 20);
+        /* And then it rests. */
+        CHECK(!argand_tree_next_update(tree).scheduled);
+        CHECK(argand_tree_tick(tree,2000000,ARGAND_MOTION_REDUCED) == ARGAND_RESULT_OK);
+        CHECK(argand_tree_pending(tree) == ARGAND_INVALIDATE_NONE);
+        argand_tree_destroy(tree);
+    }
+}
+
 int main(void)
 {
+    edge_width();
+    edge_label();
+    edge_light();
+    edge_refused();
+    last_frame();
     cards();
     many_nodes();
     scene_rows();

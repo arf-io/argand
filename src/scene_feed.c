@@ -4,6 +4,7 @@
 #include <argand/text.h>
 
 #include "heap_internal.h"
+#include "scene_internal.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -37,6 +38,7 @@ typedef struct Live {
 struct ArgandSceneFeeds {
     ArgandAllocator allocator;
     ArgandSceneFeedOptions options;
+    ArgandTimeUs ahead;           /* of the time run is called with: what the clock shows besides */
     Live *feed;
     size_t count;
     char error[300];
@@ -179,9 +181,10 @@ static bool read_entry(ArgandSceneFeeds *feeds, const ArgandJson *json, uint32_t
     return true;
 }
 
-ArgandResult argand_scene_feeds_create(const ArgandAllocator *allocator, ArgandByteView text, const ArgandSceneFeedOptions *options, ArgandSceneFeeds **out)
+ArgandResult scene_feeds_read(const ArgandAllocator *allocator, ArgandByteView text, const ArgandSceneFeedOptions *options, ArgandSceneFeeds **out, size_t *bad)
 {
     ArgandAllocator a;
+    if (bad) *bad = SIZE_MAX;
     if (!out || (!text.data && text.count) || !argand_allocator_get(allocator, &a)) return ARGAND_RESULT_INVALID_ARGUMENT;
     *out = NULL;
     ArgandJson *json = NULL;
@@ -202,12 +205,21 @@ ArgandResult argand_scene_feeds_create(const ArgandAllocator *allocator, ArgandB
         Live *f = &feeds->feed[feeds->count];
         const bool ok = read_entry(feeds, json, at, f, feeds->count);
         ++feeds->count;
-        if (!ok) { r = ARGAND_RESULT_INVALID_ARGUMENT; break; }
+        if (!ok) {
+            if (bad) *bad = feeds->count - 1;
+            r = ARGAND_RESULT_INVALID_ARGUMENT;
+            break;
+        }
     }
     argand_json_destroy(json);
     if (r) { argand_scene_feeds_destroy(feeds); return r; }
     *out = feeds;
     return ARGAND_RESULT_OK;
+}
+
+ArgandResult argand_scene_feeds_create(const ArgandAllocator *allocator, ArgandByteView text, const ArgandSceneFeedOptions *options, ArgandSceneFeeds **out)
+{
+    return scene_feeds_read(allocator, text, options, out, NULL);
 }
 
 void argand_scene_feeds_destroy(ArgandSceneFeeds *feeds)
@@ -314,7 +326,7 @@ static void clock_text(const ArgandSceneFeeds *feeds, const Live *f, ArgandTimeU
     memset(&parts, 0, sizeof parts);
     {
         /* Civil time from days since 1970, without the C library's clock or zone. */
-        const int64_t total = feeds->options.wall_seconds + feeds->options.utc_offset_seconds + (int64_t)(now / 1000000);
+        const int64_t total = feeds->options.wall_seconds + feeds->options.utc_offset_seconds + (int64_t)((now + feeds->ahead) / 1000000);
         int64_t days = total / 86400, seconds = total % 86400;
         if (seconds < 0) { seconds += 86400; --days; }
         parts.tm_hour = (int)(seconds / 3600);
@@ -473,6 +485,15 @@ static ArgandResult send(ArgandSceneFeeds *feeds, Live *f, ArgandScene *scene, A
         if (r != ARGAND_RESULT_OK) argand_heap_free(&feeds->allocator, value);
     }
     return r;
+}
+
+void scene_feeds_clock(ArgandSceneFeeds *feeds, const ArgandSceneFeedOptions *clock, ArgandTimeUs ahead)
+{
+    if (feeds->ahead == ahead && feeds->options.wall_seconds == clock->wall_seconds && feeds->options.utc_offset_seconds == clock->utc_offset_seconds) return;
+    feeds->options = *clock;
+    feeds->ahead = ahead;
+    /* What a clock shows is wrong now, however long its interval is. */
+    for (size_t i = 0; i < feeds->count; ++i) if (feeds->feed[i].source == CLOCK) feeds->feed[i].next = feeds->feed[i].last;
 }
 
 ArgandResult argand_scene_feeds_run(ArgandSceneFeeds *feeds, ArgandScene *scene, ArgandTimeUs now)

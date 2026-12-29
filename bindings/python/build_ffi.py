@@ -21,6 +21,7 @@ OPTIONAL_HEADERS = {
     "spatial_mesh.h": "spatial",
     "spatial_surface.h": "spatial",
     "model_view.h": "spatial",
+    "pins.h": "spatial",
     "camera_rig.h": "spatial",
     "backdrop.h": "spatial",
     "layer_raster.h": "spatial",
@@ -37,7 +38,7 @@ OPTIONAL_HEADERS = {
     "simulation_view.h": "simulation",
 }
 OBJECT_MACRO = re.compile(r"^#\s*define\s+(ARGAND_[A-Z0-9_]+)\s+(\S.*?)\s*(?:/\*.*)?$")
-FLOAT_LITERAL = re.compile(r"^[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?$")
+FLOAT_LITERAL = re.compile(r"^(?:[0-9]*\.[0-9]+(?:[eE][-+]?[0-9]+)?|[0-9]+[eE][-+]?[0-9]+)$")
 C_LINE_MARKER = re.compile(r'^#\s*(?:line\s+)?\d+\s+"([^"]+)"')
 # Every callback signature the typed wrappers implement in Python. Each one
 # takes the record's `void *` user value first, a handle on the Python
@@ -51,6 +52,8 @@ BRIDGE = {
     ArgandResult argand_py_paint(const void *, ArgandPaintContext *, ArgandCellSize);
     ArgandResult argand_py_event(void *, ArgandEventContext *, const ArgandEvent *, ArgandEventReply *);
     void argand_py_dispose(void *);
+    ArgandResult argand_py_output(void *, ArgandByteView);
+    bool argand_py_focus_reveal(void *, const ArgandFocusReveal *, int32_t *);
     ArgandResult argand_py_hook_glyph(void *, ArgandPaintCell *, bool *);
     ArgandResult argand_py_hook_fill(void *, ArgandPaintFill *, bool *);
     ArgandResult argand_py_hook_before(void *, ArgandPaintContext *, ArgandCellSize);
@@ -92,6 +95,7 @@ BRIDGE = {
     void argand_py_scene_destroy(void *);
     ArgandResult argand_py_scene_make(void *, const ArgandSceneArgs *, const ArgandJson *, uint32_t, void **);
     void argand_py_scene_release(void *, void *);
+    ArgandResult argand_py_project_prepare(void *, ArgandScene *, const char *);
 """,
     "spatial": """
     ArgandResult argand_py_fragment_shade(void *, const ArgandSpatialFragment *, ArgandRgba *);

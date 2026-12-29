@@ -3,7 +3,8 @@
 import unittest
 
 from argand import Input, NativeError, Tree
-from argand.color import ColorSpace, GamutPolicy, SpaceColor, color_channels, color_space_name, parse_color, parse_color_space
+from argand.color import (ColorSpace, GamutPolicy, SpaceColor, color_channels, color_contrast, color_space_name, colors_apart,
+                          parse_color, parse_color_space)
 from argand.color_picker import ColorPickerOptions, PaletteSets, PickerChange, PickerForm, PickerPart, PickerWord, picker_word
 from argand.controls import PanelOptions
 from argand.palettes import (ColorMap, GlyphStyle, NamedPalette, PagePalette, page_palette, page_palettes, shipped_palette,
@@ -34,14 +35,31 @@ class ColorWordTests(unittest.TestCase):
             parse_color("sea")
         self.assertEqual(refused.exception.code, lib.ARGAND_RESULT_INVALID_ARGUMENT)
 
+    def test_colors_apart(self):
+        four = [(112, 179, 247, 255), (222, 160, 82, 255), (225, 143, 198, 255), (97, 197, 148, 255)]
+        self.assertEqual(colors_apart(4), four)
+        self.assertEqual(colors_apart(9)[:4], four)
+        paper = (250, 248, 240)
+        made = colors_apart(3, ground=paper, contrast=4.5, turn=90)
+        self.assertEqual(made[0], (142, 86, 124, 255))
+        self.assertTrue(all(color_contrast(color, paper) >= 4.5 for color in made))
+        self.assertAlmostEqual(color_contrast(0, 0xFFFFFF), 21)
+        self.assertEqual(colors_apart(0), [])
+        with self.assertRaises(NativeError) as refused:
+            colors_apart(2, ground=(118, 118, 118), contrast=7)
+        self.assertEqual(refused.exception.code, lib.ARGAND_RESULT_OUT_OF_RANGE)
+        with self.assertRaises(NativeError):
+            colors_apart(2, lightness=2)
+
     def test_spaces_and_channels(self):
-        for space in ColorSpace:
+        for space in set(ColorSpace) - {ColorSpace.DEFAULT}:
             self.assertEqual(parse_color_space(color_space_name(space)), space)
         hue = color_channels(ColorSpace.OKLCH)[2]
         self.assertEqual((hue.name, hue.maximum, hue.turns), ("hue", 360.0, True))
         self.assertEqual(len(color_channels(ColorSpace.CMYK)), 4)
-        with self.assertRaises(ValueError):
-            color_space_name(9)
+        for no_space in (ColorSpace.DEFAULT, 9):
+            with self.assertRaises(ValueError):
+                color_space_name(no_space)
 
 
 class PaletteTests(unittest.TestCase):

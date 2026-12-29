@@ -510,7 +510,7 @@ fn a_click_becomes_an_element_event_and_snapshots_resume_and_seek() {
         button: raw::ARGAND_BUTTON_PRIMARY,
         pressed,
         has_position: true,
-        modifiers: 0,
+        ..Default::default()
     };
     scene
         .dispatch(
@@ -952,4 +952,76 @@ fn live_data_runs_on_a_pinned_clock_and_refuses_bad_lists() {
             "{bad} was not refused"
         );
     }
+}
+
+#[test]
+fn a_part_that_nobody_sees_is_named() {
+    let mut scene = fresh();
+    scene.command(r##"[{"op":"box","id":"page","kind":"column"},{"op":"label","id":"ghost","parent":"page","text":"boo","foreground":"#00000000"},{"op":"label","id":"seen","parent":"page","text":"here","foreground":"#ffffff"}]"##).unwrap();
+    scene.render(SIZE).unwrap();
+    assert_eq!(
+        scene.blank().unwrap(),
+        r#"[{"id":"ghost","op":"label","why":"nothing-drawn","bounds":[0,0,3,1]}]"#
+    );
+    scene.command(r##"{"op":"label","id":"ghost","foreground":"#ffffff"}"##).unwrap();
+    scene.render(SIZE).unwrap();
+    assert_eq!(scene.blank().unwrap(), "[]");
+}
+
+#[test]
+fn a_host_may_sleep_between_two_changes() {
+    let mut scene = built();
+    let motion = raw::ARGAND_MOTION_FULL;
+    scene.advance(1_000, motion).unwrap();
+    assert!(scene.frame().is_none());
+    assert_ne!(scene.pending(), raw::ARGAND_INVALIDATE_NONE);
+    scene.render(SIZE).unwrap();
+    assert_eq!(scene.pending(), raw::ARGAND_INVALIDATE_NONE);
+    assert_eq!(scene.damage().unwrap().generation, 1);
+    assert!(scene.frame().unwrap().rows()[0].starts_with("name=lamp"));
+    assert_eq!(scene.next_update(), None);
+    scene
+        .command(r#"{"op":"schedule","id":7,"atUs":500000,"command":{"op":"set","path":"/name","value":"late"}}"#)
+        .unwrap();
+    assert_eq!(scene.next_update(), Some(500_000));
+    scene.advance(500_000, motion).unwrap();
+    scene.render(SIZE).unwrap();
+    assert_eq!(scene.damage().unwrap().generation, 2);
+    assert!(scene.frame().unwrap().rows()[0].starts_with("name=late"));
+    assert_eq!(scene.next_update(), None);
+}
+
+#[test]
+fn tab_comes_into_a_scene_and_goes_out_of_it() {
+    let mut scene = built();
+    scene.advance(1_000, raw::ARGAND_MOTION_FULL).unwrap();
+    let leaves = argand::FocusOptions {
+        leaves: true,
+        ..scene.focus_options()
+    };
+    scene.set_focus_options(&leaves).unwrap();
+    assert!(scene.focus_options().leaves);
+    scene.render(SIZE).unwrap();
+    scene.focus_outside().unwrap();
+    let tab = |scene: &mut Scene| {
+        let key = raw::ArgandKeyInput {
+            key: raw::ARGAND_KEY_TAB,
+            modifiers: 0,
+            state: raw::ARGAND_KEY_PRESS,
+            place: 0,
+        };
+        let policy = DispatchPolicy {
+            traverse_focus: true,
+            ..Default::default()
+        };
+        let done = scene
+            .dispatch(1_000, Input::Key { key, text: "" }, policy)
+            .unwrap();
+        done.consumed
+    };
+    assert!(tab(&mut scene));
+    assert!(scene.focus_by_key());
+    assert!(!scene.takes_text().unwrap());
+    assert!(scene.tab_leaves(false).unwrap());
+    assert!(!tab(&mut scene));
 }

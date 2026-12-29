@@ -1,0 +1,1 @@
+text "of view. The view shows three\nrows of a longer text, and the\noffset can be keyed."

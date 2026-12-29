@@ -8,9 +8,9 @@
 
 struct ArgandHull {
     ArgandAllocator allocator;
-    size_t vertex_count, triangle_count;
-    ArgandVec3 vertices[ARGAND_HULL_MAX_VERTICES];
-    ArgandHullTriangle triangles[ARGAND_HULL_MAX_TRIANGLES];
+    size_t bytes, vertex_count, triangle_count;
+    ArgandVec3 *vertices;          /* Both after the record, in its own block. */
+    ArgandHullTriangle *triangles;
     ArgandVec3 origin; /* Exact shift applied before clipping. */
     ArgandSpatialExact six_volume;
     double volume;

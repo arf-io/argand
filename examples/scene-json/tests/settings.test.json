@@ -1,0 +1,14 @@
+{"scene": "settings.json", "steps": [
+  {"see": "nothing saved yet", "in": "status"},
+  {"click": "name"},
+  {"text": "Ada"},
+  {"see": "Ada", "in": "name"},
+  {"key": "tab"},
+  {"focus": "horn"},
+  {"click": "save"},
+  {"see": "saved, and the lamp is lit", "in": "status"},
+  {"value": "/saved", "is": 1},
+  {"wait": 500000},
+  {"unseen": "nothing saved yet"},
+  {"picture": "settings-saved"}
+]}

@@ -1,6 +1,6 @@
 #include "side.h"
 
-#if defined(AK_WEB_PAGE) || defined(__wasm__)
+#if defined(ARGAND_KIT_WEB_PAGE) || defined(__wasm__)
 
 bool side_give(Exhibit *exhibit, ArgandTimeUs now, ArgandCellSize size) { (void)exhibit; (void)now; (void)size; return false; }
 bool side_there(void) { return false; }
@@ -88,7 +88,7 @@ bool side_free(void)
 
 bool side_give(Exhibit *exhibit, ArgandTimeUs now, ArgandCellSize size)
 {
-    if (!side_free()) return false;
+    if (exhibit->pictures || !side_free()) return false;
     if (!exhibit->still_fresh) {
         ArgandFrame *picture = exhibit_picture(exhibit);
         if (!picture) return false;

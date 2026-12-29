@@ -3,6 +3,7 @@
 
 #include <argand/backdrop.h>
 #include <argand/scene.h>
+#include "inner_names.h"
 
 /* The backdrop layer table and its reader, shared by the scene ops of the
  * spatial library (backdrop, layer-view) and of the simulation library

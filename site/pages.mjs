@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {PALETTE, commandsOf, settings, slugOf} from './components.mjs';
 import {LANGUAGES} from './src/js/program.mjs';
 import {highlight} from './src/js/highlight.mjs';
+import {SIZES} from './src/js/letters.mjs';
 
 const SOURCE = 'https://github.com/arf-io/argand';
 // The SDK's version where it is set, so every page names the release it was built from.
@@ -35,7 +36,7 @@ export const DOCS = [
         {slug: 'scene', source: 'docs/SCENE.md', title: 'Scene documents', line: 'Build a whole screen by sending it JSON commands, then bring it to life by sending more.'},
         {slug: 'packs', source: 'docs/PACKS.md', title: 'Component packs', line: 'Finished gauges, prompts and titles to place by name, and how to write packs of your own.'},
         {slug: 'controls', source: 'docs/CONTROL-REFERENCE.md', title: 'Control reference', line: 'Buttons, choices, editors and the rest of the parts that answer back, with their keys.'},
-        {slug: 'text-recipes', source: 'docs/TEXT-RECIPES.md', title: 'Text effect recipes', line: 'Ways for a line of text to arrive, from a fade for each letter to the 36 named transitions.'},
+        {slug: 'text-recipes', source: 'docs/TEXT-RECIPES.md', title: 'Text effect recipes', line: 'Ways for a line of text to arrive, from a fade for each letter to the 52 named transitions.'},
         {slug: 'panel-recipes', source: 'docs/PANEL-RECIPES.md', title: 'Panel transition recipes', line: 'Slide a panel in, open it like an aperture, or take it apart and let the pieces go their own way.'},
     ]},
     {name: 'Languages', pages: [
@@ -69,9 +70,23 @@ export const DOCS = [
     ]},
     {name: 'By area', pages: [
         {slug: 'areas', source: 'docs/areas/README.md', title: 'Reference by area', line: 'One page for each part of the library, with its headers, options, example and tests.'},
-        {slug: 'text-transitions', source: 'docs/areas/text-transitions.md', title: 'Text transitions', line: 'Text that rains down, clatters like a station board or weaves itself together, in 36 named ways.'},
+        {slug: 'text-transitions', source: 'docs/areas/text-transitions.md', title: 'Text transitions', line: 'Text that rains down, clatters like a station board or weaves itself together, in 52 named ways.'},
         {slug: 'windows', source: 'docs/areas/windows.md', title: 'Windows', line: 'Windows that float, dock and stack, and 43 ways to open and close them, origami among them.'},
         {slug: 'widgets-and-prompts', source: 'docs/areas/widgets-and-prompts.md', title: 'Widgets and prompts', line: 'The stock widgets and prompts, and the skins, carets and typing effects to dress them in.'},
+        {slug: 'tables', source: 'docs/areas/tables.md', title: 'Tables', line: 'Headings that stay and sort, numbers that line up, and a hundred thousand rows without the wait.'},
+        {slug: 'lanes', source: 'docs/areas/lanes.md', title: 'Lanes over time', line: 'Who did what and when, a line for each, with marks to point at and a wheel to zoom with.'},
+        {slug: 'differences', source: 'docs/areas/differences.md', title: 'Differences', line: 'What became of a text, down to the word, with the quiet parts folded away until you ask.'},
+        {slug: 'terminals', source: 'docs/areas/terminal.md', title: 'A terminal', line: 'The screen of a program inside yours: its bytes go in, and every key you press comes out.'},
+        {slug: 'forms', source: 'docs/areas/forms.md', title: 'Forms', line: 'Fields with their rules, each error under its field, and nothing sent until all of it holds up.'},
+        {slug: 'code-and-markdown', source: 'docs/areas/markdown.md', title: 'Code and Markdown', line: 'Programs in color, and Markdown that is laid out while it is still arriving, letter by letter if need be.'},
+        {slug: 'keyboard', source: 'docs/areas/keyboard.md', title: 'Tab goes everywhere', line: 'Everything a click can reach, without a mouse, in a terminal, a browser and a window.'},
+        {slug: 'keys', source: 'docs/areas/keys.md', title: 'Keys that are down', line: 'Hold two keys and walk in a curve, on any keyboard layout, and stand still when you let go.'},
+        {slug: 'fingers', source: 'docs/areas/fingers.md', title: 'Fingers and gestures', line: 'Pull a map wider with two fingers, turn it and push it about, or move two sliders at once.'},
+        {slug: 'links-and-copy', source: 'docs/areas/links-and-copy.md', title: 'Links and copying', line: 'Words that open a page, and the copy keys everybody knows, in a terminal, a browser and a window.'},
+        {slug: 'reading', source: 'docs/areas/reading.md', title: 'What the screen says', line: 'The whole screen in words, from top to bottom, for ears, for tests and for anybody who asks.'},
+        {slug: 'letters', source: 'docs/areas/letters.md', title: 'Bold, italic, underlined, struck', line: 'Four marks that a letter can have, and what a terminal, a browser and a window make of them.'},
+        {slug: 'gradients', source: 'docs/areas/gradients.md', title: 'Gradients', line: 'Colours that run into one another, behind your words, on their letters or inside each cell, in a terminal of any age.'},
+        {slug: 'pictures', source: 'docs/areas/pictures.md', title: 'Pictures', line: 'Photographs, GIFs that play and pixel art, in real pixels where the terminal has them and in characters everywhere.'},
         {slug: 'plots', source: 'docs/areas/plots.md', title: 'Plots', line: 'Bars, pies, donuts, lines, scatter plots and very large digits, smoother than you would expect.'},
         {slug: 'graphs', source: 'docs/areas/graphs.md', title: 'Graphs', line: 'Bring the nodes and the edges, and have them laid out in layers, in rings or by force, flat or in 3D.'},
         {slug: 'spatial', source: 'docs/areas/spatial.md', title: 'Spatial and 3D', line: 'Cameras, meshes, projection and picking, and the rasterizer that turns 3D into characters.'},
@@ -82,6 +97,13 @@ export const DOCS = [
         {slug: 'simulation-view', source: 'docs/areas/simulation-view.md', title: 'Simulation view', line: 'A waterfall, its pool and a float that bobs on it, as one component that can be saved while it runs.'},
         {slug: 'assets', source: 'docs/areas/assets.md', title: 'Assets', line: 'TheDraw and TrueType lettering, ANSI art, named palettes and 24 materials to paint with.'},
         {slug: 'scenes', source: 'docs/areas/scenes.md', title: 'Declarative scenes', line: 'JSON commands, values, expressions, triggers and snapshots, with the headers behind them.'},
+        {slug: 'watch-and-test', source: 'docs/areas/scene-tests.md', title: 'Watch and test a screen', line: 'Save the file and see it at once, with what you typed still there. Then let a test press the buttons.'},
+        {slug: 'integer-core', source: 'docs/areas/integer.md', title: 'The integer core', line: 'The haze, the stars and 36 text transitions without floating point, for a kernel console or a boot menu.'},
+        {slug: 'web-host', source: 'docs/areas/web-host.md', title: 'Web host', line: 'Serve a screen to the browsers on your computer, by itself or beside the terminal it runs in.'},
+        {slug: 'gtk-host', source: 'docs/areas/gtk-host.md', title: 'GTK host', line: 'The same screen in a GTK 4 window, with its keys, pointer, wheel and resizing.'},
+        {slug: 'egui', source: 'docs/areas/egui.md', title: 'egui', line: 'A sunset in letters, as a widget in your egui program.'},
+        {slug: 'swift', source: 'docs/areas/swift.md', title: 'Swift', line: 'A storm in letters, as a view in your Mac program.'},
+        {slug: 'window-harness', source: 'docs/areas/window-harness.md', title: 'Window harness', line: 'One program in a terminal, in a window, in both at once, in browsers or nowhere at all.'},
         {slug: 'catalogue-screens', source: 'docs/areas/catalogue-screens.md', title: 'Catalogue screens', line: 'The flat command language of the catalogue, and the screens that are written in it.'},
     ]},
     {name: 'Contribute', pages: [
@@ -99,6 +121,7 @@ export const DOCS = [
         {slug: 'abi-changes', source: 'docs/ABI-3-CHANGES.md', title: 'Changes since the first release', line: 'Every identifier of the C interface that changed since Argand\'s first release, and what takes its place.'},
         {slug: 'packages', source: 'docs/PACKAGE-DEPENDENCIES.md', title: 'Package dependencies', line: 'Which part of the SDK uses which, and the CMake target each one is in.'},
         {slug: 'windows-host', source: 'docs/WINDOWS-HOST.md', title: 'Windows console host', line: 'Run a C program in a Windows console that it owns.'},
+        {slug: 'over-ssh', source: 'docs/OVER-SSH.md', title: 'Over SSH', line: 'Run a program on another machine and see it in the terminal you sit at: colours, characters, tmux and slow connections.'},
         {slug: 'binding-replay', source: 'tests/consumer/binding_replay/README.md', title: 'Binding replay test', line: 'One component tree, replayed in five languages, with every cell compared.'},
         {slug: 'windows-console-test', source: 'tests/consumer/windows_attached_console/README.md', title: 'Windows console test', line: 'A check, run by hand, that a live Windows console takes input and is restored afterwards.'},
         {slug: 'site', source: 'site/README.md', title: 'This site', line: 'How the website and its WebAssembly programs are built, tested and published.'},
@@ -167,11 +190,13 @@ ${lead}<a class="mark" href="${root}">ARGAND</a><span class="where">${e(where)}<
 // Whose it is: the first year, and the year the site is built in when that is a later one.
 const whose = (year = new Date().getUTCFullYear()) => `&copy; 2026${year > 2026 ? `&ndash;${year}` : ''} Damien Heiser and <a href="https://arf.io">Augment Research Foundry</a> (arf.io), with contributions by D.L.V.`;
 
-function footer(root) {
+// The front page draws its own (apps/front, STOP_FOOT). This one is there for who has it read aloud, comes to it with the
+// keyboard, or has no JavaScript (site.css, .told), and its places are in the part of the page that says what is drawn.
+function footer(root, places = true) {
     return `<footer class="site">
 <p class="built">Argand is built with Argand</p>
-<p><a href="${SOURCE}/releases/tag/Argand-v${VERSION}">Argand SDK ${VERSION}</a> &middot; Apache License 2.0 &middot; ${whose()} &middot; Headings in <a href="${root}licences/alfa-slab-one.txt">Alfa Slab One</a></p>
-<nav aria-label="Footer"><a href="${root}gallery/">Gallery</a><a href="${root}stage/">Argand Stage</a><a href="${root}docs/">Docs</a><a href="${root}catalogue/">Catalogue</a><a href="${root}workshop/">Workshop</a><a href="${SOURCE}">Source</a></nav>
+<p><a href="${SOURCE}/releases/tag/Argand-v${VERSION}">Argand SDK ${VERSION}</a> &middot; Apache License 2.0 &middot; ${whose()} &middot; Headings in <a href="${root}licences/alfa-slab-one.txt">Alfa Slab One</a></p>${places ? `
+<nav aria-label="Footer"><a href="${root}gallery/">Gallery</a><a href="${root}stage/">Argand Stage</a><a href="${root}docs/">Docs</a><a href="${root}catalogue/">Catalogue</a><a href="${root}workshop/">Workshop</a><a href="${SOURCE}">Source</a></nav>` : ''}
 </footer>`;
 }
 
@@ -209,19 +234,21 @@ export function home({story, feeds}) {
         const level = stop.chapter ? 2 : 3, open = stop.chapter ? `${i > 1 ? '</section>\n' : ''}<section id="${stop.chapter}" aria-labelledby="${stop.chapter}-h">\n` : '';
         let more = '';
         const doors = (...from) => `\n<ul>${story.ways.filter(w => from.includes(w.from)).map(w => `<li><a href="${w.url}">${e(w.label)}</a>: ${e(w.line)}</li>`).join('')}</ul>`;
-        if (stop.piece === 'studio') more = '\n<p><a href="stage/">Open Argand Stage</a></p>';
-        else if (stop.piece?.startsWith('parts/') && stop.kind === 'STOP_SCREEN') more = '\n<p><a href="docs/components/">All components, running, with their code</a></p>';
-        else if (stop.kind === 'STOP_SCREEN' && stop.piece !== 'front') more = `\n<p><a href="gallery/#${stop.piece}">${e(said(stop.heading))} in the Gallery</a></p>`;
-        if (stop.kind === 'STOP_CODE') more = `\n${feeds.map(f => `<div role="tabpanel" id="feed-${f.ext}" aria-label="${f.name}"><h3>${f.name}</h3><pre><code>${f.html}</code></pre></div>`).join('\n')}\n<p><a href="docs/bindings/">Compare the bindings</a></p>`;
+        if (stop.piece === 'studio') more = '\n<p class="alone"><a href="stage/">Open Argand Stage</a></p>';
+        else if (stop.piece?.startsWith('parts/') && stop.kind === 'STOP_SCREEN') more = '\n<p class="alone"><a href="docs/components/">All components, running, with their code</a></p>';
+        else if (stop.kind === 'STOP_SCREEN' && stop.piece !== 'front') more = `\n<p class="alone"><a href="gallery/#${stop.piece}">${e(said(stop.heading))} in the Gallery</a></p>`;
+        if (stop.kind === 'STOP_CODE') more = `\n${feeds.map(f => `<div role="tabpanel" id="feed-${f.ext}" aria-label="${f.name}"><h3>${f.name}</h3><pre><code>${f.html}</code></pre></div>`).join('\n')}\n<p class="alone"><a href="docs/bindings/">Compare the bindings</a></p>`;
         if (stop.kind === 'STOP_BUILD') more = `\n<pre><code>${story.build.map(e).join('\n')}</code></pre>`;
+        if (stop.kind === 'STOP_WHERE') more = doors('FROM_WHERE');
         if (stop.kind === 'STOP_PEOPLE') more = doors('FROM_PEOPLE');
         if (stop.kind === 'STOP_AGENTS') more = doors('FROM_SKILLS', 'FROM_GUIDES');
-        if (stop.kind === 'STOP_END') more = `${doors('FROM_END')}\n<p>${whose()}</p>`;
+        if (stop.kind === 'STOP_END') more = doors('FROM_END');
+        if (stop.kind === 'STOP_FOOT') more = doors('FROM_SITE', 'FROM_BOOKS', 'FROM_SOURCE');
         return `${open}<h${level}${stop.chapter ? ` id="${stop.chapter}-h"` : ''}>${e(said(stop.heading))}</h${level}>\n<p>${e(stop.text)}</p>${under(stop.sample)}${more}`;
     };
     const [top, ...rest] = story.stops;
     const body = `<div class="story">
-${stage('front', '', 'A terminal program that moves as you scroll: the word Argand over a desert at night, then drawing methods, running programs, the components, Argand Stage, code, a recorded build, and where to go next. The text that follows says the same. Up and Down move between stops, V changes the characters it is drawn with, Enter gives the keys to the program on screen and Escape takes them back.', 'A R G A N D')}
+${stage('front', '', 'A terminal program that moves as you scroll: the word Argand over a desert at night, then the places it runs in, drawing methods, running programs, the components, Argand Stage, code, a recorded build, and where to go next. The text that follows says the same. Up and Down move between stops, V changes the characters it is drawn with, Enter gives the keys to the program on screen and Escape takes them back.', 'A R G A N D')}
 </div>
 <main id="content" class="said">
 <h1>Argand</h1>
@@ -230,7 +257,7 @@ ${stage('front', '', 'A terminal program that moves as you scroll: the word Arga
 ${rest.map((stop, i) => part(stop, i + 1)).join('\n')}
 </section>
 </main>
-${footer('')}`;
+${footer('', false)}`;
     return shell({title: 'Argand: a playful terminal, with charts, 3D, weather and shaders in characters',
                   description: 'Fold windows like origami, let it snow behind a progress bar, fly a camera through the stars, all in terminal characters. A C library with bindings for Rust, Go, Python and TypeScript.',
                   root: '', path: '', body, ahead: true});
@@ -241,22 +268,23 @@ ${footer('')}`;
 const APPS = {
     gallery: {
         title: 'Argand Gallery', where: 'Gallery',
-        description: 'A hall of twelve terminal programs to walk through and play with, from a station board for imaginary towns to a radio that writes its own tunes. Made with Argand, running in your browser.',
-        label: 'The Argand Gallery. The arrow keys walk between exhibits, Enter opens one and Escape returns to the hall. F4 changes its characters and colours, C shows its code and Q leaves.',
-        attrs: 'data-keys="page" data-wheel="always" data-tab data-hash-exhibit data-quit="./" data-min-columns="96" data-min-rows="34"',
+        description: 'A hall of fifteen terminal programs to walk through and play with, from a station board for imaginary towns to a radio that writes its own tunes. Made with Argand, running in your browser.',
+        label: 'The Argand Gallery. The arrow keys walk between exhibits, Enter opens one and Escape returns to the hall. Tab goes to everything that can be clicked. F4 changes its characters and colours, C shows its code and Q leaves.',
+        attrs: 'data-keys="page" data-wheel="always" data-hash-exhibit data-quit="./" data-letters="letters" data-min-columns="72" data-min-rows="34"',
         poster: 'Loading the Gallery',
         notes: ({exhibits}) => `<p>The Gallery is a hall of ${exhibits.length} programs to play with, and the hall is a terminal program itself. Here you will find ${exhibits.join(', ')}. Walk between them with the arrow keys, press Enter to step into one and Escape to return to the hall. C shows the code behind an exhibit, so you can see how it was done, and Q goes back to the front page. F4 changes the characters an exhibit is drawn with and its colours, from a stock palette or one you mix yourself. Your browser keeps the choice.</p>`,
     },
     studio: {
         title: 'Argand Stage', where: 'Argand Stage',
         description: 'Build a terminal screen in the browser: place the parts, animate them on a timeline and export a program in C, Rust, Go, Python or TypeScript.',
-        label: 'The Argand Stage, with a shelf of parts, a stage to place them on, a panel of their settings and a timeline. Press the question mark for help.',
-        attrs: 'data-keys="page" data-wheel="always" data-tab data-tray="tray" data-models="model-file" data-min-columns="80" data-min-rows="24"',
+        label: 'The Argand Stage, with a shelf of parts, a stage to place them on, a panel of their settings and a timeline. Tab goes to everything that can be clicked. Press the question mark for help.',
+        attrs: 'data-keys="page" data-wheel="always" data-tray="tray" data-models="model-file" data-letters="letters" data-min-columns="72" data-min-rows="24"',
         poster: 'Loading Argand Stage',
         notes: () => '<p>Argand Stage is a terminal program for building terminal screens. Click a part on the shelf to place it in the middle of the stage. Open <strong>samples</strong> to start from one of six complete screens.</p>'
             + '<p>Save keeps a screen in this browser&rsquo;s library. Export downloads one zip file with the scene document and a program in each of C, Rust, Go, Python and TypeScript. Saved screens can be downloaded from the bottom right of the window.</p>'
             + '<p>To bring in a file, choose <strong>open a file</strong> at the bottom right or drop it on Argand Stage. Your files stay in your browser.</p>'
             + '<ul><li>A Wavefront OBJ file (up to 6 MiB) becomes a Model on the screen. The browser keeps it across reloads, and a saved screen carries it.</li>'
+            + '<li>A PNG, JPEG or GIF file (up to 6 MiB) becomes a Picture, and a GIF plays. A saved screen carries it.</li>'
             + '<li>A program in C, Rust, Go, Python or TypeScript (up to 16 MiB) is read and never run. Argand Stage opens the scene commands it finds, and the import sheet (press I) lists each line it could not read. A program that Argand Stage exported opens as its original project.</li>'
             + '<li>A screen saved as a .json file opens as a project.</li>'
             + '<li>A TheDraw font (.tdf) becomes a font of the screen. If a setting that asks for a file is selected, the file goes there.</li></ul>',
@@ -269,8 +297,11 @@ export function appPage(name, data) {
 ${stage(name, app.attrs, app.label, app.poster)}
 <div class="sr-only"><h1>${app.title}</h1>${app.notes(data)}<p><a href="../">Back to Argand</a></p></div>
 </main>
-<a class="way-out" href="../">&larr; argand</a>
-${name === 'studio' ? '<div class="tray" id="tray" aria-label="Files Argand Stage wrote" aria-live="polite"></div>\n<label class="models">open a file<input type="file" id="model-file" hidden></label>' : ''}`;
+<p class="letters-hint" id="letters-hint" role="status" hidden></p>
+<div class="app-bar">
+<label class="letters">letters <select id="letters" title="How large the letters are. Fitted: the whole program is in the window. Larger ones can take more than the window, which then moves over the program.">${SIZES.map(size => `<option>${size.id}</option>`).join('')}</select></label>
+${name === 'studio' ? '<label class="models">open a file<input type="file" id="model-file" hidden></label>\n' : ''}<a class="way-out" href="../">&larr; argand</a>
+</div>${name === 'studio' ? '\n<div class="tray" id="tray" aria-label="Files Argand Stage wrote" aria-live="polite"></div>' : ''}`;
     // Argand Stage fetches a TheDraw font a visitor picks from GitHub's raw file host; no other page reaches any host.
     return shell({title: app.title, description: app.description, root: '../', path: `${name}/`, body, bodyClass: 'app',
                   connect: name === 'studio' ? 'https://raw.githubusercontent.com' : ''});

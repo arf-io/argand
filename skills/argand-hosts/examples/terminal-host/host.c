@@ -157,6 +157,7 @@ static int run_terminal(App *app)
     argand_xterm256_palette(palette, ARGAND_XTERM256_COLORS);
     const ArgandPosixHostOptions options = {
         .input_fd = STDIN_FILENO, .output_fd = STDOUT_FILENO, .capabilities = report.capabilities,
+        .color_reason = report.color_reason, .ask_color = report.ask_color,
         .matte = {12, 13, 22, 255}, .palette = {palette, ARGAND_XTERM256_COLORS}, .motion = app->motion,
         .output_timeout_ms = 250, .alternate_screen = true, .hide_cursor = true, .report_focus = true,
         .catch_signals = true,

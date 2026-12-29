@@ -1,0 +1,5 @@
+image
+  list item "gateway", 1 of 4
+  list item "auth", 2 of 4
+  list item "orders", 3 of 4
+  list item "ledger", 4 of 4

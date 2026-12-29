@@ -4,7 +4,7 @@
 # detail pane (a follow feed); typing ERROR into the filter prompt leaves
 # only lines holding it in the tail (a log feed whose from is the prompt).
 wait 300
-key tab
+key f2
 wait 300
 dump logs-0.cells
 click-on @from=60 error.log

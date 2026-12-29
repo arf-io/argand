@@ -5,7 +5,7 @@ a lovely thing to try. You build the wheel yourself, once, and it carries the C
 library inside it. Beside it your programs need only `cffi`, which `pip`
 installs.
 
-Build the 0.3.0 wheel with an installed Argand 0.2 C SDK, CMake and a C compiler.
+Build the 0.6.0 wheel with an installed Argand C SDK of the same version, CMake and a C compiler.
 `ARGAND_SDK_PREFIX` says where that SDK is, and
 `ARGAND_PYTHON_COMPONENTS` which optional parts to take along: any of
 `posix_host`, `gpu`, `graph`, `spatial` and `simulation`, with commas between them.
@@ -35,7 +35,8 @@ macro of the installed headers is reachable through `argand.raw`.
 python -m unittest discover -s bindings/python/tests
 ```
 
-Run `python bindings/python/examples/signal_meter.py` and enter `+` or `-`
+In the environment made above, run
+`python bindings/python/examples/signal_meter.py` and enter `+` or `-`
 to change the level, or `q` to quit. The example uses the same installed
 package as any other application.
 `python bindings/python/examples/widget_looks.py` draws stock widgets
@@ -93,12 +94,13 @@ option and the getters read state back.
 | `skin` | glyph, ramp, pattern, border glyphs and control marks; `ControlStyle` |
 | `controls` | progress, scrollbar, cursor, wait, rule, panel (with a background shade), button, item, checkbox, list, radio and select |
 | `paint`, `shade`, `mix` | paint hooks (glyph, fill, before, after, replace, cadence, blend) with Python callbacks, per-cell shades, mix and flatten rules |
+| `picture` | `Picture` from a PNG, JPEG or GIF file, still or moving; `Tree.mount_picture`, `picture` on a paint, a surface and a frame, and `Tree.set_cell_pixels` so that it keeps its shape |
 | `surface` | owned `OffscreenFrame`, `Surface` views with `SurfaceTap`, `Tree.set_post_process` |
 | `plot` | charts and digits, with ink, turn and cell-face callbacks |
 | `canvas`, `blend` | canvas, sampler options, depth plane and fragments, composite options |
 | `spatial` | transforms, cameras, projection, owned `Mesh` (colors, OBJ options), lines, points, light, `rasterize`, mounted model view and hit |
 | `gpu` | `Gpu`: a graphics processor without a window. `Scene.set_shader_painter` draws a scene's shaders and 3D models with it, shown in characters |
-| `scene` | `Scene`: JSON commands, advance, render, dispatch, info, snapshot, Python ops and named callbacks, resources |
+| `scene` | `Scene`: JSON commands, advance, render, dispatch, info, snapshot, Python ops and named callbacks, resources; `SceneProject`: a program of several screens from one document |
 | `strict_json` | strict bounded reader and writer |
 | `text_effect`, `window`, `status`, `prompt`, `editor` | text transitions, window chrome and the modal stack, status areas, the prompt (with fill, selection and ink paints, ink stepping by cluster, fill bands by row, stars beneath the text and bare marks), the editor and its stock key map |
 | `particle`, `deposit`, `cell_layer` | emitters with stepped programs, the deposit store, cell layers |

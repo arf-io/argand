@@ -1,6 +1,7 @@
 package argand
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -68,12 +69,45 @@ func TestColorWords(t *testing.T) {
 			t.Fatalf("%s = %v %v", space, again, err)
 		}
 	}
-	if _, err := ParseColorSpace(""); err != InvalidArgument || ColorSpace(7).String() != "" || len(ColorSpace(7).Channels()) != 0 {
+	if _, err := ParseColorSpace(""); err != InvalidArgument {
 		t.Fatal("no space accepted")
+	}
+	for _, none := range []ColorSpace{ColorDefault, 8} {
+		if none.String() != "" || len(none.Channels()) != 0 {
+			t.Fatalf("%d is a space", none)
+		}
 	}
 	channels := ColorOKLCH.Channels()
 	if len(channels) != 3 || channels[2].Name != "hue" || channels[2].High != 360 || !channels[2].Turns || len(ColorCMYK.Channels()) != 4 {
 		t.Fatalf("channels = %+v", channels)
+	}
+}
+
+func TestColorsApart(t *testing.T) {
+	want := []Color{{112, 179, 247, 255}, {222, 160, 82, 255}, {225, 143, 198, 255}, {97, 197, 148, 255}}
+	for _, count := range []int{4, 9} {
+		if made, err := (ColorsApart{}).Colors(count); err != nil || len(made) != count || !slices.Equal(made[:4], want) {
+			t.Fatalf("%d colors = %v %v", count, made, err)
+		}
+	}
+	paper := Color{250, 248, 240, 255}
+	made, err := ColorsApart{Ground: paper, Contrast: 4.5, Turn: 90}.Colors(3)
+	if err != nil || made[0] != (Color{142, 86, 124, 255}) {
+		t.Fatalf("on paper = %v %v", made, err)
+	}
+	for _, color := range made {
+		if ColorContrast(color, paper) < 4.5 {
+			t.Fatalf("%v is too near to the paper", color)
+		}
+	}
+	if _, err := (ColorsApart{Ground: Color{118, 118, 118, 255}, Contrast: 7}).Colors(2); err != OutOfRange {
+		t.Fatalf("a contrast there is not = %v", err)
+	}
+	if _, err := (ColorsApart{Lightness: 2}).Colors(2); err != InvalidArgument {
+		t.Fatalf("a lightness there is not = %v", err)
+	}
+	if _, err := (ColorsApart{}).Colors(-1); err != InvalidArgument {
+		t.Fatalf("fewer than none = %v", err)
 	}
 }
 

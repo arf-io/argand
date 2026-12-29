@@ -25,22 +25,25 @@ Contents:
 
 `argand_posix_terminal_probe(input_fd, output_fd, hints, &report)` inspects the
 descriptors and the environment. It changes no tty state and sends no
-query. `NULL` hints read `TERM`, `COLORTERM`, the locale (`LC_ALL`, then
-`LC_CTYPE`, then `LANG`) and `NO_COLOR`. What it decides
+query. `NULL` hints read `TERM`, `COLORTERM`, `TERM_PROGRAM`, the locale (`LC_ALL`,
+then `LC_CTYPE`, then `LANG`), `NO_COLOR` and `ARGAND_COLORS`. What it decides
 (`argand_posix_terminal_probe` in `src/posix_host.c`):
 
-- **interactive**: `TERM` starts with a known family (`xterm`, `screen`,
-  `tmux`, `rxvt`, `alacritty`, `foot`, `kitty`, `wezterm`, `konsole`, `st`,
-  `putty`, or the basic `ansi`, `vt100`, `vt102`, `vt220`, `linux`,
-  `cygwin`) and the output is a writable tty. A family name followed by
-  `-` matches too, so `xterm-kitty` counts as `xterm` (read from
-  `family_list`, not run); `dumb` and unknown names are not interactive.
+- **interactive**: the output is a writable tty and `TERM` names a terminal
+  that takes ANSI controls: every name but `dumb`, `unknown`, `network`, `emacs`
+  and a few old ones (`vt52`, `wy60`). A name that no list has is a basic terminal.
+- **extensions**: `TERM` is, or begins with and a `-`, `xterm`, `screen`, `tmux`,
+  `rxvt`, `alacritty`, `foot`, `kitty`, `wezterm`, `konsole`, `st` or `putty`.
 - **host_available**: interactive, and input and output are the same
   terminal. `argand_posix_host_open` needs this.
-- **colour**: truecolour when `COLORTERM` is `truecolor` or `24bit`, or
-  `TERM` ends in `-direct` or `-truecolor`; indexed when `TERM` ends in
-  `-256color`; otherwise monochrome. `NO_COLOR` set and non-empty, or a
-  non-interactive output, gives monochrome.
+- **colour**: truecolour, whatever the name, unless `ARGAND_COLORS` (`auto`,
+  `truecolor`, `256`, `16`, `none`) says otherwise, `NO_COLOR` is set, or the
+  terminal is known to show fewer: VT terminals and `-mono` none, the consoles of
+  Linux and BSD, `ansi`, `cygwin` and `-16color` sixteen, Apple's Terminal before macOS
+  26 256. `color_reason` says which it was. The table is in `docs/CONTRACTS.md`.
+- **ask_color**: nothing but the default speaks for truecolour. Pass it on, with
+  `color_reason`, and the host asks the terminal as it opens; one that shows fewer
+  is sent 256 from its answer on.
 - **utf8**: the locale's encoding is `UTF-8` or `utf8` (any case).
   `en_US.UTF_8`, with an underscore, is not, and then every glyph outside
   ASCII is drawn as `?` (observed: the progress bar of a test screen came
@@ -54,7 +57,8 @@ query. `NULL` hints read `TERM`, `COLORTERM`, the locale (`LC_ALL`, then
 The report is a suggestion. `posix_host.h` says the caller can override it,
 and the applications here do: `gallery/native/main.c` forces pointer and
 bracketed paste on. A `--color` or `--ascii` flag of your own is the place
-to let a user correct a wrong guess.
+to let a user correct a wrong guess: `argand_color_choice_parse` reads the first, and
+`argand_posix_host_tune` takes it, also while the program runs.
 
 ## Open
 
@@ -99,16 +103,64 @@ the last (`ARGAND_RESULT_OUT_OF_RANGE` otherwise), in this order:
    each event with `policy`. Pointer events are dropped when
    `capabilities.pointer` is off and paste when `bracketed_paste` is off.
    Reserved chords go to `reserved_key`; every dispatch is followed by
-   `after_input`.
+   `after_input`. With `capabilities.clipboard`, a copy key that nothing used
+   copies what is selected, and a paste key that nothing used pastes what the
+   program copied last.
 4. Publish if anything is invalid, and present if it published or resized.
 
 `ArgandPosixStep` reports the `size`, `input_events`, `resized`, `presented`,
-and `signal_number`. A processing failure or a caught signal closes the
+`copied` (what became of copied text), `pictures` (how pictures go out) and `signal_number`. A processing failure or a caught signal closes the
 host before the step returns; `cleanup_result` says whether the restore
 worked.
 
 There is no `SIGWINCH` handler. The size is read at each step, so a
 program that sleeps for seconds notices a resize seconds late.
+
+## Links and copying
+
+Both are off in the probe's report. `extensions` says whether the terminal is
+of a family that may know them:
+
+```c
+report.capabilities.links = report.capabilities.clipboard = report.extensions;
+```
+
+With `clipboard` on, reserve Ctrl+C in the policy to keep it as the way out: it
+copies while something is selected and reaches `reserved_key` when nothing is.
+`step.copied` is `SENT`, then `TAKEN` or `UNSURE`, because a terminal need not
+say what it did; put a line on the screen for `UNSURE` and `TOO_LONG`. In tmux
+both need its own settings (`set-clipboard on`; `terminal-features` with
+`hyperlinks`). `docs/areas/links-and-copy.md` has the keys and the limits.
+
+## Keys that are held
+
+Set `options.key_release`, and read `step.key_releases` until it is no longer
+`ASKED`. With `COME`, `ArgandUpdateInfo.keys` lists the keys that are down for
+the component with the focus, and `argand_keys_have_place(info.keys, 'w')`
+finds the key where W is on a US keyboard, on every layout. With `NONE`, set
+`argand_tree_set_key_hold(tree, (ArgandKeyHold){.repeats = true})`: a key then
+counts as let go when its repeats stop. Components see `ARGAND_KEY_RELEASE`
+events from then on, so look at `state` before you act on a key.
+`docs/areas/keys.md` has the other hosts.
+
+## Pictures with real pixels
+
+Off in the probe's report too. Let the host ask:
+
+```c
+if (report.extensions) report.capabilities.pictures.way = ARGAND_PICTURES_ASK;
+```
+
+Pictures are characters at once, and their pixels follow when the terminal
+answers that it speaks kitty's protocol, iTerm2's or sixels. `step.pictures`
+says which it is, and `ASK` until then. While pixels are on their way the
+input deadline asks for steps about sixty times a second, so a loop that
+heeds it needs nothing else. Give the user a way to name one
+(`argand_picture_way_parse`): over a slow line characters are the better
+choice, and tmux needs `kitty`, `pictures.tmux` and its own
+`allow-passthrough on`. Raise `output_timeout_ms` to a few seconds, because a
+terminal that is busy with a picture may take nothing for a while.
+`docs/areas/pictures.md` has the limits.
 
 ## The loop around the step
 
@@ -130,7 +182,7 @@ while (!quit) {
 `examples/field-log/main.c` (`wait_input`) waits on the tree's next update
 and the input deadline, and at most 50 ms "to observe resize".
 `gallery/native/main.c` waits 16 ms while playing and 250 ms when idle.
-`apps/kit/ak_run.c` waits for the next beat (`apps/kit/ak_pace.h`), sixty a
+`apps/kit/kit_run.c` waits for the next beat (`apps/kit/kit_pace.h`), sixty a
 second where the pictures can keep it.
 
 ## Presentation and tuning
@@ -178,7 +230,7 @@ What restores the terminal:
 - your quit key, then `close` or `destroy`;
 - a caught signal: the step closes the host and reports `signal_number`;
   exit after it. The Rust and Python players and `examples/signal-c` exit with
-  `128 + signal`; `ak_app_run` (the C player, the Gallery, Argand Stage)
+  `128 + signal`; `argand_kit_app_run` (the C player, the Gallery, Argand Stage)
   returns 0;
 - a processing failure inside a step.
 
@@ -226,16 +278,24 @@ The write callback must take the whole slice before returning success.
 ## tmux and SSH
 
 Observed with tmux 3.8 on macOS: a pane gets `TERM=tmux-256color` and
-`COLORTERM=truecolor`, so the probe chooses truecolour. With `COLORTERM`
-removed it chose indexed (the pane received `38;5;N`); with `TERM=xterm` and
-no `COLORTERM` it chose monochrome (no colour sequences at all); with
-`NO_COLOR=1` monochrome.
+`COLORTERM=truecolor`. Without `COLORTERM` the probe chooses truecolour too: tmux takes
+every colour and shows the nearest that the terminal around it has. It answers the
+question for the colours with "not known", which lowers nothing. With `NO_COLOR=1`
+monochrome.
 
-Over SSH the probe still reads only the remote environment. Whether
-`COLORTERM` and the locale arrive depends on the SSH configuration, not on
-Argand; this was not tested here. If colours look wrong remotely, print
-`TERM`, `COLORTERM` and the locale on the remote side before suspecting
-the SDK.
+Over SSH the probe still reads only the remote environment. `ssh -t` passes
+`TERM` on; `COLORTERM` and the locale arrive only with `SendEnv` on this side and
+`AcceptEnv` on the other. `TERM` alone gives truecolour; without a UTF-8 locale
+everything that is not ASCII is drawn as `?`. Apple's Terminal before macOS 26 and
+mosh before 1.4 show wrong colours and cannot be recognised from there:
+`ssh -t host ARGAND_COLORS=256 program`. If colours or characters look wrong remotely,
+print `step.color_reason` and the locale on the remote side before suspecting the SDK.
+
+A slow connection makes a host fall behind unless it leaves out pictures: set
+`keep_up` with `argand_posix_host_tune`. The kit's programs do (`--behind skip`,
+which is what they do without it). `docs/OVER-SSH.md` has all of it, and
+`tests/consumer/over_ssh.py` (ctest `over_ssh`) checks it through a real `sshd` on
+this machine; it is skipped where there is none.
 
 ## How the repository checks a real terminal
 
@@ -243,6 +303,8 @@ the SDK.
 |---|---|---|
 | `tests/consumer/posix_host.py` (ctest `posix_terminal`) | a POSIX host consumer | a Python pty: exact enable and restore bytes, paste, reservation, resize, hover, tuning, each signal, a hang-up |
 | `tests/consumer/terminal_profile.py` (ctest `terminal_profiles`, and `terminal_profiles_tmux` when tmux is found) | `terminal_profile.c` | a pty under many `TERM`/`COLORTERM`/locale settings; glyph fallbacks; a redirected pipe |
+| `tests/consumer/color_terminal.py` (ctest `color_terminal`) | `color_terminal.c` | a pty that plays the terminal: silence, tmux, xterm, screen; an answer split over reads with keys between; the choice changed while running |
+| `tests/consumer/over_ssh.py` (ctest `over_ssh`) | `over_ssh.c` through `sshd` and `ssh` | colour depths, resize, keys, pointer, paste, leaving, a broken connection, a slow line, a long one, a terminal that never answers |
 | `tools/check_terminal.py` | `examples/motion.c`, which writes ANSI by hand | a pty, normal completion and SIGINT; output must end with reset, cursor shown, alternate screen left |
 | `tools/check_presentation.py build` | an installed, relocated presentation consumer | tmux `capture-pane` of two placements |
 
@@ -277,8 +339,8 @@ document states:
 | Source | What it shows |
 |---|---|
 | `apps/players/c/argand_app.h` | a scene document as a terminal program in one header: stage, dispatch, Ctrl+Q/Ctrl+C, a headless check mode |
-| `apps/kit/ak_app.c` (`ak_app_run`) | one run loop with three modes: terminal, headless dump/script/record, and `--reduced` |
-| `apps/kit/ak_shell.c` | a root that lays every child over the whole window |
+| `apps/kit/kit_app.c` (`argand_kit_app_run`) | one run loop with three modes: terminal, headless dump/script/record, and `--reduced` |
+| `apps/kit/kit_shell.c` | a root that lays every child over the whole window |
 | `examples/field-log/main.c` | reserved quit chord, `after_input` for intents, focus after geometry, idle waiting, monochrome cues |
 | `examples/signal-c/signal.c` | probe, terminal mode or a line-oriented fallback, exit `128 + signal` |
 | `tests/consumer/terminal_profile.c` | probe, host when available, `ArgandAnsiPresenter` to a pipe when not |

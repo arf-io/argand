@@ -20,8 +20,7 @@ key enter
 wait 300
 key o
 wait 300
-key tab
-key tab
+click-on @from=12 @top=4 Style
 wait 100
 click-on @from=12 @to=20 material
 wait 300

@@ -11,20 +11,24 @@
 // before every frame with the scene and its time in microseconds.
 //
 // The document is drawn at its designed size, centred in the terminal. Keys,
-// text, paste, the pointer and the wheel go to the scene; Ctrl+Q and Ctrl+C
-// leave. Headless:
+// text, paste, the pointer and the wheel go to the scene. Ctrl+C copies what is
+// selected in it; with nothing selected it leaves, and so does Ctrl+Q. In a
+// terminal of a kind that knows more than the least, a copy goes to its
+// clipboard and the document's links can be opened; one that answers that it has
+// pixels gets the document's pictures with them. Headless:
 //
 //	program --seconds S [--fps N] [--dump PATH]
 //
-// runs frame k at round(k * 1e6 / N) microseconds (N defaults to 30) while
+// runs frame k at round(k * 1e6 / N) microseconds (N defaults to 60) while
 // that is within S, the live data's clock showing midnight, 1 January 1970,
 // plus the scene's time, and writes the last frame to PATH, one line per cell:
-// x y scalar fg bg lead, colours flattened over black. Every Argand Stage export, in
+// x y scalar fg bg lead, colours flattened over black, and how its letters look
+// where they are not plain. Every Argand Stage export, in
 // every language, writes the same cells for the same screen.
 //
 // The terminal side follows the Go player (apps/players/go): termios raw mode,
-// the SDK's input decoder, and a differential presenter over the cells the
-// scene publishes, one synchronized write per frame.
+// the SDK's input decoder and its differential presenter, one synchronized
+// write per frame.
 package main
 
 /*
@@ -73,7 +77,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"strconv"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -92,6 +95,8 @@ type App struct {
 	scene *argand.Scene
 	live  *argand.SceneFeeds
 	frame argand.SceneFrame
+
+	clipboard bool // the terminal is of a kind whose clipboard a program may try
 }
 
 // Main runs the program with its command-line arguments and returns the
@@ -210,23 +215,9 @@ func (app *App) headless(seconds, fps float64, dump string) error {
 
 // ---- the dump -------------------------------------------------------------
 
-// overChecked composites above onto below in linear light, as argand_rgba_composite and the terminal presenter do.
-func overChecked(below, above argand.Color) (argand.Color, error) {
-	// Linear-light source-over, as the terminal presenter flattens a cell.
+// over composites above onto below in linear light, as the terminal presenter flattens a cell.
+func over(below, above argand.Color) (argand.Color, error) {
 	return argand.CompositeRGBA(below, above, nil)
-}
-
-// over is overChecked for painting, where a cell has nowhere to report an error:
-// it keeps below, and with ARGAND_APP_CHECK set (the debug switch) it panics.
-func over(below, above argand.Color) argand.Color {
-	color, err := overChecked(below, above)
-	if err != nil {
-		if os.Getenv("ARGAND_APP_CHECK") != "" {
-			panic("compositing a cell failed: " + err.Error())
-		}
-		return below
-	}
-	return color
 }
 
 func packRGB(c argand.Color) uint32 {
@@ -284,11 +275,11 @@ func writeCells(out io.Writer, frame argand.SceneFrame, size argand.Size, matte 
 			if err != nil {
 				continue
 			}
-			bg, err := overChecked(matte, cell.Style.Background)
+			bg, err := over(matte, cell.Style.Background)
 			if err != nil {
 				return err
 			}
-			fg, err := overChecked(bg, cell.Style.Foreground)
+			fg, err := over(bg, cell.Style.Foreground)
 			if err != nil {
 				return err
 			}
@@ -301,7 +292,12 @@ func writeCells(out io.Writer, frame argand.SceneFrame, size argand.Size, matte 
 			if lead {
 				leadFlag = 1
 			}
-			fmt.Fprintf(out, "%d %d %d %d %d %d\n", x, y, scalar, packRGB(fg), packRGB(bg), leadFlag)
+			fmt.Fprintf(out, "%d %d %d %d %d %d", x, y, scalar, packRGB(fg), packRGB(bg), leadFlag)
+			// How its letters look, only where they are not plain.
+			if cell.Letters != 0 {
+				fmt.Fprintf(out, " %d", uint32(cell.Letters))
+			}
+			fmt.Fprintln(out)
 		}
 	}
 	return nil
@@ -361,14 +357,19 @@ func (app *App) origin(window argand.Size) (int32, int32) {
 }
 
 // terminal plays the scene on the terminal of stdin and stdout until Ctrl+Q,
-// Ctrl+C, a termination signal or the end of input. The terminal is put back
+// Ctrl+C with nothing selected, a termination signal or the end of input. The terminal is put back
 // on every way out, a panic included.
 func (app *App) terminal() error {
 	report, err := argand.ProbeTerminal(int32(os.Stdin.Fd()), int32(os.Stdout.Fd()))
 	if err != nil || !report.HostAvailable {
 		return errors.New("needs a terminal on stdin and stdout (or --dump PATH)")
 	}
-	pres, err := newPresenter(argand.TerminalColorMode(report.ColorMode))
+	capabilities := report.Capabilities()
+	capabilities.Links, app.clipboard = report.Extensions, report.Extensions
+	if report.Extensions {
+		capabilities.Pictures.Way = argand.PicturesAsk
+	}
+	pres, err := newPresenter(os.Stdout, capabilities)
 	if err != nil {
 		return err
 	}
@@ -394,6 +395,7 @@ func (app *App) terminal() error {
 		return err
 	}
 	defer func() {
+		pres.close()
 		os.Stdout.WriteString(modesOff)
 		tty.restore()
 	}()
@@ -419,23 +421,26 @@ func (app *App) terminal() error {
 	epoch := time.Now()
 	clock := func() uint64 { return uint64(time.Since(epoch) / time.Microsecond) }
 	next := time.Now()
+	if err := pres.ask(decoder, clock()); err != nil {
+		return err
+	}
 	for {
 		now := clock()
 		if due, err := decoder.Deadline(); err == nil && due.Scheduled && now >= due.At && app.read(decoder, nil, now, window) {
 			return nil
 		}
+		if err := pres.settle(decoder, now); err != nil {
+			return err
+		}
+		if err := app.scene.SetCellPixels(pres.cell()); err != nil {
+			return err
+		}
 		if err := app.step(now, false); err != nil {
 			return err
 		}
 		ox, oy := app.origin(window)
-		bytes, err := pres.frame(app.frame, app.Size, ox, oy)
-		if err != nil {
+		if err := pres.show(app.frame.Frame(), app.Size, window, argand.Point{X: ox, Y: oy}); err != nil {
 			return err
-		}
-		if bytes != nil {
-			if _, err := os.Stdout.Write(bytes); err != nil {
-				return err
-			}
 		}
 
 		next = next.Add(framePeriod)
@@ -460,7 +465,10 @@ func (app *App) terminal() error {
 				}
 				if resized, err := ttySize(int(os.Stdout.Fd())); err == nil && resized != window {
 					window = resized
-					pres.invalidate()
+					_ = pres.diff.Invalidate()
+					if err := pres.ask(decoder, clock()); err != nil {
+						return err
+					}
 				}
 			}
 		}
@@ -471,7 +479,6 @@ func (app *App) terminal() error {
 // moved into the frame's coordinates. It reports whether the person asked to
 // quit. Empty bytes only let a pending Escape expire.
 func (app *App) read(decoder *argand.InputDecoder, bytes []byte, now uint64, window argand.Size) (quit bool) {
-	ox, oy := app.origin(window)
 	for offset := 0; ; {
 		result, err := decoder.Read(bytes[offset:], now)
 		if err != nil {
@@ -484,10 +491,24 @@ func (app *App) read(decoder *argand.InputDecoder, bytes []byte, now uint64, win
 			}
 			continue
 		}
-		input := result.Input
-		if input.Kind == argand.KeyEvent && input.Key.State != argand.KeyRelease &&
-			input.Key.Modifiers&argand.ModControl != 0 && (input.Key.Code == 'q' || input.Key.Code == 'c') {
+		if app.give(result.Input, now, window) {
 			return true
+		}
+	}
+}
+
+// give hands one event to the scene, and after it the key of each hint that
+// it pressed, as "n next" is. It reports whether the person asked to quit.
+func (app *App) give(input argand.Input, now uint64, window argand.Size) (quit bool) {
+	ox, oy := app.origin(window)
+	for more := true; more; input, more, _ = app.scene.TakePressedKey() {
+		ends := input.Kind == argand.KeyEvent && input.Key.State != argand.KeyRelease &&
+			input.Key.Modifiers&argand.ModControl != 0 && (input.Key.Code == 'q' || input.Key.Code == 'c')
+		if ends && input.Key.Code == 'q' {
+			return true
+		}
+		if ends { // Ctrl+C copies what is selected, and quits when nothing is
+			input = argand.Input{Kind: argand.CopyEvent}
 		}
 		if input.Kind == argand.ResizeEvent { // SIGWINCH is followed instead
 			continue
@@ -496,200 +517,123 @@ func (app *App) read(decoder *argand.InputDecoder, bytes []byte, now uint64, win
 		input.Pointer.Position.Y -= oy
 		input.Wheel.Position.X -= ox
 		input.Wheel.Position.Y -= oy
-		_ = app.scene.Dispatch(now, input, argand.DispatchPolicy{TraverseFocus: true})
-	}
-}
-
-// ---- the presenter ----------------------------------------------------------
-
-// shown is one terminal cell as the presenter draws it: what to print and the
-// colours to print it in, already flattened to opaque RGB.
-type shown struct {
-	glyph  string // empty for a continuation cell, which the wide glyph before it draws
-	fg, bg uint32
-	wide   bool
-}
-
-// presenter writes frames to a terminal at an origin. It keeps what the
-// terminal shows and emits only the cells that changed, as cursor-addressed
-// runs, in one buffer per frame wrapped in synchronized output (DEC 2026).
-type presenter struct {
-	color   argand.TerminalColorMode
-	palette []argand.Color // xterm 256, for indexed terminals
-	indexed map[uint32]uint8
-
-	unmarked bool // frames are not wrapped in synchronized output
-
-	size    argand.Size
-	ox, oy  int32
-	prev    []shown
-	known   bool // prev describes the terminal
-	out     []byte
-	x, y    int    // cursor, -1 when unknown
-	fg, bg  uint32 // colours set on the terminal
-	colored bool   // fg and bg describe the terminal
-	cleared bool
-}
-
-func newPresenter(color argand.TerminalColorMode) (*presenter, error) {
-	p := &presenter{color: color, indexed: map[uint32]uint8{}}
-	if color == argand.TerminalIndexed {
-		colors, err := argand.Xterm256Palette()
-		if err != nil {
-			return nil, err
-		}
-		p.palette = colors[:]
-	}
-	return p, nil
-}
-
-// invalidate forgets what the terminal shows: the next frame clears the
-// screen and repaints every cell.
-func (p *presenter) invalidate() { p.known, p.cleared = false, false }
-
-// blank reports whether a glyph draws nothing visible in a cell.
-func blank(glyph string) bool {
-	if glyph == "" {
-		return true
-	}
-	for i := 0; i < len(glyph); i++ {
-		if glyph[i] < 0x20 || glyph[i] == 0x7f {
+		report, _ := app.scene.DispatchReport(now, input, argand.DispatchPolicy{TraverseFocus: true, Clipboard: true})
+		if ends && !report.Consumed {
 			return true
+		}
+		if report.Copied && app.clipboard {
+			if text, err := app.scene.Copied(); err == nil {
+				_, _ = argand.CopyToTerminal(os.Stdout, text, 0)
+			}
+		}
+		if input.Kind == argand.KeyEvent && !report.Consumed {
+			// A paste key the screen did not use pastes the program's own copy; the terminal pastes what others copied.
+			if wanted, ok := argand.ClipboardKey(input.Key); ok && wanted == argand.PasteEvent {
+				if text, err := app.scene.Copied(); err == nil && text != "" {
+					_ = app.scene.Dispatch(now, argand.Input{Kind: argand.PasteEvent, Text: text},
+						argand.DispatchPolicy{TraverseFocus: true})
+				}
+			}
 		}
 	}
 	return false
 }
 
-func (p *presenter) read(frame argand.SceneFrame, size argand.Size) ([]shown, error) {
-	cells := make([]shown, int(size.Columns)*int(size.Rows))
-	matte := argand.Color{Alpha: 255}
-	for y := uint32(0); y < size.Rows; y++ {
-		for x := uint32(0); x < size.Columns; x++ {
-			at := argand.Point{X: int32(x), Y: int32(y)}
-			cell, err := frame.Cell(at)
-			if err != nil {
-				return nil, err
-			}
-			if cell.Lead != at {
-				continue // a continuation: the wide glyph before it draws it
-			}
-			bg := over(matte, cell.Style.Background)
-			drawn := shown{glyph: " ", bg: packRGB(bg)}
-			if !blank(cell.Glyph) && cell.Style.Foreground.Alpha != 0 {
-				drawn.glyph = cell.Glyph
-				drawn.fg = packRGB(over(bg, cell.Style.Foreground))
-				drawn.wide = cell.Columns == 2
-			}
-			cells[int(y)*int(size.Columns)+int(x)] = drawn
-		}
-	}
-	return cells, nil
+// ---- the presenter ----------------------------------------------------------
+
+// presenter shows the screen on a terminal with the SDK's differential
+// presenter: the cells that changed and, where the terminal answers that it
+// has them, the pixels of pictures.
+type presenter struct {
+	diff     *argand.ANSIDiff
+	options  argand.ANSIOptions
+	terminal io.Writer
+	window   *argand.OffscreenFrame // the screen in the middle of a terminal of another size
+	unmarked bool                   // frames are not wrapped in synchronized output (DEC 2026)
+
+	asks          bool // the terminal may be asked how it shows pictures
+	asking, again bool // it was, and has not answered; and is to be asked once more, for its font may be another
 }
 
-// frame returns the bytes that bring the terminal from what it shows to the
-// frame placed at (ox, oy), or nil when nothing changed.
-func (p *presenter) frame(frame argand.SceneFrame, size argand.Size, ox, oy int32) ([]byte, error) {
-	cells, err := p.read(frame, size)
+func newPresenter(terminal io.Writer, capabilities argand.TerminalCapabilities) (*presenter, error) {
+	palette, err := argand.Xterm256Palette()
 	if err != nil {
 		return nil, err
 	}
-	columns, rows := int(size.Columns), int(size.Rows)
-	if size != p.size || ox != p.ox || oy != p.oy {
-		p.size, p.ox, p.oy, p.known, p.cleared = size, ox, oy, false, false
+	diff, err := argand.NewANSIDiff()
+	if err != nil {
+		return nil, err
 	}
-	p.out = p.out[:0]
-	if !p.unmarked {
-		p.out = append(p.out, "\x1b[?2026h"...)
+	window, err := argand.NewOffscreenFrame(argand.Size{})
+	if err != nil {
+		diff.Close()
+		return nil, err
 	}
-	header := len(p.out)
-	if !p.known {
-		p.out = append(p.out, "\x1b[0m"...)
-		if !p.cleared {
-			p.out = append(p.out, "\x1b[2J"...)
-			p.cleared = true
-		}
-		p.colored = false
-	}
-	p.x, p.y = -1, -1
-	for y := 0; y < rows; y++ {
-		for x := 0; x < columns; x++ {
-			cell := cells[y*columns+x]
-			if cell.glyph == "" || p.known && cell == p.prev[y*columns+x] {
-				continue
-			}
-			if p.y != y || p.x != x {
-				p.out = strconv.AppendInt(append(p.out, "\x1b["...), int64(y+1)+int64(oy), 10)
-				p.out = strconv.AppendInt(append(p.out, ';'), int64(x+1)+int64(ox), 10)
-				p.out = append(p.out, 'H')
-			}
-			p.write(cell)
-			p.x, p.y = x+1, y
-			if cell.wide {
-				p.x++
-			}
-			if p.x >= columns {
-				p.x = -1 // the cursor waits at the margin: address it again
-			}
-		}
-	}
-	p.prev, p.known = cells, true
-	if len(p.out) == header {
-		return nil, nil
-	}
-	if p.unmarked {
-		return p.out, nil
-	}
-	return append(p.out, "\x1b[?2026l"...), nil
+	// Pictures have numbers that all programs in a terminal share: begin somewhere of our own.
+	capabilities.Pictures.FirstID = (uint32(os.Getpid())^uint32(time.Now().UnixNano()))*0x9e3779b1>>8 | 1
+	return &presenter{diff: diff, terminal: terminal, window: window, asks: capabilities.Pictures.Way == argand.PicturesAsk,
+		options: argand.ANSIOptions{Capabilities: capabilities, Matte: argand.Color{Alpha: 255}, Palette: palette[:]}}, nil
 }
 
-// write appends one cell: colours that differ from what is set, then the glyph.
-func (p *presenter) write(cell shown) {
-	if p.color != argand.TerminalMono {
-		if !p.colored || (cell.fg != p.fg && cell.glyph != " ") {
-			p.out = p.appendColor(p.out, 38, cell.fg)
-			p.fg = cell.fg
+// show brings the terminal from what it shows to the frame at an origin, in one
+// write, or in none when nothing changed. A large picture takes several frames.
+func (p *presenter) show(frame argand.Frame, size, window argand.Size, origin argand.Point) error {
+	if size != window {
+		for _, extent := range []argand.Size{{}, window} { // emptied first: what was there would show through
+			if err := p.window.Resize(extent); err != nil {
+				return err
+			}
 		}
-		if !p.colored || cell.bg != p.bg {
-			p.out = p.appendColor(p.out, 48, cell.bg)
-			p.bg = cell.bg
+		surface, err := p.window.Surface()
+		if err != nil {
+			return err
 		}
-		p.colored = true
+		seen := argand.Size{Columns: min(size.Columns, window.Columns), Rows: min(size.Rows, window.Rows)}
+		if err := surface.Compose([]argand.SurfaceLayer{{Source: frame, Region: argand.Rect{Size: seen}, Position: origin, Opacity: 1}}); err != nil {
+			return err
+		}
+		frame = p.window.Frame()
 	}
-	p.out = append(p.out, cell.glyph...)
+	return p.diff.Present(frame, p.terminal, p.options, !p.unmarked)
 }
 
-// appendColor appends the SGR that sets a foreground (38) or background (48).
-func (p *presenter) appendColor(out []byte, plane int, rgb uint32) []byte {
-	out = strconv.AppendInt(append(out, "\x1b["...), int64(plane), 10)
-	if p.color == argand.TerminalTruecolor {
-		out = append(out, ";2;"...)
-		out = strconv.AppendUint(out, uint64(rgb>>16&255), 10)
-		out = append(out, ';')
-		out = strconv.AppendUint(out, uint64(rgb>>8&255), 10)
-		out = append(out, ';')
-		out = strconv.AppendUint(out, uint64(rgb&255), 10)
-	} else {
-		out = append(out, ";5;"...)
-		out = strconv.AppendUint(out, uint64(p.nearest(rgb)), 10)
+// ask asks the terminal how it shows pictures. Its answer comes with the input.
+func (p *presenter) ask(decoder *argand.InputDecoder, now uint64) error {
+	if !p.asks || p.asking {
+		p.again = p.asking
+		return nil
 	}
-	return append(out, 'm')
+	p.asking, p.again = true, false
+	return decoder.AskPictures(p.terminal, now)
 }
 
-// nearest is the xterm-256 index closest to rgb. The first sixteen entries are
-// whatever the terminal's theme says, so they are not candidates.
-func (p *presenter) nearest(rgb uint32) uint8 {
-	if index, ok := p.indexed[rgb]; ok {
-		return index
+// settle takes the answer once it is there. Until then pictures are characters.
+func (p *presenter) settle(decoder *argand.InputDecoder, now uint64) error {
+	if !p.asking {
+		return nil
 	}
-	r, g, b := int(rgb>>16&255), int(rgb>>8&255), int(rgb&255)
-	best, distance := 16, 1<<30
-	for index := 16; index < len(p.palette); index++ {
-		c := p.palette[index]
-		dr, dg, db := r-int(c.Red), g-int(c.Green), b-int(c.Blue)
-		if d := dr*dr + dg*dg + db*db; d < distance {
-			best, distance = index, d
-		}
+	pictures := p.options.Capabilities.Pictures
+	answer, err := decoder.PicturesAnswered(p.terminal, now, &pictures)
+	if err != nil || answer == argand.TerminalWaiting {
+		return err
 	}
-	p.indexed[rgb] = uint8(best)
-	return uint8(best)
+	p.asking = false
+	if p.again {
+		return p.ask(decoder, now)
+	}
+	// A terminal that once said how, and is too busy to say it again, still shows them that way.
+	if known := &p.options.Capabilities.Pictures; answer == argand.TerminalAnswered || known.Way == argand.PicturesAsk {
+		*known = pictures
+	}
+	return nil
+}
+
+// cell is the pixels of a cell, zero while they are unknown. Pictures keep their shape by it.
+func (p *presenter) cell() argand.Size { return p.options.Capabilities.Pictures.Cell }
+
+// close takes the pictures back. The terminal's modes are the caller's.
+func (p *presenter) close() {
+	_ = p.diff.DropPictures(p.terminal, p.options)
+	p.diff.Close()
+	_ = p.window.Close()
 }
